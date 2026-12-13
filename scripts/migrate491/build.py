@@ -1,5 +1,4 @@
 """Build the migration observer from a Git snapshot of the last source draft."""
-import argparse
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,7 +26,7 @@ def prepare(directory: Path):
         subprocess.run(["tar", "xf", "-"], stdin=archive, cwd=directory, check=True)
     files = set()
     for diff in sorted((HERE / "traces").glob("*.diff")):
-        subprocess.run(["patch", "-f", "-F", "0", "-p1", "-i", diff],
+        subprocess.run(["patch", "-s", "-f", "-F", "0", "-p1", "-i", diff],
                        cwd=directory, stdout=sys.stderr, check=True)
         for row in diff.read_text().splitlines():
             if row.startswith("+++ b/") and row.endswith(".lean"):
@@ -37,19 +36,26 @@ def prepare(directory: Path):
         if "import Lean.Data.Json\n" not in source:
             file.write_text("import Lean.Data.Json\n" + source)
     core = directory / "core"
-    shutil.copyfile(HERE / "Observe.lean", core / "Observe.lean")
     with (core / "lakefile.toml").open("a") as manifest:
         manifest.write(TARGET)
+        for src in sorted(HERE.glob("*.lean")):
+            shutil.copyfile(src, core / src.name)
+            if src.stem != "Observe":
+                manifest.write(f'\n[[lean_lib]]\nname = "{src.stem}"\n')
 
 
-def build(directory: Path):
-    directory.mkdir(parents=True)
+def observer():
+    """Reuse Lake's cache when the checked-in migration reader changes."""
+    directory = ROOT / ".research-cache" / "draft491"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD:scripts/migrate491"], cwd=ROOT)
+    stamp = directory / "observer-revision"
+    if stamp.exists() and stamp.read_bytes() == revision:
+        return directory
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp.unlink(missing_ok=True)
+    print("Building the draft 491 migration reader.", file=sys.stderr)
     prepare(directory)
-    subprocess.run(["lake", "build", "observe491", "surfaceCompiler"],
+    subprocess.run(["lake", "-q", "build", "observe491", "surfaceCompiler"],
                    cwd=directory / "core", stdout=sys.stderr, check=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="new directory for the draft compiler")
-    build(parser.parse_args().directory.resolve())
+    stamp.write_bytes(revision)
+    return directory

@@ -13,38 +13,39 @@ open Header (bind_iff)
 
 /-- Check for directives both at top level and inside a procedure. -/
 def physical (slice : Substring) :=
-  (Bodies.directive {} {} ⟨0,slice⟩ none true).isNone && !(Bodies.logicalHead slice || Braced.starts slice || AssemblyText.header slice)
+  (Bodies.directive {} {} ⟨0,slice⟩ none true).isNone && !(Bodies.logicalHead slice || AssemblyText.header slice)
 
 def direct (source : String) := !needsFrameImports source && !Rows.any source (!physical ·)
 
 def Original (p : Option FrameSource) :=
   let frame := p.getD {}
-  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧ ∀ n : Nat, frame.interfaces[n]? = none
+  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧
+    (∀ n : Nat, frame.headers[n]? = none) ∧ ∀ n : Nat, frame.interfaces[n]? = none
 
-theorem Original.none : Original none := ⟨rfl,rfl,by simp⟩
+theorem Original.none : Original none := ⟨rfl,rfl,by simp,by simp⟩
 
-private theorem simple (at_ : physical (r : Row).slice) (clear : ctx.interfaces[r.number]? = none) : Local ctx r := by
+private theorem simple (at_ : physical (r : Row).slice)
+    (raw : ctx.headers[r.number]? = none) (clear : ctx.interfaces[r.number]? = none) : Local ctx r := by
   simp only [physical,Bool.and_eq_true,Bool.not_eq_true',Option.isNone_iff_eq_none] at at_
   obtain ⟨normal,body⟩ := at_
-  obtain ⟨body,instructions⟩ := Bool.or_eq_false_iff.mp body
-  obtain ⟨logical,body⟩ := Bool.or_eq_false_iff.mp body
+  obtain ⟨_,instructions⟩ := Bool.or_eq_false_iff.mp body
   intro cur
   cases cur with
   | none =>
     cases found : Vive.Surface.Lexer.noteRows? r.slice with
     | some _ => simp [Vive.Source.Bodies.directive,found,Id.run] at normal
-    | none => cases ctx.surfaceNotes <;> simpa [Vive.Source.Bodies.directive,logical,clear,found] using normal
-  | some d => simp [Vive.Source.Bodies.directive,body,instructions,clear,Id.run]
+    | none => cases ctx.surfaceNotes <;> simpa [Vive.Source.Bodies.directive,raw,clear,found] using normal
+  | some d => simp [Vive.Source.Bodies.directive,instructions,clear,Id.run]
 
 def scope (file : Option String) (imports : FrameInterface) (prep : Option FrameSource) :=
-  bodyContext file imports (prep.getD {}) false
+  bodyContext file imports (prep.getD {})
 
 /-- Resolve selections in the prepared local and imported type scope. -/
 def initialShapes (imports : FrameInterface) (p : FrameSource) :=
   (imports.includeProvider p.localScope).shapes
 
-theorem contextShapes (file imports prepared retain) :
-    (bodyContext file imports prepared retain).shapes = initialShapes imports prepared := rfl
+theorem contextShapes (file imports prepared) :
+    (bodyContext file imports prepared).shapes = initialShapes imports prepared := rfl
 
 private theorem same_rows (h : direct source) (frame : Original prep) (doc : Document source rows stop) :
     Plain (scope file imports prep) rows := by
@@ -52,7 +53,7 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
   intro r mem
   have empty : (scope file imports prep).sites = #[] := by simp [scope,bodyContext,frame.1]
   refine ⟨?_, (requirePlain_iff ..).mpr (by simp [empty])⟩
-  apply simple (clear := frame.2.2 _)
+  apply simple (raw := frame.2.2.1 _) (clear := frame.2.2.2 _)
   cases e : physical r.slice
   · have bad : Vive.Source.Rows.any source (!physical ·) := doc.any_iff.mpr ⟨_,mem,by simp [e]⟩
     rw [no] at bad
@@ -66,7 +67,7 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
   have absent : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
   let ctx := scope file imports prep
   have local_ := same_rows (file := file) (imports := imports) h frame input
-  have plain : parseCore text file imports prep = Prod.fst <$> ctx.read text (initialShapes imports (prep.getD {})) := by
+  have plain : parseCore text file imports prep = ctx.read text (initialShapes imports (prep.getD {})) := by
     have unexpanded := frame.1
     have empty : (prep.getD {}).checkNames imports = pure () := by
       simp [Vive.Source.FrameSource.checkNames,Vive.Source.LocalNames.Scope.check,frame.2.1]
@@ -74,23 +75,14 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
     all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,
       Vive.Source.coreBodies,ctx,scope,Option.getD,empty,contextShapes]
   rw [plain]
-  change (do let pair ← ctx.read text (initialShapes imports (prep.getD {})); return pair.1) = .ok m ↔ _
-  rw [bind_iff]
-  constructor
-  · rintro ⟨⟨_,_⟩,done,eq⟩
-    cases eq
-    obtain ⟨b,read,closed,result,_⟩ := (read_iff input local_).mp done
-    exact ⟨b,read,closed,result⟩
-  · rintro ⟨b,rows_,closed,result⟩
-    exact ⟨(m,{}),(read_iff input local_).mpr ⟨b,rows_,closed,result,rfl⟩,rfl⟩
-
+  exact read_iff input local_
 
 theorem parseCore_iff (h : direct text) (input : Document text rows stop) :
     parseCore text file imports = .ok m ↔
-      ∃ b, Read (Block (bodyContext file imports {} false)) rows (initial file (initialShapes imports {})) b ∧
+      ∃ b, Read (Block (bodyContext file imports {})) rows (initial file (initialShapes imports {})) b ∧
         b.current = none ∧ b.result = m :=
   parseCore_plain h Original.none input
 
-theorem empty_names (file : Option String) : (bodyContext file {} {} false).calls.nominals = {} := by rfl
+theorem empty_names (file : Option String) : (bodyContext file {} {}).calls.nominals = {} := by rfl
 
 end ViveProofs.CoreSyntax.File

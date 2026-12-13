@@ -22,22 +22,24 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
+/-- A group member is visible only under its public path. -/
+def State.hasRole (s : State) (name : String) :=
+  s.cursor.hasPlace name && !s.logical.any (·.inputGroups.paths.contains name)
+
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
-def forwardRole (site : Token) (key : String) (live : Bool)
-    (place : String → α) (label : String → String := id) : Compile α :=
+def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : String → α) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else do
-    if live && !(← get).cursor.hasPlace key then problem site (missingPlace (label key))
-    else pure (place key)
+  else if live && !s.hasRole key then problem site (missingPlace key)
+  else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
 def forwardActuals (site : Token) (args : List String) (fields : List β)
     (key : β → String) (live : β → Bool) : Compile (List String) :=
   expandRangeM site args fields (· == "..") fun _ omitted => do
-    let physical := (← get).logical.isNone
+    let s ← get
     omitted.mapM fun field =>
-      forwardRole site (key field) (physical || live field) id
+      s.forwardRole site (key field) (s.logical.isNone || live field) id
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

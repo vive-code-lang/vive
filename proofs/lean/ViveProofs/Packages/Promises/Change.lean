@@ -1,14 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Promises.Fields
 
-/-! Comparison of two public offers as emitted by the package query.
-    Numeric schemes and physical members have distinct obligations. -/
+/-! Comparison of two public offers as emitted by the package query. -/
 namespace ViveProofs.Packages.Contracts
 open Lean Vive.Core Vive.Compiler.Package
-open Vive.Surface.Package (SourceScheme)
 open Wire.Object (rows)
 
-variable {m n : Member} {x y : Option Json} {a b : SourceScheme}
+variable {m n : Member} {x y : Option Json}
 
 def Covers (before after : Wire.Object.Fields) :=
   ∀ row ∈ before, ∃ current, (row.1,current) ∈ after ∧ Preserves row.1 row.2 current
@@ -59,29 +57,6 @@ private theorem changes :
 theorem replacement : Entry (Promises.offer m x) (Promises.offer n y) ↔ Replaces m x n y := by
   rw [encoded,encoded,field_comparison (distinct m x) (distinct n y),changes,requirements,promises]
   simp [and_assoc]
-
-def header (s : SourceScheme) := Vive.Surface.SyntaxJson.numericScheme s.unit.declarations[0]!
-
-def Compatible (prior current : SourceScheme) :=
-  Frame.Agree (header current) (header prior) ∧ prior.requirements.implies current.requirements
-
-private theorem unique (s : SourceScheme) : ((supplied s).map Prod.fst).Nodup := by simp [supplied]
-
-theorem compatibility : Entry (Promises.schemeOffer a) (Promises.schemeOffer b) ↔ Compatible a b := by
-  rw [scheme,scheme,field_comparison (unique a) (unique b)]
-  simp [Covers,supplied,Compatible,header,Preserves,arrays,Domain,numeric_roundtrip]
-
-theorem numeric_only : ¬Entry (Promises.schemeOffer a) (Promises.offer n y) := by
-  intro h
-  rw [scheme,encoded,field_comparison (unique a) (distinct n y)] at h
-  obtain ⟨_,m,_⟩ := h ("numeric",toJson a.requirements) (by simp [supplied])
-  simp [extra,fixed] at m
-
-theorem member_only : ¬Entry (Promises.offer m x) (Promises.schemeOffer b) := by
-  intro h
-  rw [encoded,scheme,field_comparison (distinct m x) (unique b)] at h
-  obtain ⟨_,m,_⟩ := h ("trust",toJson m.abi.grants) (by simp [extra,fixed])
-  simp [supplied] at m
 
 namespace Replaces
 variable (h : Replaces m x n y)

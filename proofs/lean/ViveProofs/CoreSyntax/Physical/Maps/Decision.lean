@@ -44,11 +44,11 @@ instance : Decidable (Shape ws) := by
     rw [header_iff.mpr form] at e
     cases e; exact ok
 
-def Start (ws : List String) := ∃ hidden args, ws = start hidden args ∧ Shape args
+def Start (ws : List String) := ∃ hidden args, ws = Vive.Source.sourceHeader (start hidden args) ∧ Shape args
 
 private def pattern : List String → Prop
+  | "pub"::"map"::args => Shape args
   | "map"::args => Shape args
-  | "private"::"map"::args => Shape args
   | _ => False
 
 private theorem pattern_iff : pattern ws ↔ Start ws := by

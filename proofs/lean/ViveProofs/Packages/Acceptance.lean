@@ -46,8 +46,6 @@ theorem checked_source (accepted : Law) (built : req.compileSources units = .ok 
   obtain ⟨expanded,names,_⟩ := Result.bind_ok rest
   refine ⟨p,expanded,linked,names,?_,(accepted expanded units).mp ⟨out,?_⟩⟩
   · unfold LinkRequest.explicitRoots at names
-    split at names
-    · contradiction
     obtain ⟨_,_,done⟩ := Result.bind_ok names
     obtain ⟨_,_,done⟩ := Result.bind_ok done
     split at done <;> cases done <;> rfl

@@ -9,10 +9,10 @@ private def startsWord (row : Substring) (word : String) : Bool :=
   (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
 def publicImport (row : Substring) : Bool :=
-  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import"
 
 def fileGroupDirective (row : Substring) : Bool :=
-  startsWord row "imports" || startsWord row "providers" || publicImport row
+  (startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
@@ -29,7 +29,7 @@ def visibilityWords : List String → List String
   | words => "private" :: words
 
 def usesPublicMarker (words : List String) :=
-  words.head?.any (["proc","method","extern","asm","ambient","table"].contains ·) ||
+  words.head?.any (["proc","method","extern","asm","ambient","table","map"].contains ·) ||
     words.take 2 == ["policy","proc"]
 
 def visibleHeader (words : List String) :=

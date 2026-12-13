@@ -123,6 +123,8 @@ structure Environment where
 abbrev Read := ReaderT Context (StateT Environment (Except String))
 
 def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
+  let (calls,shapes) := source.environment.calls.enter source.declaration.procedure.get!.name source.environment.shapes
+  let source := {source with environment := {source.environment with shapes}}
   let sig := source.signature
   let declared := sig.formals
   let types := declared.map (fun f => (f.name, source.types.resolve ((f.type <|> sig.resultType f.name).getD "word")))
@@ -132,7 +134,6 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
     ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
-  let calls := source.environment.calls.enter source.declaration.procedure.get!.name
   let scope : Scope := {
     ambient := source.body.logical.any (·.arithmetic.ambient)
     declared := Std.HashSet.ofList (declared.map (·.name))}
@@ -399,6 +400,12 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
   return (ctx.calls.resolveTarget qualifier spelling).1
 
+def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
+  ⟨ctx.calls,p.shapes,fun n => p.shapes.placeType? p.types (p.names.place n)⟩
+
+def inputViews (ctx : Context) (s : Environment) :=
+  PlaceScope.inputViews ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
@@ -407,9 +414,7 @@ def syntaxContext : Read SyntaxContext := do
   return ⟨values,c.origin, c.source.body.logical.isSome, s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     c.source.environment.codes.isTable c.source.environment.tables,
-    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
-    c.calls.bufferWindows c.source.environment.shapes
-      (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩
+    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s⟩
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

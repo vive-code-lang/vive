@@ -11,7 +11,6 @@ open Vive.Core Admission
 open Vive.Compiler.Package (Previous packageMemo)
 open Diagnostics.Cache (key restored obtainProc)
 
-abbrev Refine := CheckedProc → Std.HashSet String → Result CheckedProc
 abbrev Saved := Vive.Compiler.Package.Saved
 def savedRows old terms records := (Vive.Compiler.Package.MemoSnapshot.mk old terms).openRows records
 
@@ -57,7 +56,7 @@ theorem recreated (ready : Source c b q) : recreate c b (payload q) = q := by
 
 private theorem declaration (c : Bodies) (b : Body) : (key c b).decl = b.decl ∧ (key c b).code = b.code := ⟨rfl,rfl⟩
 
-theorem restore_source (hit : restored c (packageMemo identity saved f) b = some q) :
+theorem restore_source (hit : restored c (packageMemo identity saved) b = some q) :
     ∃ old, saved.frames[b.decl.name]? = some old ∧ q = recreate c b (retained old) := by
   unfold restored packageMemo at hit
   obtain ⟨old,found,hit⟩ := Option.bind_eq_some.mp hit
@@ -66,12 +65,12 @@ theorem restore_source (hit : restored c (packageMemo identity saved f) b = some
   cases Option.some.inj hit
   exact ⟨old,found,rfl⟩
 
-/-- Reuse against the same pre-refinement frame data. The previous
+/-- Reuse against the same saved frame data. The previous
     signature table and allocated code are unnecessary for replay. -/
-theorem restore_eq (hit : restored c (packageMemo identity saved f) b = some cached)
+theorem restore_eq (hit : restored c (packageMemo identity saved) b = some cached)
     (prior : saved.frames[b.decl.name]? = some old) (done : c.admit b (c.plan b) = .ok fresh)
     (same : retained old = payload fresh) : cached = fresh := by
-  obtain ⟨old',found,rfl⟩ := restore_source (identity := identity) (f := f) hit
+  obtain ⟨old',found,rfl⟩ := restore_source (identity := identity) hit
   cases Option.some.inj (found.symm.trans prior)
   rw [same,recreated (source done)]
 

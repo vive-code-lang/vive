@@ -27,12 +27,12 @@ def main():
     with TemporaryDirectory() as tempdir:
         temp = Path(tempdir)
         entry = temp / "entry.vive"
-        entry.write_text("fn main(input:bytes) -> count first:word\n  return input.len, input[0]\n")
+        entry.write_text("pub fn main(input:bytes) -> count first:word\n  return input.len, input[0]\n")
         assert run("main", "hex:ff", source=entry) == {"status": "ok", "result": [1, 255]}
         assert run("main", "hex:", source=entry) == {"status": "err", "result": None}
-        entry.write_text("fn main(): f64 = 1.0\n")
+        entry.write_text("pub fn main():f64 => 1.0\n")
         assert run(source=entry) == {"status": "ok", "result": 0x3ff0000000000000}
-        entry.write_text("fn main() -> a b:word = 1,2\n")
+        entry.write_text("pub fn main() -> a b:word => 1,2\n")
         assert [row["word"] for row in run(source=entry)["rows"]] == [1, 2]
 
         units = []
@@ -77,17 +77,20 @@ def main():
         assert reused.read_text() == authored
         subprocess.run([os.environ.get("CC", "cc"), *flags, "-I", CORE / "runtime", "-include", reused, "-c", temp / "vive_three_value.c",
                         "-o", temp / "pointer.o"], check=True)
-        missing = subprocess.run([native, "export", fixture, "missing", "vive_missing"], text=True, capture_output=True)
-        assert missing.returncode and "'right' must be live on success" in missing.stderr, missing
 
     assert run("three", "7") == {"status": "ok", "result": [7, 8, 9]}
     assert run("copy_pair", "hex:0123", "hex:0000") == {
         "status": "ok", "result": [], "mutableBytes": [[1, 35]]}
     inputs = ["hex:", "hex:ff", "2", "0", "24", "0"]
-    refused = {"status": "err", "result": None, "mutableBytes": [[2]]}
+    refused = {"status": "err", "result": None, "error": 0x100000001, "mutableBytes": [[2]]}
     assert run("frame_shape", *inputs) == refused
-    probe = json.loads(subprocess.check_output([vive, "opt", "probe", fixture, "frame_shape", "--", *inputs]))
-    assert probe["match"] and probe["reference"] == refused, probe
+    for name, argv, expected in [
+        ("frame_shape", inputs, refused),
+        ("missing", [], {"status": "ok", "result": 1}),
+        ("advance", ["hex:0102", "0"], {"status": "ok", "result": 2, "edits": {"cursor": 1}}),
+        ("advance", ["hex:0102", "1"], {"status": "err", "result": None, "edits": {"cursor": 2}}),
+    ]:
+        subprocess.run([vive, "opt", "probe", fixture, name, "--expect", json.dumps(expected), "--", *argv], check=True)
     print("native: two and three results, refused/faulted calls, result/view aliases and empty ranges passed")
 
 

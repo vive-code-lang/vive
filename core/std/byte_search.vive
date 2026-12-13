@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import word_byte_lanes.vive
+import word_byte_lanes (word_byte_equal_lanes)
 
 places: word
 

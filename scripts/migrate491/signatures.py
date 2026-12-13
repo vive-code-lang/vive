@@ -88,7 +88,9 @@ def headers(src):
         if row[0].column == 1:
             in_interface = kind in ("interface", "dynamic")
         seen = next((i for i, t in enumerate(row) if t.start in choices), None)
-        if kind in ("fn", "proc", "signature"):
+        if kind == "method" and not in_interface:
+            i, kind = intro + 1, "raw_method"
+        elif kind in ("fn", "proc", "signature"):
             if (intro + 1 >= len(row) or row[intro + 1].text == ":"
                     or kind == "signature" and [t.text for t in row[1:3]] == ["edit", ":"]):
                 continue
@@ -107,7 +109,11 @@ def headers(src):
             i, kind = seen, "local"
         else:
             continue
-        selected = choices.get(row[i].start, set())
+        # The draft can also read a partially expanded copy of a declaration.
+        # Its body must land on an actual marker in the authored row.
+        sites = {t.start for t in row if t.text in ("=", "=>")}
+        selected = {s for s in choices.get(row[i].start, ())
+                    if s.marker is None or s.marker in sites}
         name = _name(row, i)
         if not selected and kind in ("fn", "signature"):
             selected = _unexpanded(row, i, name)
@@ -119,8 +125,8 @@ def headers(src):
                      if t.start in markers or t.text == "=>"), len(row))
         if kind == "extern":
             stop = next((j for j in reversed(range(len(row))) if row[j].text == "="), stop)
-        public = first == "pub" or (first != "private" and kind in ("fn", "proc"))
-        physical = kind == "proc" or any(s.physical for s in selected)
+        public = first == "pub" or (first != "private" and kind in ("fn", "proc", "raw_method"))
+        physical = kind in ("proc", "raw_method") or any(s.physical for s in selected)
         result.append(Header(kind, name, public, physical, row[:stop],
                              row[stop:], selected))
     return result
@@ -128,12 +134,12 @@ def headers(src):
 
 def _visibility(src, h):
     tokens = h.tokens
-    if h.kind not in ("fn", "proc"):
+    if h.kind not in ("fn", "proc", "raw_method"):
         return
-    target = "proc" if h.physical else "fn"
+    target = "method" if h.kind == "raw_method" else "proc" if h.physical else "fn"
     first = tokens[0]
     if first.text == "private":
-        if tokens[1].text not in ("fn", "proc"):
+        if tokens[1].text not in ("fn", "proc", "method"):
             src.replace(first.start, first.end, target)
             return
         src.replace(first.start, tokens[1].start, "")
@@ -205,5 +211,5 @@ def _result(src, h):
 def rewrite(src):
     for h in headers(src):
         _visibility(src, h)
-        if h.kind != "proc":
+        if h.kind not in ("proc", "raw_method"):
             _result(src, h)

@@ -540,6 +540,26 @@ pub fn caller(n:word) -> cost special flat:word
         assert observe(fn, 10) == (13, 14, 5)
         self.check_framed()
 
+    def test_forwarded_role_paths(self):
+        charge = """signature Rate(edit base:word, fee:word=3)
+record Price base fee:word derive copy forget
+fn charge(..price:Rate) -> total:word
+  price.base +%= price.fee
+  return price.base
+"""
+        fn = self.export(charge + """fn send(vvarg_5_price_4_base:word):word => vvarg_5_price_4_base
+fn relay(..price:Rate):word => send(vvarg_5_price_4_base: charge(..)?)?
+pub fn caller(seed:word) -> a b c:word
+  price := Price(seed, 77)
+  a = charge(..)?
+  invoke charge(.., b)?
+  c = relay(edit price.base, price.fee)?
+""", [WORD])
+        assert observe(fn, 10) == (13, 16, 19)
+        self.check_framed()
+        self.source.write_text(charge + "pub fn caller(val vvarg_5_price_4_base:word):word => charge(..)?\n")
+        self.assert_rejected([VIVE, "check", self.source], "no visible place 'price.base'")
+
     def test_named_range_inputs(self):
         source = """record Pair before after:word derive copy forget
 record Row tag before middle after tail:word derive copy forget

@@ -39,7 +39,7 @@ theorem Typed.lexical (typed : Typed v f d src p) : Lexical f d src p := by
 def Signature (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=
   let resolve := v.types.resolve
   let loc := (locatedLine f.path d.header).location
-  Types.Declaration src.name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ ∧
+  Types.Declaration src.name ⟨p.name,p.params,p.bounds,p.floatFamily⟩ ∧
   Resolved.Formals resolve p.params loc src.frame p.args ∧
   (p.args.map (·.name)).Nodup ∧
   Resolved.Outputs resolve p.params p.args src.frame.entry src.frame.ok p.yes ∧

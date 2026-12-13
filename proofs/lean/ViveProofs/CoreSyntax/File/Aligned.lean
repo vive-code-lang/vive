@@ -99,10 +99,5 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       · contradiction
       rw [h.2.2.2]
       exact at_.advance_to (stop at_ _)
-    | surface d =>
-      obtain ⟨src,input,_,_,_,_,_,capture,_,eq⟩ := h
-      rw [eq,←pos.source]
-      rw [←pos.source] at input at_
-      exact capture.resume input at_
 
 end ViveProofs.CoreSyntax.File

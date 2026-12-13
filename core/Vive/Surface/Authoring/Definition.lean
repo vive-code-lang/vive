@@ -70,7 +70,8 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     unless ["fn","proc","implements"].contains head.text do continue
     let mut body := chars.starts[i+1]?.getD (last i)
     let mut stop := last i
-    let structured := head.text == "fn" || Source.structuredProc lines[i]!.toSubstring
+    let structured := head.text == "fn" || Source.structuredProc lines[i]!.toSubstring ||
+      (head.text == "implements" && row[2]?.any (·.text == "("))
     if structured then
       let mut indented := false
       for j in [i+1:lines.size] do

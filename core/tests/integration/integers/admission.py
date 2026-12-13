@@ -9,7 +9,7 @@ from check import HERE, SOURCE, VIVE
 def invalid_inputs(root):
     example = root / 'invalid.vive'
     # The carrier can add 2, but the restricted destination cannot store 2.
-    text = (HERE / 'generic.vive').read_text().replace('int.add next x 2 ?', 'int.set next 2')
+    text = (HERE / 'generic.vive').read_text().replace('x + 2', '2')
     example.write_text(text)
     check = subprocess.run([VIVE, 'check', example], capture_output=True)
     assert check.returncode == 1 and b"'2' is outside" in check.stderr
@@ -18,6 +18,8 @@ def invalid_inputs(root):
     assert argument.returncode == 1 and b'expected a decimal' in argument.stderr
     for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
                  'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
+                 'fn id<T:integer>(x:T):T => x\n'
+                 'pub fn bad(flag:bool):bool => id(flag)?',
                  'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
                  'type T = u8\nprivate fn pass<T>(take x:T) -> y:T = move x\n'
                  'fn bad(val x:i64) -> out:u16 = pass(move x)?',

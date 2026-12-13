@@ -84,7 +84,7 @@ def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit
 
 /-- Admit the declaration and its scoped arguments, including borrowed stores. -/
 def checkProfile (d : Proc) (records : List Record) : Result Unit := do
-  let declaration := d.keyParams.isEmpty && d.orderParams.isEmpty &&
+  let declaration := d.bounds.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.callback.isSome && !d.foreignMode.borrowsBytes then
     throw "a scoped callback requires a noescape provider"

@@ -14,15 +14,15 @@ theorem Values.get {g : Env} (h : Values g.records g.slots s) (bound : i < g.slo
   have ok := h _ _ (getElem?_pos g.slots i bound) _ got
   simpa [Env.ty,Env.slot,bound] using ok
 
-theorem Values.read {g : Env} (h : Values g.records g.slots s) (ty : g.ty i = .integer d) (domain : Representable d)
-    (bound : i < g.slots.size) (read : readInteger s (.reg i) = .ok w) : d.contains (d.rep.decode w) := by
+theorem Values.read {g : Env} (h : Values g.records g.slots s) (ty : g.ty i = .integer d) (domain : Representable d.storage)
+    (bound : i < g.slots.size) (read : readInteger s (.reg i) = .ok w) : d.storage.contains (d.storage.rep.decode w) := by
   obtain ⟨v,hit,_⟩ := Result.bind_ok read
   change liveAt s i = .ok v at hit
   have got := slot_value hit
   have value := h.get bound got
   rw [ty] at value
   obtain ⟨n,ok,transport⟩ := value.value.integer domain
-  rw [←read_carrier transport.carrier got read,IntRep.decode_intWord d.rep n (range_of_contains domain ok)]
+  rw [←read_carrier transport.carrier got read,IntRep.decode_intWord d.storage.rep n (range_of_contains domain ok)]
   exact ok
 
 theorem Values.setSlot {g : Env} (old : Values g.records g.slots s)

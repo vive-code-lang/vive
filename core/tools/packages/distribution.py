@@ -66,15 +66,16 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         for field in unit:
             if field != "members":
                 unit[field].extend(image[field])
-    if templates := [t for image in images for t in (image.get("templates") or ())]:
-        unit["templates"] = templates
+    for key in ("templates", "templateBindings"):
+        if rows := [row for image in images for row in image.get(key, ())]:
+            unit[key] = rows
     if data.versions:
         unit["dataReads"] = {n: refs for image in images for n, refs in image.get("dataReads", {}).items()}
     logical = project.images.logical_interfaces(project.packages)
     if logical:
         unit["logical"] = logical
-        unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
-        unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
+    if shared := {n: s for image in images for n, s in image.get("clientSignatures", {}).items()}:
+        unit["clientSignatures"] = shared
     # Downstream table evaluation can call separately compiled helpers.
     index = project.call_index
     body_names = index.reachable(index.tables).union(requested)

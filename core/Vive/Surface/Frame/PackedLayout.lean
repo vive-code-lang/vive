@@ -22,11 +22,28 @@ def PackedLayout.parse? (name : String) (selected := false) : Option PackedLayou
 def PackedLayout.valueType (format : PackedLayout) : String :=
   format.precision.elim "word" IEEE.Precision.spelling
 
+structure OrderedField where
+  source : Expr
+  tag : Token
+  layout : PackedLayout
+  order : Expr
+
+/-- Qualified names and selectors after a subscript denote the same
+    ordered field. Keep the receiver and selector separate until evaluation. -/
+def orderedField? (e : Expr) : Option OrderedField := do
+  let .call t args := e | none
+  if let #[src,order] := args then
+    let width ← t.indexedMethod?
+    return ⟨src,{t with text := width},← PackedLayout.parse? width true,order⟩
+  let #[order] := args | none
+  let root :: fields := t.text.splitOn "." | none
+  let width ← fields.getLast?
+  let fmt ← PackedLayout.parse? width true
+  let src := fields.dropLast.foldl (fun e f => Expr.field e {t with text := f}) (.name {t with text := root})
+  return ⟨src,{t with text := width},fmt,order⟩
+
 def PackedLayout.access? : Expr → Option PackedLayout
   | .field _ tag => parse? tag.text
-  | .call t #[_] => do
-    let [_,width] := t.text.splitOn "." | none
-    parse? width true
-  | _ => none
+  | e => (orderedField? e).map (·.layout)
 
 end Vive.Surface.Frame

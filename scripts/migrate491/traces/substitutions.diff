@@ -1,0 +1,117 @@
+diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Frame/Family/Header.lean
+--- a/core/Vive/Surface/Frame/Family/Header.lean
++++ b/core/Vive/Surface/Frame/Family/Header.lean
+@@ -3,4 +3,5 @@ import Vive.Surface.Frame.CodeColumns.Cells
+ import Vive.Surface.Frame.Family.Range
+ import Vive.Surface.Frame.Substitution
++import Lean.Data.Json
+ 
+ /-! A static loop binds names or tuples from literals and visible declarations. -/
+@@ -22,4 +23,10 @@ structure Scope where
+   sites : Array RowOrigin := #[]
+   rowBindings : Thunk Substitution.Bindings := .pure {}
++  shift : Nat := 0
++
++def Scope.traceSite (s : Scope) (path : String) (t : Token) (data : Lean.Json) : String :=
++  let site := s.sites[t.line-1]?.getD {number := t.line}
++  let pos := (site.number,site.column (t.column+s.shift))
++  "VIVE491 " ++ (Lean.Json.arr #[.str "substitutions", .str (site.file.getD path), Lean.toJson (pos,data)]).compress
+ 
+ def Scope.privateRoots (s : Scope) (line : Nat) :=
+@@ -136,5 +143,10 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
+       let group ← identifier
+       match s.boundRows group.text (tuple || arity > 1) arity with
+-      | .ok rows => return s.contextualRows group rows
++      | .ok rows =>
++        let bound := s.contextualRows group rows
++        if rows != bound then
++          let path := (← get).path
++          dbg_trace (s.traceSite path group (Lean.toJson (group.text,rows)))
++        return bound
+       | .error msg => syntaxError group msg
+   literal arity
+diff --git a/core/Vive/Surface/Frame/Family/Instances.lean b/core/Vive/Surface/Frame/Family/Instances.lean
+--- a/core/Vive/Surface/Frame/Family/Instances.lean
++++ b/core/Vive/Surface/Frame/Family/Instances.lean
+@@ -52,5 +52,5 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Sub
+     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
+     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
+-    (CodeProjection.action w.codes w.path body.rows row env previous).mapError
++    (CodeProjection.action w.codes w.path body.rows row env previous body.first).mapError
+       (LocatedMessage.locate origin (some w.path))
+   else .ok none
+diff --git a/core/Vive/Surface/Frame/Family/Projection.lean b/core/Vive/Surface/Frame/Family/Projection.lean
+--- a/core/Vive/Surface/Frame/Family/Projection.lean
++++ b/core/Vive/Surface/Frame/Family/Projection.lean
+@@ -107,9 +107,9 @@ def keyword? (row : ExpandedRow) : Option String :=
+ 
+ def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
+-    (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) := do
++    (env : Substitution.Bindings) (previous : Option Bool) (offset := 0) : Except String (Option (Nat × FamilyDirective.Action)) := do
+   let key := keyword? row
+   if key == some "for" then
+     let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
+-    let f ← selectTokens codes path ts env
++    let f ← selectTokens codes path (ts.map fun t => {t with line := t.line + offset}) env
+     return some (stop, .rows f none)
+   if FamilyDirective.staged key then
+diff --git a/core/Vive/Surface/Frame/Logical/Static.lean b/core/Vive/Surface/Frame/Logical/Static.lean
+--- a/core/Vive/Surface/Frame/Logical/Static.lean
++++ b/core/Vive/Surface/Frame/Logical/Static.lean
+@@ -117,5 +117,5 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
+   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
+     let last := Rows.stop tokens i
+-    let row ← Elements.row tables path (written tokens i last removed)
++    let row ← Elements.row {tables with shift := tables.shift+removed} path (written tokens i last removed)
+     let out := out ++ row.tokens
+     if row.queries.isEmpty then walkWithQueries tables path tokens last active out
+@@ -143,6 +143,7 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
+       let template := rowTemplate source
+       let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
+-        let bound := bindRow selection.names row (body.shift+removed) template
+-        let nested ← expandWithQueries (tables.withRow selection.names row) path (bound.push tokens.back!)
++        let bound := Elements.observe tables path selection.names row (body.shift+removed) template
++        let inner := {tables.withRow selection.names row with shift := tables.shift+body.shift+removed}
++        let nested ← expandWithQueries inner path (bound.push tokens.back!)
+         let tokens := enclose acc.tokens anchor splice nested.tokens outer n
+         return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
+diff --git a/core/Vive/Surface/Frame/Logical/Static/Elements.lean b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
+--- a/core/Vive/Surface/Frame/Logical/Static/Elements.lean
++++ b/core/Vive/Surface/Frame/Logical/Static/Elements.lean
+@@ -29,4 +29,19 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
+ namespace Elements
+ 
++def observe (tables : Family.Scope) (path : String) (names values : Array String)
++    (removed : Nat) (ts : Array Token) : Array Token := Id.run do
++  let env := Substitution.environment names values
++  let mut stack := []
++  let mut out := bindRow names values removed ts
++  for i in [:ts.size] do
++    let t := ts[i]!
++    let (active,next) := RowBinding.step ts env stack i t
++    stack := next
++    let key := match t.role with | .member k => k | _ => t.text
++    if memberSite ts i && !key.contains '{' then
++      if let some v := active[key]? then
++        out := dbgTrace (tables.traceSite path t (Lean.toJson (t.text,memberSpelling v))) fun _ => out
++  return out
++
+ /-- Each row supplies one parenthesized expression. Its nested readers
+     and refusals belong to the same ordinary operand as a written item. -/
+@@ -35,7 +50,7 @@ def append (site : Site) (out item : Array Token) : Array Token :=
+   ((next.push (site.token "(")) ++ item).push (site.token ")")
+ 
+-def emit (site : Site) (f : Family) (body : Array Token) : Array Token :=
++def emit (tables : Family.Scope) (path : String) (site : Site) (f : Family) (body : Array Token) : Array Token :=
+   let template := rowTemplate body
+-  f.rows.foldl (fun out row => append site out (bindRow f.names row 0 template)) #[]
++  f.rows.foldl (fun out row => append site out (observe tables path f.names row 0 template)) #[]
+ 
+ def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
+@@ -59,5 +74,5 @@ def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
+     | some close =>
+       let (f,first,stop) ← read tables path ts i close
+-      let cells := emit ts[i].toSite f (ts.extract first stop)
++      let cells := emit tables path ts[i].toSite f (ts.extract first stop)
+       let queries := observations tables.codes ts i (first-1)
+       walk tables path ts (max (i+1) stop) (({acc with tokens := acc.tokens ++ cells} : Expanded).merge queries)

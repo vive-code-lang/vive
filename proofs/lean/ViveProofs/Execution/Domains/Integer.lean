@@ -32,22 +32,22 @@ private theorem calculated {op : IntOp} (fit : Representable op.dst) (choice : o
   have run := pass run
   exact contains _ fit choice run
 
-private theorem argument {g : Env} (values : Values g.records g.slots s) (fit : Representable d)
-    (valid : g.intArg (.integer d) d true a) (read : readInteger s a = .ok w) : d.contains (d.rep.decode w) := by
+private theorem argument {g : Env} {d : IntType} (values : Values g.records g.slots s) (fit : Representable d.storage)
+    (valid : g.intArg (.integer d) d.storage true a) (read : readInteger s a = .ok w) : d.storage.contains (d.storage.rep.decode w) := by
   cases a with
   | reg i => exact values.read valid.2 fit valid.1 read
   | lit n => cases read; exact valid.2 rfl
 
-private theorem assigned {g : Env} (values : Values g.records g.slots s) (fit : Representable d)
-    (shape : Scalar g (.integer d) (.integer ⟨.set,src,d⟩ a b)) (read : readInteger s a = .ok raw)
-    (run : IntOp.eval ⟨.set,src,d⟩ raw y = some out) : ∃ n, d.contains n ∧ out = intWord n := by
+private theorem assigned {g : Env} {d : IntType} (values : Values g.records g.slots s) (fit : Representable d.storage)
+    (shape : Scalar g (.integer d) (.integer ⟨.set,src,d.storage⟩ a b)) (read : readInteger s a = .ok raw)
+    (run : IntOp.eval ⟨.set,src,d.storage⟩ raw y = some out) : ∃ n, d.storage.contains n ∧ out = intWord n := by
   obtain ⟨_,type_,_,source,repr,first,_⟩ := shape.2.2
   change some (Ty.integer d) = some _ at type_
   cases Option.some.inj type_
   cases Option.some.inj source
   cases repr
   have legal := argument values fit first read
-  change some (intWord (d.rep.decode (intWord (d.rep.decode raw)))) = some out at run
+  change some (intWord (d.storage.rep.decode (intWord (d.storage.rep.decode raw)))) = some out at run
   rw [IntRep.decode_intWord _ _ (range_of_contains fit legal)] at run
   exact ⟨_,legal,(Option.some.inj run).symm⟩
 
@@ -73,12 +73,13 @@ theorem integer {g : Env} (values : Values g.records g.slots s) (shape : Scalar 
     exact .inr rfl
   cases t <;> first | trivial | contradiction | skip
   rename_i d
-  cases Option.some.inj ty
+  obtain ⟨fn,src,dst⟩ := op
+  have same : d.storage = dst := Option.some.inj ty
+  subst dst
   intro fit
-  have yes : ∃ n, op.dst.contains n ∧ out = intWord n := by
-    by_cases h : op.fn = .set
-    · obtain ⟨fn,src,d⟩ := op
-      cases h
+  have yes : ∃ n, d.storage.contains n ∧ out = intWord n := by
+    by_cases h : fn = .set
+    · cases h
       exact assigned values fit shape read run
     exact calculated fit (shape.2.1.imp_right (fun alt => alt.resolve_left (fun ok => h (set_ ok)))) run
   obtain ⟨n,ok,rfl⟩ := yes

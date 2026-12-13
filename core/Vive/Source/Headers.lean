@@ -40,7 +40,14 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
 def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,visibleHeader (lineTokens r.slice),ctx.file,1⟩
 
-structure Scope where
+structure Settings where
+  codeNames : List Frame.CodeSelection := []
+  columnTypes : Frame.ColumnTypes := {}
+  defaults : Frame.PlaceTypes := {}
+  qualifier : String := ""
+
+structure Scope extends Settings where
+  parents : List Settings := []
   physicalBody : Bool := false
   privateTypes : Overlays := {}
   privateTables : Frame.Tables := {}
@@ -50,11 +57,7 @@ structure Scope where
   tables : Frame.Tables := {}
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
-  codeNames : List Frame.CodeSelection := []
-  columnTypes : Frame.ColumnTypes := {}
-  defaults : Frame.PlaceTypes := {}
   arithmetic : ArithmeticMode := .checked
-  qualifier : String := ""
 
 inductive Entry where
   | skip
@@ -230,7 +233,13 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
-    return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
+    let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
+    return {s with qualifier, parents := s.toSettings :: s.parents}
+  if Bodies.isNamespaceEnd slice then
+    let parent :: parents := s.parents
+      | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "dedent to end a namespace"
+    let settings := {parent with defaults.groups := s.defaults.groups}
+    return {s with toSettings := settings, parents}
   if starts ["arithmetic"] then
     let some arithmetic := Frame.arithmeticMode? slice
       | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"

@@ -18,7 +18,7 @@ theorem fresh_widths (done : Check.floatImplementations scope d = .ok emitted) :
   unfold Check.floatImplementations at done
   obtain ⟨_,check,_⟩ := bind_ok done
   obtain ⟨_,_,check⟩ := bind_ok (of_mapError check)
-  by_cases allowed : (d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+  by_cases allowed : (d.isPrivate && d.bounds.isEmpty &&
       d.nativeLeaf.isNone && d.byteMap.isNone && d.tabulate.isNone) = true
   · simp only [allowed, if_true, pure_bind, params] at check
     obtain ⟨_,run,_⟩ := bind_ok check

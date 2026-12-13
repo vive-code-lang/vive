@@ -56,50 +56,25 @@ private theorem labelLinks (h : Steps LabelField root s text t) :
       exact ((AngleSyntax.literal dot).seq (lexicalName name)).more ih
     · simp at first
 
-/-- The positional statement stream includes a separator after each
-    bare word. One marked operand can span two such grammar entries. -/
-private theorem actualValue (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (h : ActualValue true child 1 s x t) :
-    Span s t ∧ ∃ u, AngleSyntax g value s u ∧ Series g nextArg u t := by
-  unfold ActualValue at h
-  simp only [Bool.true_and] at h
-  have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
-  split at h
-  · rename_i mode
-    simp only [Cursor.separatedMode,Vive.Surface.transferWord,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at mode
-    have kw : (token s).text = "edit" ∨ (token s).text = "move" := mode.1
-    have key : Vive.Identifier.valid (token s).text := by
-      rcases kw with e|e <;> rw [e,Grammar.Lexical.name_iff] <;>
-        simp [Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent]
-    have comma : (token (advance s)).text = "," := by rw [token_advance]; exact mode.2.1
-    have name : AngleSyntax g head s (advance s) := (lexicalName key).grant (forms.get _ core (by simp [shapes]))
-    have word := (Chain.single (m := 1) (Prefix.start name)).syntax forms
-    obtain ⟨_,value,_⟩ := h
-    obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
-    have payload : AngleSyntax g arg _ t := (AngleSyntax.absent.seq val).grant explicit
-    exact ⟨(Span.advance.trans .advance).trans span,_,word,Series.single ((AngleSyntax.literal comma).seq payload)⟩
-  · obtain ⟨span,val⟩ := read.full forms scope h
-    exact ⟨span,_,val,Series.empty⟩
-
 private theorem actual (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : CallActual true child 1 s x t) :
-    Span s t ∧ ∃ u, AngleSyntax g arg s u ∧ Series g nextArg u t := by
+    Span s t ∧ AngleSyntax g arg s t := by
   unfold CallActual at h
   simp only [Bool.true_and,beq_iff_eq] at h
   have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
   split at h
   · obtain ⟨_,_,label,_,value,_⟩ := h
     have step := label.span
-    obtain ⟨span,_,val,extra⟩ := actualValue read forms (scope.next step) value
+    obtain ⟨span,val⟩ := read.full forms (scope.next step) value
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     rw [scope.labels .refl] at key
     have name : AngleSyntax g core s (advance s) := lexicalName key
     have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
-    exact ⟨step.trans span,_,((path.seq (.literal mark)).present.seq val).grant explicit,extra⟩
+    exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots
-    refine ⟨h.span,t,?_,Series.empty⟩
+    refine ⟨h.span,?_⟩
     apply AngleSyntax.grant _ (forms.get "frame-value-argument" (ref "argument-range") (by simp [shapes]))
     apply AngleSyntax.grant _ (forms.get "argument-range" remaining (by simp [shapes]))
     cases h with
@@ -115,8 +90,8 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     | neg minus arg =>
       have item := fieldLiteral forms scope.advance.advance arg (AngleSyntax.literal minus).present (by simp)
       exact start.seq item.left.present
-  · obtain ⟨span,_,val,extra⟩ := actualValue read forms scope h
-    exact ⟨span,_,(AngleSyntax.absent.seq val).grant explicit,extra⟩
+  · obtain ⟨span,val⟩ := read.full forms scope h
+    exact ⟨span,(AngleSyntax.absent.seq val).grant explicit⟩
 
 private theorem parameters (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (rest : Separated (CallActual true child 1) s ys t) :
@@ -126,14 +101,14 @@ private theorem parameters (read : Children g body child) (forms : Supplies g sh
     induction h with
     | stop => exact ⟨.refl,.none⟩
     | more comma value _ ih =>
-      obtain ⟨span,_,tree,extra⟩ := actual read forms here.advance value
+      obtain ⟨span,tree⟩ := actual read forms here.advance value
       obtain ⟨after,last⟩ := ih (here.advance.next span)
-      exact ⟨(Span.advance.trans span).trans after,((AngleSyntax.literal comma).seq tree).more (extra _ last)⟩
+      exact ⟨(Span.advance.trans span).trans after,((AngleSyntax.literal comma).seq tree).more last⟩
   cases rest with
   | first value more =>
-    obtain ⟨span,_,first,extra⟩ := actual read forms scope value
+    obtain ⟨span,first⟩ := actual read forms scope value
     obtain ⟨after,last⟩ := tail (scope.next span) more
-    exact ⟨span.trans after,first.seq (extra _ last)⟩
+    exact ⟨span.trans after,first.seq last⟩
 
 theorem arguments_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (Arguments (CallActual true child)) (optional args ⋅ literal ")") := by

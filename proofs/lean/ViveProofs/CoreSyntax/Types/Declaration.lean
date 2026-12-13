@@ -4,13 +4,17 @@ import ViveProofs.Text.Split
 import Vive.Identifier.Distinct
 
 /-! Declaration names introduce distinct parameters. A bound may
-    request a derived key or ordering, or a single float parameter.
-    The key and ordering lists retain the source order. -/
+    request a derived key, ordering, an integer or a single float
+    parameter. Ordinary bounds retain the source order. -/
 namespace ViveProofs.CoreSyntax.Types
 open Vive.Core
 open Header (bind_iff)
 
-def Bound (b : String) := b = "key" ∨ b = "ord" ∨ b = "float"
+def Bound (b : String) := b = "key" ∨ b = "ord" ∨ b = "integer" ∨ b = "float"
+
+private theorem bound_iff : (b == "float" || (TypeBound.ofName? b).isSome) ↔ Bound b := by
+  unfold TypeBound.ofName?
+  split <;> simp_all [Bound]
 
 def Annotation (fields : List String) (name bound : String) :=
   (fields = [name] ∧ bound = "") ∨ (fields = [name,bound] ∧ Bound bound)
@@ -35,25 +39,33 @@ theorem parameter_iff : ProcedureName.parameter arg = .ok pair ↔ Parameter arg
     constructor
     · intro h
       split at h
-      case h_1 t | h_2 t | h_3 t | h_4 t =>
-        simp only [pure_bind] at h
+      case' h_2 t kind =>
+        by_cases bound_ok : Bound kind
+        case neg =>
+          simp only [mt bound_iff.mp bound_ok, ↓reduceIte] at h
+          contradiction
+        simp only [bound_iff.mpr bound_ok,if_true,pure_bind] at h
+      all_goals try contradiction
+      all_goals
+        try simp only [pure_bind] at h
         obtain ⟨x,id_,tail⟩ := Result.bind_ok h
         obtain ⟨valid,rfl⟩ := Header.identifier_iff.mp id_
         split at tail
         · cases tail
         · rename_i unreserved
           cases tail
-          exact ⟨valid,Bool.eq_false_iff.mpr unreserved,by simp [Annotation,Bound]⟩
-      next => cases h
+          exact ⟨valid,Bool.eq_false_iff.mpr unreserved,by simp_all [Annotation]⟩
     · rintro ⟨valid,avail,spell⟩
       have hit := Header.identifier_iff.mpr ⟨valid,rfl⟩
-      rcases spell with ⟨rfl,rfl⟩ | ⟨rfl,rfl | rfl | rfl⟩ <;>
-        simp [hit,avail,bind,Except.bind,pure,Except.pure]
+      rcases spell with ⟨rfl,rfl⟩ | ⟨rfl,kind⟩
+      · simp [hit,avail,bind,Except.bind,pure,Except.pure]
+      simp [hit,avail,bound_iff.mpr kind,bind,Except.bind,pure,Except.pure]
 
-def select (b : String) (pairs : List (String × String)) := (pairs.filter (·.2 == b)).map Prod.fst
+def select (pairs : List (String × String)) :=
+  pairs.filterMap fun (n,b) => (TypeBound.ofName? b).map (·,n)
 
 def Roles (ps : List (String × String)) (d : ProcedureName) :=
-  d.params = ps.map Prod.fst ∧ d.keyParams = select "key" ps ∧ d.orderParams = select "ord" ps ∧
+  d.params = ps.map Prod.fst ∧ d.bounds = select ps ∧
     d.floatFamily = ps.any (·.2 == "float")
 
 def Declaration (source : String) (d : ProcedureName) :=
@@ -85,9 +97,9 @@ private theorem declared (a : Application src name args) (ps : Each Parameter ar
     · cases h
     · rename_i size
       cases h
-      exact ⟨rfl,⟨rfl,rfl,rfl,rfl⟩,uniq,fun f => Classical.byContradiction fun ne => size ⟨f,ne⟩⟩
+      exact ⟨rfl,⟨rfl,rfl,rfl⟩,uniq,fun f => Classical.byContradiction fun ne => size ⟨f,ne⟩⟩
   · cases d
-    rintro ⟨rfl,⟨rfl,rfl,rfl,rfl⟩,uniq,size⟩
+    rintro ⟨rfl,⟨rfl,rfl,rfl⟩,uniq,size⟩
     have fits : ¬ (binds.any (·.2 == "float") ∧ (binds.map Prod.fst).length ≠ 1) := fun h => h.2 (size h.1)
     simp only [uniq,fits,if_false,true_and]
     rfl
@@ -106,11 +118,11 @@ theorem declaredProc_iff : declaredProc src = .ok d ↔ Declaration src d := by
   · rintro ⟨distinct,float,_,_,a,ps,roles⟩
     exact (declared a ps).mpr ⟨rfl,roles,distinct,float⟩
 
-theorem declaredName_iff : declaredName src = .ok (n,params) ↔ Declaration src ⟨n,params,[],[],false⟩ := by
+theorem declaredName_iff : declaredName src = .ok (n,params) ↔ Declaration src ⟨n,params,[],false⟩ := by
   rw [declaredName,bind_iff]
   constructor
-  · rintro ⟨⟨_,_,k,o,f⟩,ok,end_⟩
-    cases k <;> cases o <;> cases f <;> simp [pure,Except.pure,bind,Except.bind,throw,throwThe] at end_
+  · rintro ⟨⟨_,_,k,f⟩,ok,end_⟩
+    cases k <;> cases f <;> simp [pure,Except.pure,bind,Except.bind,throw,throwThe] at end_
     obtain ⟨rfl,rfl⟩ := end_
     exact declaredProc_iff.mp ok
   · intro h

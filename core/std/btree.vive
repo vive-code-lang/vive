@@ -56,7 +56,8 @@ fn btree_drop<K,V>(take tree)
 
 namespace tree
 
-private fn key_order<K,V> edit nodes entries needle, at edit hit order
+signature Search nodes:&owner entries:&slots<KeyValue<K,V>> needle:&K
+private fn key_order<K,V> ..Search at edit hit order
   let pair:ref<KeyValue<K,V>>, key:ref<K>
   hit = nodes[at]?
   slots.borrow pair entries hit ?
@@ -69,7 +70,7 @@ arithmetic wrapping
 # Check the rightmost key first. Ascending insertions and queries beyond a
 # subtree can select its last child after one comparison. On a miss, pos is
 # the child to descend into or the insertion point in a leaf.
-private fn scan<K,V> edit nodes entries needle, node edit pos hit
+private fn scan<K,V> ..Search node edit pos hit
   let count
   pos = 0
   count = nodes[node]?
@@ -93,7 +94,7 @@ private fn scan<K,V> edit nodes entries needle, node edit pos hit
     goto again
   guard order == 1
 
-private fn find<K,V> edit nodes entries needle, root edit node pos hit
+private fn find<K,V> ..Search root edit node pos hit
   let child
   node = root
   again:
@@ -110,15 +111,10 @@ private fn find<K,V> edit nodes entries needle, root edit node pos hit
 
 namespace
 
-fn btree_contains<K,V> edit tree edit query:K -> found
-  let needle
-  with edit tree as ..
-    slot = pos = node = 0
-    needle = &query
-    if try tree_find(.., slot)
-      found = 1
-    else
-      found = 0
+fn btree_contains<K,V> tree:&BTreeMap<K,V> query:&K -> found
+  if try btree_get_key_value(tree, query, pair)
+    return 1
+  return 0
 
 namespace tree
 
@@ -288,25 +284,6 @@ fn put<K,V> edit tree take key value ! key value
       Resident(slot) =>
         slots.exchange_field entries slot value value ?
         drop value, key
-
-arithmetic checked
-
-# Fast read of a word-valued mapping. The resident key never leaves its slot.
-fn get_word<K> edit tree:BTreeMap<K,word> edit query:K -> value:word
-  let needle, pair:ref<KeyValue<K,word>>, v:ref<word>
-  with edit tree as ..
-    slot = pos = node = 0
-    needle = &query
-    tree_find .. slot else missing
-    slots.borrow pair entries slot else missing
-    v = &pair.value
-    ref.word value v
-    drop pair
-    return
-    missing:
-    fail
-
-arithmetic wrapping
 
 # Remove the first/last/internal slot in a leaf without moving any payload.
 namespace tree
@@ -850,52 +827,12 @@ private fn tree_probe_ref<K,V> nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>
 
 arithmetic checked
 
-# Read-only lookup can return the probed slot directly. Check the right edge
-# first for ordered queries, then scan the preceding entries before following a child.
+# The same descent used by entry tickets also identifies the shared resident.
 fn btree_get_key_value<K,V> ..Reader edit query -> pair
-  let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, root:ref<word>, node count
-  static for item in [nodes, entries, root]
-    item = &tree.item
-  ref.word node root
-  drop(root)
-  order = 0
-  scan:
-  on fail goto missing
-  ref.load count nodes node ?
-  lo = 0
-  guard count != 0 else child
-  at = node +% count
-  tree_probe_ref .. ?
-  guard order != 1 else found
-  drop(pair)
-  if order == 0
-    lo = count
-    goto child
-  last_pos = count -% 1
-  base = node +% 1
-  linear:
-  guard lo < last_pos else child
-  at = base +% lo
-  tree_probe_ref .. ?
-  guard order != 1 else found
-  drop(pair)
-  guard order == 0 else child
-  lo +%= 1
-  goto linear
-  child:
-  # A reused leaf can retain inactive links. Its first child is the leaf marker.
-  at = node +% 10
-  ref.load node nodes at ?
-  guard node != 0
-  at +%= lo
-  ref.load node nodes at ?
-  guard node == 0 -> missing, scan
-  found:
-  drop entries, nodes
-  return
-  missing:
-  drop entries, nodes
-  fail
+  node, pos, hit := 0, 0, 0
+  items := &tree.entries
+  invoke tree_find tree.nodes items query tree.root node pos hit ?
+  slots.borrow pair items hit ?
 
 # Return the closest resident at or beyond the query in the chosen direction.
 # The saved candidate is an entry address in an ancestor node. A later child

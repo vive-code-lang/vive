@@ -67,7 +67,7 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
   case borrow => exact h.borrow shape ran
   case borrowCell => exact h.borrowCell shape ran
   case openSlice => exact h.openSlice shape ran
-  case bank | protocol | choice | call | hash | hashRef | compareKeys | equal | relateRefs => cases ran
+  case bank | protocol | choice | call | openInteger | hash | hashRef | compareKeys | equal | relateRefs => cases ran
   case boolEq =>
     repeat' obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     cases ran; exact h.values

@@ -61,7 +61,7 @@ def entries(table, exports, reserved):
     names = set(exports)
     workers = {}
     for name, spec in table.items():
-        if (not re.fullmatch(r"[A-Za-z][A-Za-z_0-9]*", name) or name.startswith(("vv_", "vive__cleanup_"))
+        if (not re.fullmatch(r"[A-Za-z][A-Za-z_0-9]*", name) or name.startswith("vv_")
                 or name in names or name in reserved):
             raise ValueError(f"native.c_abi needs a distinct public symbol, got {name!r}")
         pattern = r"([A-Za-z][A-Za-z_0-9]*)\s*\((.*)\)\s*->\s*(.*)"

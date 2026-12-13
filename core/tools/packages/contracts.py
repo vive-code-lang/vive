@@ -11,11 +11,8 @@ def caller_signature(signature, frames):
     s = dict(signature)
     frame = frames.get(s["name"], {})
     if logical := frame.get("logical"):
-        s["logicalCall"] = logical
-    if frame and s["linkageOrigin"] is not None:
-        # Module workers number their physical slots. Named arguments and
-        # forwarding still bind against the published source entry.
-        s["sourceEntry"] = frame["entry"]
+        # Shared signatures already carry the public roles and defaults.
+        s.setdefault("logicalCall", logical)
     for field in ("body", "labels", "locals", "location", "cold"):
         s.pop(field, None)
     s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -73,6 +70,8 @@ def contract_index(image):
         index["type/" + name] = r
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
+    for file, scope in image.get("templateBindings", ()):
+        index["templateScope/" + file] = scope
     index["vocabulary"] = vocabulary + [dict(s, source=caller_signature(s["source"], frames)) for s in image["slices"]]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
@@ -82,7 +81,10 @@ def contract_index(image):
 
 def public_contracts(index, providers):
     """Read imported declarations only when projecting method bindings."""
-    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
+    templates = {"template/" + name for key, module in index.items() if key.startswith("module/")
+                 for name in module["templates"].values()}
+    visible = {key: value for key, value in index.items()
+               if key in templates or not key.startswith(("impl/", "templateScope/", "template/"))}
     if methods := index["bindings"]:
         visible["bindings"] = public_bindings(methods, providers)
     return visible
@@ -144,7 +146,7 @@ def declaration_versions(index, old, revision):
         before, after = prior.get(key), index.get(key)
         if before == after:
             continue
-        if key.startswith("template/"):
+        if key.startswith(("template/", "templateScope/")):
             # Expanded procedures and types carry their own revisions.
             static = revision
             continue

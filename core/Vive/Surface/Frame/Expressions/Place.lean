@@ -46,9 +46,12 @@ structure Place where
   root : String
   fields : List String
 
-def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
+def placeToken (t : Token) (arg : Expr) : Compile Token := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
-  let path ← resolve (".".intercalate (base.text :: fields))
+  return {t with text := ".".intercalate (base.text :: fields)}
+
+def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
+  let path ← resolve (← placeToken t arg).text
   let parts := path.splitOn "."
   return ⟨parts.head!,parts.tail!⟩
 
@@ -193,22 +196,23 @@ structure PackedIndex where
   layout : PackedLayout
   pos : Expr
   stride : Nat
+  order? : Option Expr
 
-def packedIndex? (base index : Expr) (dynamic := false) : Compile (Option PackedIndex) := do
+def packedIndex? (base index : Expr) : Compile (Option PackedIndex) := do
   let byte := index.bytePosition?
-  let access := fun src tag (fmt : PackedLayout) =>
-    some {source := src,tag,layout := fmt,pos := byte.getD index,stride := if byte.isSome then 1 else fmt.bytes : PackedIndex}
-  if dynamic then
-    let .field src tag := base | problem (base.site.token "") "expected view.layout(endian)"
-    let some fmt := PackedLayout.parse? tag.text true | problem tag "unknown packed layout"
-    return access src tag fmt
+  let access := fun src tag (fmt : PackedLayout) order? =>
+    some {source := src,tag,layout := fmt,order?,pos := byte.getD index,
+          stride := if byte.isSome then 1 else fmt.bytes : PackedIndex}
+  if let some ordered := orderedField? base then
+    let src := ((← byteProjection? ordered.source).map Prod.fst).getD ordered.source
+    return access src ordered.tag ordered.layout (some ordered.order)
   let view ← indexedBytes? base
   let fmt := view.bind (·.2.packedFormat?)
   if byte.isSome && !fmt.any (!·.isPacket) then
     problem (index.site.token "@") "expected a scalar packed layout for a byte address"
   let some (src,_) := view | return none
   let scalar := (fmt.filter (!·.isPacket)).getD (.integer .u8)
-  return access src (base.site.token scalar.spelling) (PackedLayout.ofFormat scalar)
+  return access src (base.site.token scalar.spelling) (PackedLayout.ofFormat scalar) none
 
 /-- A full window on a fixed array selected from an object view lends
     the original field. Bare indexed edits use a resident snapshot. -/

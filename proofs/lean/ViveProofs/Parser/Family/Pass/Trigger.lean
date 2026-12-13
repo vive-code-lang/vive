@@ -31,6 +31,7 @@ noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) :
     else if Vive.Source.projectedCollection line.toSubstring then .project
     else if Directive.Defines line then .definition
     else if Directive.Applies line.toList [] then .instance_
+    else if Vive.Source.Bodies.isNamespace line.toSubstring then .iteration
     else if Directive.Selection line.toList [] then if StaticBlock.needsScope line then .iteration else .selection
     else .literal
 

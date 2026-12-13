@@ -1,4 +1,4 @@
-"""Resolve generic, mapped and foreign private procedures across a cyclic pair of imports."""
+"""Resolve generic, mapped and foreign procedures across a cyclic pair of imports."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
@@ -9,11 +9,11 @@ BIN = CORE / '.lake/build/bin'
 
 
 def module(peer, name, value, private):
-    visibility = 'private ' if private else ''
+    visibility = '' if private else 'pub '
     return f"""import {peer}.vive
 extern c proc raw = host_{name} in out?:word ok out err -
 
-private proc worker<T> in n:word token:T out?:word ok = out err =
+proc worker<T> in n:word token:T out?:word ok = out err =
   locals next:word
   eq n 0 else again
   set out {value}
@@ -29,11 +29,11 @@ end
   return ok
 end
 
-private table delta u8
+table delta u8
   {value}
 end
 
-proc {name} in n:word token:word out?:word ok = out err =
+pub proc {name} in n:word token:word out?:word ok = out err =
   locals first:word second:word index:word
   call worker<word> n token first ?
   call preference second ?
@@ -44,13 +44,13 @@ proc {name} in n:word token:word out?:word ok = out err =
   return ok
 end
 
-private proc transform in x:word ok = err =
+proc transform in x:word ok = err =
   add x x {value}
   return ok
 end
 map {name}_map u8 u8 transform
 
-proc {name}_host in out?:word ok out err -
+pub proc {name}_host in out?:word ok out err -
   call raw out ?
   return ok
 end
@@ -59,7 +59,7 @@ end
 
 ROOT = """import left.vive
 import right.vive
-proc sum in n:word out?:word ok = out err =
+pub proc sum in n:word out?:word ok = out err =
   locals token:word a:word b:word visible:word
   set token 0
   call left n token a ?
@@ -69,7 +69,7 @@ proc sum in n:word out?:word ok = out err =
   add out out visible
   return ok
 end
-proc hosts in out?:word ok out err -
+pub proc hosts in out?:word ok out err -
   locals a:word b:word
   call left_host a ?
   call right_host b ?
@@ -131,10 +131,10 @@ def check():
         refused([BIN / 'vive', 'check', root], "procedure 'worker' is private to its module")
         root.write_text(ROOT.replace('call preference visible ?', 'call raw visible ?'))
         refused([BIN / 'vive', 'check', root], "procedure 'raw' is private to its module")
-        root.write_text(ROOT + '\nproc preference in out?:word ok out err -\n  set out 1\n  return ok\nend\n')
+        root.write_text(ROOT + '\npub proc preference in out?:word ok out err -\n  set out 1\n  return ok\nend\n')
         refused([BIN / 'vive', 'check', root], "duplicate procedure 'preference'")
         root.write_text(ROOT)
-        left.write_text(left.read_text() + '\nprivate proc raw in out?:word ok out err -\n  set out 0\n  return ok\nend\n')
+        left.write_text(left.read_text() + '\nproc raw in out?:word ok out err -\n  set out 0\n  return ok\nend\n')
         refused([BIN / 'vive', 'check', root], "duplicate procedure 'raw'")
     print('Scoped private calls, recursion, maps, native grants and duplicate-name rejections passed.')
 

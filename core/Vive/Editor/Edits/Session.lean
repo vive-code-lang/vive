@@ -90,12 +90,9 @@ private def contracts (input : Program) (members : Array Member) (names : Option
       (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
     if p.capabilities.used then facts := ("grants",toJson p.capabilities) :: facts
     if let some f := d.bind (·.procedure) then
-      if let some shape := Compiler.Package.Promises.logicalShape? f.frame then
-        facts := ("logical",shape) :: facts
-    if let some ranges := input.authored.bounds[p.name]? then facts := ("ranges",toJson ranges) :: facts
-    if let some declared := input.authored.shared[p.name]? then
-      facts := ("value",declared) :: facts
-    else if let some values := input.authored.values[site]? then
+      let shape := input.authored.shared.getD p.name (Compiler.Package.Promises.sourceShape f.frame)
+      facts := ("logical",shape) :: facts
+    if let some values := input.authored.values[site]? then
       if values.size == 1 then facts := ("value",values[0]!.contract) :: facts
       else instances := instances.alter site fun names => some ((names.getD #[]).push p.name)
     rows := rows.push (p.name,(toJson api).mergeObj (Json.mkObj facts))
@@ -106,9 +103,6 @@ private def contracts (input : Program) (members : Array Member) (names : Option
 
 private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
   let abi ← Compiler.HostCall.prepare input.checked name args
-  let words := abi.arguments.toArray.map (·.word?)
-  let bounds := input.authored.bounds.getD name []
-  if bounds.any (fun r => r.when == "entry" && !r.accepts words) then return abi.refused
   abi.reference input.checked name
 
 /-- Select contracts after resolving authored names in the inventory. Reference

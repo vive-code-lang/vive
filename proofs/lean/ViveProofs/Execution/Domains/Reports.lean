@@ -14,7 +14,7 @@ open ViveProofs.CoreSyntax.Types (Each each_iff)
 
 def Encodes : Ty → UInt64 → Prop
   | .fp p,w => ∃ bits : Vive.IEEE.Raw p, w = bits.toNat.toUInt64
-  | .integer d,w => Representable d → Encodable d w
+  | .integer d,w => Representable d.storage → Encodable d.storage w
   | .boolean,w => w ≤ 1
   | .octet,w => Encodable .octet w
   | .word,w => Encodable .word w
@@ -73,7 +73,7 @@ theorem encoded (shape : @Shaped r rs (layout rs t) v) (h : Denotes t v) (held :
     intro fit
     obtain ⟨n,ok,part⟩ := h.integer fit
     rw [←scalar_carrier part.carrier held read]
-    simp only [Encodable,IntRep.decode_intWord d.rep n (range_of_contains fit ok),true_and]
+    simp only [Encodable,IntRep.decode_intWord d.storage.rep n (range_of_contains fit ok),true_and]
     simpa [IntDomain.contains] using ok
 
 def published (d : Proc) := (ports d).zipIdx.filter (·.1.publishes)

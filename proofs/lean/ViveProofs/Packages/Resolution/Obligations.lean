@@ -88,10 +88,10 @@ theorem Discharged.bound (ready : Discharged r i) (ok : check raw = .ok p) (hit 
     Valid p.records k.duty ((Ty.var n).subst (q.decl.params.zip i.types)) := by
   have valid := (check_signatures ok q (findDecl?_member hit).1 {}).2.2.2.1
   have fact := r.declared (findDecl?_member hit).1 claim
-  simp only [Requirements.bounds,List.mem_append,List.mem_map,Prod.mk.injEq,exists_eq_right] at claim
-  rcases claim with ⟨_,x,rfl,rfl⟩|⟨_,x,rfl,rfl⟩
-  · exact ready _ hit .key (by decide) _ (valid _ (List.mem_append_left _ x)) fact
-  · exact ready _ hit .order (by decide) _ (valid _ (List.mem_append_right _ x)) fact
+  obtain ⟨⟨kind,x⟩,member,eq⟩ := List.mem_map.mp claim
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
+  have param := valid x (List.mem_map_of_mem (f := Prod.snd) member)
+  cases kind <;> exact ready _ hit _ (by decide) x param fact
 
 theorem Discharged.declared (ready : Discharged r i) (ok : check raw = .ok p) (hit : p.findProc? i.name = some q) :
     Requirements.checkArguments p.records q.decl (q.decl.params.zip i.types) = .ok () := by

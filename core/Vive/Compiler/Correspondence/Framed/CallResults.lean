@@ -76,7 +76,10 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
   let destinations ← outs.mapM fun places => do
     unless places.length = callee.successResults.length do throw "result binding arity"
     (callee.successResults.zip places).mapM fun (f, d) => do
-      return (f.name, ← d.allocate (storage f).ty)
+      let ty := (storage f).ty
+      let dst ← d.allocate ty
+      if physical && (d matches .binding _ true) && (← get).scope.inner then beginResult site dst ty
+      return (f.name, dst)
   let vacants := callee.frame.formals.filter (!·.live)
   let st ← get
   let ctx ← read
@@ -268,8 +271,9 @@ def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : R
   let route := Rescue.mk (some no) (steps.takeWhile (·.id != keep))
   return .branch yes (← route.route)
 
-def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String) (edge : Option Core.Check.Continuation) :
+    Read (Arguments × CallFrame × EditCall.Plan) := do
   let declared := (← get).newlyDeclared
   let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
   let args := (← callee.evaluate given true (resultHints dest expected) separate).val
@@ -306,19 +310,30 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let plan ← if edit : EditCall.EditedRow args owner slot then
         liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
       else throw "no edit of the first resident"
-    let route ← args.testedEdge (edge.getD .propagate)
-    args.invoke (effect site "edit.call" plan.request route)
-    modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
-    if edge.isSome then return []
-    return (← frame.accepted site).results
+    return (args,frame,plan)
+
+def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuation) : Read Unit := do
+  effect plan.site "edit.call" plan.request edge
+  modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
+
+def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+  let (args,frame,plan) ← callee.prepareResident given dest expected edge
+  let route ← args.testedEdge (edge.getD .propagate)
+  args.invoke (plan.dispatch route)
+  if edge.isSome then return []
+  return (← frame.accepted plan.site).results
 
 def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
 
-def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String := none) : Read (List String) := do
+def Callee.selectsResident (c : Callee) (given : List Input) : Read Bool :=
   let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given
     else ((c.arguments given).toOption.map BoundInputs.actuals).getD given
-  let selected ← actuals.anyM residentOperand
+  actuals.anyM residentOperand
+
+def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String := none) : Read (List String) := do
+  let selected ← c.selectsResident given
   let values ← if selected then c.resident given dest expected else c.bind given dest expected
   let [src] := values | return values
   let dst ← match dest with

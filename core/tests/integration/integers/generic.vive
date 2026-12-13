@@ -1,7 +1,15 @@
-fn advance<T>(x:T) -> next:T
-  int.add next x 2 ?
-  return
-
+type T = u8
+fn advance<T:integer>(x:T):T => x + 2
+fn earlier<T:integer>(a b:T):bool => a < b
+fn convert<T:integer,U:integer>(x:T):U => U(x)?
+fn step<T:integer>(edit x:T)
+  x += 1
+fn choose<T:integer>(left:bool, a b:T):T => if left then a else b
 type Band = range<20,40,u8>
 pub fn bounded(x:Band):Band => advance(x)?
 pub fn signed(x:i8):i8 => advance(x)?
+pub fn first(x y:i16):i16 => choose(earlier(x, y)?, x, y)?
+pub fn change(x:i8):u8
+  state := x
+  step(edit state)?
+  return convert<i8,u8>(state)?

@@ -7,9 +7,11 @@ import Vive.Core.Native
 namespace Vive.Compiler.Opt
 open Core Lean
 
-def Root.cExport (entry : Root) (r : Request) (finish : Native.Lowering → C.Export → α) : Result α := do
+def Root.cExport (entry : Root) (r : Request) (finish : Native.Lowering → C.Export → α)
+    (byValue := false) : Result α := do
   let (graph,_) ← entry.concrete.get
-  renderSpecialized graph entry.name "vive_probe" r.trusted .external finish (policy := r.policy) (options := r.options)
+  renderSpecialized graph entry.name "vive_probe" r.trusted .external finish
+    (policy := r.policy) (options := r.options) (byValue := byValue)
 
 private def checkedProcess (cmd : String) (args : Array String) : IO String := do
   let p ← IO.Process.output {cmd,args}
@@ -42,7 +44,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
   let name ← if guards && r.worker.isSome then
     (·.worker) <$> IO.ofExcept (entry.select r.worker)
     else pure entry.name
-  let (unit,worker) ← IO.ofExcept <| entry.cExport r fun lowering unit =>
+  let (unit,worker) ← IO.ofExcept <| entry.cExport r (byValue := !abi.errors.isEmpty) fun lowering unit =>
     (unit,if guards then lowering.worker? name else none)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
@@ -54,7 +56,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry r.root).decl)
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry r.root).decl unit.publicHeader)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow

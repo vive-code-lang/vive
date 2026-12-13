@@ -92,17 +92,9 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
       effects := if summaries then some (effects.published n abi.symbol) else none
       retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
 
-def admissionProgram (program : Program) (origins : Std.HashMap String String)
-    (edits : Std.HashMap String (List Nat)) :=
+def admissionProgram (program : Program) (origins : Std.HashMap String String) :=
   if origins.isEmpty then program else
-    {program with procs := program.procs.map fun p =>
-      let args := match edits[p.name]? with
-        | none => p.args
-        | some positions =>
-          let slots := positions.foldl (fun (args : Array Slot) i =>
-            args.modify i fun s => {s with binding := some (.edit s.name)}) p.args.toArray
-          slots.toList
-      {p with linkageOrigin := origins[p.name]?, args}}
+    {program with procs := program.procs.map fun p => {p with linkageOrigin := origins[p.name]?}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
     (requirements : Requirements.Table) (row : Admission.Row)
@@ -171,18 +163,17 @@ def bindDisposers (p : Program) (imports : List Record) : Program := Id.run do
 
 /-- The checker and saved rows must see the same resolved storage policies. -/
 def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
-    (origins : Std.HashMap String String) (edits : Std.HashMap String (List Nat)) :=
-  admissionProgram (bindData (bindDisposers p dep.records) symbols) origins edits
+    (origins : Std.HashMap String String) :=
+  admissionProgram (bindData (bindDisposers p dep.records) symbols) origins
 
 def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
-    (hidden : Std.HashSet String) (refine : CheckedProc → Std.HashSet String → Result CheckedProc)
-    (edits : Std.HashMap String (List Nat)) (dataSymbols : List (String × Nat))
+    (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
     (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
   let dependencies := [dep]
-  let program := preparedSource source.program dep dataSymbols origins edits
+  let program := preparedSource source.program dep dataSymbols origins
   let deps ← imported dependencies
   let saved := previous.openRows program.records
-  let memo := packageMemo identity saved refine
+  let memo := packageMemo identity saved
   let snap ← Core.checkPackage program deps memo
   let p := snap.checked
   let rows := snap.rows
@@ -206,10 +197,8 @@ def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.H
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
-    (hidden : Std.HashSet String := {})
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
-    (edits : Std.HashMap String (List Nat) := {}) (dataSymbols : List (String × Nat) := []) : Result Product :=
-  withDeclarations modules dependencies (admitDeclared identity previous origins hidden refine edits dataSymbols)
+    (hidden : Std.HashSet String := {}) (dataSymbols : List (String × Nat) := []) : Result Product :=
+  withDeclarations modules dependencies (admitDeclared identity previous origins hidden dataSymbols)
 
 /-- A dependency changed optional effects or native ABI facts while the
     admission inputs stayed equal. Recompute summaries over admitted graphs. -/

@@ -8,14 +8,14 @@ open Grammar (Rule Rules)
 open Grammar.Rule (ref literal)
 open Grammar.Angles (Supplies Grants)
 
-theorem lit (kw : keyword s = word) (text : word ≠ "") : AngleSyntax g (literal word) s (advance s) :=
-  .literal (keyword_text kw text)
+theorem lit (kw : keyword s = word) : AngleSyntax g (literal word) s (advance s) :=
+  .literal kw
 
 theorem unary (read : Children g body child) (scope : Scope g body s)
-    (kw : keyword s = word) (text : word ≠ "") (op : Grants g "prefix-op" (literal word))
+    (kw : keyword s = word) (op : Grants g "prefix-op" (literal word))
     (child : child 12 (advance s) e t) : Span s t ∧ Prefix g s t := by
   obtain ⟨span,tree⟩ := read.chain 12 (by decide) scope.advance child
-  exact ⟨Span.advance.trans span,.unary ((lit kw text).grant op) tree.only⟩
+  exact ⟨Span.advance.trans span,.unary ((lit kw).grant op) tree.only⟩
 
 private theorem choose_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
     (kw : keyword s = "if") (h : Choose child s e t) : Span s t ∧ Prefix g s t := by
@@ -26,13 +26,13 @@ private theorem choose_syntax (read : Children g body child) (forms : Supplies g
   have second := (first.trans b).trans .advance
   obtain ⟨c,right⟩ := read.full forms (scope.next second) no
   have pair := (AngleSyntax.literal then_).seq (left.seq ((AngleSyntax.literal else_).seq right))
-  have form := (lit kw (by decide)).seq (test.seq pair)
+  have form := (lit kw).seq (test.seq pair)
   exact ⟨second.trans c,.start (form.grant (forms.get _ choose (by simp [shapes])))⟩
 
 private theorem boolean (forms : Supplies g shapes)
-    (kw : keyword s = word) (text : word ≠ "") (include_ : Grants g "atom" (literal word)) :
+    (kw : keyword s = word) (include_ : Grants g "atom" (literal word)) :
     Span s (advance s) ∧ Prefix g s (advance s) :=
-  ⟨.advance,.atom forms ((lit kw text).grant include_)⟩
+  ⟨.advance,.atom forms ((lit kw).grant include_)⟩
 
 private theorem bracket_items (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : Steps (BracketItem child) xs s ys t) :
@@ -60,11 +60,11 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
     obtain ⟨bracket,_,args,_⟩ := h
     obtain ⟨span,list⟩ := arguments_syntax read forms scope.advance.advance args
     have form : AngleSyntax g contextual s t :=
-      (lit kw (by decide)).seq ((AngleSyntax.literal bracket).seq list)
+      (lit kw).seq ((AngleSyntax.literal bracket).seq list)
     exact ⟨(Span.advance.trans .advance).trans span,.start (form.grant (forms.get _ contextual (by simp [shapes])))⟩
   · rename_i kw
     obtain ⟨z,_,rfl⟩ := h
-    have form : AngleSyntax g zero s _ := (lit kw (by decide)).seq (AngleSyntax.literal z)
+    have form : AngleSyntax g zero s _ := (lit kw).seq (AngleSyntax.literal z)
     exact ⟨Span.advance.trans .advance,.start (form.grant (forms.get _ zero (by simp [shapes])))⟩
   · rename_i kw
     exact choose_syntax read forms scope kw h
@@ -72,26 +72,26 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
   · rename_i kw
     obtain ⟨_,items,_⟩ := h
     obtain ⟨span,_,values,close⟩ := bracket_items read forms scope.advance items
-    have form : AngleSyntax g bracket s t := (lit kw (by decide)).seq (values.seq close)
+    have form : AngleSyntax g bracket s t := (lit kw).seq (values.seq close)
     exact ⟨Span.advance.trans span,.start (form.grant (forms.get _ bracket (by simp [shapes])))⟩
   all_goals rename_i kw
   all_goals try simp only [kw,Initial] at h
   all_goals try solve
     | obtain ⟨_,v,_⟩ := h
-      exact unary read scope kw (by decide) ((common forms).get _ _ (by simp [expressionShapes])) v
+      exact unary read scope kw ((common forms).get _ _ (by simp [expressionShapes])) v
   · obtain ⟨name,_,b,_⟩ := h
     obtain ⟨span,id,block⟩ := scope.spawned .refl kw name b
     have valid : AngleSyntax g (Rule.token "IDENT") _ _ := .lexical id
-    have form := (lit kw (by decide)).seq (valid.seq block)
+    have form := (lit kw).seq (valid.seq block)
     exact ⟨(Span.advance.trans .advance).trans span,
       .atom forms (form.grant ((common forms).get _ ValueShapes.spawn (by simp [expressionShapes])))⟩
   all_goals try solve
     | obtain ⟨_,rfl⟩ := h
-      exact boolean forms kw (by decide) ((common forms).get _ _ (by simp [expressionShapes]))
+      exact boolean forms kw ((common forms).get _ _ (by simp [expressionShapes]))
   · obtain ⟨_,v,close,rfl⟩ := h
     obtain ⟨span,tree⟩ := read.full forms scope.advance v
     have list := tree.grant (forms.get "logical-values" value (by simp [shapes]))
-    have form := (lit kw (by decide)).seq (list.seq (AngleSyntax.literal close))
+    have form := (lit kw).seq (list.seq (AngleSyntax.literal close))
     exact ⟨(Span.advance.trans span).trans .advance,.start (form.grant (forms.get _ group (by simp [shapes])))⟩
   split at h
   · rename_i quote

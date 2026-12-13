@@ -28,8 +28,8 @@ mutual
         return ⟨same ▸ Octet.means b.down⟩
       else none
     | .integer r,.scalar (.integer d) => do
-      if same : d.rep = r then
-        let b ← body? q (Integer.code d.rep) 3
+      if same : d.storage.rep = r then
+        let b ← body? q (Integer.code d.storage.rep) 3
         return ⟨same ▸ Integer.means b.down⟩
       else none
     | plan,.product width fs => do

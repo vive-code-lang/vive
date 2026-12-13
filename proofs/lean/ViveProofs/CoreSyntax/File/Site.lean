@@ -79,9 +79,7 @@ theorem procedure_named (physical : direct text) (cache : Original prepared?)
 theorem procedure_site (format : standalone text) (read : Vive.Source.parse text file = .ok m)
     (member : d ∈ m.declarations.toList) (proc : ProcedureBlock d) :
     ∃ rows stop, Document text rows stop ∧ Site file rows d := by
-  have physical := (parse_iff format).mp read
-  have direct_ := (Bool.and_eq_true_iff.mp format).2
-  obtain ⟨rows,stop,doc,raw,site,eq⟩ := procedure_named direct_ Original.none ((source_iff direct_).mpr physical) member proc
+  obtain ⟨rows,stop,doc,raw,site,eq⟩ := procedure_named format Original.none read member proc
   change raw = d at eq
   exact ⟨rows,stop,doc,eq ▸ site⟩
 

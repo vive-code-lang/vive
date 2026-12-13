@@ -64,16 +64,14 @@ def expected(is_map,n,target,denied):
 
 def negatives(tmp):
     programs={
-        'tree_view': ('proc bad in tree:BTreeMap<word,word> q:word ok = err =\n'
-                      '  locals src:ref<BTreeMap<word,word>> key:ref<word> pair:ref<KeyValue<word,word>>\n'
-                      '  ref.local src tree\n  ref.local key q\n  call btree_get_key_value<word,word> src key pair else miss\n'
-                      '  drop key\n  drop src\n  fault\nmiss:\n  fault\nend','live read span or reference'),
-        'slots_origin': ('proc bad in a:ref<slots<word>> b:ref<slots<word>> out?:ref<word>@a ok a b out err a b\n'
-                         '  slots.borrow out b 0 else miss\n  return ok\nmiss:\n  return err\nend','must derive from'),
-        'slots_edit': ('proc bad in store:slots<word> value:word ok = err =\n'
-                       '  locals view:ref<slots<word>> held:ref<word>\n  ref.local view store\n'
-                       '  slots.borrow held view 0 else miss\n  slots.put store 0 value else bad\n'
-                       '  fault\nbad:\n  fault\nmiss:\n  fault\nend','live read span or reference'),
+        'tree_view': ('fn bad(take tree:BTreeMap<word,word>, q:word) -> result:word\n'
+                      '  using tree\n  pair := btree_get_key_value(&tree, &q)?\n'
+                      '  drop tree\n  return pair.value','live read span or reference'),
+        'slots_origin': ('fn bad(a:&slots<word>, b:&slots<word>) -> out:ref<word>@a\n'
+                         '  slots.borrow out b 0 ?','must derive from'),
+        'slots_edit': ('fn bad(edit store:slots<word>, value:word) -> result:word\n'
+                       '  let held:ref<word>\n  slots.borrow held store 0 ?\n'
+                       '  slots.put store 0 value ?\n  ref.word result held','live read span or reference'),
     }
     for name,(body,reason) in programs.items():
         p=tmp/f'{name}.vive'

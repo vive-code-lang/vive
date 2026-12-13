@@ -56,6 +56,10 @@ private def boundTarget? (s : Callables) (key : AssociationKey) (method : String
 /-- A nominal declaration and its inherent procedure belong to the same owner.
     Package symbols can differ from the qualified names in the caller. -/
 private def inherentTarget? (s : Callables) (name method : String) : Option String := do
+  if s.fileScope.isSome then
+    let target ← s.inherent? name method
+    guard ((s.find? target).any (·.frame.member.isNone))
+    return target
   let owner := (s.package.bind (·.typeName? name)).getD name
   let target := owner ++ "_" ++ method
   let c ← s.find? target

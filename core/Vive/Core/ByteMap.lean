@@ -45,7 +45,7 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
   let declaration : Proc := {
     name, origin, location, isPrivate, params := [], labels := [], body := #[], locals := [],
     args := inputs ++ [slot "out" .word false], yes := names ++ ["out"], no := names,
-    byteMap := some spec }
+    byteMap := some spec, spawn? := spec.spawn? }
   unless emitBody do return declaration
   let inputBytes := toString spec.input.bytes
   let outputBytes := toString spec.output.bytes

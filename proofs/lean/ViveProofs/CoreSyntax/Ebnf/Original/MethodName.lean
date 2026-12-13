@@ -33,7 +33,7 @@ private theorem selects {d : Declaration} (h : MethodToken d.header.words s) (pa
 
 def MethodIdentity (n : ProcedureName) (p : Proc) :=
   p.name = n.name ∧ p.params = n.params ∧ p.isMethod ∧
-    p.keyParams = n.keyParams ∧ p.orderParams = n.orderParams ∧ p.floatFamily = n.floatFamily
+    p.bounds = n.bounds ∧ p.floatFamily = n.floatFamily
 
 private theorem typed {v : Vocabulary} (ok : Linked.read v f (pending path d s args) = .ok p) :
     ∃ n, Types.Declaration s n ∧ MethodIdentity n p := by

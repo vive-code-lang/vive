@@ -13,6 +13,5 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
   localFiles : Bool := false
-  missingTemplates : Std.HashSet String := {}
 
 end Vive.Compiler.Package

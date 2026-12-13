@@ -23,6 +23,29 @@ end
 """)
         self.assert_rejected([VIVE, "check", self.source], "caller.vive:6", "column 1")
 
+    def test_defaults_before_required_places(self):
+        rates = """signature Rate(base:word, fee:u8=3)
+fn add(..cost:Rate, edit total:word, factor:u8=2)
+  total +%= (cost.base +% word(cost.fee)) *% word(factor)
+"""
+        self.source.write_text(rates)
+        call = self.signature("add")["calls"][0]["text"]
+        source = rates + f"""fn client(..cost:Rate, edit total:word)
+  {call}
+pub fn caller(seed:word) -> a b c:word
+  a = 0
+  add(seed, total: edit a)?
+  b = 1
+  add(seed, 0, edit b)?
+  c = 2
+  client(seed, 9, edit c)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (16, 11, 18)
+        self.check_framed()
+        self.source.write_text(source.replace("add(seed, 0, edit b)", "add(seed, 0)"))
+        self.assert_rejected([VIVE, "check", self.source], "missing required input 'total'")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
@@ -243,6 +266,26 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_shared_masks_stage_writes_and_close_resources(self):
+        source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
+proc exchange:Exchange
+  using scratch:slots<word> := ..0
+  if n == 0
+    return err(a = 7)
+  return ok(a = b, b = u8(n)?)
+
+pub fn caller(n:word) -> x y flag:word
+  a:u8 := 11
+  b:u8 := 12
+  if try invoke exchange(a, b, n)
+    return word(a), word(b), 1
+  return word(a), word(b), 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (12, 5, 1)
+        assert observe(fn, 0) == (7, 12, 0)
+        assert observe(fn, 256) == (11, 12, 0)
+
     def test_interleaved_result_and_returned_take(self):
         source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
 proc exchange:Exchange
@@ -405,17 +448,12 @@ fn caller x:word
 """)
         self.assert_rejected([VIVE, "check", path], "reachable fault")
 
-        # Inside a physical block only the marked occurrence is private.
+        # The generated fragment slot can share a spelling with a parameter.
         path.write_text("""fragment Bump(slot, n) local {value}
-  let {value}:word;
-  {value} = 7;
-  slot = n +% {value};
-proc caller in val vvlocal_7_3_0:word y?:word ok = y err =
-surface frame {
-  expand Bump(y, vvlocal_7_3_0)
-  return ok;
-}
-end
+  {value} := 7
+  slot = n +% {value}
+pub fn caller(vvlocal_5_3_0:word) -> y:word
+  expand Bump(y, vvlocal_5_3_0)
 """)
         result = subprocess.check_output([VIVE, "run", path, "caller", "3"])
         assert json.loads(result) == {"status": "ok", "result": 10}
@@ -453,6 +491,28 @@ fn caller(n:word) -> tag:word size value:word
         self.check_framed()
         self.source.write_text(source.replace("prior count =", "prior cout ="))
         self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
+
+    def test_bracketed_statement_keywords(self):
+        fn = self.export("""fn bump(edit x:word)
+  x +%= 2
+fn pair(n:word) -> row:array<word,2> ! row
+  return := 11
+  fail := 13
+  if n == 0
+    fail [fail, 17]
+  return [return, n]
+pub fn caller(edit permit:mutbytes, n:word) -> a b c:word
+  permit[0] = 3
+  seed := permit[0]
+  permit[] invoke bump(seed)?
+  if try invoke pair(n, row)
+    return seed, row[0], row[1]
+  return seed, row[1], row[0]
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 1)()
+        assert observe(fn, data, 1, 0) == (5, 17, 13)
+        assert observe(fn, data, 1, 9) == (5, 11, 9)
+        self.check_framed()
 
     def test_grouped_initializer(self):
         fn = self.export("""private fn bump(edit n:word) -> value:u8
@@ -629,11 +689,10 @@ fn other_advance(x:word) -> n:word = 50
         fn = self.export(imports + """types Lane: Packet
 calls lane: advance echo
 namespace other
-fn lane_advance(x:word) -> n:word = 100
-fn apply(x:word) -> n:word = advance(x)?
-fn choose(x:word) -> n:word = apply(x)?
-namespace
-fn caller(x:word) -> a b c:word
+  fn lane_advance(x:word) -> n:word => 100
+  fn apply(x:word) -> n:word => advance(x)?
+  fn choose(x:word) -> n:word => apply(x)?
+pub fn caller(x:word) -> a b c:word
   first := other_choose(x)?
   let second:word
   invoke advance first second ?
@@ -665,7 +724,7 @@ fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x
 namespace scope
-pub fn read(x) -> y => clear(x)?
+  pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
         header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"

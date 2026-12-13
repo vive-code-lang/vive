@@ -44,9 +44,5 @@ theorem parseCore_path (cond : direct text) (cache : Original prep) (read : pars
   obtain ⟨_,steps,_,rfl⟩ := (parseCore_plain cond cache doc).mp read
   exact rows_file steps
 
-theorem parse_standalone (h : standalone text) : Vive.Source.parse text file = parseCore text file := by
-  simp only [standalone,Bool.and_eq_true,Bool.not_eq_true'] at h
-  simp [Vive.Source.parse,h.1.1,h.1.2]
-
 end ViveProofs.CoreSyntax.File
 

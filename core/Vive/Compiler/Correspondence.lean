@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Expression.Framed
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed.Certificate
+import Vive.Compiler.Correspondence.Framed.TaskDuty.Report
 import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.SlicePair.Report
 import Vive.Compiler.Correspondence.Reader
@@ -419,7 +420,8 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert
+      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert ++
+        Framed.TaskDuty.report cert
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry

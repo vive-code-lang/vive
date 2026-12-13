@@ -1,38 +1,39 @@
-diff --git a/core/Vive/Surface/Frame/CallScope/Methods.lean b/core/Vive/Surface/Frame/CallScope/Methods.lean
-index c976e79d60..1b93930287 100644
 --- a/core/Vive/Surface/Frame/CallScope/Methods.lean
 +++ b/core/Vive/Surface/Frame/CallScope/Methods.lean
-@@ -1,4 +1,5 @@
+@@ -1,3 +1,4 @@
  -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 +import Lean.Data.Json
  import Vive.Core.TypeGrowth.Variables
  import Vive.Source.StorageOps
- import Vive.Std.Manifest
-@@ -185,7 +186,7 @@ private def providerTarget? (s : Callables) (receiver : Core.Ty) (stem : String)
-   return found.map Prod.snd
+@@ -186,5 +187,5 @@
  
  /-- Try type-specific methods before the free procedure in the caller's scope. -/
 -def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
 +private def methodChoice? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
      (path : String) (site : Site) (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
      (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option String) := do
-   if ty == "mutbytes" && method == "write" then return none
-@@ -217,6 +218,18 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-     if let some why := s.unboundMember? param stem then return ← member (.error why)
+@@ -218,4 +219,24 @@
    return none
  
 +def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
 +    (path : String) (site : Site) (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
 +    (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option String) := do
 +  let some target ← s.methodChoice? path site ty method allowFree findCall observe | return none
-+  let some c := s.find? (Source.Targets.name target) | return some target
++  let some c := (s.lookup target).toOption.join | return some target
 +  let receiver := ((s.storageType? ty).map (·.referent.spelling)).getD ty
 +  let protocol := (c.frame.member.map (·.protocol)).getD ""
 +  let row := [method,target,c.modulePath.getD "",s.receiverMode c ty,receiver,protocol]
-+  let event := Lean.Json.arr #[Lean.toJson "methods", Lean.toJson (path,site.line,site.column), Lean.toJson row]
-+  dbg_trace ("VIVE491 " ++ event.compress)
++  let pos := Lean.toJson (path,site.line,site.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "methods",pos,Lean.toJson row]).compress)
++  if !protocol.isEmpty then
++    let name := Source.Targets.name receiver
++    let origins := s.typeOrigins.getD name []
++    let descriptor := origins.any fun l =>
++      (Source.recordModifiers l.words).2.2 matches "record" :: _ :: "dynamic" :: _ | "record" :: _ :: "vtable" :: _
++    let closure := origins.isEmpty && (s.associated.entries[c.memberKey name]? matches some (.ordered ..))
++    if descriptor || closure then
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "bound_methods",pos,Lean.toJson target]).compress)
 +  return some target
 +
  def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
      (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
-     (indexedType : Expr → m (Option String)) (findCall : String → m (Option String))

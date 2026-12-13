@@ -1,73 +1,83 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Compiler.Package.Scope
-import Vive.Surface.Package.Signature
+import Vive.Compiler.Package.Promises
 import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Compiler.Package
 open scoped TreeCodec
 open Lean Core
 
-/-- Logical APIs are read from the normally admitted root package header. -/
-structure SignatureRequest where
+/-- Checked frames selected from the root or a dependency that it reexports. -/
+structure DeclarationRequest where
   identity : String
   logical : Json
+  frames : List Source.Declaration
   entry : Option String := none
-  templates : Option Surface.Package.Templates := none
-  frames : Option (Array Source.Declaration) := none
-  valueSites : Option (List (String × Source.Line)) := none
   deriving FromJson
 
-/-- Use published source names for physical members. Logical functions and
-    required schemes already have their own signatures and visibility rules. -/
-private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List Surface.Package.Interface) :
-    Result (Array Surface.Driver.SignatureInfo) := do
-  let frames := r.frames.getD #[]
-  if frames.isEmpty then return #[]
-  let scope := Surface.Package.signatureScope r.identity modules
-  let own := modules.filter (·.package == r.identity)
-  let mut names : Std.HashMap String (String × String × Surface.Frame.TypeNames) := {}
-  for m in own do
-    if m.core.isEmpty then continue
-    let types := Surface.Package.frameTypeNames scope m
-    let qualifier := Identifier.short m.name
-    for (name,symbol) in m.core do
-      if m.frameOnly name then
-        names := names.insert symbol (m.name ++ "." ++ name,qualifier ++ "." ++ name,types)
-  let mut infos := #[]
-  for d in frames do
-    if d.isPrivate || d.emptyValue?.isSome then continue
-    let some proc := d.procedure | continue
-    let (symbol,call) ← Surface.Frame.Callable.ofProcedure d.header proc
-    let direct := own.isEmpty || d.sourceName?.getD symbol == symbol
-    let some (name,target,types) := if direct then some (symbol,symbol,{}) else names[symbol]? | continue
-    unless r.entry.all (· == name) do continue
-    let call := {call with frame := types.signature call.frame}
-    let info := Surface.Driver.frameSignatureInfo {} target call
-    infos := infos.push {info with name, scope := "package"}
-  return infos
+structure ContractRequest extends DeclarationRequest where
+  members : List Member
+  slices : List SliceInterface
+  deriving FromJson
 
-/-- An archive includes its dependencies. Report only this package's
-    published templates, using the same spelling as a source query. -/
-def SignatureRequest.report (r : SignatureRequest) : Result Json := do
-  let published ← readTemplates (r.templates.getD [])
-  let rows : Surface.Package.Templates := published.filterMap fun (key,f) => do
+def ContractRequest.report (r : ContractRequest) : Result Json := do
+  let modules ← Surface.Package.signatureModules r.logical
+  let publications := Promises.publish r.identity modules r.members r.frames r.slices
+  Promises.describe publications (r.entry.map fun n => [n])
+
+structure SignatureRequest extends DeclarationRequest where
+  templates : Surface.Package.Templates
+  deriving FromJson
+
+namespace SignatureRequest
+open Surface.Package (ExportedName Interface)
+
+def declarations (r : SignatureRequest) : Std.HashMap String (Source.Line × Source.Procedure) :=
+  .ofList (r.frames.filterMap fun d => do
+    guard (!d.isPrivate)
+    let p ← d.procedure
+    return (Source.Targets.name p.name,d.header,p))
+
+/-- One defining header may appear under several public names. -/
+def selected (r : SignatureRequest) (modules : List Interface) :
+    List (ExportedName × Source.Line × Source.Procedure) :=
+  let headers := r.declarations
+  (Surface.Package.exportedNames r.identity modules).filterMap fun e => do
+    guard (r.entry.all (· == e.name))
+    return (e,← headers[e.symbol]?)
+
+def display (types : Surface.Frame.TypeNames) (e : ExportedName) (line : Source.Line)
+    (p : Source.Procedure) : Result Surface.Driver.SignatureInfo := do
+  let (_,call) ← Surface.Frame.Callable.ofProcedure line p
+  let qualifier := Identifier.short e.source.qualifiedName
+  let target := qualifier ++ "." ++ e.localName
+  let info := Surface.Driver.frameSignatureInfo {} target call types
+  return {info with
+    name := e.name, scope := "package", public_ := true
+    callTemplates := ("import","import " ++ e.source.qualifiedName) :: info.calls}
+
+def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.SignatureInfo) :=
+  let scope := Surface.Package.signatureScope r.identity modules
+  let entries := r.selected modules
+  let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
+  let types := sources.map fun _ m => Surface.Package.frameTypeNames scope m
+  entries.mapM fun (e,line,p) => display types[e.source.origin]! e line p
+
+def forms (r : SignatureRequest) : Result Surface.Package.Templates := do
+  let published ← readTemplates r.templates
+  return published.filterMap fun (key,f) => do
     guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
     let name ← Source.templateName? key f
     guard (r.entry.all (· == name))
     return (name,f)
-  let modules ← Surface.Package.signatureModules r.logical
-  let frames ← r.frameInfos modules
-  let report ← if !rows.isEmpty && r.entry.isSome then
-      Surface.Driver.signatureReport r.identity none frames
-    else do
-      let selection := if frames.isEmpty then r.entry else none
-      let infos ← modules.foldlM (Surface.Package.appendSignatures r.identity selection) frames
-      let sites := Std.HashMap.ofList (r.valueSites.getD [])
-      let located := infos.map fun info =>
-        match sites[info.name]? with
-        | none => info
-        | some site => {info with file := site.file.getD info.file, line := site.number, column := site.column}
-      Surface.Driver.signatureReport r.identity r.entry located
-  return Surface.Driver.withTemplates report rows (fun _ => "package")
 
+def report (r : SignatureRequest) : Result Json := do
+  let modules ← Surface.Package.signatureModules r.logical
+  let infos ← r.frameInfos modules
+  let rows ← r.forms
+  let response ← Surface.Driver.signatureReport r.identity (if rows.isEmpty then r.entry else none) infos.toArray
+  return Surface.Driver.withTemplates response rows (fun _ => "package")
+
+end SignatureRequest
 end Vive.Compiler.Package

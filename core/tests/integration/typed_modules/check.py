@@ -49,46 +49,92 @@ pub fn plus(x:word) -> n:word = enabled()? +% x;
 
 
 def typed_path_scopes(work):
-    for name, delta, field in [('low', 2, 'a'), ('high', 7, 'b')]:
-        (work / f'{name}.vive').write_text(
-            f'module {name};\npub record Cell {{ {field}:word; }}\n'
-            f'pub fn value(x:word) -> y:word = x +% {delta};\n')
-    (work / 'bridge.vive').write_text('imports low\n')
-    (work / 'other.vive').write_text('pub imports low\n')
-    (work / 'plain.vive').write_text('record Cell b:word\nfn value(x:word) -> word = x\n')
-    app = work / 'client.vive'
-    app.write_text('imports bridge other\nfn via(x:word) -> word = value(x)?\n')
-    run_native_and_reference(work, app, 'via', [(1, 3)])
-    app.write_text('imports low\nprivate fn value(x:word) -> word = x +% 50\n'
-                   'fn shadow(x:word) -> word = value(x)?\n')
-    run_native_and_reference(work, app, 'shadow', [(1, 51)])
+    for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
+        (work / f"{name}.vive").write_text(f"""module {name}
+pub record Cell {field}:word derive copy forget
+pub fn make(x:word) -> out:Cell
+  return Cell(x +% {delta})
+fn secret() -> out:word
+  return 8
+""")
+    (work / "bridge.vive").write_text("pub import low (Cell as Item, make as get)\n")
+    source = """import bridge (
+  Item, get as left
+), "high.vive" as h
+pub fn choose(x:word) -> result:word
+  first:Item := left(x)?
+  next := h.make(first.a)?
+  return next.b +% min(8, 5)
+"""
+    app = work / "client.vive"
+    app.write_text(source)
+    run_native_and_reference(work, app, "choose", [(1, 15)])
+    with (work / "high.vive").open("a") as provider:
+        provider.write("pub fn min(a b:word) -> out:word\n  return a\n")
+    observed = subprocess.check_output([BIN / "vive", "run", app, "choose", "1"])
+    assert json.loads(observed) == {"status": "ok", "result": 15}
+    for row, error in [
+        ("import bridge (make)", "does not export 'make'"),
+        ("import low (secret)", "does not export 'secret'"),
+        ("import low, high as low", "duplicate import qualifier 'low'"),
+        ("import low (make), high (make)", "duplicate import selection 'make'"),
+    ]:
+        app.write_text(row + "\n")
+        result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
+        assert result.returncode == 1 and error in result.stderr, result
 
-    for paths in ['low high', 'high low', 'bridge high', 'low plain']:
-        app.write_text(f'imports {paths}\nfn pick(x:word) -> word = value(x)?\n')
-        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
-        assert error.returncode and "ambiguous procedure 'value'" in error.stderr, error
-    app.write_text('imports bridge high\nimport low as l\n'
-                   'fn choose(x:word) -> word = l.value(x)?\n')
-    run_native_and_reference(work, app, 'choose', [(1, 3)])
-    app.write_text('import "low.vive" as a.b\nfn choose(x:word) -> word = x\n')
-    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
-    assert error.returncode and "invalid import qualifier 'a.b'" in error.stderr, error
-    (work / 'qualified.vive').write_text('import low as l\n')
-    app.write_text('imports qualified\nfn choose(x:word) -> word = l.value(x)?\n')
-    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
-    assert error.returncode and "qualified name 'l.value'" in error.stderr, error
 
-    read = 'fn read_cell(item:Cell) -> word = item.b\n'
-    for paths in ['low high', 'high low']:
-        app.write_text(f'imports {paths}\n' + read)
-        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
-        assert error.returncode and 'Cell' in error.stderr, error
-    for scope, body in [('imports low\nprivate record Cell b:word\n', read),
-                        ('imports low plain\n', read),
-                        ('imports low\nimport high as h\nprivate type Cell = h.Cell\n', read),
-                        ('imports low high\nimport high as h\n', read.replace('Cell', 'h.Cell'))]:
-        app.write_text(scope + body)
-        subprocess.run([BIN / 'vive', 'check', app], check=True, capture_output=True)
+def typed_template_paths(work):
+    (work / "inputs.vive").write_text("""pub signature Read(n:word)
+pub family Read name
+  pub record name value:word derive copy forget
+pub fragment Add(item)
+  item +%= 2
+""")
+    (work / "reader.vive").write_text("""pub import inputs (Read as Options)
+pub signature Params ..Options
+instantiate inputs.Read(Box)
+pub fn read(..Params) -> result:Box
+  count := n
+  expand inputs.Add(count)
+  return Box(count)
+""")
+    (work / "client.vive").write_text("""import reader (Options as Params, Box)
+instantiate reader.Options(Local)
+pub fn answer(..Params) -> result:word
+  data:Box := reader.read(n)?
+  x := Local(data.value)
+  return x.value
+""")
+    run_native_and_reference(work, work / "client.vive", "answer", [(4, 6)])
+
+
+def typed_receivers(work):
+    (work / "box.vive").write_text("""pub record Box value:word derive copy forget
+pub fn Box_read(row:Box) -> n:word
+  return row.value
+fn Box_secret(row:Box) -> n:word
+  return 72
+""")
+    (work / "bridge.vive").write_text("""pub import box (Box as Item)
+""")
+    source = """import bridge (Item as Cell)
+type MyCell = Cell
+fn Cell_read(row:Cell) -> n:word
+  return 17
+pub fn receiver(x:word) -> n:word
+  row:MyCell := Cell(x)
+  return row.read()?
+"""
+    app = work / "receiver.vive"
+    app.write_text(source)
+    run_native_and_reference(work, app, "receiver", [(7, 7)])
+    app.write_text(source.replace("row.read()", "row.secret()"))
+    error = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
+    assert error.returncode == 1 and "no method 'secret'" in error.stderr, error
+    app.write_text("methods Cell_read as read\n" + source)
+    observed = subprocess.check_output([BIN / "vive", "run", app, "receiver", "7"])
+    assert json.loads(observed) == {"status": "ok", "result": 17}
 
 
 def value_imports(work):
@@ -397,6 +443,8 @@ if __name__ == '__main__':
         selected_providers(work)
         shared_providers(work)
         typed_path_scopes(work)
+        typed_template_paths(work)
+        typed_receivers(work)
         imported_marker_names(work)
         field_markers(work)
         ordinary(work)
