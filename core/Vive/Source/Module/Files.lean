@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Analysis.Tables
 import Vive.Core.DeferredIndex
 import Vive.Source.FileNames
@@ -74,16 +75,18 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
 /-- Manifest units can share an owner. A standalone file owns its own scope. -/
 def Files.owner (files : Files) (file : String) := files.owners.getD file file
 
-def Files.symbolFor (files : Files) (symbol : String → String → String)
-    (file : String) : String → String :=
-  if !files.owners.isEmpty then symbol file else
+/-- Prepare the relative module prefix once for all members of a file.
+    Manifest units use their package's symbol mapping. -/
+def Files.symbolsFor (files : Files) (symbol : String → String → String)
+    (file : String) : Analysis.NameIndex String :=
+  if !files.owners.isEmpty then ⟨symbol file⟩ else
   match files.texts.head? with
-  | none => id
+  | none => ⟨id⟩
   | some (root,_) =>
-    if root == file then id else
+    if root == file then ⟨id⟩ else
     let dir := (System.FilePath.mk root).parent.getD "."
     let stem := FileNames.modulePrefix (relativeImport file dir)
-    (stem ++ ·)
+    ⟨(stem ++ ·)⟩
 
 def Files.planImports (files : Files) : Except String ImportPlan := do
   let mut plan : ImportPlan := {}
@@ -168,7 +171,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     Revisit generated declarations after expanding the source templates. -/
 def Files.dataExports (files : Files) (symbol : String → String → String)
     (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports := Id.run do
-  let key := files.symbolFor symbol file
+  let key := (files.symbolsFor symbol file).get
   let localKey := if !files.owners.contains file then key else
     let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
     let label := "@" ++ relativeImport file root ++ "#"

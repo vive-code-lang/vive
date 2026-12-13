@@ -112,7 +112,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     let provider := frame.scope
     let preparedFrames := out.preparedFrames.insert file frame
     let ns := files.names.getD file {}
-    let key := files.symbolFor symbol file
+    let key := (files.symbolsFor symbol file).get
     let mut own := ns.own
     let mut public_ := ns.published
     for (n,c) in provider.calls.own do
@@ -232,7 +232,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
-      {paths,symbolPrefix := files.symbolFor symbol file "",packageTypes := seed.typeOrigins,
+      {paths,symbolPrefix := (files.symbolsFor symbol file).get "",packageTypes := seed.typeOrigins,
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
     let calls := ns.calls (providers.calls.forFile file scope)
