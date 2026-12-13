@@ -109,11 +109,6 @@ def conflictSystem (kind : Kind) (caps : Caps) (a b : Access) : System :=
     Conflict.quotient 0 x.rowDivisor ++ Conflict.quotient 1 x.columnDivisor ++
     Conflict.quotient 2 y.rowDivisor ++ Conflict.quotient 3 y.columnDivisor ++ overlap
 
-private def pairs (as bs : Array Access) : List (Access × Access) :=
-  let others := bs.toList
-  as.toList.flatMap fun a => others.filterMap fun b =>
-    if a.view == b.view && (a.write || b.write) then some (a,b) else none
-
 /-- The source operations to execute at one point. Prefix operations execute
     at the row coordinate before the column counter is bound. -/
 structure Stage where
@@ -165,48 +160,34 @@ structure Assessment where
 
 def Region.dimensions (r : Region) := r.stages[0]!.dimensions
 
-def Region.problems (r : Region) (kind : Kind) : List System :=
+private def Region.pairs (r : Region) (kind : Kind) : List (Access × Access) :=
   if kind == .strip then [] else
   let left := r.stages[0]!.accesses
-  let right := if kind == .fusion then r.stages[1]!.accesses else left
-  (pairs left right).map fun (a,b) => conflictSystem kind r.caps a b
+  let right := (if kind == .fusion then r.stages[1]!.accesses else left).toList
+  left.toList.flatMap fun a => right.filterMap fun b =>
+    if a.view == b.view && (a.write || b.write) then some (a,b) else none
+
+def Region.problems (r : Region) (kind : Kind) : List System :=
+  (r.pairs kind).map fun (a,b) => conflictSystem kind r.caps a b
 
 theorem Region.problem_for (r : Region) (kind : Kind) (changed : (kind == .strip) = false)
     (left : a ∈ r.stages[0]!.accesses.toList)
     (right : b ∈ (if kind == .fusion then r.stages[1]!.accesses else r.stages[0]!.accesses).toList)
     (same : a.view = b.view) (write : (a.write || b.write) = true) :
     conflictSystem kind r.caps a b ∈ r.problems kind := by
-  simp only [problems,changed,Bool.false_eq_true,if_false,List.mem_map]
+  simp only [problems,List.mem_map]
   refine ⟨(a,b),?_,rfl⟩
-  simp only [pairs,List.mem_flatMap,List.mem_filterMap]
+  simp only [pairs,changed,Bool.false_eq_true,if_false,List.mem_flatMap,List.mem_filterMap]
   exact ⟨a,left,b,right,by simp [same,write]⟩
 
 /-- Discharge one system at a time. The conjunction is proof-erased, so
     constructing a schedule never retains all pairwise conflict systems. -/
 private def certifyProblems (solve : Solver) (r : Region) (kind : Kind) :
     Except Refusal (PLift (∀ q ∈ r.problems kind, Empty q)) := do
-  if strip : kind == .strip then return ⟨by simp [Region.problems,strip]⟩
-  else
-    let left := r.stages[0]!.accesses
-    let right := if kind == .fusion then r.stages[1]!.accesses else left
-    let proofs ← Certification.all (xs := left.toList) (P := fun a => ∀ b ∈ right.toList,
-      (a.view == b.view && (a.write || b.write)) = true → Empty (conflictSystem kind r.caps a b)) fun a =>
-      Certification.all (xs := right.toList) fun b => do
-        if h : a.view == b.view && (a.write || b.write) then
-          let proof ← solve (conflictSystem kind r.caps a b) 10
-          return ⟨fun _ => proof.down⟩
-        else return ⟨fun hit => False.elim (h hit)⟩
-    return ⟨by
-      intro q member
-      rw [Region.problems,if_neg strip] at member
-      obtain ⟨pair,inPairs,rfl⟩ := List.mem_map.mp member
-      obtain ⟨x,l,sub⟩ := List.mem_flatMap.mp inPairs
-      obtain ⟨y,rr,valid⟩ := List.mem_filterMap.mp sub
-      split at valid
-      · rename_i yes
-        cases valid
-        exact proofs.down x l y rr yes
-      · cases valid⟩
+  let system := fun pair : Access × Access => conflictSystem kind r.caps pair.1 pair.2
+  let proofs ← Certification.all (P := fun pair => Empty (system pair))
+    (fun pair => solve (system pair) 10) (r.pairs kind)
+  return ⟨by simpa only [Region.problems,List.forall_mem_map] using proofs.down⟩
 
 structure Plan (p : CheckedProc) extends Region where
   private mk ::

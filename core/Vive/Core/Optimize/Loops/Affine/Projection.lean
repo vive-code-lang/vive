@@ -55,6 +55,7 @@ where
           if p.graph.valueAt? anchor home == some v then some n else none
       | _ => none
 
+/-- Both forms traverse the point from the body edge up to the test. -/
 private def counterTrip (region : Loops.Region) (f : Facts p) : Option Trip := do
   let t ← f.trip
   guard (t.step == 1 && t.relation == .less && t.limit != .reg t.counter)
@@ -62,10 +63,7 @@ private def counterTrip (region : Loops.Region) (f : Facts p) : Option Trip := d
          else t.phase == 0 && t.test == region.header)
   return t
 
-private def bodyStart (r : Loops.Region) (t : Trip) := if t.postTest then r.header else t.body
-private def bodyStop (r : Loops.Region) (t : Trip) := if t.postTest then t.test else r.header
-
-private def tighten (old : Option Nat) (n : Nat) := some ((old.map (min n)).getD n)
+private def tighten (old : Option Nat) (n : Nat) := some (old.elim n (min n))
 
 /-- A candidate may specialize an unknown dimension to fit an observed row
     pitch. Both the dependence solver and the entry guard receive that bound. -/
@@ -86,10 +84,6 @@ private structure Word where
 private def Word.literal (n : Nat) : Word := ⟨some {offset := n},n⟩
 private def Word.constant (v : Word) : Option Nat := do
   (← v.address).constant?
-
-private def word (values : Array Word) : Arg → Word
-  | .lit n => Word.literal n.toNat
-  | .reg i => values[i]!
 
 private def Word.binary (op : Bin) (a b : Word) : Word :=
   match a.constant.map Nat.toUInt64, b.constant.map Nat.toUInt64 with
@@ -171,7 +165,7 @@ private def incrementOnly (p : CheckedProc) (pcs : Array Nat) (counter : Nat) :=
     | _ => false
 
 private def resetCounter (frame : Projector p) (pcs : Array Nat) (counter : Nat) :=
-  pcs.toList.reverse.findSome? fun pc => match p.code[pc]! with
+  pcs.findSomeRev? fun pc => match p.code[pc]! with
     | .step (.set d (.lit n)) .. => if d == counter then some (n == 0) else none
     | .step op .. => if (frame.sources op).writes.contains counter then some false else none
     | _ => none
@@ -180,7 +174,10 @@ private structure Projection where
   words : Array Word
   accesses : Array Relation := #[]
 
-private def Projection.read (q : Projection) (arg : Arg) := word q.words arg
+private def Projection.read (q : Projection) : Arg → Word
+  | .lit n => Word.literal n.toNat
+  | .reg i => q.words[i]!
+
 private def Projection.assign (q : Projection) (i : Nat) (v : Word) :=
   {q with words := q.words.set! i v}
 
@@ -409,7 +406,7 @@ private def dimension (t : Trip) (known : List (Nat × UInt64)) : Dimension :=
     side of a sibling pair. A specialized path needs its own projection. -/
 private def leafStage? (frame : Projector p) (r : Loops.Region) (t : Trip)
     (known : List (Nat × UInt64) := []) (stable : Nat → Bool := fun _ => false) : Option Stage := do
-  let sites ← walk p r (bodyStart r t) (bodyStop r t) known stable
+  let sites ← walk p r t.body t.test known stable
   (project frame r none t.counter #[] sites #[dimension t known] known).toOption
 
 /-- Descend through source loops without permuting their inner coordinates.
@@ -422,11 +419,11 @@ private partial def pointProgram (frame : Projector p)
   let path := fun start stop => (walk p l.region start stop known stable anchor).elim
     (throw "point body has unresolved control flow") pure
   if l.region.children.isEmpty then
-    return ((← path (bodyStart l.region l.trip) (bodyStop l.region l.trip)).toList.map Action.site,dimensions)
+    return ((← path l.trip.body l.trip.test).toList.map Action.site,dimensions)
   let #[h] := l.region.children | throw "point contains multiple unsequenced loops"
   let some child := loops[h]? | throw "inner iteration domain is unknown"
-  let before ← path (bodyStart l.region l.trip) h
-  let after ← path child.trip.exit (bodyStop l.region l.trip)
+  let before ← path l.trip.body h
+  let after ← path child.trip.exit l.trip.test
   unless resetCounter frame before child.trip.counter == some true do throw "inner counter has an unknown start"
   if dimensions.any (·.home == child.trip.counter) then throw "nested axes share a counter"
   if let .reg home := child.trip.limit then
@@ -466,9 +463,9 @@ private def projectNest (frame : Projector p) (loops : Std.HashMap Nat Loop) (ou
   unless outer.region.children == #[inner.region.header] && outer.trip.counter != inner.trip.counter do
     throw "the nest has multiple children or shares a counter"
   let stable := fun i => !outer.writes.get.contains i
-  let before ← (walk p outer.region (bodyStart outer.region outer.trip) inner.region.header known stable).elim
+  let before ← (walk p outer.region outer.trip.body inner.region.header known stable).elim
     (throw "row entry has unresolved control flow") pure
-  let after ← (walk p outer.region inner.trip.exit (bodyStop outer.region outer.trip)).elim
+  let after ← (walk p outer.region inner.trip.exit outer.trip.test).elim
     (throw "row continuation has unresolved control flow") pure
   unless scalarPrefix p before && resetCounter frame before inner.trip.counter == some true do
     throw "row setup has effects or does not initialize the column"
@@ -553,20 +550,23 @@ private def nested? (frame : Projector p) (loops : Std.HashMap Nat Loop) (outer 
 
 /-- Follow the unique bridge and require it to initialize the second
     counter. An intervening effect or a different domain keeps both loops. -/
-private def nextSibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
+private def nextSibling? (p : CheckedProc) (loops : Std.HashMap Nat Loop)
     (a : Loop) : Option (Loop × Array Nat) := do
   let mut pc := a.trip.exit
   let mut bridge := #[]
+  let mut reset := none
   while !bridge.contains pc do
     if let some b := loops[pc]? then
       guard (a.region.header != b.region.header && a.region.parent == b.region.parent && a.trip.limit == b.trip.limit)
-      guard (resetCounter frame bridge b.trip.counter == some true)
-      guard (bridge.all fun site => match p.code[site]! with
-        | .step (.set d _) .. => d == b.trip.counter | _ => true)
+      guard (reset == some b.trip.counter)
       return (b,bridge)
     bridge := bridge.push pc
     match p.code[pc]? with
-    | some (.jump dst) | some (.step (.set _ (.lit 0)) dst _) => pc := dst
+    | some (.jump dst) => pc := dst
+    | some (.step (.set d (.lit 0)) dst _) =>
+      guard (reset.all (· == d))
+      reset := some d
+      pc := dst
     | _ => return ← none
   none
 
@@ -587,8 +587,7 @@ private def sibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
     Search frame (Option (FusionAssessment × Option (Plan p))) := do
   let members := a.region.members ++ bridge ++ b.region.members
   if !(bodyBudget members.size).isOk then return none
-  let between := frame.written bridge
-  let stable := fun i => !between.contains i && !a.writes.get.contains i && !b.writes.get.contains i
+  let stable := fun i => i != b.trip.counter && !a.writes.get.contains i && !b.writes.get.contains i
   if let .reg bound := a.trip.limit then
     unless stable bound do return none
   let known := known.filter (stable ·.1)
@@ -642,18 +641,18 @@ def Projector.assess (frame : Projector p) (info : Info p) (facts : Array (Facts
             match ← nestRegion frame loops outer inner ctx with
             | .error reason => assessment := {assessment with reason}
             | .ok model =>
-              let swap := Plan.certify p model .interchange (model.tileWidth .interchange)
-              let tile := Plan.certify p model .tile (model.tileWidth .tile)
+              -- A positive tile width and interchange require the same reversal proof.
+              let reversed := Plan.certify p model .interchange 1
               let preferred := order? model
-              let reason := match swap,tile with
-                | .error why,.error _ => why.message "reversed accesses can conflict"
-                | _,_ => if preferred.isNone then "source order is already contiguous" else ""
-              assessment := ⟨r.header,some model,swap.isOk,tile.isOk,preferred,reason,none⟩
+              let reason := match reversed with
+                | .error why => why.message "reversed accesses can conflict"
+                | .ok _ => if preferred.isNone then "source order is already contiguous" else ""
+              assessment := ⟨r.header,some model,reversed.isOk,reversed.isOk,preferred,reason,none⟩
               break
         else assessment := {assessment with reason := "inner trip is unknown"}
       else assessment := {assessment with reason := "outer trip is unknown"}
     if let some a := loops[r.header]? then
-      if let some (b,bridge) := nextSibling? frame loops a then
+      if let some (b,bridge) := nextSibling? p loops a then
         if let .error why := bodyBudget (r.size + bridge.size + b.region.size) then
           assessment := {assessment with reason := why.message ""}
         else if let some (fusion,_) ← sibling? frame loops a b bridge (constantsAt r) then
@@ -674,7 +673,7 @@ def Projector.select (frame : Projector p) (info : Info p) (facts : Array (Facts
       if let some inner := loops[child]? then
         if let some plan ← nested? frame loops l inner (constantsAt region) then result := result.push plan
     if let some plan := strip? p l then result := result.push plan
-    if let some (b,bridge) := nextSibling? frame loops l then
+    if let some (b,bridge) := nextSibling? p loops l then
       if let some (_,some plan) ← sibling? frame loops l b bridge (constantsAt region) then
         result := result.push plan
   return result
