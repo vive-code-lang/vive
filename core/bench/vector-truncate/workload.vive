@@ -1,166 +1,53 @@
 import std.owned_vector (Vector, vector_clear, vector_init, vector_len, vector_pop, vector_push, vector_release_empty, vector_truncate)
 
-proc cut_plan(n:word, kind:word, rounds?:word, boundary?:word, refill?:word) ok = rounds boundary refill err =
-  set rounds 1
-  set boundary 0
-  set refill n
-  eq kind 0 -> baseline clear
-baseline:
-  set rounds 0
-  return ok
-clear:
-  eq kind 1 -> single half
-single:
-  set refill 0
-  return ok
-half:
-  eq kind 2 -> middle repeated
-middle:
-  shr boundary n 1
-  return ok
-repeated:
-  set rounds 4
-  eq kind 3 -> done tail
-tail:
-  eq kind 4 -> one oversized
-one:
-  eq n 0 -> done nonempty
-nonempty:
-  sub boundary n 1
-  return ok
-oversized:
-  set boundary 18446744073709551615
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc cut<T>(vec:Vector<T>, kind:word, boundary:word) ok = err =
-  eq kind 1 -> clear repeated
-repeated:
-  eq kind 3 -> clear truncate
-clear:
-  call vector_clear<T> vec -> done done
-truncate:
-  call vector_truncate<T> vec boundary -> done done
-done:
-  return ok
-end
+fn plan n kind -> rounds boundary refill
+  if kind == 0 return 0, 0, n
+  if kind == 1 return 1, 0, 0
+  if kind == 2 return 1, n >> 1, n
+  if kind == 3 return 4, 0, n
+  if kind == 4 return 4, max(n, 1) - 1, n
+  return 4, word.max, n
 
-pub proc cut_word(n:word, kind:word, result?:word) ok = result err =
-  locals vec:Vector<word> item:word size:word h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word
-  call cut_plan n kind rounds limit refill else refused
-  call vector_init<word> vec n else refused
-  set target n
-  set epoch 0
-  set h 7
-begin:
-  call vector_len<word> vec size else bad_vec
-  set i size
-  drop size
-fill:
-  lt i target else snapshot
-  mul tag epoch 65537
-  add tag tag i
-  mul tag tag 2654435761
-  add tag tag 97
-  set item tag
-  call vector_push<word> vec item else held
-  add i i 1
-  jump fill
-snapshot:
-  mul h h 33
-  add h h i
-  call vector_pop<word> vec item else round
-  set tag item
-  mul h h 33
-  add h h tag
-  call vector_push<word> vec item else held
-round:
-  lt epoch rounds else drain
-  call cut<word> vec kind limit else bad_vec
-  call vector_len<word> vec size else bad_vec
-  set i size
-  drop size
-  mul h h 33
-  add h h i
-  add epoch epoch 1
-  set target refill
-  jump begin
-drain:
-  call vector_pop<word> vec item else empty
-  set tag item
-  mul h h 33
-  add h h tag
-  drop item
-  jump drain
-empty:
-  call vector_release_empty<word> vec else bad_vec
-  set result h
-  return ok
-held:
-  drop item
-bad_vec:
-  drop vec
-refused:
-  return err
-end
+static for T owns in [word false, owner true]
+  fn id_{T}(item:T):word
+    static if owns
+      return item[0]
+    static else
+      return item
 
-pub proc cut_owner(n:word, kind:word, result?:word) ok = result err =
-  locals vec:Vector<owner> item:owner size:word h:word i:word epoch:word rounds:word limit:word refill:word target:word tag:word tail:word
-  call cut_plan n kind rounds limit refill else refused
-  call vector_init<owner> vec n else refused
-  set target n
-  set epoch 0
-  set h 7
-begin:
-  call vector_len<owner> vec size else bad_vec
-  set i size
-  drop size
-fill:
-  lt i target else snapshot
-  mul tag epoch 65537
-  add tag tag i
-  mul tag tag 2654435761
-  add tag tag 97
-  xor tail tag 90
-  owner.from item tag tail else bad_vec
-  call vector_push<owner> vec item else held
-  add i i 1
-  jump fill
-snapshot:
-  mul h h 33
-  add h h i
-  call vector_pop<owner> vec item else round
-  owner.load tag item 0 else held
-  mul h h 33
-  add h h tag
-  call vector_push<owner> vec item else held
-round:
-  lt epoch rounds else drain
-  call cut<owner> vec kind limit else bad_vec
-  call vector_len<owner> vec size else bad_vec
-  set i size
-  drop size
-  mul h h 33
-  add h h i
-  add epoch epoch 1
-  set target refill
-  jump begin
-drain:
-  call vector_pop<owner> vec item else empty
-  owner.load tag item 0 else held
-  mul h h 33
-  add h h tag
-  drop item
-  jump drain
-empty:
-  call vector_release_empty<owner> vec else bad_vec
-  set result h
-  return ok
-held:
-  drop item
-bad_vec:
-  drop vec
-refused:
-  return err
-end
+  pub fn cut_{T} n kind -> result
+    rounds, boundary, refill := plan(n, kind)
+    using on fail vec := vector_init<T>(n)?
+    target := n
+    h := 7
+    epoch := 0
+    while true
+      i := vector_len(&vec)?
+      while i < target
+        tag := (epoch * 65537 + i) * 2654435761 + 97
+        static if owns
+          vector_push(edit vec, owner.from(tag, tag ^ 90)?)?
+        static else
+          vector_push(edit vec, move tag)?
+        i++
+      h = h * 33 + i
+      if try invoke vector_pop(edit vec, item)
+        using on fail item
+        h = h * 33 + id_{T}(item)?
+        vector_push(edit vec, move item)?
+      if epoch == rounds break
+      if kind == 1 || kind == 3
+        invoke vector_clear vec either
+      else
+        invoke vector_truncate vec boundary either
+      h = h * 33 + vector_len(&vec)?
+      target = refill
+      epoch++
+    while try invoke vector_pop(edit vec, item)
+      using item
+      h = h * 33 + id_{T}(item)?
+    vector_release_empty(move vec)?
+    return h
