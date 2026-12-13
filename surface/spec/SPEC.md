@@ -8265,7 +8265,9 @@ The research target is to solve equivalent tasks with at most half the tokens of
 <a id="vc-020"></a>
 ### VC-020 - Both layers evolve under one contract
 
-For changes to draft 490 programs and checkout commands, see the [source migration guide](../../docs/migration.md). Follow the [CPU compatibility policy](../../docs/spec/CPU.md) for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.
+Each Vive 1.x compiler and matching standard library MUST build every valid program from every earlier 1.x release unchanged. On the same supported target with the same application dependencies, grants and inputs, observable behavior MUST satisfy the earlier contract. This applies to Surface, handwritten Core and their supported host interfaces.
+
+Standalone files use language 1. Each source [package](../../core/design/packages.md#choose-a-language-and-compiler-release) MUST declare `language = "1"`. The package's own version and optional `min_compiler` have separate meanings. See the [source migration guide](../../docs/migration.md) for draft programs and the [CPU compatibility policy](../../docs/spec/CPU.md#compatibility-policy) for release obligations and the separate rules for native artifacts, archives and persistent data.
 
 This specification, its Core companion and the shared compatibility manifest form one reviewed edition. A change to meaning, outcomes, access, custody, ABI, admission or supported lowering updates both sides in the same logical change. A change affecting one side only records why the companion contract remains compatible. No implementation may claim an unavailable connector on the strength of matching document versions.
 

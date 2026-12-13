@@ -119,7 +119,7 @@ class RunCommand(unittest.TestCase):
             for bad in ('bits:4294967296', '-'):
                 self.assertEqual(subprocess.run([*run, bad, '1'], capture_output=True).returncode, 2)
 
-            (Path(cwd) / 'vive.toml').write_text('[package]\nname="floats"\nversion="1"\n'
+            (Path(cwd) / 'vive.toml').write_text('[package]\nlanguage="1"\nname="floats"\nversion="1"\n'
                                                  '[[module]]\nname="floats"\ncore=["pair.vive"]\n')
             out = json.loads(subprocess.check_output([
                 ROOT / 'vive', 'surface', 'run', cwd, '--inputs', '-1.0000000596046447753906250001e0',
@@ -161,7 +161,7 @@ class RunCommand(unittest.TestCase):
             source = root / 'bytes.vive'
             source.write_text('module edits;\n'
                               'pub fn replace(edit b:mutbytes, n:word) -> y:word { b[0]=42; y=b[n]; }')
-            (root / 'vive.toml').write_text('[package]\nname="edits"\nversion="1"\n'
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                            '[[module]]\nname="edits"\nsurface=["bytes.vive"]\n')
             archive = root / 'edits.vpkg'
             subprocess.check_output([ROOT / 'vive', 'package', 'pack', root, '--body', '*', '-o', archive])
@@ -180,7 +180,7 @@ class RunCommand(unittest.TestCase):
             source = root / 'factory.vive'
             source.write_text('module factory; import std.vector as v;\n'
                               'pub create(n:v.Count)->Result[v.Vector,v.Refused] => v.init(n);')
-            (root / 'vive.toml').write_text('[package]\nname="creator"\nversion="1"\n'
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="creator"\nversion="1"\n'
                                            '[dependencies]\nstd={modules="std.vector"}\n'
                                            '[[module]]\nname="factory"\nsurface=["factory.vive"]\n')
             for target, name in ((source, 'create'), (root, 'factory.create')):
@@ -195,7 +195,7 @@ class RunCommand(unittest.TestCase):
             root = Path(cwd)
             source = root / 'packets.vive'
             source.write_bytes((ROOT / 'surface/tests/records/outcomes/public/packets.vive').read_bytes())
-            (root / 'vive.toml').write_text('[package]\nname="values"\nversion="1"\n'
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="values"\nversion="1"\n'
                                            '[[module]]\nname="packets"\nsurface=["packets.vive"]\n')
             command = [ROOT / 'vive']
             archive = root / 'packets.vpkg'

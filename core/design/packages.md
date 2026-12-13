@@ -14,6 +14,7 @@ Create a temporary project with a program and a test. The program parses a decim
 project=$(mktemp -d)
 cat > "$project/vive.toml" <<'TOML'
 [package]
+language = "1"
 name = "calculator"
 version = "1"
 [dependencies]
@@ -56,12 +57,21 @@ A program or test entry is a public procedure with no inputs and at most one res
 
 The shorter commands select the package driver for a directory or a manifest path. You can omit `DIR` when running the driver in the directory with `vive.toml`. `./vive package --help` lists the explicit package commands and flags.
 
+## Choose a language and compiler release
+
+Every source package, including each dependency, declares `language = "1"` under `[package]`. A standalone file uses language 1 when you pass it to a Vive 1.x compiler. A package's `version` identifies the package in dependencies, grants and diagnostics. For example, a library named `codec` with `version = "7"` still uses language 1 and its identity is `codec@7`.
+
+To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
+
+For a [draft project](../../docs/migration.md), translate and check its sources before adding the language declaration. Repack draft `.vpkg` dependencies from migrated sources.
+
 ## Declare dependencies and exports
 
 `lib.vive` is the default Core source. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
 
 ```toml
 [package]
+language = "1"
 name = "guarded"
 version = "1"
 sources = ["client.vive"]
@@ -443,6 +453,7 @@ A template-only library can omit `sources`.
 
 ```toml
 [package]
+language = "1"
 name = "schema"
 version = "1"
 templates = ["rows.vive"]
@@ -666,6 +677,7 @@ public header gives C and C++ the same array.
 
 ```toml
 [package]
+language = "1"
 name = "levels"
 version = "1"
 
