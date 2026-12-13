@@ -7,6 +7,23 @@ from scoped_imports import invoke, package
 METHODS = HERE.parents[2] / "bench/static-methods"
 
 
+def dependency_language(work):
+    manifest = package(work, "codec", "") / "vive.toml"
+    package(work, "adapter", "", "codec")
+    client = package(work, "consumer", "", "adapter")
+    source = '[package]\nname="codec"\nversion="7"\nlanguage="1"\nmin_compiler="1.0.0"\n'
+    manifest.write_text(source)
+    assert "codec@7" in invoke(client)["packages"]
+    # A warm build must still check each dependency's requirements.
+    for changed, error in (
+        (source.replace('language="1"', ''), "missing package.language"),
+        (source.replace('language="1"', 'language="2"'), "unsupported package.language"),
+        (source.replace("1.0.0", "1.9999.0"), "requires Vive 1.9999.0"),
+    ):
+        manifest.write_text(changed)
+        assert str(manifest) in invoke(client, error=error)
+
+
 def scope(work):
     leaf = package(work, "base", "places: word\nfn other(x) -> value = x\n")
     package(work, "shortcut", "places: word\nfn min(x, y) -> value = x\n", "base")
@@ -275,5 +292,5 @@ end
 
 
 if __name__ == "__main__":
-    run(scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
+    run(dependency_language, scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
         logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises)

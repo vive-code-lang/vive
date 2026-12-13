@@ -15,7 +15,7 @@ from edit_plans import build, driver, emit, value
 
 def toolchain_edits(work):
     """Nested compiler options and linker inputs affect different build stages."""
-    (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="flags"\nversion="1"\n'
                                     '[exports]\nlevel="vive_level"\n[native]\n'
                                     'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
     (work / "lib.vive").write_text("extern c number() -> n:word = const LEVEL value\n"
@@ -98,7 +98,7 @@ def toolchain_edits(work):
 
 def image_ownership(work):
     """Editing a shared table recompiles its provider, even with a local copy."""
-    (work / "vive.toml").write_text('[package]\nname="colors"\nversion="1"\n[exports]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="colors"\nversion="1"\n[exports]\n'
                                     'consume="vive_consume"\nreader="vive_reader"\n'
                                     '[native]\nlocal=["lib.vive#consume"]\n')
     (work / "lib.vive").write_text("""import rows.vive
@@ -122,7 +122,7 @@ fn reader i:word -> :word = word(shade(i)?)
 
 
 def spelling_edits(work):
-    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n[exports]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n[exports]\n'
                                     'probe="vive_probe"\n')
     (work / "lib.vive").write_text('imports words\nfn probe name:bytes -> tag:word = find(name)?\n')
     prefix = b"prefix_with_a_shared_center_and_tail_"
@@ -163,7 +163,7 @@ def spelling_edits(work):
 
 def shared(work):
     manifest = work/"vive.toml"
-    manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
                         'a="vive_a"\nb="vive_b"\nkeyed="vive_keyed"\n')
     source = work/"lib.vive"
     original = """private proc read<T> cold in v:T copy?:T out?:word ok = copy out err =
@@ -235,7 +235,7 @@ end
 
 
 def loop(work):
-    (work/"vive.toml").write_text('[package]\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
+    (work/"vive.toml").write_text('[package]\nlanguage="1"\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
     source = work/"lib.vive"
     original = """places: word
 fn total n -> result
@@ -338,9 +338,9 @@ def shared_graphs(work):
         project = work / str(n)
         dep = project / "dep"
         dep.mkdir(parents=True)
-        (dep / "vive.toml").write_text('[package]\nname="base"\nversion="1"\n')
+        (dep / "vive.toml").write_text('[package]\nlanguage="1"\nname="base"\nversion="1"\n')
         (dep / "lib.vive").write_text(f"fn delta() -> :word = {n}\n")
-        (project / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
+        (project / "vive.toml").write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
                                           '[features.other]\n[dependencies]\nbase="dep"\n')
         (project / "lib.vive").write_text("fn read() -> :word = delta()?\n")
     # Returning to the unchanged first tree must restore its dependency.
@@ -401,7 +401,7 @@ def checkouts(work):
     base, branch, child = (work / n for n in ("base", "branch", "child"))
     for d in (base, branch, child):
         d.mkdir()
-        (d/"vive.toml").write_text('[package]\nname="score"\nversion="1"\n[exports]\nscore="vive_score"\n')
+        (d/"vive.toml").write_text('[package]\nlanguage="1"\nname="score"\nversion="1"\n[exports]\nscore="vive_score"\n')
         (d/"lib.vive").write_text("import family.vive\ninstantiate Pick(score)\n")
         (d/"family.vive").write_text("family Pick(name)\n  fn {name}(x:word) -> out:word\n    guard x != 0\n    return x +% 1\n")
     emit(base)
@@ -461,7 +461,7 @@ def checkouts(work):
 
 
 def report_sites(work):
-    (work/"vive.toml").write_text('[package]\nname="sites"\nversion="1"\n[exports]\ntotal="vive_total"\nread="vive_read"\n')
+    (work/"vive.toml").write_text('[package]\nlanguage="1"\nname="sites"\nversion="1"\n[exports]\ntotal="vive_total"\nread="vive_read"\n')
     original = """places: word
 fn total n -> result
   sum = 0
@@ -494,7 +494,7 @@ end
 
 
 def shared_targets(work):
-    (work / "vive.toml").write_text('[package]\nname="targets"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="targets"\nversion="1"\n'
                                     '[exports]\nanswer="vive_program"\n[bin]\nanswer="answer"\n')
     source, binary = work / "lib.vive", work / "answer"
     args = [work, "--cache", work / "cache"]
