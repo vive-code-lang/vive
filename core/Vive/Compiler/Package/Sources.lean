@@ -38,12 +38,14 @@ private def outsideSource (identity path : String) : IO PUnit := do
   throw (IO.userError s!"{reason} Declare the dependency in vive.toml.")
 
 private structure ImportedHeaders where
+  frames : Std.HashMap String FrameSyntax.Frame
   shapes : Surface.Frame.RecordShapes
   codes : Surface.Frame.Codes
   tables : Surface.Frame.Tables
 
 private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result ImportedHeaders := do
   let home := identity ++ "/"
+  let mut frames : Std.HashMap String FrameSyntax.Frame := {}
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
   let mut tables : Surface.Frame.Tables := {}
@@ -53,6 +55,8 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
       if file.file.any (·.startsWith home) then
         throw s!"a dependency already contains package '{identity}'"
       for d in file.declarations do
+        if d.words.head? == some "frame" then
+          for f in ← Frontend.Layouts.schema (file.file.getD "") [] d do frames := frames.insert f.name f
         shapes ← Source.Headers.importShape shapes d
         codes ← Surface.Frame.CodeColumns.addHeader codes d
         unless d.isPrivate do
@@ -61,19 +65,20 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
           unless tables.contains name do tables := Source.Headers.addTable tables d.words
         for (column,kind) in ← Surface.Frame.CodeColumns.tables d do
           tables := tables.insert column kind
-  return ⟨shapes,codes,tables⟩
+  return ⟨frames,shapes,codes,tables⟩
 
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/
 private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.Files)
     (symbols : String → String → String) (dependencies : Surface.Frame.Callables)
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
-  let ⟨shapes,codes,tables⟩ := inputs
+  let ⟨frames,shapes,codes,tables⟩ := inputs
   let dependencies := {dependencies with tables.workers := tables}
   let files ← captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes
-  if shapes.direct.isEmpty && tables.isEmpty then return files
+  if frames.isEmpty && shapes.direct.isEmpty && tables.isEmpty then return files
   let frameImports := files.frameImports.map fun file env =>
     {env with
+      frames := env.frames.insertMany frames
       shapes := if shapes.direct.isEmpty then env.shapes else
         {shapes.includeDirect env.shapes with indirect := env.shapes.indirect}
       tables := if tables.isEmpty then env.tables else env.tables.insertMany ((files.names.getD file {}).selectTables tables)}

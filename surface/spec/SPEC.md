@@ -188,6 +188,12 @@ all denote the same untyped vacant slot. They publish `dst?:vacant` and
 give the same fingerprint. A typed slot such as `dst?:word` retains its
 declared type. Typed groups of ordinary places expand to individual slots.
 
+An indented procedure that takes a named frame can use all its fields
+in the defining file. In any other file, it can use only the words
+named by `expose`. This holds for file and package imports. The
+[frame rules](../../core/std/word-collections.md#defining-a-frame) still determine
+which positions are live on each exit.
+
 For a named frame, `frames` records the kinds of its `slots` in
 declaration order. Its `exposed` names map to zero-based positions.
 Each declared name in `states` maps to its live positions in ascending

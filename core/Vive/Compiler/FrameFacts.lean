@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Frontend.Layouts
+import Vive.Source.Module.Files
 import Lean.Data.Json
 
 namespace Vive.Compiler
@@ -16,8 +16,12 @@ private def layout (f : FrameSyntax.Frame) : Json :=
 
 /-- Named frames share one vocabulary across files, even when an import
     selects only a procedure with no branded slots. -/
-def namedFrameFacts (modules : List Source.Module) : Except String (List (String × Json)) := do
-  return (← Frontend.Layouts.frames modules).map fun f => (f.name,layout f)
+def namedFrameFacts (files : Source.Files) (modules : List Source.Module) : Except String (List (String × Json)) := do
+  let bound := files.texts.head?.bind fun src => files.frameImports[src.1]?
+  let frames ← match bound with
+    | some imports => pure imports.frames.values
+    | none => Frontend.Layouts.frames modules -- A physical file can skip the header pass.
+  return frames.map fun f => (f.name,layout f)
 
 def frameSection (frames : List (String × Json)) (entries? : Option (Array Source.Declaration) := none) :
     List (String × Json) := Id.run do

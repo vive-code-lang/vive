@@ -431,6 +431,18 @@ end
     invoke(app, error="observe.frame changed")
 
 
+def exposed_frame(work):
+    provider = package(work, "layout", "frame Cell hidden:word n:word\n  expose n\nend\npub fn spare():word => 0\n")
+    source = "import layout (spare)\npub proc bump(%Cell)\n  n +%= 1\n"
+    buyer = package(work, "framed", source, "layout")
+    invoke(provider, "pack", "--body", "*", "-o", work / "layout.vpkg")
+    manifest = buyer / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../layout"', '{artifact="../layout.vpkg"}'))
+    invoke(buyer)
+    (buyer / "lib.vive").write_text(source.replace("n +%=", "hidden +%="))
+    invoke(buyer, error="unknown place 'hidden'")
+
+
 def review_shapes(work):
     source = """pub record Schema<T> value:T n:word=1 derive copy forget
 pub fn Schema_count<T>(self:&Schema<T>):word => self.n
@@ -712,4 +724,4 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, export_promises, review_shapes)
+        policy_diamond, open_receiver, private_fault, export_promises, exposed_frame, review_shapes)

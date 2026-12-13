@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Layouts
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.Header
@@ -44,11 +45,20 @@ def InputTemplates.signature? (s : InputTemplates) (origin? : Option (String × 
 structure FrameInterface where
   inputs? : Option InputTemplates := none
   calls : Surface.Frame.Callables := {}
+  frames : Std.HashMap String FrameSyntax.Frame := {}
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
   codes : Surface.Frame.Codes := {}
   templates : Surface.Frame.TemplateScope := {}
   deriving Inhabited
+
+/-- Bodies see the defining file’s places or the words it exposed.
+    Core still checks each state and the identity of every physical slot. -/
+def FrameInterface.framePlaces (env : FrameInterface) (origin marker : String) : List Formal := Id.run do
+  let .ok (name,_) := FrameSyntax.reference marker | return []
+  let some f := env.frames[name]? | return []
+  let fields := if f.origin == origin then f.fields else f.fields.filter fun x => f.exposed.contains x.name
+  return fields.map fun x => {name := x.name, type := Frontend.Layouts.memberType x.kind, live := false}
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
@@ -66,6 +76,7 @@ def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationF
 
 def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {env with
+   frames := env.frames.insertMany provider.frames
    codes := env.codes.includeDirect provider.codes
    shapes := env.shapes.includeDirect provider.shapes
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables}

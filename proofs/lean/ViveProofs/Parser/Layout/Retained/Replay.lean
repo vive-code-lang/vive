@@ -42,7 +42,7 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
   let exits := h.exits h.arithmetic h.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration {body with logical := exits} s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
-    (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
+    (groups h ctx.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
   return (s.appendFrame ds,row.after.extent (indented (row.through h.trailing)).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals ctx.calls.contains) row h body)
@@ -74,7 +74,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
-        (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
+        (groups h ctx.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
       return (s.appendFrame ds,row.after.extent (indented (row.through h.trailing)).2)) := by
   rw [source.step headers sites chosen,run,mode,ns,source.ambientExits]
 

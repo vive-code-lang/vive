@@ -62,6 +62,22 @@ theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
   simp only [Callables.typeAt?,free,Bool.false_eq_true,↓reduceIte,owned]
   exact literalType hit
 
+/-- For a field at a declared ordinal, the structured body can name
+    its typed place exactly when the primitive resolver can see it. -/
+theorem field_visible (env : FrameInterface) (caller : Vive.FrameCalls.Proc)
+    (refers : Vive.FrameSyntax.reference marker = .ok (name,state)) (bound : env.frames[name]? = some f)
+    (slot : f.fields[i]? = some x) :
+    (∃ p ∈ env.framePlaces caller.origin marker, p.name = x.name ∧ p.type = Vive.Frontend.Layouts.memberType x.kind) ↔
+      Vive.FrameSyntax.hidden [f] caller ⟨x.name,some (f.name,i)⟩ = none := by
+  have member := List.mem_of_getElem? slot
+  by_cases owns : f.origin = caller.origin <;>
+    simp [FrameInterface.framePlaces,refers,bound,owns,Vive.FrameSyntax.hidden,Id.run,guard,List.mem_map,List.mem_filter]
+  · exact ⟨_,⟨x,member,rfl⟩,rfl,rfl⟩
+  · by_cases exposed : x.name ∈ f.exposed <;> simp [exposed]
+    · exact ⟨_,⟨x,⟨member,exposed⟩,rfl⟩,rfl,rfl⟩
+    · rintro p a _ seen rfl same _
+      exact exposed (same ▸ seen)
+
 def start (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=
   {types with file,exportedOnly := exports,locate,imported := codes}
@@ -69,7 +85,8 @@ def start (file : Option String) (exports : Bool) (types : HeaderBindings) (loca
 def frame (text : String) (out : State) : FrameSource :=
   let s := out.scope
   {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
-   scope := {calls := Vive.Source.bindWorkers text s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
+   scope := {calls := Vive.Source.bindWorkers text s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes,
+             frames := Std.HashMap.ofList (s.frames.map fun f => (f.name,f))}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=

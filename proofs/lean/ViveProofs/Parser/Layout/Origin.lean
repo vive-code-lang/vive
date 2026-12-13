@@ -369,9 +369,9 @@ theorem exit_names (h : Header) (read : h.exits arithmetic scopeName = exits) :
   exact ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 /-- Formal aliases flattened from the groups in the declared frame. -/
-def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) :=
+def groups (h : Header) (places : String → List Vive.Source.Formal) :=
   h.declaration.procedure.get!.frame.entry.flatMap fun field => match field with
-  | .group marker => places.getD ((marker.drop 1).splitOn ".").head! []
+  | .group marker => places marker
   | _ => []
 
 theorem lower_iff :

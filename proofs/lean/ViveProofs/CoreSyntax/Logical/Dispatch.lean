@@ -35,7 +35,7 @@ def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array 
   let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h
   ∃ ts, Layout.Body h ctx.path source ((last ctx r).number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals ctx.calls.contains) ctx.sites ts ∧
     Frame.lower ctx.path ctx.file h.declaration ⟨ts,h.exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
-      (Layout.groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables codes = .ok group
+      (Layout.groups h ctx.framePlaces) h.headers.defaults.forBody ctx.tables codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
   ∃ code stop group, Capture text (last ctx row) code stop ∧ Body ctx s row code group ∧
@@ -84,7 +84,7 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
       Grammar.Lexer.Scan ctx.path (.atPosition ((last ctx row).number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals ctx.calls.contains) ctx.sites) (Frame.Logical.privateTokens ctx.sites raw) ts (headerAt ctx row) ∧
       Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,(headerAt ctx row).exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
-          (Layout.groups (headerAt ctx row) s.blocks.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables codes = .ok group := by
+          (Layout.groups (headerAt ctx row) ctx.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables codes = .ok group := by
   obtain ⟨ts,⟨raw,input,pre⟩,lower⟩ := b
   cases input with
   | physical _ _ scan => exact ⟨_,_,scan,pre,lower⟩

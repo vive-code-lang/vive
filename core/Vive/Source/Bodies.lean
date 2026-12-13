@@ -23,6 +23,7 @@ structure Context where
   codes : Surface.Frame.Codes
   shapes : Surface.Frame.RecordShapes
   sites : Array Surface.Frame.RowOrigin := #[]
+  framePlaces : String → List Formal := fun _ => []
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
@@ -114,7 +115,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
   let last := row.through header.trailing
   let (body,stop) := Rows.indented last
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (last.number + 1)
-    state.blocks.shapes ctx.calls state.blocks.framePlaces ctx.tables ctx.codes ctx.sites
+    state.blocks.shapes ctx.calls ctx.framePlaces ctx.tables ctx.codes ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do

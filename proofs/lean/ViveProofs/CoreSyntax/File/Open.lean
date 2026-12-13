@@ -40,16 +40,13 @@ def Open (line : Line) (s z : Draft) : Prop :=
 theorem no_names (d : Declaration) : ({} : TypeNames).declaration d = d := by rfl
 theorem no_body_names (d : Declaration) : ({} : TypeNames).coreBody d = d := by rfl
 
-private theorem one_place (word : String) : (∃ val, Blocks.framePlace word = .ok val) ↔ ∃ p, Vive.SourceSlots.parse word = .ok p := by
-  cases h : Vive.SourceSlots.parse word <;> simp [Blocks.framePlace,h,bind,Except.bind,pure,Except.pure]
-
-private theorem places (fields : List String) : (∃ ps, fields.mapM Blocks.framePlace = .ok ps) ↔ Places fields := by
+private theorem places (fields : List String) : (∃ ps, fields.mapM Vive.SourceSlots.parse = .ok ps) ↔ Places fields := by
   induction fields with
   | nil => simp [Places,pure,Except.pure]
   | cons x xs ih =>
     simp only [Places,List.forall_mem_cons] at *
-    rw [←one_place,←ih,List.mapM_cons]
-    cases Blocks.framePlace x <;> cases xs.mapM Blocks.framePlace <;> simp [bind,Except.bind,pure,Except.pure]
+    rw [←ih,List.mapM_cons]
+    cases Vive.SourceSlots.parse x <;> cases xs.mapM Vive.SourceSlots.parse <;> simp [bind,Except.bind,pure,Except.pure]
 
 private theorem parse (ln : Line) : (header ln).parseProcedure = .ok p ↔ Header.Declared ln.words p :=
   Header.declared_iff (d := header ln) rfl
@@ -67,5 +64,6 @@ theorem header_iff (s : Blocks.State) :
   unfold header
   generalize ({header := line} : Declaration).words = ws at raw ⊢
   split <;> simp [bind_iff,pure,Except.pure,Blocks.State.publish,draft,Draft.pushed,Draft.opened,annotated,pr,raw,← places,project]
+  simp [and_assoc,exists_and_left]
 
 end ViveProofs.CoreSyntax.File

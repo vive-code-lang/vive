@@ -224,10 +224,8 @@ pub proc idle(%State)
   return
 """
         buyer = """import provider (spare)
-pub proc use in out?:word %State.active ok out %State.active err %State.active
-  set out held
-  return ok
-end
+pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
+  out = held +% 1
 """
         def api(source, **options):
             return request('api', path='provider.vive', source=source, **options)

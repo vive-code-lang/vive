@@ -57,7 +57,8 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
   let calls := bindWorkers source s.calls
-  let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
+  let frames := Std.HashMap.ofList (s.frames.map fun f => (f.name,f))
+  let scope : FrameInterface := {calls,frames,shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 

@@ -43,6 +43,7 @@ structure Settings where
 structure Scope extends Settings where
   parents : List Settings := []
   physicalBody : Bool := false
+  frames : List FrameSyntax.Frame := []
   privateTables : Frame.Tables := {}
   privateCases : Frame.Codes := {}
   codes : Frame.Codes := {}
@@ -297,6 +298,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let d := ctx.types.declaration {header,procedure := some proc}
     let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
     return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
+  if starts ["frame"] then
+    let (_,d) := codeBody slice.str r.after {header := ctx.line r} (fun line => codeEnd line.trimLeft)
+    return {s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d}
   return s
 
 def mapHead (row : Substring) := RowHead.begins (catalogHead row) ["map"]

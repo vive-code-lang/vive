@@ -27,13 +27,6 @@ structure State where
   result : Module
   current : Option Declaration := none
   shapes : Surface.Frame.RecordShapes := {}
-  framePlaces : Std.HashMap String (List Formal) := {}
-
-def framePlace (text : String) : Except String Formal := do
-  let field ← SourceSlots.parse text
-  let type := match field.kind with
-    | .word => some "word" | .owner => some "owner" | .vacant => none
-  return {name := field.name, type, live := false}
 
 def State.publish (s : State) (d : Declaration) : State :=
   {s with result := {s.result with declarations := s.result.declarations.push d}}
@@ -48,9 +41,9 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : E
   | "proc" :: _ =>
     let d := {d with procedure := some (← d.parseProcedure)}
     return {s with current := some (types.declaration d)}
-  | "frame" :: name :: fields =>
-    let places ← fields.mapM framePlace
-    return {s with framePlaces := s.framePlaces.insert name places, current := some d}
+  | "frame" :: _ :: fields =>
+    let _ ← fields.mapM SourceSlots.parse
+    return {s with current := some d}
   | "asm" :: _ =>
     let d := {d with procedure := some (← d.parseAssembly)}
     return {s with current := some (types.declaration d)}

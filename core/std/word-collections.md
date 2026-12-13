@@ -91,6 +91,17 @@ end
 
 `%Counter` requires the declared slot kinds. A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
+Within an indented procedure in another file, use an exposed word
+directly. For example, `%Deque.capacity` has a live `index` that
+holds the requested minimum capacity.
+
+```vive
+import std.sequence as deque
+
+pub proc reserve_more(%Deque.capacity)
+  index += 8
+```
+
 Frame names share one namespace across linked files. Calls, tail calls, both branches of a fork and dispatch targets require the declared frame identity. An explicit cut can select a whole frame with `call counter_next with %Counter else failed`. The checker enforces field visibility and access to `private proc` helpers before it lowers frames to ordinary slots. A public wrapper for the native word-buffer ABI takes raw argument and result slots and can manage a frame in its private scratch. Raw machine instructions fall outside these source visibility checks. The [frame conformance suite](../bench/collections/frames.py) exercises an independent library, invalid callers and native erasure.
 
 ## Cost and safety
