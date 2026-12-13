@@ -280,9 +280,11 @@ Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
 
-A Surface read with a known integer destination can supply an
-`int.cast` if the destination interval contains the source interval.
-This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).
+An implicit Surface widening preserves signedness and storage width
+or increases the width. A conversion to a containing interval
+[preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).
+This permits `int.bits` for an unrestricted destination even when
+changing signedness requires an explicit Surface conversion.
 Explicit Core operands still match the checked instruction’s types.
 
 #### Packed fields

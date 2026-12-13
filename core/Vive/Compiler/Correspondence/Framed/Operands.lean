@@ -592,7 +592,7 @@ def readInteger (site : Site) (dst src : String) (r : Surface.Frame.IntegerRead)
 
 def castInto (site : Site) (dst src : String) : Read Unit := do
   let ctx ← read
-  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst)
+  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst) true
   readInteger site dst src r
 
 end Vive.Compiler.Correspondence.Framed

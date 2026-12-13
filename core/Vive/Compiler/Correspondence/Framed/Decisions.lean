@@ -23,9 +23,9 @@ def Input.wordInput (x : Input) : Read String :=
 
 def Input.coordinateInput (x : Input) : Read String := do
   let src ← x.wordInput
-  unless (← typeOf src).any (← read).source.environment.shapes.canBeNegative do return src
+  unless (← typeOf src).any (← read).source.environment.shapes.fixedInteger do return src
   let dst ← temporary
-  integerInto x.term.site none dst src
+  castInto x.term.site dst src
   return dst
 
 def Input.number (x other : Input) (dst : Option String) : Read String := do

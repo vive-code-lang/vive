@@ -125,7 +125,7 @@ def readInteger (site : Site) (dst src : String) (r : IntegerRead) : Compile Uni
 
 def castInto (site : Site) (dst src : String) : Compile Unit := do
   let s ← get
-  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst))
+  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst) true)
 
 /-- A typed operation owns its arithmetic domain. Publish a total
     promotion only once the operation has produced a value. -/

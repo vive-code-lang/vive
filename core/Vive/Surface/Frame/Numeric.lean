@@ -45,7 +45,8 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
   | .wider d => some d
   | _ => none
 
-@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String) :
+@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
+    (explicit := false) :
     IntegerFit := Id.run do
   let some u := source | return .checked
   let some v := target | return .checked
@@ -55,7 +56,9 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
   if a == b then return .identity
   let some src := a.intDomain? | return .checked
   let some dst := b.intDomain? | return .checked
-  if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then return .wider dst
+  if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then
+    if explicit || (src.rep.signed == dst.rep.signed && src.rep.bits ≤ dst.rep.bits && src != dst) then
+      return .wider dst
   return .checked
 
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
@@ -73,11 +76,11 @@ structure IntegerRead where
   referent? : Option String := none
 
 def RecordShapes.integerRead (shapes : RecordShapes) (resolve : String → Option Core.Ty)
-    (source target : Option String) : IntegerRead := Id.run do
-  let fit := shapes.integerFit source target
+    (source target : Option String) (explicit := false) : IntegerRead := Id.run do
+  let fit := shapes.integerFit source target explicit
   if fit matches .checked then
     if let some ty := (source.bind resolve).bind integerReferent? then
-      return ⟨shapes.integerFit (some ty) target, some ty⟩
+      return ⟨shapes.integerFit (some ty) target explicit, some ty⟩
   return {fit}
 
 /-- A matching scalar already occupies the right place. An explicit
@@ -103,7 +106,7 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
   let .literal _ n := other | return false
   unless e matches .name .. | .field .. | .index .. do return false
   let ty ← typeFor e
-  return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
+  return (shapes.widening? ty "word").isSome && (shapes.integerDomain? ty).any (·.contains n)
 
 def wordConstructor (name : String) := name == "Word" || name == "word"
 

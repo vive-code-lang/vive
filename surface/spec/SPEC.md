@@ -1275,8 +1275,8 @@ value. Each remaining name receives a copy of `a`. The initializer
 must supply one value, and its type must permit copying. An explicit
 `let` can declare additional groups after a comma.
 
-An integer input or call result can widen to a declared type that
-admits every value of its domain. To narrow a `word` to a `u32`, use
+An integer input or call result can widen to a [containing integer
+type](#fixed-integers-and-ranges) of the same signedness. To narrow a `word` to a `u32`, use
 `x y:u32 := u32(n)?` or `x y:u32 := u32(read(n)?)?`. The initializer
 checks the conversion once. On refusal neither local is initialized.
 [Typed call example](../../core/tests/integration/source_forms/logical_calls/declarations.py)
@@ -4061,8 +4061,11 @@ publishes the result only on success.
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
 
 An integer read, arithmetic result or conversion can fill a known
-integer destination when the destination admits the entire source
-interval. This includes value arguments, constructor fields, results,
+integer destination of the same type. An implicit widening preserves
+signedness, admits the entire source interval and cannot reduce the
+storage width. At least one of the interval and width must grow.
+In particular, converting between `word` and `u64` requires an explicit
+conversion. These rules cover arguments, constructor fields, results,
 word indices, integer byte stores and truth tests. A positional frame
 call widens a named input at dispatch, after evaluating its computed
 operands. A byte store still checks whether the value fits its layout.
@@ -4091,8 +4094,8 @@ This rule does not apply to a returned input or a result shared by both exits.
 
 When two typed integer operands have different types, comparisons,
 `+`, `-`, `*`, `/`, `%`, `+%`, `-%`, `*%`, `&`, `|` and `^` can use
-one operand’s type if its interval contains the other interval.
-For arithmetic, equal bounds retain the left operand’s type. Wrapping
+one operand’s type if the other widens to it. For equal bounds
+and signedness, choose the wider representation. Wrapping
 and bitwise operations still require an unrestricted result. An integer
 literal, a code member used as a literal, a shift count or the assignment
 destination MUST NOT widen a typed operand. An arithmetic expression with
@@ -4103,9 +4106,8 @@ the data defaults to a word, so a count of 8 yields 256.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
 wraps to 0 and `word(1) +% v` widens `v` and yields 256.
-For example, comparing a `u8` with an `i16` uses signed 16-bit order
-because every byte fits an `i16`. To compare a `u8` with an `i8`,
-choose a common type explicitly. Transparent integer aliases follow
+For example, compare a byte `b:u8` with `n:i16` by writing `i16(b) < n`.
+To compare it with `k:i8`, use `i16(b) < i16(k)`. Transparent integer aliases follow
 the same rule. If the destination is a full integer type that
 represents every possible source value, the conversion is total.
 This holds for both implicit promotion and an explicit conversion,
