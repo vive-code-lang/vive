@@ -68,7 +68,7 @@ class ByteValues(unittest.TestCase):
             name = row["id"][:3]
             view = "Bytes" if name == "F10" else "bytes"
             position = "bool" if name == "F09" else "word"
-            expr = row["expression"]
+            expr = row["expression"].replace("[-1]", "[-word(1)]")
             expr = expr if expr.startswith("Byte(") else f"Byte({expr})"
             source = (f"domain Bytes = 0..=255\ndomain Byte = 0..=255\n"
                       f"pub fn run(input:{view}, index:{position}):Byte => {expr}?\n")

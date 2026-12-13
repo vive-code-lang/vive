@@ -13,7 +13,7 @@ CASES = {row['id']: row for row in json.loads(CORPUS.read_text())['cases']}
 
 def program(case):
     text = case['source']
-    window = re.search(r'input\[.*?\]', text)[0]
+    window = re.search(r'input\[.*?\]', text)[0].replace('[-1..', '[-word(1)..')
     args = ', '.join(f"{name}:{'Low' if name + ':Low' in text else 'N'}" for name in ('first', 'last'))
     return f"""pub domain N = 0..=9
 pub domain Low = 2..=9
