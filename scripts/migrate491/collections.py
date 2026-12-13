@@ -1,8 +1,11 @@
-"""Map resolved draft collection exports to their 1.0 names."""
+"""Preserve the selected collection operation and its operands."""
+from collections import defaultdict
 from pathlib import Path
 
 
 _NAMES = {
+    "btree.vive": {"btree_read_len": "btree_len", "btree_get_word": "btree_copy"},
+    "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
     "owned_map_storage.vive": {
         "map_insert": "map_insert_if_absent",
         "map_get_or_insert": "map_copy_or_insert",
@@ -23,9 +26,6 @@ _NAMES = {
         "take_key": "remove",
         "take_bytes": "remove_bytes",
         "next": "scan_next",
-        "Map": "HashMap",
-        "Iter": "HashMapIter",
-        "Drain": "HashMapDrain",
     },
 }
 
@@ -36,3 +36,147 @@ def renamed(src, origin, name):
     if path.parent == src.draft / "core/std":
         return _NAMES.get(path.name, {}).get(name, name)
     return name
+
+
+_SHARED = {"btree_contains", "btree_set_contains", "btree_get_word"}
+_LABELS = {
+    "len": {"count": "size"}, "next": {"cursor": "next"},
+    "iter": {"cursor": "iter"}, "iter_next": {"cursor": "iter"},
+    "iter_len": {"cursor": "iter", "count": "n"},
+    **{name: {"held": "drain"} for name in ("drain", "drain_next", "drain_close", "drain_finish_empty")},
+}
+
+
+def _arguments(ts, i):
+    """Locate written operands, leaving each nested expression intact."""
+    if i == len(ts):
+        return
+    parens = ts[i].text == "("
+    start = i + parens
+    depth = 0
+    for j in range(start, len(ts)):
+        t = ts[j]
+        if not depth:
+            if (t.text == ")" if parens else t.line != ts[i].line or t.text in ("?", "else", "->", ";")):
+                if j > start:
+                    yield ts[start:j]
+                return
+            if t.text == ",":
+                yield ts[start:j]
+                start = j + 1
+            elif not parens and j > start and t.start > ts[j - 1].end:
+                yield ts[start:j]
+                start = j
+        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
+    if start < len(ts):
+        yield ts[start:]
+
+
+def _init(src, t, args):
+    if len(args) == 1:
+        return  # The logical input is still the reserve.
+    if len(args) == 2 and len(args[1]) == 1 and args[1][0].text.isidentifier():
+        first, last = args[0][0], args[0][-1]
+        dest = args[1][0]
+        src.replace(first.start, dest.end, lambda render:
+                    render(dest.start, dest.end) + render(last.end, dest.start) + render(first.start, last.end))
+    else:
+        src.review(t.start, "put the vacant map before the reserve in the explicit init frame")
+
+
+def _replace_set(src, name, t, i):
+    if name == "btree_set_replace":
+        row = []
+        while i < len(src.tokens) and src.tokens[i].line == t.line:
+            row.append(src.tokens[i])
+            i += 1
+        match [x.text for x in row]:
+            case [_, key, "else", refused, "with", "Inserted", "->", _, "|",
+                  "Displaced", _, "->", _, "|", "Refused", returned, "->", label] if (key, refused) == (returned, label):
+                src.replace(row[5].start, row[5].end, "None")
+                src.replace(row[9].start, row[9].end, "Some")
+                src.replace(row[12].end, row[-1].end, "")
+                return
+    src.review(t.start, "match None on insertion and Some(old) on replacement. "
+               "Handle refusal on the error exit, which keeps the offered key")
+
+
+def _call(src, i, name, module, qualified, physical):
+    ts = src.tokens
+    t = ts[i]
+    i += 1
+    generic = i < len(ts) and ts[i].text == "<" and ts[i].start == t.end
+    if generic:
+        depth = 1
+        i += 1
+        while i < len(ts) and depth:
+            depth += ts[i].text.count("<") - ts[i].text.count(">")
+            i += 1
+    if not physical and (i == len(ts) or ts[i].text != "("):
+        return False
+    if qualified and (new := _NAMES[module].get(name)):
+        src.replace(t.start, t.end, new)
+    if generic and name == "btree_get_word":
+        close = ts[i - 1].end - 1
+        src.replace(close, close, ",word")
+    if name in ("set_replace", "btree_set_replace"):
+        _replace_set(src, name, t, i)
+    labels = _LABELS.get(name, {}) if module == "map.vive" else {}
+    if name in _SHARED or labels or module == "map.vive" and name == "init":
+        args = list(_arguments(ts, i))
+        if module == "map.vive" and name == "init":
+            _init(src, t, args)
+        for arg in args:
+            if len(arg) > 1 and arg[1].text == ":":
+                if arg[0].text in labels:
+                    src.replace(arg[0].start, arg[0].end, labels[arg[0].text])
+                arg = arg[2:]
+            if arg and arg[0].text == ".." and labels:
+                src.review(arg[0].start, "name the iterator or result place explicitly")
+            if name in _SHARED and len(arg) > 1 and arg[0].text == "edit":
+                src.replace(arg[0].start, arg[1].start, "&")
+    return True
+
+
+def rewrite(src):
+    sdk = src.draft / "core/std"
+    origins = {n: p.name for n, path in src.bindings["origins"]
+               if (p := Path(path)).parent == sdk and p.name in _NAMES}
+    if not origins:
+        return
+    # A member spelling can also be a local field, or come from another SDK file.
+    calls = defaultdict(set)
+    for proc in src.procedures:
+        for op in proc["body"]:
+            for target in op["targets"]:
+                if module := origins.get(target):
+                    file, _, line = op["location"].rpartition(":")
+                    if src.locate(file) == str(src.path):
+                        name = target.removeprefix("module_10_std_2e_map_") if module == "map.vive" else target
+                        calls[int(line)].add((module, name))
+    # Generated member names may have no writable site in the original text.
+    # In particular, a surviving "get" would change a copy into a live loan.
+    pending = {(line, name) for line, entries in calls.items() for module, name in entries
+               if module == "map.vive" and name in _NAMES[module] or name in ("set_replace", "btree_set_replace")}
+    aliases = {r["alias"]: Path(r["path"]).name for r in src.imports
+               if r["alias"] and Path(r["path"]).parent == sdk}
+    selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
+    ts = src.tokens
+    inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
+    receivers = {pos for pos, _ in src.trace("methods")}
+    for i, t in enumerate(ts):
+        qualified = i >= 2 and ts[i - 1].text == "."
+        name = t.text if qualified else selected.get(t.text, t.text)
+        module = aliases.get(ts[i - 2].text) if qualified else origins.get(name)
+        if (module, name) not in calls.get(t.line, ()):
+            continue
+        start = i - 2 if qualified else i
+        site = ts[start].start
+        if site in receivers:
+            continue
+        physical = site in inferred or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
+        # Plain imports bind the new target under its local draft name.
+        if _call(src, i, name, module, qualified, physical):
+            pending.discard((t.line, name))
+    for line, name in sorted(pending):
+        src.review(src.offset(line), "write the selected collection operation explicitly for " + name)
