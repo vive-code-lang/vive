@@ -4,9 +4,8 @@ import Vive.Source.Headers.CoreBody
 import Vive.Surface.Frame.Family.Directive
 import Vive.Source.AssemblyText
 
-/-! Prepasses inspecting declaration and import rows retain physical
-    coordinates. A row beginning inside a multiline comment
-    is invisible to these passes, even at column zero. -/
+/-! Capture slash comments as lexical intervals. Declaration and
+    import readers see their original line and scalar coordinates. -/
 namespace Vive.Source
 
 /-- At the left margin, a physical instruction label can use any
@@ -73,13 +72,12 @@ def following (reg : Region) (r : Rows.Row) (p : Plan) (info : Surface.Lexer.Lin
 structure State where
   region : Region := {}
   remaining : Nat := 0
-  hidden : Std.HashSet Nat := {}
   ranges : Array CommentRange := #[]
   error? : Option String := none
 
 def step (s : State) (r : Rows.Row) : State :=
   if s.remaining > 0 then
-    {s with remaining := s.remaining-1, hidden := s.hidden.insert r.number}
+    {s with remaining := s.remaining-1}
   else
     let p := plan s.region r
     if p.scan then
@@ -91,9 +89,6 @@ def step (s : State) (r : Rows.Row) : State :=
 
 def inspect (source : String) : State :=
   if Surface.Lexer.mayOpenNote source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
-
-/-- One-based line numbers beginning inside a multiline comment. -/
-def hidden (source : String) := (inspect source).hidden
 
 /-- Replace slash comments with spaces before reading declarations.
     Source line numbers and Unicode scalar columns stay unchanged. -/
@@ -117,19 +112,6 @@ def templateMask (rows : Array String) : Std.HashSet Nat :=
 end Comments
 
 namespace Rows
-
-@[inline] def visibleStep (hidden : Std.HashSet Nat) (step : α → Row → α)
-    (state : Option Catalog × α) (row : Row) : Option Catalog × α :=
-  if hidden.contains row.number then state
-  else match Catalog.position state.1 row.slice with
-    | .member => state
-    | .terminator => (none,state.2)
-    | .outside => (catalogAt? row.slice, step state.2 row)
-
-/-- Discover directives in source order, excluding multiline comment
-    continuations and the bodies of explicit and indented code families. -/
-@[inline] def foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
-  (foldl source (visibleStep (Comments.hidden source) step) {} (none,init)).2
 
 inductive Section where
   | declarations

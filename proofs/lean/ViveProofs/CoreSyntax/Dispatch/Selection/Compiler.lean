@@ -31,9 +31,11 @@ theorem verify_iff : (verify build sources).isOk ↔ ∃ p, Compiled build sourc
   | ok p =>
     by_cases h : allSites p sources <;> simp [verify,Compiled,←allSites_iff,h,Except.isOk,Except.toBool]
 
-def fromSource (text : String) := verify (Vive.Compiler.fromSource text) [("",text)]
+def fromSource (text : String) :=
+  verify (Vive.Compiler.fromSource text) [("",(Vive.Source.Comments.inspect text).render text)]
 
-theorem fromSource_iff : (fromSource text).isOk ↔ ∃ p, Vive.Compiler.fromSource text = .ok p ∧ Complete p "" text := by
+theorem fromSource_iff : (fromSource text).isOk ↔ ∃ p, Vive.Compiler.fromSource text = .ok p ∧
+    Complete p "" ((Vive.Source.Comments.inspect text).render text) := by
   rw [fromSource,verify_iff]; simp [Compiled]
 
 def fromFiles (files : Vive.Source.Files) := verify (Vive.Compiler.fromFiles files) files.texts

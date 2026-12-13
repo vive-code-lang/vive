@@ -238,8 +238,7 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
   let bindings := prepared.expansion.elim bindings bindings.expanded
   let imported := inputs.imports.getD ctx.path {}
   let headers : Source.Headers.Context := {
-    bindings with file := ctx.file, exportedOnly := false, locate := id,
-                  hidden := Source.Comments.hidden source, imported }
+    bindings with file := ctx.file, exportedOnly := false, locate := id, imported }
   let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
     let (state,skip) ← headers.step row state
     let parsers := if ctx.headers.contains row.number && requested row.number then

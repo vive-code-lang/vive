@@ -83,15 +83,12 @@ structure Scope where
   qualifier : String
   parents : List (String × Surface.Frame.PlaceTypes)
 
-def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
-  !hidden.contains row.number && Source.Rows.topLevel row.slice
-
 /-- Read the same directives as the forward loader. The header
     inventory exposes public shapes, and prior private records are
     also visible inside their defining file. -/
-def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden : Std.HashSet Nat)
+def Scope.observe (environment : Source.FrameInterface) (file : String)
     (s : Scope) (row : Source.Rows.Row) : Result Scope := do
-  unless visible hidden row do return s
+  unless Source.Rows.topLevel row.slice do return s
   let decl := if Source.Headers.productHead row.slice then
     let stop := Source.Rows.endIndented row.slice.str row.after
     let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
@@ -120,17 +117,17 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     shapes := s.shapes.declare d}
 
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (hidden : Std.HashSet Nat) (prior : Array Source.Rows.Row) : Result Scope := do
+    (file : String) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},"",[]⟩
+  prior.foldlM (Scope.observe environment file) ⟨.checked,[],shapes,{},"",[]⟩
 
 /-- Pair each row with the scope immediately before it. A bad directive
     affects only later rows. -/
 def scan (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface) (file : String)
-    (hidden : Std.HashSet Nat) (rows : Array Source.Rows.Row) :=
-  rows.foldl (init := (#[],preceding schemas env file hidden #[])) fun (index,prior) row =>
-    (index.push (row,prior),prior >>= fun s => s.observe env file hidden row)
+    (rows : Array Source.Rows.Row) :=
+  rows.foldl (init := (#[],preceding schemas env file #[])) fun (index,prior) row =>
+    (index.push (row,prior),prior >>= fun s => s.observe env file row)
 
 /-- One physical file may supply many workers with different resolvers.
     Scan its lexical directives once, when a worker first needs a row. -/
@@ -149,7 +146,7 @@ def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
     let types := snapshot.names.types
     let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,
                                 calls.nominals := env.calls.nominals.insertMany types}
-    (scan schemas localScope file (Source.Comments.hidden snapshot.text) (Source.Rows.all snapshot.text)).1
+    (scan schemas localScope file (Source.Rows.all snapshot.text)).1
   ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/

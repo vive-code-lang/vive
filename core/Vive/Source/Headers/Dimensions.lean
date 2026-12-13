@@ -23,9 +23,8 @@ structure CodeRows where
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
 
-/-- The comment mask is shared across rows. A physical instruction
-    label can have the same spelling as a declaration. -/
-def declarations (src : String) (hidden := Thunk.mk fun _ => Comments.hidden src) : CodeRows := Id.run do
+/-- Collect declarations while skipping instruction labels in physical bodies. -/
+def declarations (src : String) : CodeRows := Id.run do
   let mut info : CodeRows := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
@@ -35,12 +34,11 @@ def declarations (src : String) (hidden := Thunk.mk fun _ => Comments.hidden src
     let (next,header) := section_.advance r.slice
     let defaults := header && Frame.ColumnTypes.starts r.slice
     let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice || Frame.variantHead r.slice)
-    if (next != section_ || group || defaults) && !hidden.get.contains r.number then
-      section_ := next
-      if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
-      if group then
-        if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
-        else info := {info with groups := info.groups.push r}
+    section_ := next
+    if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
+    if group then
+      if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
+      else info := {info with groups := info.groups.push r}
   return info
 
 /-- Symbolic counts can occur in any body or header in the final expansion. -/

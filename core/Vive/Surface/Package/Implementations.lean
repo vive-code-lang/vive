@@ -104,8 +104,8 @@ def install (file : String) (state : ClaimState) (row : Source.Rows.Row) : Resul
 
 def implementationRows (prepared : Source.FrameSource) (src : String) : Array Source.Rows.Row :=
   let text := (prepared.expansion.map (·.source)).getD src
-  Source.Rows.foldVisible text (fun rows r =>
-    if Source.Rows.topLevel r.slice && Source.RowHead.begins r.slice ["implements"] then rows.push r else rows) #[]
+  Source.Rows.foldHeaders text (fun rows r =>
+    if Source.RowHead.begins r.slice ["implements"] then rows.push r else rows) #[]
 
 /-- Pass the bound headers to the ordinary body reader. The next file
     receives only declarations still awaiting an implementation. -/

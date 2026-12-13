@@ -6,19 +6,18 @@ import Vive.Compiler.Correspondence.Sources.Frames
     Directive spellings share the physical loader's token readers. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence.LogicalSource
-open Vive.Source.Rows (Row all)
+open Vive.Source.Rows (Row all topLevel)
 open Vive.Source.Bodies (isNamespace isNamespaceEnd namespacePrefix)
-open Vive.Source.Comments (hidden)
 open Vive.Source (FileImport fileGroupDirective)
 open Vive.Std (Library)
 open Vive.Surface.Frame (arithmeticMode?)
 open Vive.Core.Result (bind_ok)
 
-def mode? (mask : Std.HashSet Nat) (r : Row) :=
-  if visible mask r then arithmeticMode? r.slice else none
+def mode? (r : Row) :=
+  if topLevel r.slice then arithmeticMode? r.slice else none
 
-def protocols (file : String) (mask : Std.HashSet Nat) (r : Row) : List Library :=
-  if visible mask r && fileGroupDirective r.slice then
+def protocols (file : String) (r : Row) : List Library :=
+  if topLevel r.slice && fileGroupDirective r.slice then
     ((FileImport.readRow file r).toOption.map (·.1.toList.filterMap FileImport.protocol?)).getD []
   else []
 
@@ -32,9 +31,9 @@ private theorem collect (items : List FileImport) (libs : List Library) :
 
 private def names (s : Scope) := (s.qualifier, s.parents.map Prod.fst)
 
-private def enter (mask : Std.HashSet Nat) (s : String × List String) (r : Row) :
+private def enter (s : String × List String) (r : Row) :
     Option (String × List String) := do
-  unless visible mask r do return s
+  unless topLevel r.slice do return s
   if isNamespace r.slice then
     let name ← (namespacePrefix "" r.number r.slice).toOption
     return (s.1 ++ name, s.1 :: s.2)
@@ -48,11 +47,11 @@ private theorem same (file : String) (r : Row) :
   unfold namespacePrefix
   split <;> (try split) <;> rfl
 
-private theorem observed (h : Scope.observe env file mask s r = .ok t) :
-    t.arithmetic = (mode? mask r).getD s.arithmetic ∧ enter mask (names s) r = some (names t) ∧
-      t.imports = (protocols file mask r).reverse ++ s.imports := by
+private theorem observed (h : Scope.observe env file s r = .ok t) :
+    t.arithmetic = (mode? r).getD s.arithmetic ∧ enter (names s) r = some (names t) ∧
+      t.imports = (protocols file r).reverse ++ s.imports := by
   unfold Scope.observe at h
-  by_cases yes : visible mask r
+  by_cases yes : topLevel r.slice
   · simp only [yes,↓reduceIte,pure_bind] at h
     obtain ⟨decl,_,h⟩ := bind_ok h
     by_cases directive : fileGroupDirective r.slice
@@ -103,8 +102,8 @@ private theorem last (step : Scope → Row → Except String Scope) (field : Sco
     rw [ih many,effect one,List.reverse_cons,List.findSome?_append]
     cases rows.reverse.findSome? set_ <;> cases eq : set_ r <;> simp [List.findSome?,eq]
 
-private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env file mask) s = .ok t) :
-    rows.foldlM (enter mask) (names s) = some (names t) := by
+private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env file) s = .ok t) :
+    rows.foldlM enter (names s) = some (names t) := by
   induction rows generalizing s with
   | nil => cases h; rfl
   | cons r rows ih =>
@@ -113,8 +112,8 @@ private theorem nested (rows : List Row) (h : rows.foldlM (Scope.observe env fil
     rw [(observed one).2.1]
     exact ih rest
 
-private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file mask) s = .ok t) :
-    t.imports = (rows.flatMap (protocols file mask)).reverse ++ s.imports := by
+private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env file) s = .ok t) :
+    t.imports = (rows.flatMap (protocols file)).reverse ++ s.imports := by
   induction rows generalizing s with
   | nil => cases h; rfl
   | cons r rows ih =>
@@ -122,38 +121,38 @@ private theorem libraries (rows : List Row) (h : rows.foldlM (Scope.observe env 
     obtain ⟨_,one,rest⟩ := bind_ok h
     rw [ih rest,(observed one).2.2,List.flatMap_cons,List.reverse_append,List.append_assoc]
 
-def active? (mask : Std.HashSet Nat) (rows : Array Row) :=
-  (rows.toList.foldlM (enter mask) ("",[])).map Prod.fst
+def active? (rows : Array Row) :=
+  (rows.toList.foldlM enter ("",[])).map Prod.fst
 
-theorem previous (h : preceding schemas env file mask rows = .ok scope) :
-    scope.arithmetic = (rows.toList.reverse.findSome? (mode? mask)).getD .checked ∧
-      active? mask rows = some scope.qualifier := by
+theorem previous (h : preceding schemas env file rows = .ok scope) :
+    scope.arithmetic = (rows.toList.reverse.findSome? mode?).getD .checked ∧
+      active? rows = some scope.qualifier := by
   unfold preceding at h
   obtain ⟨ls,_,h⟩ := bind_ok h
   dsimp only at h
   rw [←Array.foldlM_toList] at h
-  exact ⟨last (Scope.observe env file mask) Scope.arithmetic (mode? mask) (fun hit => (observed hit).1) _ h,
+  exact ⟨last (Scope.observe env file) Scope.arithmetic mode? (fun hit => (observed hit).1) _ h,
     congrArg (Option.map Prod.fst) (nested _ h)⟩
 
 private theorem preceding_push (rows : Array Row) (row : Row) :
-    preceding schemas env file mask (rows.push row) =
-      (preceding schemas env file mask rows >>= fun s => s.observe env file mask row) := by
+    preceding schemas env file (rows.push row) =
+      (preceding schemas env file rows >>= fun s => s.observe env file row) := by
   unfold preceding
   rw [bind_assoc]
   simp only [Array.foldlM_push]
 
 private theorem scan_push (rows : Array Row) (row : Row) :
-    scan schemas env file mask (rows.push row) =
-      let (index,prior) := scan schemas env file mask rows
-      (index.push (row,prior),prior >>= fun s => s.observe env file mask row) := by
+    scan schemas env file (rows.push row) =
+      let (index,prior) := scan schemas env file rows
+      (index.push (row,prior),prior >>= fun s => s.observe env file row) := by
   unfold scan
   rw [Array.push_eq_append,Array.foldl_append]
   rfl
 
 private theorem scan_index (rows : Array Row) :
-    let view := scan schemas env file mask rows
-    view.1.size = rows.size ∧ view.2 = preceding schemas env file mask rows ∧
-      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file mask (rows.extract 0 i))) := by
+    let view := scan schemas env file rows
+    view.1.size = rows.size ∧ view.2 = preceding schemas env file rows ∧
+      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file (rows.extract 0 i))) := by
   dsimp only
   induction n : rows.size generalizing rows with
   | zero => simp [Array.size_eq_zero_iff.mp n,scan]
@@ -174,8 +173,8 @@ private theorem scan_index (rows : Array Row) :
       simp [show i ≠ xs.size by omega,index,past]
 
 /-- Indexed rows recover exactly the prefix fold, including its failures. -/
-theorem scanned_row_iff : row? (scan schemas env file mask rows).1 line = some (row,prior) ↔
-    row? rows line = some row ∧ prior = preceding schemas env file mask (rows.extract 0 (line-1)) := by
+theorem scanned_row_iff : row? (scan schemas env file rows).1 line = some (row,prior) ↔
+    row? rows line = some row ∧ prior = preceding schemas env file (rows.extract 0 (line-1)) := by
   cases line with
   | zero => simp [row?]
   | succ i =>
@@ -183,12 +182,12 @@ theorem scanned_row_iff : row? (scan schemas env file mask rows).1 line = some (
     cases rows[i]? <;> simp [eq_comm]
 
 def prior (text : String) (n : Nat) := (all text).extract 0 (n-1)
-def ambient (text : String) (n : Nat) := ((prior text n).toList.reverse.findSome? (mode? (hidden text))).getD .checked
-def prefixAt? (text : String) (n : Nat) := active? (hidden text) (prior text n)
+def ambient (text : String) (n : Nat) := ((prior text n).toList.reverse.findSome? mode?).getD .checked
+def prefixAt? (text : String) (n : Nat) := active? (prior text n)
 def prefixAt (_file text : String) (n : Nat) := (prefixAt? text n).getD ""
-def imported (file text : String) (n : Nat) := ((prior text n).toList.flatMap (protocols file (hidden text))).reverse
+def imported (file text : String) (n : Nat) := ((prior text n).toList.flatMap (protocols file)).reverse
 
-theorem preceding_imports (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
+theorem preceding_imports (h : preceding schemas env file (prior text n) = .ok scope) :
     scope.imports = imported file text n := by
   unfold preceding at h
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -196,10 +195,10 @@ theorem preceding_imports (h : preceding schemas env file (hidden text) (prior t
   rw [←Array.foldlM_toList] at h
   simpa only [List.append_nil,imported] using libraries _ h
 
-theorem preceding_prefix (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
+theorem preceding_prefix (h : preceding schemas env file (prior text n) = .ok scope) :
     prefixAt? text n = some scope.qualifier := (previous h).2
 
-theorem preceding_source (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
+theorem preceding_source (h : preceding schemas env file (prior text n) = .ok scope) :
     scope.arithmetic = ambient text n ∧ scope.qualifier = prefixAt file text n :=
   ⟨(previous h).1,by rw [prefixAt,preceding_prefix h]; rfl⟩
 

@@ -123,8 +123,7 @@ physical rows under an imported lexical context.
 
 `Comments.mayOpenNote_iff` specifies the byte search for `/*` and `//` as
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
-maximal lexical spans through the last continued row. `Comments.hidden_iff`
-characterizes the row starts covered by block comments.
+maximal lexical spans through the last continued row.
 `Comments.scalar` relates each original character to the lexical input
 of the import and declaration readers. Literal assembly rows keep their marker text.
 For an indented logical declaration, `Logical.indexed_iff` recovers

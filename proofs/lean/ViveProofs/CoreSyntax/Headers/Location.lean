@@ -122,7 +122,7 @@ def SourcePoint (text : String) (file : Option String) (n : Nat) (line : Line) :
 
 theorem Bound.point (b : Bound text file exports types locate p codes) (hit : p.headers[n]? = some h) :
     SourcePoint text file n h.declaration.header := by
-  obtain ⟨_,_,r,_,_,index,num,_,read,rfl⟩ := b.logical_origin hit
+  obtain ⟨_,r,_,_,index,num,_,_,read,rfl⟩ := b.logical_origin hit
   have point := read.point (single index)
   rw [num] at point
   exact ⟨r,index,num,point⟩

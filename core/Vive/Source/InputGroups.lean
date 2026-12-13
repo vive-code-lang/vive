@@ -24,7 +24,7 @@ def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
 def provider? (file source : String) (bindings : HeaderBindings) (expansion : Option Frame.Expansion) :
     Except String (Option Provider) := do
   let bindings := expansion.elim bindings bindings.expanded
-  let ctx : Headers.Context := {bindings with file := some file,hidden := {},locate := id,exportedOnly := true}
+  let ctx : Headers.Context := {bindings with file := some file,locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
     if places || Bodies.isSignatureDeclaration r.slice || Bodies.isNamespace r.slice || Bodies.isNamespaceEnd r.slice then

@@ -27,7 +27,6 @@ structure Context extends HeaderBindings where
   file : Option String
   exportedOnly : Bool
   locate : Line → Line
-  hidden : Std.HashSet Nat
   imported : Frame.Codes := {}
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
@@ -346,7 +345,7 @@ def providerFrame (row : Substring) : Bool :=
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
   if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
-  if slice.front.isWhitespace || slice.front == '#' || ctx.hidden.contains r.number then return (s,.skip)
+  if !Rows.topLevel slice then return (s,.skip)
   if mapHead slice then
     let (next,ds) ← ctx.mapping s r
     return (next,.group r.after ds)
