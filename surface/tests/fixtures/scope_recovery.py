@@ -1,10 +1,10 @@
 """Inspect and edit the reader while preserving the public callers."""
 from importlib import import_module
 import json
-import os
 import re
 import subprocess
 
+from surface.tests.fixtures.loop_cleanup import compile_observer
 from surface.tests.fixtures.packages import ROOT
 
 TESTS = ROOT / 'surface/tests'
@@ -70,12 +70,5 @@ pub fn observe(input reserved last:word) -> tag payload padding:word
 
 def build(path, provider, domain):
     path.write_text(OBSERVER.replace('s.Code(input)', f's.{domain}(input)'))
-    generated = path.with_suffix('.c')
-    generated.write_bytes(subprocess.check_output([
-        ROOT / 'core/.lake/build/bin/nativeC', 'export', path, 'observe', 'vive_loop',
-        '--trust-foreign-module', provider]))
-    binary = path.with_name('observer')
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-DVIVE_OBSERVER_REPORT',
-                    '-I', ROOT / 'core/runtime', generated, ROOT / 'surface/authoring/count-resource/observer.c',
-                    '-o', binary], check=True)
-    return binary
+    return compile_observer(path.parent, path, provider, ROOT / 'surface/authoring/count-resource/observer.c',
+                            '-DVIVE_OBSERVER_REPORT')
