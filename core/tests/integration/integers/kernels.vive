@@ -190,9 +190,9 @@ pub fn philox_matches(low high key:word, expect0 expect1 expect2 expect3:word) -
 pub fn philox_sample(low high key size lane blocks index:word) -> sample:word
   output:u8[272] := ..0
   if blocks != 0
-    philox4x32_10_blocks(edit output[..size], low, high, key)?
+    philox4x32_10_blocks(output[..size], low, high, key)?
   else
-    philox4x32_10_words(edit output[..size], low, high, key, lane)?
+    philox4x32_10_words(output[..size], low, high, key, lane)?
   return output.u32le[@4 * index]
 
 places: word
