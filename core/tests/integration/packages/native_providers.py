@@ -49,18 +49,18 @@ def linked_fp_controls(work):
     provider, app = work/"notes", work/"control-test"
     provider.mkdir()
     app.mkdir()
-    helper = """interface Notes
-  fn note(self:ref<Self>, step:word)
-dynamic Observer = Notes
-fn deliver(io:ref<Observer>, step:word, initial:word=0)
+    helper = """pub interface Notes
+  fn note(self:&Self, step:word)
+pub dynamic Observer = Notes
+pub fn deliver(io:&Observer, step:word, initial:word=0)
   io.note(initial)?
   io.note(step)?
 """
-    caller = """fn strict_sum(io:ref<Observer>, step:word, a b:f64) -> sum:f64
+    caller = """pub fn strict_sum(io:&Observer, step:word, a b:f64) -> sum:f64
   deliver(io, step)?
   return a + b
 
-fn report(io:ref<Observer>, step:word)
+pub fn report(io:&Observer, step:word)
   deliver(..)?
 """
     (provider/"lib.vive").write_text(helper)
@@ -72,7 +72,7 @@ fn report(io:ref<Observer>, step:word)
     for mode in ("local", "separate", "archive"):
         if mode == "archive":
             config = '[dependencies]\nnotes={artifact="../notes.vpkg"}\n[native]\ntrust=["notes@1/lib.vive"]\n'
-            (app/"lib.vive").write_text(caller)
+            (app/"lib.vive").write_text("pub import notes (Observer, deliver)\n" + caller)
         else:
             config = '[native]\ntrust=["client@1/lib.vive"]\nlocal=["vive_strict_sum","vive_report"]\n'
             if mode == "separate":
@@ -110,25 +110,25 @@ call_sites = ["vive_walk"]
 [native.reborrow]
 vive_walk = ["weights"]
 """)
-    (app / "lib.vive").write_text("""private fn read_weight(weights:bytes, index:word) -> n:word
+    (app / "lib.vive").write_text("""fn read_weight(weights:bytes, index:word) -> n:word
   return word(weights[index])
 
 extern c threadsafe noescape ambient fn visit(weights:bytes, index:word) -> n:word = visit_weight via read_weight(weights)
 
-private fn sample(weights:bytes, index a b c d e scale:word) -> n:word
-  x = visit(..)?
+fn sample(weights:bytes, index a b c d e scale:word) -> n:word
+  x := visit(..)?
   y := f32.from_bits(scale)?
   z := y + y
   return x + a + b + c + d + e + z.bits
 
-fn walk(edit dst:buffer<u8>, weights:bytes, count scale:word) -> total:word
-  sum = dst.len
+pub fn walk(edit dst:buffer<u8>, weights:bytes, count scale:word) -> total:word
+  sum := dst.len
   for index in ..count
-    x = sample(weights index count count count count count scale)?
+    x := sample(weights index count count count count count scale)?
     sum += x
   return sum
 
-fn length(dst:ref<buffer<u8>>) -> size:word = dst.len
+pub fn length(dst:&buffer<u8>) -> size:word => dst.len
 """)
     lib, exe = app / "calls.a", app / "calls"
     invoke(app, work / "cache", "build", "--profile", "release", "--kind", "static",
@@ -151,24 +151,25 @@ method sum<P> in n:word out?:word ok = out err =
 record Concurrent
 record Local
 
-private fn add n -> out
-  a,b = read_pair(n)?
+fn add n -> out
+  a,b := read_pair(n)?
   return a +% b
 
-private fn local n -> out
+fn local n -> out
   fault()
 
 bind sum<Concurrent> add
 bind sum<Local> local
 
-private fn dispatch<P> val n -> out
+fn dispatch<P> val n -> out
   invoke sum<P> n out ?
 
-fn public_leaf n -> out
+pub fn public_leaf n -> out
   invoke dispatch<Concurrent> n out ?
 """)
     (app/"vive.toml").write_text('[package]\nlanguage="1"\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
-    (app/"lib.vive").write_text("""fn call_leaf(n:word) -> out:word
+    imports = "pub import provider (read_pair)\nimport provider (public_leaf)\n"
+    (app/"lib.vive").write_text(imports + """pub fn call_leaf(n:word) -> out:word !{spawn}
   invoke parallel public_leaf(n, first) | public_leaf(n, second) ?
   guard first == second
   return first
@@ -201,10 +202,10 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     # a private implementation starts using the host. Exercise an opaque
     # package replacement against an already admitted client.
     original = (provider / "lib.vive").read_text()
-    (app / "lib.vive").write_text("""fn call_leaf(n:word) -> out:word
-  isolated public_leaf n out ?
+    (app / "lib.vive").write_text(imports + """pub fn call_leaf(n:word) -> out:word
+  isolated invoke public_leaf(n, out)?
 """)
-    (provider / "lib.vive").write_text(original.replace("a,b = read_pair(n)?", "a = n\n  b = n + 1"))
+    (provider / "lib.vive").write_text(original.replace("a,b := read_pair(n)?", "a := n\n  b := n + 1"))
     invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
     invoke(app, cache, "check")
     (provider / "lib.vive").write_text(original)

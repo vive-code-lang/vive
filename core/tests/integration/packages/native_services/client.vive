@@ -1,28 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-defaults word wrapping
+import std.owned_vector (vector_filled)
+import std.byte_copy (byte_copy_into)
+pub import std.native.host_storage (FileMapping)
+import std.native.host_storage (discard_pages, file_bytes, host_linux,
+  map_anonymous, map_descriptor, mapped_bytes_mut, open_descriptor_z, regular_size,
+  system_page_size, trim_pages)
+import std.native.host_files (open_binary_z, read_from_start, seek_end, stream_position)
+pub import std.native.once_bytes (OnceBytes)
+import std.native.once_bytes (ByteSource, OnceWriter, allocate_bytes, edit_bytes,
+  load_once, make_once_bytes, publish_bytes, published_bytes, shrink_bytes)
+import std.native.shared_pin (BodyBuilder, body_address, build_body, pin_dispose, pin_drop,
+  pin_promote, pin_readers, pin_release_weak, pin_retain, pin_retire, pin_weaken, publish_body,
+  reserve_body, reserve_body_with_tail, shared_body)
+import std.native.mutex (adopt_mutex, end_mutex, hold_mutex, lock_mutex, system_message)
+import std.native.default_fp (DefaultFPWorker, WithDefaultFP, WithSavedFP, with_default_fp,
+  with_saved_fp)
+pub import std.native.mutex (Mutex, new_mutex, mutex_layout, new_mutex_at)
+places: word
+arithmetic wrapping
 
-extern c noescape notify_fp mode = vv_test_fp
-fn observe_fp mode
+extern c noescape fn notify_fp mode = vv_test_fp
+pub fn observe_fp mode
   notify_fp(mode)?
 
-fn run_fp mode
+pub fn run_fp mode
   expand WithDefaultFP
     observe_fp(mode)?
     # Half an ulp at one distinguishes nearest from the observer's upward mode.
-    let x:f64 = f64(mode)
-    let sum:f64 = x + 1.1102230246251565e-16
+    x:f64 := f64(mode)
+    sum:f64 := x + 1.1102230246251565e-16
     guard sum.bits == x.bits
 
-extern c noescape raise_mode() = vv_raise_mode
-extern c noescape check_mode expected = vv_check_mode
+extern c noescape fn raise_mode() = vv_raise_mode
+extern c noescape fn check_mode expected = vv_check_mode
 
-private change_and_check(expected:word)
+fn change_and_check(expected:word)
   raise_mode()?
   check_mode(expected)?
 
-struct Mode value:word
+record Mode value:word derive copy forget
 
-private sum_nearest(edit mode:Mode)
+fn sum_nearest(edit mode:Mode)
   expand WithSavedFP
     change_and_check(1)?
   check_mode(0)?
@@ -31,22 +49,22 @@ private sum_nearest(edit mode:Mode)
     change_and_check(1)?
   check_mode(0)?
   change_and_check(0)?
-  let x:f64 = f64(mode.value)
-  let sum:f64 = x + 1.1102230246251565e-16
+  x:f64 := f64(mode.value)
+  sum:f64 := x + 1.1102230246251565e-16
   guard x.bits == sum.bits
 
 impl DefaultFPWorker for Mode
   apply = sum_nearest
 
-struct Sample expected:word
-private observe_saved(edit s:Sample)
+record Sample expected:word derive copy forget
+fn observe_saved(edit s:Sample)
   check_mode(s.expected)?
   raise_mode()?
 
 impl DefaultFPWorker for Sample
   apply = observe_saved
 
-fn check_scope mode
+pub fn check_scope mode
   current := Mode(mode)
   with_default_fp(edit current)?
   sample := Sample(2)
@@ -55,22 +73,22 @@ fn check_scope mode
   change_and_check(1)?
 
 # Both disposers decline after settling the obligation.
-extern c noescape retired() = vv_retired
-extern c threadsafe noescape settle value = vv_settle
-private mobile record Ambient dispose via release_ambient value:word
-private mobile record Observable dispose clobbers_fp via release_ambient value:word
-private mobile record Strict dispose via release_strict value:word
+extern c noescape fn retired() = vv_retired
+extern c threadsafe noescape fn settle value = vv_settle
+opaque mobile record Ambient dispose via release_ambient value:word
+opaque mobile record Observable dispose clobbers_fp via release_ambient value:word
+opaque mobile record Strict dispose via release_strict value:word
 
-private release_ambient value
+fn release_ambient value
   raise_mode()?
   settle(value)?
 
-private release_strict value
+fn release_strict value
   mode := Mode(value)
   sum_nearest(edit mode)?
   settle(mode.value)?
 
-fn check_cleanup mode
+pub fn check_cleanup mode
   if mode == 0
     changed := Observable(1)
     drop changed
@@ -79,35 +97,35 @@ fn check_cleanup mode
   using first := Ambient(mode)
   using second := Strict(mode)
 
-fn check_pages()
-  size = system_page_size()?
+pub fn check_pages()
+  size := system_page_size()?
   using pages := map_anonymous(2 * size)?
   trim_pages(edit pages, size)?
   data := mapped_bytes_mut(edit pages)?
   guard data.len == size
   data[0] = 1
-  if host_linux()?
+  if host_linux()? != 0
     discard_pages(edit data, 0)?
-    guard !data[0]
+    guard data[0] == 0
 
-fn map_path(path:bytes) -> result:FileMapping
+pub fn map_path(path:bytes) -> result:FileMapping
   using file := open_descriptor_z(path)?
   size regular := regular_size(&file)?
-  guard regular
+  guard regular != 0
   return map_descriptor(&file, size)?
 
-fn read_path(file:&FileMapping)
+pub fn read_path(file:&FileMapping)
   data := file_bytes(file)?
   guard data[..] == "payload"
 
-struct Source mode
-extern c noescape note_read() = vv_test_read
-private read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
+record Source mode derive copy forget
+extern c noescape fn note_read() = vv_test_read
+fn read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   note_read()?
   if source.mode == 0 return
   using stream := open_binary_z(path[..])?
   seek_end(&stream)?
-  size = stream_position(&stream)?
+  size := stream_position(&stream)?
   using bytes := allocate_bytes(size)?
   output := edit_bytes(edit bytes)?
   read_from_start(&stream, edit output)?
@@ -115,64 +133,63 @@ private read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
   if source.mode == 2 then shrink_bytes(edit bytes, 0)?
   publish_bytes(writer, edit bytes)?
 
-impl ByteSource for Source
-  type Request = buffer<u8>
+impl ByteSource<buffer<u8>> for Source
   load = read_payload
 
-fn new_table() -> table:OnceBytes = make_once_bytes(2)?
+pub fn new_table() -> table:OnceBytes => make_once_bytes(2)?
 
-fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
+pub fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
   source := Source(mode)
   using name := vector_filled(path.len, u8(0))?
   byte_copy_into(path, edit name[..])?
   using publication := load_once(table, i, &source, &name)?
-  if !publication.region.address return 0
+  if publication.region.address == 0 return 0
   data := published_bytes(&publication.region)?
-  if !data.len return 2
+  if data.len == 0 return 2
   guard data[..] == "payload"
   return 3
 
-extern c noescape increment() = vv_test_increment
-fn locked_increment(mutex:&Mutex, mode)
-  if !mode
+extern c noescape fn increment() = vv_test_increment
+pub fn locked_increment(mutex:&Mutex, mode)
+  if mode == 0
     using held := hold_mutex(mutex)?
     increment()?
     fail
-  token code = lock_mutex(mutex)?
-  guard !code
+  token code := lock_mutex(mutex)?
+  guard code == 0
   using hold := adopt_mutex(token)?
   increment()?
   if mode == 2 then end_mutex(edit hold)?
 
-fn check_reason(code, expected:bytes)
+pub fn check_reason(code, expected:bytes)
   using reason := system_message(code)?
   guard reason[..] == expected
 
-private mobile record PinHold dispose via pin_drop handle:word
-private mobile record PinWatch dispose via pin_release_weak handle:word
-struct Page words:word[16] marker:word
+opaque mobile record PinHold dispose via pin_drop handle:word
+opaque mobile record PinWatch dispose via pin_release_weak handle:word
+record Page words:word[16] marker:word derive copy forget
 mobile record ResidentRow serial:word data:buffer<word> fresh edited:Page
 
-private write_page(cells:mutview<word>, value:word)
+fn write_page(cells:mutview<word>, value:word)
   cells[7] = value
 
-private bump_serial(address finish:word) =>
-  delta = 4
-  if address
+fn bump_serial(address finish:word):word
+  delta := 4
+  if address != 0
     edit region<ResidentRow>[address] as row?
       row.serial += delta
-      if finish then return row.serial
+      if finish != 0 then return row.serial
       delta = row.serial
-  delta + 1
+  return delta + 1
 
-fn check_pins()
+pub fn check_pins()
   pending tail := reserve_body_with_tail<ResidentRow>(19 64)?
   using on fail pending
-  address = body_address(pending.handle)?
-  guard !(address % 64), !(tail % 64), tail >= address + sizeof<ResidentRow>()
-  let serial:word = 5
-  let builder:BodyBuilder<ResidentRow> = fn
-    let page:Page = ..0
+  address := body_address(pending.handle)?
+  guard (address % 64) == 0, (tail % 64) == 0, tail >= address + sizeof<ResidentRow>()
+  serial:word := 5
+  builder:BodyBuilder<ResidentRow> := fn
+    page:Page := ..0
     cells := edit page.words[..]
     write_page(cells serial)?
     return ResidentRow(serial, ..0, edited: page)
@@ -188,14 +205,14 @@ fn check_pins()
   using on fail wrapper := reserve_body<PinHold>()?
   lease := PinHold(pin_retain(id)?)
   on fail fail
-  alias = publish_body(move wrapper, move lease, address)?
+  alias := publish_body(move wrapper, move lease, address)?
   using observer := PinWatch(pin_weaken(alias)?)
   guard pin_promote(observer.handle)? == alias
   pin_drop(alias)?
   borrowed := shared_body<ResidentRow>(&alias)?
-  guard !borrowed.fresh.words[7], borrowed.edited.words[7] == 5
+  guard borrowed.fresh.words[7] == 0, borrowed.edited.words[7] == 5
   guard borrowed.serial == 13, body_address(alias)? == address
-  guard pin_retire(alias)?
-  guard !pin_promote(observer.handle)?, pin_readers(id)? == 2
+  guard pin_retire(alias)? != 0
+  guard pin_promote(observer.handle)? == 0, pin_readers(id)? == 2
   pin_dispose(alias)?
   guard pin_readers(id)? == 1

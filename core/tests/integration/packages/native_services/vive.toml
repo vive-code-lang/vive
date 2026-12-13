@@ -5,7 +5,7 @@ version = "1"
 sources = "client"
 
 [dependencies]
-std = { modules = "owned_vector byte_copy native/host_storage native/host_files native/once_bytes native/shared_pin native/mutex native/default_fp" }
+std = { modules = "owned_vector byte_copy native.host_storage native.host_files native.once_bytes native.shared_pin native.mutex native.default_fp" }
 
 [native]
 local = ["vive_check_scope"]
