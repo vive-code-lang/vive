@@ -25,11 +25,11 @@ class Caller(unittest.TestCase):
         self.source = self.work / "caller.vive"
         self.libraries = count()
 
-    def export(self, text, inputs):
+    def export(self, text, inputs, *options):
         self.source.write_text(text)
         unit = self.work / "caller.c"
         with unit.open("wb") as out:
-            subprocess.run([NATIVE, "export", self.source, "caller", "vive_caller"], stdout=out, check=True)
+            subprocess.run([NATIVE, "export", self.source, "caller", "vive_caller", *options], stdout=out, check=True)
         # dlopen can reuse a loaded library if we compile another variant to its path.
         lib = self.work / f"caller-{next(self.libraries)}.so"
         subprocess.run([os.getenv("CC", "cc"), "-O2", "-shared", "-fPIC", "-I", CORE / "runtime",

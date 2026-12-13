@@ -100,6 +100,18 @@ pub fn caller(go:word) -> a b c:word
         assert observe(fn, 0) == (11, 17, 18)
         assert self.signature("increment")["success"] == [{"name": "", "type": "word"}]
 
+    def test_import_emitted_provider(self):
+        self.source.write_text("pub extern c noescape fn magnitude(n:i8=-7):u8 = abs(_) value effect pure\n")
+        target = self.work / "numbers.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "magnitude",
+                        "--export-name", "saved", "-o", target], check=True)
+        fn = self.export("""import numbers (saved)
+pub fn caller(n:i8) -> a b c:word
+  return word(saved()?), word(saved(n)?), word(saved(n: -13)?)
+""", [c.c_int8], "--trust-foreign-module", target)
+        assert observe(fn, -128) == (7, 128, 13)
+        assert self.signature("saved")["success"] == [{"name": "", "type": "u8"}]
+
     def test_import_emitted_product_defaults(self):
         self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
 pub opaque record Counter read n:word derive forget zero(n: 7)

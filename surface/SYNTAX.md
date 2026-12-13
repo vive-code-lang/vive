@@ -1465,6 +1465,7 @@ its placement hint. To name the result, use
 [Core exports](spec/SPEC.md#s-export-001) preserve these labels.
 An emitted `= core(out)` names an anonymous result inside the
 instructions. With named outputs, `= core` needs no local alias.
+A public native declaration keeps its roles and provider binding.
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.

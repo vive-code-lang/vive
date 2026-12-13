@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature.Labels
+import Vive.Surface.Export.Provider
 import Vive.SourceSlots.Names
 
 namespace Vive.Surface.Export
@@ -31,7 +32,7 @@ private def arguments (offset : Nat) (fields : List (List String × String)) : L
 /-- Physical masks omit consumption and the order of returned inputs.
     Reconstruct a role header whose projection has the same slot order. -/
 def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Option (List String × String) := do
-  guard (!d.isPrivate && d.words.head? == some "proc")
+  guard (!d.isPrivate && ["proc","extern"].contains d.words.head!)
   let proc ← d.publicLabels.procedure
   let sig := proc.frame
   let roles ← sig.logical
@@ -61,11 +62,13 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
     else exit " -> " roles.success known.contains
   let err := exit " ! " roles.failure fun n => known.contains n || success.contains n
   let spawn := sig.spawn?.elim "" fun allow => if allow then " !{spawn}" else " !{}"
-  let policy := if d.header.words.head? == some "policy" then "policy " else ""
-  let kind := if ordinary then "fn " else "proc "
+  let pre := d.header.words.takeWhile (· != "proc")
+  let kind := if ordinary then "fn" else "proc"
+  let head := " ".intercalate ("pub" :: pre ++ [kind,proc.name])
   let flags := (d.words.drop 2).takeWhile (["cold","deadlock_free"].contains ·)
   let hint := if flags.isEmpty then "" else " " ++ " ".intercalate flags ++ " "
-  let core := " = core" ++ result?.elim "" (fun n => "(" ++ n ++ ")")
-  return (groups,"pub " ++ policy ++ kind ++ proc.name ++ hint ++ ins ++ ok ++ err ++ spawn ++ core)
+  let target ← if d.words.head? == some "extern" then foreignTarget? d
+    else some ("core" ++ result?.elim "" (fun n => "(" ++ n ++ ")"))
+  return (groups,head ++ hint ++ ins ++ ok ++ err ++ spawn ++ " = " ++ target)
 
 end Vive.Surface.Export
