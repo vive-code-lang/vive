@@ -4,7 +4,9 @@ places state ring block:mutbytes
 arithmetic wrapping
 
 namespace sha1
-  fn rotate value count => (value << count | value >> (32 - count)) & u32.max
+  fn rotate value count -> rotated
+    v := u32.from_bits(value)
+    return word(v << count | v >> (32 - count))
 
   # After the first sixteen words the block holds a rolling schedule.
   fn schedule block round -> value
