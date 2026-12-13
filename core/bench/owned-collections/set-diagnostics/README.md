@@ -38,7 +38,9 @@ The improvement on the large ordered trace did not carry over in full. With perm
 
 ## Borrowed probes
 
-The current set compares each resident through `ref.eq`. A successful take moves the resident once the predecessor link is known. This comparison compiles the prior take/compare/put source and the current set with the same released compiler, runtime and flags. The Rust and C++ controls use the same ordered and permuted operations. Each case uses all 24 method orders and eight complete lifecycles per sample.
+The set at `8ead9cc` compares each resident through `ref.eq`. A successful take moves the resident once the predecessor link is known. This comparison compiles the prior take/compare/put source and the borrowed implementation with the same released compiler, runtime and flags. The Rust and C++ controls use the same ordered and permuted operations. Each case uses all 24 method orders and eight complete lifecycles per sample.
+
+Run this historical comparison from `core/` at `8ead9cc` with its matching compiler and workload patch.
 
 ```sh
 git show f54b0c8:core/std/owned_hash_set.vive > /tmp/vive-set-previous.vive
