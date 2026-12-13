@@ -635,7 +635,7 @@ For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
 For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
 byte view. `sourceFramed` follows that view across
 [consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
-For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+For `row.u32(endian)[1] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
 
 In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
