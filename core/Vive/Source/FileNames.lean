@@ -100,7 +100,8 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
     let tableType? := d.tableType?.map fun
       | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width
       | ty => ty
-    return {d with header := {d.header with content := .text words},tableType?}
+    let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
+    return {d with header := {d.header with content := .text words},tableType?,sourceName?}
   let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
   let mut callSites := d.callSites
   unless calls.privateCalls.isEmpty do

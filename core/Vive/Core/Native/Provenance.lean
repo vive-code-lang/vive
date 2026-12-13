@@ -17,7 +17,7 @@ def workerProvenance (originals : Std.HashMap String CheckedProc)
       | some (.external s) => some s
       | some (.linked w) => some w.symbol
       | _ => none
-    (⟨decl.origin,decl.location,inst.name,inst.spelling,symbol,signature,provider⟩ : C.Worker)
+    (⟨decl.origin,decl.location,decl.sourceName,inst.spelling,symbol,signature,provider⟩ : C.Worker)
   let mut rows := #[]
   let mut seen : Std.HashSet String := {}
   for frame in l.workerFrames do

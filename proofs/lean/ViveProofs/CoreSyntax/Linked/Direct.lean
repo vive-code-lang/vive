@@ -28,7 +28,7 @@ theorem ContainsFault.nonempty (h : ContainsFault p) : p.body ≠ #[] := by
 private theorem bare (m : MapSpec) : (m.declaration name origin loc private_).body = #[] := by
   simp [MapSpec.declaration,MapSpec.procedure,Id.run]
 
-private theorem table (run : WordTable.procedure name file loc hidden width rows = .ok p) : ¬ContainsFault p := by
+private theorem table (run : WordTable.procedure name file loc hidden width rows sourceName = .ok p) : ¬ContainsFault p := by
   unfold WordTable.procedure at run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   split at run <;> cases run

@@ -40,7 +40,7 @@ private theorem mapped (spec : MapSpec) (name origin loc v) : Formals (spec.decl
   cases ip : spec.inPlace <;> cases cap : spec.capture <;>
     simp [Id.run,ip,cap,Ranged.word,Ranged.mutbytes,Ranged.bytes,capture]
 
-private theorem tabulated (read : WordTable.procedure name file loc private_ width rows = .ok d) : Formals d := by
+private theorem tabulated (read : WordTable.procedure name file loc private_ width rows sourceName = .ok d) : Formals d := by
   obtain ⟨_,_,read⟩ := bind_ok read
   split at read <;> try contradiction
   cases read

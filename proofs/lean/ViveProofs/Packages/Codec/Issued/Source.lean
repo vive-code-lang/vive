@@ -12,7 +12,7 @@ open Vive.Compiler.Package (admissionProgram bindData bindDisposers preparedSour
 def Bare (d : Proc) := d.nativeLeaf = none ∨ (d.body = #[] ∧ d.isMethod = false)
 def Parsed (p : Program) := ∀ d ∈ p.procs, Bare d
 
-private theorem table (run : WordTable.procedure name file loc hidden width rows = .ok p) : Bare p := by
+private theorem table (run : WordTable.procedure name file loc hidden width rows sourceName = .ok p) : Bare p := by
   unfold WordTable.procedure at run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   split at run <;> cases run

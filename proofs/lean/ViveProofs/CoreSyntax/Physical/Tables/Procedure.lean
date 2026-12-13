@@ -11,15 +11,15 @@ open Header (bind_iff)
 def Contents (t : WordTable) (lines : List Line) :=
   Rows t.width lines t.words.toList ∧ 0 < t.words.size ∧ t.words.size ≤ maxCount
 
-def Declared (name file loc : String) (hidden : Bool) (w : WordWidth) (src : List Line) (p : Proc) :=
-  ∃ data, Contents ⟨w,data⟩ src ∧ p = WordTable.worker name file loc hidden ⟨w,data⟩
+def Declared (name file loc : String) (hidden : Bool) (w : WordWidth) (src : List Line) (p : Proc) (sourceName := name) :=
+  ∃ data, Contents ⟨w,data⟩ src ∧ p = WordTable.worker name file loc hidden ⟨w,data⟩ sourceName
 
 private theorem nonempty {xs : Array UInt64} : xs.isEmpty = false ↔ 0 < xs.size := by
   change (xs.size == 0) = false ↔ _
   rw [beq_eq_false_iff_ne]; omega
 
 theorem procedure_iff (src : Array Line) :
-    WordTable.procedure name file loc hidden w src = .ok p ↔ Declared name file loc hidden w src.toList p := by
+    WordTable.procedure name file loc hidden w src sourceName = .ok p ↔ Declared name file loc hidden w src.toList p sourceName := by
   unfold WordTable.procedure
   rw [bind_iff]
   constructor
@@ -35,7 +35,7 @@ theorem procedure_iff (src : Array Line) :
     refine ⟨data,(rows_iff src).mpr ⟨ok,bound⟩,?_⟩
     simp [nonempty.mpr size,pure,Except.pure,bind,Except.bind]
 
-theorem Declared.lookup (h : Declared name file loc hidden wd src p) :
+theorem Declared.lookup (h : Declared name file loc hidden wd src p sourceName) :
     ∃ table, table.width = wd ∧ Contents table src ∧
       p.name = name ∧ p.origin = file ∧ p.isPrivate = hidden ∧
       p.labels = [("outside",2)] ∧ p.yes = ["index"] ∧ p.no = ["index"] ∧

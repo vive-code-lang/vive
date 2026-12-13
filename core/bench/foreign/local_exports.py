@@ -15,8 +15,8 @@ def source(padded):
     init = '  set pad 0\n' if padded else ''
     # The provider name also occurs as a worker parameter.
     return f"""record Box value:word{field}
-extern c proc adjust = a0 in x:word out?:word ok = out err =
-proc work in x:word out?:word ok = out err =
+pub extern c proc adjust = a0 in x:word out?:word ok = out err =
+pub proc work in x:word out?:word ok = out err =
   locals box:Box value:word{field}
   sar value x 1 8
 {init}  pack box value{extra}
@@ -81,32 +81,34 @@ int main(void) {
         run_client(unit.stdout)
 
         lexical, values = work / 'lexical.vive', work / 'values.vive'
-        values.write_text('module values; pub domain N=0..7; pub echo(n:N)->N{return n;}')
-        lexical.write_text('module lexical; import values as v; pub run(n:v.N)->v.N{return v.echo(n);}')
+        values.write_text('pub domain N = 0..=7\npub fn echo(n:N):N => n\npub table stops u8\n  1 3\nend\n')
+        lexical.write_text('pub import "values.vive" as v (stops as marks)\npub fn run(n:v.N):v.N => v.echo(n)?\n')
         imported = generate('--interface', report, lexical, '--public-prefix', 'vive_')
         assert imported.returncode == 0, imported.stderr
-        workers = read_interface(report, 'embedded', lexical, values)['vive_run']['workers']
+        entries = read_interface(report, 'embedded', lexical, values)
+        workers = entries['vive_run']['workers']
         assert any(w['procedure'] == 'echo' and w['source'] == str(values) for w in workers), workers
+        assert entries['vive_marks']['workers'][0]['procedure'] == 'stops', entries
 
         # A transitive replacement resolves imports from its own directory.
         package = work / 'native'
         package.mkdir()
         public = work / 'public.vive'
-        public.write_text("""import left.vive
-private fn selected(x:word) -> out:word
+        public.write_text("""pub import "left.vive" (work)
+fn selected(x:word) -> out:word
   invoke work(x, out) ?
   return
 
-fn a(x:word) -> out:word
+pub fn a(x:word) -> out:word
   invoke selected(x, out) ?
   return
 
-fn a_p_0(x:word) -> out:word
+pub fn a_p_0(x:word) -> out:word
   invoke a(x, out) ?
   return
 """)
         alternate = package / 'implementation.vive'
-        alternate.write_text('import provider.vive\n')
+        alternate.write_text('pub import "provider.vive" (work)\n')
         leaf = package / 'provider.vive'
         leaf.write_text(source(True))
         selection = ['--use-module', left, alternate]
@@ -120,11 +122,11 @@ fn a_p_0(x:word) -> out:word
         subprocess.run([*command, leaf], check=True)
         refused(subprocess.run([*command, left], capture_output=True), 'trust')
         roots = read_interface(report, 'external', public, alternate, leaf)
-        assert roots.keys() == {'vive_a', 'vive_a_p_0'}, roots
+        assert roots.keys() == {'vive_a', 'vive_a_p_0', 'vive_work'}, roots
         workers = {w['procedure']: w for w in roots['vive_a_p_0']['workers']}
         assert workers['selected']['source'] == str(public), workers
         assert workers['work']['source'] == str(leaf), workers
-        assert any(w['source'] == str(leaf) and w['provider'] == 'a0' for w in workers.values()), workers
+        assert workers['adjust']['source'] == str(leaf) and workers['adjust']['provider'] == 'a0', workers
         files = [f for root in roots.values() for f in root['files']]
         headers = ''.join(f'#include "{f}"\n' for f in files if f.endswith('.abi.h'))
         sources = [work / f for f in files if f.endswith('.c')]
@@ -161,7 +163,7 @@ fn a_p_0(x:word) -> out:word
             refused(generate(*options, *first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 
         right.write_text("""extern c proc take = a0 in out?:word ok out err -
-proc work in out?:word ok out err -
+pub proc work in out?:word ok out err -
   call take out ?
   return ok
 end

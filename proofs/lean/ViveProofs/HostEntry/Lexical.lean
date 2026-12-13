@@ -17,7 +17,7 @@ private theorem map_spec (spec : MapSpec) (name origin loc v) : Canonical (spec.
   rw [KeyLower.map_ports]
   cases ip : spec.inPlace <;> simp [declaredPorts,MapSpec.procedure,ip,Id.run]
 
-private theorem table_spec (read : WordTable.procedure name file loc private_ width rows = .ok d) : Canonical d := by
+private theorem table_spec (read : WordTable.procedure name file loc private_ width rows sourceName = .ok d) : Canonical d := by
   obtain ⟨_,_,read⟩ := bind_ok read
   split at read <;> try contradiction
   cases read

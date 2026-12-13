@@ -57,19 +57,19 @@ def appendRow (name : String) (width : WordWidth) (max : UInt64) (initial : Arra
 def decodeRow (name : String) (width : WordWidth) (row : Line) : Result (Array UInt64) :=
   appendRow name width (maxWord width) #[] row
 
-def worker (name file loc : String) (isPrivate : Bool) (table : WordTable) : Proc :=
+def worker (name file loc : String) (isPrivate : Bool) (table : WordTable) (sourceName := name) : Proc :=
   let reg := { name := "index", ty := .word, live := true, location := some loc : Slot }
   {
-    name, origin := file, location := loc, isPrivate, params := [], args := [reg],
+    name, sourceName, origin := file, location := loc, isPrivate, params := [], args := [reg],
     locals := [], yes := [reg.name], no := [reg.name], labels := [("outside", 2)], body := #[
       { location := loc, content := ["table.lookup", reg.name, "else", "outside"], literalTable := some table },
       { location := loc, content := ["return", "ok"] }, { location := loc, content := ["return", "err"] }] }
 
 def procedure (name file loc : String) (isPrivate : Bool) (width : WordWidth)
-    (rows : Array Line) : Result Proc := do
-  let data ← rows.foldlM (appendRow name width (maxWord width)) #[]
-  if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"
-  return worker name file loc isPrivate ⟨width, data⟩
+    (rows : Array Line) (sourceName := name) : Result Proc := do
+  let data ← rows.foldlM (appendRow sourceName width (maxWord width)) #[]
+  if data.isEmpty then throw s!"{loc}: table '{sourceName}' must have at least one entry"
+  return worker name file loc isPrivate ⟨width, data⟩ sourceName
 
 end WordTable
 end Vive.Core

@@ -60,7 +60,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   let loc := raw.header.location
   if let some spec := raw.byteMap then
     return {(spec.declaration raw.name file loc raw.isPrivate) with sourceName := raw.sourceName?.getD raw.name}
-  if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+  if let some width := raw.tableWidth then
+    return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body (raw.sourceName?.getD raw.name)
   let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   -- The open method and its indirect provider carry the same receiver contract.

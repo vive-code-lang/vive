@@ -76,7 +76,7 @@ theorem map_spec (s : MapSpec) (n o l : String) (v b : Bool) : claim.Holds (s.pr
   cases h : s.inPlace <;> cases b <;> simp only [MapSpec.procedure,h,Id.run,↓reduceIte,Bool.false_eq_true]
   all_goals exact ordinary rfl rfl rfl rfl
 
-private theorem table (read : WordTable.procedure name file loc private_ width rows = .ok d) : claim.Holds d := by
+private theorem table (read : WordTable.procedure name file loc private_ width rows sourceName = .ok d) : claim.Holds d := by
   obtain ⟨_,_,read⟩ := bind_ok read
   split at read <;> try contradiction
   cases read

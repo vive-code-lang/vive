@@ -85,7 +85,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
     problemAt loc (RawProc.mapping ln d.isPrivate d.sourceName? args)
   | "table" :: args | "private" :: "table" :: args =>
     let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
-    return {raw with body := d.body.map (locatedLine path)}
+    return {raw with sourceName? := d.sourceName?,body := d.body.map (locatedLine path)}
   | "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)
   | "private" :: "asm" :: args =>
@@ -94,11 +94,11 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "extern" :: _ | "private" :: "extern" :: _ =>
     let binding ← d.foreignBinding
     return {
-      header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,
+      header := ln,name := binding.procedure.name,sourceName? := d.sourceName?,sig := [],frame := some binding.procedure.frame,
       isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
       callback := binding.callback,effect := binding.effect,abi := binding.abi}
   | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
-    return {header := ln,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+    return {header := ln,name,sourceName? := d.sourceName?,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
   | words => throw s!"{loc}: {Syntax.expectedDeclaration words}"
 
 def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do

@@ -68,7 +68,7 @@ theorem Sound.image (h : Sound c) (src : Source c d) :
     exact h.series
 
 def Column.proc (c : Column) (path : String) (d : Declaration) :=
-  WordTable.worker c.name path (locatedLine path d.header).location true c.table
+  WordTable.worker c.name path (locatedLine path d.header).location true c.table (d.sourceName?.getD c.name)
 
 theorem Sound.typed (h : Sound c) (src : Source c d) :
     Physical.Tables.Typed path d (c.proc path d) := by
@@ -77,7 +77,7 @@ theorem Sound.typed (h : Sound c) (src : Source c d) :
 
 theorem Sound.read (h : Sound c) (src : Source c d) :
     WordTable.procedure c.name path (locatedLine path d.header).location true c.table.width
-      (Physical.Tables.body path d) = .ok (c.proc path d) :=
+      (Physical.Tables.body path d) (d.sourceName?.getD c.name) = .ok (c.proc path d) :=
   (Physical.Tables.procedure_iff _).mpr ⟨_,h.contents src,rfl⟩
 
 theorem Sound.agrees (h : Sound c) (src : Source c d) (typed : Physical.Tables.Typed path d p) :

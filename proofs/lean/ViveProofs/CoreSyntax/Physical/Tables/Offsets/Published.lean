@@ -12,7 +12,7 @@ open Vive.Frontend (declarations locatedLine)
 open Header (Name)
 
 private theorem typed (src : Typed path d p) (known : HeaderForm d.header.words n w) :
-    Declared n path (locatedLine path d.header).location d.isPrivate w (body path d).toList p := by
+    Declared n path (locatedLine path d.header).location d.isPrivate w (body path d).toList p (d.sourceName?.getD n) := by
   obtain ⟨_,_,form,h⟩ := src
   obtain ⟨e,eq⟩ := form.unique known
   rwa [e,eq] at h
@@ -33,7 +33,7 @@ private theorem first (src : Has d n wd idx iw) (ok : Vive.Source.Blocks.finishB
   simp [primary,title,start,visible]
 
 def made (path : String) (d : Declaration) (n : String) (wd : WordWidth) (vals : List UInt64) :=
-  WordTable.worker n path (locatedLine path d.header).location d.isPrivate ⟨wd,vals.toArray⟩
+  WordTable.worker n path (locatedLine path d.header).location d.isPrivate ⟨wd,vals.toArray⟩ (d.sourceName?.getD n)
 
 def Published (path : String) (d : Declaration) (n : String) (wd : WordWidth) (idx : String) (iw : WordWidth)
     (procs : List Vive.Core.Proc) :=

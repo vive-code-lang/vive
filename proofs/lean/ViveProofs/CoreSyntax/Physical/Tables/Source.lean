@@ -50,11 +50,11 @@ theorem HeaderForm.unique (a : HeaderForm ws n w) (b : HeaderForm ws m v) : n = 
 
 def body (path : String) (d : Declaration) := d.body.map (locatedLine path)
 def pending (path : String) (d : Declaration) (n : String) (wd : WordWidth) :=
-  {raw (locatedLine path d.header) d.isPrivate n wd with body := body path d}
+  {raw (locatedLine path d.header) d.isPrivate n wd with sourceName? := d.sourceName?,body := body path d}
 
 private theorem branch (head : Tag d.header.words args) :
     Inputs.classify path d = .ok item ↔ ∃ x, RawProc.table (locatedLine path d.header) d.isPrivate args = .ok x ∧
-      item = .proc {x with body := body path d} := by
+      item = .proc {x with sourceName? := d.sourceName?,body := body path d} := by
   have same : (locatedLine path d.header).words = d.header.words := rfl
   rcases head with h | h
   all_goals
