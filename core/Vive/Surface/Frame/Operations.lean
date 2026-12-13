@@ -71,8 +71,10 @@ private def callPlaces (start : Token) (known : Option CallLayout) (args : List 
     | if named then problem start s!"unknown signature for {start.text}" else pure args
   let skip := if store.isSome then 1 else 0
   let some slots := slots? | do
-    if named then return ← forwardPlaces start args ((c.frameOperands (·.name)).drop skip) id
-    return args
+    unless named do return args
+    match forwardPlaces args ((c.frameOperands (·.name)).drop skip) id with
+    | .ok places => return places
+    | .error why => problem start why
   let formals := slots.drop skip
   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
   let (callee,fields) ← inferOutputStorage c formals actuals store
