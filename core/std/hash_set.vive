@@ -1,1 +1,1 @@
-import std.hash_map
+pub import std.hash_map (set_init, set_with_capacity, set_insert, set_contains, set_erase, set_len, set_drop)

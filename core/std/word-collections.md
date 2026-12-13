@@ -40,6 +40,33 @@ To request capacity for a particular number of elements, set `index` for a vecto
 
 A collection occupies a prefix of the caller's frame. Its public fields are `index` and `value` for sequences, or `key` and `value` for maps and sets. Storage, length, scratch fields and implementation helpers are private. The frame name identifies the type even when two collections share a layout. Use `*_drop` to release just the collection and keep the caller's remaining slots. Use `cleanup` to release all owners in the current frame.
 
+## Insert a word into a set
+
+`std.hash_set` publishes the seven set operations from the shared hash
+table implementation. This procedure inserts the same key twice and
+checks that the set still holds one member.
+
+<!-- vive:check -->
+```vive
+import std.hash_set (set_init, set_insert, set_len, set_drop)
+
+pub proc main in %Set.empty ok - err -
+  call set_init else empty
+  set key 41
+  call set_insert else failed
+  call set_insert else failed
+  call set_len else failed
+  eq value 1 -> done failed
+done:
+  call set_drop else empty
+  return ok
+failed:
+  cleanup
+empty:
+  return err
+end
+```
+
 ## Defining a frame
 
 A library can declare a frame, expose selected fields and provide operations on it. In this example the caller can inspect `value`, while the defining file controls `count`.
