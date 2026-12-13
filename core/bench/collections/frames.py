@@ -211,7 +211,7 @@ end
 def check_layouts(root, binaries):
     source = root / "layouts.vive"
     for declaration in ("proc probe in %Missing ok - err -\n  return ok\nend\n",
-                        "private foreign trusted nounwind proc probe c api in %Missing ok - err -\n"):
+                        "extern c proc probe = api in %Missing ok - err -\n"):
         source.write_text(declaration)
         rejected(binaries / "vive", source, "unknown group without schemas", "unknown frame", "Missing")
     source.write_text("frame\n" + CRATE)

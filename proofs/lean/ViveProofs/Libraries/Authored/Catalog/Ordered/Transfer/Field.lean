@@ -35,7 +35,6 @@ abbrev Source : Into.Projection.Method → Type
   | .clearSet => Tree
   | .reuseSet => Sized
   | .lenSet => Tree
-  | .readSet => Tree
   | .empty_ _ => Tree
 
 def model : (op : Into.Projection.Method) → Source op → Requirement
@@ -50,7 +49,6 @@ def model : (op : Into.Projection.Method) → Source op → Requirement
   | .clearSet, x => cleared x true
   | .reuseSet, x => kept x true
   | .lenSet, x => count x.toBudget (x.image true) x.v.n
-  | .readSet, x => count x.toBudget (x.image true) x.v.n
   | .empty_ set, x => empty x set
 
 theorem applies (op : Into.Projection.Method) (w : op.Impl p q) (x : Source op) : (model op x).run p q := by
@@ -72,7 +70,6 @@ theorem applies (op : Into.Projection.Method) (w : op.Impl p q) (x : Source op) 
     obtain ⟨n,out,ran,ok⟩ := Into.Projection.ClearSet.reuse (pol:=x.policy) (m:=x.mem) w x.fit x.capacity
     exact ⟨n,_,_,_,ran,out,rfl,rfl,rfl,ok⟩
   | lenSet => exact x.toBudget.proved (Into.Projection.Size.count w x.v)
-  | readSet => exact x.toBudget.proved (Into.Projection.Size.worker w x.v)
   | empty_ set => exact x.toBudget.proved (Into.Projection.IsEmpty.worker w x.v)
 
 def description : Into.Projection.Method → Description
@@ -87,7 +84,6 @@ def description : Into.Projection.Method → Description
   | .clearSet => ⟨"BTree.Into.Projection.ClearSet.clear",fit,clearing,total,"Installs an unallocated empty set"⟩
   | .reuseSet => ⟨"BTree.Into.Projection.ClearSet.reuse",fit,clearing,total,reusing⟩
   | .lenSet => ⟨"BTree.Into.Projection.Size.count",fit,lengthInfo,total,keep⟩
-  | .readSet => ⟨"BTree.Into.Projection.Size.worker",fit,lengthInfo,total,keep⟩
   | .empty_ _ => ⟨"BTree.Into.Projection.IsEmpty.worker",fit,"Returns one exactly for an empty collection",total,keep⟩
 
 def rule (rs : List Record) (op : Into.Projection.Method) :=

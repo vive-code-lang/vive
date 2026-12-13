@@ -333,7 +333,7 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
     (plans : Plan) (inputs : Option Source.ReaderInputs) (allowLocalRenaming explain : Bool) : Except String Reads := do
   if !plans.contains path && !prepared.expansion.any (fun e => e.sites.any (fun s => s.file.any plans.contains)) then return {}
   let inputText := prepared.expansion.map (·.source) |>.getD source
-  let ctx := Source.bodyContext (some path) imports prepared false
+  let ctx := Source.bodyContext (some path) imports prepared
   let parsers ← readers ctx inputs prepared inputText plans
   let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.shapes}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
@@ -343,7 +343,7 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
       | none => reads
     -- Each trial consumes one group. Retain the lexical scope and helper
     -- names without copying earlier declarations into every candidate.
-    let scope := {after with blocks.result.declarations := #[], embedded := {}}
+    let scope := {after with blocks.result.declarations := #[]}
     return ((scope,reads),skip)) {} (initial,({} : Reads))
   return reads
 

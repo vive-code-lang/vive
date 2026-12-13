@@ -1,0 +1,18 @@
+struct Counter n:word
+type Alias = Counter
+
+private fn Counter_read(c:&Counter, extra:word=2) -> value:word ! why:word
+  if c.n == 0 fail 8
+  return c.n +% extra
+
+private fn Alias_read(c:&Counter):word => c.n + 5
+
+private fn probe(n:word):word
+  let rows:Counter[1] = ..0
+  rows[0].n = n
+  let alias:Alias = Counter(13)
+  if try rows[0].read(v, reason)
+    return v + alias.read()?
+  return reason
+
+fn main():word => probe(0)? + probe(17)?

@@ -18,7 +18,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
     (row : Row) (h : Header) (body : Frame.Body) : Prop where
   header : capturedText.headers[row.number]? = some h
   indexed : row? (all capturedText.text) row.number = some row
-  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "foreign"
+  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
   ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧

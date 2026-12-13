@@ -92,7 +92,7 @@ theorem words_iff : codes.resolveWith path ts (some (column codes)) = .ok out �
   rw [← Codes.resolveWith_iff]
   cases codes.resolveWith path ts (some (column codes)) <;> simp [Except.map]
 
-def NamedValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Int) :=
+def NamedValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site
   if ts.any (·.text.contains ':') then
     ∃ codes ws, books.get = .ok codes ∧ Words codes path ts ws ∧ Value books path ws site v
@@ -106,7 +106,7 @@ theorem named_iff : named books path ts site = .ok v ↔ NamedValue books path t
     cases books.get <;> simp [Except.mapError,atPath,failAt]
   · simp only [bind_pure,value_iff]
 
-theorem NamedValue.fits (h : NamedValue books path ts site v) : Fits v := by
+theorem NamedValue.fits (h : NamedValue books path ts site v) : Fits v.number := by
   simp only [NamedValue] at h
   split at h
   · obtain ⟨_,_,_,_,read⟩ := h; exact read.fits

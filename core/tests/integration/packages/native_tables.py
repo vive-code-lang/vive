@@ -249,7 +249,7 @@ trust = ["visits@1/lib.vive"]
 local = ["vive_walk","vive_again","vive_first"]
 separate = ["lib.vive#sample"]
 ''')
-    source = '''extern c notify(fp:word, index:word) = *fp(_) void
+    source = '''extern c fn notify(fp:word, index:word) = *fp(_) void
 struct Counter n:word step:word=1
 
 private fn sample(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word)

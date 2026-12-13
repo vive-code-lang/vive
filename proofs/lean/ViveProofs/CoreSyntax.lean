@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Types.Rendering
-import ViveProofs.CoreSyntax.Preamble.Format
+import ViveProofs.CoreSyntax.File.Complete
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Linked.Vacancy
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
@@ -40,7 +40,6 @@ import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
-import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
 import ViveProofs.CoreSyntax.Call.GroupTransfer
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
@@ -50,17 +49,6 @@ import ViveProofs.CoreSyntax.Physical
 
 /-!
 # Physical Core syntax
-
-`Preamble.skip_spec` gives the first visible scalar suffix after maximal
-comment and whitespace spans. `Preamble.name_iff` recognizes the
-optional `frame` keyword, the `module` keyword, a qualified spelling
-and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
-describe source dispatch, including the complete mixed scan and its
-declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
-these heads, including physical record markers and type evidence
-before the first closing brace. `hasPlaceHead_iff` locates one at
-a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
-reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
 list or one import from its authored physical row, with path syntax,
@@ -79,9 +67,7 @@ expansion, and remapped callable origins. `Bound.logical_origin` identifies
 the visible row and parameter evidence for each cached logical header.
 `Prepared.ready` establishes that all cached interface endpoints are
 physical cursors in the selected text. `File.parse_complete` applies the
-two-pass relation when format dispatch selects the physical reader.
-`File.embeddedBodies_iff` describes the same walk with token and value
-body capture enabled.
+two-pass relation to every standalone source.
 
 `File.Immediate.site` locates every one-line declaration in the
 original indexed physical rows, tracking nominal substitution and
@@ -125,14 +111,6 @@ the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
 
-For an embedded Surface body, `Embedded.body_iff` characterizes
-the module reader’s transition at each of the three tokenized openers.
-`Embedded.ending_at_iff` and `Capture.interval` specify its balanced
-body, source positions, trailing trivia and closing Core row. Visible
-braces come from the selected production Surface lexical profile.
-`Embedded.Payload.frame_group` locates the primary declaration and
-its retained helpers. Each omitted helper shares the header and
-instruction words of an earlier definition in the same scope.
 `Comments.mayOpenBlock_iff` specifies the byte search for `/*` as
 adjacent scalars. `Comments.continued_iff` counts LF boundaries within
 maximal lexical spans through the last continued row. `Comments.hidden_iff`
@@ -245,16 +223,6 @@ invocations. `SourceAssembly.concrete_iff` identifies the exact
 concrete grammar for a block free of fragment calls. Preparation
 checks the emitted target sections after the production pass, so
 a fragment can supply the initial target of an assembly procedure.
-
-`Composition.SurfaceRegion.read_iff` identifies an embedded
-opener, its matching brace, and the following physical end row.
-`Located.step_iff` connects that interval to the production loader’s
-payload and resume cursor. `Block.original` derives the complete
-procedure using the paired clause vocabulary. Its two added
-terminals require S0 `block` or `frame-block` derivations from
-the captured code. `retained_frame` identifies the exact array
-of tokens in a retained source frame and equates the grammar
-query with a derivation over that array at the original line.
 
 `StorageOp.Integer.checked_iff` and `StorageOp.Lane.checked_iff` specify
 22 integer and 18 packed opcodes at the production dispatcher. The integer
@@ -761,7 +729,7 @@ set through layout inference.
 `Ebnf.Provider.Rules.declaration_iff` links the physical header
 reader with lexical name checks and the maintained `storage-foreign`
 production. A C or vtable target can carry callback, effect and ABI
-annotations. A region names two owner fields under `nounwind noescape`.
+annotations. The region binding supplies its own noescape contract.
 `Ebnf.Framed` joins these terminal groups to the ordered signature
 clauses. `Rules.typed` obtains the name, callback and effect syntax
 from the typed provider under the native target’s name condition.

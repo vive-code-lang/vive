@@ -6,7 +6,7 @@ Look up a source construct in **Surface S0**. Follow its `VC-` identifier into *
 | --- | --- |
 | How do I spell a declaration or handle a refusal? | [Surface language rules](../../surface/spec/SPEC.md) and the [Surface quick start](../../surface/README.md) |
 | Which values, loans and grants must be available on each path? | [Core language rules](../../core/spec/SPEC.md) and the [Core tools](../../core/README.md) |
-| How do I update a draft 490 program? | [Source migration guide](../migration.md) |
+| How do I update a draft 491 program? | [Source migration guide](../migration.md) |
 | Will this program or library work on my target? | [CPU interfaces and release checks](CPU.md) and [edition changes](CHANGES.md) |
 | What has a proof, and under which assumptions? | [Per-entry proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) and the [Lean specification](../../proofs/lean/README.md) |
 
@@ -44,7 +44,7 @@ make specs
 
 To check a checkout without writing files, run `make spec-check`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
 
-The grammar probe reports the file, line and column of an undefined production or a rejected example. For a fenced example, the position is in the Markdown file. For a JSON case, the probe names the case and gives the position in its source string.
+The grammar probe reports the file, line and column of an undefined production or a rejected example. For a fenced example, the position is in the Markdown file. Mark each complete Surface example with `<!-- vive:check -->` immediately above its fenced `vive` block. The grammar probe reads it and `python3 scripts/check_doc_examples.py surface/spec/SPEC.md` checks the same text with the compiler.
 
 For draft 491 and earlier research, use the [original manifest](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/spec/compatibility.json) and [verification procedure](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/spec/README.md#normal-commands). Run `make spec-check` in an isolated checkout of `909abda2` to restore the research receipts and check them against the corresponding draft grammar and independent expectations. The current manifest lists the rules and clients for this edition.
 

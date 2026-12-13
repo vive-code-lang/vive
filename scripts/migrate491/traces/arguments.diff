@@ -1,0 +1,113 @@
+--- a/core/Vive/Surface/Frame/Origins.lean
++++ b/core/Vive/Surface/Frame/Origins.lean
+@@ -50,4 +50,7 @@
+   source : String
+   keys : LocalKeys
++
++abbrev ArgumentSites := List (Nat × String × Nat × Nat)
++abbrev ArgumentMap := Std.HashMap String ArgumentSites
+ 
+ /-- The template owning a generated row. Replaying replacements in
+@@ -60,5 +63,27 @@
+   caller : Substitution.Bindings := {}
+   privateRoots : PrivateRoots := .pure {}
++  template : String := ""
++  arguments : ArgumentMap := {}
+   deriving Inhabited
++
++/-- Track tokens contributed by a caller through substitution and reindentation.
++    Offsets in the expanded row are zero-based. Authored coordinates are one-based. -/
++def RowOrigin.argumentSites (o : RowOrigin) : ArgumentSites := Id.run do
++  if o.arguments.isEmpty then return []
++  let mut sites : ArgumentSites := []
++  let mut history : List Replacement := []
++  for e in o.changes.reverse do
++    sites := sites.filterMap fun (off,loc) =>
++      if off < e.start then some (off,loc)
++      else if off < e.start+e.removed then none
++      else some (off-e.removed+e.inserted,loc)
++    let first := history.foldl (fun pos edit => edit.original pos) e.start
++    let key := (o.template.drop first).take e.removed
++    let key := if o.arguments.contains key then key else Family.unbraced key
++    if let some arg := o.arguments[key]? then
++      if (o.caller.getD key "").length == e.inserted then
++        for (off,loc) in arg do sites := (e.start+off,loc) :: sites
++    history := e :: history
++  return sites
+ 
+ def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
+--- a/core/Vive/Surface/Frame/Family/Declarations.lean
++++ b/core/Vive/Surface/Frame/Family/Declarations.lean
+@@ -116,4 +116,5 @@
+   scope : TemplateScope := {}
+   privateRoots : PrivateRoots := .pure {}
++  arguments : ArgumentMap := {}
+ 
+ def Use.privateKeys (u : Use) :=
+--- a/core/Vive/Surface/Frame/Family/Named.lean
++++ b/core/Vive/Surface/Frame/Family/Named.lean
+@@ -16,4 +16,28 @@
+   else {}
+ 
++/-- Keep the token origins of compound operands. A nested invocation can
++    forward one of these expressions or incorporate it into another. -/
++private def argumentMap (origin : Option RowOrigin) (args : List Operand) : ArgumentMap := Id.run do
++  let row := origin.getD {number := 0}
++  let inherited := row.argumentSites
++  let mut out : ArgumentMap := {}
++  for x in args do
++    if x.input.captured then continue
++    if x.supplied?.isSome then
++      if let some sites := row.arguments[x.key]? then out := out.insert x.key sites
++      continue
++    if x.last.pos <= x.begin_.pos + 1 || x.text != tokenText x.begin_ x.last.pos then continue
++    let mut sites : ArgumentSites := []
++    let mut offset := 0
++    let mut past := x.site.column
++    for t in x.begin_.tokens[x.begin_.pos:x.last.pos] do
++      if t.column > past then offset := offset+1
++      let loc := (inherited.lookup (t.column-1)).getD (x.begin_.path,t.line,row.column t.column)
++      sites := (offset,loc) :: sites
++      offset := offset+t.text.length
++      past := t.endColumn
++    out := out.insert x.key sites
++  return out
++
+ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
+     (after? : Option Source.ArithmeticMode := none) (scope : TemplateScope := {}) : Use :=
+@@ -26,5 +50,5 @@
+     else none
+   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
+-    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
++    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {},argumentMap origin args⟩
+ 
+ def callHead (statements : Bool) : Parse Bool := do
+--- a/core/Vive/Surface/Frame/Family/Render.lean
++++ b/core/Vive/Surface/Frame/Family/Render.lean
+@@ -105,4 +105,8 @@
+     (Assembly.bindings family.literal family.indent j bindings) indentation
+ 
++def DeclarationFamily.Use.expandRow (u : DeclarationFamily.Use) (j : Nat) (pad : String) : Except String ExpandedRow := do
++  let r ← u.family.expandRow j u.bindings pad u.keys u.privateRoots
++  return {r with origin := {r.origin with template := u.family.body[j]!,arguments := u.arguments}}
++
+ def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
+     (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
+--- a/core/Vive/Surface/Frame/Family/Fragment.lean
++++ b/core/Vive/Surface/Frame/Family/Fragment.lean
+@@ -57,5 +57,5 @@
+   | 0, stack => .ok stack
+   | k+1, stack => do
+-    let row ← use.family.expandRow k use.bindings pad use.keys use.privateRoots
++    let row ← use.expandRow k pad
+     prepend use pad active k ((row,active)::stack)
+ 
+--- a/core/Vive/Surface/Frame/Family/Output.lean
++++ b/core/Vive/Surface/Frame/Family/Output.lean
+@@ -28,5 +28,5 @@
+ def named (u : DeclarationFamily.Use) (line : Nat) (s : Buffer) : Except String Buffer := do
+   let initial := s.selectMode line u.initialMode
+-  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots) 0 u.family.body.size initial
++  let rows ← copy (fun j => u.expandRow j "") 0 u.family.body.size initial
+   return rows.selectMode line (u.after?.getD s.arithmetic)
+ 

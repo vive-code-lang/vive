@@ -68,8 +68,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
       | .ok xs => pure xs.toArray
       | .error why => problem t why
     | .forwarded => do
-      let s ← get
-      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+      let mode := (← get).inputViews.forwardedMode callee
       let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
       pure expanded.toArray
   -- Several source groups can cover just the required prefix.
@@ -81,6 +80,22 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   return args
 
 namespace Expressions
+
+def observation (op : Token) (arg : Expr) : Compile Observation := do
+  let .name name := arg | problem op "await requires a scoped task name"
+  let st ← get
+  let some obs := st.observations[st.path name.text]?
+    | problem name s!"'{name.text}' is not a task observation in this scope"
+  return obs
+
+def consumeObservation (obs : Observation) (op : Token) : Compile (List String) := do
+  emit op.toSite ["unpack",obs.ticket]
+  return obs.results
+
+def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
+  let obs ← observation op arg
+  let [result] := obs.results | problem op "bind all task results together"
+  return (obs.ticket, result)
 
 def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -153,7 +168,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   return some (field.toSite,.field value field,start,width)
 
 private def isProducer : Expr → Bool
-  | .propagate _ (.call ..) => true
+  | .awaitTask .. | .propagate _ (.call ..) => true
   | .propagate _ arg => isProducer arg
   | e@(.call ..) => (PackedLayout.access? e).isNone
   | _ => false
@@ -182,6 +197,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   if (← bitField? bindingType e).isSome then return "word"
   if let some ty ← hostType? e then return ty
   match e with
+  | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then

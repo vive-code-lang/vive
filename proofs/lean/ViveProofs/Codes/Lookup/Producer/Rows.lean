@@ -48,7 +48,7 @@ def column (group : String) (f : Field) (xs : Array Item) := ofImage group f (Pa
 
 def Column.name (c : Column) := c.group ++ "_" ++ c.field.suffix
 
-def Column.header (c : Column) := s!"private table {c.group}_{c.field.suffix} {Packing.width c.limit}"
+def Column.header (c : Column) := s!"table {c.group}_{c.field.suffix} {Packing.width c.limit}"
 
 def Column.lines (c : Column) := [c.header,text c.ns,"end"]
 
@@ -84,17 +84,17 @@ theorem Column.named (c : Column) (n : Header.Name c.group) : Header.Name c.name
 private theorem raw (s : String) : toString s = s := rfl
 
 theorem Column.header_eq (c : Column) :
-    c.header = String.intercalate " " ["private","table",c.name,Tables.spelling c.table.width] := by
+    c.header = String.intercalate " " ["table",c.name,Tables.spelling c.table.width] := by
   rw [show c.table.width = width c.limit from rfl,spelling]
   apply String.ext
   simp [Column.header,Column.name,raw,String.intercalate,String.intercalate.go,String.append]
 
 theorem Column.header_tokens (c : Column) (n : Header.Name c.group) :
-    Vive.Source.tokens c.header = ["private","table",c.name,Tables.spelling c.table.width] := by
+    Vive.Source.tokens c.header = ["table",c.name,Tables.spelling c.table.width] := by
   rw [c.header_eq]
   apply tokens
   simp
-  exact ⟨plain (by decide),plain (by decide),plain (c.named n),plain (width_name _)⟩
+  exact ⟨plain (by decide),plain (c.named n),plain (width_name _)⟩
 
 structure Sound (c : Column) : Prop where
   name : Header.Name c.group

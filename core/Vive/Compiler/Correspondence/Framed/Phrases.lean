@@ -6,7 +6,6 @@ import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
-import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists
@@ -85,7 +84,7 @@ structure SyntaxContext where
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
-  buffers : Frame.Callables.BufferWindows := {}
+  views : Frame.Callables.InputViews := {}
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
@@ -151,11 +150,6 @@ private def locals (logical compact : Bool) : Parse Statement := do
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
-    -- Later initializers see earlier groups, including private names
-    -- and new bindings that shadow previously opened fields.
-    if (← peek).text == "," then
-      for n in g.first :: g.rest do
-        modify fun c => {c with placeNames := c.placeNames.insert n.text, fieldNames := c.fieldNames.erase n.text}
     let shared := g.initial?.map fun _ => Expr.name g.first
     return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
   if compact then return .locals (← group)
@@ -209,10 +203,10 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
     let labels := written.any (·.label?.isSome)
     let selected? := (ctx.callable? target).filter fun c =>
       labels || written.any Frame.FrameActual.sourceRange ||
-        Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
+        Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.views written c
     if let some c := selected? then
       let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
-      match Pass.finish (Frame.frameResidents site written c ctx.buffers) state with
+      match Pass.finish (Frame.frameResidents site written c ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let args := actual.map (·.value)
@@ -336,7 +330,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     if failureOnly then discard take; discard take
     let place ← named
     if let some ty ← Frame.localAnnotation then
-      unless ← accept ":=" do expect "="
+      expect ":="
       return .usingPlace ⟨place,some ty,some (← Frame.localInitializer)⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="

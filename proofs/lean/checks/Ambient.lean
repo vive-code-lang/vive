@@ -25,7 +25,7 @@ run_cmd do
       let names := (List.range (← IO.ofExcept op.inputs).length).map fun i => s!"x{i}"
       let decl := String.intercalate " " (← IO.ofExcept op.signature)
       let args := String.intercalate " " (names ++ ["result"])
-      let text := s!"private ambient leaf {tag}\nproc evaluate in {decl} ok = result err =\n  call leaf {args} ?\n  return ok\nend\n"
+      let text := s!"ambient fn leaf = {tag}\nproc evaluate in {decl} ok = result err =\n  call leaf {args} ?\n  return ok\nend\n"
       let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }
       let t ← IO.ofExcept (certifyFile files "evaluate")
       unless t.issued.leaves.length = 1 do throwError "missing ambient {tag}"
@@ -96,9 +96,9 @@ run_cmd do
 
 private def serviceProgram := String.intercalate "\n" [
   "places: word",
-  "extern c load key -> bits = load_bits",
-  "extern c save key bits -> status = save_bits",
-  "private ambient pair f64.native_expr [x0 + 1.0, sin(x0)]",
+  "extern c fn load key -> bits = load_bits",
+  "extern c fn save key bits -> status = save_bits",
+  "ambient fn pair = f64.native_expr [x0 + 1.0, sin(x0)]",
   "fn observe key -> result",
   "  let value a b:f64",
   "  pattern = load(key)?",
@@ -139,7 +139,7 @@ run_cmd do
     "table value u32",
     "  0 1065353216 2147483648",
     "end",
-    "private ambient add f32.add",
+    "ambient fn add = f32.add",
     "fn indexed val i -> result",
     "  let x z:f32",
     "  invoke value(i) ?",
@@ -154,7 +154,7 @@ run_cmd do
 run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
-    "private ambient add f64.add",
+    "ambient fn add = f64.add",
     "fn ratio n d -> result",
     "  let q r:word, x y z:f64",
     "  divmod q r n d ?",
@@ -177,7 +177,7 @@ run_cmd do
 run_cmd do
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
   let predicate := String.intercalate "\n" [
-    "private ambient same f64.eq",
+    "ambient fn same = f64.eq",
     "proc matches in x:word y:word ok = err =",
     "  locals a:f64 b:f64 flag:word",
     "  fp.from_bits a x",
@@ -222,7 +222,7 @@ run_cmd do
 run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
-    "private ambient add f32.add",
+    "ambient fn add = f32.add",
     "fn pair n -> first second",
     "  let x y z:f32",
     "  fp.from_bits x n ?",

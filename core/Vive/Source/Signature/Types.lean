@@ -83,7 +83,12 @@ structure Signature where
   /-- Shared result loans default to this receiver for both a method
       and the indirect provider generated from its declaration. -/
   openReceiver? : Option String := none
+  /-- An omitted spawn bound permits inference only in a private declaration. -/
+  spawn? : Option Bool := none
   deriving Repr, Inhabited
+
+def spawnPermission (isPrivate : Bool) (bound : Option Bool) :=
+  if isPrivate then bound else some (bound.getD false)
 
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f

@@ -20,7 +20,9 @@ def concrete := every Ty.isScalar
     carrier. Narrow signed words require canonical sign extension. -/
 def full : Ty → Bool
   | .word | .octet | .fp _ => true
-  | .integer d => d == .octet || (decide (d.rep.width = .u64) && d.unrestricted)
+  | .integer i =>
+    let d := i.storage
+    d == .octet || (decide (d.rep.width = .u64) && d.unrestricted)
   | _ => false
 
 end Vive.Core.Reference.ObjectCodec

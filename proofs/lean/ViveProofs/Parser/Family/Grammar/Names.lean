@@ -74,25 +74,41 @@ theorem formals (valid : Schema g) (plain : PlainNames s) (h : Series (Binder fa
   obtain ⟨_,start_,tail⟩ := list PlainNames.span (first valid) Binder.span plain h
   exact (start_.seq tail).grant (valid.forms _ names (by simp [named]))
 
+private theorem modifier (h : Declared.Mode k s m t) : Syntax g (optional mode) s t := by
+  unfold Declared.Mode at h
+  split at h
+  · rw [←h.2]
+    unfold Vive.Surface.Frame.DeclarationFamily.mode?
+    split
+    · exact (Syntax.literal (by assumption)).right.right.present
+    · exact (Syntax.literal (by assumption)).left.present
+    · exact (Syntax.literal (by assumption)).left.right.present
+    · exact .absent
+  · rw [←h.2]; exact .absent
+
 private theorem marked (valid : Schema g) (src : Input s) (h : Declared.Formal kind s f t) :
     Syntax g formal s t := by
-  obtain ⟨u,n,tag⟩ := h
-  have start_ := first valid src.plain n
-  have suffix_ : Syntax g (optional annotation) u t := by
+  obtain ⟨m,p,u,w,chosen,n,tag,tail⟩ := h
+  have start_ := first valid (src.span chosen.span).plain n
+  have ty : Syntax g (optional annotation) u w := by
     unfold Declared.Input at tag
     split at tag
-    next fallback =>
-      obtain ⟨_,read,_⟩ := tag
-      exact ((Syntax.literal fallback).seq (textual valid read)).right.present
+    next capture =>
+      obtain ⟨id,_,rfl⟩ := tag
+      exact ((Syntax.literal capture.2).seq (Syntax.ident id)).present
     next =>
-      split at tag
-      next capture =>
-        obtain ⟨id,_,rfl⟩ := tag
-        exact ((Syntax.literal capture.2).seq (Syntax.ident id)).left.present
-      next =>
-        cases tag.2
-        exact .absent
-  exact (start_.seq suffix_).grant (valid.forms _ _ (by simp [named]))
+      cases tag.2
+      exact .absent
+  have suffix_ : Syntax g (optional fallback) w t := by
+    unfold Declared.Fallback at tail
+    split at tail
+    next mark =>
+      obtain ⟨_,read,_⟩ := tail
+      exact ((Syntax.literal mark).seq (textual valid read)).present
+    next =>
+      cases tail.2
+      exact .absent
+  exact ((modifier chosen).seq (start_.seq (ty.seq suffix_))).grant (valid.forms _ _ (by simp [named]))
 
 theorem optional_names (valid : Schema g) (plain : Input s)
     (h : if (token s).text = ")" then ns = #[] ∧ advance s = t else Declared.Members kind true s ns t) :

@@ -12,7 +12,7 @@ def inputs (s : MapSpec) : List (String × Ty) :=
     s.capture.toList.map (fun c => ("context",c.ty))
 
 def Signature (s : MapSpec) (p : Proc) :=
-  p.params = [] ∧ p.byteMap = some s ∧
+  p.params = [] ∧ p.byteMap = some s ∧ p.spawn? = s.spawn? ∧
     p.args.map (fun x => (x.name,x.ty,x.live)) = (inputs s).map (fun x => (x.1,x.2,true)) ++ [("out",Ty.word,false)] ∧
     p.yes = (inputs s).map Prod.fst ++ ["out"] ∧ p.no = (inputs s).map Prod.fst
 
@@ -21,6 +21,6 @@ theorem signature (s : MapSpec) : Signature s (s.declaration name path loc hidde
   cases dst : s.separateOutput <;> cases arg : s.capture <;>
     simp [Id.run,pure,Signature,inputs,MapSpec.inPlace,dst,arg]
 
-theorem formals : Signature (spec h x) (made h path loc hidden x) := signature _
+theorem formals : Signature (spec h hidden x) (made h path loc hidden x) := signature _
 
 end ViveProofs.CoreSyntax.Physical.Maps

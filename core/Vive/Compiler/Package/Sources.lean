@@ -152,7 +152,7 @@ private def replay? (files : Source.Files) (names : Option Surface.Package.Names
     let own ← Source.FrameInterface.ofModule frame.unit
     return some {lexical := imports.includeProvider own}
   let raw := files.preparedFrames.getD path {}
-  if raw.headers.isEmpty && !Source.hasEmbedded src then return none
+  if raw.headers.isEmpty then return none
   let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {}) imports.tables names
   -- Match the package labels in Files.moduleAt. Classify family rows before
   -- relabeling so a supplied filename cannot acquire local authority.

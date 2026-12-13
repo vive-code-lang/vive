@@ -16,9 +16,9 @@ open Core
     identities and callback specializations from the defining source. -/
 def Definitions.providers (names : Definitions) (modules : List Source.Module) :
     Result (Std.HashMap String Proc) := do
-  unless modules.any (fun m => m.declarations.any (·.words.head? == some "foreign")) do return {}
+  unless modules.any (fun m => m.declarations.any (·.words.head? == some "extern")) do return {}
   let declared := modules.map fun m =>
-    let declarations := m.declarations.filter fun d => ["foreign","import"].contains (d.words.headD "")
+    let declarations := m.declarations.filter fun d => ["extern","import"].contains (d.words.headD "")
     {m with declarations}
   let (source,_) ← Frontend.packageDeclarations declared modules
   let mut table := {}
@@ -122,36 +122,6 @@ def ValueSources.of (front : Surface.Pipeline) (layouts : Std.HashMap String Sur
     (resolve : String → Option String) : ValueSources :=
   let result := valueDeclarations front layouts resolve
   ⟨result, deferredIndex fun _ => deriveAdapters result⟩
-
-/-- A physical declaration can enclose either Surface language. Ask
-    the source loader for the block before it emits any instructions. -/
-def directSource (doc : LogicalSource.Document) (target : Proc)
-    (resolve : String → Option String) : Result (Option Authored) := do
-  if let some body ← LogicalSource.find doc target resolve then return some body
-  let captured := doc.snapshot
-  unless Source.hasEmbedded captured.text do return none
-  let file := doc.file
-  let env := doc.env
-  let (unit,blocks) ← Source.embeddedBodies captured.text file env
-  let imports := unit.imports.filterMap fun i => (Vive.Std.Library.resolve i).toOption
-  let entries : FrameEntries := blocks.frames.map fun (d,tokens,shapes) => do
-    let p := d.procedure.get!
-    let sig ← declaredProc p.name
-    let tokens := Surface.Frame.Logical.privateTokens captured.sites tokens
-    let source : Frame.Source := {
-      signature := p.frame,body := {tokens},params := sig.params
-      expansion := captured.expansion
-      declaration := d,types := captured.names.types,environment := {env with shapes},imports}
-    return (sig,source)
-  if let some body ← (chooseFrame doc.schemas file entries resolve).read target then return some body
-  if blocks.values.isEmpty then return none
-  let bodies ← Surface.mapFramedValues file unit.declarations blocks.values env.calls
-    fun _ types fn _ layouts => pure (types,fn,layouts)
-  let some (types,_,layouts) := bodies[0]? | return none
-  let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  let values := ValueSources.of ⟨#[],checked,{},{}⟩ layouts resolve
-  return (values.lookup target.name).map fun s =>
-    Authored.value {s with expansion := captured.expansion}
 
 /-- An external worker has a declared ABI but no Surface body. Resolve
     its name against the captured declaration, including vtable members. -/

@@ -10,7 +10,7 @@ CORE = HERE.parents[1]
 EXAMPLE = CORE / "examples/resource"
 NATIVE = CORE / ".lake/build/bin/nativeC"
 ALIAS = """import cursor.vive
-private foreign trusted nounwind proc duplicate c vf_destroy in handle:word ok - err -
+extern c proc duplicate = vf_destroy in handle:word ok - err -
 proc forged in id:word out?:word ok id out err id
   locals copy:word
   set copy id
@@ -65,6 +65,29 @@ def run_adapter(temp, provider, client, entries, driver, data):
     subprocess.run([exe, data], check=True, timeout=30)
 
 
+def check_provider_headers(temp):
+    source = temp / "steps.vive"
+    source.write_text("""extern c noescape fn ambient x:word step:word=5 -> n:word = host_step
+pub extern c noescape proc explicit_step = host_step in x:word step:word n?:word ok = n err =
+pub fn step(x:word):word => ambient(x)?
+""")
+    code = subprocess.check_output([NATIVE, "export-local", source, "step", "vive_step",
+                                    "explicit_step", "vive_explicit", "--trust-foreign-module", source], text=True)
+    # Both entries call the same provider. Only the logical caller supplies the default.
+    code += """
+bool host_step(uint64_t x, uint64_t step, uint64_t *n) { *n = x + step; return true; }
+int main(void) {
+    uint64_t n;
+    if (!vive_step(7, &n) || n != 12) return 1;
+    return !vive_explicit(7, 3, &n) || n != 10;
+}
+"""
+    exe = temp / "steps"
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-I", CORE / "runtime",
+                    "-x", "c", "-", "-o", exe], input=code, text=True, check=True)
+    subprocess.run([exe], check=True)
+
+
 def check_batch_names(temp):
     source = HERE / "batch-names.vive"
     output = temp / "batch"
@@ -83,6 +106,7 @@ def check_batch_names(temp):
 def main():
     with TemporaryDirectory() as directory:
         temp = Path(directory).resolve()
+        check_provider_headers(temp)
         check_batch_names(temp)
         provider = EXAMPLE / "cursor.vive"
         client = EXAMPLE / "read-cursors.vive"

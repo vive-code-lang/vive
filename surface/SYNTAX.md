@@ -40,10 +40,9 @@ when only the input types vary. A family can also vary the operation.
 For example, [`ViewFold`](../core/std/README.md#reduce-a-view-to-one-value)
 walks a typed view and combines each item with the running result.
 Use a [fragment](../core/std/record_fields.vive) for statements that must
-work on the caller's own places. A fragment can evaluate an argument
-more than once if it uses that argument several times. Mark the input
-[`:expr`](#capture-a-value-in-a-fragment) to evaluate it once.
-Leave it unmarked when the body decides whether to evaluate it.
+work on the caller's own places. [Ordinary inputs](#capture-a-value-in-a-fragment)
+evaluate once. Use `place` to update a caller's place and `syntax`
+when the body decides whether to evaluate an expression.
 For example, [`expand EnsureState state (new_queue()?)`](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
 creates a queue only when the handle is empty.
 
@@ -111,6 +110,10 @@ fn pair(?low, val x, ?high) -> low high ! low high
 | Success (`->`) | Both outputs are live. At `x = 7`, they hold 7 and 8. |
 | Refusal (`!`) | Both outputs are also live because the assignments precede the guard. At `x = 8`, they hold 8 and 9. |
 
+A [public caller that can launch workers](../core/std/sync.md#join-two-calls)
+also needs `!{spawn}`. Write it after both exits. In `! left, right !{spawn}`,
+the names describe custody on refusal and the braces grant launch authority.
+
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
 In a logical signature, `view x:word` and `x:word` both give read access
@@ -149,7 +152,7 @@ Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
 declare an optional input before `=>`.
 
 The same defaults work in C bindings. With
-`extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
+`extern c fn add(x:word step:word=1):word = add_step`, `add(x)?`
 passes both `x` and one to `add_step`. See the
 [typed provider and C client](../core/tests/integration/object_providers/README.md).
 
@@ -264,7 +267,7 @@ declaration. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 
 A group shares its default. Given `record Cursor repr C index offset:word=0 derive copy forget`,
-write `Cursor()` or `let cursor:Cursor = .()` to start with both fields
+write `Cursor()` or `cursor:Cursor := .()` to start with both fields
 zero. `Cursor(..row)` takes each field from `row` if present.
 Missing fields use their defaults. `Cursor(..0)` explicitly supplies
 zeros even when the declaration gives other defaults.
@@ -285,7 +288,10 @@ advance(.., clock.tick)?
 
 Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
-physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
+physical places, including destinations. `invoke step()?` supplies no
+places. If `step` declares a storage group `%State`, pass it with
+`invoke step(%State)?` or forward it with `invoke step(..)?`.
+[Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
 
 For a call you have already written,
@@ -303,6 +309,9 @@ owner or an opened field. An existing reference passes through unchanged.
 [selected nested fields](#declare-a-record-layout). Write
 `count(..packet, limit: limit)?` to use the local `limit`. A missing
 required field needs an explicit argument.
+To bind the physical output of the same call, write
+`invoke count(..packet, result)?`. A record or literal range supplies
+live inputs. Pass a destination after the range or name it as an override.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
@@ -313,6 +322,9 @@ compound operands, as in `count(..packet, limit: n + 1)?`.
 
 For two signature groups, write `score(..a ..b)?` or
 `score(..a, ..b)?`. The space before `..b` starts a new operand.
+If a function declares `..price:Rate`, a record range `..order`
+supplies `price.base` from `order.price.base`. Use
+`charge(..order, price.fee: 4)?` to override one member.
 
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
@@ -323,7 +335,9 @@ For a `val` or `take` input, `..0` can construct a fresh value of
 the inferred type. Given `rows:slots<buffer<u8>>`, for example,
 `state_install(edit rows, ..0)?` installs an empty buffer in slot zero.
 If a later input refuses, the caller drops any fresh owners it staged.
-Spell out edits and moves of existing places. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
+Spell out edits and moves of existing places. Even if a local is named
+`edit`, `f(edit x)?` edits `x`. Write `f(edit, x)?` to pass two places.
+The same rule applies to `move`. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
 
 ### Read part of a call result
 
@@ -449,6 +463,14 @@ To bind both exits without listing vacant slots, use [`match try`](spec/SPEC.md#
 
 Each name belongs to its arm. For [two workers](spec/SPEC.md#join-two-procedures), use `match parallel left(inputs) | right(inputs)` with a pair of tags per arm and a separate `unstarted` arm.
 
+For several workers with retained inputs and disposable results, start a
+[`scope`](spec/SPEC.md#s-task-001) with `h := spawn f(inputs)?` for each
+child. A final `x := foreground g(inputs)?` runs in the calling thread.
+The next statement runs after every join. Use `await h` exactly once
+on each ordinary path. An `else` block handles denial of a launch.
+Workers that started may already have edited their inputs. A worker
+refusal takes precedence over a later denial. [Runnable example](spec/examples/tasks.vive)
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
 value, write `if try invoke decode(0xff, 2.5, true, result)`.
@@ -467,13 +489,19 @@ selected price before the call can change `i`. With matching names
 you can write `if try invoke quote &prices[i] ..`. A missing price takes the
 enclosing failure path before the call. A refusal by `quote` takes
 the `else` branch.
-The operation runs once. Each branch has exactly the places and
-permissions on its declared exit, including any returned owners.
+
+The same distinction applies to a view. In
+`if try invoke attempt(move job, src[..width], i + 1, item, error)`,
+overflow or a short source leaves `job` with the caller and takes its
+enclosing failure path. Once `attempt` starts, it owns the offer.
+Its refusal branch receives `error`. Its success branch receives
+`item`. Check the extent first to skip a call on a short source.
+[All three outcomes](../core/tests/integration/source_forms/logical_calls/windows.py)
 [Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls/results.py)
 
 For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
-`let table:HashMap<word,word> = map_init(0)?`. If the arguments
+`table:HashMap<word,word> := map_init(0)?`. If the arguments
 determine the result type, you can write `table := make_table(n)?`.
 A helper can write several results directly into fresh locals or the
 caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms/logical_calls.vive),
@@ -481,7 +509,7 @@ caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms
 declaration from its initializer or using a type alias preserves this
 choice. Return, move or drop each owner on every exit that holds it.
 
-Write `let mask:u32 = if enabled then u32.max else 0` to choose between
+Write `mask:u32 := if enabled then u32.max else 0` to choose between
 two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
@@ -494,6 +522,13 @@ constructors, as in `cells := [Cell(n), .(7)]`. A row of literals
 can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
 type `u16[2][2]`. The compiler reads the types first and evaluates
 arguments in order.
+
+Use `T:integer` for arithmetic on an integer type parameter.
+For example, `fn advance<T:integer>(x:T):T => x + 2` uses the
+caller’s range and signedness. If `x` is an `i8` equal to 126,
+`advance(x)?` propagates refusal. A predicate like
+`fn earlier<T:integer>(x y:T):bool => x < y` returns a fixed
+`bool` for every integer type. See the [integer examples](../core/tests/integration/integers/generic.vive).
 
 An inferred arithmetic local keeps the chosen width. With `item:u16`
 and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
@@ -542,7 +577,7 @@ infer the arguments to `map_init`.
 type Counts = HashMap<word,word>
 
 fn room(n:word) -> count:word
-  using counts:Counts = map_init(n)?
+  using counts:Counts := map_init(n)?
   return map_capacity_ref(&counts)?
 
 fn install(edit state:slots<Counts>)
@@ -561,6 +596,25 @@ If the count is wrong, the diagnostic shows the expected parameter list.
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
+
+### Place an output between inputs
+
+A `fn` allocates fresh results after the inputs. Use `proc` to choose
+a slot explicitly or to name a Core frame state such as `%Deque.empty`.
+
+```vive
+signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+```
+
+`invoke exchange(dst, value, step) else refused` supplies all three
+physical slots. At entry `dst` is vacant. With `value = 9` and
+`step = 5`, the call writes 14 to `dst` and returns 9 in `value`.
+For a zero step the refusal leaves `dst` vacant and returns `value`.
+The logical arguments are `move value, step` in that order.
+[Runnable caller](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 ### Return one value
 
@@ -645,13 +699,12 @@ index is checked only if `active` is true.
 
 For a single local, use `x := expression` to infer its type or
 `x:T := expression` to supply it. For example, `weight:f64 := 16`
-initializes a floating-point local. `let weight:f64 = 16` does the
-same thing. Put a jump label on its own line before a fresh binding.
+initializes a floating-point local. Put a jump label on its own line
+before a fresh binding.
 
 To start several locals with the same value, group their names before
 the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
-copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
-In a physical `proc`, end a local declaration with `;`.
+copies its result.
 To update both later, write `left = right = sample(edit pos)?`. If the
 call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.
@@ -825,7 +878,7 @@ For a fixed array, put one value per element in brackets. A fresh
 creates a `u16[2]`. In `[f32(2), 1.5]` the second element takes the
 first element's precision. Specify the array type if typed elements disagree.
 A local, field, parameter or result can also supply it. With
-`record Sample repr C values:u16[2] derive copy forget`, write `let sample:Sample = .([7 9])`.
+`record Sample repr C values:u16[2] derive copy forget`, write `sample:Sample := .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
 Use commas between expressions, as in `[x + 1, y - 1]`.
@@ -835,8 +888,8 @@ See [arrays of records](../core/examples/compare_windows.vive).
 When the elements follow a pattern, write the pattern once.
 
 ```vive
-let offsets:word[4] = [static for i in ..4 => base + i]
-let chunks:bytes[] = [static for n in [2 0 1] => data[4*n,4]]
+offsets:word[4] := [static for i in ..4 => base + i]
+chunks:bytes[] := [static for n in [2 0 1] => data[4*n,4]]
 ```
 
 The selection expands at compile time. The expressions run in the
@@ -862,9 +915,9 @@ Keep any constructor `move` explicit. The compiler checks each
 field just as it would if you wrote the operands out. `..0` also fills
 nested numeric records and fixed arrays. For example, if
 `record Batch<T> start:word rows:T[4] count:word derive copy forget`,
-then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
+then `batch:Batch<Sample<word>> := Batch(2, ..0, 4)` initializes
 all four rows. When the destination already has a type, write
-`let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
+`rows:array<Sample<word>,4> := ..0` or assign `rows = ..0`.
 For a buffer or slot store, the same fill creates a fresh empty store.
 This works through visible record fields. Each nested buffer or slot
 store starts empty. A custom allocator needs an explicit constructor. A private
@@ -880,10 +933,10 @@ This constructs two independent stores. It allocates no payload and
 does not construct any of their elements. If a later expression refuses,
 the constructor drops fresh owned fields in reverse order. A named
 `move` still transfers its input only when the whole record is ready.
-A private record can define what empty means for callers.
+An opaque record can define what empty means for callers.
 
 ```vive
-private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+pub opaque mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
 fn new_index() -> index:Index<word> = ..0
 ```
 
@@ -897,7 +950,7 @@ fill for the declared empty value.
 
 A variant can also supply a typed fill. For example,
 `variant Cursor = Closed | Open key:word derive zero` initializes
-`let cursor:Cursor = ..0` to `Closed`. Put the empty case first.
+`cursor:Cursor := ..0` to `Closed`. Put the empty case first.
 A [resident](../core/std/README.md#keep-an-optional-item-at-a-stable-address)
 uses this rule to start without an allocation.
 
@@ -914,7 +967,7 @@ worker keeps `view`. Their caller waits for both workers to finish.
 
 A variant can share a type within a case. The
 [binary tree](../examples/benchmarks-game/binary-trees.vive) declares
-`private variant Node = Leaf | Branch left right:Box<Node>`.
+`opaque variant Node = Leaf | Branch left right:Box<Node>`.
 `Branch(move left, move right)` takes both boxes in that order.
 In a braced module, write `Branch(left right:Box<Node>)`. A comma
 ends a group, so `Shift(first last:word, word)` has two named fields
@@ -1020,7 +1073,7 @@ Given `signature Offer(take box:buffer<word>)`, a procedure with
 left buffer on success and the right buffer on refusal. The caller
 gets each buffer back in its original place. If a path also names an
 imported type, write `(inputs):module.Type` to select the type. In the body,
-`let value:m.Row = m.Row(m.Row)` selects the type, its constructor,
+`value:m.Row := m.Row(m.Row)` selects the type, its constructor,
 and the input in that order.
 
 ### Update a stored record
@@ -1261,7 +1314,7 @@ with those descriptor names.
 When the cell holds an array or buffer, `box[start..]` lends
 `box[0][start..]`. Pass `edit box[start..]` to write through that window.
 A single index `box[i]` selects the cell's resident and requires `i == 0`.
-For `box:cell<u8[6]>`, `let rows:bytes[] = [box]` lends all six bytes
+For `box:cell<u8[6]>`, `rows:bytes[] := [box]` lends all six bytes
 as the first row. [Cell and byte table examples](../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 For `rows[i].values[j] = item` with `rows:slots<Row>` and an inline
@@ -1306,7 +1359,7 @@ private fn change(edit item(lo hi):Pair)
   lo += hi
 
 fn caller(i:word) -> code a b:word
-  let rows:Pair[2] = ..0
+  rows:Pair[2] := ..0
   rows[0].hi = 3
   rows[1].hi = 4
   place item = rows[i]
@@ -1368,6 +1421,9 @@ them. Parentheses and commas also work, as in
 To share the queues across files, put
 `pub signature Queues edit left right:slots<Job>` in `queues.vive`.
 After `imports queues`, a worker can take `..Queues` directly.
+With a qualified binding `q.Queues`, write `fn visit(..q.Queues)`.
+To name the inputs `work.left` and `work.right`, use
+`fn visit(..work:q.Queues)`. The name of the group is still `q.Queues`.
 The declaring file supplies the types, modes, field selections and
 argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
@@ -1419,7 +1475,7 @@ even in a caller with no local named `view`.
 If Vive reports `no visible place 'right.index' to forward`, supply
 `right.index: j` explicitly or pass a group that provides `index`.
 A local function can use the same groups and result syntax. Inside
-`difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
+`difference`, write `read := fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available
 for capture. Here `=>` uses the default result type, `word`.
 You can name both in a returned loan, such as `@left.data|right.data`.
@@ -1580,7 +1636,7 @@ implement the rest. In `row.vive`, name that file on each declaration
 it needs.
 
 ```vive
-private record Row open in edit-row.vive value:word
+pub opaque record Row open in edit-row.vive value:word
 private adjust open in edit-row.vive x:word -> y:word = x +% 1
 ```
 
@@ -1605,13 +1661,27 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
-You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case. To allow transfer to another worker, write `pub opaque mobile variant` or `pub sealed mobile variant`. The checker follows every payload in every alternative.
+
+Declare one case per indented line. End with any permissions you want to request.
+
+```vive
+pub variant State
+  Down
+  Up low high:word
+  derive copy forget
+```
+
+`State.len` is 2 and `State::Up` is 1. The one-line form
+`pub variant State = Down | Up low high:word derive copy forget`
+declares the same two cases. Each payload group has its own type or
+takes the current `places:` default.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
-makes only `x` and `y` readable outside a private record's module.
+makes only `x` and `y` readable outside the defining module of an opaque record.
 A client can write `rows[i].x` or `row.x` to read the field, including
 when each row has a generic type. Importing the declaration from
 another file or a compiled package gives the same read access.
@@ -1767,11 +1837,11 @@ called `Stop`.
 
 Use the same masks during expansion. With the `Event` declaration
 above, `static bits := maskof(Event Resume Stop)` binds 132.
-Conditions must be static too. After `static Stop := 1`,
+Conditions must be static too. After `static Stop := true`,
 `maskof(Event, Stop: Stop)` uses the name before the colon and
-the number after it. To keep bare `Stop` elsewhere, as in
-`maskof(Event Stop)`, bind `static {Stop} := 1` and use
-`{Stop}` where you want the number.
+the Boolean after it. To keep bare `Stop` elsewhere, as in
+`maskof(Event Stop)`, bind `static {Stop} := true` and use
+`{Stop}` where you want the Boolean.
 
 Use a conditional mask when a flag comes from a narrow field.
 
@@ -1789,7 +1859,9 @@ as a word, widen it first with `word(changed) << 12`.
 
 ### Choose a code family for one procedure
 
-When a procedure repeatedly tests and returns the same codes, name
+Declare `pub codes Event = Start Resume` to share the family with
+another file. Without `pub` it is local. When a procedure repeatedly
+tests and returns the same codes, name
 their family once on the first line of the body.
 
 ```vive
@@ -2179,7 +2251,7 @@ family Step(name, amount=1)
 
 instantiate Step(one)
 static for name amount in [small 1, same 0, large 2]
-  static if amount
+  static if amount != 0
     instantiate Step(name, amount)
 ```
 
@@ -2188,8 +2260,8 @@ uses `Fresh=(Entry(..0))` so most callers can omit the initializer.
 If a field needs a constructor, pass an expression such as `(new_row()?)`.
 Each use of `Fresh` in the generated code evaluates that expression.
 
-Statement fragments also accept trailing text defaults. A default can
-use earlier parameters. For a captured parameter such as `n:expr`,
+Statement fragments also accept trailing defaults. A default can
+use earlier parameters. For a value input such as `n`,
 it uses the value saved when the fragment started.
 
 Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
@@ -2232,7 +2304,7 @@ For example, the [string library](../core/std/utf8_search.vive) uses
 the same two directions for a single split and for split iterators.
 
 ```vive
-static table Utf8Splits
+pub static table Utf8Splits
   split 0, rsplit 1
 ```
 
@@ -2272,15 +2344,15 @@ fn read_wide(data:bytes, width:word) -> value:word
   fail
 ```
 
-`static if` selects its body when the constant expression is nonzero.
-For the zero case, follow that body with `static else` at the same
+`static if` selects its body when the Boolean expression is true.
+For the false case, follow that body with `static else` at the same
 indentation as `static if`. A plain `else` still pairs with a run-time
 `if` in the selected statements.
 You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
 Write `static name := expression` or `static let name = expression`
-to calculate a word during expansion. Both forms work in a procedure,
+to calculate a Boolean or word during expansion. Both forms work in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
 A quoted initializer names a byte literal without opening a loan.
@@ -2570,7 +2642,7 @@ borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
 To construct directly in vacant storage, declare
-`extern region fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
+`extern region fn fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
 The `make` worker borrows `&Seed` and returns the value to store.
 On success, release it with the returned disposer after its last use.
 See the [pin example](../core/std/native-services.md#reference-counted-native-storage)
@@ -2702,6 +2774,12 @@ byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
 `row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
 The extent check also applies inside a wrapping function.
 
+For a runtime byte order, write `data.u16(order)[i]` or
+`data.u16(order)[@offset]`. Zero selects little endian, any other
+value selects big endian. In `data[start..].u16(order)[i] += delta`,
+both the read and the write use the order and index selected before
+`delta` runs.
+
 You can name a layout for the values your program works with.
 
 ```vive
@@ -2800,7 +2878,7 @@ authority to the file that emits the operators.
 [Package example](../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
 
 When a C provider sets the rounding mode for a synchronous callback,
-declare it with `extern c noescape ambient … via handler`. The callback
+declare it with `extern c noescape ambient fn … via handler`. The callback
 and its callees must preserve that mode. Vive checks the implementation
 selected for each generic call. A strict caller gets its own controls
 back when the provider returns, even if the callback refuses.
@@ -2836,6 +2914,26 @@ operand's bits on a tie or unordered comparison. For example, `min(-0.0,0.0)`
 yields negative zero. If either operand is NaN, the result is the first
 operand, including its sign and payload. The comparison observes the native
 floating environment and requires the module's ambient grant.
+
+### Give an integer its own type
+
+Use `domain` for values that callers must distinguish even when their
+representations are identical. Use `type` for another name for the same type.
+
+```vive
+pub domain Octet = u8
+pub fn invert(x:Octet):Octet => ~x
+```
+
+`invert` returns 255 at zero. `Octet` inherits eight-bit arithmetic from
+`u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
+
+Use an interval to give each value a checked range. `domain Count = 0..20`
+ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
+built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`
+accepts only zero. Read the first and last legal values as `Count.min`
+and `Count.max`. Choose an explicit representation before using bits,
+shifts or wrapping arithmetic on an interval, for example `u8(count) << 2`.
 
 ### Widen a value and keep the original arithmetic
 
@@ -2922,7 +3020,7 @@ A later argument can edit `q.fee` without changing the input already
 read. The output `due` uses the declared type `u16`.
 
 When `enabled(x)` returns a boolean on success, write
-`let count:word = enabled(x)?` to receive zero or one. Aliases of
+`count:word := enabled(x)?` to receive zero or one. Aliases of
 either type work the same way.
 
 ### Compute with a type's bit layout
@@ -2998,12 +3096,11 @@ Here `expand Add(result, .., 1)` expands to `expand Add(result, x, y, 1)`.
 The declaration loop supplies `name` and `T` to `instantiate Sum ..`.
 
 ```vive
-places: word
-fragment Add(dst, x, y, extra)
+fragment Add(place dst, x, y, extra)
   dst = x + y + extra
 
 family Sum(name, T)
-  fn name(x y:T) =>
+  pub fn name(x y:T) -> result:T
     expand Add(result, .., 1)
     return result
 
@@ -3023,33 +3120,32 @@ one argument. The indented addition completes the declaration opened
 by `Named`. The fragment passes two values to that procedure.
 
 ```vive
-places: word
 family Named name inputs
-  fn name inputs =>
+  fn name inputs -> result:word
 
 instantiate Named offset (base:word, delta:u8)
-  base + word(delta)
+  return base + word(delta)
 
-fragment Apply worker inputs
+fragment Apply syntax worker syntax inputs
   return worker inputs?
 
-fn shifted base =>
+pub fn shifted(base:word) -> result:word
   expand Apply offset (base, u8(7))
 ```
 
 ### Capture a value in a fragment
 
-To have a fragment guard an expression, leave the parameter unmarked
+To have a fragment guard an expression, declare a `syntax` parameter
 and put the expression in parentheses. For example, `expand Set dst
 (next(edit counter)?)` evaluates the call each time the body reaches a
 use of the parameter. If the body skips every use, the counter is unchanged.
 
-Mark a parameter with `:expr` to evaluate its argument once. Each
+An ordinary parameter evaluates its argument once. Each
 invocation gets a private place for the value. In `Head`, `using`
 holds the supplied owner until the caller leaves the scope.
 
 ```vive
-fragment Head(dst, block:expr)
+fragment Head(place dst, block)
   using block
   dst = block[0]
 
@@ -3061,7 +3157,7 @@ fn first(x:word) -> result:word
 ```
 
 To transfer an existing owner, write `expand Head(result, move item)`.
-Several marked parameters initialize in argument order before the
+Runtime values and place aliases initialize in argument order before the
 first body statement. If an initializer refuses, the caller takes
 its refusal path immediately.
 
@@ -3070,7 +3166,7 @@ compute. For example, `value:word` widens a byte into a private
 word. A type parameter lets the caller choose the width.
 
 ```vive
-fragment Twice T dst value:T
+fragment Twice syntax T place dst value:T
   dst = value + value
 
 fn twice_byte(x:u8) -> n:word
@@ -3089,7 +3185,7 @@ when the same operations apply to places with different storage.
 ```vive
 record Tally repr C count bytes_seen:word derive copy forget
 
-fragment Count(row, size)
+fragment Count(place row, size)
   row.count += 1
   row.bytes_seen += size
 
@@ -3104,8 +3200,8 @@ use the caller's refusal path. An ordinary procedure call and an
 expansion can use the same name without changing each other's meaning.
 
 A subscript such as `rows[i +% 1]` also fits in one operand.
-In the second expansion each statement reads the current `i` and
-updates one field of the borrowed row. Earlier writes survive a later
+The second expansion reads `i` once and updates both fields of the
+selected borrowed row. Earlier writes survive a later
 refusal or fault. To check a whole row before calling a procedure and
 skip writeback on fault, [pass `edit rows[i]` to that procedure](../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child).
 
@@ -3265,7 +3361,7 @@ earlier loans opened by that return unless the failure exit keeps them.
 An explicit `on fail` handler owns the cleanup. You can also name the
 windows first and `return before, after` to reborrow them.
 
-Use `let rows:bytes[] = [header payload[..n]]` to select among borrowed
+Use `rows:bytes[] := [header payload[..n]]` to select among borrowed
 regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
 derived read. A helper taking `bytes[]` can receive `rows` directly.
@@ -3290,7 +3386,7 @@ To choose between two shared sources, write
 Only the selected arm runs. For an explicit `invoke`, bind the view
 to a local first.
 
-Given `data:&buffer<u8>`, write `let part:view<u8> = data[first,count]`
+Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`
 to read a window in place. The bounds use the initialized length.
 Finish using `part` before editing the buffer.
 
@@ -3392,7 +3488,7 @@ Assigning to a scalar value parameter changes the helper's copy. The scalar brid
 Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
 To copy a shared scalar, give the destination its value type.
-For `src:&i16`, write `let value:i16 = src` or return the value directly
+For `src:&i16`, write `value:i16 := src` or return the value directly
 with `fn read(src:&i16): i16 = src`. The reference stays live.
 An ordinary input can lend its value to that helper.
 For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
@@ -3438,8 +3534,8 @@ Index zero names the item. For example, a recursive tree can store a child
 only on branches that have one.
 
 ```vive
-private variant Branch = End | Next child:cell<Node>
-private record Node visits:word child:Branch
+opaque variant Branch = End | Next child:cell<Node>
+opaque record Node visits:word child:Branch
 
 private fn visit(edit node:Node)
   node.visits += 1
@@ -3508,7 +3604,7 @@ A fragment inserts statements into the caller's scope. Use one when
 several acquisitions need the same cleanup rule.
 
 ```vive
-fragment OpenBuffer(name, elem, capacity)
+fragment OpenBuffer(syntax name, syntax elem, capacity)
   let name:buffer<elem>
   buffer.init name capacity ?
   on fail drop(name)
@@ -3554,7 +3650,7 @@ caller can read or write as parameters. Each expansion gets fresh
 scratch names, even inside another expansion.
 
 ```vive
-fragment Swap a b local ..
+fragment Swap place a place b local ..
   saved := a
   a = b
   b = saved
@@ -3572,15 +3668,15 @@ typed binding such as `a b:T := value`, all groups in a `let`, initialized
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
 explicit name, as in `local .. high` for `mulhi high a b`.
-For example, `let a b:word = src, saved = a +% b` makes `a`, `b`
-and `saved` private. To publish `saved`, assign it to an output parameter.
+For example, `a b:word := src` followed by `saved := a +% b` makes
+all three names private. To publish `saved`, assign it to an output parameter.
 
 You can also list every private name, as in `local hi mid`.
 Each call inside `static expand` gets its own locals and typed inputs,
 even when two rows have the same value. Pass an enclosing accumulator
 by name to update the same place on every row.
-Inside the fragment, `saved = row.saved` reads the field into a
-private place. `Code::saved` also keeps its member name. In
+Inside the fragment, `saved := row.saved` binds the field value
+to a private name. `Code::saved` also keeps its member name. In
 `value(saved: saved)?`, the first `saved` names the callee's input and
 the second reads the private place. The same rule applies in
 `maskof(Code saved: saved)`. A template parameter or an enclosing
@@ -3636,9 +3732,9 @@ For example, in `static for suffix in [lt le]`, the first copy of
 `{group}::{member}` when the loop selects both names. Keep the pieces
 of each name adjacent.
 
-Use these fragments in an `fn` or a `surface frame` block. In a
-physical `proc`, put the call inside `surface frame { … }` and declare
-its private scratch place with `let {at}:word` in the fragment.
+Use an indented procedure body when a fragment declares private places
+such as `let {at}:word`. A raw instruction operand has no lexical scope
+for the generated name.
 
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields

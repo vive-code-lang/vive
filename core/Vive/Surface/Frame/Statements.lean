@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Statements.Bindings
 import Vive.Surface.Frame.Statements.Match
+import Vive.Surface.Frame.Statements.Tasks
 
 /-! Elaborate procedure bodies. A lexical block joins structured control,
     typed place bindings, calls, match arms and refusal handlers. -/
@@ -198,23 +199,19 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
       emit site ["fault"]
   return ⟨returned,returned && continues⟩
 
-private inductive StoreForm where
-  | field | indexed | other
-  deriving BEq
-
 /-- A dotted path may name a field, a collection or a byte selector.
     Other dotted names remain available to calls and primitive operations. -/
-private def dottedStore : Compile StoreForm := do
+private def dottedStore (logical : Bool) : Compile Bool := do
   let mut i := 1
   while (← peekAt i).text == "." do
     let field ← peekAt (i+1)
     i := i+2
     if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
-      return .indexed
+      return true
   match (← peekAt i).text with
-  | "=" | ":=" => return .field
-  | "[" => return .indexed
-  | op => return if (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "=" then .field else .other
+  | "=" | ":=" => return logical
+  | "[" => return true
+  | op => return logical && (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
 
 mutual
   private partial def statement : Compile Unit := do
@@ -222,7 +219,6 @@ mutual
     let t ← peek
     let next := (← peekAt 1).text
     let logical := (← get).logical
-    let form ← if next == "." then dottedStore else pure .other
     let cursor := (← get).cursor
     let binding := localHead cursor
     let closure := Closure.read (fun slot => compileBody contents slot)
@@ -241,14 +237,13 @@ mutual
         placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && ((binding matches .tuple) || (← syntaxP (roleAssignment next))) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store true
+    else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if logical.isSome && (← assignOpened?) then pure ()
-    else if logical.isSome && form == .field then store true
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if form == .indexed || next == "[" &&
+    else if (next == "." && (← dottedStore logical.isSome)) || next == "[" &&
         (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
-      store false
+      store
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if logical.isSome && Logical.Layout.Line.exitWord t.text then
       logicalExit (← take) logical.get!
@@ -266,6 +261,8 @@ mutual
       readMatch t (contents true) block
     else if logical.isSome && t.text == "case" && next != "(" then
       readCase t block
+    else if logical.isSome && t.text == "await" && placeName next then Tasks.await t
+    else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
     else if logical.isSome && t.text == "retry" then retryBlock t block
     else if logical.isSome && t.text == "with" then withBlock contents block
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
@@ -305,7 +302,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
     (codes : Codes := {}) (members : CodeSymbols := .none) : Except String State := do
   let proc := declaration.procedure.get!
-  let calls := calls.enter proc.name
+  let (calls,shapes) := calls.enter proc.name shapes
   let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
@@ -372,19 +369,19 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let (initializer,body) ← match kind with
     | "record" =>
       let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
-      pure (" = .(..0" ++ defaults ++ ")","")
+      pure (" => .(..0" ++ defaults ++ ")","")
     | "variant" =>
       let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
       let some (tag :: payload) := arms.head?
         | d.header.problem "derive zero needs a variant case"
       let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
       let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
+      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} := ..0"
       let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
       pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"
-  let name := Callables.zeroFactory ty
-  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ initializer
+  let name := calls.zeroFactory ty
+  let text := "pub fn " ++ name ++ "() -> result:" ++ ty ++ initializer
   let tokens ← lexFrame path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}

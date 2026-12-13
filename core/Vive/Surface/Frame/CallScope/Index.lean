@@ -69,7 +69,8 @@ private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
 structure Callables where
-  emptyOwners : Std.HashSet String := {}
+  /-- Each empty-value grant carries the selected provider worker. -/
+  emptyOwners : Std.HashMap String String := {}
   /-- Plain products this file can fill directly. An importing peer
       may have access to fewer of their nested fields. -/
   localFills : List String := []
@@ -108,13 +109,14 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
         | (_,_, "record" :: _ :: members) =>
           if fields.isEmpty && (Source.recordMembers members).disposer.isNone then name :: s.localFills else s.localFills
         | _ => s.localFills
-      {s with emptyOwners := s.emptyOwners.insert name, localFills}
+      let worker := d.procedure.elim ("__vive_empty_" ++ name) (Source.Targets.name ·.name)
+      {s with emptyOwners := s.emptyOwners.insert name worker, localFills}
   let some name := declared | return s
   let origins := s.typeOrigins.getD name []
   -- Sibling binary imports may carry the same transitive type header.
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
-  let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
+  let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
   return {s with aliases,hostNames,typeOrigins}
 
@@ -141,11 +143,11 @@ def bindAliases (s : Callables) : Callables :=
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
     {s with aliasScope := some scope}
 
-def enter (s : Callables) (name : String) : Callables := Id.run do
-  if !name.contains '<' then return s
-  let .ok proc := Core.declaredProc name | return s
+def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables × RecordShapes := Id.run do
+  if !name.contains '<' then return (s,shapes)
+  let .ok proc := Core.declaredProc name | return (s,shapes)
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
-  return {s with nominals,parameters := proc.params}
+  return ({s with nominals,parameters := proc.params},{shapes with procedure? := some proc})
 
 private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
   match s.fileScope, c.modulePath with
@@ -209,9 +211,9 @@ def privateReason? (s : Callables) (name : String) : Option String := do
   let origin ← s.hidden? stem
   if s.contains stem then none else
     let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
-    if origin.words.head? == some "extern" then
+    if let "private" :: "extern" :: kind :: _ := origin.words then
       some (Source.privateMemberMessage "procedure" stem location
-        s!"Use 'pub extern {origin.words[1]!}' to export the binding or expose a public wrapper in the declaring module.")
+        s!"Use 'pub extern {kind}' to export the binding or expose a public wrapper in the declaring module.")
     else some (Source.privateMemberMessage "procedure" stem location)
 
 def memberTarget? (s : Callables) (name : String) : Option String := do
@@ -312,7 +314,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let grants := declarations.grants.fold (fun index file entries =>
     let names := entries.map fun (n,c) => (symbol n,c)
     index.insert file (names ++ index.getD file [])) scope.grants
-  let emptyOwners := scope.emptyOwners.union declarations.emptyOwners
+  let emptyOwners := scope.emptyOwners.insertMany declarations.emptyOwners.toList
   let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             hostNames := declarations.hostNames ++ scope.hostNames,
                             associated := scope.associated.combine declarations.publicBindings}
@@ -340,8 +342,9 @@ def withLocals (s declarations : Callables) :=
     {s with aliases := declarations.aliases, hostNames := declarations.hostNames}.bindAliases
   let members := s.members.withLocals declarations.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
-  let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
-  let s := {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,
+  let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
+  let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
+                   bindings := declarations.bindings, members,nominals,
                    localTargets := declarations.localTargets}
   {s with associated := s.localBindings declarations.associated}
 

@@ -103,6 +103,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   let x ← if op.text == "!" then eval.conditionInput arg
     else if op.text == "-" then eval.intOperand arg arg dest else eval.word arg
   match op.text with
+  | "@" => problem op "expected a scalar packed layout for a byte address"
   | "!" =>
     let r ← resultPlace dest
     Observe.choice "==" x "0" r 1 0
@@ -323,6 +324,14 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       if dest == some out then return out
       return ← assignSlot e.site dest out
   match e with
+  | .awaitTask op arg =>
+    let (ticket, result) ← awaitResult op arg
+    emit op.toSite ["unpack",ticket]
+    let some dst := dest | return result
+    if (← get).isScalar ((← placeType result).get!) then
+      return ← eval.value (.name (op.toSite.token result)) dest expected
+    publishResult op.toSite dst result
+    return dst
   | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
   | .propagate _ arg => eval.value arg dest expected true
   | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>

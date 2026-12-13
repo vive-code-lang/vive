@@ -26,7 +26,7 @@ private theorem value (n : Nat) (fit : n < 2^64) :
       cases e
       exact ⟨by simpa [Fits,small fit] using ok,rfl⟩
     | bytes l =>
-      have e := quoted l
+      have e := l.quoted
       rw [expected.unquoted] at e
       contradiction
   · rintro ⟨ok,rfl⟩

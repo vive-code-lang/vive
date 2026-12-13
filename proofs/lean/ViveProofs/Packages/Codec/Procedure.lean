@@ -7,6 +7,7 @@ open Lean (fromJson? toJson)
 open Vive.Core
 open scoped Vive.Compiler.Package.WordCodec
 
+variant_codec TypeBound
 variant_codec CastEvaluation
 variant_codec ExpressionPolicy
 variant_codec AmbientOp

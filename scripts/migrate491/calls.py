@@ -1,7 +1,42 @@
 """Preserve physical calls and implicit tuple writes chosen by the draft reader."""
+import re
+
+
+def _empty_frames(src):
+    events = src.trace("empty_frame")
+    if not events:
+        return
+    frames = {p["name"]: [slot["name"] for slot in p["args"]] for p in src.procedures}
+    cuts = {}
+    for offset, (logical, defaults, caller, target, slots, expected) in events:
+        site = re.match(r"[^()\n]*\(\s*\)", src.text[offset:])
+        # The draft supplied a prefix of the caller's physical slots, even
+        # when their names differed from the callee's declared places.
+        fields = frames.get(target, expected)
+        grouped = any(n.startswith("%") for n in fields)
+        supplied = slots if grouped else frames.get(caller, slots)
+        prefix = supplied[:len(fields)]
+        if not site:
+            src.review(offset, "supply the caller's leading frame places explicitly")
+            continue
+        if prefix == fields and not defaults:
+            operands = ".."
+        elif not grouped and len(prefix) == len(fields) and all(n.isidentifier() for n in prefix):
+            operands = ", ".join(prefix)
+        else:
+            src.review(offset, "name the frame places supplied to " + target)
+            continue
+        cut = offset + site.end() - 1
+        if cuts.setdefault(cut, operands) != operands:
+            src.review(offset, "expanded calls select different frame places")
+        if logical:
+            src.replace(offset, offset, "invoke ")
+    for cut, operands in cuts.items():
+        src.replace(cut, cut, operands)
 
 
 def rewrite(src):
+    _empty_frames(src)
     actions = {}
     for offset, binding in src.trace("calls"):
         if binding == "receiver":

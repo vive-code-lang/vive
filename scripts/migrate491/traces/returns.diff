@@ -1,0 +1,37 @@
+--- a/core/Vive/Surface/Frame/Statements/Bindings.lean
++++ b/core/Vive/Surface/Frame/Statements/Bindings.lean
+@@ -222,6 +222,11 @@
+   for n in (if failing then exits.clearFailure else exits.clearSuccess) do emit site ["clear",n]
+ 
+ def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
++  let path := (← get).cursor.path
++  let site := Lean.toJson (path, t.line, t.column)
++  let decl := Lean.toJson (path, exits.declaration.number, exits.declaration.column)
++  let op := if t.line == exits.declaration.number then "inline" else t.text
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "returns", site, .arr #[.str op, decl]]).compress)
+   let failing := t.text == "fail"
+   let destinations := if failing then exits.failure else exits.success
+   if !(← accept ";") then
+--- a/core/Vive/Surface/Frame/Logical/AssignmentRules.lean
++++ b/core/Vive/Surface/Frame/Logical/AssignmentRules.lean
+@@ -21,6 +21,9 @@
+ 
+ def body (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token) (arm : Arm last) :
+     Except String (Array Token) := do
++  let site := fun (t : Token) => Lean.toJson (path,t.line,t.column)
++  let row := Lean.Json.arr #[site dst.back!,site ts[arm.start]!,site ts[arm.arrow]!,site ts[last-1]!]
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "choices",site dst[0]!,row]).compress)
+   if braced then
+     return dst ++ ts.extract (arm.arrow+1) (last+1)
+   let e ← Layout.emit path (dst ++ operands ts arm) false
+--- a/core/Vive/Surface/Frame/Logical/ResultRules.lean
++++ b/core/Vive/Surface/Frame/Logical/ResultRules.lean
+@@ -65,6 +65,8 @@
+ def row (path : String) (ts : Array Token) (braced : Bool) (levels : List Nat)
+     (start last : Nat) : Except String (Option (Nat × Array Token)) := do
+   let some arm := rule? ts braced levels start last | return none
++  let site := fun (t : Token) => Lean.toJson (path,t.line,t.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "predicates",site ts[arm.arrow]!,site ts[arm.start]!]).compress)
+   if let some msg := arm.missing? then return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX" msg
+   return some (arm.start, write ts braced arm)
+ 

@@ -30,7 +30,7 @@ mutual
   inductive Declared (records : List Record) : Ty → ObjectShape → Key → Prop
     | word : Declared records .word (.scalar .word) .word
     | octet : Declared records .octet (.scalar .octet) (.integer IntDomain.octet.rep)
-    | integer : Declared records (.integer d) (.scalar (.integer d)) (.integer d.rep)
+    | integer : Declared records (.integer d) (.scalar (.integer d)) (.integer d.storage.rep)
     | product (found : records.find? (·.name == name) = some r) (count : (r.fieldsAt args).length = fs.length)
         (columns : Selected records fs (positions r args) key) :
         Declared records (.named name args) (.product align fs) key
@@ -61,7 +61,7 @@ def readKey (rs : List Record) (sh : ObjectShape) (ty : Ty) : Reader rs sh ty :=
   | .scalar .word,.word => some ⟨.word,.word⟩
   | .scalar .octet,.octet => some ⟨.integer IntDomain.octet.rep,.octet⟩
   | .scalar (.integer a),.integer d =>
-    if h : d = a then some ⟨.integer a.rep,h ▸ .integer⟩ else none
+    if h : d = a then some ⟨.integer a.storage.rep,h ▸ .integer⟩ else none
   | .product _ fs,.named name args => do
     match hit : rs.find? (·.name == name) with
     | none => none

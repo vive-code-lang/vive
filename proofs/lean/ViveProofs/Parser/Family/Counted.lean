@@ -15,7 +15,7 @@ def NumericBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
 def EvaluatedBound (codes : Frame.Codes) (s : Cursor) (size n : Nat) :=
   let site := s.tokens[s.pos]!.toSite
   let words := (s.tokens.extract s.pos (s.pos+size)).push (site.token "<eof>")
-  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ v.toNat = n
+  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ v.number.toNat = n
 
 private theorem evaluated_iff :
     Frame.Family.Range.value codes s size = .ok n ↔ EvaluatedBound codes s size n := by

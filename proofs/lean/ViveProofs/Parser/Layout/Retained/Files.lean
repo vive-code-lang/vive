@@ -3,8 +3,8 @@ import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Parser.Layout.Retained.Pending
 
 /-! Logical sources returned by the whole-program file catalog are
-    tied to a checked worker at its defining file. Its snapshot is
-    either retained text with headers or a prepared mixed module. -/
+    tied to a checked worker at its defining file. The retained text
+    supplies the declaration and the scoped body. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence
 open Vive.Core.Result (bind_ok)
@@ -42,29 +42,14 @@ def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
 
 abbrev SnapshotReader := FramedText → String → String → Frame.Source → Prop
 
-def Payload (snap : FramedText) (file proc : String) (s : Frame.Source) :=
-  FromText snap file proc s ∨ Embedded snap file proc s
+theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
+    (same : bare worker = bare s) : FromText snap file target.name s := by
+  obtain ⟨_,eq,origin⟩ := lookup h
+  cases eq
+  exact origin.atWorker same
 
-theorem Payload.logical (claim : Payload snap file proc s) (logical : Logical s) : FromText snap file proc s := by
-  rcases claim with yes | physical
-  · exact yes
-  · simp [Logical,physical.physical] at logical
-
-theorem payload (h : directSource (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
-    (same : bare worker = bare s) : Payload snap file target.name s := by
-  rcases direct_origin h with h | h
-  · exact .inl (h.atWorker same)
-  · right
-    unfold Embedded at h ⊢
-    rw [same] at h
-    exact h
-
-def FileEntry (read : SnapshotReader) (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
-  (∃ text, files.texts.lookup file = some text ∧ read (snapshot files file text) file proc s) ∨
-    (∃ unit, files.frames[file]? = some unit ∧ Registered unit file proc s)
-
-abbrev FileBody := FileEntry FromText
-abbrev FileFrame := FileEntry Payload
+def FileBody (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
+  ∃ text, files.texts.lookup file = some text ∧ FromText (snapshot files file text) file proc s
 
 theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
     ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by
@@ -77,7 +62,7 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
   exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
-    ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
+    ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s) := by
   unfold fileCatalog FileSource.catalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
@@ -94,28 +79,6 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
   refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
   rw [←origin]
   split at body
-  · obtain ⟨_,_,body⟩ := bind_ok body
-    split at body <;> cases body
-  obtain ⟨_,_,body⟩ := bind_ok body
-  split at body
-  · rename_i doc found
-    obtain ⟨unit,_,mem,made⟩ := document_source found
-    rw [made] at body
-    dsimp only at body
-    obtain ⟨reader,mapped,body⟩ := bind_ok body
-    unfold Except.map at mapped
-    split at mapped <;> cases mapped
-    obtain ⟨authored,hit,body⟩ := bind_ok body
-    cases authored with
-    | some a =>
-      cases body
-      exact .inr ⟨unit,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,(registered hit).atWorker same⟩
-    | none =>
-      obtain ⟨_,_,body⟩ := bind_ok body
-      obtain ⟨_,_,body⟩ := bind_ok body
-      split at body <;> cases body
-  obtain ⟨_,_,body⟩ := bind_ok body
-  split at body
   · rename_i doc found
     obtain ⟨entry,lookup,prepared⟩ := Option.bind_eq_some.mp found
     obtain ⟨text,retained,_,made⟩ := document_source lookup
@@ -123,7 +86,7 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
     split at prepared
     · cases prepared
     cases prepared
-    exact .inl ⟨text,retained,payload body same⟩
+    exact ⟨text,retained,payload body same⟩
   · cases body
 
 theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) (logical : Logical s) :
@@ -131,9 +94,6 @@ theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some (.framed s)
   obtain ⟨q,mem,key,origin⟩ := file_frame ok
   rcases origin with generated | ⟨proc,asked,entry⟩
   · simp [Logical,generated.physical] at logical
-  refine ⟨q,mem,key,proc,asked,?_⟩
-  rcases entry with ⟨text,read,source⟩ | pending
-  · exact .inl ⟨text,read,source.logical logical⟩
-  · exact .inr pending
+  exact ⟨q,mem,key,proc,asked,entry⟩
 
 end ViveProofs.Parser.Layout.Retained

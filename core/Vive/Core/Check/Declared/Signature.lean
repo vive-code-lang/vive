@@ -12,8 +12,8 @@ namespace Typing.Signature
 
 structure Header (d : Proc) : Prop where
   params : d.params.Nodup
-  keys : (d.keyParams ++ d.orderParams).Nodup
-  bound : ∀ n ∈ d.keyParams ++ d.orderParams, n ∈ d.params
+  keys : d.boundNames.Nodup
+  bound : ∀ n ∈ d.boundNames, n ∈ d.params
   yes : d.yes.Nodup
   no : d.no.Nodup
   exits : ∀ n ∈ d.yes ++ d.no, n ∈ d.args.map (·.name)

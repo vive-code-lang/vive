@@ -10,8 +10,33 @@ namespace Vive.Core
 /-- Concrete floating-point precisions in family specialization order. -/
 def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
 
+/-- A named interval has word storage but no width for bit operations.
+    A named integer inherits its declared representation. -/
+inductive IntType where
+  | structural (domain : IntDomain)
+  | fixed (name : String) (rep : IntRep)
+  | interval (name : String) (lo hi : Int)
+  deriving Inhabited, Repr, DecidableEq
+
+namespace IntType
+
+def name? : IntType → Option String
+  | .structural _ => none
+  | .fixed n _ | .interval n .. => some n
+
+def storage : IntType → IntDomain
+  | .structural d => d
+  | .fixed _ rep => .full rep
+  | .interval _ lo hi => ⟨⟨lo < 0, .u64⟩,lo,hi⟩
+
+def spelling : IntType → String
+  | .structural d => d.spelling
+  | .fixed n _ | .interval n .. => n
+
+end IntType
+
 inductive Ty where
-  | integer (domain : IntDomain)
+  | integer (scalar : IntType)
   | array (count : Nat) (elem : Ty)
   | view (writable : Bool) (elem : Ty)
   | packedBytes (writable : Bool) (layout : PackedFormat)
@@ -70,7 +95,8 @@ def headHash : Ty → UInt64
   | .view w _ => mixHash 19 (hash w)
   | .array n _ => mixHash 18 (hash n)
   | .arrayPrefix n _ => mixHash 24 (hash n)
-  | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
+  | .integer (.structural d) => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
+  | .integer (.fixed n _) | .integer (.interval n ..) => mixHash 17 (hash n)
   | .host h => mixHash 0 (hash h.spelling)
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
   | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
@@ -86,11 +112,11 @@ instance : Hashable Ty where
     | _ => t.headHash
 
 def intDomain? : Ty → Option IntDomain
-  | .word => some .word | .octet => some .octet | .integer d => some d
+  | .word => some .word | .octet => some .octet | .integer i => some i.storage
   | _ => none
 
 def ofIntDomain (d : IntDomain) : Ty :=
-  if d == .octet then .octet else .integer d
+  if d == .octet then .octet else .integer (.structural d)
 
 end Ty
 
@@ -129,7 +155,7 @@ theorem Ty.subst_empty (t : Ty) : t.subst [] = t := by
 /-- Atomic spellings can encode internal identities when the type is
     embedded in a native symbol. Diagnostics use the source vocabulary. -/
 structure Ty.Spellings where
-  integer : IntDomain → String := IntDomain.spelling
+  integer : IntType → String := IntType.spelling
   nominal : String → String := id
   parameter : String → String := id
   host : HostView.Kind → String := HostView.Kind.spelling

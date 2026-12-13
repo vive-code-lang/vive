@@ -99,7 +99,7 @@ private theorem emittedBodies (scope : ProcedureScope) (d : Proc) (bodies : List
   obtain ⟨lines, prepared, h⟩ := Result.bind_ok h
   have params : d.params = [t] := by
     obtain ⟨_, _, h₁⟩ := Result.bind_ok (successAt ht)
-    by_cases admitted : (d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+    by_cases admitted : (d.isPrivate && d.bounds.isEmpty &&
         d.nativeLeaf.isNone && d.byteMap.isNone && d.tabulate.isNone) = true
     · simp only [admitted, if_true, pure_bind] at h₁
       cases shape : d.params with

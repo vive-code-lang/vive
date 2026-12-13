@@ -61,7 +61,10 @@ private theorem termResult (h : Plain ts) (site : Site) :
 private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
-  exact evalResult ..
+  dsimp only
+  cases Frame.StaticWord.isBoolean e
+  · exact Result.syntaxError _ _
+  · exact (evalResult ..).bind (by intros; trivial)
 
 private theorem Plain.push (h : Plain ts) (good : t.text ≠ "<eof>") : Plain (ts.push t) := by
   intro i live

@@ -20,7 +20,7 @@ fn caller(rows:bytes[], row size) -> used steps value
   on fail return 0, visits, 0
   part := rows[tick(edit visits, row)?][..tick(edit visits, size)?]
   tail := width(rows[tick(edit visits, row)?][size..], tick(edit visits, 1)?)?
-  if try width(rows[row][..size + 1], 0, more)
+  if try invoke width(rows[row][..size + 1], 0, more)
     first := rows[row][..size][tick(edit visits, 0)?]
     return more + rows[row][..size].len, visits, first
   return part.len, visits, tail
@@ -28,8 +28,8 @@ fn caller(rows:bytes[], row size) -> used steps value
         data = (c.c_uint8 * 3)(42, 17, 91)
         rows = (Bytes * 2)(Bytes(data, 3), Bytes(None, 0))
         assert observe(fn, rows, 2, 0, 1) == (3, 5, 42)
-        assert observe(fn, rows, 2, 0, 3) == (3, 4, 1)
-        assert observe(fn, rows, 2, 1, 0) == (0, 4, 1)
+        assert observe(fn, rows, 2, 0, 3) == (0, 4, 0)
+        assert observe(fn, rows, 2, 1, 0) == (0, 4, 0)
         # Row lookup, prefix fit and byte access refuse at distinct points.
         assert observe(fn, rows, 2, 2, 1) == (0, 1, 0)
         assert observe(fn, rows, 2, 0, 4) == (0, 2, 0)
@@ -346,6 +346,24 @@ fn caller(first count endian:word) -> accepted visits value:word
         assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)
         assert observe(fn, 1, 8, 1) == (0, 0, 0)
         assert observe(fn, 1, 1, 1) == (0, 1, 0)
+        self.check_framed()
+
+    def test_ordered_window_update(self):
+        fn = self.export("""fn step(edit n:word, value:word):word
+  n += 1
+  return value
+pub fn caller(edit data:mutbytes, start i first:word) -> accepted order result:word
+  order = first
+  on fail return 0, order, 0
+  data[start..].u16(order)[step(edit order, i)?] += step(edit order, 1)?
+  return 1, order, data[start..].u16(first)[i]
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 6)(0, 1, 2, 0x12, 0x34, 5)
+        assert observe(fn, data, 6, 7, 1, 0) == (0, 0, 0)
+        assert observe(fn, data, 6, 1, 2, 0) == (0, 1, 0)
+        assert observe(fn, data, 6, 1, 1, 0) == (1, 2, 0x3413)
+        assert observe(fn, data, 6, 1, 1, 1) == (1, 3, 0x1335)
+        assert bytes(data) == bytes([0, 1, 2, 0x13, 0x35, 5])
         self.check_framed()
 
 

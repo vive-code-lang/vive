@@ -25,7 +25,7 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : 
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   match shapes.scalar? ty with
   | some .word => wordAllowed
-  | some (.integer _) | some .octet => true
+  | some (.integer _) | some .octet | some (.var _) => true
   | _ => false
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
@@ -45,6 +45,10 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
   | .wider d => some d
   | _ => none
 
+private def nominalInteger : Core.Ty → Bool
+  | .integer i => i.name?.isSome
+  | _ => false
+
 @[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
     (explicit := false) :
     IntegerFit := Id.run do
@@ -54,6 +58,7 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
   let some a := shapes.scalar? u | return .checked
   let some b := shapes.scalar? v | return .checked
   if a == b then return .identity
+  if (b matches .integer (.interval ..)) || (!explicit && (nominalInteger a || nominalInteger b)) then return .checked
   let some src := a.intDomain? | return .checked
   let some dst := b.intDomain? | return .checked
   if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then
@@ -120,7 +125,7 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (bound : String → m Bool) (name : String) : m (Option String) := do
   let ty := match shapes.scalar? name with
-    | some (.integer _) | some .octet => some name
+    | some (.integer _) | some .octet | some (.var _) => some name
     | some (.fp p) => some p.spelling
     | some .word => some "word"
     | _ => none
@@ -210,7 +215,7 @@ def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
   (shapes.integerDomain? ty).any (·.rep.signed)
 
 def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
-  (shapes.integerDomain? ty).any (fun d => d.lo < 0)
+  (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)
 
 /-- Intervals over nonnegative domains share the word representation.
     In a signed interval, literals get the signed context and typed
@@ -254,12 +259,13 @@ def RecordShapes.shift {m : Type → Type} [Monad m] (shapes : RecordShapes)
     (slot : String → m String) (convert : Option Core.IntDomain → String → String → m Unit)
     (compute : String → String → String → m Unit) : m Unit := do
   if shapes.integerFit right (some ty) matches .identity then return ← compute dst x y
-  let some dom := shapes.integerDomain? ty | return ← compute dst x y
+  let some data := shapes.scalar? ty | return ← compute dst x y
+  let some dom := data.intDomain? | return ← compute dst x y
   let some count := right | do
     let .ok (some k) := Core.wordLiteral? y | return ← compute dst x y
     let operand := if k.toNat ≤ dom.rep.upper.toNat then y else toString (literalShiftCount dom.rep checked k.toNat)
     compute dst x operand
-  let refined := checked && !dom.unrestricted
+  let refined := checked && !dom.unrestricted && !nominalInteger data
   let carrier := if refined then dom.rep.spelling else ty
   let full := Core.IntDomain.full dom.rep
   let k ← slot carrier

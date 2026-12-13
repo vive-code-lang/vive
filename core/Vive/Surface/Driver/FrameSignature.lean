@@ -18,24 +18,28 @@ private def modeName : CallMode → String
 
 private abbrev Paths := Std.HashMap String (List String)
 
-private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) : List String := Id.run do
-  let mut args : Array String := #[]
-  for f in c.inputs do
-    if defaults.contains f.name then break
-    if let some (root :: _) := paths[f.name]? then
-      let group := ".." ++ root
-      if args.back? != some group then args := args.push group
-    else
-      let mode := (c.mode f).argument
-      args := args.push (if mode.isEmpty then f.name else mode ++ " " ++ f.name)
-  return args.toList
-
 private def displayPlace (text : String) := (text.dropPrefix? anonymousResult).elim text Substring.toString
 
 private def spelling (paths : Paths) (name : String) : String :=
   match paths[name]? with
   | some path => ".".intercalate path
   | none => displayPlace name
+
+private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) : List String := Id.run do
+  let inputs := c.inputs.takeWhile fun f => !defaults.contains f.name
+  let root? := fun (f : Source.Formal) => paths[f.name]?.bind List.head?
+  -- A range cannot move an existing place. Spell out its whole group.
+  let taken := inputs.filterMap fun f => if c.mode f == .take then root? f else none
+  let mut args : Array String := #[]
+  for f in inputs do
+    if let some root := (root? f).filter (!taken.contains ·) then
+      let group := ".." ++ root
+      if args.back? != some group then args := args.push group
+    else
+      let mode := (c.mode f).argument
+      let name := spelling paths f.name
+      args := args.push (if mode.isEmpty then name else mode ++ " " ++ name)
+  return args.toList
 
 private def display (paths : Paths) (name ty : String) :=
   (spelling paths name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
@@ -63,22 +67,27 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
-  let hasGroup := c.frame.entry.any (· matches .group _)
   let fresh := if c.frame.ok.fields.contains anonymousResult then
     let root := fun n => (paths[n]?.bind List.head?).getD n
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
-  let operands := c.frame.entry.filterMap fun
-    | .slot f => if hasGroup then none else some (destination f)
-    | .capability grant => some grant
-    | .group _ => none
+  let operands := c.frameOperands destination
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.frame.entry.all (· matches .slot _) do return [explicit]
-  let expr := call (arguments c paths defaults)
+  let expr := call (arguments c paths defaults) ++ "?"
   let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
-  return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
+  -- A returned take may use the same role as its input. Bind a fresh
+  -- local for := and keep its original place for assignment.
+  let mut used := Std.HashMap.ofList (c.inputs.map fun f => ((paths[f.name]?.bind List.head?).getD f.name, ()))
+  let mut bindings := #[]
+  for output in outputs do
+    let localName := Identifier.fresh used '_' (output.replace "." "_")
+    bindings := bindings.push localName
+    used := used.insert localName ()
+  return [("binding",String.intercalate ", " bindings.toList ++ " := " ++ expr),
+          ("assignment",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
 
 /-- Inspect the declared types even when displaying a closed instance. -/
 private def shownOrigins (scope : Callables) (target : String) (c : Callable) : Callable := Id.run do
@@ -111,12 +120,13 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   { name := target
-    kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
+    kind := if words.head? == some "extern" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
     public_ := !private_
     file := orig.file.getD "<source>"
     line := orig.number, column := orig.column
     typeParams := c.typeParams
+    effects := if c.frame.spawn? == some true then ["spawn"] else []
     parameters := c.inputs.map fun f =>
       let (name,ty) := slot paths f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
@@ -127,10 +137,14 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
 private def templateParameter (f : TemplateFormal) : Json :=
-  Json.mkObj <| ("name", toJson f.key) :: match f.input with
-    | .text => []
-    | .capture ty => [("type",toJson (ty.elim "expr" Subtype.val))]
-    | .fallback value => [("default",toJson value)]
+  let (mode,ty) := match f.input with
+    | .text => ("syntax",none)
+    | .capture .place => ("place",none)
+    | .capture .constant => ("static",none)
+    | .capture (.value ty) => ("value",ty.map Subtype.val)
+  Json.mkObj <| [("name", toJson f.key), ("mode", toJson mode)] ++
+    ty.toList.map (fun t => ("type",toJson t)) ++
+    f.default?.toList.map (fun v => ("default",toJson v))
 
 private def groupParameters (inputs : PublishedInputs) : Array Json :=
   let known := Logical.indexPlaces inputs.val

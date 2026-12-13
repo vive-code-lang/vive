@@ -81,6 +81,7 @@ def readEntry : List String → Result (List Field × List String)
 def parse (words : List String) : Result Signature := do
   let (args,rest) ← readEntry words
   let (yes,no) ← splitClause "err" rest
-  return {entry := args, ok := ← exit yes, err := ← exit no}
+  let (spawn?,no) := splitSpawn no
+  return {entry := args, ok := ← exit yes, err := ← exit no, spawn?}
 
 end Vive.Source.Signature

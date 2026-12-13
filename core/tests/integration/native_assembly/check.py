@@ -60,7 +60,7 @@ def check_headers(tmp):
     command = [ISSUER, "export", source, "apply", "vive_apply", "--trust-asm-module", source]
     body = """type Area = mutbytes
 signature Write(edit dst:Area, src:word) -> answer:word
-private asm fn put:Write
+asm fn put:Write
   target x86_64
   instructions
     movq %[src], (%[dst])
@@ -80,7 +80,7 @@ fn apply edit dst:Area src:word -> answer:word
     selection = """asm fragment CopyTo slot
   |> movq %[src], %[{slot}]
 family Store copy
-  private asm fn put:Write
+  asm fn put:Write
     target x86_64
     instructions
       static for direct slot in [0 dst, 1 answer]
@@ -97,7 +97,7 @@ instantiate Store CopyTo
         "    instructions\n", "    expand Block\n")
     loop = supplied.replace("family Store copy", "static for copy in [CopyTo]").replace("instantiate Store CopyTo\n", "")
     for declarations in (selection, supplied, loop):
-        source.write_text(physical[:physical.index("private asm")] + declarations + physical[physical.index("fn apply"):])
+        source.write_text(physical[:physical.index("asm")] + declarations + physical[physical.index("fn apply"):])
         assert subprocess.check_output(command) == typed
     # The caller supplies the instruction block. Its operand keeps its
     # name even when it matches the fragment's length parameter.
@@ -108,7 +108,7 @@ asm fragment Arm arch
   target arch
   instructions
     expand Add 2
-private asm fn step src:word -> result:word
+asm fn step src:word -> result:word
   expand Arm aarch64
 end
 fn apply src:word -> result:word

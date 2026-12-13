@@ -56,13 +56,20 @@ structure Inputs where
   bindings : Substitution.Bindings
   textual : Thunk (Std.HashSet String)
 
+def introducer : TemplateBinding → String
+  | .place => "place "
+  | .constant => "static "
+  | .value _ => ""
+
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String :=
-  match v.type? with
-  | none => name ++ " := "
-  | some ty =>
+  let name := introducer v.binding ++ name
+  match v.binding with
+  | .place => name ++ " = "
+  | .value (some ty) =>
     let arg := env.bindings.getD ty.val ty.val
     let typeName := if arg != ty.val && env.textual.get.contains ty.val then arg else ty.val
-    "let " ++ name ++ ":" ++ typeName ++ " = "
+    name ++ ":" ++ typeName ++ " := "
+  | _ => name ++ " := "
 
 /-- Replace the invocation prefix with a private binding. The expression
     keeps its caller column and any marks from an enclosing expansion. -/
@@ -75,8 +82,8 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
   let keys := match v.supplied? with
     | none => scope.keys
-    | some (_,roles) => scope.keys.insert ".." {marks:=roles}
-  let start := if v.type?.isSome then "let ".length else 0
+    | some (_,roles) => scope.keys.insert (if v.start == v.stop then "" else "..") {marks:=roles}
+  let start := (introducer v.binding).length
   let marked := {scope with keys := keys.insert key {marks:=[(start,{width:=name.length})]}}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed (bindingHead name env v)
@@ -86,10 +93,19 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
     | some (text,_) => row.replace expr.length text
   row.replace (site.text.length-before.length-expr.length) ""
 
+/-- A default has no caller tokens. Its expression can refer to
+    earlier inputs, whose private names have now been allocated. -/
+def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
+  if v.start != v.stop then v else
+    let locals : Array String := u.family.locals?.getD #[]
+    let later := u.family.names.toList.dropWhile (· != v.formal)
+    let env := (locals.toList ++ later).foldl (·.erase ·) u.bindings
+    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys}
+
 def initializers (u : Use) (site : ExpandedRow) :=
   let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
     u.family.parameters.foldl (fun ns f => if f.input.captured then ns else ns.insert f.key) {}
-  u.values.toList.map (captured site ⟨u.bindings,textual⟩)
+  u.values.toList.map fun v => captured site ⟨u.bindings,textual⟩ (withDefault u v)
 
 def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
     Except String (List Pending) := do

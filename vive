@@ -51,6 +51,9 @@ def main(argv):
         return
     if argv and argv[0] in ("docs", "verify", "experiment"):
         utility(argv)
+    if argv[:1] == ["migrate"]:
+        from scripts.migrate491.driver import main as migrate
+        return migrate(argv[1:])
     if argv[:1] == ["numeric"]:
         sys.path.insert(0, str(ROOT / "experiments"))
         from numeric import main as numeric_main
@@ -61,6 +64,7 @@ def main(argv):
         print(USAGE + """
 
 Checkout commands
+  migrate FILE|PROJECT [--write]     Review or apply a draft 491 migration
   coverage FILE|PROJECT NAME         Full proof reports with viveCoverage
   docs | numeric | experiment | verify""")
         return

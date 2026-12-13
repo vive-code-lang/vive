@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Region
+import Vive.Source.Headers
+import ViveProofs.CoreSyntax.Composition.Rows
 
 /-! A column-zero physical header delimits an interval of original
     rows. Immediate headers occupy one row, explicit blocks continue
@@ -15,15 +16,17 @@ inductive Kind where
 def classify (s : String) : Kind :=
   if s.trimLeft ≠ s then .logical
   else match words false s with
-    | "private"::"asm"::_ => .assembly
-    | "proc"::_ | "private"::"proc"::_ | "policy"::"proc"::_ => .procedure
+    | "asm"::"proc"::_ | "asm"::"fn"::_ => .assembly
+    | "proc"::_ | "pub"::"proc"::_ | "pub"::"policy"::"proc"::_ => .procedure
     | "table"::_ | "private"::"table"::_ => .table
-    | "map"::_ | "private"::"map"::_ => .immediate
+    | "map"::_ | "pub"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ | "asm"::"fragment"::_ => .fragment
     | "family"::_ => .family
     | "static"::"for"::_ => .static_
-    | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
+    | "pub"::"extern"::_ | "extern"::_ =>
+      if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
+    | "pub"::"method"::_ | "method"::_
     | "bind"::_ | "bytefields"::_ | "layouts"::_ | "opaque"::_ | "host"::_ => .immediate
     | _ => .logical
 
@@ -35,8 +38,7 @@ def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .table | .frame => throughEnd rest
-  | .procedure => (SurfaceRegion.width? rest).getD (throughEnd rest)
+  | .assembly | .table | .frame | .procedure => throughEnd rest
   | .fragment | .family | .static_ => (rest.takeWhile interior).length
 
 structure Part where

@@ -89,7 +89,7 @@ theorem Command.linked (c : Command files path text i line) (input : Textual fil
     have original : File.Original files.preparedFrames[path]? := by simpa [binding] using input.cache
     have read : Vive.Source.parseCore text (some path) imports files.preparedFrames[path]? = .ok c.unit := by
       simpa [parseAt,binding] using c.parsed
-    have direct : File.direct text := (Bool.and_eq_true_iff.mp input.format).2
+    have direct : File.direct text := input.format
     obtain ⟨_,_,doc,decl⟩ := File.procedure_named direct original read c.member c.form.block
     obtain ⟨raw,site,same,_,body⟩ := decl.original
     obtain ⟨line_,hit,position,words⟩ := body i _ c.at_

@@ -16,32 +16,22 @@ structure Callee where
   signature : Callable
   receiver : Option (Expr × String) := none
   fieldNames : Surface.NamedPlaces
-  sourceFields : Expr → Option Surface.Frame.RecordShape
-  forwardedMode : Source.Formal → Expr → String
+  views : Surface.Frame.Callables.InputViews
   indexedMode : String := ""
   inputGroups : Source.InputGroups := {}
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
-  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence lookup,(·.typeHint true)⟩
+  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
-def sourceFields (ctx : Context) (s : Environment) :=
-  let types := s.types
-  let names := s.scope.names
-  ctx.source.environment.shapes.shapeOf? (fun n => types[names.place n]?)
-
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
-  let fields := s.scope.fieldNames
-  let names := s.scope.names
-  let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c),
-    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx⟩
+    s.scope.fieldNames,inputViews ctx s,"",inputGroups ctx⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
@@ -131,7 +121,7 @@ def Input.inferred (names : Surface.NamedPlaces)
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode .scope (mode e))
     if let some (gap,source) := select then
       match source key with
-      | .fields parent => return place (.field parent (gap.term.site.token key))
+      | .fields e => return place e
       | .fill value =>
         unless Surface.Frame.operandRange? gap.term matches some (.fill _) do return Input.fromPlace value ""
         let value := Surface.Frame.filledValue value byValue (mode value)
@@ -158,11 +148,11 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   if form matches .named then
     return ← c.signature.namedInputs c.target.toSite fields given Input.term
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
-  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode
+  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite c.signature.frame.logical
-  c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
+  let field := Input.inferred c.fieldNames c.views.fields grouped c.target.toSite c.signature.frame.logical
+  c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
@@ -274,9 +264,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
-  let capture ← if f.byValue && later && actual.isSome && !actual.any (← read).isScalar then pure true
-    else if generic && later then
-      pure (decide (i < (← liftM changes.get).getD (some value) 0))
+  let aggregate := f.byValue && actual.isSome && !actual.any (← read).isScalar
+  let capture ← if later && (generic || aggregate) then
+      pure ((← liftM changes.get).changesAfter i value)
     else pure false
   if copy || capture then
     let start := (← get).program.commands.size
@@ -348,14 +338,22 @@ private def keepUntilTaken (site : Surface.Site) (place : String) : Read Unit :=
     let id := s.lastClose + 1
     {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],false,site⟩}
 
-/-- Restore the caller's refusal route before publishing success values. -/
-def Arguments.invoke (args : Arguments) (op : Read α) : Read α := do
-  let some returned := args.onRefusal | return ← op
+private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read α := do
   let outer := (← get).scope.rescue.closing
-  closing returned
+  closing steps
   let result ← op
   closing outer
   return result
+
+/-- Until both workers enter, failure of a sibling operand still has to
+    dispose of the computed inputs of the first worker. -/
+def Arguments.preparing (args : Arguments) (op : Read α) : Read α := do
+  if args.untilEntry.isEmpty then return ← op
+  withClosing (args.untilEntry ++ (← get).scope.rescue.closing) op
+
+/-- After entry only the returned inputs still need refusal cleanup. -/
+def Arguments.invoke (args : Arguments) (op : Read α) : Read α :=
+  args.onRefusal.elim op (fun steps => withClosing steps op)
 
 private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (indices : Array String)
     (later : Bool) (saved : Windows.Saved) : Read (Grant × Windows.Saved) := do
@@ -440,7 +438,7 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
+    (indexed separate : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok ⟨supplied,formals,args⟩ =>
@@ -451,11 +449,11 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
-    let buffers := ctx.calls.bufferWindows scope.shapes (fun n => scope.shapes.placeType? scope.types (scope.names.place n))
+    let buffers := scope.inputViews ctx
     let authored := args.map Input.term
     let original := bufferArguments buffers fields authored
     let st ← get
-    let changes : Thunk (Core.Result InputEdits) := if ctx.calls.parameters.isEmpty then ⟨fun _ => .ok {}⟩ else ⟨fun _ =>
+    let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let mut pending := args.countP edits
     let mut held : Windows.Saved := {}
@@ -497,7 +495,18 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let some v := actual[pos]? | throw "missing view input"
       let dst ← openWholeView c.target.toSite v.actual ty
       actual := actual.set! pos {v with actual := dst}
+    if separate then
+      for f in fields, x in actual, i in [:actual.size] do
+        let some grant := x.grant? | continue
+        let some (a,n) := grant.extent? | continue
+        if residents.any (fun r => (r.paths.lookup f.name).isSome) then continue
+        let parent := (← typeOf x.actual).getD (f.type.getD "")
+        let some (op,ty) := ctx.calls.argumentWindow? parent f | throw "missing window carrier"
+        let dst ← temporary ty
+        effect c.target.toSite op [dst,x.actual,a.saved,n.saved] .propagate
+        actual := actual.set! i {x with grant? := some {grant with opened? := some dst}}
     consumes held.reads.toList
+    let untilEntry := (← get).scope.rescue.closing.take owners.size
     let mut onRefusal := none
     if !owners.isEmpty then
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
@@ -516,20 +525,20 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,untilEntry⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
-    (results : Read (List (Option String)) := pure []) : Read {a // c.Written given a} := do
+    (results : Read (List (Option String)) := pure []) (separate := !c.signature.retainsOnRefusal) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope indexed results
+  let r ← c.evaluateIn given scope indexed separate results
   return ⟨r.val,r.property.1⟩
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given indexed results).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed results separate).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed results).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed separate results).run ctx).run start >>=
     fun (r,next) => pure (⟨r.val,r.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

@@ -32,6 +32,10 @@ The library's raw handle stays private. Find `cursor_try_destroy` in
 bits are `true`, `false` and `true`. Destruction consumes the handle on
 success and returns it to the caller on refusal.
 
+A public procedure with `"effects":["spawn"]` requires the caller to have
+[worker launch authority](../spec/SPEC.md#worker-launch-authority), even if
+the selected implementation never launches. The bound leaves both exit masks unchanged.
+
 | Invocation | Scope of the JSON reply |
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
@@ -618,8 +622,7 @@ that width when selecting a lane map.
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision
-from the operands. This also applies to a `proc` with an embedded
-`surface frame` body. The `workers.framed` count includes both bodies
+from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
 In [`next_step`](../tests/integration/integers/kernels.vive),
@@ -635,7 +638,7 @@ For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
 For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
 byte view. `sourceFramed` follows that view across
 [consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
-For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+For `row.u32(endian)[1] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
 
 In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
@@ -1316,8 +1319,10 @@ requirement or supply a concrete integer type.
 Generic `int.*` operations also infer `integer`. An `integerValue`
 requirement asks the chosen domain to contain the stored `value`.
 `integerOperand` asks the underlying representation to contain the
-operand `value`. `integerWidth` requires an unrestricted result domain
-for wrapping or bitwise operations. Each requirement names the `type`
+operand `value`. Checked shifts require `integerWidth`. Wrapping and
+bitwise operations require `integerBits`, a width with every bit
+pattern allowed. A nominal interval supplies neither, even if its
+bounds cover the full word range. Each requirement names the `type`
 to substitute. [Integer example](../tests/integration/integers/generic.vive)
 
 Lending the bytes of a typed view infers `bytePlain` on its **whole

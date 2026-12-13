@@ -54,9 +54,10 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
   refusal : Outputs resolve n.params p.args s.entry s.err p.no
   grants : Vive.Frontend.parseCapabilities imports s = .ok p.capabilities
   result : p = {
-    name := n.name, params := n.params, keyParams := n.keyParams, orderParams := n.orderParams,
+    name := n.name, params := n.params, bounds := n.bounds,
     floatFamily := n.floatFamily, isPrivate := private_, origin := file, location := loc,
     valueInputs := (s.formals.filter (·.byValue)).map (·.name), requiredReadOnly := s.requiredReadOnly,
+    takenInputs? := s.logical.map (·.consumed), spawn? := Vive.Source.spawnPermission private_ s.spawn?,
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 
@@ -86,7 +87,7 @@ include h
 
 /-- The generic parameter roles in the finished header derive from
     the procedure's physical name and bound annotations. -/
-theorem parameters : Types.Declaration name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ := by
+theorem parameters : Types.Declaration name ⟨p.name,p.params,p.bounds,p.floatFamily⟩ := by
   rw [h.result]
   exact Types.declaredProc_iff.mp h.declaration
 
@@ -138,7 +139,7 @@ theorem Contract.typedAt (scope : TypeScope) (h : Contract scope.resolve imports
 /-- Compose both production header stages at a tokenized physical line.
     Frame declarations with lexical expansion start after that expansion.
     The resolver and imports are supplied by the module scope. -/
-theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "foreign")
+theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "extern")
     (boundary : LineBoundary text first stop)
     (read : d.header.words = Vive.Source.visibleHeader (Vive.Source.lineTokens ⟨text,⟨first⟩,⟨stop⟩⟩)) :
     (do let raw ← d.parseProcedure
@@ -156,7 +157,7 @@ theorem from_line {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some
 /-- A complete character grammar for the ordinary header at an aligned
     physical line. Type resolution and grant admission use the supplied
     lexical scope. The declaration carries the direct physical tokens. -/
-theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "foreign")
+theorem from_source {d : Vive.Source.Declaration} (normal : d.words.head? ≠ some "extern")
     (cursor : Text.Suffix text first source)
     (input : d.header.words = Vive.Source.visibleHeader (Vive.Source.lineTokens ⟨text,⟨first⟩,⟨Vive.Source.lineEnd text first⟩⟩)) :
     (do let raw ← d.parseProcedure

@@ -155,7 +155,7 @@ private theorem full_label (r : IntRep) : (Ty.ofIntDomain (.full r)).spelling = 
     have rep := congrArg IntDomain.rep (eq_of_beq h)
     change r = _ at rep
     rw [rep,Ty.spelling,Ty.spell]; rfl
-  · simp [Ty.spelling,Ty.spell,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
+  · simp [Ty.spelling,Ty.spell,IntType.spelling,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
 
 private theorem full_lookup (r : IntRep) : TypeExpr.builtinAtom r.spelling = some (Ty.ofIntDomain (.full r)) := by
   rcases r with ⟨s,w⟩

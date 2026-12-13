@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.FileSignature
+import Vive.Compiler.Package.Load
+import Imports
+import Spawn
 
 /-! Built against draft 491, outside the current compiler. Read the same captured
     source closure that resolved the old caller, including generated row origins. -/
@@ -18,6 +21,15 @@ private def origins (sites : Array Surface.Frame.RowOrigin) : Json :=
     toJson (s.changes.map fun e => [e.start,e.removed,e.inserted]),
     Json.mkObj ((s.fragment.map (·.keys.toList)).getD [] |>.map fun (k,v) => (k,toJson v.declared)),
     Json.mkObj (s.caller.toList.map fun (k,v) => (k,toJson v))]
+
+private def argumentOrigins (files : Source.Files) : Json := Id.run do
+  let mut sites := #[]
+  for (file,frame) in files.preparedFrames.toList do
+    let some e := frame.expansion | continue
+    for row in e.sites, line in [1:e.sites.size+1] do
+      for (offset,src) in row.argumentSites do
+        sites := sites.push (toJson ((file,line,offset+1),src))
+  return .arr sites
 
 private def slot (s : Core.Slot) : Json :=
   Json.mkObj [("name",toJson s.name), ("type",toJson s.ty.spelling), ("live",toJson s.live),
@@ -45,9 +57,37 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
 private def tokens (path source : String) : Except String Json := do
   let rows := (source.splitOn "\n").toArray
   let literal := Source.AssemblyText.literalRows rows
-  let visible := rows.mapIdx fun i row => if literal.contains i then "" else row
+  let mut asm := false
+  let mut visible := #[]
+  for (row,i) in rows.zipIdx do
+    let r := row.toSubstring
+    if Source.Rows.topLevel r then
+      asm := Surface.Frame.FamilyDirective.assembly r || Source.RowHead.begins r ["private","asm"]
+    let directive := Surface.Frame.FamilyDirective.control r.trimLeft ||
+      Surface.Frame.FamilyDirective.invokes r
+    let payload := literal.contains i || (asm && !Source.Rows.topLevel r) ||
+      (r.trimLeft.front == '|' && !(r.trimLeft.toString.startsWith "||"))
+    visible := visible.push (if payload && !directive then "" else row)
   let ts ← Surface.lexFrame path (String.intercalate "\n" visible.toList) 1
   return .arr <| ts.pop.map fun t => toJson [t.line,t.column,t.width]
+
+private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
+  let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
+    frame.expansion.map fun e => (file,origins e.sites)
+  Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
+    ("spawn",toJson (spawn checked)), ("arguments",argumentOrigins files), ("origins",Json.mkObj sites)]
+
+private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
+    (frontend? : Option Surface.Frontend := none) : Except String Json := do
+  let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
+  let ts ← tokens path source
+  let own := checked.procs.filter fun p =>
+    p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
+  let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
+  return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
+    ("bindings", bindings files path checked source label),
+    ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
+    ("procedures",toJson (own.map fun p => proc p.decl))]
 
 def report (root : String) : IO Json := do
   let snapshot ← Source.Snapshot.capture [root] [] {} {frontends? := some {}}
@@ -55,17 +95,87 @@ def report (root : String) : IO Json := do
   let checked ← IO.ofExcept <| Compiler.fromFiles files
   let (path,source) := files.texts.head!
   let frontend? := snapshot.frontends?.bind (·[path]?)
-  let views ← IO.ofExcept <| signatures files path frontend?
-  let ts ← IO.ofExcept <| tokens path source
-  let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
-    frame.expansion.map fun e => (file,origins e.sites)
-  let own := checked.procs.filter fun p => p.decl.origin == path || p.decl.location.startsWith (path ++ ":")
-  return Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)),
-    ("imports",.arr ((files.importsAt path source).map importInfo)), ("origins",Json.mkObj sites),
-    ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
-    ("procedures",toJson (own.map fun p => proc p.decl))]
+  let report ← IO.ofExcept (fileReport files checked path source path frontend?)
+  return (shared files checked).mergeObj report
+
+private def visibleSymbols (m : Surface.Package.Interface) (qualifier : String) :=
+  let members := m.members.keys.map fun n => (n,Surface.Package.memberName m.package m.name n)
+  (members ++ m.core.toList ++ m.nominals.toList).map fun (n,id) => (id,toJson (qualifier ++ n))
+
+private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler.Package.LoadedSources)
+    (disk path source : String) : Except String Json := do
+  let isHeader := (r.logicalModules.getD []).any (·.interface == some disk)
+  let role := if isHeader then Surface.ModuleRole.interface else .implementation
+  let (parsed,pending?) ← Surface.readModuleFile disk source path role
+  let m ← input.prepared.scope.module? parsed.name.text
+  let index := input.prepared.index?.getD default
+  let publicNames := m.members.fold (init := ({} : Std.HashMap String String)) fun names n f =>
+    if f.public then names.insert n (Surface.Package.memberName m.package m.name n) else names
+  let publicTypes := Std.HashSet.ofList <| m.types.toList.filterMap fun (n,d) =>
+    if d.isPublic then some (m.nominals.getD n n) else none
+  let view : Surface.Driver.Interface := {
+    moduleName := m.name, root := parsed, checked := {types := index.types,functions := index.functions},
+    publicNames, publicTypes}
+  let checked ← view.inspect true
+  let frames := (pending?.map (·.unit.declarations)).getD #[]
+  let rows := frames.map fun d => Json.mkObj [
+    ("line",toJson d.header.number), ("column",toJson d.header.column), ("words",toJson d.header.words)]
+  let mut symbols := []
+  for (alias,key) in m.imports do
+    let imported ← input.prepared.scope.module? key
+    symbols := symbols ++ visibleSymbols imported (alias ++ ".")
+  let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
+  return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
+    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames))]
+
+open Compiler.Package in
+private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked) : IO Json := do
+  let root := System.FilePath.mk r.directory
+  let mut paths := input.files.sourceTexts.map Prod.fst
+  for disk in r.logicalFiles do
+    paths := (← IO.FS.realPath (root / disk)).toString :: paths
+  let mut reports := []
+  for path in paths.eraseDups do
+    let disk := path.drop (r.directory.length + 1)
+    let label := r.identity ++ "/" ++ disk
+    let source ← IO.FS.readFile path
+    let report ← IO.ofExcept <| fileReport input.files checked path source label
+    let report ← if Surface.Preamble.present source then do
+      let tree ← IO.ofExcept (migrationTree r input disk path source)
+      pure (report.setObjVal! "migration" tree)
+    else pure report
+    reports := (path,report) :: reports
+  return (shared input.files checked).setObjVal! "files" (Json.mkObj reports)
+
+/-- Each package receives exactly the closure selected by the draft manifest reader. -/
+def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
+  let sdk ← Surface.ModuleGraph.libraries
+  let mut admitted : Std.HashMap String Compiler.Package.Admitted := {}
+  let mut reports := #[]
+  for request in requests do
+    let deps := request.imports.filterMap (admitted[·]?)
+    let units := deps.map (·.product.image)
+    let modules := deps.foldl (fun obj d => obj.mergeObj d.sources.logical) (Json.mkObj [])
+    let logicalImports := (← IO.ofExcept (Surface.Package.jsonPairs modules)).map Prod.snd
+    let r := {request with
+      templateImports := some (deps.flatMap (·.sources.templates)),
+      logicalImports := some logicalImports}
+    let bundled := [sdk.core,sdk.surface].any fun dir => r.directory.startsWith (dir.toString ++ "/")
+    IO.eprintln ("VIVE491 " ++ (toJson ["package", r.directory, r.identity]).compress)
+    let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
+    let result ← input.admit r units []
+    admitted := admitted.insert r.identity result
+    unless bundled do
+      let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
+      reports := reports.push (← packageReport r input checked)
+  return .arr reports
 
 end Migration
 
 def main (args : List String) : IO Unit := do
-  IO.println (← Migration.report args.head!).compress
+  if args == ["--packages"] then
+    let data ← (← IO.getStdin).getLine
+    let requests ← IO.ofExcept (Json.parse data >>= fromJson?)
+    IO.println (← Migration.packages requests).compress
+  else
+    IO.println (← Migration.report args.head!).compress

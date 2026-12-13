@@ -70,11 +70,11 @@ theorem valid_iff (b : ForeignBinding) : valid b ↔ Lexical b := by
   exact ⟨fun ⟨d,t,c,e,a⟩ => ⟨d,t,c,e,a⟩,fun l => ⟨l.declaration,l.target,l.callback,l.effect,l.abi⟩⟩
 
 def targetWords : NativeLeaf → List String
-  | .external s => ["c",s]
-  | .indirect member => ["vtable",member]
+  | .external s => [s]
+  | .indirect member => [member]
   | .region op =>
     let (a,b) := op.fields
-    ["region",a,b]
+    [a,b]
   | _ => []
 
 private theorem read_spelling {op : HeaderRead} {text name : String} (parsed : HeaderRead.parse? text = some (op,name)) :
@@ -94,12 +94,12 @@ theorem Rules.target (r : Rules g) (symbol : Header.ForeignHead mode proc tail w
   cases symbol with
   | external =>
     rcases h with h | ⟨op,n,parsed,valid⟩
-    · exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
+    · exact (Written.symbol h).grant (r.forms _ direct (by simp [shapes]))
     · rw [read_spelling parsed]
       have member : Packed g (.token "C-SYMBOL") n := ⟨[n],.token valid,(pack_one _).symm⟩
-      exact ((Written.lit "c").seq (Written.whole ((Packed.lit op.mark).seq member))).grant
+      exact (Written.whole ((Packed.lit op.mark).seq member)).grant
         (r.forms _ (read op) (by cases op <;> simp [shapes]))
-  | indirect => exact ((Written.lit "vtable").seq (Written.name h)).grant (r.forms _ indirect (by simp [shapes]))
+  | indirect => exact (Written.name h).grant (r.forms _ indirect (by simp [shapes]))
 
 theorem via (h : ValidCallback cb) : Written g callback (Header.callbackWords cb) := by
   cases cb with

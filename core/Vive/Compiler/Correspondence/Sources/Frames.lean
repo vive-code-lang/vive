@@ -27,11 +27,10 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with literals := layouts.literals,byteFields := layouts.fields,
+  let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := layouts.fields,
                    families := layouts.families,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
-  let s := {s with layouts := layouts.schemas}
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
   let facts := (layouts.bindings[(file,p.name)]?).map (·.formals) |>.getD []
@@ -199,7 +198,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
-  if h.declaration.isTypedAssembly || h.declaration.words.head? == some "foreign" then return none
+  if h.declaration.isTypedAssembly || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none

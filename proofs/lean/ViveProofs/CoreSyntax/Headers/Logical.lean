@@ -22,7 +22,7 @@ def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : Log
     let tokens ← ctx.tokens r
     Vive.Source.Headers.checkLineHeader ctx.path tokens
     let assembly := Vive.Source.Headers.assemblyPrefix tokens
-    let inputs := if assembly then tokens.eraseIdx! 1 else tokens
+    let inputs := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size else tokens
     let raw ← Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures
       (privateDefaults s.defaults overlay r.number) s.qualifier
     if assembly then Vive.Source.Headers.assemblyHeader inputs raw else pure raw) = .ok h
@@ -54,10 +54,6 @@ def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
     declaration := ctx.types.declaration h.declaration h.resolved
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
 
-def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) (peer : Option String) : Callables :=
-  let calls := scope.calls.declare name c ctx.exportedOnly peer
-  if Vive.Source.RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
-
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   match ctx.hiddenName? r with
   | .error _ => False
@@ -66,7 +62,7 @@ def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
     ∃ ov raw name c, Read ctx s r ov raw ∧
       let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.header h.declaration.procedure.get! = .ok (name,c) ∧
-      t = {s with privateTypes := ov, calls := declare ctx r s name c h.declaration.peer?} ∧
+      t = {s with privateTypes := ov, calls := s.calls.declare name c ctx.exportedOnly h.declaration.peer?} ∧
       entry = if ctx.exportedOnly then .skip else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by
@@ -79,7 +75,7 @@ theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .o
     | none =>
       simp only [show ∀ (k : Option String → Except String (Scope × Entry)), (Except.ok none >>= k) = k none from fun _ => rfl]
       simp only [pure_bind,bind_iff,Prod.exists,resolve_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
-      unfold renamed declare
+      unfold renamed
       simp only [eq_comm,exists_and_left,true_and,exists_const]
 
 theorem Logical.no_group (h : Logical ctx r s t (.group stop ds)) : False := by

@@ -15,7 +15,7 @@ open Vive.Source (Declaration)
 open Header (Name)
 
 def WorkerTag (d : Declaration) :=
-  d.words.headD "" ∈ ["proc","method","table","map","ambient","asm","foreign"]
+  d.words.headD "" ∈ ["proc","method","table","map","ambient","asm","extern"]
 
 structure WorkerHeader (file : String) (d : Declaration) (q : Proc) : Prop where
   tag : WorkerTag d

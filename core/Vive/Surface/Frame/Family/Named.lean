@@ -20,8 +20,8 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
   let values := (args.filterMap Operand.capture?).toArray
   -- A capture gets its name when this invocation enters the caller's scope.
   let omitted := if keys.isEmpty && values.isEmpty then [] else args.filterMap fun x =>
-    if let .fallback src := x.input then
-      if x.begin_.pos == x.last.pos then some (x.key,src) else none
+    if let some src := x.default? then
+      if !x.input.captured && x.begin_.pos == x.last.pos then some (x.key,src) else none
     else none
   let bindings := Std.HashMap.ofList (family.names.toList.zip (args.map (·.text)))
   {name,family,bindings,keys,values,omitted}

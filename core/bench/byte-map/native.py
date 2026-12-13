@@ -10,7 +10,7 @@ CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
 LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 8)
            for suffix, order in ([("", "little")] if n == 1 else [("le", "little"), ("be", "big")])]
-MAPPER = """private proc transform in x:word ok = err =
+MAPPER = """proc transform in x:word ok = err =
   locals held:owner
   eq x 13 -> refuse check
 refuse:
@@ -25,7 +25,7 @@ normal:
   add x x 1
   return ok
 end
-private proc cached in x:word ok = err =
+proc cached in x:word ok = err =
   tabulate u8 4
   lt x 4 -> small wide
 wide:
@@ -33,11 +33,11 @@ wide:
 small:
   return ok
 end
-map partial_table u16le u8 cached
+pub map partial_table u16le u8 cached
 """
 
 CAPTURE = """
-private proc captured in x:word arg:word ok = err =
+proc captured in x:word arg:word ok = err =
   locals held:owner
   eq x 13 -> refused possible_fault
 possible_fault:
@@ -54,28 +54,28 @@ refused:
   set arg 0
   return err
 end
-map captured_output u8 u16be captured with word
-map inplace_unary inplace u16be transform
-private proc lookup in x:word table:bytes ok = err =
+pub map captured_output u8 u16be captured with word
+pub map inplace_unary inplace u16be transform
+proc lookup in x:word table:bytes ok = err =
   locals value:word
   bytes.load value table x ?
   set x value
   return ok
 end
-map lookup_output u8 u8 lookup with bytes
-map lookup_inplace inplace u8 lookup with bytes
-map lookup_words inplace u16be lookup with bytes
-private proc toggle in sample:word bias:word ok = err =
+pub map lookup_output u8 u8 lookup with bytes
+pub map lookup_inplace inplace u8 lookup with bytes
+pub map lookup_words inplace u16be lookup with bytes
+proc toggle in sample:word bias:word ok = err =
   xor sample sample bias
   return ok
 end
-private proc cancel in sample:word bias:word ok = err =
+proc cancel in sample:word bias:word ok = err =
   xor sample sample bias
   xor sample sample bias
   return ok
 end
-map toggle32 u32le u32be toggle with word
-map cancel32 u32le u32be cancel with word
+pub map toggle32 u32le u32be toggle with word
+pub map cancel32 u32le u32be cancel with word
 """
 
 
@@ -85,7 +85,7 @@ def source_and_cases():
         for rname, b, out_order in LAYOUTS:
             mode = len(maps)
             name = f"map_{lname}_{rname}"
-            maps.append(f"map {name} {lname} {rname} transform")
+            maps.append(f"pub map {name} {lname} {rname} transform")
             branches.append(f"  eq mode {mode} -> use_{mode} next_{mode}\nuse_{mode}:\n"
                             f"  call {name} src dst out -> done refused\nnext_{mode}:")
             for values, trim, cap in [
@@ -108,7 +108,7 @@ def source_and_cases():
                     else:
                         result = len(values) * b
                 cases.append((mode, src, output, result))
-    program = MAPPER + "\n".join(maps) + "\nproc exercise in src:bytes dst:mutbytes mode:word out?:word ok = out err =\n"
+    program = MAPPER + "\n".join(maps) + "\npub proc exercise in src:bytes dst:mutbytes mode:word out?:word ok = out err =\n"
     program += "\n".join(branches) + f"\nrefused:\n  set out {MAX-1}\ndone:\n  return ok\nend\n"
     return program, cases
 
@@ -117,7 +117,7 @@ def inplace_source_and_cases():
     maps, branches, cases = [], [], []
     for mode, (layout, width, order) in enumerate(LAYOUTS):
         name = f"update_{layout}"
-        maps.append(f"map {name} inplace {layout} captured with word")
+        maps.append(f"pub map {name} inplace {layout} captured with word")
         branches.append(f"  eq mode {mode} -> use_{mode} next_{mode}\nuse_{mode}:\n"
                         f"  call {name} plane context out -> done refused\nnext_{mode}:")
         limit = 1 << (8 * width)
@@ -138,7 +138,7 @@ def inplace_source_and_cases():
                         break
                     expected[i*width:(i+1)*width] = value.to_bytes(width, order)
             cases.append((name, mode, src, expected, context, status))
-    program = CAPTURE + "\n".join(maps) + "\nproc exercise_inplace in plane:mutbytes mode:word context:word out?:word ok = out err =\n"
+    program = CAPTURE + "\n".join(maps) + "\npub proc exercise_inplace in plane:mutbytes mode:word context:word out?:word ok = out err =\n"
     program += "\n".join(branches) + "\nrefused:\n  set out context\ndone:\n  return ok\nend\n"
     return program, cases
 

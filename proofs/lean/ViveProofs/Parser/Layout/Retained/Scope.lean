@@ -15,9 +15,9 @@ open Vive.Core.Result (bind_ok)
 def mode? (mask : Std.HashSet Nat) (r : Row) :=
   if visible mask r then arithmeticMode? r.slice else none
 
-def names (s : Scope) := (s.qualifier, s.parents.map Prod.fst)
+private def names (s : Scope) := (s.qualifier, s.parents.map Prod.fst)
 
-def enter (mask : Std.HashSet Nat) (s : String × List String) (r : Row) :
+private def enter (mask : Std.HashSet Nat) (s : String × List String) (r : Row) :
     Option (String × List String) := do
   unless visible mask r do return s
   if isNamespace r.slice then
@@ -33,7 +33,7 @@ private theorem same (file : String) (r : Row) :
   unfold namespacePrefix
   split <;> (try split) <;> rfl
 
-theorem observed (h : Scope.observe env file mask s r = .ok t) :
+private theorem observed (h : Scope.observe env file mask s r = .ok t) :
     t.arithmetic = (mode? mask r).getD s.arithmetic ∧ enter mask (names s) r = some (names t) := by
   unfold Scope.observe at h
   by_cases yes : visible mask r

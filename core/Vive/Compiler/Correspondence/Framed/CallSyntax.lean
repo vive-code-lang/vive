@@ -65,6 +65,7 @@ structure Grant where
   indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
+  opened? : Option String := none
 
 def Grant.extent? (g : Grant) := g.bytes? <|> g.bounds?
 
@@ -76,7 +77,10 @@ structure NamedInput where
   ready : String
   grant? : Option Grant := none
 
+def NamedInput.slot (x : NamedInput) := (x.grant?.bind Grant.opened?).getD x.actual
+
 def NamedInput.bounds? (x : NamedInput) : Option String := do
+  guard (x.grant?.bind Grant.opened?).isNone
   let (a,b) ← x.grant?.bind Grant.extent?
   return x.actual ++ "[" ++ a.saved ++ "," ++ b.saved ++ "]"
 
@@ -144,7 +148,7 @@ abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
 
 /-- Resolve implicit whole-buffer cuts after aligning the authored and
     forwarded positions. Grants then check the ordinary window expression. -/
-def bufferArguments (windows : Surface.Frame.Callables.BufferWindows) (fs : List Source.Formal) (es : List Expr) :=
+def bufferArguments (windows : Surface.Frame.Callables.InputViews) (fs : List Source.Formal) (es : List Expr) :=
   if fs.any (fun f => f.type.any windows.slice) && fs.length == es.length then
     fs.zipWith (fun f e => (windows.cut? f.type e).getD e) es
   else es
@@ -155,7 +159,7 @@ structure Arguments where
   authored : List Expr
   forwarded : Forward argumentName supplied inferred authored
   formals : List Source.Formal
-  buffers : Surface.Frame.Callables.BufferWindows
+  buffers : Surface.Frame.Callables.InputViews
   expanded : List Expr
   elaborated : expanded = bufferArguments buffers formals authored
   inputs : List NamedInput
@@ -165,6 +169,7 @@ structure Arguments where
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
+  untilEntry : List Surface.Frame.Close := []
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :
@@ -182,7 +187,7 @@ theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some 
     (by simp [PlaceScope.observation,known])
   exact ⟨r,hit,eq⟩
 
-def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.actual)
+def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.slot)
 
 structure CallResult where
   formal : String

@@ -32,6 +32,9 @@ def Signature.render (sig : Signature) (physical := sig.logical.isNone) : List S
     let ty := (sig.formals.find? (·.name == "err")).bind (·.type) <|> sig.resultType "err"
     ok.replace "err" ("err:" ++ ty.getD "word")
   else ok
-  Signature.words inputs ok (exit sig.err) typed
+  let words := Signature.words inputs ok (exit sig.err) typed
+  match sig.spawn? with
+  | none => words
+  | some allow => words ++ [if allow then "!{spawn}" else "!{}"]
 
 end Vive.Source

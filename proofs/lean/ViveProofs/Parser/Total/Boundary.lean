@@ -53,7 +53,7 @@ theorem Boundary.primary (b : Boundary s) (flag) : Rejects (Vive.Surface.Parser.
 
 theorem Boundary.value (b : Boundary s) (m) : Rejects (expression m) s := by
   have ordinary : s.hasPlace "<eof>" = false := Bool.eq_false_iff.mpr fun h => b.notName (.inr h)
-  have head : ["edit","move","&"].contains "<eof>" = false := by decide
+  have head (next) : accessPrefix "<eof>" next = false := by simp [accessPrefix,transferWord]
   have getEq : (get : Parse Cursor) s = .ok s s := rfl
   rw [expression,atStart (peek_eq _),atStart getEq,atStart (peekAt_eq _)]
   simp only [b.marker,ordinary,Bool.false_eq_true,↓reduceIte,head,Bool.and_false,Bool.false_and,pure_bind]

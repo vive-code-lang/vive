@@ -36,9 +36,9 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
       Image s raw m (.view a b layout)
         (.byteView {parent with start := if n.toNat == 0 then parent.start else parent.start + i.toNat * layout.size,
                                 length := n.toNat}) m
-  | window (view : raw = .byteView parent) (read : readArg s (.reg size) = .ok n)
-      (projected : parent.window 0 n.toNat = some child) :
-      Image s raw m (.window size) (.byteView child) m
+  | bytes (view : raw = .byteView parent) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
+      (projected : parent.window i.toNat n.toNat = some child) :
+      Image s raw m (.bytes a b) (.byteView child) m
 
 private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
     (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
@@ -90,19 +90,19 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
       cases val <;> try contradiction
       cases get
       exact ⟨_,_,live,.view rfl start count (by omega),rfl⟩
-  | window size =>
+  | bytes a b =>
     obtain ⟨v,read,more⟩ := Result.bind_ok ran
     obtain ⟨n,count,finish⟩ := Result.bind_ok more
     obtain ⟨first,start,done⟩ := Result.bind_ok finish
-    change Except.ok (some 0) = Except.ok first at start
-    cases start
+    obtain ⟨i,at_,ready⟩ := Result.bind_ok start
+    cases ready
     split at done
     · rename_i child ok
       cases done
       obtain ⟨val,live,get⟩ := Result.bind_ok read
       cases val <;> try contradiction
       cases get
-      exact ⟨_,_,live,.window rfl count ok,rfl⟩
+      exact ⟨_,_,live,.bytes rfl at_ count ok,rfl⟩
     · cases done; contradiction
 
 theorem sameArg {a : Arg} (content : Frame.Lifetime.content s a = Frame.Lifetime.content t a) :
@@ -119,8 +119,8 @@ theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ meth
   | elements payload => exact .elements payload
   | dense h => exact .dense h
   | shared h => exact .shared h
-  | window raw n bounds =>
-    exact .window raw ((same _ (by simp [Method.coordinates])).trans n) bounds
+  | bytes raw i n bounds =>
+    exact .bytes raw ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
   | view raw i n bounds =>
     exact .view raw ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
   | slice has i n bounds =>

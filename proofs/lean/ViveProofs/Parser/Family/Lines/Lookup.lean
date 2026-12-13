@@ -62,7 +62,7 @@ private theorem decimal_list (ns : List Nat) : Written (ns.map toString) := by
 private theorem column (c : Render.Column) (group : Single c.group) : Written c.lines := by
   have table : Single c.name := (group.append (by decide : Single "_")).append (name (Render.suffix_name c.field))
   have width := name (Render.width_name c.table.width)
-  have safe : Written ["private","table",c.name,CoreSyntax.Physical.Tables.spelling c.table.width] := by
+  have safe : Written ["table",c.name,CoreSyntax.Physical.Tables.spelling c.table.width] := by
     simp [Written,table,width]
     decide
   have title : Single c.header := c.header_eq ▸ safe.join (by decide : Single " ")
@@ -155,7 +155,17 @@ theorem lookup (h : Lookup.Expansion doc rows) (input : Written doc.header.words
   have last : Written [String.intercalate " " (r.plain ++ (Vive.Source.codeParts doc.header.words).2)] := by
     simp [Written]
     exact (rest.append suffix).join (by decide : Single " ")
-  unfold Lookup.emitted Lookup.rendered
+  have map_ (visible : Bool) (xs : List String) (valid : Written xs) :
+      Written (xs.map (Vive.Surface.Frame.CodeLookup.publish visible)) := by
+    intro x mem
+    obtain ⟨y,hy,rfl⟩ := List.mem_map.mp mem
+    unfold Vive.Surface.Frame.CodeLookup.publish
+    split
+    · exact (by decide : Single "pub ").append (valid _ hy)
+    · exact valid _ hy
+  unfold Lookup.emitted
+  apply map_
+  unfold Lookup.rendered
   split
   · exact (literals (name prep.2)).append last
   · let t := tables (Lookup.groupName doc) ks.toArray

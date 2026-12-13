@@ -25,6 +25,11 @@ For native storage, `initialize via producer` lowers to
 input and fresh result. The [provider](../core/design/packages.md#keep-one-value-at-a-stable-address)
 supplies vacant, aligned storage that cannot overlap the input.
 
+The callable bound `!{spawn}` follows both exits in Surface and the `err`
+clause in Core. It introduces no places. A call through an interface keeps
+the declared bound even if the selected implementation needs less authority.
+[Worker launch authority](../core/spec/SPEC.md#worker-launch-authority)
+
 A fresh owner result is vacant on entry and refusal. On success
 it lives independently of the receiver. Returning a reference tied
 to `@self` instead keeps the ownership in the receiver.
@@ -33,24 +38,22 @@ Start with the caller. The source of its signature determines where to look when
 
 | What you’re compiling | Where the frame comes from | Where to trace it |
 | --- | --- | --- |
-| A value function in a standalone Surface module | Surface resolves its imports, checks the function and assigns places for its parameters, results and temporaries. An explicit export selects a root and its reachable helpers. | [Module admission](../core/Vive/Surface/Frontend.lean) · [export selection](../core/Vive/Surface/Program.lean) · [procedure lowering](../core/Vive/Surface/Body.lean) |
 | A member of a mixed package | A shared interface or typed definition supplies the logical contract. The manifest selects its implementation. Core and Surface callers use the same member. | [Package source reader](../core/Vive/Surface/Package/Sources.lean) · [Core frame matching](../core/Vive/Surface/Package/Core.lean) |
 | A logical `fn` or a physical `proc` | A logical signature names arguments, modes, results and returned origins. A physical signature spells out the places live on each exit. Lowering resolves calls against the actual frame. | [Typed CPU programs](spec/SPEC.md#typed-cpu-programs) · [logical signatures](../core/Vive/Surface/Frame/Logical.lean) · [physical frames](spec/SPEC.md#physical-frame-procedures) |
-| A Surface body inside an existing Core `proc` | The Core header supplies the places. A value body `surface {` initializes a fresh word, and `surface -> place {` writes a retained word. Use `surface frame {` for explicit places and continuations. | [Value body adaptation](../core/Vive/Surface/Framed.lean) · [frame statements](../core/Vive/Surface/Frame/Statements.lean) · [worked frame](../core/tests/integration/source_forms/frame_places.vive) |
 
 Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on a package. Both loaders pass declarations in memory with their source locations. Use `./vive surface check FILE` for a source report. Its `core_admission` field records whether Core checked the lowered module. If the checker refuses a captured frame, the Surface driver reports [`S_CORE_REJECTED` with phase `core-admission`](BUILDING.md#call-the-frontend-from-a-tool).
 
-A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
+A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status(n:word) -> err:word => n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
 Physical and logical procedures share [local declarations](spec/SPEC.md#update-places-and-branch-on-a-condition).
-In a braced body, `a b:u8 := 0;` initializes two bytes, and `let a b:u8;`
+In an indented body, `a b:u8 := 0` initializes two bytes, and `let a b:u8`
 declares them vacant. End a jump label's line at the colon before a fresh binding.
 
 In a physical body, each expression in `return ok(…)` or `return err(…)`
 uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
-`return ok(a = b, b = u8(n)?);` copies the old `b` into `a` only
+`return ok(a = b, b = u8(n)?)` copies the old `b` into `a` only
 after the conversion succeeds. If it refuses, both bytes are unchanged.
-To swap two owners, write `return ok(first = move second, second = move first);`.
+To swap two owners, write `return ok(first = move second, second = move first)`.
 Each move consumes its source before either destination receives a value.
 
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
@@ -84,6 +87,12 @@ evaluates the endpoints in order. Both ordinary and provider calls
 the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
 units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
 and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+
+For an indented procedure, the [call evaluator](../core/Vive/Surface/Frame/Expressions/Calls.lean)
+reads each input and captures window coordinates in order. It checks the
+requested windows before granting the callee access. A failed check takes
+the caller's failure continuation. A call test therefore receives the
+callee's declared places on refusal, including any fresh diagnostic.
 
 ## Follow a call across both languages
 

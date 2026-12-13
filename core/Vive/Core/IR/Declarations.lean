@@ -7,6 +7,7 @@ import Vive.Core.IR.NativeLeaf
 import Vive.Core.IR.CCall
 import Vive.Core.IR.Grants
 import Vive.Core.IR.Interface
+import Vive.Core.IR.TypeBound
 import Vive.Std.Manifest
 
 /-! Source declarations before instruction resolution. -/
@@ -22,6 +23,8 @@ structure Line where
   grantCut : Option IR.GrantCut := none
   isolatedCall : Bool := false
   effectLimit : Option (List Effects.Permit) := none
+  /-- A selected implementation can be weaker than the requested callable. -/
+  requiresSpawn : Bool := false
   totalFork : Bool := false
   tailCall : Bool := false
   /-- Preserve the input home of a key snapshot during worker rechecking. -/
@@ -61,6 +64,8 @@ structure MapSpec where
   mapper : String
   capture : Option MapCapture := none
   reverseInput : Bool := false
+  /-- Preserve the source permission when rechecking the generated loop. -/
+  spawn? : Option Bool := none
   deriving Repr, Inhabited
 
 def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
@@ -93,12 +98,14 @@ structure Proc where
   /-- Resolved file that wrote this declaration, kept across body relabeling. -/
   issuedIn : Option String := none
   isPrivate : Bool := false
-  keyParams : List String := []
-  orderParams : List String := []
+  bounds : List (TypeBound × String) := []
   tabulate : Option TableSpec := none
   byteMap : Option MapSpec := none
   /-- Live words whose source bindings hold private copies. -/
   valueInputs : List String := []
+  /-- A logical exit can return a taken input in its original slot.
+      Physical frames have no source-level takes. -/
+  takenInputs? : Option (List String) := none
   /-- Logical ordinary-input positions to validate after concrete scalar resolution.
       These requests never certify readonly effects or alter the calling convention. -/
   requiredReadOnly : List Nat := []
@@ -111,6 +118,8 @@ structure Proc where
   cCall? : Option Foreign.CCall := none
   providerEffect : Option Effects.Provider := none
   deadlockFree : Bool := false
+  /-- Public bounds survive private linkage. Only unannotated private bodies infer authority. -/
+  spawn? : Option Bool := none
   /-- The synchronous target of a noescape provider. Its first slot receives the context. -/
   callback : Option (String × List Ty) := none
   /-- Number of explicitly named arguments bound to the synchronous C context. -/
@@ -129,6 +138,8 @@ structure Proc where
   deriving Repr, Inhabited
 
 def Proc.layoutSite (p : Proc) : LayoutSite := ⟨p.origin,p.issuedIn⟩
+
+def Proc.boundNames (p : Proc) := p.bounds.map Prod.snd
 
 def Proc.grants (p : Proc) (site : LayoutSite) :=
   p.isPrivate && p.layoutSite.grants p.peer? site

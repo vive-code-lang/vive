@@ -16,7 +16,7 @@ def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
   guard (!calls.parameters.contains spelling)
   let name := calls.nominals.resolve spelling
   let ty ← shapes.bitType? name
-  if let .integer domain := ty then guard domain.unrestricted
+  if let .integer domain := ty then guard domain.storage.unrestricted
   return (spelling,name,ty)
 
 structure NamedConstructor where

@@ -5,14 +5,14 @@ mobile resource Rejected id:word
 
 places: word
 
-private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected
+fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected
   unpack job id
   if reject != 0
     pack error id
     fail
   pack ok id
 
-pub fn outcomes(left, right) -> state
+pub fn outcomes(left, right) -> state !{spawn}
   let a b:Job
   x, y := 29, 10
   pack a x
@@ -42,18 +42,18 @@ pub fn outcomes(left, right) -> state
 # Two incoming aliases can read the same octet through separate views.
 type Bias = u8
 
-private fn read(cell:ref<u8>, delta:Bias) -> out
+fn read(cell:ref<u8>, delta:Bias) -> out
   let value:u8, n offset:word
   dup value cell
   u8.to_word n value
   u8.to_word offset delta
   out = n +% offset
 
-private fn read_pair(first second:ref<u8>, bias:Bias) -> total
+fn read_pair(first second:ref<u8>, bias:Bias) -> total
   invoke parallel read(first, bias, x) | read(second, bias, y) ?
   total = x +% y
 
-pub fn sum_byte(input) -> count
+pub fn sum_byte(input) -> count !{spawn}
   let byte bias:u8
   u8.from_word byte input ?
   u8.from_word bias 1 ?
@@ -62,9 +62,9 @@ pub fn sum_byte(input) -> count
   invoke read_pair a b bias count ?
 
 record Point x:word y:word derive copy forget
-private fn point_sum(p:ref<Point>) -> n:word
+fn point_sum(p:ref<Point>) -> n:word
   n = p.x +% p.y
-pub fn sum_point(val x:word, val y:word) -> sum:word
+pub fn sum_point(val x:word, val y:word) -> sum:word !{spawn}
   let p:Point
   pack p x y
   on fail drop(p)
@@ -74,14 +74,14 @@ pub fn sum_point(val x:word, val y:word) -> sum:word
   sum = left +% right
   drop p
 
-private fn before(val p:Point):word => p.x
+fn before(val p:Point):word => p.x
 
-private fn advance(edit p:Point, delta:word):word
+fn advance(edit p:Point, delta:word):word
   p.x +%= delta
   return p.x
 
-pub fn snapshot_point(n:word):word
-  let p:Point = Point(n, 0)
+pub fn snapshot_point(n:word):word !{spawn}
+  p := Point(n, 0)
   match parallel before(p) | advance(edit p, advance(edit p, 1)?)
     ok(x), ok(y) => return x *% 100 +% y
     ok(_), err => fail

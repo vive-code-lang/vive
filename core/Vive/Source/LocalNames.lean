@@ -122,8 +122,8 @@ private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id
     let found := {found with nominal := found.nominal.push target,published}
     if found.stem.isEmpty then return found
     return {found with members := found.members.push (name,target)}
-  if !found.stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
-    let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
+  if !found.stem.isEmpty && (codesHead row.slice || staticCodes row.slice) then
+    let name := (catalogWords row.slice)[if staticCodes row.slice then 2 else 1]!
     return {found with members := found.members.push (name,found.stem ++ name)}
   return found
 

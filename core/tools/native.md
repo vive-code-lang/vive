@@ -170,6 +170,12 @@ whether to rebuild the caller. Equal files keep their timestamps.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. Add `--interface FILE` to get the [same manifest as C exports](#generate-the-c-interface-from-a-module). Use its `sources` for build dependencies, including the Rust member mapping.
 
+For a function, `evaluate` returns the named values in the order written on
+the selected exit. In [`exchange`](../tests/integration/checked_optimizer/hosts.vive),
+`-> right left ! left right` returns two taken words in different orders.
+`evaluate(1, 9, true)` gives `Ok((9, 2))`, and `evaluate(1, 9, false)`
+gives `Err((2, 9))`.
+
 <!-- vive:run -->
 ```sh
 cd core
@@ -207,14 +213,14 @@ See [blank_samples and mixed_samples](../tests/integration/objects/storage.vive)
 
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
-Write `private asm fn swap x:word -> y:word` for a leaf that reads
+Write `asm fn swap x:word -> y:word` for a leaf that reads
 one word and returns another. Each target supplies instructions for
 the same signature. If several leaves take the same inputs, give
 the signature a name.
 
 ```text
 signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
-private asm fn translate_bytes:TranslateRows
+asm fn translate_bytes:TranslateRows
 ```
 
 In the [byte lookup module](../std/native/byte_translate.vive), each
@@ -226,7 +232,7 @@ effects. The reference interpreter and targets without a matching
 implementation take the refusal exit, where the caller can use a
 portable implementation.
 
-For an explicit input and exit list, use `private asm proc`. See
+For an explicit input and exit list, use `asm proc`. See
 [instruction syntax](../spec/SPEC.md#native-assembly) and the
 [one-word example](../tests/integration/native_assembly/main.vive).
 
@@ -427,7 +433,7 @@ source=tests/integration/native_assembly/main.vive
 clang -O3 -Iruntime -c "$out/reverse.c" -o "$out/reverse.o"
 ```
 
-These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `private foreign` uses its own `--trust-foreign-module FILE` grant.
+These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `extern c` uses its own `--trust-foreign-module FILE` grant.
 
 For a [native allocation loan](../design/packages.md#borrow-a-native-allocation),
 pass `--trust-region-module FILE` for the file that declares it. Grant any
