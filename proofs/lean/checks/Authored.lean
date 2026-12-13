@@ -30,6 +30,12 @@ run_cmd
   let cert ← IO.ofExcept (Catalog.sparse.certify req)
   IO.println s!"sparse_clear<owner>: {cert.proof.cost.rate} instructions per live value"
 
+  let src ← Vive.Source.load "../../core/std/byte_scans.vive"
+  let lib ← IO.ofExcept (discover src)
+  let req ← IO.ofExcept (lib.query "ascii_prefix_length")
+  let cert ← IO.ofExcept (Catalog.asciiPrefix.certify req)
+  IO.println s!"ascii_prefix_length: {cert.proof.cost.rate} instructions per byte"
+
   let src ← Vive.Source.load "../../core/std/utf8.vive"
   let lib ← IO.ofExcept (discover src)
   let req ← IO.ofExcept (lib.query "utf8_validate")

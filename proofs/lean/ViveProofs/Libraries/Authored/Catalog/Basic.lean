@@ -45,9 +45,15 @@ def byteOrderRule (q : Bytes.Order.Query) (success : String) :=
       let d ← Bytes.Order.Read.certify? p proc q
       return ⟨d.cost,fun x => d.runs x.p x.size x.policy⟩)
 
-def utf8 := rule "Vive.Core.Reference.Library.UTF8.spec" "Backed byte view with length <2^64"
+private def bytes := "Empty or backed byte view with length <2^64"
+
+def asciiPrefix := rule "Vive.Core.Reference.Library.UTF8.ASCII.spec" bytes
+  "Returns the index of the first byte ≥ 128, or the length if every byte is ASCII"
+  "Always succeeds" "Preserves the view and memory" "view length" UTF8.ASCII.spec UTF8.ASCII.raw?
+
+def utf8 := rule "Vive.Core.Reference.Library.UTF8.spec" bytes
   "Returns the complete byte length iff the view encodes Unicode scalars in their shortest forms"
-  "Returns the longest complete prefix and the first malformed continuation or header (1..3) or truncation (0)"
+  "Returns the valid prefix length and the invalid sequence length (1–3 bytes), or zero for a truncated suffix"
   "Preserves the view and memory" "view length" UTF8.spec UTF8.Raw.raw?
 
 structure SparseInput where
@@ -76,6 +82,7 @@ def basic : Registry
   | "byte_compare",[] => some (byteOrderRule .compare "Returns 0, 1 or 2 according to unsigned lexicographic order")
   | "byte_equal",[] => some (byteOrderRule .equal "Returns 1 iff the sequences are equal and 0 otherwise")
   | "byte_require_equal",[] => some byteGuard
+  | "ascii_prefix_length",[] => some asciiPrefix
   | "utf8_validate",[] => some utf8
   | "sparse_clear",[_] => some sparse
   | _,_ => none
