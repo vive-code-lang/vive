@@ -4539,11 +4539,12 @@ operand, then the right, once each. A stored record is borrowed for
 the comparison. It needs no copy permission.
 
 Comparison descends into visible nested products and stops at the
-first unequal field. Each leaf uses its own equality rules. For
-example, floating-point fields compare signed zeros as equal and NaNs
-as unequal. A mismatch before a signaling NaN skips that comparison
-and its exception. Padding plays no part. An opaque field or a leaf
-without equality prevents structural comparison.
+first unequal field. Boolean fields compare by truth value.
+Floating-point fields compare signed zeros as equal and NaNs as
+unequal. In ambient arithmetic a mismatch before a signaling NaN
+skips the comparison that could raise an exception. Padding plays
+no part. An opaque field or a leaf without equality prevents
+structural comparison.
 [Nested record example](../../core/tests/integration/packages/record-client.vive)
 
 In a framed expression, `==` and `!=` compare fixed arrays and slices

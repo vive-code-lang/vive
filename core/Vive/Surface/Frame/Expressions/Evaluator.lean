@@ -22,11 +22,6 @@ structure Evaluator where
   callResults (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String)
 
-private def boolWord (site : Site) (src : String) : Compile String := do
-  let dst ← freshWord
-  emit site ["bool-word",dst,src]
-  return dst
-
 def Evaluator.word (eval : Evaluator) (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
   let result ← eval.value e dest expected
   if dest.isSome || !(← isBoolean (some result)) then return result

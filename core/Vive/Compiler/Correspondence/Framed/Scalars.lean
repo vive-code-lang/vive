@@ -177,7 +177,7 @@ def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × S
     let project := fun parent => do
       let dst ← temporary (if loan then "ref<" ++ member ++ ">" else member)
       effect site (if loan then "borrow.place" else "read.place") (dst :: parent :: path)
-      pure dst
+      boolWord site dst
     let x ← project a
     let y ← project b
     let (op,left,right) ← leafOperands site cmp x y

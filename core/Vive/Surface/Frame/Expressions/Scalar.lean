@@ -41,12 +41,15 @@ private def byteSetBit (site : Site) (x : String) (masks : Array Nat) : Compile 
   emit site ["and",bit,bit,"1"]
   return bit
 
-def integerPredicate (site : Site) (op x y : String) : Compile String := do
-  let pred ← freshSlot "bool"
+def boolWord (site : Site) (pred : String) : Compile String := do
   let bits ← freshWord
-  emit site ["int." ++ op,pred,x,y]
   emit site ["bool-word",bits,pred]
   return bits
+
+def integerPredicate (site : Site) (op x y : String) : Compile String := do
+  let pred ← freshSlot "bool"
+  emit site ["int." ++ op,pred,x,y]
+  boolWord site pred
 
 def memberTest (site : Site) (signed : Bool) (x member : String) (action : List String) : Compile Unit := do
   if signed then
@@ -88,7 +91,7 @@ private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Com
 private def comparisonField (site : Site) (row ty : String) (path : List String) (borrow : Bool) : Compile String := do
   let slot ← freshSlot (if borrow then "ref<" ++ ty ++ ">" else ty)
   emit site (Core.FieldProjection.words slot row path borrow)
-  return slot
+  if (← get).shapes.boolean ty then boolWord site slot else pure slot
 
 /-- Reflect negative magnitudes below the shared zero. Ordered keys are
     strictly between the two NaN sentinels. -/

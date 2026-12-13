@@ -7,6 +7,18 @@ from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 
 
 class NativeValues(Caller):
+    def test_product_predicates(self):
+        fn = self.export("""record Tick enabled:bool level:f32 derive copy forget
+pub fn caller(ready:bool, x y:f32) -> same different reflexive:word
+  left := Tick(ready, x)
+  right := Tick(true, y)
+  return left == right, left != right, left == left
+""", [c.c_bool, c.c_uint32, c.c_uint32])
+        assert observe(fn, True, 0x80000000, 0) == (1, 0, 1)
+        assert observe(fn, False, 0x80000000, 0) == (0, 1, 1)
+        assert observe(fn, True, 0xff800001, 0xff800001) == (0, 1, 0)
+        self.check_framed()
+
     def test_boolean_conditions(self):
         source = """fn identity<T>(value:T):T => value
 fn check(edit count:word):bool
