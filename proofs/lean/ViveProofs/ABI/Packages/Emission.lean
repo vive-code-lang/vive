@@ -8,14 +8,11 @@ namespace ViveProofs.ABI.Packages
 open Vive.Core
 open Vive.Compiler.Package (Recipe NativeProduct ProviderHeaders RenderPolicy)
 
-/-- An internal cleanup emits the same worker with private-entry admission
-    lifted. Its entry is omitted from the public header. -/
-def hostWorker (r : Recipe) (q : CheckedProc) : CheckedProc :=
-  if r.symbol.startsWith StorageProvider.cleanupPrefix then
-    {q with decl := {q.decl with isPrivate := false}} else q
-
-theorem hostWorker_name : (hostWorker r q).decl.name = q.decl.name := by
-  unfold hostWorker; split <;> rfl
+theorem hostWorker_name (r : Recipe) : (r.hostWorker q).decl.name = q.decl.name := by
+  unfold Recipe.hostWorker
+  split
+  · rfl
+  · cases r.valueLabels <;> rfl
 
 /-- The optional C++ companion changes the public header. The external
     definition still comes from the selected worker and its cancellation policy. -/
@@ -24,9 +21,9 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (policy : RenderPolicy) : Prop where
   prepared : r.prepareUnit policy = .ok (g,l)
   selected : g.procedure r.root = .ok q
-  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol
+  wrapper : Native.HostABI.exportWrapper l.toModule (r.hostWorker q) r.symbol
     { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
-      reborrow := r.reborrow, sharedFrame := r.sharedFrame
+      reborrow := r.reborrow, sharedFrame := r.sharedFrame, byValue := r.valueLabels.isSome
       cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix &&
         (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix)) } = .ok w
   code : product.host?.map (·.code) =
@@ -34,7 +31,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers policy = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
-    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol
+    Native.HostABI.companion form l.toModule (r.hostWorker q) r.symbol
       { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
         reborrow, sharedFrame := r.sharedFrame } = .ok (code,header) ∧
       code ∈ product.unit.definitions

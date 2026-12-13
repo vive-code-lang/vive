@@ -149,6 +149,7 @@ deriving instance ToJson for Native.TypeExtent
 structure Emission where
   inlineOffsets : List (String × Nat)
   signatures : List (String × List String)
+  results : List (String × List (String × String))
   typeExtents : List Native.TypeExtent
   deriving ToJson
 
@@ -158,8 +159,10 @@ def emit (input output : String) (headers : ProviderHeaders := {}) (signatures :
     | some r => IO.ofExcept (renderOne r.reopened headers policy)
     | none => do IO.ofExcept (renderRequest (← JsonInput.readFile input) headers policy)
   writeNative output product
-  let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
-  return ⟨offsets,types,product.typeExtents⟩
+  let api := if signatures then product.prototypes else []
+  let types := api.map fun p => (p.symbol,p.types)
+  let results := api.filterMap fun p => if p.resultFields.isEmpty then none else some (p.result,p.resultFields)
+  return ⟨offsets,types,results,product.typeExtents⟩
 
 private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
     (positions : List Nat) (recent : Array Recipe) : IO Emission := do
@@ -172,7 +175,7 @@ private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
   let r := if cached.isSome then r.reopened else r
   let product ← IO.ofExcept (renderWorkers r others headers policy)
   writeNative job.output product
-  return ⟨[],[],[]⟩
+  return ⟨[],[],[],[]⟩
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool

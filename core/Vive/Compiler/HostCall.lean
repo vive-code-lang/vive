@@ -115,10 +115,10 @@ structure Field where
   rep : IntRep
   deriving Inhabited
 
-def fields (slots : List (Slot × Nat)) : Result (Array Field) :=
+def fields (label : String → String) (slots : List (Slot × Nat)) : Result (Array Field) :=
   slots.toArray.mapM fun (s,i) => do
     let some rep := s.ty.hostResultRep? | throw "use an external oracle for this result ABI"
-    return ⟨s.name,i,rep⟩
+    return ⟨label s.name,i,rep⟩
 
 def Field.read (f : Field) (slots : Reference.Slots) : Result Int := do
   return f.rep.decode (← Reference.readScalar slots f.index)
@@ -138,12 +138,13 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
   let exits := d.hostResults (← d.hostEntryResults)
-  let outputs ← fields exits.yes
-  let errors ← fields exits.no
-  let edits ← fields (d.args.zipIdx.filter (·.1.hostEdit))
+  let label := d.hostLabel
+  let outputs ← fields label exits.yes
+  let errors ← fields label exits.no
+  let edits ← fields label (d.args.zipIdx.filter (·.1.hostEdit))
   let live := d.args.filter (·.live)
-  unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
-  let args ← (live.zip inputs).mapM fun (s,value) => read s value
+  unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
+  let args ← (live.zip inputs).mapM fun (s,value) => read {s with name := label s.name} value
   return ⟨args,outputs,errors,edits⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=

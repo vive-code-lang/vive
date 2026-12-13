@@ -52,7 +52,7 @@ class Regions:
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
-        entries = {symbol: (unit, args) for unit, rows in units.items() for symbol, args in rows.items()}
+        entries = {symbol: (unit, args) for unit, info in units.items() for symbol, args in info["signatures"].items()}
         types, functions, owners = {}, {}, {}
         for symbol in sorted(entries):
             unit, args = entries[symbol]
@@ -65,6 +65,8 @@ class Regions:
                 row.append(types[t])
             functions[symbol] = row
         document = dict(types=list(types), functions=functions)
+        if results := {key: fields for info in units.values() for key, fields in info.get("results", {}).items()}:
+            document["results"] = results
         key = {"prototypes": True}
         if owners:
             document["owners"] = list(owners)

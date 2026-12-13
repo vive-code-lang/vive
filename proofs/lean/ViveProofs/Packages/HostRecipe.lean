@@ -197,6 +197,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   symbol : r.symbol = e.symbol
   entry : r.root = root l e
   host : r.host = true
+  valueLabels : r.valueLabels = e.valueLabels
   callSite : r.callSite = e.callSite
   boundCall : r.boundCall = e.boundCall
   fresh : r.freshBanks = true
@@ -256,7 +257,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     obtain ⟨bs,header,more⟩ := Result.bind_ok ok
     obtain ⟨records,have_,done⟩ := Result.bind_ok more
     cases done
-    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,wrapperTypes have_,?_⟩
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,wrapperTypes have_,?_⟩
     · simp only [h,Bool.false_eq_true,↓reduceIte,wrapper,root,body,procedure]
       cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
     · simp only [h,Bool.false_eq_true,↓reduceIte]
@@ -269,7 +270,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     have conditions := h
     simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at conditions
     obtain ⟨⟨external,direct⟩,_⟩ := conditions
-    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,worker.flags,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
+    refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,worker.flags,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
     · simp only [h,wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte,worker.header,worker.state]
       rfl
     · simpa [Header,external] using worker.header

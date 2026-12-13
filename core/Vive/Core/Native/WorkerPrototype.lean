@@ -46,7 +46,7 @@ def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
       args := args.push (if caller then (if value then "(void *)&" else "(void *)") ++ a
         else (if value then "*" else "") ++ "((" ++ t ++ " *)" ++ a ++ ")")
   let symbol := "vv_direct_" ++ w.symbol
-  return ⟨⟨symbol,if w.mayFault then "int" else "bool",params.toList⟩,args.toList⟩
+  return { symbol, result := if w.mayFault then "int" else "bool", parameters := params.toList, operands := args.toList }
 
 def Emitter.parameters (e : Emitter) : List String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" (providerBinder e.proc.decl)

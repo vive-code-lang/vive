@@ -159,7 +159,8 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
   let base : List Parameter := [.pointer "const uint64_t *" "data", .single "size_t " "count", .pointer "uint64_t *" "result"]
-  let api : Prototype := ⟨symbol, "bool", if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base⟩
+  let params := if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base
+  let api : Prototype := ⟨symbol, "bool", params, []⟩
   let signature := api.declare embedded
   let typedHeader := if workspace then
     some (hostHeaderStart symbol ++ hostInclude ++ "\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
@@ -249,7 +250,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   if workspace then throw "workspace export requires a copied owner input"
   let vacant ← entry.hostEntryResults (objects := true)
   let outputs := entry.hostResults vacant layout.isPublicObject
-  let publication := Publication.ofSlots symbol byValue outputs
+  let publication := Publication.ofSlots symbol byValue outputs entry.hostLabel
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
 
@@ -293,10 +294,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let api : Prototype := ⟨symbolName, ret, params⟩
+  let members := if byValue then publication.members layout.ctype else []
+  let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else []⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
-    resultType symbol ((publication.members layout.ctype).map fun (n,t) => s!"  {t} {n};")
+    resultType symbol (members.map fun (n,t) => s!"  {t} {n};")
     else ""
   let descriptors := host.descriptors layout false
   let ranges := match site with

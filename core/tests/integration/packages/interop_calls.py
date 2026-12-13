@@ -1,11 +1,15 @@
 """Check linked calls, recursion and the shared interface for each implementation."""
 import ctypes
+import sys
 
-from check import invoke, run
+from check import ROOT, invoke, run
+
+sys.path.insert(0, str(ROOT / "python"))
+from vive.ffi import Bindings
 
 
 def renamed_edit(tmp):
-    """The edited slot follows both carriers of a product and changes only on refusal."""
+    """The edit follows both members of a group and changes only on refusal."""
     p = tmp/'renamed'
     p.mkdir()
     manifest = '''[package]
@@ -15,22 +19,19 @@ version = "1"
 [[module]]
 name = "cursor"
 interface = "interface.vive"
-core = ["step.vive"]
+sources = ["step.vive"]
 '''
     (p/'vive.toml').write_text(manifest + '[exports]\n"cursor.step" = "vive_step"\n')
-    (p/'interface.vive').write_text('''module cursor;
-pub domain W = 0..18446744073709551615;
-pub record Pair { left: W; right: W; }
-pub sum Outcome { Hit(W), Miss }
-pub step(pair:Pair, edit offset:W) -> Outcome
-    exits ok(old) = Hit(old), err() = Miss;
+    (p/'interface.vive').write_text('''pub signature Pair left right:word
+pub fn step(..pair:Pair, edit offset:word) -> old:word ! next:word
 ''')
-    (p/'step.vive').write_text('''implements step in a b pos old?
+    (p/'step.vive').write_text('''implements step in a b pos before? after?
   eq a b else miss
-  set old pos
+  set before pos
   return ok
 miss:
   add pos pos 1
+  set after pos
   return err
 end
 ''')
@@ -42,6 +43,19 @@ end
     assert not step(3, 2, pos, pos) and pos.value == 9
     assert not step(3, 2, pos, old) and (pos.value, old.value) == (10, 77)
     assert step(2, 2, pos, old) and (pos.value, old.value) == (10, 10)
+    observed = invoke(p, tmp/'cache', 'run', '--entry', 'cursor.step', '--inputs', '3', '2', '9')
+    assert observed == {"status": "err", "result": None, "error": 10, "edits": {"offset": 10}}
+
+    # Only the public label changes. The separate worker uses positional slots.
+    (p/'vive.toml').write_text(manifest + '[[exports]]\naliases={"cursor.step"="vive_step"}\n'
+        'value_roots=true\n[native]\nseparate=["step.vive#cursor.step"]\nsignatures="cursor_api"\n')
+    interface = (p/'interface.vive').read_text()
+    for label in ("previous", "old"):
+        (p/'interface.vive').write_text(interface.replace("old", label))
+        lib = tmp/(label + ".so")
+        invoke(p, tmp/'cache', 'build', '-o', lib)
+        fn = Bindings(ctypes.CDLL(str(lib)), 'cursor_api').bind('vive_step')
+        assert getattr(fn(2, 2, ctypes.byref(pos)), "out_" + label) == 10
 
     # An internal caller can observe the edited word. Link the archived
     # worker using its published slots and object code.
@@ -50,22 +64,29 @@ end
     caller = tmp/'caller'
     caller.mkdir()
     (caller/'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
-        '[[module]]\nname="probe"\ncore=["lib.vive"]\n[dependencies]\n'
-        'cursor={artifact="../cursor.vpkg"}\n[exports]\n"probe.observe"="vive_observe"\n')
-    (caller/'lib.vive').write_text("""import cursor as c
-fn observe(n:word): word
-  pos := 9
-  if try c.step(n, 2, edit pos, old)
-    return old + pos
-  return pos
+        '[dependencies]\ncursor={artifact="../cursor.vpkg"}\n'
+        '[[exports]]\nprocedures="observe step"\n[native]\n'
+        'value_roots=["vive_step"]\nsignatures="cursor_api"\n')
+    (caller/'lib.vive').write_text("""pub import cursor.cursor (step)
+pub fn observe(n:word):word
+  pos:word := 9
+  on fail return pos
+  before := step(n, 2, edit pos)?
+  return before + pos
 """)
     lib = tmp/'caller.so'
     invoke(caller, tmp/'cache', 'build', '-o', lib)
-    observe = ctypes.CDLL(str(lib)).vive_observe
-    observe.argtypes, observe.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+    api = Bindings(ctypes.CDLL(str(lib)), 'cursor_api')
+    observe = api.bind('vive_observe')
     for n, expected in [(2, 18), (3, 10)]:
         result = word()
         assert observe(n, ctypes.byref(result)) and result.value == expected
+    step = api.bind('vive_step')
+    pos = word(9)
+    miss = step(3, 2, ctypes.byref(pos))
+    assert (miss.ok, miss.refused, miss.out_old, miss.out_next, pos.value) == (False, True, 0, 10, 10)
+    hit = step(2, 2, ctypes.byref(pos))
+    assert (hit.ok, hit.refused, hit.out_old, hit.out_next) == (True, False, 10, 0)
 
 
 def qualified_sum(tmp):
