@@ -18,7 +18,7 @@ pub fragment BinaryFloatParts syntax precision syntax fraction syntax carrier sy
   one = (inf - normal) >> 1
   bias = one >> fraction
   encoded := carrier(raw & carrier.max)
-  neg := (encoded >> carrier(word(precision - 1))) & 1
+  neg := (encoded >> carrier(precision - 1)) & 1
   mag := encoded & carrier(sign - 1)
 
 pub fragment OutwardDirection syntax negative place away
@@ -59,28 +59,19 @@ pub family ScaledIntegerToF32 name
 pub fragment RoundIntegralBits syntax precision syntax fraction syntax flush syntax canonical bits:word direction:word syntax value local sign normal inf nan one bias neg mag away
   let away bias inf nan normal one sign:word
   expand BinaryFloatParts precision fraction word bits ..
-  let shift:word
-  shift = min((mag -% one) >> fraction, fraction)
-  let mask:word
-  mask = (normal - 1) >> shift
+  shift := min((mag -% one) >> fraction, fraction)
+  mask := (normal - 1) >> shift
   expand OutwardDirection neg away
-  let threshold:word
-  threshold = if flush then normal else 1
-  let outward:word
-  outward = word(direction == away)
-  let adjustment:word
-  adjustment = mask * outward
-  let small:word
-  small = if outward != 0 && mag >= threshold then one else 0
-  let even:word
-  even = word(direction == IntegerRounding::NearestEven)
-  let ties_up:word
+  threshold := if flush then normal else 1
+  outward := word(direction == away)
+  adjustment := mask * outward
+  small := if outward != 0 && mag >= threshold then one else 0
+  even := word(direction == IntegerRounding::NearestEven)
   if even != 0 || direction == IntegralRounding::NearestAway
-    ties_up = word(even == 0 || (mag & (mask + 1)) != 0)
+    ties_up := word(even == 0 || (mag & (mask + 1)) != 0)
     adjustment = (mask + ties_up) >> 1
     small = one * (mag >= one - normal + even)
-  let rounded:word
-  rounded = (bits +% adjustment) & ((sign | (sign - 1)) ^ mask)
+  rounded := (bits +% adjustment) & ((sign | (sign - 1)) ^ mask)
   value = if mag < one then (bits & sign) | small else rounded
   if canonical && mag > inf then value = nan
 
@@ -129,14 +120,13 @@ pub fragment AlignSignificand syntax format syntax bits syntax aligned local pad
 # Truncate a binary float to a two's-complement word. For a magnitude
 # of at least one, the body sees the sign, unbiased exponent and NaN
 # flag. It supplies the range policy and resolves out-of-range values.
-pub fragment TruncateFloatWord syntax format syntax bits syntax negative syntax exp syntax nan syntax value local sign fraction bias mag aligned integer
-  sign bias fraction := format.bit_width - 1, format.exponent_bias format.fraction_bits
-  mag := bits & ((1 << sign) - 1)
-  if mag < (bias << fraction) then value = 0
+pub fragment TruncateFloatWord syntax format syntax bits syntax negative syntax exp syntax nan syntax value local mag aligned integer
+  mag := bits & (format.msb_mask - 1)
+  if mag < (format.exponent_bias << format.fraction_bits) then value = 0
   else
-    negative = bits >> sign
-    exp = (mag >> fraction) -% bias
-    nan = word(mag > format.inf.bits)
+    negative = bits >> (format.bit_width - 1)
+    exp = (mag >> format.fraction_bits) -% format.exponent_bias
+    nan = mag > format.inf.bits
     ..body
     let aligned:word
     expand AlignSignificand format mag aligned
@@ -162,17 +152,15 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     return 0
 
 pub fragment SaturateIntegerBits bits width signed direction place value syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
-  let away bias inf nan normal one sign fraction:word
-  fraction = format.fraction_bits
-  let capacity:word
-  capacity = carrier.bit_width
+  let away bias inf nan normal one sign:word
+  fraction := format.fraction_bits
+  capacity := carrier.bit_width
   expand BinaryFloatParts format.bit_width fraction carrier bits ..
   # Reserve one bit for a rounding carry.
-  let top:word
-  top = capacity - 2 + truncating
+  top := capacity - 2 + truncating
   exponent := mag >> carrier(fraction)
   fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
-  shift := (carrier(bias + top) -% exponent) & carrier(word(carrier.bit_width - 1))
+  shift := (carrier(bias + top) -% exponent) & carrier(capacity - 1)
   mask := (carrier(1) << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
   expand OutwardDirection neg away
@@ -189,8 +177,7 @@ pub fragment SaturateIntegerBits bits width signed direction place value syntax 
   upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
   # An integer with more value bits than source fraction bits cannot round
   # across its upper bound. Only the exponent threshold below can overflow.
-  let carry:word
-  carry = word(truncating == 0 && width <= fraction + signed && rounded > upper)
+  carry := word(truncating == 0 && width <= fraction + signed && rounded > upper)
   sign_mask := 0 -% neg
   rounded = (rounded ^ sign_mask) -% sign_mask
   if carry != 0 || exponent >= carrier(bias + width - signed)

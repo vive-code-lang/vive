@@ -929,28 +929,32 @@ toward zero, with negative numbers encoded in two's complement.
 
 <!-- vive:check -->
 ```vive
-imports std/float_int
+import std.float_int (TruncateFloatWord)
 
-fn truncated(bits:word) -> value:word
+pub fn truncated(bits:word) -> value:word
+  let negative exp:word, nan:bool
   expand TruncateFloatWord f32 bits negative exp nan value
     guard !nan && exp < 8
 ```
 
 This example accepts magnitudes below 256 and returns negative integers
-in a full word. It does not require the result to fit a signed byte.
+in a full word. A [second example](../tests/integration/ieee_bits/float_int_issuer.vive)
+takes the exponent bound as an argument and stores the NaN flag in a word.
+To check its emitted C worker and public export, run
+`./vive coverage core/tests/integration/ieee_bits/float_int_issuer.vive truncated`.
 
-Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-point value. `encode(raw scale)` reads two signed 64-bit words in two’s complement and returns the binary32 encoding of `raw × 2^scale`. It rounds once to nearest, with ties to even. Overflow yields signed infinity. A subnormal result becomes signed zero after rounding. For example, `0xffffff × 2^-150` rounds up to the smallest normal, while `0xfffffe × 2^-150` becomes zero. A zero coefficient always gives positive zero.
+Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-point value. `encode(raw, scale)` reads two signed 64-bit words in two’s complement and returns the binary32 encoding of `raw × 2^scale`. It rounds once to nearest, with ties to even. Overflow yields signed infinity. A subnormal result becomes signed zero after rounding. For example, `0xffffff × 2^-150` rounds up to the smallest normal, while `0xfffffe × 2^-150` becomes zero. A zero coefficient always gives positive zero.
 
 Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
 
 <!-- vive:check -->
 ```vive
-imports std/float_int
+import std.float_int (IntegralFloat, IntegerRounding)
 
 instantiate IntegralFloat round_bf16 bf16
 
-fn ceil_bf16_bits(raw:word) -> result:word
-  return round_bf16(raw IntegerRounding::Upward)?
+pub fn ceil_bf16_bits(raw:word) -> result:word
+  return round_bf16(raw, IntegerRounding::Upward)?
 ```
 
 Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores bits above the encoding width and returns the result in the low bits. It preserves the input sign on zero and preserves infinities. The optional `flush` flag replaces subnormals with signed zero before rounding. The optional `canonical` flag selects a positive quiet NaN with only the quiet bit set. Both flags default to `false`, so the worker rounds subnormals and preserves each NaN encoding, including its sign and payload. Set only the last flag with `instantiate IntegralFloat canonical_bf16 bf16 false true`.
@@ -958,14 +962,14 @@ Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores 
 Use any of the four `IntegerRounding` directions or `IntegralRounding::NearestAway` to round ties away from zero. The worker refuses any other direction. It uses only integer operations. When the direction is already checked, `expand RoundIntegralBits precision fraction flush canonical bits direction value` lets a loop use that calculation directly. Set `precision fraction` to `16 10` for `f16`, `16 7` for `bf16`, `32 23` for `f32` or `64 52` for `f64`. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
 
 When `bits` already encodes a finite whole number, write
-`NarrowIntegral f64 bf16 bits result` to round it directly to bfloat16.
+`expand NarrowIntegral f64 bf16 bits result` to round it directly to bfloat16.
 The source can be `f32` or `f64`. Use `f16`, `bf16`, `f32` or the
 source format as the target. The result is a raw encoding. Rounding
 uses nearest with ties to even, preserves signed zero and yields
 signed infinity on overflow. Choose the [general half conversion](binary16.vive)
 for values that may be fractional or nonfinite.
 
-`RoundSignificand raw drop result` rounds a word to the nearest
+`expand RoundSignificand raw drop result` rounds a word to the nearest
 multiple of `2^drop` and returns the high bits. Supply `drop` in
 1 through 63. Ties go to the even integer. A carry past bit 63 wraps
 to zero.
@@ -974,11 +978,11 @@ To round and clamp a floating-point value to a full integer type, name the two t
 
 <!-- vive:check -->
 ```vive
-imports std/float_int
+import std.float_int (IntegerRounding, SaturatingCast)
 
 instantiate SaturatingCast to_byte f32 i8
 
-fn pixel(x:f32) -> channel:i8
+pub fn pixel(x:f32) -> channel:i8
   return to_byte(x, IntegerRounding::NearestEven)?
 ```
 
@@ -992,11 +996,11 @@ To fix the destination, pass the width and signedness to `SaturatingField` befor
 
 <!-- vive:check -->
 ```vive
-imports std/float_int
+import std.float_int (IntegerRounding, SaturatingField)
 
 instantiate SaturatingField round_field f32 u32 8 1 true true
 
-fn signed_byte(bits:word) -> result:word
+pub fn signed_byte(bits:word) -> result:word
   return round_field(bits, IntegerRounding::NearestEven)?
 ```
 
