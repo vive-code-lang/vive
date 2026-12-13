@@ -786,7 +786,7 @@ pub fn ring(x:word) -> result:Packet<word> => Packet(x, x +% 1)
             ("import ring (RingAbsent as Absent)\n", "does not export 'RingAbsent'"),
             ("type LanePacket<T> = RingPacket<T>\n", "conflicts with a local declaration"),
             ("import lane (LanePacket as Packet)\nrecord Packet value:word\n", "conflicts with a local declaration"),
-            ("import lane (*)\n", "expected an identifier, found '*'"),
+            ("import lane (*)\n", "expected an import member name, found '*'"),
         ]:
             path.write_text(imports + source)
             self.assert_rejected([VIVE, "check", path], message)
