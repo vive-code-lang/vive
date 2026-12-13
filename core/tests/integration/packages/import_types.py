@@ -168,28 +168,33 @@ int main(void) {
 
 
 def registered_type_annotations(work):
-    package(work, "numbers", """module digits;
-pub domain N=0..9;
-domain Hidden=0..1;
-pub next(n:N)->N { return n; }
+    numbers = package(work, "numbers", """module digits
+pub domain N = 0..=9
+domain Hidden = 0..=1
+pub fn next(n:N):N => n
 """, module="digits")
-    source = """module reader;
-domain Flag=0..1;
-yes(x:reader.Flag)->Bool { return x==1; }
-pub read(n:digits.N)->digits.N {
-    copy:numbers.digits.N := n;
-    flag:reader.Flag := 1;
-    if yes(flag) { return copy; }
-    return 0;
-}
+    source = """module reader
+import numbers.digits as d (N)
+domain Flag = 0..=1
+fn yes(x:Flag):bool => x == 1
+pub fn read(n:N):N
+  copy:d.N := n
+  flag:Flag := 1
+  if yes(flag)? return d.next(copy)?
+  return 0
 """
-    client = package(work, "type_reader", source, "numbers", module="reader")
-    assert invoke(client, "run", "--entry", "reader.read", "--inputs", "7")["result"] == 7
+    client = package(work, "type_reader", source, numbers.name, module="reader")
+    manifest = client / "vive.toml"
+    original = manifest.read_text()
+    invoke(numbers, "pack", "--body", "*", "-o", work / "numbers.vpkg")
+    for route in (original, original.replace('"../numbers"', '{artifact="../numbers.vpkg"}')):
+        manifest.write_text(route)
+        assert invoke(client, "run", "--entry", "reader.read", "--inputs", "7")["result"] == 7
     unit = client / "lib.vive"
-    unit.write_text(source.replace("return copy;", "return digits.next(copy);"))
-    invoke(client, error="module digits is not imported")
-    unit.write_text(source.replace("numbers.digits.N", "digits.Hidden"))
-    invoke(client, error="lib.vive:5:10: S_TYPE: unknown or private shared type digits.Hidden")
+    unit.write_text(source.replace("d.next(copy)?", "next(copy)?"))
+    invoke(client, error="unknown procedure 'next'")
+    unit.write_text(source.replace("copy:d.N", "copy:d.Hidden"))
+    invoke(client, error="unexpected qualified name 'd.Hidden'")
 
 
 def selected_families(work):
