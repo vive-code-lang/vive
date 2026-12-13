@@ -12,20 +12,21 @@ def RowPhase.holds (r : Range) (row : Row) (s : Slots) (cursor : Cursor) : RowPh
   | .upper => ∃ key x, readArg s r.first = .ok key ∧ readArg s (.reg r.index) = .ok x ∧
       row.offsets.words[key.toNat]? = some x ∧ readArg s (.reg r.limit) = .ok (key+1)
   | .fetch => ∃ i upper, readArg s (.reg r.index) = .ok i ∧ readArg s (.reg r.limit) = .ok upper ∧
-      i < upper ∧ cursor = .binding i.toNat upper.toNat ∧ readArg s (.reg row.dst) = .ok i
+      i.toNat < endAt r.inclusive upper ∧ cursor = .binding i.toNat (endAt r.inclusive upper) ∧
+      readArg s (.reg row.dst) = .ok i
 
-/-- A test can execute only if the captured upper bound contains a word.
-    After entering the body, both words and the strict inequality are known. -/
+/-- Body indices lie below the mathematical end. An inclusive loop
+    must also establish room for the next index before advancing. -/
 def Range.tracks (r : Range) (phase : Phase) (s : Slots) (cursor : Cursor) : Prop :=
   match phase with
   | .outside => True
   | .ready => ∀ upper, readArg s (.reg r.limit) = .ok upper →
-      ∃ i, readArg s (.reg r.index) = .ok i ∧ cursor = .test i.toNat upper.toNat
-  | .binding => ∃ i upper, readArg s (.reg r.index) = .ok i ∧
-      readArg s (.reg r.limit) = .ok upper ∧ i < upper ∧ cursor = .binding i.toNat upper.toNat
-  | .running => ∃ i upper, readArg s (.reg r.index) = .ok i ∧
-      readArg s (.reg r.limit) = .ok upper ∧ i < upper ∧ cursor = .inside i.toNat upper.toNat
-
+      ∃ i, readArg s (.reg r.index) = .ok i ∧ cursor = .test i.toNat (endAt r.inclusive upper)
+  | .binding | .running | .advancing =>
+      ∃ i upper, readArg s (.reg r.index) = .ok i ∧ readArg s (.reg r.limit) = .ok upper ∧
+        let limit := endAt r.inclusive upper
+        i.toNat < (if phase matches .advancing then upper.toNat else limit) ∧
+        cursor = (if phase matches .binding then Cursor.binding else Cursor.inside) i.toNat limit
   | .row point => ∀ row, r.row = some row → point.holds r row s cursor
 
 variable {r : Range}
@@ -57,7 +58,7 @@ theorem Valid.local_keeps (valid : Valid r p width) (inserted : allowed p.script
     cases h : r.row with
     | none => simp
     | some row =>
-      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,dst,src⟩ := valid.rows row (by simp [h])
+      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,dst,src,_⟩ := valid.rows row (by simp [h])
       have held : onRegister (Homes.stable op) r.first := by
         cases key : r.first with
         | lit _ => rfl

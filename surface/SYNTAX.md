@@ -1382,8 +1382,9 @@ while the store stays put.
 ### Visit a collection
 
 Use `for i in ..limit` to visit indices from zero up to the exclusive
-upper bound. The loop evaluates `limit` once. With an empty interval,
-execution continues after the loop.
+upper bound. Use `for i in first..=last` to include `last`, even
+`word.max`. Equal bounds give one visit with `..=` and none with `..`.
+Reversed bounds skip the body. The loop evaluates both bounds once.
 
 To visit a collection, choose what the loop body needs.
 
@@ -1468,8 +1469,8 @@ uses this form with three layouts.
 
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
-By default, the loop reads the length once. Use `over` to set the
-start and exclusive limit yourself. The start defaults to zero.
+By default, the loop reads the length once. Use `over first..limit`
+or `over first..=last` to set the range. The start defaults to zero.
 Both bounds are evaluated once, in order. The index is absolute and
 counts elements, including when those elements are packed words.
 

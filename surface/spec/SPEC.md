@@ -1085,10 +1085,17 @@ Completed stores and earlier `set` assignments survive refusal. A `place`
 keeps the iteration index even if the body changes its named index.
 [Executable cases](../../core/tests/integration/source_forms/logical_calls/traversal.py)
 
-Append `over first..limit` to a named collection traversal to visit
-absolute indices in that half-open interval. Write `over ..limit` for
-a prefix. The interval supplies the extent for all inputs, even when
-their lengths differ. The bounds are evaluated once, start before limit. An empty
+In both count loops and collection traversals, `first..=last` includes
+`last`. At that index, falling through or executing `continue` exits
+the loop without incrementing the private cursor. This holds even when
+`last` is `word.max` or the body overwrites the visible index. Equal
+bounds select one index with `..=` and none with `..`. Reversed bounds
+select none.
+
+Append `over first..limit` or `over first..=last` to a named collection
+traversal to visit absolute indices. An omitted start is zero. The
+interval supplies the extent for all inputs, even when their lengths
+differ. Both bounds are evaluated once, start before limit. An empty
 interval accesses no elements. There is no advance check of the whole
 interval. A short collection refuses only on reaching a missing item.
 For a packed field the index counts cells. The implicit byte offset
