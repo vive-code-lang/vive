@@ -1,63 +1,39 @@
-"""Closed helper parameters require value modes and independent scalar defaults."""
-import hashlib
-import json
-from pathlib import Path
-import tempfile
+"""Repeated value parameters preserve old payloads through lease cleanup."""
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.lease_snapshots import PAYLOADS, check, client, replay
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/copyable-helper-parameters'
+SELECTION = """
+fn leaf(val value:Payload, trip:bool):Score
+  saved := value
+  value = replace()?
+  guard !trip
+  return score(saved)?
+fn relay(value:Payload, trip:bool):Score
+  first := leaf(value,false)?
+  second := leaf(value,trip)?
+  return first + second
+fn selected(saved:Payload, gate:Gate, mode:Mode):Score
+  return match try leases.probe(gate)
+    ok(_) => relay(saved,mode == 1)?
+    err(_) => relay(other()?,mode == 2)?
+"""
 
 
-class CopyableHelperParameters(CoreTestCase):
-    def test_value_parameter_actors_preserve_exact_APIs_and_Core(self):
-        apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for shape in ('record', 'named'):
-                for treatment in ('control', 'candidate'):
-                    checked = load(PACKET / f'{shape}-{treatment}.vive', library)
-                    for entry, literal in apis[shape].items():
-                        expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                            literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                        with self.subTest(shape=shape, treatment=treatment, entry=entry):
-                            self.assertEqual(checked.api(entry), expected)
-                            for mode in ('inline', 'shared'):
-                                core, mapping = export(checked, entry, calls=mode)
-                                self.assertTrue(mapping)
-                                target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
-                                target.write_text(core)
-                                self.core_admits(target)
+class CopyableHelperParameters(unittest.TestCase):
+    def test_released_owners_and_saved_payloads(self):
+        replay('copyable-helper-parameters', SELECTION)
 
-    def test_actual_modes_and_caller_contracts_remain_checked(self):
-        fences = json.loads((PACKET / 'FENCES.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            for row in fences['rows']:
-                with self.subTest(case=row['id']):
-                    path = directory / (row['id'] + '.vive')
-                    load(path, library, source=row['control'])
-                    if row['id'] == 'aggregate-parameter-own-expression-match-caller-stays-refused':
-                        adoption = json.loads((ROOT / 'surface/tests/resources/private-match-callers/ADOPTION-PROPOSAL.json').read_text())['rows'][1]
-                        self.assertEqual(adoption['exact_original_row'], row)
-                        self.assertEqual(adoption['original_expected_code_preserved'], row['expected_code'])
-                        checked = load(path, library, source=row['candidate'])
-                        for mode in ('inline', 'shared'):
-                            core, _ = export(checked, 'run_plain', calls=mode)
-                            target = directory / ('adopted-private-caller-' + mode + '.vive')
-                            target.write_text(core)
-                            self.core_admits(target)
-                        continue
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, library, source=row['candidate'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
-                    if row.get('expected_message'):
-                        self.assertIn(row['expected_message'], caught.exception.message)
+    def test_overwriting_a_parameter_requires_a_private_copy(self):
+        for shape in PAYLOADS:
+            text = client(shape, SELECTION)
+            for mode, reason in (('', "'value' is read-only"), ('edit ', "Pass 'edit value'"),
+                                 ('take ', "Pass 'move value'")):
+                with self.subTest(shape=shape, mode=mode):
+                    result = check(text.replace('fn leaf(val value', 'fn leaf(' + mode + 'value'))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(reason, result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
