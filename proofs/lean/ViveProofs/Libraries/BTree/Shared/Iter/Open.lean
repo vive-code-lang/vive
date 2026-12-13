@@ -61,21 +61,6 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
 
 end Create
 
-namespace Count
-
-def code : List Instr :=
-  [.step (.scalar 2 (.project 1 { indirect := false, fieldsRev := [1] })) 1 1,
-   .ret true]
-
-theorem worker (g : Body q code 0) (v : Arena) (x : Interval) (s : Paths) :
-    ∃ cost, Returns p pol cost (Machine.frame q (Iter.args v x s none)) m true (Iter.args v x s (reg x.length)) m := by
-  apply Produces.returns
-  refine Produces.start g (n:=3) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))) ?_ rfl
-  refine At.write (g.site 0) 2 x.length.toUInt64 rfl ?_
-  exact At.finish (g.site 1) (Iter.args v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩
-
-end Count
-
 end Iter
 
 end Shared

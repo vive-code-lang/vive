@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Shared.Iter.Set.Read
 import ViveProofs.Libraries.BTree.Shared.Iter.Project.Read
-import ViveProofs.Libraries.BTree.Shared.Iter.Project.Count
+import ViveProofs.Libraries.BTree.Shared.Iter.Project.Clone
 
 namespace ViveProofs.Libraries.BTree
 
@@ -38,46 +38,45 @@ def methods : List (Form × Method) :=
   [Form.map, .set, .keys, .values].flatMap fun f =>
     (if f == .values then [Method.new,.front,.back] else [Method.new,.count,.clone,.front,.back]).map (f,·)
 
-def Impl (p : Checked) (q : CheckedProc) : Form → Method → Type
-  | .map,.new => Create.Layout p q
-  | .map,.count => PLift (Body q Count.code 0)
-  | .map,.clone => Copy.Layout p q
-  | .map,.front => Reader.Layout p q false
-  | .map,.back => Reader.Layout p q true
-  | .set,.new => Set.Open.Layout p q
-  | .set,.count => Set.Count.Layout p q
-  | .set,.clone => Set.Clone.Layout p q
-  | .set,.front => Set.Reader.Layout p q false
-  | .set,.back => Set.Reader.Layout p q true
-  | .keys,.new => Project.New.Layout p q
-  | .keys,.count => Project.Count.Layout p q
-  | .keys,.clone => Project.Clone.Layout p q
-  | .keys,.front => Project.Reader.Layout p q false false
-  | .keys,.back => Project.Reader.Layout p q false true
-  | .values,.new => Project.New.Layout p q
-  | .values,.count => Project.Count.Layout p q
-  | .values,.clone => Project.Clone.Layout p q
-  | .values,.front => Project.Reader.Layout p q true false
-  | .values,.back => Project.Reader.Layout p q true true
+/-- Projections and sets each wrap the shared iterator in one field. -/
+def countCode (f : Form) : List Instr :=
+  [.step (.scalar 2 (.project 1 ⟨false,if f = .map then [1] else [1,0]⟩)) 1 1,.ret true]
+
+def Impl (p : Checked) (q : CheckedProc) (f : Form) (op : Method) : Type :=
+  match op, f with
+  | .count,f => PLift (Body q (countCode f) 0)
+  | .new,.map => Create.Layout p q
+  | .clone,.map => Copy.Layout p q
+  | .front,.map => Reader.Layout p q false
+  | .back,.map => Reader.Layout p q true
+  | .new,.set => Set.Open.Layout p q
+  | .clone,.set => Set.Clone.Layout p q
+  | .front,.set => Set.Reader.Layout p q false
+  | .back,.set => Set.Reader.Layout p q true
+  | .new,.keys => Project.New.Layout p q
+  | .clone,.keys => Project.Clone.Layout p q
+  | .front,.keys => Project.Reader.Layout p q false false
+  | .back,.keys => Project.Reader.Layout p q false true
+  | .new,.values => Project.New.Layout p q
+  | .clone,.values => Project.Clone.Layout p q
+  | .front,.values => Project.Reader.Layout p q true false
+  | .back,.values => Project.Reader.Layout p q true true
 
 def inspect (p : Checked) (q : CheckedProc) : (f : Form) → (op : Method) → Option (Impl p q f op)
+  | f,.count => body? q (countCode f) 0
   | .map,.new => Create.inspect p q
-  | .map,.count => body? q Count.code 0
   | .map,.clone => Copy.inspect p q
   | .map,.front => Reader.inspect p q false
   | .map,.back => Reader.inspect p q true
   | .set,.new => Set.Open.inspect p q
-  | .set,.count => Set.Count.inspect p q
   | .set,.clone => Set.Clone.inspect p q
   | .set,.front => Set.Reader.inspect p q false
   | .set,.back => Set.Reader.inspect p q true
   | .keys,.new => Project.New.inspect p q
-  | .keys,.count => Project.Count.inspect p q
   | .keys,.clone => Project.Clone.inspect p q
   | .keys,.front => Project.Reader.inspect p q false false
   | .keys,.back => Project.Reader.inspect p q false true
   | .values,.new => Project.New.inspect p q
-  | .values,.count => Project.Count.inspect p q
   | .values,.clone => Project.Clone.inspect p q
   | .values,.front => Project.Reader.inspect p q true false
   | .values,.back => Project.Reader.inspect p q true true
@@ -106,11 +105,13 @@ theorem create (g : Impl p q f .new) (tree : Shape v z) :
 
 theorem count (g : Impl p q f .count) (v : Arena) (x : Interval) (s : Paths) :
     ∃ cost, Returns p pol cost (Machine.frame q (values f v x s none)) m true (values f v x s (reg x.length)) m := by
-  cases f
-  · exact Count.worker g.down v x s
-  · exact Set.Count.worker g v x s
-  · exact Project.Count.worker g v x s
-  · exact Project.Count.worker g v x s
+  have body : Body q (countCode f) 0 := g.down
+  apply Produces.returns
+  let start := (Bank.empty.set 0 (ref (root f v))).set 1 (some (owned f v x s))
+  refine Produces.start body (n:=3) (s:=start) ?_ rfl
+  refine At.write (body.site 0) 2 x.length.toUInt64 ?_ ?_
+  · cases f <;> rfl
+  exact At.finish (body.site 1) (values f v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem clone (g : Impl p q f .clone) (ready : Ready v x s) :
     ∃ cost t mem, Returns p pol cost (Machine.frame q (values f v x s none)) m t.isSome
