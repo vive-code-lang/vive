@@ -41,7 +41,7 @@ private def rehash (move : s.moves) (c : Rehash.Certificate p proc) :
     Summary (env (s := s)) p (entry env proc before) 0 :=
   ⟨s.ok,resized,1,⟨10,1⟩,false,fun x => by
     obtain ⟨layout,fit,eq,work⟩ := x.resizing move
-    have done := c.rehashes (policy := x.r.policy) (m := x.r.mem) x.r.valid layout fit
+    have done := c.rehashes (read := wordValue) (policy := x.r.policy) (m := x.r.mem) x.r.valid layout fit
     dsimp only at done
     rw [←eq,x.ok] at done
     exact done.extend (show Rehash.cost x.r.table x.r.target ≤ 10+1*x.r.units by unfold Rehash.cost; omega),

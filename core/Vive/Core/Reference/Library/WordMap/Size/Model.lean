@@ -20,6 +20,7 @@ def Operation.all : List Operation := [.reserve,.shrink,.fit]
 structure Request (q : Operation) where
   table : Table
   valid : table.Valid
+  read : Pair → Value
   argument : UInt64
   policy : RunPolicy
   mem : Memory
@@ -43,10 +44,10 @@ def chosen (r : Request q) := Capacity.choose r.base r.need
 def planned (r : Request q) := if r.active then r.chosen else if q = .reserve then none else some r.table.width
 def outcome (r : Request q) := Rehash.attempt r.table r.planned r.policy r.mem
 
-def args (r : Request q) : Slots := if q = .fit then #[some r.table.owner,none,none]
-  else #[some r.table.owner,word r.argument,none,none]
+def args (r : Request q) : Slots := if q = .fit then #[some (r.table.owner r.read),none,none]
+  else #[some (r.table.owner r.read),word r.argument,none,none]
 def output (r : Request q) : Slots :=
-  let t := some r.outcome.table.owner
+  let t := some (r.outcome.table.owner r.read)
   let tag := word (if r.outcome.ok then 0 else 1)
   if q = .fit then #[t,tag,word 0] else #[t,word r.argument,tag,word 0]
 

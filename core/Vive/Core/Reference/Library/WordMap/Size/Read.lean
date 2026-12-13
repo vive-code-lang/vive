@@ -33,7 +33,7 @@ private theorem args (x : Sample q s) : (env x).slots (input q) = x.val.args := 
   cases q <;> rfl
 
 private theorem physical (x : Sample q s) :
-    (env x).value (map s.moves) = some x.val.outcome.table.owner ∧ (env x).memory (mem s) = x.val.outcome.mem := by
+    (env x).value (map s.moves) = some (x.val.outcome.table.owner x.val.read) ∧ (env x).memory (mem s) = x.val.outcome.mem := by
   cases h : s.moves
   · obtain ⟨t,m⟩ := x.val.stable ((moves x).symm.trans h)
     rw [t,m,mem,h]

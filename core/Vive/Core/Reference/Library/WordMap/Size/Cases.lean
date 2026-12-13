@@ -102,7 +102,7 @@ def values (x : Sample q s) : Env Mark Bool where
     | .need => x.val.need.toUInt64
     | .target => x.val.target.toUInt64
     | .resultMask => mask x.val.outcome.table.width
-  object updated := if updated then x.val.outcome.table.storage else x.val.table.storage
+  object updated := if updated then x.val.outcome.table.storage x.val.read else x.val.table.storage x.val.read
   policy := x.val.policy
   memory m := if m = 0 then x.val.mem else x.val.outcome.mem
   units := x.val.units

@@ -40,7 +40,7 @@ def clear := fromFamily (model "Clear.spec" "Removes all pairs without changing 
   (scalar 1) Clear.spec Clear.paths
 
 def size (q : Size.Operation) (result refusal : String) :=
-  project (model "Size.spec" result refusal resize "rehash scan and probe work")
+  project (model "Size.spec" result refusal resize "rehash scan and probe work" keyedTable)
     (scalar (if q=.fit then 1 else 2)) (Size.spec (q:=q)) (fun p => Size.paths p q)
 def read (q : WordMap.Query) (result : String) (layout := scalar 1 true) :=
   fromFamily (model "Inspect.spec" result (if q=.get then miss else always)
@@ -135,9 +135,6 @@ private def install : Contract :=
 def method : String → Option Raw.Contract
   | "map_init" => some init
   | "map_clear" => some clear
-  | "map_reserve" => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
-  | "map_shrink_to" => some (size .shrink "Attempts to shrink to the minimum while retaining enough space for all pairs" "Refuses denied shrink")
-  | "map_shrink_to_fit" => some (size .fit "Attempts to shrink to the smallest layout holding all pairs" "Refuses denied shrink")
   | "map_len" => some (read .len "Returns the number of live pairs")
   | "map_capacity" => some (read .capacity "Returns the usable capacity")
   | "map_is_empty" => some (read .isEmpty "Returns 1 iff the table is empty")
@@ -227,6 +224,9 @@ def get : Registry
   | "map_occupied_remove",[.word,_] => some withdraw
   | "map_remove_entry",[.word,_] => some (remove true)
   | "map_remove",[.word,_] => some (remove false)
+  | "map_reserve",[.word,_] => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
+  | "map_shrink_to",[.word,_] => some (size .shrink "Attempts to shrink to the minimum while retaining enough space for all pairs" "Refuses denied shrink")
+  | "map_shrink_to_fit",[.word,_] => some (size .fit "Attempts to shrink to the smallest layout holding all pairs" "Refuses denied shrink")
   | name,[.word,.word] => method name
   | "map_get",[.word,_] => some (borrow .get)
   | "map_get_key_value",[.word,_] => some (borrow .pair)

@@ -22,7 +22,8 @@ def blank (n : Nat) : Table := ⟨Array.replicate n none⟩
 
 @[simp] theorem blank_get (n k) : (blank n).get k = none := by simp [get]
 
-@[simp] theorem blank_storage (n) : (blank n).storage = .indexed 0 (Array.replicate n none) := by
+@[simp] theorem blank_storage (n) (read : Pair → Value := wordValue) :
+    (blank n).storage read = .indexed 0 (Array.replicate n none) := by
   simp only [storage,blank_len]
   simp [buckets,blank]
 

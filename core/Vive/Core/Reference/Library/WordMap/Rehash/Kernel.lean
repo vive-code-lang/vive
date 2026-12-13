@@ -9,19 +9,19 @@ namespace Vive.Core.Reference.Library.WordMap
 
 namespace Rehash
 open Machine
-variable {t u : Table} {x : Pair} {k : UInt64}
+variable {read : Pair → Value} {t u : Table} {x : Pair} {k : UInt64}
 
 variable {n : Nat} {policy : RunPolicy} {m : Memory}
 
-private def tested (t : Table) (n : Nat) : Slots :=
-  #[some t.storage,word (mask t.width),word n.toUInt64,none,none,word t.width.toUInt64,none,none,none,none,none,none]
+private def tested (read : Pair → Value) (t : Table) (n : Nat) : Slots :=
+  #[some (t.storage read),word (mask t.width),word n.toUInt64,none,none,word t.width.toUInt64,none,none,none,none,none,none]
 
 private theorem prelude (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64) :
-    exec p policy (fuel+2) (frame q (args t n)) [] m =
-      run p policy q m fuel (if n = t.width then 20 else 2) (tested t n) := by
-  let start := (args t n) ++ Array.replicate 9 none
-  let b := tested t n
-  have store : readIndexed start 0 = .ok (t.len,t.buckets) := rfl
+    exec p policy (fuel+2) (frame q (args read t n)) [] m =
+      run p policy q m fuel (if n = t.width then 20 else 2) (tested read t n) := by
+  let start := (args read t n) ++ Array.replicate 9 none
+  let b := tested read t n
+  have store : readIndexed start 0 = .ok (t.len,t.buckets read) := rfl
   have getCap : runOp policy start m (.scap 5 0) = .ok ⟨true,b,m⟩ := by
     simp only [runOp,store,Table.buckets_size,bind,Except.bind,pure,Except.pure]; rfl
   have eq : IR.Cmp.eq.eval n.toUInt64 t.width.toUInt64 = decide (n = t.width) := by
@@ -35,13 +35,13 @@ private theorem prelude (c : Certificate p q) (fit : t.width < 2^64) (width : n 
 
 private theorem start (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64)
     (diff : n ≠ t.width) (res : Reference.request policy m n = (true,m')) :
-    exec p policy (fuel+5) (frame q (args t n)) [] m =
-      run p policy q m' fuel 5 (slots t (Table.blank n) 0 {}) := by
-  let b := tested t n
-  let v := b.set! 3 (some (Table.blank n).storage)
+    exec p policy (fuel+5) (frame q (args read t n)) [] m =
+      run p policy q m' fuel 5 (slots read t (Table.blank n) 0 {}) := by
+  let b := tested read t n
+  let v := b.set! 3 (some ((Table.blank n).storage read))
   let mask_ := v.set! 6 (word (mask n))
-  have init : runOp policy b m (.sinit 3 (.reg 2)) = .ok ⟨true,v,m'⟩ := Table.sinit rfl width res
-  have move : runOp policy mask_ m' (.set 7 (.lit 0)) = .ok ⟨true,slots t (Table.blank n) 0 {},m'⟩ := by
+  have init : runOp policy b m (.sinit 3 (.reg 2)) = .ok ⟨true,v,m'⟩ := Table.sinit (read := read) rfl width res
+  have move : runOp policy mask_ m' (.set 7 (.lit 0)) = .ok ⟨true,slots read t (Table.blank n) 0 {},m'⟩ := by
     unfold slots; rw [Table.blank_width]; rfl
   rw [prelude c fit width,if_neg diff]
   calc
@@ -51,16 +51,16 @@ private theorem start (c : Certificate p q) (fit : t.width < 2^64) (width : n < 
 
 private theorem refusal_ (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64)
     (diff : n ≠ t.width) (res : Reference.request policy m n = (false,m')) :
-    Returns p policy 4 (frame q (args t n)) m false (args t n) m' := by
-  have denied : runOp policy (tested t n) m (.sinit 3 (.reg 2)) = .ok ⟨false,tested t n,m'⟩ :=
-    Table.sinit rfl width res
-  refine ⟨tested t n,?_,rfl⟩
+    Returns p policy 4 (frame q (args read t n)) m false (args read t n) m' := by
+  have denied : runOp policy (tested read t n) m (.sinit 3 (.reg 2)) = .ok ⟨false,tested read t n,m'⟩ :=
+    Table.sinit (read := read) rfl width res
+  refine ⟨tested read t n,?_,rfl⟩
   rw [prelude c fit width,if_neg diff]
   exact (step (c.body.site 2) denied).trans (ret (c.body.site 21))
 
 private theorem noop (c : Certificate p q) (fit : t.width < 2^64) :
-    Returns p policy 3 (frame q (args t t.width)) m true (args t t.width) m := by
-  refine ⟨tested t t.width,?_,rfl⟩
+    Returns p policy 3 (frame q (args read t t.width)) m true (args read t t.width) m := by
+  refine ⟨tested read t t.width,?_,rfl⟩
   rw [prelude c fit fit,if_pos rfl]
   exact ret (c.body.site 20)
 
@@ -68,7 +68,7 @@ def cost (t : Table) (n : Nat) := work t.width t.len n + 10
 
 theorem Certificate.rehashes (c : Certificate p q) (v : t.Valid) (layout : Layout n) (enough : t.len ≤ room n) :
     let result := resize t n policy m
-    Returns p policy (cost t n) (frame q (args t n)) m result.ok (args result.table n) result.mem := by
+    Returns p policy (cost t n) (frame q (args read t n)) m result.ok (args read result.table n) result.mem := by
   dsimp only
   by_cases diff : n = t.width
   · subst n
@@ -80,7 +80,7 @@ theorem Certificate.rehashes (c : Certificate p q) (v : t.Valid) (layout : Layou
     · rw [denied diff res]
       exact (refusal_ c v.layout.fits layout.fits diff res).extend (by unfold cost; omega)
     rw [resized diff res]
-    have rest := scan (policy := policy) (m := m') (tmp := {}) c v.layout.fits
+    have rest := scan (read := read) (policy := policy) (m := m') (tmp := {}) c v.layout.fits
       (Table.prepare v.unique layout enough) (Nat.zero_add t.width) (by simp [Table.EmptyBefore])
     rw [Table.blank_width] at rest
     exact rest.before (start c v.layout.fits layout.fits diff res)

@@ -46,7 +46,7 @@ theorem erase_storage (h : t.at? i = some x) :
   rw [storage,put_buckets,show (t.put i none).len = t.len-1 by omega]; rfl
 
 theorem insert_storage (le : i < t.width) (h : t.at? i = none) :
-    (t.put i (some y)).storage = .indexed (t.len+1) (t.buckets.set! i y.record) := by
+    (t.put i (some y)).storage read = .indexed (t.len+1) ((t.buckets read).set! i (y.record read)) := by
   rw [storage,put_buckets,insert_len le h]; rfl
 
 theorem replace_storage (h : t.at? i = some x) :

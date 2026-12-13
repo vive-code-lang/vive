@@ -44,7 +44,7 @@ private def resize (requested : s.moves) (w : Rehash.Certificate p proc) :
   ⟨s.ok q,rehashArgs true,1,⟨10,1⟩,false,fun x => by
     have chosen := (moves x).symm.trans requested
     obtain ⟨_,layout,fit,eq⟩ := x.val.selected chosen
-    have exe := w.rehashes (policy := x.val.policy) (m := x.val.mem) x.val.valid layout fit
+    have exe := w.rehashes (read := x.val.read) (policy := x.val.policy) (m := x.val.mem) x.val.valid layout fit
     dsimp only at exe
     rw [←eq,←ok x] at exe
     have cost_ : (Cost.mk 10 1).bound (env x).units = Rehash.cost x.val.table x.val.target := by

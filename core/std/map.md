@@ -410,6 +410,14 @@ A miss keeps the original table. On a hit the caller takes the value,
 and the worker shifts complete buckets to restore reachability.
 Every other binding, the capacity and memory are unchanged.
 
+Use `reserve_values` to check growth for a map with owning values.
+The [resize model](../Vive/Core/Reference/Library/WordMap/Size/Model.lean)
+also covers `shrink_to` and `shrink_to_fit` for word keys and any
+admitted value type. If the width changes, the
+[rehash loop](../Vive/Core/Reference/Library/WordMap/Rehash/Kernel.lean)
+moves whole buckets to the new backing, preserving every binding.
+Denial keeps the old table and records the failed allocation.
+
 The `absent` caller inverts the membership result, so its export
 omits that claim. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
 for the other guarantees and native trust assumptions.

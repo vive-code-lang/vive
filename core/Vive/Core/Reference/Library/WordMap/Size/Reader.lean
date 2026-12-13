@@ -52,7 +52,7 @@ private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Na
   | .slen dst i =>
     if h : f.object? i = some (.atom false) then
       some ⟨true,f.set! dst (.word (.ref .count)),m,fun x => by
-        have live : liveAt ((env x).slots f) i = .ok x.val.table.storage := (env x).held h
+        have live : liveAt ((env x).slots f) i = .ok (x.val.table.storage x.val.read) := (env x).held h
         simp only [runOp,Table.indexed live,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
     else none
   | op => structured? values op f m

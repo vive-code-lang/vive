@@ -496,7 +496,7 @@ def owned_collections():
                            ("restore_entry", "map_close"),
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
-                           ("pop_pair", "map_remove_entry"), ("replace", "set_replace"),
+                           ("pop_pair", "map_remove_entry"), ("reserve_values", "map_reserve"), ("replace", "set_replace"),
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
                            ("subset", "set_is_subset"), ("present", "set_contains"),

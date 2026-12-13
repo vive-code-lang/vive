@@ -50,22 +50,22 @@ theorem occupied (atSlot : t.at? i = some x) : (t.buckets read)[i]? = some (some
 
 variable {u : Table} {i : Nat}
 
-theorem smove (src : liveAt s a = .ok t.storage) (dst : liveAt s b = .ok u.storage) (diff : a ≠ b)
+theorem smove (src : liveAt s a = .ok (t.storage read)) (dst : liveAt s b = .ok (u.storage read)) (diff : a ≠ b)
     (from_ : readArg s fromArg = .ok i.toUInt64) (dest : readArg s toArg = .ok j.toUInt64)
     (lo : i < 2^64) (hi : j < 2^64) (hit : t.at? i = some x) (lt : j < u.width) (hole : u.at? j = none) :
     runOp policy s m (.smove a fromArg b toArg) =
-      .ok ⟨true,(s.set! a (t.put i none).storage).set! b (u.put j x).storage,m⟩ := by
+      .ok ⟨true,(s.set! a ((t.put i none).storage read)).set! b ((u.put j x).storage read),m⟩ := by
   rw [erase_storage hit,insert_storage lt hole]
   simp only [runOp,indexed src,indexed dst,from_,dest,UInt64.toNat_ofNat_of_lt' lo,UInt64.toNat_ofNat_of_lt' hi,
     occupied hit,vacant lt hole,beq_iff_eq,diff,↓reduceIte,bind,Except.bind,pure,Except.pure]; rfl
 
-theorem blocked (src : liveAt s a = .ok t.storage) (dst : liveAt s b = .ok u.storage)
+theorem blocked (src : liveAt s a = .ok (t.storage read)) (dst : liveAt s b = .ok (u.storage read))
     (from_ : readArg s fromArg = .ok value) (dest : readArg s toArg = .ok j.toUInt64)
     (hi : j < 2^64) (used : u.at? j = some x) :
     runOp policy s m (.smove a fromArg b toArg) = .ok ⟨false,s,m⟩ := by
   simp only [runOp,indexed src,indexed dst,from_,dest,UInt64.toNat_ofNat_of_lt' hi,occupied used,
     bind,Except.bind,pure,Except.pure]
-  cases t.buckets[value.toNat]?.join <;> rfl
+  cases (t.buckets read)[value.toNat]?.join <;> rfl
 
 theorem exchange (hold : liveAt s a = .ok t.storage) (index : readArg s arg = .ok j.toUInt64)
     (fit : j < 2^64) (hit : t.at? j = some x) (v : liveAt s item = .ok (.word value)) :
@@ -79,11 +79,11 @@ theorem exchange (hold : liveAt s a = .ok t.storage) (index : readArg s arg = .o
 theorem sinit (cap : readArg s arg = .ok j.toUInt64) (fit : j < 2^64)
     (res : Reference.request policy m j = (ok,final)) :
     runOp policy s m (.sinit a arg) =
-      .ok ⟨ok,if ok then s.set! a (blank j).storage else s,final⟩ := by
+      .ok ⟨ok,if ok then s.set! a ((blank j).storage read) else s,final⟩ := by
   simp only [runOp,cap,UInt64.toNat_ofNat_of_lt' fit,res,blank_storage,bind,Except.bind,pure,Except.pure]
   cases ok <;> rfl
 
-theorem release_empty (src : liveAt s a = .ok t.storage) (empty : t.len = 0) :
+theorem release_empty (src : liveAt s a = .ok (t.storage read)) (empty : t.len = 0) :
     runOp policy s m (.releaseEmpty a) = .ok ⟨true,s.set! a none,t.disposed m⟩ := by
   simp [runOp,src,storage,empty,disposed,bind,Except.bind,pure,Except.pure]
 
