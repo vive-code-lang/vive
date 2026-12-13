@@ -320,6 +320,49 @@ pub fn exercise(x:word):word
         assert error.returncode == 1 and message in error.stderr, error
 
 
+def generated_protocols(work):
+    # Box and Bound are caller names. Each interface literal belongs to firm.
+    (work / "firm.vive").write_text("""pub interface Read<Tag>(self:&Self)
+  fn get():Tag
+interface Hidden<Tag>(self:&Self)
+  fn get():Tag
+pub family Bind Key Open
+  pub dynamic Open = Hidden<word>
+  pub record Key repr C value:word derive copy forget
+  impl Read<word> for Key
+    get = valueOf
+  impl Hidden<word> for Key
+    get = valueOf
+  fn valueOf(self:&Key):word => self.value
+  pub variant Choice
+    Item row:Key
+    Other row:Key
+  impl Hidden<word> for Choice
+  pub fn hidden_alt(r:&Choice):word => Hidden.get(r)?
+""")
+    (work / "model.vive").write_text("""import firm (Bind)
+interface Read<Tag>(self:&Self)
+  fn get():u8
+interface Hidden<Tag>(self:&Self)
+  fn get():u8
+instantiate Bind Box Bound
+""")
+    client = work / "consumer.vive"
+    client.write_text("""import firm (Read as Original)
+import model (Box, Bound, Choice, hidden_alt)
+pub fn generated(x:word):word
+  r := Box(x)
+  using alt:Choice := Item(Box(x))
+  return Original.get(&r)? + hidden_alt(&alt)?
+pub fn indirect(row:&Bound):word => row.get()?
+""")
+    run_native_and_reference(work, client, "generated", [(256, 512)])
+    subprocess.run([BIN / "nativeC", "export-vtable", client, "Bound", "Box", "vive_table", work], check=True)
+    client.write_text("import firm (Hidden)\n")
+    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert error.returncode == 1 and "does not export 'Hidden'" in error.stderr, error
+
+
 def typed_instance_scopes(work):
     (work / "firm.vive").write_text("""pub record Mark old:word derive copy forget
 fn bump(n:word):word => n +% 1
@@ -700,6 +743,7 @@ if __name__ == '__main__':
         typed_argument_origins(work)
         typed_generated_fields(work)
         typed_closure_scopes(work)
+        generated_protocols(work)
         typed_instance_scopes(work)
         typed_interface_paths(work)
         typed_receivers(work)

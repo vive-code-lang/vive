@@ -2264,9 +2264,11 @@ constructors use the defining file's bindings, including private helpers.
 Code members and static row selectors follow the same rule at declaration
 time and in procedure bodies. A procedure, type, code family or table from the same
 `instantiate` takes precedence over the defining file's binding.
-A stored closure applies this rule to its interface, including a private one.
-In an `impl`, the worker in `get = read` follows the same rule. A nested fragment from
+A stored closure, `impl Read for Cell` and `dynamic Port = Read` each select
+the whole interface this way, including a private one. The worker in
+`get = read` follows its own spelling's origin. A nested fragment from
 the defining file still uses its own bindings.
+[Interface selection proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
 A generated procedure can refer forward to a sibling type. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.

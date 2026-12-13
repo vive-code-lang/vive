@@ -34,6 +34,12 @@ structure FileScope where
   names : Std.HashMap String String := {}
   symbolPrefix : String := ""
 
+structure Implementation where
+  protocol : String
+  receiver : String
+  types : AssociatedTypes
+  owner? : Option ModuleSite
+
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
@@ -61,8 +67,7 @@ structure Callables where
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
   protocols : Source.Protocols := {}
-  /-- Unresolved (interface, receiver, types) from this file's headers. -/
-  implementations : List (String × String × AssociatedTypes) := []
+  implementations : List Implementation := []
   associated : Associations := {}
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
@@ -227,18 +232,27 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token) : Except 
       else pure name
   return some (s.nominals.call (target ++ t.text.drop name.length))
 
+def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=
+  let n := protocol ++ "_" ++ member
+  scope?.elim (some n) fun ns => ns.procedures[n]?.map Source.Targets.bound
+
 def firstTarget? (s : Callables) (protocol : String) (scope? : Option Source.FileExports) :
     Option (String × Callable) := do
   let protocols := scope?.elim s.protocols (·.protocols)
   let member ← protocols[protocol]?.bind List.head?
-  let n := protocol ++ "_" ++ member
-  let target ← scope?.elim (some n) fun ns => ns.procedures[n]?.map Source.Targets.bound
+  let target ← protocolMember? scope? protocol member
   let c ← s.find? target
   guard (c.frame.member.any (·.name == member))
   return (target,c)
 
 def firstMember? (s : Callables) (protocol : String) : Option Callable :=
   (s.firstTarget? protocol none).map Prod.snd
+
+/-- An instance can use its own interface. Otherwise a literal takes
+    all members from the file that supplied the protocol name. -/
+def protocolScope? (s : Callables) (protocol : String) (owner? : Option ModuleSite) : Option Source.FileExports := do
+  let owner ← owner?
+  if (s.firstTarget? protocol none).any (fun (key,_) => s.issued key owner) then none else s.scopeOf? owner
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
@@ -270,14 +284,15 @@ def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := I
     peerCalls := peerCalls.insert name candidate
   return {s with peerCalls}
 
-def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
+def withImplementation (s : Callables) (d : Source.Declaration) (sites : Array RowOrigin := #[]) : Callables := Id.run do
   let tuple? := match d.words with
     | "impl" :: spec :: receiver :: params => some (spec,receiver,params,false)
     | ["record",receiver,"dynamic",spec] => some (spec,receiver,[],true)
     | _ => none
   let some (spec,receiver,params,bound) := tuple? | return s
   let .ok (name,args) := qualifiedApplication spec | return s
-  return {s with implementations := (name,receiver,{args,params,bound}) :: s.implementations}
+  let owner? := sites[d.header.number-1]?.bind (·.owner? d.header.column)
+  return {s with implementations := ⟨name,receiver,{args,params,bound},owner?⟩ :: s.implementations}
 
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
@@ -300,17 +315,20 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 /-- All siblings share the receiver's associated types. Resolve aliases
     once, after the complete file graph has supplied its type declarations. -/
 def indexImplementations (s : Callables) (resolve : String → Option Callable)
-    (entries : List (String × String × AssociatedTypes)) (shared : Associations)
+    (entries : List Implementation) (shared : Associations)
     (symbol : String → String := id) : Associations := Id.run do
   let mut out := shared
-  for (name,raw,types) in entries do
-    let some c := resolve name | continue
+  for ⟨name,raw,types,owner?⟩ in entries do
+    let scope? := s.protocolScope? name owner?
+    let some c := if scope?.isSome then (s.firstTarget? name scope?).map Prod.snd else resolve name | continue
     let ty := s.aliasScope.bind fun aliases => do
       return (← ((← aliases.get.toOption).resolve types.params raw).toOption).spelling
     let receiver := ty.getD raw
     let receiver := if types.params.isEmpty then receiver else Source.Targets.name receiver
     let methods := if types.bound then
-      c.frame.member.get!.siblings.map fun m => (m,symbol (name ++ "_" ++ m))
+      c.frame.member.get!.siblings.filterMap fun m => do
+        let target ← protocolMember? scope? name m
+        return (m,if scope?.isSome then target else symbol target)
       else []
     out := out.insert (c.memberKey receiver) types methods
   return out

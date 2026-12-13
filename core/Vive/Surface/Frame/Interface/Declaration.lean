@@ -97,11 +97,12 @@ def descriptor (file : Option String) (vis : List String) (name : Token) (contra
 def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.declaredName
   Surface.expect "="
+  let site ← Surface.peek
   let contract ← typeUse [] "<line>" true
   Surface.expect "<line>"
   unless (← Surface.peek).text == "<eof>" do
     Surface.syntaxError (← Surface.peek) "For a closed choice, declare a variant and implement the interface on it."
-  return #[descriptor file vis name contract]
+  return #[descriptor file vis {site with text := name.text} contract]
 
 def dynamic (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   if (← Surface.peekAt 1).text == "=" then return ← namedDynamic file vis

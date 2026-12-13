@@ -40,9 +40,8 @@ def receiver (e : Environment) := Interface.applied e.constructor e.params
 def resolve (calls : Callables) (site : Source.Line) (spec : Token) (stem : String)
     (params : List String) : Except String Environment := do
   let (name,args) ← qualifiedApplication ((calls.nominalsAt spec.toSite).call spec.text)
-  let sibling := (calls.owner? spec.toSite).bind fun owner =>
-    (calls.firstTarget? name none).filter fun (key,_) => calls.issued key owner
-  let some (target,method) := sibling <|> calls.firstTarget? name (calls.scopeAt? spec.toSite) |
+  let scope? := calls.protocolScope? name (calls.owner? spec.toSite)
+  let some (target,method) := calls.firstTarget? name scope? |
     site.problem s!"unknown interface '{name}'"
   let count := method.frame.member.get!.siblings.length
   unless count == 1 do site.problem s!"a closure implements one method, but '{name}' declares {count}"

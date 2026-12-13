@@ -151,7 +151,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   let mut calls := s.calls
   let mut shapes := s.shapes
   for d in ds do
-    calls := (calls.withType d).withImplementation d
+    calls := (calls.withType d).withImplementation d ctx.sites
     if let some p := d.procedure then
       let (name,c) ← Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c ctx.exportedOnly

@@ -186,12 +186,13 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   let mut defs := files.templateBindings
   let mut privateCalls := seed.privateCalls
   let mut privateOrigins := seed.tables.privateOrigins
+  let mut implementations := #[]
   for (file,env) in p.headers do
     let templates := !(files.families.getD file {}).isEmpty
     let entries := env.calls.implementations
     if !templates && entries.isEmpty then continue
     let mut ns := files.names.getD file {}
-    if templates || entries.any (fun (name,_,t) => t.bound && ns.privateInterface name) then
+    if templates || entries.any (fun i => i.types.bound && ns.privateInterface i.protocol) then
       let mut own := ns.own
       for (n,c) in env.calls.own do
         if c.origin.words.head? != some "private" || (!templates && c.frame.member.isNone) then continue
@@ -203,10 +204,15 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
       for (n,_) in (p.preparedFrames.getD file {}).privateTables do
         if let some key := ns.own.tables[n]? then privateOrigins := privateOrigins.insert key file
       defs := defs.insert file (ns.definition env.calls.methods)
-    let resolve := ns.interface? {calls with privateCalls}
-    associated := calls.indexImplementations resolve entries associated (Targets.bound ∘ ns.symbol)
+    if !entries.isEmpty then implementations := implementations.push (ns,env.calls)
+  -- A generated implementation can use another file's private interface.
+  -- Finish all template scopes before indexing the receiver bindings.
+  let calls := {calls with privateCalls,definitions := defs}
+  for (ns,provider) in implementations do
+    let local_ := {calls with own := provider.own,protocols := provider.protocols}
+    associated := local_.indexImplementations (ns.interface? calls) provider.implementations associated (Targets.bound ∘ ns.symbol)
   let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
-  return {calls with associated,privateCalls,definitions := defs,tables := {workers,privateOrigins}}
+  return {calls with associated,tables := {workers,privateOrigins}}
 
 /-- An instantiated family can name a sibling type or catalog. Other templates
     from the same file continue to see the original declarations. -/

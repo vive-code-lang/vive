@@ -22,6 +22,7 @@ private def forward (p : Program) (view receiver : Ty) (member name : String) : 
   unless args.all (fun s => s.live || leaf.isFreshSuccessResult s) do
     throw "plugin exports publish fresh outputs on success only"
   let call : Line := {location := leaf.location, resolvedCall := some (receiver :: binding.types.tail!),
+                      issuedIn := binding.methodIssuer?,
                       content := .invoke ⟨binding.method,⟨some (args.map (·.name)),[]⟩,.propagate⟩}
   let finish : Line := {location := leaf.location, content := ["return","ok"]}
   return {leaf with name, args, isPrivate := false, nativeLeaf := none, foreignMode := .localCall,

@@ -28,18 +28,19 @@ def indented (file : Option String) (source : String) (first : Nat) (scope : Hea
 
 structure Contract where
   associated : List String
-  methods : List (String × Callable)
+  methods : List (String × String × Callable)
 
 def contract (calls : Callables) (site : Source.Line) (name : String) : Except String Contract := do
-  let find := fun member => calls.find? (name ++ "_" ++ member)
-  let some first := calls.firstMember? name | site.problem s!"unknown interface '{name}'"
+  let scope? := calls.protocolScope? name (calls.owner? (.atPosition site.number site.column))
+  let some (_,first) := calls.firstTarget? name scope? | site.problem s!"unknown interface '{name}'"
   let group := first.frame.member.get!
   let members := group.siblings
   let methods ← members.mapM fun member => do
-    let some c := find member | site.problem s!"missing interface method '{name}.{member}'"
+    let some target := Callables.protocolMember? scope? name member | site.problem s!"missing interface method '{name}.{member}'"
+    let some c := calls.find? target | site.problem s!"missing interface method '{name}.{member}'"
     unless c.frame.member == some {group with name := member} && c.modulePath == first.modulePath do
       site.problem s!"ambiguous interface '{name}'"
-    return (member,c)
+    return (member,target,c)
   return ⟨first.typeParams.tail!,methods⟩
 
 def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
@@ -58,21 +59,20 @@ private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver
       | .ok name => pure (name.getD target)
       | .error why => site.problem why
     entries := entries.insert member (site,target)
-  c.methods.toArray.mapM fun (member,_) => do
+  c.methods.toArray.mapM fun (member,method,_) => do
     let some (site,target) := entries[member]? | d.header.problem s!"missing implementation of '{name}.{member}'"
-    return binding site (name ++ "_" ++ member) (receiver :: args) (applied target params)
+    return binding site method (receiver :: args) (applied target params)
 
 /-- Match a borrowed receiver by projection. For an owned receiver, move its
     selected payload into the call and rebuild the variant exactly on those
     exits that retain the receiver. All edges go through Core admission. -/
-private def dispatch (calls : Callables) (d : Source.Declaration) (name receiver member : String)
+private def dispatch (calls : Callables) (d : Source.Declaration) (receiver method : String)
     (args params : List String) (cases : List (String × String)) (c : Callable) : Except String (Array Source.Declaration) := do
   let signature := (← c.specialize (receiver :: args)).frame
   let formals := signature.formals
   let self := c.inputs.head!
   let borrowed := self.type == some "ref<Self>"
   let retains := fun (e : Source.Exit) => e.inheritEntry || e.fields.contains self.name
-  let method := name ++ "_" ++ member
   let worker := applied (calls.freshWorker ("_dispatch_" ++ Identifier.component receiver ++ "_" ++ Identifier.component method)) params
   let mut locals := #[]
   let mut arms := #[]
@@ -100,11 +100,11 @@ private def dispatch (calls : Callables) (d : Source.Declaration) (name receiver
 /-- A host-selected receiver lends opaque state and a shared table. Its
     slots re-use the typed noescape provider contract, with no external
     function symbol to link. -/
-private def openDispatch (calls : Callables) (d : Source.Declaration) (name receiver : String)
+private def openDispatch (calls : Callables) (d : Source.Declaration) (receiver : String)
     (args : List String) (c : Contract) : Except String (Array Source.Declaration) := do
   let mut rows := #[]
   let mut methods := #[]
-  for (member,call) in c.methods do
+  for (member,method,call) in c.methods do
     unless call.frame.formals.head?.any (fun f => f.live && f.type == some "ref<Self>") do
       d.header.problem "open dispatch requires a shared &Self receiver"
     let types := receiver :: args
@@ -120,7 +120,7 @@ private def openDispatch (calls : Callables) (d : Source.Declaration) (name rece
     let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]
     let header := ["private","extern","vtable","noescape","proc",worker,"=",member] ++ proc.frameWords
     methods := methods.push {proc with header := {proc.header with content := .text header}}
-    methods := methods.push (binding d.header (name ++ "_" ++ member) types worker)
+    methods := methods.push (binding d.header method types worker)
   let vis := if d.isPrivate then ["private"] else []
   let words := vis ++ ["record",receiver,"vtable"] ++ List.intercalate ["|"] rows.toList
   return #[{d with header := {d.header with content := .text words}}] ++ methods
@@ -162,12 +162,12 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
     if !d.body.isEmpty then return ← bindImpl calls d name receiver args params c
     let cases ← alternatives calls d.header receiver params
     let mut result := #[]
-    for (member,call) in c.methods do
-      result := result ++ (← dispatch calls d name receiver member args params cases call)
+    for (_,method,call) in c.methods do
+      result := result ++ (← dispatch calls d receiver method args params cases call)
     return result
   | ["record",receiver,"dynamic",spec] =>
-    let (name,args,c) ← specialized calls d.header spec
-    openDispatch calls d name receiver args c
+    let (_,args,c) ← specialized calls d.header spec
+    openDispatch calls d receiver args c
   | _ => return #[d]
 
 end Vive.Surface.Frame.Interface

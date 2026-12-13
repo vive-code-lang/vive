@@ -2,14 +2,60 @@
 import Vive.Analysis.Associations.Map
 import Vive.Source.FileNames
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.Interface
+import ViveProofs.CoreSyntax.Layouts.Order
 
 /-! An explicit method selection does not depend on the receiver's
     inherent methods or on additional implementations. -/
 namespace ViveProofs.CoreSyntax.Import.Methods
 open Vive
-open Surface.Frame (Callables TypeNames interfaceTarget? qualifiedMember?)
+open Surface.Frame (Callables ModuleSite TypeNames interfaceTarget? qualifiedMember?)
 open Source (FileNames)
 open Source.Targets (name bound)
+
+def Sibling (s : Callables) (owner : ModuleSite) (name : String) :=
+  ∃ key c, s.firstTarget? name none = some (key,c) ∧ s.issued key owner
+
+/-- An interface literal selects the whole sibling group or the issuing
+    file's methods. An unrelated protocol in the caller cannot join it. -/
+theorem issuer (s : Callables) (owner : ModuleSite) (name : String) (scope : s.scopeOf? owner = some ns) :
+    let member := Callables.protocolMember? (s.protocolScope? name (some owner)) name
+    (Sibling s owner name ∧ ∀ m, member m = some (name ++ "_" ++ m)) ∨
+    (¬Sibling s owner name ∧ ∀ m, member m = ns.procedures[name ++ "_" ++ m]?.map bound) := by
+  cases first : s.firstTarget? name none with
+  | none => simp [Callables.protocolScope?,Callables.protocolMember?,Sibling,first,scope]
+  | some pair =>
+    obtain ⟨key,c⟩ := pair
+    cases local_ : s.issued key owner <;>
+      simp [Callables.protocolScope?,Callables.protocolMember?,Sibling,first,scope,local_]
+
+/-- An accepted implementation or descriptor binds every declared sibling
+    in order, including the exact method key from the selected scope. -/
+theorem complete {s : Callables} {site : Source.Line} {protocol : String}
+    (accepted : Surface.Frame.Interface.contract s site protocol = .ok group) :
+    let scope? := s.protocolScope? protocol (s.owner? (.atPosition site.number site.column))
+    ∃ key first, s.firstTarget? protocol scope? = some (key,first) ∧
+      group.associated = first.typeParams.tail! ∧
+      Layouts.Matches (fun m entry =>
+        entry.1 = m ∧ Callables.protocolMember? scope? protocol m = some entry.2.1 ∧
+        s.find? entry.2.1 = some entry.2.2) first.frame.member.get!.siblings group.methods := by
+  unfold Surface.Frame.Interface.contract at accepted
+  dsimp only at accepted ⊢
+  split at accepted
+  next key first found =>
+    obtain ⟨methods,read,rest⟩ := Core.Result.bind_ok accepted
+    cases rest
+    refine ⟨key,first,found,rfl,Layouts.Matches.mapM ?_ read⟩
+    intro m entry done_
+    split at done_
+    next target selected =>
+      split at done_
+      next c visible =>
+        split at done_ <;> cases done_
+        exact ⟨rfl,selected,visible⟩
+      next => cases done_
+    next => cases done_
+  next => cases accepted
 
 /-- Qualification requires a visible interface and an actual sibling.
     An unrelated procedure with the flattened spelling cannot qualify. -/

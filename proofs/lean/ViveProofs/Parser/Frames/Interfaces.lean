@@ -49,7 +49,7 @@ theorem Implementation.span (h : Implementation file s d t) : Span s t := by
 def NamedDynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, LocatedName s n u ∧ (token u).text = "=" ∧
     ∃ ty v, TypeUse [] "<line>" true (advance u) ty v ∧ (token v).text = "<line>" ∧
-      (token (advance v)).text = "<eof>" ∧ #[Interface.descriptor file vis n ty] = ds ∧ advance v = t
+      (token (advance v)).text = "<eof>" ∧ #[Interface.descriptor file vis {(token (advance u)) with text := n.text} ty] = ds ∧ advance v = t
 
 theorem namedDynamic_iff : Reads (Interface.namedDynamic file vis) s ds t ↔ NamedDynamic file vis s ds t := by
   simp [NamedDynamic,Interface.namedDynamic,←locatedName_iff,typeUse_iff,reads_ite,and_assoc,exists_and_left]

@@ -86,7 +86,8 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
     else
-      let calls := if d.words.head? == some "impl" then Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
+      let calls := if d.words matches "impl" :: _ | ["record",_,"dynamic",_] then
+        Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
       Surface.Frame.elaborateDeclaration calls state.blocks.shapes d
   return state.append ds
 
