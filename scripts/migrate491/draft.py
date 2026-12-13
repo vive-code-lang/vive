@@ -49,6 +49,7 @@ class Draft(Source):
         self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
         self.bindings = report["bindings"]
+        self.separators = {self.offset(line, col): mode for line, (col, mode) in report["separators"]}
         self.column_scopes = report["columns"], self.bindings["columns"]
         self.column_inputs = report["columnInputs"]
         self.static_lists = {}

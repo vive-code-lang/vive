@@ -112,6 +112,18 @@ private def tokens (path source : String) : Except String (Array Surface.Token) 
     visible := visible.push (if payload && !directive then "" else row)
   Surface.lexFrame path (String.intercalate "\n" visible.toList) 1
 
+/-- Positional separators inserted by draft 491 can carry an inherited edit. -/
+private def separators (ts : Array Surface.Token) : Json := Id.run do
+  let marked := Surface.Frame.Logical.markedInputs ts
+  let mut sites := #[]
+  for t in marked, i in [:marked.size] do
+    if t.text != "," then continue
+    let some next := marked[i+1]? | continue
+    if !t.insertedBefore next then continue
+    let mode := if marked[i+2]?.any next.insertedBefore then next.text else ""
+    sites := sites.push (toJson (t.line,t.column,mode))
+  return .arr sites
+
 private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,origins e.sites)
@@ -131,6 +143,7 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("bindings", bindings files path checked source label exports),
     ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
+    ("separators",separators ts),
     ("columnInputs",toJson (columnInputs files path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 

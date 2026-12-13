@@ -93,6 +93,13 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   for p in checked.procs do
     if p.decl.origin == label then
       for l in p.decl.body do used := used.insertMany (Source.Targets.ofInstruction l.content)
+  -- A scoped slice call lowers to a generated worker. Recover its name
+  -- only when the local binding resolves to the same declaring file.
+  let workers := checked.procs.filterMap fun p => do
+    let d := p.decl
+    guard (used.contains d.name && d.name != d.sourceName)
+    guard ((env.calls.find? d.sourceName).bind (·.modulePath) == some d.origin)
+    return (d.name,toJson d.sourceName)
   let text := source ++ frame.expansion.elim "" (fun e => "\n" ++ e.source)
   used := Source.Rows.foldVisible text (fun seen row =>
     if Source.RowHead.begins row.slice ["map"] || Source.RowHead.begins row.slice ["private","map"] then
@@ -124,7 +131,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return (name,origin)
   return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
-    ("origins",toJson origins),
+    ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]
 
 end Migration

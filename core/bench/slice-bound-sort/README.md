@@ -2,6 +2,34 @@
 
 `slice_sort_unstable_by<P,T>` sorts either child lent by `split.call`. The caller supplies a shared policy. Its comparison method borrows both residents and returns an opaque `Ordering`. A comparator may refuse after some swaps. Every original element stays in the selected child, and its sibling retains its original order. A read view of the child must end before a swap and cannot escape the callback. [Algorithm](../../std/slice_unstable_by.vive) · [Ordering](../../std/ordering.vive) · [Owning receiver](owners.vive)
 
+In a logical callback, call `slice_sort_unstable_by(edit child, policy)?`
+or `slice_sort_by(edit child, policy)?`. Both take `child:mutslice<T>`
+and a shared `policy:&P`. Rank selection and cached key sorting use
+the same input modes. To compare a pair without sorting, use
+`slice_view_order_code_at(data, policy, i, j)?` with a shared `data:T[]`.
+The codes for less, equal and greater are 0, 1 and 2.
+
+For example, a descending comparator can reverse the shared inputs to
+`order_refs`.
+
+<!-- vive:check -->
+```vive
+import std.ordering (Ordering, order_refs)
+import std.slice_order_by (compare_by)
+import std.slice_stable_by (slice_sort_by)
+
+record Descending
+fn compare(policy:&Descending, left right:&word) -> result:Ordering
+  return order_refs(right, left)?
+bind compare_by<Descending,word> compare
+
+fn reorder(edit child sibling:mutslice<word>, policy:&Descending)
+  slice_sort_by(edit child, policy)?
+```
+
+Pass `reorder` to `split.call(reorder, vec, 3, policy)?` to sort the
+first three words. On `[1 3 2 7]` the result is `[3 2 1 7]`.
+
 ## Run the word comparison
 
 From `core/`, run `lake build vive nativeC nativeOwn referenceCases loopPlans` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.

@@ -12,30 +12,30 @@ places: word
 places child:mutslice<T> policy:&P
 
 namespace child
-  fn sift<P,T> edit child policy val base start stop
+  fn sift<P,T> edit child, policy val base start stop
     expand IndexedSift child slice_order_code_at slice.swap ..
 
-  fn heap<P,T> edit child policy val base end
+  fn heap<P,T> edit child, policy val base end
     expand IndexedHeap slice.swap sift ..
 
 namespace child
   arithmetic wrapping
   # Full insertion finishes the range. The adaptive probe stops when observed
   # exchanges exceed the allowance earned by scanning the range.
-  fn insertion<P,T> edit child policy val base end probing -> complete
+  fn insertion<P,T> edit child, policy val base end probing -> complete
     expand IndexedInsertion child slice_order_code_at slice.swap ..
 
-  fn pivot<P,T> edit child policy val first mid last -> pivot
+  fn pivot<P,T> edit child, policy val first mid last -> pivot
     expand IndexedPivot slice_order_code_at ..
 
   # Keep the chosen pivot in the last slot. Neither remaining range contains
   # a member of the equal band.
-  fn partition_at<P,T> edit child policy val base end pivot -> low high
+  fn partition_at<P,T> edit child, policy val base end pivot -> low high
     let last:word
     expand Partition child slice_order_code_at slice.swap ..
 
 namespace child
-  fn partition<P,T> edit child policy val base end -> low high
+  fn partition<P,T> edit child, policy val base end -> low high
     let pivot
     last := end -% 1
     mid := end -% base >> 1
@@ -45,16 +45,16 @@ namespace child
 
 namespace child
   arithmetic wrapping
-  fn quick<P,T> edit child policy val base end limit
+  fn quick<P,T> edit child, policy val base end limit
     expand IndexedQuick child ..
 
-  fn direction<P,T> edit data:T[] edit policy val n -> direction
+  fn direction<P,T> data:T[], policy val n -> direction
     expand IndexedDirection data slice_view_order_code_at ..
 
 namespace child
   # A nearly reversed range can be repaired just as cheaply as a nearly
   # ordered one. Sample its orientation before exchanging the whole child.
-  fn reverse_candidate<P,T> edit child policy val n -> reverse
+  fn reverse_candidate<P,T> edit child, policy val n -> reverse
     guard n >= 32 else keep
     last := n -% 1
     stride := last >> 3
@@ -78,7 +78,7 @@ namespace child
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
 
-pub fn slice_sort_unstable_by<P,T> edit child policy
+pub fn slice_sort_unstable_by<P,T> edit child, policy
   let data:T[], direction complete reverse_first
   n := child.len
   slice.view data child ?
@@ -100,14 +100,14 @@ pub fn slice_sort_unstable_by<P,T> edit child policy
   fail
 
 namespace child
-  fn group_medians<P,T> edit child policy val base end -> prefix_end
+  fn group_medians<P,T> edit child, policy val base end -> prefix_end
     expand IndexedGroupMedians child slice.swap insertion ..
 
-  fn select_range<P,T> edit child policy val base end rank credit
+  fn select_range<P,T> edit child, policy val base end rank credit
     expand IndexedSelect child ..
 
   # Selecting an endpoint needs one read-only scan and at most one swap.
-  fn extreme<P,T> edit data:T[] edit policy val n wanted -> position
+  fn extreme<P,T> data:T[], policy val n wanted -> position
     let candidate current:&T, compared:Ordering, tag
     let best i:word
     best, i = 0, 1
@@ -130,7 +130,7 @@ namespace child
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
 
-pub fn slice_select_nth_unstable_by<P,T> edit child policy val rank
+pub fn slice_select_nth_unstable_by<P,T> edit child, policy val rank
   let candidate, view:T[]
   n := child.len
   guard rank < n else refused

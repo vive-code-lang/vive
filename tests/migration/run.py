@@ -49,6 +49,7 @@ OUTCOMES = {
     "sdk_fragments": 354,
     "search_reads": 311131,
     "sequence_reads": 114,
+    "slice_order": 7123,
     "static_binders": 31,
     "templates": 307,
     "tuple_choices": 537214,

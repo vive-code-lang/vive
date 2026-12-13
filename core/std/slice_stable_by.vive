@@ -14,7 +14,7 @@ namespace stable
   # Binary-search a sorted run relative to one pivot in the original child.
   # An upper bound retains earlier equal residents on the left of the merge.
 
-  fn bound<P,T> edit child policy val first end pivot upper -> cut
+  fn bound<P,T> edit child, policy val first end pivot upper -> cut
     let order
     lo, hi := first, end
     while lo < hi
@@ -44,7 +44,7 @@ namespace stable
       reverse_run .. middle end ?
       reverse_run(..)?
 
-  fn merge_runs<P,T> edit child policy val first middle end
+  fn merge_runs<P,T> edit child, policy val first middle end
     guard first != middle, middle != end else done
     prior := middle -% 1
     invoke slice_order_code_at .. prior middle order ?
@@ -79,7 +79,7 @@ namespace stable
 
 namespace stable
   arithmetic wrapping
-  fn in_place<P,T> edit child policy val n
+  fn in_place<P,T> edit child, policy val n
     width := 1
     pass:
     first := 0
@@ -100,7 +100,7 @@ namespace stable
 
   # Find one natural run. Descending runs are strict so reversing one never
   # exchanges two equal residents.
-  fn run_end<P,T> edit data policy val first end -> stop backward
+  fn run_end<P,T> data policy val first end -> stop backward
     let order
     i := first + 1
     let prior
@@ -121,7 +121,7 @@ namespace stable
 
   # Merge original positions through one shared view; equal keys take the
   # left input first. No element moves while comparison can still refuse.
-  fn merge_indices<P,T> edit data policy edit src dst:owner val first middle end
+  fn merge_indices<P,T> data policy edit src dst:owner val first middle end
     let order
     i, j, out := first, middle, first
     next:
@@ -160,7 +160,7 @@ namespace stable
       i++
       other--
 
-  fn index_plan<P,T> edit data policy edit p q:owner val n
+  fn index_plan<P,T> data policy edit p q:owner val n
     let temp:owner
     i := 0
     while i < n
@@ -205,7 +205,7 @@ namespace
   # Stable sort with a no-allocation fallback. The common case of two natural
   # runs needs one comparison merge regardless of their lengths.
 
-  pub fn slice_sort_by<P,T> edit child policy
+  pub fn slice_sort_by<P,T> edit child, policy
     let data, cut stop left_back right_back, p q tmp:owner
     n := child.len
     slice.view data child ?
@@ -265,7 +265,7 @@ namespace
   arithmetic wrapping
   # A projection refusal leaves the collected prefix in keys. A refused insert
   # also returns the single new pair that was never placed in the buffer.
-  fn cache_project_all<P,T,K:ord> edit data policy edit keys:Vector<KeyValue<K,CacheUnit>> val n -> complete ! pending:KeyValue<K,CacheUnit>
+  fn cache_project_all<P,T,K:ord> data policy edit keys:Vector<KeyValue<K,CacheUnit>> val n -> complete ! pending:KeyValue<K,CacheUnit>
     let i, item:&T, key:K, unit:CacheUnit
     i = 0
     while i < n
@@ -311,7 +311,7 @@ namespace
     drop(indices)
     fail
 
-pub fn slice_sort_by_cached_key<P,T,K:ord> edit child policy
+pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan
   n := child.len
   if n > 1
@@ -335,7 +335,7 @@ pub fn slice_sort_by_cached_key<P,T,K:ord> edit child policy
 
 # Settle all acquired keys even if one settlement declines. Empty-only release
 # certifies that the buffer contains no outstanding resource.
-fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit policy)
+fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, policy)
   let pair:KeyValue<K,CacheUnit>, key:K, unit:CacheUnit
   accepted := 1
   next:
@@ -353,7 +353,7 @@ fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit policy)
 
 # Projection, scratch or settlement refusal preserves the complete original
 # child. All keys settle before the first resident moves.
-pub fn slice_sort_by_cached_key_with_settlement<P,T,K:ord> edit child policy
+pub fn slice_sort_by_cached_key_with_settlement<P,T,K:ord> edit child, policy
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
   n := child.len
   if n > 1
@@ -555,5 +555,5 @@ bind cached_order_plan<word> cached_word_plan
 
 namespace slice_sort_by_cached
   arithmetic wrapping
-  pub fn word_key<P,T> edit child policy
+  pub fn word_key<P,T> edit child, policy
     key<P,T,word>(..)?

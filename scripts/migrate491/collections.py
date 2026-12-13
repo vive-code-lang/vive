@@ -71,7 +71,7 @@ _LABELS = {
 }
 
 
-def _arguments(ts, i):
+def _arguments(ts, i, separators=()):
     """Locate written operands, leaving each nested expression intact."""
     if i == len(ts):
         return
@@ -88,7 +88,7 @@ def _arguments(ts, i):
             if t.text == ",":
                 yield ts[start:j]
                 start = j + 1
-            elif not parens and j > start and t.start > ts[j - 1].end:
+            elif j > start and (t.start in separators if parens else t.start > ts[j - 1].end):
                 yield ts[start:j]
                 start = j
         depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
@@ -213,7 +213,7 @@ def _call(src, i, name, module, qualified, physical, inputs):
         labels = {"len": "count" if name == "list_len_ref" else "size"}
     if inputs or labels or module == "map.vive" and name == "init":
         positions = {p["name"]: i for i, p in enumerate(inputs)}
-        args = list(_arguments(ts, i))
+        args = list(_arguments(ts, i, src.separators))
         if name == "vector_order_at":
             if (not physical and len(args) == 4 and args[-1][-1].text.isidentifier()
                     and [p.text for p in args[-1][:-1]] in (["edit"], ["order", ":", "edit"])):
@@ -229,7 +229,9 @@ def _call(src, i, name, module, qualified, physical, inputs):
             gap, = args[-1]
             sep = ", " if ts[i].text == "(" else " "
             src.replace(gap.start, gap.end, (".." + sep if len(args) == 1 else "") + "len")
-        for j, arg in enumerate(args):
+        previous = None
+        for position, arg in enumerate(args):
+            j = position
             if len(arg) > 1 and arg[1].text == ":":
                 label = arg[0].text
                 j = positions.get(label, len(inputs))
@@ -238,10 +240,23 @@ def _call(src, i, name, module, qualified, physical, inputs):
                 arg = arg[2:]
             if arg and arg[0].text == ".." and labels and not length:
                 src.review(arg[0].start, "name the collection and result places explicitly")
-            if j < len(inputs) and len(arg) > 1 and arg[0].text == "edit":
-                marker = _shared(src, module, name, inputs, j)
-                if marker is not None:
-                    src.replace(arg[0].start, arg[1].start, marker)
+            if j >= len(inputs) or not arg:
+                continue
+            inherited = src.separators.get(arg[0].start) == "edit"
+            if not inherited and not (len(arg) > 1 and arg[0].text == "edit"):
+                continue
+            marker = _shared(src, module, name, inputs, j)
+            if inherited:
+                # Keep each run with the same role together. A new loan
+                # needs its own & even if the previous input was a loan.
+                if marker != previous or marker == "&":
+                    end = args[position - 1][-1].end
+                    src.replace(end, end, ",")
+                    if marker != "":
+                        src.replace(arg[0].start, arg[0].start, marker or "edit ")
+            elif marker is not None:
+                src.replace(arg[0].start, arg[1].start, marker)
+            previous = marker
     return True
 
 
@@ -260,6 +275,7 @@ def rewrite(src, bindings):
     for proc in src.procedures:
         for op in proc["body"]:
             for target in op["targets"]:
+                target = src.bindings["workers"].get(target, target)
                 if module := origins.get(target):
                     file, _, line = op["location"].rpartition(":")
                     if src.locate(file) == str(src.path):

@@ -157,6 +157,9 @@ file that shadowed the SDK keeps its file import.
   directly, as in `packed_get(view, 0)?`. Borrow an owned key with
   `&key` in `slice_binary_search(rows[..], &key)?`. In a search driven by
   the caller, pass the original view and move the pending decision.
+  In a [slice sort](../tests/migration/slice_order.vive491), use
+  `slice_sort_by(edit child, policy)?`. Migration keeps the child edit
+  and passes the shared policy directly, including inside a split callback.
 - Replace the old order and word helpers with comparisons or a loop over
   the span. For endian reads and writes, preserve the byte width, offset
   and short-input behavior.
