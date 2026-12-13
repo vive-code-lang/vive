@@ -11,29 +11,14 @@ open Vive.Core
 open Vive.Frontend (parallelInputs)
 open Vive.Frontend.Body
 
-theorem id_keeps {inv : σ → Prop} {step : α → σ → Id (ForInStep σ)} {xs : List α}
-    (start : inv initial) (advance : ∀ x state, inv state →
-      match (step x state).run with | .done a | .yield a => inv a) :
-    inv (forIn xs initial step).run := by
-  induction xs generalizing initial with
-  | nil => rw [List.forIn_nil]; exact start
-  | cons x xs ih =>
-    rw [List.forIn_cons]
-    have next := advance x initial start
-    cases tr : step x initial <;> rw [tr] at next
-    · exact next
-    · exact ih next
-
-private abbrev Capture := MProd (Array String) (MProd Proc (List String))
-
 theorem parallelInputs_emits (p seen args ln) : Emission ln p (parallelInputs p seen args ln).1 := by
-  simp only [parallelInputs,Id.run,Id.bind_eq,Id.pure_eq]
-  apply id_keeps (inv := fun s : Capture => Emission ln p s.2.1)
-  · exact .same _
-  · intro x s prev
-    split <;> rename_i eq <;> split at eq <;> cases eq
-    · exact prev.trans (.straight rfl (.nil _) rfl)
-    · exact prev
+  unfold parallelInputs
+  cases parallelInputs.collect .. with
+  | mk fresh _ =>
+    dsimp only
+    split
+    · exact .same _
+    · exact .straight rfl (.nil _) rfl
 
 theorem parallelInputs_expands (p seen args ln) : Expansion p (parallelInputs p seen args ln).1 :=
   (parallelInputs_emits p seen args ln).toExpansion

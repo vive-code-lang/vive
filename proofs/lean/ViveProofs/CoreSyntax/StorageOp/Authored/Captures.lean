@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Authored.Scope
 import ViveProofs.CoreSyntax.Body.Parallel
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Capture
 import ViveProofs.CoreSyntax.Body.Calls
 
 /-! Parallel captures and scalar result temporaries are
@@ -9,19 +10,23 @@ namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core
 open Vive.Frontend (parallelInputs)
 open Vive.Frontend.Body (appendParallel)
-open Body (forIn_keeps id_keeps)
+open Body (forIn_keeps)
+open Ebnf.StorageCall.Parallel (Copying inputs_iff)
 
-private abbrev Capture := MProd (Array String) (MProd Proc (List String))
+private theorem internalNames (h : Copying p ln seen n xs fresh ys) : SlotNames fresh := by
+  induction h with
+  | nil => simp [SlotNames]
+  | place _ _ ih => exact ih
+  | share _ _ ih =>
+    intro slot mem
+    rcases List.mem_cons.mp mem with rfl | rest
+    · right; reserved_word "shared"
+    · exact ih slot rest
 
 private theorem parallel (start : Locals p) : Locals (parallelInputs p seen args ln).1 := by
-  simp only [parallelInputs,Id.run,Id.bind_eq,Id.pure_eq]
-  apply id_keeps (inv := fun s : Capture => Locals s.2.1)
-  · exact start
-  · intro x s prev
-    split <;> rename_i eq <;> split at eq <;> cases eq
-    · apply SlotNames.push prev
-      right; reserved_word "shared"
-    · exact prev
+  obtain ⟨_,copy,h⟩ := inputs_iff.mp (Prod.eta (parallelInputs p seen args ln)).symm
+  rw [←h]
+  exact SlotNames.append start (internalNames copy)
 
 theorem concurrent (start : Locals p) (h : appendParallel resolve p ln args = .ok q) : Locals q := by
   unfold appendParallel at h

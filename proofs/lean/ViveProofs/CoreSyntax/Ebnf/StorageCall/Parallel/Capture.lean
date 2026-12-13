@@ -54,49 +54,32 @@ theorem Copying.unique (h : Copying p ln seen n input fresh result) (k : Copying
 
 def appended (q : Proc) (slots : List Slot) := {q with locals:=q.locals++slots}
 
-private abbrev State := MProd (Array String) (MProd Proc (List String))
-
-private def step (p : Proc) (ln : Line) (name : String) (s : State) : Id (ForInStep State) :=
-  let proc := s.2.1
-  let seen := s.2.2
-  match lookup p seen name with
-  | some i =>
-    let slot := capture p ln i proc.locals.length
-    .yield ⟨s.1.push slot.name,appended proc [slot],name::seen⟩
-  | _ => .yield ⟨s.1.push name,proc,name::seen⟩
-
-private def run (p : Proc) (ln : Line) (s : State) (xs : List String) :=
-  let out := (forIn xs s (step p ln)).run
-  (out.2.1,out.1.toList)
-
-private theorem result (xs : List String) (q : Proc) (seen words) :
-    ∃ more ys, Copying p ln seen q.locals.length xs more ys ∧
-      run p ln ⟨words,q,seen⟩ xs = (appended q more,words.toList ++ ys) := by
-  induction xs generalizing q seen words with
-  | nil => exact ⟨[],[],.nil,by simp [run,Id.run,appended]⟩
+private theorem result (xs : List String) (seen n fresh words) :
+    ∃ more ys, Copying p ln seen n xs more ys ∧
+      parallelInputs.collect p ln seen n xs fresh words = (fresh.reverse ++ more,words.reverse ++ ys) := by
+  induction xs generalizing seen n fresh words with
+  | nil => exact ⟨[],[],.nil,by simp [parallelInputs.collect]⟩
   | cons x xs ih =>
-    unfold run
-    rw [List.forIn_cons,step]
-    cases which : lookup p seen x with
-    | none =>
-      obtain ⟨slots,ys,plan,eq⟩ := ih q (x::seen) (words.push x)
-      exact ⟨slots,x::ys,.place (skipped.mp which) plan,by simpa [run] using eq⟩
-    | some i =>
-      let slot := capture p ln i q.locals.length
-      obtain ⟨slots,ys,plan,eq⟩ := ih (appended q [slot]) (x::seen) (words.push slot.name)
-      have size : (appended q [slot]).locals.length = q.locals.length+1 := by simp [appended]
-      rw [size] at plan
-      exact ⟨_,_,.share (lookup_iff.mp which) plan,by simpa [run,appended,slot] using eq⟩
+    rw [parallelInputs.collect]
+    cases which : lookup p seen x <;> unfold lookup at which <;> simp only [which]
+    case none =>
+      obtain ⟨slots,ys,plan,eq⟩ := ih (x::seen) n fresh (x::words)
+      exact ⟨slots,x::ys,.place (skipped.mp which) plan,by simpa using eq⟩
+    case some i =>
+      let slot := capture p ln i n
+      obtain ⟨slots,ys,plan,eq⟩ := ih (x::seen) (n+1) (slot::fresh) (slot.name::words)
+      exact ⟨_,_,.share (lookup_iff.mp which) plan,by simpa [slot,capture] using eq⟩
 
 def Inputs (p : Proc) (ln : Line) (seen input : List String) (q : Proc) (out : List String) :=
   ∃ slots, Copying p ln seen p.locals.length input slots out ∧ appended p slots = q
 
 theorem inputs_iff : parallelInputs p seen xs ln = (q,ys) ↔ Inputs p ln seen xs q ys := by
-  have shape : parallelInputs p seen xs ln = run p ln ⟨#[],p,seen⟩ xs := by
-    simp only [parallelInputs,run,Id.run,Id.pure_eq,Id.bind_eq]
-    rfl
-  obtain ⟨slots,out,plan,eq⟩ := result (p:=p) (ln:=ln) xs p seen #[]
-  rw [shape,eq,Prod.mk.injEq]
+  obtain ⟨slots,out,plan,eq⟩ := result (p:=p) (ln:=ln) xs seen p.locals.length [] []
+  have made : parallelInputs p seen xs ln = (appended p slots,out) := by
+    unfold parallelInputs
+    rw [eq]
+    cases slots <;> simp [appended]
+  rw [made,Prod.mk.injEq]
   constructor
   · rintro ⟨rfl,rfl⟩; exact ⟨slots,plan,rfl⟩
   · rintro ⟨other,read,rfl⟩

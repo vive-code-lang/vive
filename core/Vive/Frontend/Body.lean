@@ -20,20 +20,22 @@ open Header (Resolve slot)
 /-- Each worker keeps a distinct physical capture. An immutable incoming view
     can supply several descriptors of the same storage through the join. -/
 def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
-    Proc × List String := Id.run do
-  let mut proc := p
-  let mut used := seen
-  let mut args := #[]
-  for a in actuals do
-    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.sharedViewInput) else none
-    if let some i := source then
-      let name := s!"shared input {i} of parallel {p.body.size} at {proc.locals.length}"
-      let capture : Slot := {name, ty := p.args[i]!.ty, live := true, byteSource := some (.input i), location := some ln.location}
-      proc := {proc with locals := proc.locals ++ [capture]}
-      args := args.push name
-    else args := args.push a
-    used := a :: used
-  return (proc,args.toList)
+    Proc × List String :=
+  let (fresh,words) := collect seen p.locals.length actuals [] []
+  (if fresh.isEmpty then p else {p with locals := p.locals ++ fresh},words)
+where
+  collect (used : List String) (n : Nat) (xs : List String) (fresh : List Slot) (words : List String) :
+      List Slot × List String :=
+    match xs with
+    | [] => (fresh.reverse,words.reverse)
+    | a :: rest =>
+      let src := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.sharedViewInput) else none
+      match src with
+      | none => collect (a :: used) n rest fresh (a :: words)
+      | some i =>
+        let name := s!"shared input {i} of parallel {p.body.size} at {n}"
+        let slot := {name, ty := p.args[i]!.ty, live := true, byteSource := some (.input i), location := some ln.location}
+        collect (a :: used) (n+1) rest (slot :: fresh) (name :: words)
 
 namespace Body
 
