@@ -370,7 +370,7 @@ def main(args=None, *, compiler_path=None, report=print_report):
             return int(failures != 0)
         if ns.action in ("run", "signature"):
             print(json.dumps(results[0], separators=(",", ":"), ensure_ascii=False))
-            return 0
+            return int(results[0].get("status") == "trap")
         report(results[0] if len(results) == 1 else {"targets": results})
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:

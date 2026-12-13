@@ -164,11 +164,11 @@ def Observation.status (o : Observation) : String :=
   if o.ok then "ok" else "err"
 
 /-- Present the selected payload and edits of a checked host call. -/
-def describe (ok : Bool) (values errors : Array Json) (edits : Array (String × Json))
+def describe (ok : Bool) (values : Array Json) (edits : Array (String × Json))
     (regions : Array (Array Nat)) : Json :=
-  let payload := fun (xs : Array Json) => if xs.size == 1 then xs[0]! else .arr xs
-  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",if ok then payload values else .null)] ++
-    (if ok || errors.isEmpty then [] else [("error",payload errors)]) ++
+  let payload := if values.size == 1 then values[0]! else Json.arr values
+  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",if ok then payload else .null)] ++
+    (if ok || values.isEmpty then [] else [("error",payload)]) ++
     (if edits.isEmpty then [] else [("edits",Json.mkObj edits.toList)]) ++
     (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
 
@@ -176,14 +176,14 @@ instance : ToJson Observation where
   toJson o := Id.run do
     if !o.ok && o.words.any (· != sentinel) then
       return Json.mkObj [("status",toJson "clobbered"),("outputs",toJson o.words)]
-    return describe o.ok (if o.ok then o.words.map toJson else #[]) (o.errors.map toJson)
+    return describe o.ok ((if o.ok then o.words else o.errors).map toJson)
       (o.edits.map fun (n,v) => (n,toJson v)) o.regions
 
 def withheld (abi : HostCall) : Array Int :=
   if abi.errors.isEmpty then Array.replicate abi.outputs.size sentinel else #[]
 
-def mutableRegions (arguments : List Argument) (regions : Array ByteArray) : Array (Array Nat) :=
-  ((arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap (fun (writable,data) =>
+def mutableRegions (writable : List Bool) (regions : Array ByteArray) : Array (Array Nat) :=
+  (writable.zip regions.toList).filterMap (fun (writable,data) =>
     if writable then some (data.data.map UInt8.toNat) else none) |>.toArray
 
 def invoke (abi : HostCall) (entry : HostEntry) (fuel : Nat) (policy : RunPolicy) :
@@ -198,7 +198,7 @@ def observe (abi : HostCall) (stop : Reference.Machine.Stop) (regions : Array By
     let words ← if ok then abi.outputs.mapM (·.read slots) else pure abi.withheld
     let errors ← if ok then pure #[] else abi.errors.mapM (·.read slots)
     let edits ← abi.edits.mapM fun f => do return (f.name, ← f.read slots)
-    return ⟨ok,words,errors,mutableRegions abi.arguments regions,edits⟩
+    return ⟨ok,words,errors,mutableRegions (abi.arguments.filterMap (·.byteRegion)) regions,edits⟩
 
 def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
     (policy : RunPolicy := {}) : Result Observation := do

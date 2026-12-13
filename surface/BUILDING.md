@@ -24,112 +24,92 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | What you want to check | Command | Result |
 | --- | --- | --- |
 | Surface or Core source | `./vive check FILE` | Core checks the linked procedures and their exits. |
-| A Surface module and its imports | `./vive surface check FILE` | JSON gives the source profile and `core_admission`. A value module can pass before lowering. |
+| A Surface module and its imports | `./vive surface check FILE` | JSON gives the source profile and `core_admission`. |
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
 If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. For example, the [private forwarding client](tests/operations/split/forwarding-candidate.vive) reports `S_LIBRARY` at `finish` without its [owned-read provider](../core/bench/resource/owned-read/protocol.vive). The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
 
-Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use [`run PROJECT`](#call-a-package-function-by-its-declared-types) for a project or compiled package.
+Use `./vive run FILE --entry NAME --inputs VALUE...` to call a checked entry.
+The same command accepts a [package](#call-a-package-function-by-its-declared-types)
+or an archive. Arguments follow the declaration order. Check `status` even when
+the command exits 0.
 
+| Status | Meaning |
+| --- | --- |
+| `ok` | `result` is one returned value, an array of several values, or `[]` for none. |
+| `err` | The procedure refused. `result` is null. An `error` field carries any refusal payload. |
+| `trap` | A worker fault unwound the call. The command exits 1. |
 
-`run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Name `main` when passing inputs to it. With no inputs you may omit its name. A [service entry](../core/spec/SPEC.md#reference-execution-options) reports `rows`.
+Named inline edits appear in `edits` on either return. `mutableBytes` shows
+the final contents of editable byte buffers in argument order, even after a
+fault. A tool failure such as reaching the Reference step limit has no
+returned frame.
 
-For an `f32` or `f64` procedure slot, file and project calls accept a decimal such as `-1.2e+3` or `bits:WORD`. Results carry the unsigned IEEE bits. Write `-0.0` to pass negative zero. In a JSON array, quote `"-0.0"` or use a string such as `"bits:0x80000000"` for `f32`. [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
-
-For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
-
-<!-- vive:run -->
-```sh
-./vive run surface/spec/examples/sum.vive sum_to 21
-```
-
-```json
-{"status":"err","result":null}
-```
-
-Use `./vive surface` or `./vive core` before a file command to select the driver explicitly. The dedicated `./surface/vive` launcher runs the same Surface driver. The checkout’s [arithmetic research control](../docs/numeric-control.md) requires `./vive numeric`.
+For the [Core host ABI](../core/spec/SPEC.md#reference-execution-options),
+use `./vive run FILE NAME VALUE...`. That positional form and `opt probe`
+use numeric carriers, including 0 or 1 for Booleans and unsigned words for
+floating bits. For a closed service, use `./vive run FILE --observe` to
+see physical rows and protocol receipts.
 
 ## Pass inputs to an entry
 
-For a value function, pass decimal integers and `true` or `false`. Type large integers directly. The JSON result uses a decimal string when its magnitude exceeds 2⁵³ − 1.
+Pass integers in decimal and Booleans as `true` or `false`. Use `hex:`
+followed by byte pairs for a byte view and `span:` followed by comma-separated
+decimal words for a word span. Alternatively, pass the whole argument list
+as one JSON array. Inside JSON, quote integers whose magnitude exceeds
+2⁵³ − 1. In the result, such integers are decimal strings.
+
+For `f32` or `f64`, pass a decimal or `bits:WORD`. In a JSON array,
+quote negative zero and bit patterns. Floating results and edits use
+`"bits:WORD"` so another call can recover signed zero and every NaN
+payload. The [example](spec/examples/observations.vive) keeps the bits of
+`x` when `active` is false.
 
 <!-- vive:run -->
 ```sh
-./vive run surface/tests/numeric/signed/source.vive --entry add --inputs -9223372036854775808 1
+./vive run surface/spec/examples/observations.vive --entry reset --inputs '["-0.0",false]'
 ```
 
 ```json
-{"status":"ok","value":"-9223372036854775807"}
+{"status":"ok","result":false,"edits":{"x":"bits:9223372036854775808"}}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. If the prefix is wrong, the diagnostic names the parameter and expected prefix. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
+This call writes the first byte, then refuses the read at index 9.
 
 <!-- vive:run -->
 ```sh
-./vive run surface/std/words.vive --entry total --inputs span:2,3,5
+./vive run surface/spec/examples/observations.vive --entry replace --inputs hex:0123 9
 ```
 
 ```json
-{"status":"ok","value":10}
+{"status":"err","result":null,"error":11,"mutableBytes":[[42,35]]}
 ```
 
-For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. When you bind inputs for `build` or `emit-core`, use scalar arguments and results.
-
-The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
-
-<!-- vive:run -->
-```sh
-./vive run core/spec/examples/borrowed-fields.vive --entry field_pair --inputs hex:000100000000 0
-```
-
-```json
-{"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
-```
-
-For a framed procedure, `value` repeats the physical `result`. Check `status` even when the command exits 0. For example, `--inputs hex:00 0` is too short for the read. It returns `{"status":"err","result":null,"value":null}`.
-
-In a [mixed file](../core/tests/integration/typed_modules/mixed.vive), the selected declaration determines the format. The value function `round` converts the next integer back to `Temp`, whose upper bound is 9. With input 9 it traps. The framed caller `test` propagates the refusal on its `err` exit.
-
-<!-- vive:run exit=1 -->
-```sh
-./vive run core/tests/integration/typed_modules/mixed.vive --entry round --inputs 9
-```
-
-```json
-{"status":"trap"}
-```
-
-Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
-
-If an argument cannot be parsed, `S_INPUT` identifies its position after `--inputs`. If the count is wrong, the diagnostic lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
+If parsing fails, `S_INPUT` identifies the argument or its field. A count
+error lists the expected labels in order. Each aggregate counts as one input.
 
 ## Read a record or tagged result
 
-A typed file call returns a copyable record as an object with named fields. For a `Result` or named sum, `tag` gives the constructor and `payload` lists its active values. An alternative without arguments has an empty payload.
+Use an object with the declared field names for a record. A variant takes
+a case name in `tag` and an array of ordered fields in `payload`. Fixed
+arrays take one element per position. These rules also apply to nested
+fields. To supply one array argument, wrap it in the argument list, as in
+`--inputs '[[1,2,3]]'`.
 
 <!-- vive:run -->
 ```sh
-./vive run surface/tests/records/outcomes/public/packets.vive --entry make_result --inputs 7 true
+./vive run surface/spec/examples/observations.vive --entry echo \
+  --inputs '{"tag":"Hit","payload":[{"count":"18446744073709551615","temp":"bits:0","flags":[true,false]}]}'
 ```
 
 ```json
-{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+{"status":"ok","result":{"tag":"Hit","payload":[{"count":"18446744073709551615","temp":"bits:0","flags":[true,false]}]}}
 ```
 
-With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
-
-To pass a copyable record or alternative as an argument, give `--inputs` the same JSON object you would read from `value`. Use the declared field names in any order. A `payload` array follows the constructor’s argument order. Quote large integers inside these objects as you would in a JSON input array.
-
-<!-- vive:run -->
-```sh
-./vive run surface/tests/records/outcomes/public/packets.vive --entry copy_result \
-  --inputs '{"tag":"Ok","payload":[{"ready":true,"left":7}]}'
-```
-
-```json
-{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
-```
+JSON calls can open public representations with copy and forget permission.
+For owners and opaque layouts, write a Vive caller that handles the value
+and returns an observable result.
 
 ## Call a package function by its declared types
 
@@ -141,7 +121,7 @@ Use `vive signature PROJECT` to find the public name and argument order. This [p
 ```
 
 ```json
-{"status":"ok","result":1}
+{"status":"ok","result":true}
 ```
 
 Both success and refusal exit 0. Read `status` and inspect any returned byte edits. An invalid input fails before the call. To run a packed copy, [include the checked bodies](../core/design/packages.md#what-a-library-publishes) for the entry and its callees.
@@ -161,7 +141,7 @@ out=$(mktemp -d)
 {"status":"ok","rows":[{"bank":0,"next":0,"word":210,"receipts":[],"saved":[]}]}
 ```
 
-The binary prints Core's observation. Its first row holds the result word, 210. The Surface `run` command decodes that row into the `value` field. Use `emit-core` with the same `--entry` and `--inputs` to inspect the program before native compilation. For a command-line application with runtime arguments, use the [package driver](../core/design/packages.md#build-and-run-an-application). The [key-value server](../examples/durable-kv/README.md) includes a manifest, client and shutdown instructions.
+The binary prints Core's observation. Its first row holds the result word, 210. The typed `run` command observes the declared result directly. Use `emit-core` with the same `--entry` and `--inputs` to inspect the program before native compilation. For a command-line application with runtime arguments, use the [package driver](../core/design/packages.md#build-and-run-an-application). The [key-value server](../examples/durable-kv/README.md) includes a manifest, client and shutdown instructions.
 
 Add `--debug` to step through the original files and imported calls. It
 selects `-O0`. Use `--debug-info` to keep the selected `--opt` level

@@ -65,18 +65,19 @@ structure HostEntry where
   private inputCount : Nat
   private engine : Scheduler.Engine
 
-def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
+def prepareHostEntry (p : Checked) (name : String) (objects := false) : Result HostEntry := do
   let p := (← lowerKeys p name).declineAssembly
   if let some foreign := p.procs.find? (·.decl.nativeLeaf.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallableRoot p proc.decl.name
-  let vacant ← proc.decl.hostEntryResults (byteSlices := true)
+  let vacant ← proc.decl.hostEntryResults (objects := objects) (byteSlices := true)
   let outputs := proc.decl.withHostExit true vacant.length fun live => vacant.filter fun (s,_) => live s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length, .select p⟩
 
 /-- Construct the fresh argument frame and its external byte regions. -/
-@[inline] def HostEntry.bind (entry : HostEntry) (inputs : List HostInput) : Result (Slots × Memory) := do
+@[inline] def HostEntry.bindWith (entry : HostEntry) (inputs : List α)
+    (read : Slot → α → Array ByteArray → Result (Value × Array ByteArray)) : Result (Slots × Memory) := do
   unless entry.inputCount == inputs.length do throw s!"value entry expects {entry.inputCount} input(s)"
   let mut args := #[]
   let mut regions := entry.program.byteData.map ByteArray.mk
@@ -85,11 +86,15 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
     if slot.live then
       let input :: rest := remaining | throw "missing host input"
       remaining := rest
-      let (value,next) ← (bindHostInput entry.program slot.ty input regions).mapError fun e => s!"'{slot.name}': {e}"
+      let (value,next) ← read slot input regions
       args := args.push (some value)
       regions := next
     else args := args.push none
   return (args, { regions })
+
+@[inline] def HostEntry.bind (entry : HostEntry) (inputs : List HostInput) : Result (Slots × Memory) :=
+  entry.bindWith inputs fun slot input regions =>
+    (bindHostInput entry.program slot.ty input regions).mapError fun e => s!"'{slot.name}': {e}"
 
 /-- Observe a terminal frame and the external regions after its last write. -/
 @[inline] def HostEntry.report (entry : HostEntry) (stop : Stop) (mem : Memory) : Result (RunReport × Array ByteArray) := do
@@ -108,7 +113,7 @@ def HostEntry.invoke (entry : HostEntry) (args : Slots) (policy : RunPolicy)
     (fuel : Nat) (memory : Memory) : Result (Stop × Memory) :=
   entry.engine.run entry.program entry.proc args policy fuel memory
 
-theorem HostEntry.invokes (made : prepareHostEntry p name = .ok entry) :
+theorem HostEntry.invokes (made : prepareHostEntry p name objects = .ok entry) :
     entry.invoke args policy fuel memory = Scheduler.callable entry.program entry.proc args policy fuel memory := by
   unfold prepareHostEntry at made
   obtain ⟨g,_,made⟩ := Result.bind_ok made

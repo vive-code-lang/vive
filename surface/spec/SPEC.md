@@ -6453,29 +6453,23 @@ mode mismatch identifies the formal and the required argument form.
 #### Integer inputs and results in JSON
 
 <a id="s-tool-001"></a>
-**S-TOOL-001 - Exact integers in Surface tools.** Surface encodes an integer according to its mathematical value so a JSON consumer using binary64 can recover every bit. Use the same encoding in the `--inputs` array and when reading a `run` result.
+**S-TOOL-001 - Typed Reference calls.** File and package `run --entry` commands bind live inputs in declaration order. A normal return gives `status: "ok"` and `result`. An ordinary refusal gives `status: "err"`, `result: null` and any refusal payload in `error`. One value appears directly. Several appear in declared exit order as an array. An empty success gives `[]`. On either exit, named inline edits appear in `edits`. A worker fault gives `status: "trap"` and exit status 1. The `mutableBytes` arrays show completed external writes in argument order, including writes before a fault.
 
-When a file mixes value functions and framed procedures, a public value function selected by `--entry` keeps its declared input and result types. Its typed `run` reports `value` on success and `status: "trap"` on refusal. Scalar `build` and `emit-core` bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.
-
-For an `f32` or `f64` procedure input, supply a decimal or `bits:WORD`.
-In a JSON array, use a string for an exact bit pattern or negative zero.
-The procedure reports floating results as unsigned integer bit patterns.
-To read all 64 bits, use a JSON reader that preserves large integers.
-[Core host contract](../../core/spec/SPEC.md#vc-013)
-
-The following encoding applies to Surface value functions.
+The following encodings apply at every nesting level.
 
 | Value | JSON representation | Example |
 | --- | --- | --- |
 | Integer from −(2⁵³−1) through 2⁵³−1, inclusive | Number | `9007199254740991` |
-| Integer outside that interval | Decimal string with an optional minus sign and no leading zeros, plus sign, decimal point or exponent | `"9007199254740992"` |
-| Bool | Boolean | `true` |
+| Integer outside that interval | Canonical decimal string | `"9007199254740992"` |
+| `bool` | Boolean | `true` |
+| `f32` or `f64` | String with the unsigned IEEE payload | `"bits:2147483648"` |
+| Record | Object with exactly the declared fields | `{"left":3,"ready":true}` |
+| Variant | Case name and ordered fields | `{"tag":"Err","payload":[7]}` |
+| Fixed array | Ordered elements | `[false,true]` |
 
-The CLI decodes integer arguments before checking their declared domains. A domain with a negative lower bound uses a signed 64-bit carrier. Other domains use an unsigned 64-bit carrier. A bare unsafe number, a quoted small integer, a fractional number, a malformed decimal string or an integer outside the carrier is an input error (`S_INPUT`, exit status 2). Bool requires a JSON boolean. A well-encoded input can still fail the entry's domain check.
+Use one `--inputs` token per input or a single JSON array of inputs. Bare decimal integer tokens accept the full carrier range. Inside JSON, a bare unsafe integer, quoted small integer, fractional integer, malformed decimal string or value outside the declared domain gives `S_INPUT`. Floating inputs also accept decimal literals and hexadecimal bit patterns. Quote a decimal negative zero inside JSON. A byte view takes `hex:` and a word span takes `span:`. JSON opens only copyable, forgettable aggregate representations whose fields are accessible to the caller. [Examples](../BUILDING.md#pass-inputs-to-an-entry)
 
-Surface applies this encoding to public API data before fingerprinting, Core query reports, editor and context metadata, CLI results and integer fields in source maps. Existing safe integer encodings and their fingerprints are stable. Text and null retain their JSON types. The checker uses exact integers internally. The C and Rust ABI and [standalone observation executables](#s-build-001) carry raw Core words. `run` decodes the word using the declared result type before formatting the JSON value. For example, the unsigned word 2⁶⁴−1 represents −1 in a [signed result](#s-numeric-005). [Wire implementation](../../core/Vive/Surface/Driver/Wire.lean) · [Full-word and JavaScript cases](../tests/numeric/full-word/README.md)
-
-For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/Arguments.lean) characterizes exactly which decoded JSON arrays the driver accepts. The [rejection theorem](../../proofs/lean/ViveProofs/Wire/Diagnostics.lean) places every invalid input at the declaration site with code `S_INPUT`. When a successful observation carries the word of a parameter of the same type, the [result theorem](../../proofs/lean/ViveProofs/Wire.lean) recovers the original JSON value.
+The [integer codec](../../proofs/lean/ViveProofs/Wire/Integer.lean) characterizes exact input and output and the [binary64 theorem](../../proofs/lean/ViveProofs/Wire/Binary64.lean) covers recovery by a binary64 reader. The [scalar call theorem](../../proofs/lean/ViveProofs/Wire/Call.lean) relates the [typed caller’s](../../core/Vive/Compiler/HostCall/Typed.lean) input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A [standalone executable](#s-build-001), a positional Core call and the [native ABI](../../core/spec/SPEC.md#vc-013) expose their physical carriers.
 
 #### Inspect a package's public callables
 

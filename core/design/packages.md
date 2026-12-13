@@ -391,7 +391,9 @@ packet=core/tests/integration/packages/mixed
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The full input returns 1. The short input returns 0. `signature` reports
+The full input returns `true`. The short input returns `false`.
+Package and file calls with `--entry` use the same
+[typed JSON format](../../surface/BUILDING.md#pass-inputs-to-an-entry). `signature` reports
 the declared roles and `inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
