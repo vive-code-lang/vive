@@ -24,9 +24,8 @@ private def observation (entry : Root) (r : Request) : IO (Optimizer.Options →
   if r.emit == "c" || r.stage == "c" then
     return fun options => IO.ofExcept (entry.cExport {r with options} fun _ unit => unit.code)
   if r.emit == "reference" then
-    let result ← IO.ofExcept do
-      if let .ok abi := HostCall.prepare p entry.name r.inputs then return (← abi.reference p entry.name).compress
-      Compiler.reference p (entry.name :: r.inputs)
+    let result ← IO.ofExcept <|
+      Compiler.reference p (entry.spelling :: r.inputs) (fun _ => .ok entry.name) entry.typeLabel
     return fun _ => pure result
   if r.stage == "loops" then return loops entry r
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r

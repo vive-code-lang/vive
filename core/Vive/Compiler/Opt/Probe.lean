@@ -25,7 +25,7 @@ private structure ReferenceProbe where
   ns : Nat
 
 private def observe (entry : Root) (r : Request) : ExceptT String IO ReferenceProbe := do
-  let abi ← liftExcept (HostCall.prepare entry.program entry.name r.inputs)
+  let abi ← liftExcept (HostCall.prepare entry.program entry.name r.inputs entry.typeLabel)
   let start ← IO.monoNanosNow
   let observed ← liftExcept (abi.observeReference entry.program entry.name)
   let elapsed := (← IO.monoNanosNow) - start

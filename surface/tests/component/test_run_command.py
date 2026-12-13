@@ -80,9 +80,14 @@ pub fn other():word
             archive = root / "digits.vpkg"
             (root / "vive.toml").write_text('[package]\nlanguage="1"\nname="digits"\nversion="1"\nsources=["root.vive"]\n')
             subprocess.check_output([ROOT / "vive", "package", "pack", root, "--body", "*", "-o", archive])
-            calls = [[target, "--entry", "choose", "--inputs", "10"] for target in (src, root, archive)]
-            for args in [[src, "choose", "10"], *calls]:
-                bad = subprocess.run([ROOT / "vive", "run", *args], capture_output=True, text=True)
+            replay = root / 'digits.vir'
+            subprocess.check_output([ROOT / 'vive', 'opt', 'repro', src, 'choose', '--out', replay])
+            calls = [["run", target, "--entry", "choose", "--inputs", "10"] for target in (src, root, archive)]
+            calls += [["run", src, "choose", "10"],
+                      ["opt", "replay", replay, "choose", "--emit", "reference", "--", "10"],
+                      ["opt", "probe", replay, "choose", "--", "10"]]
+            for args in calls:
+                bad = subprocess.run([ROOT / "vive", *args], capture_output=True, text=True)
                 self.assertNotEqual(bad.returncode, 0)
                 self.assertIn("outside Number (0..=9)", bad.stderr)
 

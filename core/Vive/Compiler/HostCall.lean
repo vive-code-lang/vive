@@ -154,8 +154,9 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
   let args ← (live.zip inputs).mapM fun (s,value) => read {s with name := label s.name} value
   return ⟨args,outputs,errors,edits⟩
 
-def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
-  prepareWith p root inputs (fun s x => Argument.prepare s x)
+def prepare (p : Checked) (root : String) (inputs : List String)
+    (names : String → Option String := fun _ => none) : Result HostCall :=
+  prepareWith p root inputs (fun s x => Argument.prepare s x names)
 
 /-- In pointer mode a refused call must leave the caller's sentinels intact. -/
 structure Observation where
@@ -212,9 +213,6 @@ def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100
   let entry ← prepareHostEntry p root
   let (stop, mem) ← abi.invoke entry fuel policy
   abi.observe stop (mem.regions.drop entry.program.byteData.size)
-
-def reference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : Result Json :=
-  toJson <$> abi.observeReference p root fuel
 
 end HostCall
 end Vive.Compiler

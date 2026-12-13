@@ -30,6 +30,9 @@ def Root.inFile (program : Checked) (files : Source.Files) (root : String) : Res
   let name ← Entries.inspectFile program files file root
   return {program,name,spelling := root,types := ⟨(files.names.getD file {}).nominals⟩}
 
+def Root.typeLabel (entry : Root) (symbol : String) : Option String :=
+  (Source.preferredNames entry.types.bindings)[symbol]?
+
 def Root.selector (entry : Root) (worker : String) : String :=
   if worker == entry.spelling then entry.name else entry.types.call worker
 

@@ -31,7 +31,7 @@ theorem words (tokens : Headers p) (n : String) :
   rfl
 
 theorem abi (p : Checked) (root : String) (inputs : List String) :
-    HostCall.prepare (graph p) root inputs = HostCall.prepare p root inputs := by
+    HostCall.prepare (graph p) root inputs names = HostCall.prepare p root inputs names := by
   simp only [HostCall.prepare,HostCall.prepareWith,entry,then_map]
   rfl
 
