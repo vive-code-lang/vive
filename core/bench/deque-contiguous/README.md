@@ -1,6 +1,20 @@
 # Contiguous deque storage
 
-To replay wrapped-ring movement and custody, run `python3 bench/deque-contiguous/check.py "$PWD" /tmp/vive-deque-contiguous` from `core/`. Use `check_ranges.py` for the separate range receiver.
+The [deque probe](contiguous.vive) records both run lengths and the capacity
+before and after conversion. It drains each mandatory ticket in logical order.
+The [sparse probe](occupied.vive) records the full table, including holes,
+after an accepted or refused rotation. The [word benchmark](measure.vive)
+shares its fill and drain with [indexed removal](../deque-swap/workload.vive).
+
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation)
+and run both probes. The instruction comparison also needs Clang 18 and Valgrind.
+
+```sh
+out=$(mktemp -d)
+python3 bench/deque-contiguous/check.py "$PWD" "$out/deque"
+python3 bench/deque-contiguous/check_ranges.py "$PWD" "$out/sparse"
+CC=clang-18 python3 bench/deque-contiguous/profile.py "$PWD" "$out/conversion"
+```
 
 `deque_make_contiguous` rearranges a deque in place. It keeps the capacity, logical order and every resident, including elements with a settlement duty. Afterwards the first run returned by `deque_runs` contains every element and the second is empty. Rust returns a mutable slice directly. Vive callers borrow the deque again to inspect its new run. [Deque implementation](../../std/owned_deque.vive) · [Rust parity row](../deque-transfer/results/rust-vecdeque-1.88.tsv)
 

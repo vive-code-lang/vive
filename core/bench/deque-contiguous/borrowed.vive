@@ -1,8 +1,3 @@
-proc wrong in cells:slots<word> ok = err =
-  locals item:ref<word>
-  slots.borrow item cells 0 ?
-  slots.rotate cells 0 1 2 -> restored restored
-restored:
-  drop item
-  return ok
-end
+pub fn wrong edit cells:slots<word>
+  using item := &cells[0]
+  slots.rotate cells 0 1 2 ?

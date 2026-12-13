@@ -1,45 +1,17 @@
-import std.owned_deque (Deque, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back, deque_push_front)
+import "../deque-swap/workload.vive" (Fill, drain_word)
+import std.owned_deque (deque_init, deque_make_contiguous)
 
-extern c proc meter = rotation_meter in active:word ok = err =
+extern c fn meter(active:word) = rotation_meter
+places: word
+arithmetic wrapping
 
-pub proc contiguous_words in cap:word n:word front:word result?:word ok = result err =
-  locals deq:Deque<word> i:word item:word gate:word h:word
-  call deque_init<word> deq cap ?
-  set i 0
-fill:
-  lt i n else begin
-  add item i 1
-  lt i front -> push_front push_back
-push_front:
-  call deque_push_front<word> deq item -> advanced failed
-push_back:
-  call deque_push_back<word> deq item -> advanced failed
-advanced:
-  add i i 1
-  jump fill
-begin:
-  set gate 1
-  call meter gate -> contiguous contiguous
-contiguous:
-  call deque_make_contiguous<word> deq else marked_failure
-  set gate 0
-  call meter gate -> settled settled
-settled:
-  set h 7
-drain:
-  call deque_pop_front<word> deq item else empty
-  mul h h 33
-  add h h item
-  drop item
-  jump drain
-empty:
-  drop deq
-  move h result
-  return ok
-marked_failure:
-  set gate 0
-  call meter gate -> failed failed
-failed:
-  drop deq
-  return err
-end
+pub fn contiguous_words cap n front -> result
+  q := deque_init<word>(cap)?
+  using on fail q
+    expand Fill false q n front 1
+    invoke meter 1 either
+    on fail
+      invoke meter 0 either
+    deque_make_contiguous(edit q)?
+    invoke meter 0 either
+  return drain_word(move q, 7)?

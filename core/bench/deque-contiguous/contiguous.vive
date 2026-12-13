@@ -1,103 +1,58 @@
-import std.owned_deque (Deque, DequeRun, deque_capacity, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_run_len, deque_runs)
+import std.owned_deque (
+  Deque, deque_capacity, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back,
+  deque_push_front, deque_release_empty, deque_run_len, deque_runs
+)
 
 pub resource Ticket box:owner
+type Ring = Deque<Ticket>
+places: word
+arithmetic wrapping
 
-proc emit in out:mutbytes pos:word value:word ok = err =
-  locals at:word
-  shl at pos 3
-  bytes.write out at u64le value ?
-  add pos pos 1
-  return ok
-end
+fn emit edit out:mutbytes edit pos, value
+  out.u64le[pos] = value
+  pos++
 
-proc geometry in deq:ref<Deque<Ticket>> out:mutbytes pos:word ok = err =
-  locals first:DequeRun<Ticket>@deq second:DequeRun<Ticket>@deq cap:word a:word b:word
-  call deque_capacity<Ticket> deq cap ?
-  call deque_runs<Ticket> deq first second ?
-  call deque_run_len<Ticket> deq first a else failed_runs
-  call deque_run_len<Ticket> deq second b else failed_runs
-  drop first
-  drop second
-  call emit out pos cap ?
-  call emit out pos a ?
-  call emit out pos b ?
-  return ok
-failed_runs:
-  drop first
-  drop second
-  return err
-end
+fn geometry q:&Ring edit out:mutbytes edit pos
+  cap := deque_capacity(q)?
+  first, second := deque_runs(q)?
+  using first
+  using second
+  a := deque_run_len(q, first)?
+  b := deque_run_len(q, second)?
+  emit(edit out pos, cap)?
+  emit(edit out pos, a)?
+  emit(edit out pos, b)?
 
-proc settle in deq:Deque<Ticket> ok - err -
-  locals item:Ticket box:owner
-drain:
-  call deque_pop_front<Ticket> deq item else empty
-  unpack item box
+fn settle take item:Ticket
+  unpack item ..
   drop box
-  jump drain
-empty:
-  call deque_release_empty<Ticket> deq -> done drain
-done:
-  return ok
-end
 
-pub proc contiguous_case in out:mutbytes cap:word n:word front:word repeats:word duplicates:word result?:word ok = result err =
-  locals deq:Deque<Ticket> view:ref<Deque<Ticket>> i:word tag:word item:Ticket box:owner pos:word
-  call deque_init<Ticket> deq cap ?
-  set i 0
-  set pos 0
-fill:
-  lt i n else before
-  set tag i
-  eq duplicates 0 -> unique repeat_tag
-repeat_tag:
-  and tag tag 3
-unique:
-  add tag tag 1
-  owner.from box tag else failed
-  pack item box
-  lt i front -> push_front push_back
-push_front:
-  call deque_push_front<Ticket> deq item -> advanced held
-push_back:
-  call deque_push_back<Ticket> deq item -> advanced held
-advanced:
-  add i i 1
-  jump fill
-before:
-  ref.local view deq
-  call geometry view out pos else failed_view
-  drop view
-  set i 0
-contiguous:
-  lt i repeats else after
-  call deque_make_contiguous<Ticket> deq else failed
-  add i i 1
-  jump contiguous
-after:
-  ref.local view deq
-  call geometry view out pos else failed_view
-  drop view
-drain:
-  call deque_pop_front<Ticket> deq item else empty
-  unpack item box
-  owner.load tag box 0 else failed_box
-  call emit out pos tag else failed_box
-  drop box
-  jump drain
-empty:
-  call deque_release_empty<Ticket> deq else failed
-  set result pos
-  return ok
-failed_view:
-  drop view
-  jump failed
-held:
-  unpack item box
-failed_box:
-  drop box
-failed:
-  call settle deq -> refused refused
-refused:
-  return err
-end
+fn finish take q:Ring
+  while true
+    while try invoke deque_pop_front(edit q, item)
+      settle(move item)
+    if try deque_release_empty(move q) return
+
+pub fn contiguous_case edit out:mutbytes, cap n front repeats duplicates -> result
+  q := deque_init<Ticket>(cap)?
+  on fail finish(move q)
+  for i in ..n
+    tag := if duplicates == 0 then i else i & 3
+    item := Ticket(owner.from(tag + 1)?)
+    on fail settle(move item)
+    if i < front
+      deque_push_front(edit q, move item)?
+    else
+      deque_push_back(edit q, move item)?
+
+  pos := 0
+  geometry(&q, edit out pos)?
+  repeat repeats
+    deque_make_contiguous(edit q)?
+  geometry(&q, edit out pos)?
+  while try invoke deque_pop_front(edit q, item)
+    unpack item ..
+    using box
+    emit(edit out pos, box[0])?
+  deque_release_empty(move q)?
+  return pos
