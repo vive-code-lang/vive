@@ -14,7 +14,7 @@ private def host (args : List String) : IO UInt32 := do
   child.wait
 
 private def request (session? : Option Core.Declarations.Session) (r : Json) :=
-  handle r (fun op obj => Authoring.request op obj session?) session?
+  handle r Authoring.request session?
 
 private def dispatch (o : Options) : IO UInt32 := do
   let req := o.request.setObjVal! "opt" o.opt

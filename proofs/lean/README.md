@@ -1,6 +1,6 @@
 # Vive’s formal specification
 
-A Vive certificate relates an entry’s source definition to the Core graph the compiler selects for it. The reader checks the selected workers, infers their types and verifies the conditions for executing the graph. Start with [`Specification.certifyBrace`](ViveProofs/Specification.lean#L98) for a Surface module in a string, [`Specification.certify`](ViveProofs/Specification.lean#L93) for captured files or [`Specification.certifyPackage`](ViveProofs/Specification.lean#L103) for decoded package units and their retained sources.
+A Vive certificate relates an entry’s source definition to the Core graph the compiler selects for it. The reader checks the selected workers, infers their types and verifies the conditions for executing the graph. Start with [`Specification.certifyText`](ViveProofs/Specification.lean#L103) for a Surface module in a string, [`Specification.certify`](ViveProofs/Specification.lean#L93) for captured files or [`Specification.certifyPackage`](ViveProofs/Specification.lean#L108) for decoded package units and their retained sources.
 
 ## Certify a module
 
@@ -12,13 +12,13 @@ lake env lean --stdin <<'LEAN'
 import ViveProofs.Specification
 open ViveProofs.Specification
 
-#eval (certifyBrace "module demo; pub id(x:bool)->bool => x;" "id").isOk
+#eval (certifyText "pub fn id(x:word):word => x" "id").isOk
 #check Certificate.sound
 #print axioms Certificate.sound
 LEAN
 ```
 
-The first query returns `true`. The same function can use the block body `{ return x; }`. The next two queries print the theorem with its premises and the axioms it uses. [File examples](CheckExamples.lean) run the reader on a Surface module, a Core entry with a foreign provider and a scheduled worker.
+The first query returns `true`. For a block body, replace `=> x` with an indented `return x` on the next line. The next two queries print the theorem with its premises and the axioms it uses. [File examples](CheckExamples.lean) run the reader on a Surface module, a Core entry with a foreign provider and a scheduled worker.
 
 For a captured client with a supplied library, use [`Specification.certifyClient`](ViveProofs/Specification.lean#L110) and load both paths with `Supplied.Snapshot.load`. The [whole-module readers](ViveProofs/Specification/Modules.lean) `certifyModule`, `certifyClientModule` and `certifyPackageModule` collect certificates for all eligible local procedures, including private helpers. Read `.roots` and use `.get` with a membership proof. [`module_iff`](ViveProofs/Specification/Modules.lean#L38) characterizes success by the corresponding individual checks. An empty eligible set succeeds. [Library client](checks/Libraries.lean)
 
@@ -140,7 +140,7 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
 
 ## Follow a Surface rule
 
-- [`Grammar.certifyFile`](ViveProofs/Grammar.lean#L52) takes the [Surface EBNF](../../surface/spec/grammar.ebnf), captured files and an entry name. It certifies the compiled entry and a `program` derivation for the file declaring it. [`FileCertificate.origin`](ViveProofs/Grammar.lean#L68) ties the selected implementation to that declaration. [`Grammar.certifyBrace`](ViveProofs/Grammar.lean#L25) checks a standalone value module in a string. [`Document.bodyRange`](ViveProofs/Parser/Declarations/BodyRange.lean) identifies the matching `{` and `}` or `=>` and `;` for a statement function. [`Region.copy`](ViveProofs/Inference/Package/Spans.lean) proves that a published scheme copies through its closing token.
+- [`Grammar.certifyFile`](ViveProofs/Grammar.lean#L30) takes the [Surface EBNF](../../surface/spec/grammar.ebnf), captured files and an entry name. It certifies the compiled entry and a `program` derivation for the file declaring it. [`FileCertificate.origin`](ViveProofs/Grammar.lean#L46) ties the selected implementation to that declaration.
 - [`Outline.graph_request`](ViveProofs/Effects/Api/Edits/Outline/Query.lean) covers a successful `authoring-graph` request with supplied source. For a parsed root, the outline locates every statement function’s body in that text. For a physical root, every function row reports `null` for its body.
 - [`Grammar.recognize`](ViveProofs/Grammar/Modules.lean#L95) decides whether a closed grammar derives the input under the selected value, mixed or indented profile. [Recognition theorem](ViveProofs/Grammar/Modules.lean) · [Character and token correspondence](ViveProofs/Grammar/Lexer/Programs.lean) It accounts for [adjacent type closers](ViveProofs/Grammar/Angles.lean) and [indentation](ViveProofs/Grammar/Layout.lean). [`DeclaredKeywords.identifier_iff`](ViveProofs/Grammar/Keywords.lean#L91) relates the [identifier rule](../../surface/spec/SPEC.md#s-lex-001) to reserved words and places in scope. [`search_iff`](ViveProofs/Grammar/Search.lean#L77) decides whether the given token list has a derivation, including recursive productions. [`parseModule_recognized`](ViveProofs/Parser/Declarations/Source.lean#L105) proves production parser success implies grammar membership under the plain-declaration and production-shape premises.
 - [Type inference](../../surface/spec/SPEC.md#s-infer-003) uses [`inference_iff`](../../core/Vive/Surface/Elaboration/Inference.lean#L280) to decide whether the generated equations, hints and use restrictions have a solution. [`Annotation.certify_iff`](../../core/Vive/Surface/Annotation/Decision.lean#L136) relates supplied annotations to the typing rules for a resolved body. [Inference guide](../../surface/design/inference-proof.md) [`checkPrepared_finite`](ViveProofs/Inference/Templates/Termination.lean#L120) gives a finite specialization path after template collection, body inference and constraint solving.
