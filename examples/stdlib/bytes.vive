@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Fill an eight-byte window with 0xAA, then reverse the window in place.
-module stdlib_bytes;
-import std.bytes as b;
+module stdlib_bytes
+import std.byte_ranges (byte_fill, byte_is_filled)
 
-pub sum Report {
-  Ok(b.Count, Bool),
-  Unexpected
-}
+pub variant Report = Ok size:word filled:bool | Unexpected derive copy forget
 
-exercise(edit input:Bytes)->Report {
-  n:=b.fill(input,170);
-  if n!=8 { return Unexpected(); }
-  rev:=b.reverse(input);
-  if rev!=8 { return Unexpected(); }
-  return Ok(rev,true);
-}
-
-pub run(edit input:Bytes)->Report {
-  return exercise(input);
-}
+# Fill the window and check the resulting eight bytes.
+pub fn run(edit input:mutbytes):Report
+  on fail return Report.Unexpected()
+  byte_fill(edit input, 0, input.len, 170)?
+  guard input.len == 8
+  return Report.Ok(input.len, byte_is_filled(input, 170)? != 0)

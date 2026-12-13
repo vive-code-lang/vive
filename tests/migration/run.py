@@ -51,11 +51,12 @@ def packages(work, draft, vive):
                                    'std = { modules = "option format" }\n')
     (helper / "lib.vive").write_text("proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
-    (app / "lib.vive").write_text("fn main():word\n"
+    (app / "lib.vive").write_text("fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
+                                  "fn main():word\n"
                                   '  n := ascii_decimal("73", 99)?\n'
                                   "  invoke bump n y ?\n"
                                   "  let value:Option<u8> = Some(u8(y)?)\n"
-                                  "  return word(option_take(edit value)?)?\n")
+                                  "  return read(edit value)?\n")
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
@@ -87,7 +88,7 @@ def packed_family(path, draft, vive):
     path.write_text(family + "instantiate Read both\nfn main():word\n"
                     "  data:u8[4] := [1 2 3 4]\n  return both(data[..], 1)?\n")
     assert main(args, draft=draft, vive=vive) == 0
-    assert run(vive, "run", path, "--entry", "main")["value"] == 0x0302 + 0x0203
+    assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
 
 def check(draft, vive):
@@ -111,7 +112,7 @@ def check(draft, vive):
                         raise RuntimeError(f"{name} needs migration review")
                     options = []
                 result = run(compiler, "run", path, "--entry", "main", *options)
-                assert result["status"] == "ok" and result["value"] == word, (name, result)
+                assert result["status"] == "ok" and result["value" if compiler == old else "result"] == word, (name, result)
                 run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)

@@ -1,53 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Iterate over a deque, then remove and rotate its elements after the borrow ends.
-module stdlib_deque;
-import std.deque as d;
+module stdlib_deque
+import std.owned_deque (
+  Deque, deque_init, deque_iter, deque_iter_next, deque_len, deque_pop_front,
+  deque_push_back, deque_push_front, deque_remove, deque_rotate_left
+)
 
-pub sum Report {
-  Ok(d.Count, d.Value),
-  InitRefused,
-  Unexpected
-}
+pub variant Report = Ok size first:word | InitRefused | Unexpected derive copy forget
 
-exercise(edit deq:d.Deque) -> Report {
-  Ok(_) := d.push_back(deq,10) else return Unexpected();
-  Ok(_) := d.push_back(deq,20) else return Unexpected();
-  Ok(_) := d.push_front(deq,5) else return Unexpected();
-  Ok(initial) := d.len(deq) else return Unexpected();
-  if initial != 3 return Unexpected();
-  match d.iter(deq) {
-    Err(_) => return Unexpected();
-    Ok(walk) => {
-      Ok(first) := d.iter_next(deq,walk) else return Unexpected();
-      if first != 5 return Unexpected();
-      Ok(second) := d.iter_next(deq,walk) else return Unexpected();
-      if second != 10 return Unexpected();
-      Ok(third) := d.iter_next(deq,walk) else return Unexpected();
-      if third != 20 return Unexpected();
-      Err(_) := d.iter_next(deq,walk) else return Unexpected();
-    }
-  }
-  // Parent access is restored after the iterator arm closes.
-  Ok(_) := d.reserve(deq,4) else return Unexpected();
-  Ok(front) := d.get(deq,0) else return Unexpected();
-  if front != 5 return Unexpected();
-  Ok(middle) := d.remove(deq,1) else return Unexpected();
-  if middle != 10 return Unexpected();
-  Ok(_) := d.rotate_left(deq,1) else return Unexpected();
-  Ok(rotated) := d.get(deq,0) else return Unexpected();
-  if rotated != 20 return Unexpected();
-  Ok(remaining) := d.len(deq) else return Unexpected();
-  if remaining != 2 return Unexpected();
-  Ok(popped) := d.pop_front(deq) else return Unexpected();
-  if popped != 20 return Unexpected();
-  Ok(size) := d.len(deq) else return Unexpected();
-  if size != 1 return Unexpected();
-  return Ok(size,front);
-}
+fn read_first(edit root:&Deque<word>):word
+  using walk := deque_iter(edit root)?
+  using item := deque_iter_next(edit root, edit walk)?
+  let first:word
+  dup first item
+  return first
 
-pub run() -> Report {
-  Ok(deq) := d.init(4) else return InitRefused();
-  report := exercise(deq);
-  _ := d.release(deq);
-  return report;
-}
+# Close the iterator before changing the deque.
+pub fn run():Report
+  on fail return Report.InitRefused()
+  using queue := deque_init<word>(4)?
+  on fail return Report.Unexpected()
+  deque_push_back(edit queue, 10)?
+  deque_push_back(edit queue, 20)?
+  deque_push_front(edit queue, 5)?
+  first := read_first(&queue)?
+  guard deque_remove(edit queue, 1)? == 10
+  deque_rotate_left(edit queue, 1)?
+  guard deque_pop_front(edit queue)? == 20
+  return Report.Ok(deque_len(&queue)?, first)

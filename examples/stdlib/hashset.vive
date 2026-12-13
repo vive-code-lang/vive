@@ -1,34 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Insert three values, take one out by key, then remove another.
-module stdlib_hashset;
-import std.hashset as s;
+module stdlib_hashset
+import std.set
 
-pub sum Report {
-  Ok(s.Count),
-  InitRefused,
-  Unexpected
-}
+pub variant Report = Ok size:word | InitRefused | Unexpected derive copy forget
 
-exercise(edit set:s.Set) -> Report {
-  Ok(first) := s.insert(set,10) else return Unexpected();
-  if first != 1 return Unexpected();
-  Ok(second) := s.insert(set,20) else return Unexpected();
-  if second != 1 return Unexpected();
-  Ok(third) := s.insert(set,30) else return Unexpected();
-  if third != 1 return Unexpected();
-  Ok(found) := s.contains(set,20) else return Unexpected();
-  if found != 1 return Unexpected();
-  Ok(value) := s.take_item(set,20) else return Unexpected();
-  if value != 20 return Unexpected();
-  Ok(_) := s.remove(set,30) else return Unexpected();
-  Ok(size) := s.len(set) else return Unexpected();
-  if size != 1 return Unexpected();
-  return Ok(size);
-}
-
-pub run() -> Report {
-  Ok(set) := s.init(6) else return InitRefused();
-  report := exercise(set);
-  _ := s.release(set);
-  return report;
-}
+# Taking returns the stored item. Erasing releases it.
+pub fn run():Report
+  on fail return Report.InitRefused()
+  using items := set.init<word>(6)?
+  on fail return Report.Unexpected()
+  for i in 1..=3
+    inserted := set.insert_if_absent(edit items, i * 10)?
+    guard inserted == 1
+  query := 20
+  guard set.take(edit items, &query)? == 20
+  query = 30
+  set.erase(edit items, &query)?
+  return Report.Ok(set.len(&items)?)

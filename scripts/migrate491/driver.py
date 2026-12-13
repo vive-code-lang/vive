@@ -15,7 +15,7 @@ from . import (assignments, builtins, byte_index, call_order, calls, collections
 from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
-from .project import observe_project
+from .project import observe_project, same_roles
 
 FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, collections, imports,
                numbers, parallel, returns)
@@ -97,8 +97,14 @@ def compare_signatures(src, signatures, prefix=""):
         if old["kind"] == "physical":
             fields.append("frame")
         for field in fields:
-            if old[field] != new.get(field):
-                src.review(pos, f"{name} changed {field} from {old[field]} to {new.get(field)}")
+            expected, actual = old[field], new.get(field)
+            if expected == actual:
+                continue
+            names = getattr(src, "dependency_names", {})
+            if names and field in ("parameters", "success", "failure") and actual is not None:
+                if same_roles(expected, actual, names, old["type_params"]):
+                    continue
+            src.review(pos, f"{name} changed {field} from {expected} to {actual}")
 
 
 def check_project(vive, path, files, result, features):

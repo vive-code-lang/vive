@@ -15,7 +15,7 @@ Pass a **package directory** to the root `./vive` launcher for these programs. T
 
 The [search client](stdlib/search.vive) locates a key in a sorted word array. In `[1,4,4,6]`, searching for 4 returns `Bounds(1,3)` with an exclusive upper bound. Searching for 5 returns `Inserted(3)`, the index where it would fit.
 
-The import `std.search` selects the bundled value module and the Core procedures that implement the search.
+The client selects `binary_search` and `upper_bound` from `std.search`.
 
 <!-- vive:run -->
 ```sh
@@ -23,7 +23,7 @@ The import `std.search` selects the bundled value module and the Core procedures
 ```
 
 ```json
-{"status":"ok","value":{"tag":"Bounds","payload":[1,3]}}
+{"status":"ok","result":{"tag":"Bounds","payload":[1,3]}}
 ```
 
 To check the linked Core procedures and inspect the public contract, run both commands on the same file.
@@ -31,18 +31,22 @@ To check the linked Core procedures and inspect the public contract, run both co
 <!-- vive:run -->
 ```sh
 ./vive check examples/stdlib/search.vive
-./vive api examples/stdlib/search.vive --entry run
+./vive signature examples/stdlib/search.vive --entry run
 ```
 
-The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
+The function borrows a `span` of words and returns a `Report` with two cases.
+`match try binary_search(edit input, key)` binds the first equal index on
+success or the insertion index on refusal. Only a hit needs an upper bound.
 
-The vector client acquires its owner with
-`Ok(vec) := v.init(4) else return InitRefused();`. If a later operation
-fails in `exercise`, `run` still calls `v.release(vec)`. The map client
-uses `match h.into_iter(map)` because success transfers an iterator and
-refusal returns the map. Each arm releases the owner it receives.
+The [vector client](stdlib/vector.vive) binds its owner with
+`using vec := vector_init<word>(4)?`. The first refusal handler reports
+`InitRefused`. After acquisition, a refusal reports `Unexpected` and the
+scope releases the vector. The [map client](stdlib/hashmap.vive) transfers
+the map to an owning iterator and releases whichever owner is live.
 
-Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
+Other clients demonstrate [byte edits](stdlib/bytes.vive),
+[deque iteration](stdlib/deque.vive) and [hash sets](stdlib/hashset.vive).
+Find the modules in the [standard library guide](../core/std/README.md).
 
 ### Build the six clients together
 
@@ -53,16 +57,14 @@ files unchanged.
 <!-- vive:run -->
 ```sh
 work=$(mktemp -d)
-./vive surface run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
+./vive run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
 ./vive build examples/stdlib --cache "$work/cache" --kind shared -o "$work/clients.so" --header "$work/clients.h"
 ```
 
-The Surface call returns the same `Bounds(1,3)` value as the standalone
-client. Replace `surface run` with `package run` to see the physical
-`result` of `[0,1,3]`, the tag followed by its two indices.
-The generated header declares `vive_search` and the other five
-exports. See [standard value modules in packages](../core/design/packages.md#select-standard-modules)
-for a smaller example.
+The package call returns the same `Bounds(1,3)` result as the standalone
+client. The generated header declares `vive_search` and the other five
+exports. See [standard modules](../core/design/packages.md#select-standard-modules)
+and the [build and export guide](../surface/BUILDING.md).
 
 ## Reproduce a numeric experiment
 

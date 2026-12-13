@@ -1,6 +1,7 @@
 """Resolve package sources, including selected dependencies, with the draft tools."""
 from collections import defaultdict
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -89,6 +90,7 @@ def import_dependencies(src, routes):
             origin = next(iter(choices))
         if origin not in explicit and origin in choices:
             member = renamed(src, origin, name)
+            src.dependency_names[name] = choices[origin] + "." + member
             selected[choices[origin]].add(member if member == name else f"{member} as {name}")
     if selected:
         pos = src.tokens[0].start
@@ -98,6 +100,39 @@ def import_dependencies(src, routes):
         text = "\n".join(rows)
         src.replace(pos, pos, "\n" + text if src.braced else text + "\n", order=-2)
     return {key[4:] for key in selected if key.startswith("std.")}
+
+
+def qualify_imports(src, report):
+    for row in report["tree"]["imports"]:
+        target = report["modules"].get(row["alias"]["text"])
+        if not target:
+            continue
+        identity, module = target
+        package = identity.split("@")[0]
+        name = module if package == "std" else package + "." + module
+        src.dependency_names[row["alias"]["text"] + "."] = name + "."
+        path = row["path"]
+        if path["text"] != name:
+            start = src.offset(path["line"], path["column"])
+            src.replace(start, start + len(path["text"]), name)
+
+
+def same_roles(roles, actual, names, binders):
+    """Render selected types through their package route. Anchors keep slot names."""
+    def member(match):
+        name = match.group()
+        if name in binders:
+            return name
+        prefix, dot, label = name.rpartition(".")
+        return names.get(prefix + dot, prefix + dot) + label if dot else names.get(name, name)
+
+    def qualify(ty):
+        value, marker, anchor = ty.partition("@")
+        return re.sub(r"[A-Za-z_][\w.]*", member, value) + marker + anchor
+
+    return len(roles) == len(actual) and all(
+        old == new or dict(old, type=qualify(old["type"])) == new
+        for old, new in zip(roles, actual))
 
 
 def observe_project(path: Path, draft: Path, features=()):
@@ -127,8 +162,6 @@ def observe_project(path: Path, draft: Path, features=()):
         files = report.pop("files")
         report["spawn"] = list(map(locate, report["spawn"]))
         for name, info in files.items():
-            if tree := info.get("migration"):
-                tree["exports"] = package["exports"]
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
                 proc["origin"] = locate(proc["origin"])
@@ -143,6 +176,10 @@ def observe_project(path: Path, draft: Path, features=()):
             src = sources[file] = Draft(file, draft, {**report, **info})
             src.manifest = Path(package["manifest"])
             src.features = package["features"]
+            src.dependency_names = {}
+            if tree := info.get("migration"):
+                tree["exports"] = package["exports"]
+                qualify_imports(src, tree)
             src.module_prefix = modules.get(file, "")
             manifests[src.manifest].update(import_dependencies(src, routes))
 
