@@ -343,28 +343,15 @@ packet=core/tests/integration/packages/mixed
 
 The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
 
-For a value function with a stored implementation header, `declaration`
-locates the implementation in both the source package and its archive.
-For example, `packet.valid` points to `packets@1/policy.vive`, line 2,
-column 12. Its parameter types and result come from the shared
-[`packet` interface](../tests/integration/packages/mixed/interface.vive).
-
-Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
-to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. Select
-`packet.accept` to call a framed procedure with the same inputs. Its
-response repeats the physical `result` in `value` as in a file. To run
-a packed copy, include the reachable bodies with `pack --body '*'`.
-Both `run` forms accept the same qualified names in the archive.
+A reexport has the name callers use and the location of its defining declaration. The archive retains this header even when it omits the body. To run a packed copy, include the reachable bodies with `pack --body '*'`.
 If a checked body is missing, Reference names the procedure, its
 origin and the `--body` selection to use in the declaring package.
 For a private worker, use the full ID from the diagnostic or from
 `package calls`, including any source filename.
 
 The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
-covers both forms. Given the same request and byte payloads, reading certified
-images of the admitted package and its dependencies preserves the reply,
-including a logical call’s diagnostics. File reads and writes remain external.
+covers Reference calls. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -3982,11 +3969,11 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 {"module.read": {"requires": [], "ensures": ["isolated", "workerSafe"]}}
 ```
 
-Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
-For a logical `fn`, `frame.logical.edits` lists the edit inputs in declaration order. Pinning `frame` preserves those permissions even if the body leaves every input unchanged.
+Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 

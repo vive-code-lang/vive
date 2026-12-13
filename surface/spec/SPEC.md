@@ -6058,7 +6058,7 @@ Source visibility and host export have separate conditions. A public function wi
 
 #### Preserving a package promise
 
-Set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
+Set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
 For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The `numeric` requirement records the signedness, bounds and fixed-width requirements needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
 
@@ -8233,27 +8233,11 @@ For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/
 #### Inspect a package's public callables
 
 <a id="s-tool-002"></a>
-**S-TOOL-002 - Checked package signatures.** From the repository root, run `./vive package signature ROOT [--entry NAME]` on a source package directory or its root `.vpkg` archive. The report describes public logical Surface functions, required numeric schemes and public procedures with an admitted frame in that package. If `[package].sources` and the module `packet` both publish `valid`, the report lists both. Use `--entry valid` for the top-level procedure and `--entry packet.valid` for the module member. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed [required definitions](#s-infer-005) invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.
+**S-TOOL-002 - Checked package signatures.** Run `./vive signature ROOT [--entry NAME]` on a source package or its `.vpkg` archive. Each public spelling selects the checked declaration that defines it, including a reexport from a dependency. If the package root and its module `packet` both publish `valid`, use `--entry valid` for the root and `--entry packet.valid` for the module. Omit `--entry` to list both. A private or unknown name gives `S_SIGNATURE`. Each supplied module descriptor MUST agree with its registered origin.
 
-`templates` describes the root package's published declarations in the same
-form as the file query. Use an unqualified template name to select it. This
-lookup uses the stored declaration and its original source location.
-[Template lookup](../../core/design/packages.md#publish-source-templates)
+The `signatures` list is sorted by public name. Each row gives the defining source location, type parameters, labeled inputs with modes and defaults, results on both exits, physical frame and example calls. Type names use the publishing module's aliases. Two aliases for one worker each have their own row. The `templates` list describes [published templates](../../core/design/packages.md#publish-source-templates). The query works without the implementation bodies required by Reference.
 
-Rows in `signatures` are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. For a value function with a stored implementation header, `declaration` locates the implementation in source and archive queries. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
-
-A nonempty checked effect bound appears as `effects`. A package row reports the admitted contract, including a declared spawn bound even if its implementation never spawns. A monomorphic source query includes the checked requirements of private callees. An empty bound, including that of a pure numeric template, omits `effects` in the compact report. The canonical API distinguishes an absent annotation from an explicitly empty one. Callers must satisfy S-EFFECT-001.
-
-| Selection | Result |
-| --- | --- |
-| Private member or finalizer, even if malformed metadata marks the finalizer public | `S_VISIBILITY` |
-| Unknown name or missing module qualifier | `S_SIGNATURE` |
-| Public Core procedure with its checked header | A frame row with the original location, entry, exits and example calls |
-| Physical export in a logical-only projection without its checked header | `S_UNSUPPORTED` |
-
-[Package query](../../core/Vive/Compiler/Package/Signature.lean) · [Logical projection](../../core/Vive/Surface/Package/Signature.lean) · [Design](../tests/queries/package-signatures/DESIGN.md) · [Expected reports](../tests/queries/package-signatures/EXPECTED.json) · [Effect cases](../tests/queries/package-signatures/EFFECTS.md) · [Recorded checks](../tests/queries/package-signatures/QUALIFIED.md)
-
-The [logical query theorem](../../proofs/lean/ViveProofs/Signatures.lean) identifies each public row selected from the logical map, its original module and its compact fields. The command also adds admitted physical procedures and implementation locations. Those steps are outside this theorem. The [required-definition proof](../../proofs/lean/ViveProofs/Signatures/DecodeRequired.lean) follows each embedded body through the ordinary parser and numeric checker before selection. For two admitted logical maps with unique names, [visible agreement](../../proofs/lean/ViveProofs/Signatures/Agreement.lean) transfers a successful reply when the requested public metadata and visibility agree.
+The [query theorem](../../proofs/lean/ViveProofs/Signatures.lean) covers the [compiler request](../../core/Vive/Compiler/Package/Signature.lean) after the driver supplies module descriptors, declarations and templates. It relates the sorted reply to each selected public alias and its [defining header](../../proofs/lean/ViveProofs/Signatures/Projection.lean). For unique public names, a permutation of the same selected metadata preserves the reply. The theorem does not certify the Python driver's choice of inputs.
 
 ## Compilation budgets and agent cost
 

@@ -90,8 +90,7 @@ private def contracts (input : Program) (members : Array Member) (names : Option
       (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
     if p.capabilities.used then facts := ("grants",toJson p.capabilities) :: facts
     if let some f := d.bind (·.procedure) then
-      if let some shape := Compiler.Package.Promises.logicalShape? f.frame then
-        facts := ("logical",shape) :: facts
+      facts := ("logical",Compiler.Package.Promises.sourceShape f.frame) :: facts
     if let some ranges := input.authored.bounds[p.name]? then facts := ("ranges",toJson ranges) :: facts
     if let some declared := input.authored.shared[p.name]? then
       facts := ("value",declared) :: facts

@@ -45,30 +45,12 @@ def check_language(path, package):
             raise ValueError(f"{path} requires Vive {minimum} or later, found {release}.")
 
 
-def public_worker(pkg, image, name):
-    module, _, local = name.rpartition('.')
-    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
-    for member in api.get("functions", ()):
-        if member["name"] == local:
-            return member["symbol"]
-    return api.get('core', {}).get(local)
-
-
 def exported_member(pkg, image, name):
-    if '.' not in name:
-        return name
-    symbol = public_worker(pkg, image, name)
-    if symbol is not None:
-        return symbol
-    raise ValueError(f'{pkg.path}: unknown or private export {name}')
-
-
-def requested_member(pkg, image, name):
-    """Look up a command's source name in the root package, including a packed root."""
-    module = name.rpartition(".")[0]
-    if pkg.modules or pkg.identity + "/" + module in image.get("logical", {}):
-        return exported_member(pkg, image, name)
-    return name
+    module, _, label = name.rpartition(".")
+    api = image.get("logical", {}).get(pkg.identity + "/" + module)
+    if api and label in api["core"]:
+        return api["core"][label]
+    raise ValueError(f"{pkg.path}: unknown or private export {name}")
 
 
 def provider_headers(native):

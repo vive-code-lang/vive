@@ -92,7 +92,6 @@ private def definition (entry : Proc) (embedded : Bool) (signature : String) : S
 /-- Admission and storage shared by an entry and its prepared companions. -/
 structure FrameOptions where
   protectCancellation : Bool
-  invalidInputs : List ((Nat → String) → String) := []
   reborrow : List Nat := []
   sharedFrame : Bool := false
   storageDeclared : Bool := false
@@ -235,7 +234,7 @@ private def activation (module : Module) (entry : Proc) (options : WrapperOption
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (options : WrapperOptions) : Result Wrapper := do
   let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
-  let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
+  let {protectCancellation, reborrow, sharedFrame, storageDeclared} := toFrameOptions
   let layout := module.layout
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
@@ -264,13 +263,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let abi := host.parameters ++ host.destinations
   let failure := publication.decline
   let slots := entry.args.toArray
-  let value := fun i => Object.inputValue slots[i]! i
-  let checks := invalidInputs.map fun test => "  if (" ++ test value ++ ") return " ++ failure ++ ";"
   let fp := if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []
-  -- Check raw words immediately, but admit edited addresses before loading them.
-  let readsEdits := !checks.isEmpty && slots.any (fun s => s.hostEdit && s.ty.isScalar)
-  let admit := fun ranges =>
-    (if readsEdits then fp ++ ranges ++ checks else checks ++ fp ++ ranges) ++ host.refinements
+  let admit := fun ranges => fp ++ ranges ++ host.refinements
   let frame := fun (_ : Unit) =>
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
