@@ -5030,8 +5030,7 @@ patterns. Nested arrays and ordinary `repr C` products can include
 padding. Pass `edit items[first,count]` to lend only that range.
 Core checks the range before the call. A typed view and an inline
 array can lend a range in the same way. Bounds count elements.
-The temporary loan cannot escape, and writes completed
-before an ordinary refusal remain visible.
+Writes completed before an ordinary refusal remain visible.
 [Edit a range of records](../../core/tests/integration/objects/storage.vive)
 
 A logical call can supply one shared reference to several read inputs.
@@ -5057,8 +5056,8 @@ the last formal sets its value or vacancy.
 
 A reader that takes `view<T>` can also accept a whole `T[]` when
 the scalar `T` admits every bit pattern. The call infers `T` from the
-slice and lends its current range or the named subrange. The temporary view cannot supply `mutview<T>` or anchor a
-result on either exit.
+slice and lends its current range or a named subrange read-only.
+A returned view keeps this loan live through its last use.
 [Read a slice through a generic view](../../core/tests/integration/object_views/access.vive)
 
 A synchronous call can borrow `T[N]` as a `T[]`. For
@@ -5071,7 +5070,10 @@ one object. A field reached through a shared reference remains read-only.
 For `u8[N]`, byte formals can take the array or a checked
 window. In `mark(edit packet.data, edit packet.tags, i)?` the two edits
 borrow distinct fields of one record. Refusal preserves any completed
-writes. A borrowed result cannot outlive this temporary view.
+writes. In [`split_pairs`](../../core/tests/integration/object_views/access.vive),
+`first_to(rows[..cut], edit rows[cut..])` lends disjoint read
+and write ranges of one buffer. A returned view keeps the backing
+storage borrowed through its last use.
 [Core call rules](../../core/spec/SPEC.md#vc-005)
 
 For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the caller skips the oversized window and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)

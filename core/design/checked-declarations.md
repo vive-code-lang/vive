@@ -731,12 +731,13 @@ In [`loan_items`](../tests/integration/objects/storage.vive),
 `items` holds three copies of `seed`.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
-the full element loan and the view passed to the callee. In the slot pool,
-`order_rows(edit rows[1..], first second)?` lends all of `rows` and opens
-a view of its last `rows.len - 1` elements. The reader checks that the call
-receives the view starting at row one. On both success and refusal, the
-caller restores the buffer from the full loan, including edits the callee
-already made. [Collection example](../std/tests/collections/orders.vive),
+the full element loan and each range passed to the callee. In the slot pool,
+`order_rows(edit rows[1..], first second)?` lends all of `rows` and passes
+its last `rows.len - 1` elements. [`split_pairs`](../tests/integration/object_views/access.vive)
+reads a prefix and edits a disjoint suffix through the same full loan.
+The reader checks each cut in elements and the corresponding byte stride.
+On either exit the caller restores the buffer when the loan ends, including
+edits the callee already made. [Collection example](../std/tests/collections/orders.vive),
 [grant check](../Vive/Compiler/Correspondence/Framed/Grants/Check.lean),
 [restoration proof](../Vive/Compiler/Correspondence/Framed/Grants/Settlement.lean).
 

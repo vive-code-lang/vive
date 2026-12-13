@@ -101,7 +101,8 @@ pub fn read_pair(i:word) -> result:word
   slice.open pair values 1 2 ?
   if try invoke item_at(pair, i, result)
     return
-  result = item_at(pair, 0)?
+  first := matching_row(pair[1..], pair[..1], 0)?
+  return first[0]
 
 pub fn increment(data:mutview<i32>, index:word) -> result:i32
   previous := item_at(data, index)?
@@ -305,6 +306,21 @@ pub fn copy_frames(rows:mutview<FrameRow>, source:slice<FrameRow>, dest first co
 
 pub record Pair repr C left:u32 right:u32 derive copy forget
 pub type PairRow = array<Pair,2>
+
+pub fn split_pairs(cut:word):word
+  let rows:buffer<Pair>
+  item := Pair(7, 0)
+  buffer.repeat rows 3 item ?
+  on fail drop(rows)
+  let first:mutview<Pair>
+  invoke singleton(rows, 0, first)?
+  first[0].right = 7
+  done := 0
+  if try first_to(rows[..cut], edit rows[cut..])
+    done = 100
+  total := done + word(rows[1].right) + word(rows[2].right)
+  drop rows
+  return total
 
 fn mark_pair(edit pairs:mutview<Pair>, i:word)
   pairs[i].right = 17

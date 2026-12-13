@@ -101,25 +101,21 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
         return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
       none
 
-/-- A view must open the requested interval in its declared layout.
-    A slice lent as a view supplies its whole visible interval. -/
-def scopedLoan (g : Checked) (q : CheckedProc) (inv : Invocation) (pos slot dst : Nat)
+/-- A view opens the requested interval. A slice lends its whole
+    visible extent read-only before any call-site cut. -/
+def scopedLoan (g : Checked) (q : CheckedProc) (slot dst : Nat)
     (mode : Option Method) (want : Option Bounds) : Bool :=
   match mode with
   | some (.view _ _ layout) =>
     want.isSome && decide ((ObjectShape.opening g.records (Check.slotAt q.decl slot).ty
       (Check.slotAt q.decl dst).ty).toOption = some ⟨layout,.same⟩)
   | some (.elements .slice t) =>
-    want.isNone && (Check.slotAt q.decl slot).ty == .slice t &&
-      (Check.slotAt q.decl dst).ty == .view false t &&
-      (g.findProc? inv.name).any fun callee =>
-        callee.decl.args[pos]?.any fun formal =>
-          callee.decl.args.all fun arg => !arg.roots.contains formal.name
+    (Check.slotAt q.decl slot).ty == .slice t && (Check.slotAt q.decl dst).ty == .view false t
   | _ => true
 
-def Supply.scoped (x : Supply g q actuals slot path dst) (inv : Invocation) (pos : Nat) (want : Option Bounds) :=
-  scopedLoan g q inv pos x.receiver dst x.access want &&
-    (x.projection.isNone || scopedLoan g q inv pos slot x.full x.method none)
+def Supply.scoped (x : Supply g q actuals slot path dst) (want : Option Bounds) :=
+  scopedLoan g q x.receiver dst x.access want &&
+    (x.projection.isNone || scopedLoan g q slot x.full x.method none)
 
 def clipStride (p : Checked) (q : CheckedProc) (descriptor : Nat) (clip : Option Bounds) :=
   if clip.isSome then Check.projectionStride p.records (Check.slotAt q.decl descriptor).ty else .ok 1
@@ -138,7 +134,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   opened : projected p q plan.arguments.scope e x slot supply.full supply.method
   actual : inv.Argument plan.signature x.formal pos descriptor
   request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
-  scope : supply.scoped inv pos window
+  scope : supply.scoped window
   stride : Nat
   units : clipStride p.graph q descriptor (callBounds? x supply.access window) = .ok stride
   form : inv.windows.filter (·.position == pos) = ((callBounds? x supply.access window).map (·.window pos stride)).toList
@@ -156,7 +152,7 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
     let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) request
-    if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
+    if scope : issued.scoped window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
       let clip := callBounds? x method window
       match units : clipStride p.graph q dst clip with
       | .error why => throw why

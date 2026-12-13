@@ -955,7 +955,7 @@ patterns. Padding is allowed in a typed view. A `view<T>` shares
 the storage. A `mutview<T>` requires exclusive access. An inline
 place behind a shared reference grants only read access. Overlap
 rules apply even when one argument borrows a whole array and another
-borrows its elements. The temporary view cannot anchor a result.
+borrows its elements. A returned view keeps its lender borrowed through its last use.
 Both ordinary exits preserve completed edits. Buffers retain their
 length and capacity.
 
@@ -973,8 +973,8 @@ named lender of a slice.
 
 A whole `slice<T>` can supply a live `view<T>` input for the same
 unrestricted scalar `T`. The view begins at the slice's first element
-and keeps its element count. It cannot confer write access or anchor
-a result on either exit. The reverse conversion would give a typed reference into
+and keeps its element count. This loan and any returned views are
+read-only. The reverse conversion would give a typed reference into
 byte-backed storage and is unavailable.
 
 For a live `view<T>` or `mutview<T>` formal, `data[first,count]`
@@ -982,7 +982,9 @@ borrows that many elements starting at `first`. The parent is a
 typed view or storage that can lend its elements at the requested
 access mode and type. Raw bytes still require an explicit `view.open`
 to interpret their layout. An invalid range takes the call's refusal
-edge before entry. The temporary view cannot anchor a result.
+edge before entry. Several ranges on the same array or buffer share
+one loan. Any two ranges must be disjoint if either permits edits.
+[Resident split](../tests/integration/object_views/access.vive) ·
 [Typed windows](../tests/integration/packages/record-client.vive)
 
 For a live `slice<T>` formal, `data[first,count]` opens a temporary
@@ -995,9 +997,8 @@ callee. The temporary descriptor cannot anchor a result.
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
 requires the actual array and cannot use a copy of a shared field.
-A byte descriptor returned from an octet array keeps the lender live
-until its last use. A temporary typed array view cannot anchor a result. On return
-or refusal the array retains all completed edits, including a prefix
+A returned byte or typed view keeps the lender live through its
+last use. On return or refusal the array retains all completed edits, including a prefix
 written before a later bounds failure.
 [Array call examples](../tests/integration/object_views/access.vive)
 

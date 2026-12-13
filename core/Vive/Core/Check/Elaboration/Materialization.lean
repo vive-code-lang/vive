@@ -111,18 +111,10 @@ private theorem issue (base_ : Frame b args) (op : Operand) (mode : op.Storage) 
   cases op
   case' place => cases mode
   all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
-  case discard | shadow =>
+  case discard | shadow | range =>
     exact ⟨⟨⟨a,p,l,c⟩,s.push _ rfl⟩,by simp [Builder.push,PlaceOperands.Builder.push],_,rfl,
       .whole s.size (by simp [Builder.push,PlaceOperands.Builder.push])⟩
   case direct => exact ⟨⟨⟨a,p,l,c⟩,s⟩,Nat.le_refl _,_,rfl,.direct⟩
-  case range =>
-    refine ⟨⟨⟨a,p,l,c⟩,?_⟩,?_,_,rfl,.whole ?_ (by simp)⟩
-    · apply Suffix.push _ _ rfl
-      split <;> first | exact s | exact s.push _ rfl
-    · rw [Array.size_push]
-      split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
-    · have := s.size
-      split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
   case loan n i w src ty kind stride =>
     obtain ⟨lo,hi⟩ := s.next (i,kind.getD .bytes)
     split

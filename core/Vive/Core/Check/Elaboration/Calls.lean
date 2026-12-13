@@ -30,7 +30,7 @@ private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Opt
     Option (String × String) := do
   guard live
   if let some w := window then
-    guard ((formal matches .span | .slice _) || (formal.isTypedView && !source.isWindow))
+    guard (formal matches .span | .slice _)
     let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
     return (word w.start, word w.count)
   let .slice _ := formal | none
@@ -58,11 +58,13 @@ structure CallArgs where
 @[inline] def CallArgs.push (args : CallArgs) (name : String) (slot : Nat) (window : Option CallWindow := none) : CallArgs :=
   {args with names := args.names.push name, actuals := args.actuals.push (slot,window)}
 
-private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List Record) : Option LoanForm := do
-  let (extent,_) ← src.elementLoan? dst records
-  guard (w.isNone || (extent matches .fixed ..))
-  if dst.isByteView then return .bytes
-  return if extent matches .place _ then .place else .elements
+/-- Choose a descriptor for this place. Resolving the generated loan
+    checks access and layout once for all its operands. -/
+private def elementForm? (src dst : Ty) (w : Option CallWindow) : Option LoanForm :=
+  if PlaceOperands.lendsRange src dst then some .elements
+  else if w.isNone && src.wholeView dst then some .place
+  else if dst.isByteView && (src.referent matches .array _ .octet) then some .bytes
+  else none
 
 /-- How the call passes a supplied place. The source name, ordinal
     and possible window belong to the operand itself. -/
@@ -99,11 +101,8 @@ abbrev Operand.Storage : Operand → Type
     if src.ty.isWindow then
       if w.isSome then return .direct (← projectionStride records ty)
       return .direct 1
-    let kind := elementForm? src.ty ty w records
+    let kind := elementForm? src.ty ty w
     if formal.live && (kind.isSome || src.ty.lendsOctets ty) then
-      -- A byte view keeps the octet lender live until its last child ends.
-      if kind.any (· != .bytes) && roots.get.contains formal.name then
-        throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
       return .loan src ty kind (← if w.isSome then projectionStride records ty else pure 1)
     return .direct 1
 
@@ -126,18 +125,13 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
   | .place .., .shadow src => args.unused line pc pos src.ty src.brand false
   | .place .., .range src ty first count =>
     let current := args.builder
-    let resident := PlaceOperands.lendsRange src.ty ty
-    let base := if resident then current.toBuilder.lend line src.name ty true else current.toBuilder
-    let parent := if resident then base.slots.back!.name else src.name
-    let j := base.slots.size
+    let j := current.slots.size
     let temp := s!"slice loan {j}"
     let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
-    let op := match ty with | .view .. => "view.open" | .span => "span.open" | _ => "slice.open"
-    let opener : Line := {location := line.location, content := [op,temp,parent,first,count] ++ failure.words}
+    let op := if ty == .span then "span.open" else "slice.open"
+    let opener : Line := {location := line.location, content := [op,temp,src.name,first,count] ++ failure.words}
     let descriptor : Slot := {name := temp, ty, location := some line.location}
-    let builder := {current with
-      viewInputs := true, slots := base.slots.push descriptor,
-      positions := base.positions.push descriptor, before := base.before.push opener}
+    let builder := {current.push descriptor with viewInputs := true, before := current.before.push opener}
     {args.push temp j with builder}
   | .place n i w, .loan src ty kind stride =>
     let current := args.builder
@@ -147,7 +141,7 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
       if j == current.slots.size then
         let builder := {current with toBuilder := current.toBuilder.lend line src.name ty kind.isSome}
         {args with builder, loans := args.loans.insert key j}
-      else if ty.byteCarrier == .mutbytes then
+      else if ty.isExclusiveView then
         {args with builder := current.modify j (fun s => {s with ty}) (fun _ => rfl)}
       else args
     shared.push (shared.builder.slots[j]!.name ++ n.drop src.name.length) j (projection w stride)

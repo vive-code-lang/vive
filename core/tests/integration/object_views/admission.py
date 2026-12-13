@@ -70,6 +70,13 @@ fn use(edit xs:mutview<u32>)
 """
     check(typed, True)
     check(typed.replace("2..4", "1..4"), False, "cannot prove")
+    check("""fn first(edit xs:mutview<word>) -> cell:mutview<word>
+  return xs[..1]
+fn update(edit xs:word[3], i:word)
+  cell := first(edit xs[i..])?
+  xs[0] = 7
+  cell[0] = 9
+""", False, 'live mutable window')
     check(array_loan.replace('return child.len', 'data[0] = 7\n  return child[0]'),
           False, 'live mutable window')
 

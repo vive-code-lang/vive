@@ -116,9 +116,14 @@ An inline array can also supply a view for the duration of a call. In
 the byte write refuses, and the caller sees the changed word. The caller
 can also lend a byte window such as `packet.tags[0,n]`.
 
-If a `mutbytes` parameter returns a window into a fixed byte array, the
-array stays borrowed through the window’s last use. End the window before
-editing the array again.
+An array or buffer can lend disjoint ranges in one call.
+[`split_pairs`](access.vive) writes to a row returned by `singleton`.
+After that loan ends, `first_to` reads the prefix of the same
+`buffer<Pair>` and edits its suffix. With a cut at 2 the callee refuses after an
+edit, and the caller observes that edit. A byte or typed view
+returned to the caller keeps the backing borrowed through its last
+use. In `read_pair`, a generic call returns a shared row from a
+range of a slice.
 
 The native worker borrows the storage of the two editable fields. The
 Reference interpreter models the same call using temporary byte regions.

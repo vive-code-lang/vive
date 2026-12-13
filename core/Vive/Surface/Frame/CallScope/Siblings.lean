@@ -20,11 +20,12 @@ def Callables.siblings (s : Callables) (sources : List String) (fields : List So
         groups := groups.modify src (·.push ⟨i,f.name,ty⟩)
   return groups.filter fun _ group => group.size > 1 && group.any (·.ty.isExclusiveView)
 
-/-- A generic formal determines the access mode. Its actual already
-    knows the concrete element type of a typed view. -/
+/-- A generic loan takes its access mode from the formal and its
+    element type from the view or resident sequence. -/
 def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
-  group.toList.map fun w => match w.ty, actual with
-    | .view edit _, some (.view _ elem) => .view edit elem
+  let elem? := actual.bind fun ty => if let .view _ t := ty then some t else ty.sliceElement?
+  group.toList.map fun w => match w.ty, elem? with
+    | .view edit _, some elem => .view edit elem
     | ty, _ => ty
 
 /-- A whole view can accompany a disjoint empty window. Express both
