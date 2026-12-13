@@ -1,4 +1,4 @@
-"""Spell draft result types and slot mappings where the header selected them."""
+"""Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import groupby
@@ -220,8 +220,31 @@ def _result(src, h):
                 src.replace(marker.start, marker.end, "=>")
 
 
+def _inputs(src, tokens, groups):
+    # An annotation overrides inherited modes too. Separate an inferred run
+    # from a lexical one, repeating any default and group mode at the split.
+    for i, first in enumerate(tokens):
+        if first.start not in groups:
+            continue
+        holes, (mode, default) = groups[first.start]
+        end = i + len(holes)
+        for inferred, run in groupby(holes):
+            i += len(list(run))
+            last = tokens[i - 1]
+            suffix = ":word" if inferred else ""
+            if i < end:
+                if default is not None:
+                    suffix += f"={default}"
+                suffix += ", " + mode if mode else ","
+            if suffix:
+                src.replace(last.start, last.end, last.text + suffix)
+
+
 def rewrite(src):
+    groups = dict(src.trace("inferred_words"))
     for h in headers(src):
+        if groups:
+            _inputs(src, h.tokens, groups)
         _visibility(src, h)
         if h.kind not in PHYSICAL:
             _result(src, h)

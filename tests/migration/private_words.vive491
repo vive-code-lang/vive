@@ -1,0 +1,16 @@
+signature edit: total:word
+
+private fn add(total a b, edit x y)
+  x += a
+  y += b
+  total += 10 * x + y
+
+pub fn relay(a b:word, edit total x y:word)
+  add(edit total, a, b, edit x, edit y)?
+
+pub fn main():word
+  total := 0
+  x := 1
+  y := 2
+  relay(3, 5, edit total, edit x, edit y)?
+  return total
