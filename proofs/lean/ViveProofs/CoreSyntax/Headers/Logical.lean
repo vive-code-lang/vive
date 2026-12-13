@@ -51,6 +51,7 @@ theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .o
       simp only [pure_bind,bind_iff,Prod.exists,header_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
       unfold renamed
       simp only [eq_comm,exists_and_left,true_and,exists_const]
+      rfl
 
 theorem Logical.no_group (h : Logical ctx r s t (.group stop ds)) : False := by
   unfold Logical at h
