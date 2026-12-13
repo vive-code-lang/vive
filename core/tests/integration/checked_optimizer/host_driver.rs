@@ -27,6 +27,7 @@ mod concrete { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/concrete.rs")); }
 mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
 mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
 mod cells { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/cells.rs")); }
+mod halves { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/halves.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
 
@@ -119,6 +120,17 @@ fn main() {
     cells::evaluate(&mut items, 1, 2).unwrap()[0] = Cell { ready: true, score: 9 };
     assert_eq!((items[0].score, items[1].score), (258, 9));
     assert!(items.iter().all(|x| x.ready));
+
+    let mut bytes = [0; 4];
+    for cut in 0..=4 {
+        let (left, right) = halves::evaluate(&mut bytes, cut as u64).unwrap();
+        assert_eq!((left.len(), right.len()), (cut, 4 - cut));
+        left.fill(5);
+        right.fill(7);
+        assert_eq!(bytes, std::array::from_fn(|i| if i < cut { 5 } else { 7 }));
+    }
+    assert!(halves::evaluate(&mut bytes, 5).is_none());
+    assert_eq!(bytes, [5; 4]);
 
     check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];
