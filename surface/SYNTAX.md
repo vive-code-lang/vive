@@ -219,7 +219,7 @@ If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
 
-A signature can give its trailing integer inputs a default.
+A signature can give read or `val` integer inputs a default.
 In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
 to include a location. A group such as `low high:u8=u8.max` supplies
@@ -244,6 +244,10 @@ Write each name once, in declaration order. With
 `fn price(seed:word, fee:word=7, scale:word=2)`,
 `price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
 `fee`. Write `price(.., fee: fee, scale: 5)?` to use that local.
+A required input can follow a default, including one from a signature
+splice. For `fn charge(fee:word=7, edit total:word)`, write
+`charge(total: edit sum)?` or supply both positions with
+`charge(7, edit sum)?`. Positional inputs never skip a slot.
 
 ### Give record fields a default
 

@@ -179,9 +179,10 @@ and the literal must fit every resolved type. Transparent aliases
 preserve the underlying literal type even when a type argument
 chooses the integer width or floating-point precision. For example,
 given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same
-range as `delta:i8=-1`. Once a group has a
-default, all later input groups must have defaults. A positional
-logical call may omit any number of these trailing inputs.
+range as `delta:i8=-1`. Required and defaulted groups can appear in
+any order. Positional arguments bind consecutive inputs starting at
+the first. Name a later input to skip an earlier default. Every skipped
+or trailing input without an argument must have a default.
 With bare `..`, required inputs take the caller’s visible places by
 name. Optional inputs take their declared defaults. Write `fee: fee`
 to pass a visible place for an optional role. With `..p`, a record or

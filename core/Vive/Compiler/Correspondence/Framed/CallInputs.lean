@@ -142,13 +142,16 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
   let form := Surface.Frame.argumentForm given Input.term
-  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
-  if form matches .named then
+  let given ← if form matches .forwarded then
+    Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
+  else pure given
+  if (form matches .named) || (given.length < fields.length && c.signature.frame.logical.any (·.defaults?.isSome)
+      && !given.any (Surface.Frame.rangeArgument ·.term)) then
     return ← c.signature.namedInputs c.target.toSite fields given Input.term
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
-  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
+  return given
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
   let field := Input.inferred c.fieldNames c.views.fields grouped c.target.toSite c.signature.frame.logical
@@ -156,12 +159,9 @@ private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Inp
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
-  let args := match c.receiver with
-    | none => positional
-    | some (place,mode) => Input.fromPlace place mode :: positional
-  let omitted := c.signature.defaultInputs c.target.toSite args.length
-  if omitted.isEmpty || given.any (Surface.Frame.rangeArgument ·.term) then args
-  else args ++ omitted.map (fun e => Input.fromPlace e "")
+  match c.receiver with
+  | none => positional
+  | some (place,mode) => Input.fromPlace place mode :: positional
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) :=
   (c.grouped given).map c.inferredInputs

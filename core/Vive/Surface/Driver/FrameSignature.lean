@@ -26,19 +26,24 @@ private def spelling (paths : Paths) (name : String) : String :=
   | none => displayPlace name
 
 private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) : List String := Id.run do
-  let inputs := c.inputs.takeWhile fun f => !defaults.contains f.name
+  let inputs := c.inputs
   let root? := fun (f : Source.Formal) => paths[f.name]?.bind List.head?
   -- A range cannot move an existing place. Spell out its whole group.
   let taken := inputs.filterMap fun f => if c.mode f == .take then root? f else none
   let mut args : Array String := #[]
+  let mut named := false
   for f in inputs do
-    if let some root := (root? f).filter (!taken.contains ·) then
+    if defaults.contains f.name then
+      named := true
+      continue
+    if let some root := (root? f).filter (fun r => defaults.isEmpty && !taken.contains r) then
       let group := ".." ++ root
       if args.back? != some group then args := args.push group
     else
       let mode := (c.mode f).argument
       let name := spelling paths f.name
-      args := args.push (if mode.isEmpty then name else mode ++ " " ++ name)
+      let operand := if mode.isEmpty then name else mode ++ " " ++ name
+      args := args.push (if named then name ++ ": " ++ operand else operand)
   return args.toList
 
 private def display (paths : Paths) (name ty : String) :=
