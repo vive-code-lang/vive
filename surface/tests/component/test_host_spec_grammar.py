@@ -101,6 +101,9 @@ record Point ..Channels:u8
     def test_selected_imports_and_re_exports(self):
         self.grammar.accepts('import "steps.vive" as ops (advance), std.result (Result)')
         self.grammar.accepts('pub import lib.steps (Cell as Item, next), "keys.vive" (Key)')
+        self.grammar.accepts('pub import lib.steps (\n  Cell as Item,\n  next\n)\nfn use(x:Item):Item => x')
+        with self.assertRaises(ValueError):
+            self.grammar.accepts('pub import lib.steps (Cell),\n  lib.keys (Key)')
         for path in ("lib.steps (*)", "lib.steps", "lib.steps as ops"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 self.grammar.accepts("pub import " + path)

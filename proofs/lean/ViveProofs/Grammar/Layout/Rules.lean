@@ -4,7 +4,7 @@ import Vive.Surface.Frame.Logical.Calls
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lexMixed`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE unless a parenthesized operand is open. Within an explicit static family table only
+line ends with NEWLINE unless an import list or an indented operand is open. Within an explicit static family table only
 the opening and closing brackets delimit lines. A deeper first token opens one
 level, and a return to an earlier column closes all intervening
 levels. Layout starts at column
@@ -49,16 +49,24 @@ def boundary (left right : Token) :=
 
 inductive Mode where
   | table
+  | single
   | row (depth : Nat)
   deriving DecidableEq
 
-def within (levels : List Nat) (mode : Mode) (t : Token) : Mode :=
+def Mode.complete : Mode → Bool
+  | .single | .row 0 => true
+  | _ => false
+
+def within (mode : Mode) (t : Token) : Mode :=
   match mode with
   | .table => if t.text == "]" then .row 0 else .table
-  | .row d => .row (if levels == [1] then 0 else Vive.Surface.Frame.Logical.Rows.depthAfter t.text d)
+  | .single => .single
+  | .row d => .row (Vive.Surface.Frame.Logical.Rows.depthAfter t.text d)
 
 def enter (levels : List Nat) (t : Token) (rest : List Token) : Mode :=
-  if tableStart t rest then .table else within levels (.row 0) t
+  if tableStart t rest then .table else
+  let imports := t.text == "import" || (t.text == "pub" && rest.head?.any (·.text == "import"))
+  if levels == [1] && !imports then .single else within (.row 0) t
 
 def gap (mode : Mode) (left right : Token) :=
   if mode = .table then boundary left right else []
@@ -68,12 +76,12 @@ def gap (mode : Mode) (left right : Token) :=
 inductive Rows : Token → List Nat → Mode → List Token → List Token → Prop
   | done : Rows prev levels mode [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
   | same (ok : marker t = false) (line : prev.line = t.line)
-      (after : Rows t levels (within levels mode t) xs ys) :
+      (after : Rows t levels (within mode t) xs ys) :
       Rows prev levels mode (t :: xs) (t :: ys)
-  | continued (ok : marker t = false) (later : prev.line < t.line) (inside : mode ≠ .row 0)
-      (after : Rows t levels (within levels mode t) xs ys) :
+  | continued (ok : marker t = false) (later : prev.line < t.line) (inside : ¬Mode.complete mode)
+      (after : Rows t levels (within mode t) xs ys) :
       Rows prev levels mode (t :: xs) (gap mode prev t ++ t :: ys)
-  | next (ok : marker t = false) (later : prev.line < t.line) (outside : mode = .row 0)
+  | next (ok : marker t = false) (later : prev.line < t.line) (outside : Mode.complete mode)
       (shift : Shift t levels marks next) (after : Rows t next (enter next t xs) xs ys) :
       Rows prev levels mode (t :: xs) (newline prev :: (marks ++ t :: ys))
 

@@ -486,7 +486,9 @@ For example, `import util.steps, "other steps.vive" as other` binds
 `steps.next` and `other.next` if each provider exports `next`.
 A qualifier cannot designate different providers in one file.
 
-List exact selections in parentheses to bind short names.
+List exact selections in parentheses to bind short names. A selection
+can span several lines between the parentheses. Outside them a newline
+ends the import, even after a comma.
 `import util.steps as s (Cell, next as advance)` binds `s.Cell`,
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
