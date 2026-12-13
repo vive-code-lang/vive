@@ -3604,7 +3604,7 @@ transports it.
 
 | Source form | What the declaration determines | What an invalid checked operation does |
 | --- | --- | --- |
-| [Value domain](#s-numeric-001), e.g. `domain Count = 0..20;` | A nominal type with inclusive bounds. The value-function ABI transports it in a word. | A provably invalid constant is rejected. Failure of a runtime domain guard traps. |
+| [Nominal integer](#nominal-integer-domains), e.g. `domain Count = 0..=20` | A distinct type. An interval supplies bounds. A built-in integer also supplies a bit width. | A checked result outside the interval takes the refusal path. |
 | [Fixed integer or range](#fixed-integers-and-ranges), e.g. `range<0,20,u16>` | An interval and a physical integer type. A native typed export uses the declared width and signedness. | A checked operation takes its refusal edge, preserving the destination. |
 | [Packed lanes](#packed-integer-lanes), e.g. `lane.add(a,b,8)` | Eight unsigned fields inside a word. The operation specifies the policy for each field. | Lane operations are total. A separate byte access checks the extent of the view. |
 | [Floating place](#floating-values-in-logical-frames), e.g. `f32` | The precision of each operation in a logical frame. Private ambient operations select a host floating-point policy. | Conversions specify their own checks. See the [Core floating-point interface](../../core/spec/SPEC.md#vc-013). |
@@ -4224,47 +4224,34 @@ failure cleanup rules. [Outcome contracts](#vc-003)
 <a id="s-iter-003"></a>
 <a id="s-iter-004"></a>
 <a id="s-iter-005"></a>
-**S-ITER-001 through S-ITER-005 - Serial count iteration.**
-`for i in ..endpoint { body }` and `for i in 0..endpoint { body }` both
-evaluate the endpoint once before introducing the index. The captured
-endpoint and index share one exact numeric domain. Its lower bound is
-zero and its upper bound fits an unsigned word. The singleton domain
-`0..0` is valid. The index binding is immutable and local to the body.
-Assigning to the variable that supplied the endpoint leaves the captured
-count intact.
+**S-ITER-001 through S-ITER-005 — Serial count iteration.**
+`for i in first..limit` captures both bounds once, from left to right.
+Omit `first` to start at zero. `..` excludes the last bound and
+`..=` includes it. Reversed bounds visit no indices. Modifying a
+source of the bounds or the visible index leaves the sequence intact.
 
 ```vive
-module spec.counts;
+pub domain Count = 0..=4
+pub domain Total = 0..=6
 
-domain Count = 0..4;
-domain Total = 0..6;
-
-pub sum_before(n: Count) -> Total {
-    total := 0;
-    for i in ..n {
-        total += Total(i);
-    }
-    return total;
-}
+pub fn sum_before(n:Count):Total
+  total:Total := 0
+  for i in ..word(n)
+    total += Total(i)
+  return total
 ```
 
-For `n = 4`, the indices are `0, 1, 2, 3` in that order and the
-function returns `6`. For `n = 0`, the body runs zero times and the
-function returns `0`. The domain declaration includes its upper bound.
-The loop range excludes its endpoint. [Count example](examples/count-iteration.vive)
+In this [count example](examples/count-iteration.vive), `Count`
+includes 4. At that input, the loop visits 0, 1, 2 and 3 and returns
+6. At zero, it skips the body and returns 0. Each addition must
+fit `Total`.
 
-Fallthrough and `continue` increment the index exactly once. `break`
-and return bypass the increment. Nested loop transfers target the
-innermost loop. Every reached increment fits because the previous
-index was strictly below the captured endpoint. Other domain guards
-still apply, including the guard on `total + Total(i)` above.
-
-The body may use signed computations, nested calls, retained views and
-acquisitions. Admission checks the live duties on each backedge, break,
-return and refusal. Earlier limits on the number of owners in a caller
-or helper belong to the tested revisions. Independently indexed, editable
-or consuming sequence elements have their own [candidate traversal
-contract](#vc-014). [Iteration and resource cases](../tests/component/test_iteration_local_transitions.py) ·
+Fallthrough and `continue` advance the private cursor. On the last
+included index of a closed interval, both leave the loop without
+incrementing, even at `word.max`. A `break` exits the innermost
+loop, and a `return` exits the procedure. The checker tracks
+ownership at each backedge and exit.
+[Traversal and index cases](../../core/tests/integration/source_forms/logical_calls/traversal.py) ·
 [Earlier iteration rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-iter-002)
 
 #### Linked and recursive procedures
