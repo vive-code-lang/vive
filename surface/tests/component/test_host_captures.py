@@ -91,7 +91,7 @@ pub fn run(store:Store):word
             ("view a := s.rows\nview a := s.rows\nreturn a[0].value", "duplicate local"),
             ("view a := s.rows[0]\nreturn a[0].value", "requires a checked slice"),
             ("view a := s.rows[0]\nreturn a", "expected word, found Row"),
-            ("if s.child.ready\n  view a := s.rows[0]\nreturn a.value", "unknown place 'a'"),
+            ("if s.child.ready\n  view a := s.rows[0]\nreturn a.value", r"unknown place 'a\.value'"),
         ]:
             source = "import provider (Store, Row)\npub fn run(s:Store):word\n  " + body.replace("\n", "\n  ")
             with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
