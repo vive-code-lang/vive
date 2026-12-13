@@ -72,6 +72,16 @@ wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)?`
 keeps the prefix and fills any new positions with that item. Native
 allocation is outside these proofs.
 
+Use [`std.sequence_resize`](sequence_resize.vive) to grow with an owned
+seed or generate items one at a time. The [opening proof](../Vive/Core/Reference/Library/WordDeque/Producer/Model.lean)
+shows that the retained length plus the quota equals the target and fits
+the capacity. The [step proofs](../Vive/Core/Reference/Library/WordDeque/Producer/Pending.lean)
+show that each permitted offer then appends the original item, decrements
+the quota and preserves capacity and memory. A clone needs at least two
+positions left. The last position takes the seed. If the producer stops
+early, finish a generator to recover the partial deque or cancel a seeded
+resize to recover both the partial deque and seed. [Worked clients](../bench/sequence-resize/README.md)
+
 For a ring you manage yourself, `std.deque_storage` exports three fragments.
 `expand RingAdvance pos cap` advances `pos`. `expand RingPrevious pos head cap`
 sets it to the position preceding `head`. `expand RingPosition pos base offset cap`
