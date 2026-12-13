@@ -165,23 +165,29 @@ theorem checked (h : checkForeignSymbols l sym = .ok ps) :
   obtain ⟨cs,listed,ok⟩ := Result.bind_ok h
   exact ⟨cs,listed,issued ok⟩
 
+private theorem passed {bad : Bool} {msg : String} {next : Result Unit}
+    (h : (if bad then .error msg else next) = .ok ()) : ¬bad ∧ next = .ok () := by
+  split at h
+  · contradiction
+  · exact ⟨by assumption,h⟩
+
+private theorem reject {α : Type} (msg : String) (k : α → Result Unit) : (throw msg >>= k) = .error msg := rfl
+
+private theorem vacant (rule : ProviderRule) (h : rule.check name shape = .ok ()) :
+    ¬rule.entries.contains name ∧ ¬rule.types.get.contains name := by
+  unfold ProviderRule.check at h
+  simp only [reject,pure_bind] at h
+  obtain ⟨_,h⟩ := passed h
+  obtain ⟨entry,h⟩ := passed h
+  obtain ⟨_,h⟩ := passed h
+  obtain ⟨_,h⟩ := passed h
+  obtain ⟨_,h⟩ := passed h
+  exact ⟨entry,(passed h).1⟩
+
 theorem available {l : Lowering} (h : (l.providerRule sym).check name shape = .ok ()) :
     name ≠ sym ∧ name ∉ l.layout.typeNames := by
-  unfold ProviderRule.check Lowering.providerRule at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  rename_i _ denied _ _ _ occupied
+  obtain ⟨denied,occupied⟩ := vacant _ h
+  change ¬(l.graph.entryIndex sym).contains name at denied
   constructor
   · intro eq
     apply denied
