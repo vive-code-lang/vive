@@ -371,9 +371,10 @@ def aggregatePlace (s : Callables) (shapes : RecordShapes) (types : Std.HashMap 
     (readOnly : Std.HashSet String) (c : Callable) (f : Source.Formal) (path : String) : Bool :=
   let root := path.takeWhile (· != '.')
   !readOnly.contains root &&
+    !(f.type.bind fun ty => (s.typeScope.resolve c.typeParams (unanchored ty)).toOption).any
+      (fun t => t.isScalar || t.isBorrowed) &&
     ((shapes.placeType? types path).bind s.storageType? matches some (.named ..) | some (.array ..)) &&
-    (types[root]?.bind s.storageType? matches some (.named ..)) &&
-    !(s.typeScope.resolve c.typeParams (unanchored (f.type.getD "word"))).toOption.any Core.Ty.isBorrowed
+    (types[root]?.bind s.storageType? matches some (.named ..))
 
 structure InputReads where
   first : Std.HashMap String Source.Formal := {}

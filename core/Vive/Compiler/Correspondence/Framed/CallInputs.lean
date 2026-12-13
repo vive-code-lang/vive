@@ -249,13 +249,14 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
         let loan ← borrow marker.toSite e (some (← temporary ty))
         return ← finish loan (some ⟨base,first,some (.loan,fields),none⟩) none
       return ← finish (".".intercalate (base :: fields)) none none
-  if c.mode f == .read && (arg.term matches .field ..) then
-    if let some (root,fields) := scope.path? arg.term then
+  let fields? := if arg.term matches .field .. then scope.path? arg.term else none
+  if c.mode f == .read then
+    if let some (root,fields) := fields? then
       let path := ".".intercalate (root :: fields)
       let ctx ← read
       if ctx.calls.aggregatePlace scope.shapes (← get).types ctx.source.body.logical.readOnly c f path then
         return ← finish path none none
-  let selected ← (scope.field? arg.term).mapM fun (root,keys) => do
+  let selected ← (fields?.filter scope.declaresWord).mapM fun (root,keys) => do
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
