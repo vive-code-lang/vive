@@ -45,6 +45,8 @@ def propose(paths, draft, features=(), libraries=()):
         modules = rewrite(src)
         if manifests and modules:
             manifests[src.manifest].update(modules)
+            if "result" in modules:
+                src.dependency_names["Result"] = "std.result.Result"
     files = files.copy()
     for path, modules in manifests.items():
         src = Source(path, path.read_bytes().decode())

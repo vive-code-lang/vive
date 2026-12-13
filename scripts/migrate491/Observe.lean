@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Provider.Inquiry
+import Vive.Surface.Package.Signature
 import Vive.Compiler.Package.Load
 import Imports
 import Spawn
@@ -125,6 +126,16 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
     moduleName := m.name, root := parsed, checked := {types := index.types,functions := index.functions},
     publicNames, publicTypes}
   let checked ← view.inspect true
+  -- Pure value units are absent from Source.Files.texts. Read the package
+  -- contract and assign each public signature to the file that declares it.
+  let sites := Std.HashMap.ofList <| parsed.declarations.toList.filterMap fun d =>
+    if d.isPublic then some (m.name ++ "." ++ d.name.text,d.name) else none
+  let api ← Surface.Package.appendSignatures r.identity none #[] m
+  let localApi := api.filterMap fun info => do
+    let site ← sites[info.name]?
+    let located := {info with name := site.text, scope := "local", file := path,
+                              line := site.line, column := site.column}
+    return located.report
   let frames := (pending?.map (·.unit.declarations)).getD #[]
   let rows := frames.map fun d => Json.mkObj [
     ("line",toJson d.header.number), ("column",toJson d.header.column), ("words",toJson d.header.words)]
@@ -140,7 +151,7 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
     if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
   return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
-    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),
+    ("api",.arr localApi), ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),
     ("modules",Json.mkObj modules),("bodies",toJson bodies)]
 
 open Compiler.Package in

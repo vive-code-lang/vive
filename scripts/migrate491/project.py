@@ -151,7 +151,7 @@ def observe_project(path: Path, draft: Path, features=()):
     # Dotted module names have an explicit import and a distinct checked symbol.
     modules = {(Path(p["directory"]) / file).resolve(): unit["name"] + "."
                for p in inputs for unit in p["logicalModules"]
-               for file in unit.get("core", []) + unit.get("surface", [])}
+               for file in [*unit.get("core", []), *unit.get("surface", []), unit.get("interface")] if file}
     sources = {}
     dependencies = {}
     for package, report in zip(local, reports, strict=True):
@@ -183,6 +183,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.dependency_names = {}
             src.module_routes = units.copy()
             if tree := info.get("migration"):
+                src.signatures.extend(tree.pop("api"))
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree)
             src.module_prefix = modules.get(file, "")

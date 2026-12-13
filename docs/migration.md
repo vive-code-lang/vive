@@ -75,6 +75,6 @@ rebuild the host against the new header.
 
 ## What the check establishes
 
-The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. The 1.0 compiler checks the proposed source. The command compares public call roles and reports disagreements it can locate. It does not run your test suite or establish behavioral equivalence on every input.
+The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. The 1.0 compiler checks the proposed source. The command compares the public inputs and both result rows, including declarations in a separate module interface. Changing an unnamed result to a named output counts as a role change even if the types match. It does not run your test suite or establish behavioral equivalence on every input.
 
 Run `python3 tests/migration/run.py` in the checkout to replay small independent examples through the two compilers, Reference and native code. It also [migrates the earlier scoped workers](../tests/migration/scopes.py) and compares their typed Reference results and byte edits with the original expected values. For a real application, use its tests to check observable writes, returned owners, borrowed views and host effects. A successful type check alone cannot show that two programs calculate the same value.

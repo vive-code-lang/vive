@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.migrate491.build import REVISION
-from scripts.migrate491.driver import main, observer
+from scripts.migrate491.driver import check_project, main, observer, propose
 import scopes
 
 
@@ -126,6 +126,12 @@ def projected_task(work, draft, vive):
     app = work / "projection"
     archived("surface/tests/package-interop/task-projection", app,
              ("api.vive", "policy.vive", "vive.toml", "CASES.json"))
+    # A named output also checks, but changes the caller's result role.
+    files, candidate = propose([app], draft)
+    header = app / "api.vive"
+    candidate[header] = candidate[header].replace("):Choice", ") -> value:Choice")
+    check_project(vive, app, files, candidate, [])
+    assert any("task_projection.choose changed success" in issue for issue in files[header].issues)
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("scoped variant package needs migration review")
     for case in json.loads((app / "CASES.json").read_text())["cases"]:
