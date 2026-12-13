@@ -15,7 +15,7 @@ The Core reference-machine proofs cover returning scalar paths with jumps and wo
 
 `selection.vive` includes the six layouts, effectful and near-miss mappers, and callers that close a resource on either return. `ValidatePlan.lean` changes the actual checked instructions one at a time. `Reference.lean` compares the Core interpreter with an independent per-element model, including allocation refusal and application-level partial writes. It also exercises `packed-row.vive`, the packed map used in the FFmpeg port study.
 
-`packed-row.vive` comes from `experiments/alternate-map.vive` in `ports/ffmpeg/avfilter/extractplanes/packed-row-timings.tar.gz` at commit `62db59ed3580c287aa6b888eeed8c669d8544b51`. Its relative import points to this checkout's standard library. The fixture retains its LGPL-2.1-or-later license. [LGPL 2.1](../../../docs/third-party/ffmpeg-8.1.1/COPYING.LGPLv2.1)
+`packed-row.vive` comes from `experiments/alternate-map.vive` in `ports/ffmpeg/avfilter/extractplanes/packed-row-timings.tar.gz` at commit `62db59ed3580c287aa6b888eeed8c669d8544b51`. It imports the checked copy from `std.byte_copy`. The fixture retains its LGPL-2.1-or-later license. [LGPL 2.1](../../../docs/third-party/ffmpeg-8.1.1/COPYING.LGPLv2.1)
 
 ## Check selection and execution
 
@@ -24,7 +24,7 @@ Run from `core/` using the [pinned Lean toolchain](../../lean-toolchain).
 ```sh
 lake build Vive.Core.Optimize.Loops.ElementSemantics Vive.Core.Reference.Host
 lake env lean --run bench/packed-lanes/ValidatePlan.lean bench/packed-lanes/selection.vive
-lake env lean --run bench/packed-lanes/Reference.lean bench/packed-lanes/selection.vive bench/packed-lanes/packed-row.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run bench/packed-lanes/Reference.lean bench/packed-lanes/selection.vive bench/packed-lanes/packed-row.vive
 ```
 
 The first runner reports how many changes to the checked graph or mapper prevented selection. The second reports map/caller histories and packed-row histories checked against the independent model. For results from the registered FFmpeg filter, including complete output comparisons, paired timings and object sizes, see the [application study](RESULTS.md).
