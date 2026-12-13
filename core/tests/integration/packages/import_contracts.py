@@ -442,6 +442,13 @@ pub fragment Copy(v, place dest)
     leaf = old["referencedTypes"][branch]["fields"][0]["ty"]["name"]
     assert capture(tree.replace("n:word", "size:word"))["referencedTypes"][leaf]["fields"][0]["name"] == "size"
 
+    # The public alias exposes a private packed field, including its byte order.
+    packet = "packed P key:u16le\npub type Words = bytes<P>\n"
+    old = capture(packet)
+    assert capture(packet + "packed Scratch x:u32be\n") == old
+    new = capture(packet.replace("u16le", "u16be"))
+    assert old["referencedTypes"] != new["referencedTypes"]
+
     (work / "impl.vive").write_text(source)
     forwarded = capture('pub import "impl.vive" (choose as pick, Schema as Box)\n')
     assert list(forwarded["procedures"]) == ["pick"] and list(forwarded["types"]) == ["Box"]

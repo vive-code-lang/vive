@@ -4082,10 +4082,12 @@ A re-export appears under the name callers import. Type and template
 facts retain their checked identities. Redirecting an alias to a different
 domain is visible even when its range stays the same. An alias reports its
 checked target in `resolved`. If a signature, alias or visible field reaches
-a record or variant with no exported spelling, `referencedTypes` reports
+a type with no exported spelling, `referencedTypes` reports
 its accessible shape under the checked identity. For example, a caller can
 read `row.child.n` through `pub type Row = Branch` even if the library
-keeps the names of both records private. Procedure facts include
+keeps the names of both records private. A public alias for `bytes<P>`
+also exposes the field widths and byte order of the packed layout `P`.
+Procedure facts include
 the defining owner and name in `definition`. References in
 requirements and public binding targets use `owner::name`, so two
 files declaring the same method keep distinct obligations. A `methods` entry

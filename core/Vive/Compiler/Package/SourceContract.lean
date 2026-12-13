@@ -139,7 +139,7 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
   let records := Analysis.toMap u.records fun r => (r.name,r)
   let declaration := fun symbol => declarations[symbol]?.map fun d =>
     Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
-  let types := rows visible.nominals fun symbol =>
+  let typeContract := fun symbol =>
     match records[symbol]? with
     | some r => some (view.nominal r declarations[symbol]?)
     | none => (declaration symbol).map fun schema =>
@@ -154,9 +154,9 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
   let api : Declarations.Interface := ⟨procedures,shapes,[]⟩
   let published := Std.HashSet.ofList visible.nominals.values
   let reachable := api.reachableTypes published.toList scope
-  let referenced := u.records.filterMap fun r => do
-    guard (reachable.contains r.name && !published.contains r.name)
-    return (r.name,view.nominal r declarations[r.name]?)
+  let referenced := reachable.toList.filterMap fun symbol => do
+    guard (!published.contains symbol)
+    return (symbol,← typeContract symbol)
   let tables := rows visible.tables fun symbol =>
     let schema := declaration symbol
     match view.members[symbol]?.bind cells with
@@ -170,7 +170,8 @@ def describe (a : Admitted) (scope : TypeScope) : Json := Id.run do
       ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
   return Json.mkObj [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
-    ("types",types),("referencedTypes",Json.mkObj referenced),("methods",methods),("templates",templates),
+    ("types",rows visible.nominals typeContract),("referencedTypes",Json.mkObj referenced),
+    ("methods",methods),("templates",templates),
     ("codes",rows visible.codes declaration),("tables",tables),
     ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 
