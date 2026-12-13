@@ -1,5 +1,6 @@
 (* Surface 1.0. The shared rules specify typing, ownership and execution. *)
-program = [ "module", path, NEWLINE ], logical-program ;
+program = [ module-header ], logical-program ;
+module-header = "module", path, NEWLINE ;
 reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "record" | "interface" | "impl" | "const" | "view" | "edit" | "take"
               | "using" | "return" | "if" | "else" | "while" | "for" | "parallel" | "in"

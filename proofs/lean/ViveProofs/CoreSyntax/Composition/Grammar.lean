@@ -33,7 +33,7 @@ private theorem build {ps : List Part} (parts : ∀ p ∈ ps, Declaration sg r.r
       · exact (src syn).elim
       · exact occupied ⟨p,inc,syn⟩
 
-def Derivation (ps : List Part) :=
+private def Plain (ps : List Part) :=
   ∃ chunks, Each (Emits sg r.rules ctx path) ps chunks ∧
     Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program") chunks.flatten
 
@@ -46,7 +46,8 @@ private theorem skips (h : Each (Emits sg r.rules ctx path) ps chunks)
     rfl
 
 include env in
-theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover sg r.rules ctx path ps := by
+private theorem plain_iff : Plain c r (ctx := ctx) (path := path) ps ↔
+    Contains path (Declaration sg r.rules ctx path) ps := by
   constructor
   · rintro ⟨chunks,src,term⟩
     constructor
@@ -58,6 +59,33 @@ theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover
   · rintro ⟨ok,first⟩
     obtain ⟨chunks,orig,_,d⟩ := build c env r ok
     exact ⟨_,orig,env.root _ (.ref env.outer (d first))⟩
+
+def Derivation (ps : List Part) :=
+  Plain c r (ctx := ctx) (path := path) ps ∨
+    match afterTrivia path ps with
+    | [] => False
+    | hd::rest => ∃ ts chunks, Lexed sg path hd.text ts "module-header" ∧
+        Each (Emits sg r.rules ctx path) rest chunks ∧
+        Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "logical-program") chunks.flatten ∧
+        Derives (syntaxOf sg) (vocabulary c r ctx path) (ref "program") (ts.map Sum.inl ++ chunks.flatten)
+
+include env in
+theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover sg r.rules ctx path ps := by
+  unfold Derivation Cover
+  apply or_congr (plain_iff c env r)
+  cases afterTrivia path ps with
+  | nil => rfl
+  | cons hd rest =>
+    constructor
+    · rintro ⟨ts,chunks,start,orig,body,_⟩
+      exact ⟨lexed_iff.mp ⟨ts,start⟩, (plain_iff c env r).mp ⟨chunks,orig,env.root _ body⟩⟩
+    · rintro ⟨heading,ok,first⟩
+      obtain ⟨ts,lex⟩ := lexed_iff.mpr heading
+      obtain ⟨chunks,orig,_,full⟩ := build c env r ok
+      have body := Derives.ref env.outer (full first)
+      refine ⟨ts,chunks,lex,orig,body,?_⟩
+      obtain ⟨_,_,_,_,_,_,_,_,d,_⟩ := lex
+      exact env.named _ (.seq (embed d _) body)
 
 def Document (path text : String) (ctx : Context := {}) :=
   Derivation c r (ctx := ctx) (path := path) (partition (rows text))

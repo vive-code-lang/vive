@@ -62,12 +62,26 @@ def Declaration (sg cg : Rules) (ctx : Context) (path : String) :=
 def declaration (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
     DecidablePred (Declaration sg r.rules ctx path) := memberOf c path (physical c r ctx path)
 
-def Cover (sg cg : Rules) (ctx : Context) (path : String) := Contains path (Declaration sg cg ctx path)
+/-- A module header may follow trivia. Subsequent intervals must
+    contain at least one declaration and cannot introduce another header. -/
+def afterTrivia (path : String) (ps : List Part) :=
+  ps.dropWhile (fun p => decide (Trivia path p.text))
+
+def Cover (sg cg : Rules) (ctx : Context) (path : String) (ps : List Part) :=
+  Contains path (Declaration sg cg ctx path) ps ∨
+    match afterTrivia path ps with
+    | [] => False
+    | hd::rest => Sentence sg "module-header" path hd.text ∧ Contains path (Declaration sg cg ctx path) rest
 
 def cover (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (ps : List Part) :
-    Decidable (Cover sg r.rules ctx path ps) :=
+    Decidable (Cover sg r.rules ctx path ps) := by
   letI := declaration c r ctx path
-  inferInstanceAs (Decidable (Contains path (Declaration sg r.rules ctx path) ps))
+  unfold Cover
+  split
+  · infer_instance
+  · rename_i hd rest _
+    letI := sentence c "module-header" path hd.text .logical
+    infer_instance
 
 def Joined (sg cg : Rules) (path text : String) (ctx : Context := {}) :=
   Cover sg cg ctx path (partition (rows text))

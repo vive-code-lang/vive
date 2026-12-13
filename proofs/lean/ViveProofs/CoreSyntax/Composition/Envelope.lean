@@ -45,16 +45,20 @@ theorem erase (ok : Derives g v (series r) xs) : Derives g v (many r) xs := by
 
 def sequence_ := series (ref entry)
 
+def namedProgram := seq (ref "module-header") (ref "logical-program")
+
 structure Envelope (g : Rules) : Prop where
   declared : (g.lookup entry).isSome
   body : g.lookup "logical-program" = some sequence_
   occupied : ¬ Grammar.Derives (syntaxOf g) empty (ref "program") []
   root : Grants (syntaxOf g) "program" (ref "logical-program")
+  named : Grants (syntaxOf g) "program" namedProgram
 
 def envelope (g : Rules) : Except String (PLift (Envelope g)) :=
   if h : (g.lookup entry).isSome ∧ g.lookup "logical-program" = some sequence_ ∧
-      ¬ Grammar.Derives (syntaxOf g) empty (ref "program") [] ∧ grants (syntaxOf g) "program" (ref "logical-program") then
-    .ok ⟨h.1,h.2.1,h.2.2.1,grants_sound h.2.2.2⟩
+      ¬ Grammar.Derives (syntaxOf g) empty (ref "program") [] ∧
+      grants (syntaxOf g) "program" (ref "logical-program") ∧ grants (syntaxOf g) "program" namedProgram then
+    .ok ⟨h.1,h.2.1,h.2.2.1,grants_sound h.2.2.2.1,grants_sound h.2.2.2.2⟩
   else .error "expected a Surface program with a nonempty sequence of logical declarations"
 
 theorem Envelope.outer (h : Envelope g) : (syntaxOf g).lookup "logical-program" = some sequence_ :=

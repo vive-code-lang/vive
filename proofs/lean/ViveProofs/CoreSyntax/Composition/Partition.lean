@@ -33,7 +33,7 @@ def classify (s : String) : Kind :=
     | "proc"::_ | "policy"::"proc"::_ =>
       if Vive.Source.structuredSlots (kindWords s) then bodyKind s else .procedure
     | "table"::_ => .table
-    | "map"::_ => .immediate
+    | "module"::_ | "map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ | "asm"::"fragment"::_ | "family"::_ | "static"::"for"::_
     | "opaque"::"record"::_ | "opaque"::"mobile"::"record"::_ => .indented

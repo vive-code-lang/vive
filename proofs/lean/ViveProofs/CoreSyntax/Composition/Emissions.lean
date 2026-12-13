@@ -12,13 +12,13 @@ open Ebnf (Reference)
 
 abbrev Lexeme := Sum Vive.Surface.Token Part
 
-def Lexed (sg : Rules) (path text : String) (out : List Vive.Surface.Token) :=
+def Lexed (sg : Rules) (path text : String) (out : List Vive.Surface.Token) (name := "logical-program") :=
   ∃ ts layout marks, Vive.Surface.lex path text 1 = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     Grammar.Layout.Valid ts.toList.dropLast layout ∧ Grammar.Angles.Expansion layout marks ∧
-    Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary Grammar.Layout.vocabulary) (.ref "logical-program") marks ∧
-    Derives sg Grammar.Layout.vocabulary (.ref "logical-program") out ∧ out = marks.map Grammar.Angles.Mark.token
+    Derives (Grammar.Angles.rules sg) (Grammar.Angles.vocabulary Grammar.Layout.vocabulary) (.ref name) marks ∧
+    Derives sg Grammar.Layout.vocabulary (.ref name) out ∧ out = marks.map Grammar.Angles.Mark.token
 
-theorem lexed_iff : (∃ out, Lexed sg path text out) ↔ Sentence sg "logical-program" path text .logical := by
+theorem lexed_iff : (∃ out, Lexed sg path text out name) ↔ Sentence sg name path text .logical := by
   constructor
   · rintro ⟨_,ts,ys,marks,scanned,eof,offside,exp,roles,spec,rfl⟩
     exact ⟨ts,scanned,eof,ys,offside,marks,exp,roles,spec⟩

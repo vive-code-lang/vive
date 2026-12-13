@@ -3623,7 +3623,7 @@ Inside an indented procedure, an open parenthesis continues the statement across
 
 ### Read the grammar
 
-Start at `program`. An optional `module` line precedes the declarations. An indented `fn` body uses logical inputs and an indented `proc` body names physical slots. A concise `fn` uses `=>` for its expression. A header ending in `= core` binds a separately supplied implementation. The [Core grammar](../../core/spec/SPEC.md#ordinary-source-and-grammar) describes raw instructions and physical declarations ending in `end`.
+Start at `program`. After any leading comments or blank lines, a file may name its module once. At least one declaration follows. The same rule applies when the file mixes Surface and Core declarations. An indented `fn` body uses logical inputs and an indented `proc` body names physical slots. A concise `fn` uses `=>` for its expression. A header ending in `= core` binds a separately supplied implementation. The [Core grammar](../../core/spec/SPEC.md#ordinary-source-and-grammar) describes raw instructions and physical declarations ending in `end`.
 
 The grammar describes token sequences. Type checking, name resolution, custody, and permission to call a worker are separate from recognizing a production. See [precedence](#s-expr-001) for grouping and evaluation order.
 
