@@ -8,6 +8,13 @@ The selected scan uses `slots.find` from the next physical bucket. We compared i
 
 We timed the same mutation symbols on fresh maps. Construction, final draining and verification run outside the operation clock. Dense word edits with key access took 534–544 µs against the original Vive scan at 730–737 µs and Rust at 186–190 µs. Sparse keyed word edits took 840–841 µs against the original at 1.30 ms. Dense owning key/value edits took 896–898 µs against Rust at 537–545 µs. Replacing the owning value allocated fresh payloads in all three implementations. The 60 cells use two code placements and also include Clang++ 18 `std::unordered_map`. The ranges quoted here use the paired rows for the specified comparator. [Paired elapsed results](results/elapsed.tsv)
 
+The [word](word.vive) and [owner](owner.vive) clients instantiate the
+same [visit and output operations](workload.vive). Each writes the
+visited IDs in order, then the final payloads by ID. Construction and
+draining share the [filter setup](../map-filter/setup.vive). See
+[mutable visits in `std.map`](../../std/map.md#edit-or-extract-a-pair)
+to borrow a key or supply a replacement.
+
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Compare each visit and the final contents against the Rust map.
 
 ```sh

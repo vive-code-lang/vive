@@ -7,7 +7,7 @@ import os
 import subprocess as sp
 import sys
 
-from client import fixture,here
+here = Path(__file__).resolve().parent
 core=here.parents[1]
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 sys.path.insert(0, str(core/'bench'))
@@ -25,7 +25,8 @@ flags=['-O3','-march=x86-64-v3']
 run([cc,*flags,'-std=c11','-c',here/'cost.c','-o',out/'main.o'])
 profiles=[];controls=[];rows=[]
 for kind in ('word','owner'):
-    d=out/kind;d.mkdir();src=fixture(d,kind)
+    d=out/kind;d.mkdir()
+    src = here / f'{kind}.vive'
     unit, symbols = export_workers(issuer, src, 'edited', 'vive_edited', ['edit_keys', 'edit_values'])
     for name, symbol in symbols.items():
         unit = outline_worker(unit, symbol, name)

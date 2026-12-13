@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import setup (ConsumePairs, keep)
+import std.owned_map_core (
+  HashMap, map_filter, map_filter_close, map_filter_key, map_filter_next, map_filter_take, map_init
+)
+
+pub family FilterCost T rank update fill
+  arithmetic wrapping
+  places: word
+  places table:HashMap<T,T> key value:T
+
+  # Measure this region separately from construction and draining.
+  fn filter_region edit table, mode n, edit visited erased sum
+    limit := if mode == 3 then 1 else if mode == 5 then 0 else n + 1
+    scan := map_filter(move table)
+    while erased < limit
+      if !try invoke map_filter_next(scan, visit, value) break
+      on fail
+        table = map_filter_close(keep(move visit value))
+        fail
+      tag := rank(map_filter_key(&visit))? >> 6
+      visited++
+      if mode == 4 then update(edit value, rank(&value)? + 17)?
+      if mode == 0 || (mode == 1 || mode == 4) && tag & 1 != 0
+        scan = keep(move visit value)
+        continue
+      let key
+      scan, key = map_filter_take(move visit)
+      on fail
+        drop key, value
+        table = map_filter_close(move scan)
+        fail
+      sum += tag + rank(&value)?
+      drop key, value
+      erased++
+    table = map_filter_close(move scan)
+
+  pub fn filter_cost n mode sparse -> result
+    reserve := if sparse == 0 then n else n << 2
+    table := map_init<T,T>(reserve)?
+    on fail drop(table)
+    fill(edit table, n, 11)?
+    visited := 0
+    erased := 0
+    sum := 0
+    filter_region(edit table, mode, n, edit visited erased sum)?
+    count := 0
+    expand ConsumePairs table key value
+      sum += (rank(&key)? >> 6) + rank(&value)?
+      count++
+    return (((7 * 33 + visited) * 33 + erased) * 33 + sum) * 33 + count

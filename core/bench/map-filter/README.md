@@ -6,6 +6,26 @@ With the Core compiler at `943f4c94`, Rust 1.88 supplied independent retain and 
 
 At 65,536 dense word entries, extracting half took 4,412,065 instructions versus 7,199,878 in Clang++ `std::unordered_map`. Keeping every entry took 1,966,134 versus 655,391. The measured region excludes table construction and destruction. The full table includes both dense and sparse reservations and partial extraction. [Instruction counts](results/clang-filter.tsv)
 
+## Run a filter
+
+The [word](word.vive) and [owner](owner.vive) clients instantiate one
+[visit loop](workload.vive). Both use the same [setup and draining
+code](setup.vive) as the mutable iterator. The [cost region](cost.vive)
+has separate [word](cost_word.vive) and [owner](cost_owner.vive) entries.
+From the repository root, run
+
+```sh
+./vive run core/bench/map-filter/owner.vive map_filter_trace 0 6 11 2 4 0 1
+```
+
+This starts with reserve 0 and inserts six pairs with key salt 11.
+Predicate 2 selects even IDs. The removal limit is 4 and change 0
+keeps the original values. Report 1 returns the removed-ID mask
+`21`, with bits 0, 2 and 4 set. Reports 0, 2 and 3 give the visited,
+changed and remaining masks. Report 4 says whether a replacement
+allocation was refused. See [the typed visit helpers](../../std/map.md#edit-or-extract-a-pair)
+for how to keep or extract a resident.
+
 ## Replay the allocation and key histories
 
 From a built `core/` checkout, select Rust 1.88.0 with `RUSTC` and a C compiler with address and undefined-behavior sanitizers with `CC`. Use fresh output directories.

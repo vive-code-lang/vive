@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_map_core (
+  HashMap, HashMapFilter, HashMapFilterVisit, HashMapIterMut, HashMapMutEntry,
+  map_filter_keep, map_iter_mut_put, map_into_iter, map_into_next, map_into_release_empty, map_put
+)
+
+pub family MapRows T owned
+  arithmetic wrapping
+  places: word
+  places table:HashMap<T,T> key value:T
+
+  fn make head -> item:T
+    static if owned
+      tail := head ^ 90
+      owner.from item head tail ?
+    static else
+      return head
+
+  fn rank view:&T -> head
+    static if owned
+      head = view[0]
+    static else
+      ref.word head view
+
+  fn update edit value, head
+    static if owned
+      value[0] = head
+      value[1] = head ^ 90
+    static else
+      value = head
+
+  # Vary the key salt independently of the payload.
+  fn fill edit table, n salt
+    for i in ..n
+      map_put(edit table, make(i << 6 | salt)?, make(i ^ 256)?)?
+
+# Restore the same release order if a check or output write refuses.
+pub fragment ConsumePairs place table syntax key syntax value local it
+  it := map_into_iter(move table)
+  while try invoke map_into_next(it, key, value)
+    on fail
+      drop key, value, it
+      fail
+    ..body
+    drop key, value
+  if !try invoke map_into_release_empty(it)
+    drop(it)
+    fail
+
+# Both clients must settle a visit before closing the cursor.
+pub fn keep<K,V> take visit:HashMapFilterVisit<K,V>, take value:V -> scan:HashMapFilter<K,V>
+  while !try invoke map_filter_keep(visit, value, scan)
+    continue
+
+pub fn restore<K,V,M> take visit:HashMapMutEntry<K,V,M>, take value:V -> it:HashMapIterMut<K,V,M>
+  while !try invoke map_iter_mut_put(visit, value, it)
+    continue

@@ -8,7 +8,7 @@ import re
 import subprocess as sp
 import sys
 
-from client import HERE, trace
+HERE = Path(__file__).resolve().parent
 
 CORE = HERE.parents[1]
 out, issuer = map(Path, sys.argv[1:])
@@ -99,7 +99,7 @@ qualification = {}
 for idx, kind in enumerate(("word", "owner")):
     d = out / kind
     d.mkdir()
-    src = trace(d, kind)
+    src = HERE / f"{kind}.vive"
     (d / "check.stdout").write_text(run(bins / "vive", "check", src))
     unit = run(bins / "nativeC", "export", src, "map_filter_trace", "vive_map_filter")
     (d / "unit.c").write_text(unit)

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../map-filter/setup.vive" (MapRows)
+import workload (MapVisits)
+
+instantiate MapRows owner true
+instantiate MapVisits owner make rank update fill

@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import setup (ConsumePairs, keep)
+import std.owned_map_core (
+  HashMap, map_filter, map_filter_close, map_filter_key, map_filter_next, map_filter_take, map_init
+)
+
+pub family MapFilter T make rank update fill
+  arithmetic wrapping
+  places: word
+  places table:HashMap<T,T> key value:T
+
+  fn selected tag predicate -> yes
+    if predicate < 2 return predicate
+    if predicate == 2 return tag & 1 == 0
+    return tag == predicate - 3
+
+  fn apply edit table, predicate limit change, edit seen removed changed interrupted
+    scan := map_filter(move table)
+    count := 0
+    while count < limit
+      if !try invoke map_filter_next(scan, visit, value) break
+      on fail
+        table = map_filter_close(keep(move visit value))
+        fail
+      tag := rank(map_filter_key(&visit))? >> 6
+      bit := 1 << tag
+      head := tag ^ 256
+      guard seen & bit == 0
+      seen |= bit
+      guard rank(&value)? == head
+      if change != 0
+        head = tag ^ 512
+        if change == 1
+          update(edit value, head)?
+        else
+          # A denied replacement restores the original value before close.
+          if !try invoke make(head, fresh)
+            interrupted = 1
+            scan = keep(move visit value)
+            break
+          drop(value)
+          move fresh value
+        changed |= bit
+      if selected(tag, predicate) == 0
+        scan = keep(move visit value)
+      else
+        let key
+        scan, key = map_filter_take(move visit)
+        on fail
+          drop key, value
+          table = map_filter_close(move scan)
+          fail
+        guard rank(&key)? >> 6 == tag
+        guard rank(&value)? == head
+        drop key, value
+        removed |= bit
+        count++
+    table = map_filter_close(move scan)
+
+  pub fn map_filter_trace reserve n salt predicate limit change report -> result
+    table := map_init<T,T>(reserve)?
+    on fail drop(table)
+    fill(edit table, n, salt)?
+    seen := 0
+    removed := 0
+    changed := 0
+    interrupted := 0
+    apply(edit table, predicate, limit, change, edit seen removed changed interrupted)?
+    remains := 0
+    expand ConsumePairs table key value
+      encoded := rank(&key)?
+      tag := encoded >> 6
+      guard encoded & 63 == salt && tag < n
+      bit := 1 << tag
+      guard (removed | remains) & bit == 0
+      head := if changed & bit == 0 then 256 else 512
+      guard rank(&value)? == tag ^ head
+      remains |= bit
+    if report == 0 return seen
+    if report == 1 return removed
+    if report == 2 return changed
+    return if report == 3 then remains else interrupted

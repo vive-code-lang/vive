@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import setup (MapRows)
+import cost (FilterCost)
+
+instantiate MapRows word false
+instantiate FilterCost word rank update fill

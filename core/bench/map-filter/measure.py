@@ -9,8 +9,7 @@ import subprocess as sp
 import sys
 
 core, issuer, out=map(Path,sys.argv[1:]);out.mkdir()
-sys.path.insert(0,str(core/'bench/map-filter'))
-from client import HERE,trace
+HERE = core / 'bench/map-filter'
 sys.path.insert(0, str(core/'bench'))
 from host_oracle import export_workers, outline_worker
 sys.path.insert(0,str(core/'bench/owned-vector'))
@@ -44,7 +43,8 @@ int main(int argc,char**argv) {
 run(cc,*flags,'-std=c11','-c',driver,'-o',out/'driver.o')
 records=[];rows=[];checks=[];refs=[]
 for kind in ('word','owner'):
-    d=out/kind;d.mkdir();src=trace(d,kind,cost=True)
+    d=out/kind;d.mkdir()
+    src = HERE / f'cost_{kind}.vive'
     (d/'checked.stdout').write_text(run(bins/'vive','check',src))
     unit, symbols = export_workers(issuer, src, 'filter_cost', 'vive_map_cost', ['filter_region'])
     (d/'pristine.c').write_text(unit)

@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess as sp
 import sys
 
-from client import fixture,here
+here = Path(__file__).resolve().parent
 
 core=here.parents[1]
 sys.path.insert(0, str(here.parents[2]))
@@ -47,7 +47,8 @@ for c,line in zip(cases,stock.splitlines(),strict=True):
 bins=issuer/'.lake/build/bin';cc=os.environ.get('CC','clang-18')
 results={}
 for kind in ('word','owner'):
-    d=out/kind;d.mkdir();source=fixture(d,kind)
+    d=out/kind;d.mkdir()
+    source = here / f'{kind}.vive'
     checked=run([bins/'vive','check',source]).strip()
     (d/'unit.c').write_text(run([bins/'nativeC','export',source,'edited','vive_edited']))
     for role,flags in [('release',['-O3']),('sanitized',['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all'])]:

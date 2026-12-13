@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../map-filter/setup.vive" (ConsumePairs, restore)
+import std.owned_map_core (
+  HashMap, map_init, map_iter_mut, map_iter_mut_close,
+  map_iter_mut_key, map_iter_mut_len, map_iter_mut_next, map_values_mut
+)
+
+pub family MapVisits T make rank update fill
+  arithmetic wrapping
+  places: word
+  places table:HashMap<T,T> value key:T
+
+  static for (step, begin, keys) in [(edit_keys, map_iter_mut, true), (edit_values, map_values_mut, false)]
+    fn step edit table, edit out:mutbytes, n salt limit change -> count
+      seen := 0
+      # Append each visited ID to the first half of the byte image.
+      pos := 0
+      it := begin(move table)
+      while true
+        if map_iter_mut_len(&it) != n - seen
+          table = map_iter_mut_close(move it)
+          fail
+        if seen >= limit break
+        if !try invoke map_iter_mut_next(it, visit, value) break
+        on fail
+          table = map_iter_mut_close(restore(move visit value))
+          fail
+        id := rank(&value)? ^ 256
+        static if keys
+          guard rank(map_iter_mut_key(&visit))? == id << 6 | salt
+        out.u64le[@pos] = id
+        if change == 1 then update(edit value, id ^ 512)?
+        else if change != 0
+          fresh := make(id ^ 512)?
+          drop(value)
+          move fresh value
+        it = restore(move visit value)
+        pos += 8
+        seen++
+      table = map_iter_mut_close(move it)
+      return seen
+
+  pub fn edited edit out:mutbytes, cap n salt limit mode change -> result
+    table := map_init<T,T>(cap)?
+    on fail drop(table)
+    fill(edit table, n, salt)?
+    let seen
+    if mode == 0 then seen = edit_keys(edit table, edit out, n, salt, limit, change)?
+    else seen = edit_values(edit table, edit out, n, salt, limit, change)?
+    # The second half indexes the final payloads by ID.
+    expand ConsumePairs table key value
+      encoded := rank(&key)?
+      id := encoded >> 6
+      guard encoded & 63 == salt && id < n
+      out.u64le[n + id] = rank(&value)?
+    return seen
