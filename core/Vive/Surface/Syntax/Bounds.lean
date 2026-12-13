@@ -27,8 +27,11 @@ def Parser.domainWords : Parse (List String) := do
       discard take
       return ["domain",name.text,"=",rep.spelling]
   let first ← declaredInteger
-  let last ← if ← accept "..=" then declaredInteger
-    else if ← accept ".." then (· - 1) <$> declaredInteger
+  let dots ← peek
+  let last ← if dots.text == ".." || dots.text == "..=" then do
+    discard take
+    let hi ← declaredInteger
+    pure (if dots.text == ".." then hi - 1 else hi)
     else pure first
   return ["domain",name.text,"=",toString first,"..=",toString last]
 
