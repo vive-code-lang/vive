@@ -100,19 +100,6 @@ theorem Token.applied (base : Token name_) (args : ∀ x ∈ xs, Token x) : Toke
         ⟨rfl,List.forall_mem_append.mpr ⟨tight,by simp⟩⟩⟩
   · exact follow base.balanced (.step .enter closes)
 
-private theorem plain_name {cs} (h : Header.Symbol n) : Plain (n.toList ++ '<' :: cs) := by
-  have none_ := h.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
-  have angle := h.excludes (c := '<') (by unfold Subsequent Initial; decide) (by decide)
-  let keep : Char → Bool := (· != '<')
-  rintro ⟨tail,eq⟩
-  have split_ := congrArg (List.takeWhile keep) eq
-  have ok : ∀ c ∈ n.toList, keep c := by intro c mem; simp [keep]; rintro rfl; exact angle mem
-  rw [List.takeWhile_append_of_pos ok] at split_
-  change n.toList ++ [] = "slice.".toList ++ tail.takeWhile keep at split_
-  rw [List.append_nil] at split_
-  rw [split_] at none_
-  exact none_ (List.mem_append_left _ (by decide))
-
 /-- The production parser reads every well-named application of
     packed arguments, with exact operand boundaries and order. -/
 theorem symbol_application (h : Header.Symbol n) (args : ∀ x ∈ xs, Token x) : Application (Types.applied n xs) n xs := by
@@ -121,7 +108,7 @@ theorem symbol_application (h : Header.Symbol n) (args : ∀ x ∈ xs, Token x) 
   have packed := Token.applied (Token.symbol h) args
   unfold Application
   rw [strip_eq packed.tight,form empty]
-  refine .app (plain_name h) ?_ (bundle empty args).split
+  refine .app ?_ (bundle empty args).split
   exact ⟨h.excludes (by unfold Subsequent Initial; decide) (by decide),by rw [strip_eq (symbol_unspaced h)]; rfl,h⟩
 
 theorem application (h : Header.Name n) (args : ∀ x ∈ xs, Token x) : Application (Types.applied n xs) n xs :=

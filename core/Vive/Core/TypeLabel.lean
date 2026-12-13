@@ -26,7 +26,8 @@ def symbolSpellings : Ty.Spellings := {
   host := fun
     | .record n => symbolEscape 'h' n
     | .slice (.record n) => symbolEscape 's' n
-    | h => h.spelling
+    | .slice .text => "slice.str"
+    | .text => "str"
 }
 
 def typeLabel := Ty.spell symbolSpellings

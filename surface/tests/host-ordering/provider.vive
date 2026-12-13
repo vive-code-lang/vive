@@ -1,7 +1,7 @@
 import "../../../core/bench/defradb-ordering/host.vive" (Order, Condition)
 
 pub proc first_desc7 in val order:Order result?:word ok result:word err result:word
-  locals conditions:slice.Condition condition:Condition descending:bool
+  locals conditions:slice<Condition> condition:Condition descending:bool
   set result 7
   field conditions order Order.conditions
   get condition conditions 0 else refused
@@ -13,7 +13,7 @@ refused:
 end
 
 pub proc first_desc0 in val order:Order result?:word ok result:word err result:word
-  locals conditions:slice.Condition condition:Condition descending:bool
+  locals conditions:slice<Condition> condition:Condition descending:bool
   set result 0
   field conditions order Order.conditions
   get condition conditions 0 else refused

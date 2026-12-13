@@ -1,7 +1,7 @@
 import "../provider.vive" (Store, Row, Twin)
 
 pub proc core_run in val store:Store val n:word result?:word ok = result err =
-  locals receiver:slice.Row row:Row first:word second:word ready:bool bit:word total:word
+  locals receiver:slice<Row> row:Row first:word second:word ready:bool bit:word total:word
   le n 63 else entry_trap
   field receiver store Store.rows
   le n 3 else receiver_trap
@@ -31,7 +31,7 @@ entry_trap:
 end
 
 pub proc core_pair in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row mirrors:slice.Twin receiver:slice.Row row:Row later:Row twin:Twin first:word second:word total:word
+  locals items:slice<Row> mirrors:slice<Twin> receiver:slice<Row> row:Row later:Row twin:Twin first:word second:word total:word
   le n 63 else entry_trap
   field items store Store.rows
   field mirrors store Store.mirrors
@@ -71,7 +71,7 @@ entry_trap:
 end
 
 pub proc core_helper in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row receiver:slice.Twin twin:Twin later:Row value:word
+  locals items:slice<Row> receiver:slice<Twin> twin:Twin later:Row value:word
   le n 63 else entry_trap
   field items store Store.rows
   field receiver store Store.mirrors

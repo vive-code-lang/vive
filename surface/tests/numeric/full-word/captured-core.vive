@@ -1,7 +1,7 @@
-import ../../host-fields/captures/provider.vive
+import "../../host-fields/captures/provider.vive" (Store, Row)
 
 proc core_captured in val store:Store val n:word result?:word ok = result err =
-  locals receiver:slice.Row row:Row value:word
+  locals receiver:slice<Row> row:Row value:word
   field receiver store Store.rows
   get row receiver 0 else receiver_trap
   clear receiver

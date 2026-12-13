@@ -50,7 +50,7 @@ def applicationArgs (source head : String) : Result (List String) := do
 end TypeExpr
 
 /-- One scan validates the constructor and finds the argument boundary.
-    The general reader also handles whitespace and the dotted slice form. -/
+    The general reader also handles whitespace. -/
 def typeApplication (source : String) : Result (String × List String) :=
   match SourceSlots.symbolEnd? source with
   | none => read source
@@ -62,7 +62,6 @@ def typeApplication (source : String) : Result (String × List String) :=
 where
   read (source : String) : Result (String × List String) := do
     let s := source.trim
-    if s.front == 's' && s.startsWith "slice." then return ("slice", [s.drop 6])
     let head := Text.before s '<'
     let name ← SourceSlots.declaration head.trim
     if head == s then return (name, [])

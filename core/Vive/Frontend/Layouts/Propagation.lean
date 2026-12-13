@@ -29,12 +29,14 @@ def Pending.add (q : Pending) (ty : String) (id : SlotId) : Pending :=
 def Pending.offer (q : Pending) (dest : List SlotId) (ty : String) :=
   dest.foldl (fun q id => q.add ty id) q
 
-def Graph.carries (g : Graph) (ty : String) :=
-  ["word","owner","bool","str"].contains ty || g.hostNames.contains ty || ty.startsWith "slice."
+def sliceType (ty : String) := ty.startsWith "slice<" && ty.endsWith ">"
+
+@[inline] def Graph.carries (g : Graph) (ty : String) :=
+  sliceType ty || ["word","owner","bool","str"].contains ty || g.hostNames.contains ty
 
 def Graph.propagate (g : Graph) (job : Job) (q : Pending) : Pending :=
   let (id,ty) := job
-  let q := if ty.startsWith "slice." then q.offer (g.elements[id]?.getD []) (ty.drop 6) else q
+  let q := if sliceType ty then q.offer (g.elements[id]?.getD []) ((ty.drop 6).dropRight 1) else q
   if g.carries ty then q.offer (g.adjacent[id]?.getD []) ty else q
 
 -- The termination measure counts possible unassigned destinations
@@ -84,7 +86,7 @@ private def domain (g : Graph) := targets g.elements ++ targets g.adjacent
 private theorem propagate_rank (g : Graph) (job : Job) (p : Pending) :
     rank (domain g) (g.propagate job p) ≤ rank (domain g) p := by
   obtain ⟨i,t⟩ := job
-  have elements := offer_rank (keys := domain g) (t := t.drop 6) (g.elements[i]?.getD [])
+  have elements := offer_rank (keys := domain g) (t := (t.drop 6).dropRight 1) (g.elements[i]?.getD [])
     (fun _ h => List.mem_append.mpr (.inl (target h))) p
   have adjacent := offer_rank (keys := domain g) (t := t) (g.adjacent[i]?.getD [])
     (fun _ h => List.mem_append.mpr (.inr (target h)))

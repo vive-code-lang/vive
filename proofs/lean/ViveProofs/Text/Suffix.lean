@@ -122,4 +122,29 @@ theorem endsWith_dropRight (s post : String) :
     exact h
   · exact fun h => ⟨_,h⟩
 
+def Enclosed (pre : String) (close : Char) (word body : String) :=
+  word.toList = pre.toList ++ body.toList ++ [close]
+
+theorem enclosed_iff (word pre : String) (close : Char) (distinct : pre.toList.getLast? ≠ some close) :
+    (word.startsWith pre && word.endsWith (String.mk [close])) ↔ ∃ body, Enclosed pre close word body := by
+  rw [Bool.and_eq_true_iff,startsWith_iff,endsWith_iff]
+  constructor
+  · rintro ⟨⟨tail,s⟩,⟨before,e⟩⟩
+    have last := congrArg List.getLast? (s.symm.trans e)
+    rcases List.eq_nil_or_concat tail with rfl | ⟨chars,c,rfl⟩
+    · exact (distinct (by simpa using last)).elim
+    · have eq : c = close := by simpa [List.concat_eq_append,←List.append_assoc] using last
+      exact ⟨String.mk chars,by simpa [Enclosed,eq,List.concat_eq_append,List.append_assoc] using s⟩
+  · rintro ⟨body,s⟩
+    exact ⟨⟨body.toList ++ [close],by simpa [Enclosed,List.append_assoc] using s⟩,
+      ⟨pre.toList ++ body.toList,s⟩⟩
+
+theorem Enclosed.inside (h : Enclosed pre close word body) : (word.drop pre.length).dropRight 1 = body := by
+  have tail : (word.drop pre.length).toList = body.toList ++ [close] := by
+    change (word.drop pre.length).data = _
+    rw [drop_eq]
+    change word.toList.drop pre.toList.length = _
+    rw [h,List.append_assoc,List.drop_left]
+  exact dropRight_of_append tail
+
 end ViveProofs.Text

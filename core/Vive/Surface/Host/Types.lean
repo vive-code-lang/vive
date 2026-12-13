@@ -16,8 +16,8 @@ def sourceType? : Core.Ty → Option Ty
 
 def storage : Ty → Option String
   | .host n => some n
-  | .hostSlice (.host n) => some ("slice." ++ n)
-  | .hostSlice .text => some "slice.str"
+  | .hostSlice (.host n) => some (HostView.Kind.slice (.record n)).spelling
+  | .hostSlice .text => some (HostView.Kind.slice .text).spelling
   | .text => some "str"
   | .rawWord => some "word"
   | .named "Bool" => some "bool"

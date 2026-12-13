@@ -1,7 +1,7 @@
-import ../../host-fields/captures/provider.vive
+import "../../host-fields/captures/provider.vive" (Store, Row, Twin)
 
 proc core_run in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word rows:slice.Row row:Row left:word
+  locals saved:Row mirrors:slice<Twin> twin:Twin right:word value:word rows:slice<Row> row:Row left:word
   field saved store Store.child
   field rows store Store.rows
   get row rows 0 else rows_trap
@@ -32,7 +32,7 @@ saved_trap:
 end
 
 proc core_selected in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word rows:slice.Row row:Row left:word
+  locals saved:Row mirrors:slice<Twin> twin:Twin right:word value:word rows:slice<Row> row:Row left:word
   field saved store Store.child
   field rows store Store.rows
   get row rows 0 else rows_trap
@@ -66,7 +66,7 @@ saved_trap:
 end
 
 proc core_eager_or in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word
+  locals saved:Row mirrors:slice<Twin> twin:Twin right:word value:word
   field saved store Store.child
   field mirrors store Store.mirrors
   get twin mirrors 0 else mirrors_trap
@@ -86,7 +86,7 @@ saved_trap:
 end
 
 proc core_eager_and in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row mirrors:slice.Twin twin:Twin right:word value:word
+  locals saved:Row mirrors:slice<Twin> twin:Twin right:word value:word
   field saved store Store.child
   field mirrors store Store.mirrors
   get twin mirrors 0 else mirrors_trap

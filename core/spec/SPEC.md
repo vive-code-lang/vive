@@ -199,15 +199,14 @@ For template literals, [`builtinType` and `literalConversion`](../../proofs/lean
 show that built-in type and numeric conversion names retain their spelling.
 
 A literal qualifier in a template belongs to the file that wrote it.
-For a shared signature, `slice.Item` resolves the element type just
-as `slice<Item>` does. If the declaration uses `slice.q.Item`, its
-defining file must import `q.Item`.
+In a shared signature, `q.Item[]` borrows elements of the type
+imported as `q.Item` by the defining file.
 If that file imports `steps as row`, `row.advance()` needs the corresponding
 export. A missing export [cannot select a receiver method](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
 even when an input has the same name.
 
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
-`rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
+`rows:slice<Item>` and `row:s.Row` use the same host record. A selector such as
 `field amount row Item.amount` resolves the record and keeps the field name.
 
 Use the same selection or re-export for a code family or table.
@@ -1989,7 +1988,7 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | ( "bytes<" | "mutbytes<" ), packed-layout, ">"
              | SYMBOL, [ "<", storage-type, { ",", storage-type }, ">" ]
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
-             | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
+             | "ref<", storage-type, ">" | "slice<", storage-type, ">" ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
 slot-origins = "@", LOAN-ROOT, { "|", LOAN-ROOT } | "@", LOAN-ROOT, "&", LOAN-ROOT ;
 storage-nominal = storage-record | storage-resource | storage-variant
@@ -2201,7 +2200,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
              | storage-workers | storage-match | storage-match-call | storage-return ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. For the role named `` `else` ``, write `` @`else` ``. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
@@ -3472,9 +3471,9 @@ the result.
 #### Reading a host record
 
 Declare a borrowed record with `host Record field:Type ...` or indent its
-typed field groups below `host Record`. In a host field, `Row[]`,
-`slice<Row>` and `slice.Row` denote the same borrowed sequence of host
-records. Use `str[]` for a sequence of strings. Type aliases preserve
+typed field groups below `host Record`. Use `Row[]` for a borrowed
+sequence of host records and `str[]` for a sequence of strings.
+Their physical slot types are `slice<Row>` and `slice<str>`. Type aliases preserve
 the field type and its borrow. Bind a read-only input
 with `val` and declare scratch with `locals`. A procedure can project
 a field, call a scalar helper and write to an owned buffer in the same
@@ -3537,7 +3536,7 @@ member_fields.Payload.ready ready
 | `Row.visits hits` | Reads a member path relative to its object. Integer members use C conversion to `uint64_t` or `bool`. Use `self` for the object itself, including a scalar typedef. |
 | `Row.detail values address` | Takes the address of an embedded record. A pointer member supplies its pointee directly. |
 | `Group.rows active.data count active.size` | Borrows a counted array with the extent given by another member. |
-| `Row.label name array` | Derives the extent from a fixed C array. Text lengths count bytes, including embedded zeros. A `slice.str` contains `vv_bytes` descriptors. |
+| `Row.label name array` | Derives the extent from a fixed C array. Text lengths count bytes, including embedded zeros. A `slice<str>` contains `vv_bytes` descriptors. |
 
 The C compiler checks member and element types and determines offsets and
 strides from the application's declarations.
@@ -3632,7 +3631,7 @@ grant. For a granted C provider, the [Rust value-root companion](#returning-a-c-
 exposes an unsafe call.
 [Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/HostEntry.lean) · [Host example](examples/host.vive)
 
-Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
+Host types are `word`, `bool`, `str`, a declared record name, `slice<Record>` or `slice<str>`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 
 A reachable host record produces a `Host` trait with lifetime-bound accessors. A provider supplies the declared projections and Rust checks the borrow lifetimes. The independent scheduler theorem applies to its represented operations. Native layout, host accessors and native compilers have separate trust assumptions.
 

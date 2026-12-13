@@ -1,8 +1,8 @@
-import ../../../../core/bench/defradb-ordering/host.vive
+import "../../../../core/bench/defradb-ordering/host.vive" (Order, Condition, Index, IndexField)
 
 # Exact comparison primitive; declared Pos3 guards follow their receiver callbacks.
 proc compare_text in val order:Order val index:Index val i:word val j:word result?:word ok = result err =
-  locals conditions:slice.Condition condition:Condition names:slice.str lhs:str fields:slice.IndexField indexed:IndexField rhs:str decision:word
+  locals conditions:slice<Condition> condition:Condition names:slice<str> lhs:str fields:slice<IndexField> indexed:IndexField rhs:str decision:word
   field conditions order Order.conditions
   le i 3 else bad_condition
   get condition conditions i else bad_condition
@@ -46,7 +46,7 @@ bad_condition:
 end
 
 proc same_text in val index:Index val j:word result?:word ok = result err =
-  locals left_fields:slice.IndexField left:IndexField lhs:str right_fields:slice.IndexField right:IndexField rhs:str decision:word
+  locals left_fields:slice<IndexField> left:IndexField lhs:str right_fields:slice<IndexField> right:IndexField rhs:str decision:word
   field left_fields index Index.fields
   le j 3 else bad_left
   get left left_fields j else bad_left
@@ -82,5 +82,5 @@ bad_left:
 end
 
 # Actual unused schemas for rejecting two host-record indices in text context.
-host Forest groups:slice.Grouped
-host Grouped members:slice.IndexField
+host Forest groups:Grouped[]
+host Grouped members:IndexField[]

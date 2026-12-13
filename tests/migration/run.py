@@ -79,6 +79,7 @@ OUTCOMES = {
     "shared_exits": 42,
     "shared_roles": 66050,
     "signature_names": 77,
+    "slice_types": 61,
     "openings": 227,
     "slice_chunks": 3245,
     "slice_groups": 139,
@@ -775,6 +776,7 @@ def check(draft, vive):
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "byte_writer": ("output",), "instruction_exports": ("ops",),
+                        "slice_types": ("slice_schema",),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):

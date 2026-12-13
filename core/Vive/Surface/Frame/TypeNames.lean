@@ -125,13 +125,6 @@ private def countSpelling (expression : String) : String := Id.run do
 /-- Keep a length in the array argument namespace, separate from type paths. -/
 def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
-private def atom (env : TypeNames) (name raw : String) : String := Id.run do
-  if let some target := env.nominal? name then return target
-  let slice := "slice."
-  if slice.isPrefixOf name then
-    if let some target := env.nominal? (name.extract slice.endPos name.endPos) then return slice ++ target
-  return raw
-
 @[specialize] private def mapAtoms (env : TypeNames) (rename : String → String → String) (ty : String) : String := Id.run do
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
   let mut i := Text.scan ty inName
@@ -160,17 +153,10 @@ private def atom (env : TypeNames) (name raw : String) : String := Id.run do
 
 /-- Substitute constructors, leaving place names after @ untouched. -/
 def resolve (env : TypeNames) (ty : String) : String :=
-  if env.isEmpty then ty else mapAtoms env env.atom ty
-
-def capturedName? (env : TypeNames) (name : String) :=
-  if Core.reservedTypeName name then none else env.lookup? name <|> variable? name
+  if env.isEmpty then ty else mapAtoms env (fun name raw => (env.nominal? name).getD raw) ty
 
 def captureName (env : TypeNames) (name raw : String) : String :=
-  match env.capturedName? name with
-  | some key => key
-  | none =>
-    let item := (name.dropPrefix? "slice.").bind (fun n => env.capturedName? n.toString)
-    item.elim raw fun key => "slice<" ++ key ++ ">"
+  if Core.reservedTypeName name then raw else (env.lookup? name <|> variable? name).getD raw
 
 def capture (env : TypeNames) (ty : String) : String :=
   mapAtoms env env.captureName ty
@@ -185,16 +171,10 @@ def shadowed? (ns : TypeBindings) (params : List String) (name : String) : Optio
   let key ← ns[name]?
   return if key == name then Core.TypeExpr.nominalPrefix ++ name else key
 
-def sharedType? (ns : TypeBindings) (params : List String) (name : String) : Option String :=
-  shadowed? ns params name <|> do
-    let item ← name.dropPrefix? "slice."
-    let key ← shadowed? ns params item.toString
-    return "slice<" ++ key ++ ">"
-
 def bindVariable (ns : TypeBindings) (params : List String) (name raw : String) : String :=
   match name.dropPrefix? Core.TypeExpr.parameterPrefix with
   | some v => if params.contains v.toString then v.toString else raw
-  | none => (sharedType? ns params name).getD raw
+  | none => (shadowed? ns params name).getD raw
 
 def instantiate (ns : TypeBindings) (params : List String) (ty : String) : String :=
   if params.isEmpty || (ns.isEmpty && !ty.contains '#') then ty else

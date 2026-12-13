@@ -3,8 +3,7 @@ import ViveProofs.CoreSyntax.Ebnf.Constructors
 import ViveProofs.Text.Fields
 
 /-! Every physical storage type has EBNF derivations for the
-    compact source and the canonical rendering, including dotted
-    slice prefixes at any depth in the original spelling. -/
+    compact source and the canonical rendering. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Supplies)
 open Types (applied Form)
@@ -44,26 +43,22 @@ theorem source_type (rules : Supplies g constructors) (num : Numbers g) (input :
     Packed g storageType (compact source) := by
   apply input.induct (P := fun src _ => Packed g storageType (compact src))
   · intro s elem size n t head count pos child
-    rw [head.explicit (by decide)]
+    rw [head.spelling]
     simp only [List.map_cons,List.map_nil,two,Types.packed_nat count]
     exact array_type rules child count
   · intro s elem t head child
-    rw [head.explicit (by decide)]
+    rw [head.spelling]
     exact prefix_type rules (Types.Head.name head) child
   · intro s args d head range
-    rw [head.explicit (by decide)]
+    rw [head.spelling]
     exact source_range rules num range
   · intro s name args ts head kind children
-    rcases head.spelling with angle | ⟨_,x,_,single,dot⟩
-    · rw [angle]
-      apply named_type rules (Types.Head.name head)
-      intro dest mem
-      obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
-      obtain ⟨_,_,inc⟩ := children.left m
-      exact inc
-    · rw [dot]
-      obtain ⟨_,_,inc⟩ := children.left (x := x) (by simp [single])
-      exact dotted_type rules inc
+    rw [head.spelling]
+    apply named_type rules (Types.Head.name head)
+    intro dest mem
+    obtain ⟨y,m,rfl⟩ := List.mem_map.mp mem
+    obtain ⟨_,_,inc⟩ := children.left m
+    exact inc
 
 private theorem integer_bound (n : Int) : Text.Signed (toString n) n := by
   cases n with

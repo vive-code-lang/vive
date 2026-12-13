@@ -1,11 +1,11 @@
-import ../../../../core/bench/defradb-ordering/host.vive
+import "../../../../core/bench/defradb-ordering/host.vive" (Order, Condition)
 
-host Store rows:slice.Row mirrors:slice.Twin
+host Store rows:Row[] mirrors:Twin[]
 host Row value:word ready:bool
 host Twin value:word ready:bool
 
 proc order_count in val order:Order result?:word ok = result err =
-  locals items:slice.Condition
+  locals items:slice<Condition>
   field items order Order.conditions
   len result items
   clear items
@@ -14,7 +14,7 @@ end
 
 # The disclosed Pos0..3 control guard occurs AFTER the receiver callback.
 proc path_length in val order:Order val n:word result?:word ok = result err =
-  locals items:slice.Condition selected:Condition names:slice.str
+  locals items:slice<Condition> selected:Condition names:slice<str>
   field items order Order.conditions
   le n 3 else bad_index
   get selected items n else bad_index
@@ -30,7 +30,7 @@ bad_index:
 end
 
 proc path_desc in val order:Order val n:word result?:word ok = result err =
-  locals items:slice.Condition selected:Condition bit:bool
+  locals items:slice<Condition> selected:Condition bit:bool
   field items order Order.conditions
   le n 3 else bad_index
   get selected items n else bad_index
@@ -46,7 +46,7 @@ bad_index:
 end
 
 proc row_value in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row selected:Row
+  locals items:slice<Row> selected:Row
   field items store Store.rows
   le n 3 else bad_index
   get selected items n else bad_index
@@ -60,7 +60,7 @@ bad_index:
 end
 
 proc row_ready in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row selected:Row bit:bool
+  locals items:slice<Row> selected:Row bit:bool
   field items store Store.rows
   le n 3 else bad_index
   get selected items n else bad_index
@@ -76,7 +76,7 @@ bad_index:
 end
 
 proc mirror_value in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Twin selected:Twin
+  locals items:slice<Twin> selected:Twin
   field items store Store.mirrors
   le n 3 else bad_index
   get selected items n else bad_index
@@ -90,7 +90,7 @@ bad_index:
 end
 
 proc mirror_ready in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Twin selected:Twin bit:bool
+  locals items:slice<Twin> selected:Twin bit:bool
   field items store Store.mirrors
   le n 3 else bad_index
   get selected items n else bad_index
@@ -106,5 +106,5 @@ bad_index:
 end
 
 # Unused actual schemas for the Source-only two-host-index refusal.
-host Tree groups:slice.Group
-host Group members:slice.Row
+host Tree groups:Group[]
+host Group members:Row[]

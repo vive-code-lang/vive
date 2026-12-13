@@ -33,27 +33,78 @@ def spell(kind, start, comma, end):
     return short
 
 
+def dotted_slice(src, row, i, kind, sites):
+    """A draft host field always binds the element after the dot.
+    Other slots can instead name a record from a module aliased as slice.
+    """
+    previous, name, dot = row[i-1:i+2]
+    if not (previous.text in (":", "->", "anchored") and (kind or name.start in sites)
+            or previous.text == "=" and any(t.text == "type" for t in row[:i])
+            or previous.text == "<" and row[i-2].start in sites):
+        return
+    j = i + 2
+    while j + 2 < len(row) and row[j+1].text == ".":
+        j += 2
+    path = "".join(t.text for t in row[i:j+1])
+    if kind != "host" and path in src.bindings["qualifiedSlices"]:
+        return
+    end = row[j].end
+    if j + 1 < len(row) and row[j+1].text == "<":
+        _, last = type_args(row, j + 1)
+        end = last + 1
+
+    def render_slice(render):
+        item = (render(name.end, dot.start) + render(dot.end, end)).strip()
+        return f"slice<{item}>" if kind == "proc" else item + "[]"
+    src.replace(name.start, end, render_slice)
+    return i + 2
+
+
+def slice_roles(src, signature):
+    """Use Core's angle spelling to compare draft roles with the new frame."""
+    def storage(ty):
+        value, sep, parent = ty.partition("@")
+        if value.startswith("slice.") and value.partition("<")[0] not in src.bindings["qualifiedSlices"]:
+            return "slice<" + value[6:] + ">" + sep + parent
+        return ty
+
+    def slot(text):
+        name, colon, ty = text.partition(":")
+        return name + colon + storage(ty)
+
+    fields = {edge: [dict(r, type=storage(r["type"])) for r in signature[edge]]
+              for edge in ("parameters", "success", "failure")}
+    if "frame" in signature:
+        fields["frame"] = {edge: list(map(slot, slots)) for edge, slots in signature["frame"].items()}
+    return dict(signature, **fields)
+
+
 def rewrite_types(src):
     kinds = {"ref", "slice", "array"}
     if not any(t.text in kinds for t in src.tokens):
         return
-    physical = {h.tokens[0].line for h in headers(src) if h.physical}
+    declarations = headers(src)
+    physical = {h.tokens[0].line for h in declarations if h.physical}
+    sites = {pos for pos, (_, name) in src.trace("syntax_read") if name.startswith(("slice.", "<slice."))}
+    sites.update(t.start for h in declarations for t in h.tokens if t.text == "slice")
     column = None
     for line, tokens in groupby(src.tokens, key=lambda tk: tk.line):
         row = list(tokens)
-        if column is not None and row[0].column > column:
-            continue
-        # Inline assembly has no logical signature trace.
-        raw = any(a.text in ("asm", "extern") and b.text == "proc"
-                  for a, b in zip(row[:2], row[1:3]))
-        column = row[0].column if raw or line in physical else None
-        if column is not None or row[0].text == "locals":
-            continue
+        if column is None or row[0].column <= column:
+            intro = [t.text for t in row[:3] if t.text not in ("pub", "private")]
+            assembly = intro[:2] in (["asm", "proc"], ["extern", "proc"])
+            kind = "proc" if assembly or line in physical else (
+                intro[0] if intro and intro[0] in ("host", "record", "struct", "variant", "places") else None)
+            column = row[0].column if kind else None
+        context = "proc" if row[0].text == "locals" else kind
+        element = None
         for i in range(1, len(row) - 1):
             previous, name, opening = row[i-1:i+2]
-            if name.text not in kinds or opening.text != "<":
+            if name.text == "slice" and opening.text == ".":
+                element = dotted_slice(src, row, i, context, sites)
+            if context == "proc" or name.text not in kinds or opening.text != "<":
                 continue
-            if previous.text not in {":", "&", "<", ",", "->", "anchored"}:
+            if i != element and previous.text not in {":", "&", "<", ",", "->", "anchored"}:
                 if previous.text != "=" or not any(t.text == "type" for t in row[:i]):
                     continue
             span = type_args(row, i + 1)

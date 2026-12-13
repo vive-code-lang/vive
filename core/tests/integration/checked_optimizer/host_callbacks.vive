@@ -11,7 +11,7 @@ refused:
 end
 
 pub proc after_edit in val group:Group val i:word val mode:word result?:word ok = result err =
-  locals rows:slice.Row count:word row:Row
+  locals rows:slice<Row> count:word row:Row
   field rows group Group.rows
   len count rows
   lt i count else refused
@@ -26,7 +26,7 @@ refused:
 end
 
 pub proc missed_refresh in val group:Group val mode:word result?:word ok = result err =
-  locals rows:slice.Row
+  locals rows:slice<Row>
   field rows group Group.rows
   call edit mode -> refresh read
 refresh:
@@ -44,7 +44,7 @@ read:
 end
 
 pub proc cached in val group:Group val key:word result?:word ok = result err =
-  locals rows:slice.Row row:Row
+  locals rows:slice<Row> row:Row
   field rows group Group.rows
   get row rows key else refused
   call read_cached row key result else refused
@@ -53,7 +53,7 @@ refused:
   return err
 end
 
-proc count_before_touch in val key:word val rows:slice.Row n?:word ok = n err =
+proc count_before_touch in val key:word val rows:slice<Row> n?:word ok = n err =
   len n rows
   call touch key -> done done
 done:
@@ -62,7 +62,7 @@ end
 
 # The helper reads before the callback. Its caller still needs a fresh projection.
 pub proc cached_change in val group:Group val key:word result?:word ok = result err =
-  locals rows:slice.Row before:word
+  locals rows:slice<Row> before:word
   field rows group Group.rows
   call count_before_touch key rows before ?
   len result rows

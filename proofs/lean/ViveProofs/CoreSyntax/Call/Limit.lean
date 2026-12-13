@@ -12,31 +12,11 @@ open Vive.Core.Effects (Permit parseLimit parsePermit)
 def enclosed (word body : String) := word.toList = "call.permit[".toList ++ body.toList ++ [']']
 
 theorem encloses (word : String) :
-    (word.startsWith "call.permit[" && word.endsWith "]") ↔ ∃ body, enclosed word body := by
-  rw [Bool.and_eq_true_iff,Text.startsWith_iff,Text.endsWith_iff]
-  constructor
-  · rintro ⟨⟨tail,s⟩,⟨pre,e⟩⟩
-    have last := congrArg List.getLast? (s.symm.trans e)
-    rcases List.eq_nil_or_concat tail with rfl | ⟨chars,c,rfl⟩
-    · simp [String.toList] at last
-    · rw [List.concat_eq_append] at s last
-      have close : c = ']' := by
-        change ("call.permit[".toList ++ (chars ++ [c])).getLast? = (pre ++ [']']).getLast? at last
-        rw [←List.append_assoc] at last
-        simpa only [List.getLast?_append,List.getLast?_singleton,Option.some_or,Option.some.injEq] using last
-      exact ⟨String.mk chars,by simpa [enclosed,close,List.append_assoc] using s⟩
-  · rintro ⟨body,s⟩
-    exact ⟨⟨body.toList ++ [']'],by simpa [enclosed,List.append_assoc] using s⟩,
-      ⟨"call.permit[".toList ++ body.toList,s⟩⟩
+    (word.startsWith "call.permit[" && word.endsWith "]") ↔ ∃ body, enclosed word body :=
+  Text.enclosed_iff word "call.permit[" ']' (by decide)
 
-theorem enclosed.inside (h : enclosed word body) : (word.drop 12).dropRight 1 = body := by
-  have tail : (word.drop 12).toList = body.toList ++ [']'] := by
-    change (word.drop 12).data = _
-    rw [Text.drop_eq]
-    change word.toList.drop 12 = _
-    rw [h,List.append_assoc]
-    rfl
-  exact Text.dropRight_of_append tail
+theorem enclosed.inside (h : enclosed word body) : (word.drop 12).dropRight 1 = body :=
+  Text.Enclosed.inside (pre := "call.permit[") (close := ']') h
 
 inductive Contents (names : List String) : String → List Permit → Prop where
   | empty : Contents names "" []

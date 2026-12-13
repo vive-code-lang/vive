@@ -264,20 +264,12 @@ theorem variable_private (name : String) : ¬ Vive.Identifier.valid (Vive.Core.T
 theorem free_variable (env : TypeNames) (valid : Vive.Identifier.valid name true)
     (free : env.lookup? name = none) (ordinary : Vive.Core.reservedTypeName name = false) :
     env.captureName name raw = Vive.Core.TypeExpr.parameterPrefix ++ name := by
-  simp [TypeNames.captureName, TypeNames.capturedName?, TypeNames.variable?, valid, free, ordinary]
-
-/-- Dotted slice notation binds the element in the declaration's scope.
-    An actual nominal binding for the whole path takes precedence. -/
-theorem slice_capture (env : TypeNames) (path : env.capturedName? name = none)
-    (item : name.dropPrefix? "slice." = some suffix)
-    (bound : env.capturedName? suffix.toString = some key) :
-    env.captureName name raw = "slice<" ++ key ++ ">" := by
-  simp [TypeNames.captureName,path,item,bound]
+  simp [TypeNames.captureName, TypeNames.variable?, valid, free, ordinary]
 
 theorem nominal_capture (env : TypeNames) (known : env.lookup? name = some key)
     (ordinary : Vive.Core.reservedTypeName name = false) :
     env.captureName name raw = key := by
-  simp [TypeNames.captureName, TypeNames.capturedName?, known, ordinary]
+  simp [TypeNames.captureName, known, ordinary]
 
 theorem deferred_scope (resolve : Vive.Surface.TypeLookup) (site : Site) (known : resolve site name = some key) :
     (deferred resolve).counts = resolve.counts ∧ deferred resolve site name = some key := by
@@ -300,7 +292,7 @@ theorem bound_nominal (ns : Vive.Surface.Frame.TypeBindings) (params : List Stri
     (known : ns[name]? = some name) (shadow : name ∈ params)
     (ordinary : name.dropPrefix? Vive.Core.TypeExpr.parameterPrefix = none) :
     TypeNames.bindVariable ns params name raw = Vive.Core.TypeExpr.nominalPrefix ++ name := by
-  simp [TypeNames.bindVariable,ordinary,TypeNames.sharedType?,TypeNames.shadowed?,guard,shadow,known]
+  simp [TypeNames.bindVariable,ordinary,TypeNames.shadowed?,guard,shadow,known]
 
 theorem signature_annotation (s : Vive.Surface.Cursor) (t : Vive.Surface.SignatureTypes)
     (shared : s.signatureTypes? = some t) (first : t.first ≤ s.pos) (last : s.pos < t.stop) :

@@ -1,10 +1,10 @@
-pub host Order conditions:slice.Condition
-pub host Condition fields:slice.str desc:bool
-pub host Index fields:slice.IndexField
+pub host Order conditions:Condition[]
+pub host Condition fields:str[] desc:bool
+pub host Index fields:IndexField[]
 pub host IndexField name:str desc:bool
 
 pub proc ordering_host in val order:Order val index:Index result?:word ok result:word err result:word
-  locals conditions:slice.Condition fields:slice.IndexField n:word m:word i:word pathlen:word condition:Condition field:IndexField path:slice.str name:str indexed:str polarity:bool delta:bool a:bool b:bool
+  locals conditions:slice<Condition> fields:slice<IndexField> n:word m:word i:word pathlen:word condition:Condition field:IndexField path:slice<str> name:str indexed:str polarity:bool delta:bool a:bool b:bool
   set result 0
   field conditions order Order.conditions
   field fields index Index.fields

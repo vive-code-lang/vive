@@ -178,7 +178,7 @@ fn agree val n -> result
     c = a
   result = a +% c
 host Row before:word after:word
-fn lookup val items:slice.Row val index -> result
+fn lookup val items:Row[] val index -> result
   guard index < items.len
   row := items[index]
   return row.before

@@ -47,20 +47,11 @@ private theorem Constructor.compact (h : Constructor chars name) : String.mk (sq
   _ = Text.compact name := congrArg Text.compact h.2.1.symm
   _ = name := Text.compact_eq _ (symbol_unspaced h.2.2)
 
-def Dotted (source name : String) (xs : List String) :=
-  ∃ child, name = "slice" ∧ xs = [child] ∧ source = "slice." ++ compact child
-
 private theorem Head.spelling (h : Head chars n xs) :
-    String.mk (squeeze chars) = applied n (xs.map compact) ∨
-      '.' ∈ chars ∧ Dotted (String.mk (squeeze chars)) n xs := by
+    String.mk (squeeze chars) = applied n (xs.map compact) := by
   cases h with
-  | @slice tail =>
-    refine .inr ⟨by simp, String.mk tail, rfl, rfl, ?_⟩
-    rw [Text.squeeze_append]
-    rfl
-  | atom _ valid => exact .inl valid.compact
-  | app _ valid args =>
-    apply Or.inl
+  | atom valid => exact valid.compact
+  | app valid args =>
     simp only [applied,List.isEmpty_iff,List.map_eq_nil_iff,args.nonempty,if_false]
     rw [← valid.compact,args.join]
     simp only [List.nil_append,Text.squeeze_append,packed_cons (c := '<') rfl,packed_cons (c := '>') rfl]
@@ -68,20 +59,10 @@ private theorem Head.spelling (h : Head chars n xs) :
     simp [String.data_append,squeeze]
 
 theorem Application.spelling (h : Application src n xs) :
-    compact src = applied n (xs.map compact) ∨ '.' ∈ src.toList ∧ Dotted (compact src) n xs := by
+    compact src = applied n (xs.map compact) := by
   have p := Head.spelling h
   rw [Text.squeeze_strip] at p
-  rcases p with plain | ⟨dot,short⟩
-  · exact .inl plain
-  · exact .inr ⟨Text.mem_strip dot,short⟩
-
-theorem Application.spell (h : Application src n xs) (ordinary : '.' ∉ src.toList) :
-    compact src = applied n (xs.map compact) :=
-  h.spelling.resolve_right (fun dot => ordinary dot.1)
-
-theorem Application.explicit (h : Application src n xs) (other : n ≠ "slice") :
-    compact src = applied n (xs.map compact) :=
-  h.spelling.resolve_right (fun ⟨_,_,name,_⟩ => other name)
+  exact p
 
 private theorem Trimmed.fromSource (h : Trimmed raw val) (c : Char) (m : c ∈ val.toList) : c ∈ raw := by
   rw [h.1] at m
@@ -104,11 +85,8 @@ theorem Application.fromSource (p : Application src n args) (arg_ : a ∈ args) 
   unfold Application at p
   generalize Text.strip src.toList = chars at p ⊢
   cases p with
-  | slice =>
-    rcases List.mem_singleton.mp arg_ with rfl
-    exact List.mem_append_right _ contains
   | atom => simp at arg_
-  | app _ _ args =>
+  | app _ args =>
     exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (args.fromSource arg_ contains)))
 
 end ViveProofs.CoreSyntax.Types

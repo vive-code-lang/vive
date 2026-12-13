@@ -32,19 +32,18 @@ private theorem target (clean : '<' ∉ n.toList) : name (applied n args) = n :=
 /-- On a packed physical procedure name with ordinary angle-bracket
     parameters, both declaration parsing and lexical renaming choose
     the part before the type parameter list. -/
-theorem Spelling.packed (h : Spelling token printed) (compact : Text.compact token = token)
-    (ordinary : '.' ∉ token.toList) : printed = name token := by
+theorem Spelling.packed (h : Spelling token printed) (compact : Text.compact token = token) :
+    printed = name token := by
   cases h with
   | renamed => rfl
   | typed sig spec =>
     obtain ⟨args,_,app,_⟩ := spec.2
-    rw [←compact,app.spell ordinary]
+    rw [←compact,app.spelling]
     exact (target (noAngle (CoreSyntax.Types.Head.name app))).symm
 
 /-- A physical identifier prints verbatim, including a hyphen or
     underscore in its original spelling. -/
 theorem Spelling.identifier (h : Spelling token printed) (ok : CoreSyntax.Header.Name token) : printed = token := by
-  have plain := ok.excludes (c := '.') (by unfold Subsequent Initial; decide)
-  exact (h.packed (CoreSyntax.Types.packed_name ok) plain).trans (bare (noAngle (.inl ok)))
+  exact (h.packed (CoreSyntax.Types.packed_name ok)).trans (bare (noAngle (.inl ok)))
 
 end ViveProofs.Diagnostics.Captured

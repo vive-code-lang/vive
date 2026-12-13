@@ -253,7 +253,6 @@ where
     | 0, _ => []
     | fuel+1, t =>
       -- An import qualifier is still part of the name at this point.
-      if t.startsWith "slice." then "slice" :: names fuel (t.drop 6) else
       let head := Text.before t '<'
       let args := if head == t then [] else (Core.TypeExpr.applicationArgs t head).toOption.getD []
       match head.trim,args with

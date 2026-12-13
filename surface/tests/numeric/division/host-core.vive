@@ -1,7 +1,7 @@
 import "../../host-fields/captures/provider.vive" (Store, Row, Twin)
 
 pub proc core_run in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row rows:slice.Row row:Row mirrors:slice.Twin twin:Twin left:word right:word q:word r:word
+  locals saved:Row rows:slice<Row> row:Row mirrors:slice<Twin> twin:Twin left:word right:word q:word r:word
   field saved store Store.child
   field rows store Store.rows
   get row rows 0 else rows_trap
@@ -32,7 +32,7 @@ saved_trap:
 end
 
 pub proc core_selected in val store:Store val n:word result?:word ok = result err =
-  locals saved:Row rows:slice.Row row:Row mirrors:slice.Twin twin:Twin left:word right:word q:word r:word
+  locals saved:Row rows:slice<Row> row:Row mirrors:slice<Twin> twin:Twin left:word right:word q:word r:word
   field saved store Store.child
   field rows store Store.rows
   get row rows 0 else rows_trap

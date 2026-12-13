@@ -150,6 +150,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj syntaxNames), ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
+    ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
     ("tables",Json.mkObj tables)]
 
 end Migration

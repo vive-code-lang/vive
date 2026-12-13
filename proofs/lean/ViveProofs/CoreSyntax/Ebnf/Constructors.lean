@@ -18,15 +18,10 @@ private abbrev reprType := ref "integer-type"
 private abbrev arguments := storageType ⋅ Rule.many (comma ⋅ storageType)
 private abbrev named := token "SYMBOL" ⋅ Rule.optional (literal "<" ⋅ arguments ⋅ literal ">")
 private abbrev counted := literal "array<" ⋅ storageType ⋅ comma ⋅ token "NAT" ⋅ literal ">"
-private abbrev dotted := literal "slice." ⋅ storageType
 private abbrev interval := literal "range<" ⋅ bound ⋅ comma ⋅ bound ⋅ Rule.optional (comma ⋅ reprType) ⋅ literal ">"
 
 def constructors : Rules := [("storage-type",named), ("storage-type",counted), ("storage-type",interval),
-  ("storage-type",reprType), ("storage-type",dotted)]
-
-theorem dotted_type (rules : Supplies g constructors) (child : Packed g storageType s) :
-    Packed g storageType ("slice." ++ s) :=
-  ((Packed.lit "slice.").seq child).grant (rules "storage-type" dotted (by simp [constructors]))
+  ("storage-type",reprType)]
 
 theorem named_type (rules : Supplies g constructors) (head : Header.Symbol n)
     (all : ∀ s ∈ args, Packed g storageType s) : Packed g storageType (applied n args) := by

@@ -1,10 +1,10 @@
-pub host Store rows:slice.Row mirrors:slice.Twin child:Row
+pub host Store rows:Row[] mirrors:Twin[] child:Row
 pub host Row value:word ready:bool
 pub host Twin value:word ready:bool
 pub host Envelope store:Store
 
 pub proc row_value in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row selected:Row
+  locals items:slice<Row> selected:Row
   field items store Store.rows
   le n 3 else bad
   get selected items n else bad
@@ -18,7 +18,7 @@ bad:
 end
 
 pub proc row_ready in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Row selected:Row bit:bool
+  locals items:slice<Row> selected:Row bit:bool
   field items store Store.rows
   le n 3 else bad
   get selected items n else bad
@@ -34,7 +34,7 @@ bad:
 end
 
 pub proc mirror_value in val store:Store val n:word result?:word ok = result err =
-  locals items:slice.Twin selected:Twin
+  locals items:slice<Twin> selected:Twin
   field items store Store.mirrors
   le n 3 else bad
   get selected items n else bad
@@ -66,7 +66,7 @@ pub proc child_ready in val store:Store result?:word ok = result err =
 end
 
 pub proc row_count in val store:Store result?:word ok = result err =
-  locals items:slice.Row
+  locals items:slice<Row>
   field items store Store.rows
   len result items
   clear items

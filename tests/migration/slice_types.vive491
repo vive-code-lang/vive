@@ -1,0 +1,21 @@
+import slice_schema as slice
+host Row value:word
+host Grid
+  rows:slice.Row
+fn load(g:Grid):word
+  return g.rows[0].value
+proc count in xs:slice.word n?:word ok xs n err xs
+  slice.len n xs
+  return ok
+end
+fn suffix(xs:slice.word) -> slice.word
+  return xs[1..]
+fn first(r:slice.Row, n:word, xs:slice.word):word
+  return r.n + n + xs[0] + sizeof<slice.word>()
+fn main():word
+  xs:array<word,2> := [40 41]
+  row:slice.Row := slice.Row(count(xs[..])?)
+  items := xs[..]
+  tail := suffix(items)?
+  slice := row
+  return first(r:row, n:slice.n, xs:tail)?

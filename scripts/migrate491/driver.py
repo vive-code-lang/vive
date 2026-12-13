@@ -126,6 +126,8 @@ def compare_signatures(src, signatures, prefix="", private=None):
     for old in [*authored, *src.shared_roles.values()]:
         if old["scope"] != "local" or not (old["public"] or old["type_params"]):
             continue
+        if not src.braced:
+            old = builtins.slice_roles(src, old)
         name = prefix + old["name"]
         new = private(old["name"]) if private and not old["public"] else visible.get(name)
         site = old["declaration"]

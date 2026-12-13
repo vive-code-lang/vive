@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Header.Symbols
 
 /-! Application spelling after removing exterior whitespace. The
     first opening delimiter separates the constructor from its
-    arguments. The dotted slice shorthand supplies one argument. -/
+    arguments. -/
 namespace ViveProofs.CoreSyntax.Types
 open Vive.Core (typeApplication TypeExpr)
 open Header (Name Symbol)
@@ -14,12 +14,9 @@ open Vive.SourceSlots (declaration)
 def Constructor (chars : List Char) (name : String) :=
   '<' ∉ chars ∧ name = String.mk (Text.strip chars) ∧ Symbol name
 
-def Plain (chars : List Char) := ¬∃ rest, chars = "slice.".toList ++ rest
-
 inductive Head : List Char → String → List String → Prop where
-  | slice : Head ("slice.".toList ++ tail) "slice" [String.mk tail]
-  | atom (plain : Plain chars) (valid : Constructor chars n) : Head chars n []
-  | app (plain : Plain (head ++ '<' :: (body ++ ['>']))) (valid : Constructor head n) (args : Arguments body xs) :
+  | atom (valid : Constructor chars n) : Head chars n []
+  | app (valid : Constructor head n) (args : Arguments body xs) :
       Head (head ++ '<' :: (body ++ ['>'])) n xs
 
 def Application (source : String) := Head (Text.strip source.toList)
@@ -54,11 +51,7 @@ theorem symbol_atom (h : Symbol n) : Application n n [] := by
   unfold Application
   rw [strip_eq (symbol_unspaced h)]
   apply Head.atom
-  · rintro ⟨xs,eq⟩
-    have clean := h.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
-    rw [eq] at clean
-    exact clean (List.mem_append.mpr (.inl (by decide)))
-  · exact ⟨h.excludes (by unfold Subsequent Initial; decide) (by decide),by rw [strip_eq (symbol_unspaced h)]; rfl,h⟩
+  exact ⟨h.excludes (by unfold Subsequent Initial; decide) (by decide),by rw [strip_eq (symbol_unspaced h)]; rfl,h⟩
 
 theorem atom (h : Header.Name n) : Application n n [] := symbol_atom (.inl h)
 
@@ -109,13 +102,6 @@ private theorem closed (spelling : (s : String).toList = head ++ '<' :: tail) :
       simpa [List.concat_eq_append] using spelling
     simp [back end_,List.concat_eq_append]
 
-private theorem dropped (spelling : (s : String).toList = head ++ tail) :
-    s.drop head.length = String.mk tail := by
-  apply String.ext
-  rw [Text.drop_eq]
-  change s.toList.drop _ = tail
-  rw [spelling,List.drop_left]
-
 private theorem body_iff (spelling : (s : String).toList = head ++ '<' :: (body ++ ['>'])) :
     TypeExpr.arguments s ⟨(String.mk head).utf8ByteSize + 1⟩ ⟨s.utf8ByteSize - 1⟩ = .ok args ↔
       Arguments body args := by
@@ -131,30 +117,18 @@ private theorem name_iff {s : String} (clean : '<' ∉ s.toList) : declaration s
   simp only [Constructor,clean,not_false_eq_true,true_and]
   exact ⟨fun ⟨valid,rfl⟩ => ⟨rfl,valid⟩, fun ⟨rfl,valid⟩ => ⟨valid,rfl⟩⟩
 
-private theorem not_slice {s : String} (h : Plain s.toList) : s.startsWith "slice." = false :=
-  Bool.eq_false_iff.mpr (mt (Text.startsWith_iff ..).mp h)
-
-private theorem slice_read (h : source.trim.toList = "slice.".toList ++ tail) :
-    typeApplication.read source = .ok ("slice",[String.mk tail]) := by
-  have hit := (Text.startsWith_iff source.trim "slice.").mpr ⟨_,h⟩
-  have rest : source.trim.drop 6 = String.mk tail := dropped (s := source.trim) (head := "slice.".toList) h
-  have prefix_ : Text.Suffix source.trim 0 ("slice.".toList ++ tail) := by
-    rw [← h]; exact Text.Suffix.start _
-  have first : source.trim.front = 's' := prefix_.char
-  simp [typeApplication.read,first,hit,rest,pure,Except.pure]
-
-private theorem atom_iff (h : Plain source.trim.toList) (clean : '<' ∉ source.trim.toList) :
+private theorem atom_iff (clean : '<' ∉ source.trim.toList) :
     typeApplication.read source = .ok (name,args) ↔ Constructor source.trim.toList name ∧ args = [] := by
-  simp [typeApplication.read,Text.before_eq,not_slice h,takeAtom clean,Header.bind_iff,name_iff clean,pure,Except.pure,←and_assoc]
+  simp [typeApplication.read,Text.before_eq,takeAtom clean,Header.bind_iff,name_iff clean,pure,Except.pure,←and_assoc]
 
-private theorem app_iff (h : Plain source.trim.toList) (clean : '<' ∉ head)
+private theorem app_iff (clean : '<' ∉ head)
     (spelling : source.trim.toList = head ++ '<' :: (body ++ ['>'])) :
     typeApplication.read source = .ok (name,args) ↔ Constructor head name ∧ Arguments body args := by
   have last := (closed spelling).mpr ⟨_,rfl⟩
   have id_ (n : String) : declaration (String.mk head).trim = .ok n ↔ Constructor head n :=
     name_iff (s := String.mk head) clean
-  simp only [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,not_slice h,takeHead spelling clean,
-    smaller spelling,last,beq_iff_eq,Bool.and_false,Bool.false_eq_true,if_false,if_true,pure_bind]
+  simp only [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,takeHead spelling clean,
+    smaller spelling,last,beq_iff_eq,if_false,if_true,pure_bind]
   simp [Header.bind_iff,id_,body_iff spelling,pure,Except.pure]
 
 private theorem parsed_iff : typeApplication.read source = .ok (name,args) ↔ Application source name args := by
@@ -162,34 +136,25 @@ private theorem parsed_iff : typeApplication.read source = .ok (name,args) ↔ A
   rw [Application,eq]
   constructor
   · intro h
-    by_cases plain : Plain source.trim.toList
-    · rcases partition source.trim.toList with clean | ⟨head,tail,clean,spell⟩
-      · obtain ⟨id_,rfl⟩ := (atom_iff plain clean).mp h
-        exact .atom plain id_
-      · have end_ : (source.trim.back == '>') := by
-          apply Classical.byContradiction
-          intro none
-          simp [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,not_slice plain,takeHead spell clean,
-            smaller spell,none,Header.bind_iff,throw] at h
-        obtain ⟨body,rfl⟩ := (closed spell).mp end_
-        obtain ⟨id_,list⟩ := (app_iff plain clean spell).mp h
-        rw [spell] at plain ⊢
-        exact .app plain id_ list
-    · obtain ⟨tail,hits⟩ := Classical.byContradiction plain
-      rw [slice_read hits] at h
-      cases h
-      rw [hits]
-      exact .slice
+    rcases partition source.trim.toList with clean | ⟨head,tail,clean,spell⟩
+    · obtain ⟨id_,rfl⟩ := (atom_iff clean).mp h
+      exact .atom id_
+    · have end_ : (source.trim.back == '>') := by
+        apply Classical.byContradiction
+        intro none
+        simp [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,takeHead spell clean,
+          smaller spell,none,Header.bind_iff,throw] at h
+      obtain ⟨body,rfl⟩ := (closed spell).mp end_
+      obtain ⟨id_,list⟩ := (app_iff clean spell).mp h
+      rw [spell]
+      exact .app id_ list
   · intro h
     generalize src : source.trim.toList = chars at h
     cases h with
-    | slice => exact slice_read src
-    | atom plain id_ =>
-      rw [←src] at plain id_
-      exact (atom_iff plain id_.1).mpr ⟨id_,rfl⟩
-    | app plain valid list =>
-      rw [←src] at plain
-      exact (app_iff plain valid.1 src).mpr ⟨valid,list⟩
+    | atom id_ =>
+      rw [←src] at id_
+      exact (atom_iff id_.1).mpr ⟨id_,rfl⟩
+    | app valid list => exact (app_iff valid.1 src).mpr ⟨valid,list⟩
 
 /-- At a validated constructor boundary the general reader would extract
     exactly this prefix and pass the same two byte offsets to the scanner. -/
@@ -207,13 +172,6 @@ private theorem scanned (found : Vive.SourceSlots.symbolEnd? s = some i) (more :
     subst c
     obtain ⟨body,rfl⟩ := (closed spell).mp last
     have clean : '<' ∉ head := valid.excludes (by unfold Subsequent Initial; decide) (by decide)
-    have plain : Plain s.toList := by
-      rintro ⟨xs,dotted⟩
-      have stem := takeHead spell clean
-      rw [Text.takeWhile,dotted,List.takeWhile_append_of_pos (by decide)] at stem
-      have ndot := valid.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
-      rw [←stem] at ndot
-      exact ndot (List.mem_append.mpr (.inl (by decide)))
     have trim : s.trim = s := by
       cases head with
       | nil =>
@@ -233,8 +191,7 @@ private theorem scanned (found : Vive.SourceSlots.symbolEnd? s = some i) (more :
     have extracted : s.extract 0 ⟨Text.width head⟩ = String.mk head := by simpa using start.extract
     have id_ : declaration (String.mk head).trim = .ok (String.mk head) :=
       (name_iff clean).mpr ⟨clean,by rw [strip_eq (symbol_unspaced valid)]; rfl,valid⟩
-    simp only [typeApplication.read,trim,not_slice plain,Bool.and_false,Bool.false_eq_true,
-      if_false,Text.before_eq,takeHead spell clean,id_,pure_bind,beq_iff_eq,smaller spell,
+    simp only [typeApplication.read,trim,if_false,Text.before_eq,takeHead spell clean,id_,pure_bind,beq_iff_eq,smaller spell,
       TypeExpr.applicationArgs,last,if_true,extracted]
     rw [trim]
     rfl
@@ -262,17 +219,12 @@ theorem Application.unique (h : Application s n xs) (other : Application s m ys)
 
 theorem Head.name (h : Head xs n args) : Symbol n := by
   cases h with
-  | slice => apply Or.inl; simp [Name,Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent] <;> decide
-  | atom _ valid | app _ valid _ => exact valid.2.2
+  | atom valid | app valid _ => exact valid.2.2
 
 theorem Head.bound (h : Head xs n args) (m : arg ∈ args) : arg.length < xs.length := by
   cases h with
-  | @slice tail =>
-    rcases List.mem_singleton.mp m with rfl
-    change tail.length < ("slice.".toList ++ tail).length
-    simp; omega
   | atom => simp at m
-  | app _ _ list =>
+  | app _ list =>
     have val := list.bound m
     simp only [List.length_nil,List.length_append,List.length_cons] at val ⊢
     omega

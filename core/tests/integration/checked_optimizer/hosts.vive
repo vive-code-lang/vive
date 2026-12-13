@@ -45,7 +45,7 @@ proc successor in val x:word result?:word ok = result err =
   return ok
 end
 
-pub proc guarded in val points:slice.Point val i:word result?:word ok = result err =
+pub proc guarded in val points:slice<Point> val i:word result?:word ok = result err =
   locals n:word point:Point value:word
   len n points
   lt i n -> read refused
@@ -58,7 +58,7 @@ refused:
   return err
 end
 
-pub proc dynamic in val points:slice.Point val i:word result?:word ok = result err =
+pub proc dynamic in val points:slice<Point> val i:word result?:word ok = result err =
   locals point:Point
   get point points i else refused
   field result point Point.value
@@ -113,7 +113,7 @@ different:
   return ok
 end
 
-pub proc sum_pairs in val points:slice.Point val count:word total?:word ok = total err =
+pub proc sum_pairs in val points:slice<Point> val count:word total?:word ok = total err =
   locals pair:word i:word point:Point x:word y:word
   set pair 0
   set total 0

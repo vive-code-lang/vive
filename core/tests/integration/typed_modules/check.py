@@ -246,7 +246,7 @@ pub fn counted(n:word):word => firm.read(Count(n))?
     provider.write_text("import linked (Count)\n" + provider.read_text())
     roundtrip("counted", 257)
 
-    provider.write_text("pub type Index = u16\npub signature Read(xs:slice.Index):word\n")
+    provider.write_text("pub type Index = u16\npub signature Read(xs:Index[]):word\n")
     client.write_text("""import firm as q
 type Index = u8
 fn read:q.Read => word(xs[0])
@@ -255,7 +255,7 @@ pub fn sliced_index(n:word):word
   return read(values[0..2])?
 """)
     roundtrip("sliced_index", 257)
-    provider.write_text(provider.read_text().replace("slice.Index", "slice.q.Index"))
+    provider.write_text(provider.read_text().replace("Index[]", "q.Index[]"))
     missing = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
     assert missing.returncode == 1 and "'q.Index'" in missing.stderr, missing
 
@@ -323,7 +323,7 @@ end
         assert result.returncode == 1 and error in result.stderr, result
     (work / "schema.vive").write_text("pub host Row value:word\n")
     app.write_text("""import schema as s (Row as Item)
-pub proc first in rows:slice.Item value?:word ok = value err =
+pub proc first in rows:slice<Item> value?:word ok = value err =
   locals row:Item
   get row rows 0 ?
   field value row s.Row.value

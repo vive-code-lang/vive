@@ -14,8 +14,8 @@ def main():
         ('slice operands',source.replace('get condition conditions i else invalid_order','get condition order i else invalid_order'),'is not a host slice'),
         ('bounds edge',source.replace('get condition conditions i else invalid_order','get condition conditions i'),'a fallible operation requires a failure edge'),
         ('large index',source.replace('get condition conditions i else invalid_order','get condition conditions 18446744073709551616 else invalid_order'),'is out of range'),
-        ('host write',source.replace('len n conditions','store conditions 0 0'),'expected owner, found slice.Condition'),
-        ('unknown host type',source.replace('fields:slice.str desc:bool','fields:slice.str desc:bool unknown:Undeclared'),'unknown record'),
+        ('host write',source.replace('len n conditions','store conditions 0 0'),'expected owner, found slice<Condition>'),
+        ('unknown host type',source.replace('fields:str[] desc:bool','fields:str[] desc:bool unknown:Undeclared'),'unknown record'),
         ('repeated success result',source.replace('ok result:word err result:word','ok result:word result:str err result:word'),'duplicate exit slot'),
         ('repeated failure result',source.replace('ok result:word err result:word','ok result:word err result:word result:word'),'duplicate exit slot'),
         ('borrow escape','''pub host Box name:str

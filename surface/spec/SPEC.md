@@ -1195,7 +1195,10 @@ bitwise AND.
 
 A fixed array `T[n]` holds n elements. Each dimension wraps the type
 to its left, so `u8[4][2]` is two arrays of four octets. A shared
-slice `T[]` lends a sequence of elements. A result `T[]@source`
+slice `T[]` lends a sequence of elements. A dot qualifies a name.
+For example, `schema.Row[]` borrows rows imported as `schema.Row`.
+If the qualifier is `slice`, `slice.Row` names the imported type and
+`slice.Row[]` borrows a sequence of those values. A result `T[]@source`
 retains its origin. A shared reference or typed slice cannot itself
 be the element of an array, reference or typed slice. An anchored
 record can hold borrowed fields.

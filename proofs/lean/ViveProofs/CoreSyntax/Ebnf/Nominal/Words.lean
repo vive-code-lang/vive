@@ -35,11 +35,9 @@ theorem concrete (h : NameForm raw n []) : Written g symbol [raw] := by
   have none : ps = [] := List.map_eq_nil_iff.mp roles.1.symm
   subst ps
   cases all
-  rcases app.spelling with text | ⟨_,_,_,bad,_⟩
-  · apply Written.small
-    rw [text]
-    exact Packed.symbol valid
-  · contradiction
+  apply Written.small
+  rw [app.spelling]
+  exact Packed.symbol valid
 
 namespace Rules
 

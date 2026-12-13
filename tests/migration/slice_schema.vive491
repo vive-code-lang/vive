@@ -1,0 +1,2 @@
+module slice_schema;
+pub struct Row { n:word; }

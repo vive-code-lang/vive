@@ -12,7 +12,7 @@ FIXTURES = ROOT / 'core/tests/integration/checked_optimizer'
 
 
 def program(width):
-    slots = ' '.join(f'r{i}:slice.Row' for i in range(width))
+    slots = ' '.join(f'r{i}:slice<Row>' for i in range(width))
     fields = ''.join(f'  field r{i} group Group.rows\n' for i in range(width))
     return f"""import member_fields.vive
 private foreign trusted nounwind proc touch c touch_cache in key:word ok = err =

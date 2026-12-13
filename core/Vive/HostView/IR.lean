@@ -19,7 +19,7 @@ def Element.type : Element → Kind
 
 def Kind.spelling : Kind → String
   | .text => "str" | .record n => n
-  | .slice .text => "slice.str" | .slice (.record n) => "slice." ++ n
+  | .slice .text => "slice<str>" | .slice (.record n) => "slice<" ++ n ++ ">"
 
 inductive Operation (Slot Word : Type) where
   | field (dst source : Slot) (record member : String) (index : Nat)
