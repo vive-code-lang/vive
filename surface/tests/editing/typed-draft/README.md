@@ -1,6 +1,14 @@
 # Scalar return draft experiment
 
-[The preview](../../../tools/typed_draft.py) reads a scalar return in an
+This is a historical study. Its commands use the [registered
+checkout](https://github.com/vive-code-lang/vive/tree/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tests/editing/typed-draft)
+and the toolchains named for each trial. The old preview and collectors
+depend on the retired scalar frontend. For current source, [typed
+holes](../../../../editors/vive/README.md#typed-holes) describe unfinished
+expressions. Use [checked body edits](../../../EDITING.md) to validate
+and publish a replacement. The packets and results below remain frozen.
+
+[The preview](https://github.com/vive-code-lang/vive/blob/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tools/typed_draft.py) reads a scalar return in an
 already checked root function. Pass the one-based Unicode position of
 `return` or the opening `=>` of an expression body. In
 `pub pick(x:Word) -> Word => if x > 0 then x else 1;`, column 26
@@ -197,7 +205,7 @@ complete. Use a larger preregistered cohort before changing defaults.
 **Question.** Does showing the executed arithmetic example rather than an
 equally long executed neutral example improve first-submission behavioral
 acceptance on eight new tasks for `claude-sonnet-4-6` at low effort? Freeze
-this protocol, [packet](matched-cases.json), [runner](check_matched.py),
+this protocol, [packet](matched-cases.json), [runner](https://github.com/vive-code-lang/vive/blob/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tests/editing/typed-draft/check_matched.py),
 prior example bytes and ordinary grader in a commit **before** generation.
 Tasks are held out from the prior cohort and from the answering model, not
 secret from repository readers. Do not use a model session that saw this

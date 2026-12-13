@@ -472,7 +472,7 @@ their expectations. All four axiom reports contained only `propext`,
 
 ## Preview a scalar Surface return without executable holes
 
-The [read-only preview](../../../surface/tools/typed_draft.py) binds one
+The [read-only preview](https://github.com/vive-code-lang/vive/blob/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tools/typed_draft.py) binds one
 checked authored `return` to the same source or source-plus-provider revision
 used by the writer. It returns a nominal obligation and an exact Unicode
 payload range, including identifiers longer than one character. It never

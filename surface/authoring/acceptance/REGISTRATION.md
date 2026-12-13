@@ -71,7 +71,7 @@ agreed with its sole model row, whose key and canonical name both identified
 `claude-sonnet-4-6`. In total: 44 uncached input, 23,736 cache creation, zero
 cache read and 319 output tokens. Zero cache reads do not exercise a cache hit.
 
-The [collector](../../tests/editing/typed-draft/check.py) retained both counter
+The [collector](https://github.com/vive-code-lang/vive/blob/5ed5d960cffbfb28a78bd237bebeffb1178abc53/surface/tests/editing/typed-draft/check.py) retained both counter
 objects from the same response, not the exact CLI stdout. The acceptance
 adapter requires that stdout and is pinned to `claude-opus-5-5`. None of the
 22 rows qualifies as an adapter input or a held-out Surface/Core pair. Do not
