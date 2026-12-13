@@ -32,17 +32,28 @@ inductive RecordLayout where
   | atom (ty : Core.Ty)
   deriving Inhabited
 
+inductive RecordAnchor where
+  | ordinary
+  | single (via : Option String)
+  | paired (left right : String)
+
+private def recordAnchor (members : Source.RecordMembers) : RecordAnchor :=
+  if let some (a,b) := members.paired then .paired a b
+  else if members.anchor.isSome then .single members.viaField else .ordinary
+
 structure RecordShape where
   parameters : List String
   layout : RecordLayout
   constructorDefaults : List (String × Int) := []
   selectors : ProductFields := default
-  anchored : Bool := false
+  anchor : RecordAnchor := .ordinary
   forget : Bool := false
   duplicate : Bool := false
   payloadTypes : Thunk (Option (List (String × Core.TypeExpr))) := Thunk.pure (some [])
 
 instance : Inhabited RecordShape := ⟨{parameters := [], layout := default}⟩
+
+def RecordShape.anchored (s : RecordShape) := s.anchor matches .single _
 
 def RecordShape.product (shape : RecordShape) : Option ProductFields :=
   match shape.layout with
@@ -153,7 +164,7 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let (name,parameters) ← Core.typeApplication raw
   let layout := RecordLayout.opaque (.ofList readable)
   let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
-  return shapes.insert name {parameters,layout,anchored,forget,duplicate,payloadTypes := types}
+  return shapes.insert name {parameters,layout,anchor := recordAnchor members,forget,duplicate,payloadTypes := types}
 
 def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
   if bindings.isEmpty then pure fields else
@@ -278,6 +289,7 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
     (kind != "resource" && !anchored && members.paired.isNone && members.derives.contains flag)
   let forget := permit "forget"
   let duplicate := permit "copy"
+  let anchor := recordAnchor members
   if kind == "variant" then
     let mut cases := {}
     for row in Core.Syntax.Variants.declaredArms tokens do
@@ -285,13 +297,13 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
     let types := Thunk.mk fun _ => payloadTypes (cases.toList.flatMap Prod.snd)
-    return shapes.insert name {parameters := params, layout := .variant cases, constructorDefaults, anchored, forget, duplicate, payloadTypes := types}
+    return shapes.insert name {parameters := params, layout := .variant cases, constructorDefaults, anchor, forget, duplicate, payloadTypes := types}
   let some fs := fieldList members.productFields | return shapes
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
   let product := ProductFields.ofList fs
   let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
   return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList members.selectors,
-                              anchored, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
+                              anchor, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
   shapes.addFields words []

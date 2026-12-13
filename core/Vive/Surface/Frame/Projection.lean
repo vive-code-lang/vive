@@ -40,9 +40,27 @@ def RecordShape.fields (shape : RecordShape) (name : String) (tag : Option Strin
   | some n => (shape.case? n).elim (throw s!"unknown {name} alternative '{n}'") pure
   | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
 
+private def RecordShapes.nestedPosition (shapes : RecordShapes) (root child : String) : String :=
+  let key := child.takeWhile (· != '<')
+  if (shapes.lookup? key).any (·.anchored) then child ++ "@" ++ root else child
+
+/-- Opening a product keeps positions tied to their declared views. A
+    position reached via a field still needs that field's own reference. -/
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,shape,bindings) ← shapes.applied ty
-  specializeFields bindings (← shape.fields name tag)
+  let fields ← specializeFields bindings (← shape.fields name tag)
+  if tag.isSome then return fields
+  match shape.anchor with
+  | .single none =>
+    let [_,root] := ty.splitOn "@" | return fields
+    return fields.map fun (field,child) => (field,shapes.nestedPosition root child)
+  | .paired first second =>
+    let [_,roots] := ty.splitOn "@" | return fields
+    let [a,b] := roots.splitOn "&" | return fields
+    return fields.map fun (field,child) =>
+      (field, if field == first then child ++ "@" ++ a else
+              if field == second then child ++ "@" ++ b else child)
+  | _ => return fields
 
 /-- Repetition can share a temporary only if it can be copied and forgotten. -/
 inductive ZeroShape where
@@ -193,9 +211,7 @@ def VariantShape.fields (v : VariantShape) (tag : String) (display : String → 
     A plain reference instead gets its origin from the checked match edge. -/
 def RecordShapes.caseType (shapes : RecordShapes) (value : String) (shared : Bool) (field : String) : String := Id.run do
   if shared then return "ref<" ++ field ++ ">"
-  if let [_,root] := value.splitOn "@" then
-    let key := (field.splitOn "<").head!
-    if (shapes.lookup? key).any (·.anchored) then return field ++ "@" ++ root
-  return field
+  let [_,root] := value.splitOn "@" | return field
+  return shapes.nestedPosition root field
 
 end Vive.Surface.Frame

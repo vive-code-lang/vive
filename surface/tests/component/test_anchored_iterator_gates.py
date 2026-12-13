@@ -80,6 +80,33 @@ pub fn run(x:word):word
         self.observe(1, 6)
         self.reject(source.replace('at(root,', 'at(outer,'), 'different view')
 
+    def test_opened_positions_keep_their_declared_roles(self):
+        source = """record Text size:word
+opaque record Pos anchored Text index:word
+opaque record Edge anchored Text point:Pos
+opaque record Pair paired left right right:Edge left:Edge
+fn peek(root:&Text, p:Pos@root):word => p.index
+fn bump(root:&Text, edit p:Pos@root)
+  p.index++
+
+pub fn run(x:word):word
+  using text := Text(x)
+  using a := &text
+  using b := &text
+  first:Pos@a := Pos(3)
+  last:Pos@b := Pos(x)
+  l:Edge@a := Edge(move first)
+  r:Edge@b := Edge(move last)
+  using pair:Pair@a&b := Pair(move r, move l)
+  with edit pair as rhs lhs
+    with edit lhs as point
+      bump(a, edit point)?
+  return peek(a, pair.left.point)? + peek(b, pair.right.point)?
+"""
+        self.source.write_text(source)
+        self.observe(8, 12)
+        self.reject(source.replace('bump(a,', 'bump(b,'), 'different view')
+
     def test_live_cursor_protects_its_parent_and_cannot_be_copied(self):
         for operation, reason in [
             ('d.deque_push_back(edit q,9)?', "Finish using 'parent'"),
