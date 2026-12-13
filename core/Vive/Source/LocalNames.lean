@@ -19,7 +19,10 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
       | [target] => pure (target,(target.splitOn ".").getLast!)
       | [target,"as",name] => pure (target,name)
       | _ => site.problem error
-    unless (target.splitOn ".").all Surface.validName && Surface.validName name do site.problem error
+    let path := (target.splitOn ".").map memberName
+    let name := memberName name
+    unless path.all (Identifier.valid · true) && Identifier.valid name true do site.problem error
+    let target := String.intercalate "." path
     if let some (first,_) := methods[name]? then
       site.problem s!"method '{name}' already selects '{first}'. Give '{target}' a different name with 'as'."
     methods := methods.insert name (target,site)
@@ -27,7 +30,7 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
 
 private def nominal? (kind name : String) : Option String :=
   match kind with
-  | "dynamic" => some (name.takeWhile fun c => c.isAlphanum || c == '_')
+  | "dynamic" => some (memberName (name.takeWhile fun c => c != '=' && c != '<'))
   | "packed" => some (memberName (Targets.name name))
   | _ => (TypeNames.declaredName? kind name).map memberName
 

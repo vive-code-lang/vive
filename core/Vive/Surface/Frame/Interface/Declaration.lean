@@ -20,7 +20,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
   let typeName? := s.typeName?.map (TypeLookup.shadow types)
   let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures {scope.defaults with parameters := types} "" shared typeName?
   let name := h.declaration.procedure.get!.name
-  unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
+  unless Identifier.valid name true && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
     Surface.syntaxError first "expected an interface method signature"
   unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
     Surface.syntaxError first "the first method input must be Self or &Self"
@@ -32,7 +32,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
 
 def parameters : Parse (List String) := do
   unless ← Surface.accept "<" do return []
-  let names ← commaList Surface.declaredName
+  let names ← commaList Logical.placeToken
   Surface.expect ">"
   return names.toList.map (·.text)
 
@@ -57,7 +57,7 @@ def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
   return Logical.InputGroup.contents sig
 
 def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
-  let name ← Surface.declaredName
+  let name ← Logical.placeToken
   let types := "Self" :: (← parameters)
   let shared ← common scope name
   let declarations := (← rows (memberHeader scope file shared types)).toList
@@ -70,7 +70,7 @@ def declarationLine (file : Option String) (at_ : Token) (words : List String) :
   ⟨at_.line,words,file,at_.column⟩
 
 def assignment (file : Option String) : Parse Source.Line := do
-  let name ← Surface.declaredName
+  let name ← Logical.placeToken
   Surface.expect "="
   let worker ← Surface.peek
   let target ← parseWord ["<line>"]
@@ -97,7 +97,7 @@ def descriptor (file : Option String) (vis : List String) (name : Token) (contra
   {exported := vis.isEmpty, header := declarationLine file name (vis ++ ["record",name.text,"dynamic",TypeNames.expandNotation contract])}
 
 def namedDynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
-  let name ← Surface.declaredName
+  let name ← Logical.placeToken
   Surface.expect "="
   let site ← Surface.peek
   let contract ← typeUse [] "<line>" true
@@ -108,7 +108,7 @@ def namedDynamic (file : Option String) (vis : List String) : Parse (Array Sourc
 
 def dynamic (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   if (← Surface.peekAt 1).text == "=" then return ← namedDynamic file vis
-  let name ← Surface.peek
+  let name := (← Surface.peek).operandName.unquoted
   let defaults := {scope.defaults with inlineOpen := true}
   let methods ← protocol {scope with defaults} file vis
   return methods.push (descriptor file vis name name.text)

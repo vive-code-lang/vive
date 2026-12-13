@@ -83,6 +83,8 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   for path in ["../../core/tests/integration/typed_modules/places.vive",
                "../../core/spec/examples/typed-grants.vive","../../core/spec/examples/grouped-provider.vive"] do
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
+  let receiver := "pub dynamic `Port`(self)\n  fn `read`():word\n"
+  discard <| IO.ofExcept (pair.read "receiver" receiver)
   let interleaved := "pub proc next(scratch? n:word):word => n +% 1\n" ++
     "signature Input<T>(x:T)\nfn value:Input:T => x\nfn named:Input -> y:T => x\n" ++
     "signature Slots(n y?:word)\nproc pick:Slots ok(n,y) err(n)\n  return ok(y = n)\n"

@@ -4121,12 +4121,13 @@ lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":
 lexical-head = lexical-binding, [ procedure-signature ] ;
 lexical-value-body = [ procedure-signature ], "=>", logical-body-results ;
 lexical-expression = lexical-binding, lexical-value-body ;
-indented-interface = "interface", place-name, [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
+indented-interface = "interface", place-name, interface-body ;
+interface-body = [ procedure-inputs ], NEWLINE, INDENT, interface-method, { interface-method }, DEDENT ;
 interface-method = "fn", CORE-NAME, [ progress ], [ procedure-signature ], NEWLINE ;
 indented-impl = "impl", [ place-parameters ], place-type, "for", place-type, NEWLINE,
                 [ INDENT, { CORE-NAME, "=", frame-word, NEWLINE }, DEDENT ] ;
 dynamic-header = "dynamic", CORE-NAME, "=", place-type ;
-indented-dynamic = dynamic-header, NEWLINE ;
+indented-dynamic = dynamic-header, NEWLINE | "dynamic", CORE-NAME, interface-body ;
 indented-variant = [ "opaque" | "sealed" ], [ "mobile" ], "variant", place-name, [ anchor ],
                    ( "=", variant-case, { "|", variant-case }, [ permissions ], NEWLINE
                    | NEWLINE, INDENT, variant-case, NEWLINE, { variant-case, NEWLINE }, [ permissions, NEWLINE ], DEDENT ) ;
@@ -6194,6 +6195,11 @@ Use `pub interface` to export a contract. Name its associated types in
 angle brackets, in declaration order. Each indented `fn` declares one
 method. Its parenthesized inputs may span lines. Associated names, method names and the implicit `Self` must be
 distinct. The declaration needs at least one method.
+
+Backticks can enclose a contract name, an associated type, a method,
+or a dynamic descriptor name. For example, ``methods Reader.`get-item` as fetch``
+selects the method implemented by `` `get-item` = pick `` in the receiver’s
+`impl`. An open interface still requires method names without hyphens.
 
 ```vive
 pub interface Accumulate<Item>

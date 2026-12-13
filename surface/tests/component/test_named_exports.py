@@ -91,6 +91,22 @@ pub fn run(x:word):word => pick(x)?
             self.assertEqual(result['observation']['result'], expected)
             self.assertEqual(self.replay(unit, x), result['observation'])
 
+    def test_selected_method_resolves_quoted_contract_and_assignment(self):
+        source = """methods `read-key`.`get-item` as `read-item`
+interface `read-key`<`Item`>
+  fn `get-item`(self:&Self):`Item`
+record Row value:word derive copy forget
+fn pick(box:&Row):word => box.value
+impl `read-key`<word> for Row
+  `get-item` = pick
+pub fn run(x:word):word
+  using p := Row(x)
+  return p.`read-item`()?
+"""
+        unit = request('emit-core-export', path='selected.vive', source=source, entry='run',
+                       outputDir=self.base)
+        self.assertEqual(self.replay(unit, 17)['result'], 17)
+
     def test_quoted_type_names_survive_nested_specialization(self):
         source = """type `Amount` = word
 record `slot-box`<`T`> value:`T` derive copy forget
