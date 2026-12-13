@@ -72,7 +72,7 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     | some p => pure p
     | none =>
       if needsFrameImports source then
-        prepareFrame source file (imports.bodyTemplates source file) false {inputs? := imports.inputs?} imports.codes
+        prepareFrame source file imports.templates false {inputs? := imports.inputs?} imports.codes
       else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)

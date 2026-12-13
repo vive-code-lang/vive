@@ -228,7 +228,7 @@ fn py_next(iterator): PyRef
 fragment PyIter item source:word local it
   using {it} := py_iter(source)?
     while 1
-      Hold item py_next({it}.handle)?
+      expand Hold item py_next({it}.handle)?
       if !item then break
       ..body
 
@@ -238,8 +238,8 @@ fragment PyEntries key value dict:word local held pos after k v
     {pos} = 0
     while try py_dict_next({held}.handle {pos}, {after} {k} {v})
       {pos} = {after}
-      Hold key py_retain({k})?
-      Hold value py_retain({v})?
+      expand Hold key py_retain({k})?
+      expand Hold value py_retain({v})?
       ..body
 
 # The private partial sequence owns its populated prefix. Keeping it
@@ -306,7 +306,7 @@ private fn read_word raw -> value
   if is_integer(raw)?
     x = unsigned_long(raw)?
   else
-    Adopt index as_index(raw)?
+    expand Adopt index as_index(raw)?
     x = unsigned_long(index)?
   guard x != word.max || !py_pending()?
   return x

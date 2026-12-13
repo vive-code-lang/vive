@@ -391,7 +391,8 @@ Recursive components undergo ordinary admission after linking. An inference hole
 
 The Surface reader substitutes a declaration family's trailing defaults
 when the caller omits them. The resulting operands undergo the same name,
-type and ownership checks as explicitly supplied text. Only the expanded
+type and ownership checks as explicitly supplied text. A statement fragment
+requires `expand`. Ordinary calls never select fragments. Only the expanded
 procedures enter Core.
 
 The shared reader can substitute a comma-separated input list such as
