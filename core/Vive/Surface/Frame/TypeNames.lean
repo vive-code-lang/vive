@@ -245,6 +245,10 @@ def declaration (env : TypeNames) (d : Source.Declaration)
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
     let key := env.getD name name
+    -- The reader reserves built-in names on types and scalar formats on layouts.
+    let reserved := key != name && kind != "bytefields" && (Core.reservedTypeName name ||
+      (kind == "type" && tail.head? == some "packed" && (Core.PackedFormat.scalar? name).isSome))
+    let key := if reserved then name else key
     let newName := key ++ raw.drop name.length
     let sourceName? := if key == name then d.sourceName? else some (d.sourceName?.getD name)
     let rest := dataTypes types.resolve types.call kind tail

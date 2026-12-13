@@ -5,6 +5,20 @@ from check import run
 from scoped_imports import invoke, package
 
 
+def declaration_names(work):
+    firm = package(work, "firm", "pub type Cell = u8\npub bytefields owner 2 x:u8@0\n")
+    reader = package(work, "reader", "import firm (Cell as owner)\n", "firm")
+    invoke(reader, error="reserved type name 'owner'")
+    (reader / "lib.vive").write_text("import firm (Cell as Row)\npub fn size():word => sizeof<Row>()\n")
+    assert invoke(reader, "run", "--entry", "size")["result"] == 1
+    for declaration, reason in (("type word = u8", "reserved type name 'word'"),
+                                ("packed u16le x:u8", "reserved name 'u16le'"),
+                                ("record 2Bad x:u8", "invalid name"),
+                                ("codes Bad-Key = Left Right", "expected a code family name")):
+        (firm / "lib.vive").write_text("pub " + declaration + "\n")
+        invoke(firm, error=reason)
+
+
 def case_defaults(work):
     settings = package(work, "settings", "pub variant Rate = Short n:u16=3 | Long n:u16=9\n")
     app = package(work, "rate", """import settings (Rate)
@@ -244,4 +258,4 @@ pub fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(declaration_names, case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)

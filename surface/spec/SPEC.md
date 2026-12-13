@@ -524,7 +524,9 @@ ends the import, even after a comma.
 `import util.steps as s (Cell, next as advance)` binds `s.Cell`,
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
-shadow a local declaration or a built-in numeric conversion. Adding an
+shadow a local declaration or a built-in numeric conversion. Type
+selections also reserve built-in type names such as `owner`. A file or
+package qualifier cannot make an invalid declaration name legal. Adding an
 unselected export such as `min` leaves a call to the builtin unchanged.
 
 `pub import util.steps (Cell as Item, next)` also publishes `Item`

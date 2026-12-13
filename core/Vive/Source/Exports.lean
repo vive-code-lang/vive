@@ -155,6 +155,8 @@ def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : 
   for d in scope.selected do
     let src := units.getD d.source {}
     unless src.contains d.name do throw s!"{d.site}: '{d.source}' does not export '{d.name}'"
+    if d.local_ != d.name && src.nominals.contains d.name && Core.reservedTypeName d.local_ then
+      throw s!"{d.site}: reserved type name '{d.local_}'. Choose another import name."
     for suffix in "" :: (src.protocols.getD d.name []).map ("_" ++ ·) do
       let name := d.local_ ++ suffix
       if own.contains name || (shared.contains name && !d.sameMember owner) then

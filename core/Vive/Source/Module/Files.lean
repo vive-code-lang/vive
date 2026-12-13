@@ -173,13 +173,15 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
     let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
     let label := "@" ++ relativeImport file root ++ "#"
     fun n => key (label ++ n)
-  let select := fun (members : LocalNames.Members) =>
+  -- Qualification must leave invalid spellings for the declaration reader.
+  let select := fun (members : LocalNames.Members) (hyphens : Bool) =>
     members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible,_) =>
-      if visible then (own.insert n (key n),pub.insert n (key n)) else (own.insert n (localKey n),pub)
-  let (ns,publicNames) := select declared.nominal
-  let (cs,publicCodes) := select declared.codes
+      let target := if !Identifier.valid n hyphens then n else if visible then key n else localKey n
+      (own.insert n target, if visible then pub.insert n target else pub)
+  let (ns,publicNames) := select declared.nominal true
+  let (cs,publicCodes) := select declared.codes false
   let cs := cs.map fun n id => ns.getD n id
-  let (ts,publicTables) := select declared.tables
+  let (ts,publicTables) := select declared.tables true
   let inputs := Analysis.toMapArray declared.inputs fun n => (".." ++ n,".." ++ key n)
   let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs}
   let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := inputs}

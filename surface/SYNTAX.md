@@ -1758,8 +1758,10 @@ pub fn advance(edit item:Row):word
 ```
 
 The grant loads neither file. `pub import` selects and re-exports
-`Row` and `make`. Use `import` to keep the selections local. Only the
-owner and its named sibling can open `Row` or call `adjust`.
+`Row` and `make`. Use `import` to keep the selections local. You can
+rename the type with `Row as Item`. Built-in type names such as `owner`
+stay reserved. Only the owner and its named sibling can open `Row` or
+call `adjust`.
 This client returns 42.
 
 ```vive
