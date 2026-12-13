@@ -135,9 +135,9 @@ namespace utf8_string
     return with_capacity(0)?
 
   pub fn from_bytes src -> text
-    match try utf8_validate(src)
-      ok(_) => return Utf8String(byte_vector_from_bytes(src)?)
-      err(_, _) => fail
+    _ := utf8_validate(src)?
+    encoded := byte_vector_from_bytes(src)?
+    pack text encoded
 
   pub fn len ..StringRead -> size
     return byte_vector_len(&encoded)?
