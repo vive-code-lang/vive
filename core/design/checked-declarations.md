@@ -332,6 +332,8 @@ For an inline body, the edit starts after `=>`. Its columns still
 refer to the full source line.
 In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the required inputs in that order.
+Omitted optional inputs still use their declared defaults, even if the
+caller has places with the same names.
 Consecutive fields from one record, such as `row.mode, row.bits`,
 can become `..row`. Operands from other sources stay outside the range.
 For qualified inputs, the inspector shows the published path in each

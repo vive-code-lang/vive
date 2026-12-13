@@ -223,14 +223,14 @@ def compact_bindings(root):
 
     path.write_text("""places: word
 record Row count:u8 derive copy forget
-fn plus(row:Row, offset:word) -> size
+fn plus(row:Row, offset:word, scale:word=31, fee:word=1) -> size
   count:word := row.count
   extra:word := offset
   extra = extra +% 1
   count += 1
-  extra = extra *% 31 + offset
-  return count + extra
-fn inline(row:Row, offset:word) => plus(row, offset)?
+  extra = extra *% scale + offset
+  return count + extra + fee
+fn inline(row:Row, offset fee:word) => plus(row, offset)?
 fn step(edit n:range<0,99,u8>)
   n -= 1
 fn accumulate(n:word):word
@@ -244,7 +244,7 @@ fn accumulate(n:word):word
     expect("plus", 5, "extra := offset")
     expect("plus", 6, "extra +%= 1")
     expect("plus", 7, "count++")
-    expect("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?")
+    expect("inline", 10, "fn inline(row:Row, offset fee:word) => plus(..)?")
     assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
     expect("step", 12, "n--")
     expect("accumulate", 16, "x += i")

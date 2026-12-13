@@ -73,8 +73,11 @@ private def inputRange? (tokens : Array Surface.Token) (fields : List String) : 
   let left ← tokens.findIdx? (·.text == "(")
   let parser := Surface.Parser.arguments (located (Surface.Parser.argument true))
   let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1,logicalFrame:=true}).toOption
-  guard (args.size == fields.length || args.size + 1 == fields.length)
-  bestRange? args (fields.drop (fields.length - args.size)) true
+  -- Omitted defaults follow the written inputs. A receiver can
+  -- account for one additional role before them.
+  bestRange? args fields true <|> do
+    guard (args.size < fields.length)
+    bestRange? args fields.tail true
 
 /-- A tuple uses the names on its left. Results at either exit can
     always share literals, even if a physical slot has several roles. -/
