@@ -243,13 +243,17 @@ def bundled_values(work, draft, vive):
     fields, collections = work / "fields", work / "collections"
     archived("surface/tests/stdlib/le", fields, ("client.vive",))
     archived("examples/stdlib", collections, ("vector.vive",))
+    archived("surface/tests/modules/composition", collections / "loans", ("deque_helpers.vive",))
     caller, vector = fields / "client.vive", collections / "vector.vive"
-    assert main(["--write", str(caller), str(vector)], draft=draft, vive=vive) == 0
+    queue = collections / "loans/deque_helpers.vive"
+    assert main(["--write", str(caller), str(vector), str(queue)], draft=draft, vive=vive) == 0
     reply = run(vive, "run", caller, "--entry", "read_be", "--inputs", "hex:1234", "2")
     assert reply["result"] == {"tag": "Ok", "payload": [0x1234]}
     reply = run(vive, "run", caller, "--entry", "write", "--inputs", "hex:fe", "1", "256")
     assert reply["result"] == {"tag": "Err", "payload": [1]} and reply["mutableBytes"] == [[254]]
     assert run(vive, "run", vector, "--entry", "run")["result"] == {"tag": "Ok", "payload": [1, 5]}
+    for x, expected in ((3, 126), (5, 0)):
+        assert run(vive, "run", queue, "--entry", "run", "--inputs", str(x))["result"] == expected
 
 
 def value_library(work, draft, vive):

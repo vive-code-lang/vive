@@ -17,6 +17,10 @@ def references(src):
         if scope and scope != tree["module"]["text"]:
             continue
         yield plan, "qualified", plan["callee"]
+        if loan := plan.get("resident"):
+            output = plan["formals"][loan["output"]]
+            if output["ty"]["kind"] == "nominal":
+                yield plan, "resourceType", output["type"]
         if member in finalizers:
             owner = plan["formals"][plan["inputs"][0]]
             if owner["ty"]["kind"] == "nominal":
@@ -81,7 +85,10 @@ def wrapper(fn, plan, slot):
     for (name, ty), i in zip(fn.checked["parameters"], plan["inputs"]):
         wrapped = fn.ty(ty) in fn.module.backing
         if i in plan.get("ownerViews", ()):
-            args[i] = "&" + name + (".backing" if wrapped else "")
+            if wrapped:
+                args[i] = "&" + name + ".backing"
+            else:
+                args[i] = name if name in fn.views else "&" + name
         elif wrapped:
             if fn.checked["access"].get(name) == "take":
                 args[i] = fn.fresh(name + "_backing")

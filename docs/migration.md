@@ -101,8 +101,14 @@ A private lookup that lends a word returns `&word` anchored to its
 parent. The [draft vector lookup](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/resident-word-loans/candidate.vive)
 becomes `match try at(&vec, index)`. The `ok(cell)` arm copies the
 value before the caller replaces the item. The `err` arm receives
-the original miss code. A provider that lends a named iterator still
-needs review.
+the original miss code.
+
+The [draft deque client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/composition/deque_helpers.vive)
+holds two iterators on one queue. The patch binds a view of the queue
+once, opens both iterators against that view and passes it to each
+helper. An input such as `edit it:d.Iter@queue` names the view it
+belongs to. The `using` bindings close both iterators before the
+caller regains edit access, including on an early return.
 
 When a record contains an owner, construction moves the owned fields.
 `unpack` consumes the record and gives each field a name. If an
@@ -242,9 +248,11 @@ their nominal width types. A one-byte write of 256 returns `Err(1)`
 and leaves the bytes alone. The [draft vector caller](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/examples/stdlib/vector.vive)
 keeps its vector in the successful `Ok(vec)` arm until release.
 
-Packages that need these value declarations, custom providers and
-named iterator loans still require review. Use the following examples
-when adapting a call by hand or replacing a local wrapper.
+Packages that need these value declarations and callers that select
+custom providers still require review. If a user declaration publishes
+an iterator inside a stored result, changing its public exits also
+requires review. Use the following examples when adapting a call by
+hand or replacing a local wrapper.
 
 - Replace [draft `byte_copy_into`](../tests/migration/byte_copy.vive491)
   with `byte_copy(src, dst)?` to discard the count. A physical call

@@ -118,12 +118,23 @@ def compare_signatures(src, signatures, prefix=""):
         if old["kind"] in ("function", "provider"):
             module = module or values.Module(src.request({"operation": "migration"}), src.signatures)
             params = []
+            parents = module.parents.get(old["name"], ())
             for field in old["parameters"]:
                 mode = field["mode"]
                 ty = module.type(field["type"], mode, old["type_params"])
+                if field["name"] in parents:
+                    ty = "&" + ty
                 params.append(dict(field, type=ty, mode="read" if mode == "view" else mode))
             result = module.type(old["success"][0]["type"], binders=old["type_params"])
             old = dict(old, parameters=params, success=[{"name": "", "type": result}])
+            if src.adapter and (loan := module.residents.get(old["name"])):
+                # Generated SDK wrappers lend the success directly to their caller.
+                parent = params[loan["parentInput"]]["name"]
+                cell, code = module.functions[old["name"]]["result"]["Result"]
+                cell, code = module.lexical(cell), module.lexical(code)
+                names = {t.text for t in src.tokens}
+                old["success"] = [dict(name=values.fresh(names, "resident"), type=cell + "@" + parent)]
+                old["failure"] = [dict(name=values.fresh(names, "issue"), type=code)]
         fields = ["type_params", "parameters", "success", "failure"]
         if old["kind"] == "physical":
             fields.append("frame")

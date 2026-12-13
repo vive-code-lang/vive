@@ -55,9 +55,13 @@ class Module:
                               for ty, finish in report.get("terminals") or () if finish)
         self.owners = report.get("owners") or {}
         self.visible = {self.lexical(n) for n in report.get("visible") or ()}
-        self.residents = {name: loan for name, p in self.plans.items()
-                          if (loan := p.get("resident")) and p["formals"][loan["output"]]["type"] == "ref<word>"}
-        self.cells = {self.lexical(r["role"]) for r in self.residents.values()}
+        self.residents = {name: loan for name, p in self.plans.items() if (loan := p.get("resident"))}
+        self.borrowed = {}
+        for name, loan in self.residents.items():
+            plan = self.plans[name]
+            slot = plan["formals"][loan["output"]]["type"]
+            storage = "&word" if slot == "ref<word>" else plan.get("resourceType", slot)
+            self.borrowed[self.lexical(loan["role"])] = storage
         self.backing = {}
         for ty, finish in self.resources.items():
             if plan := self.plans.get(finish):
@@ -71,9 +75,20 @@ class Module:
         self.projections = report.get("projections", set())
         self.value_bodies.update(self.projections)
         self.modes = {self.target(n): dict(modes) for n, modes in report.get("modes", {}).items()}
+        # Pass a view of an iterator parent unchanged through helper calls.
+        parent_types = {self.lexical(ty) for fn in self.functions.values() for label, ty in fn["parameters"]
+                        if label in fn.get("origins", {}).values()}
+        self.parents = {}
         for n, f in self.functions.items():
             modes = {label: f["access"].get(label) for label, _ in f["parameters"]}
             self.modes[n] = modes
+            loan = self.residents.get(n)
+            parents = {label: i for i, (label, ty) in enumerate(f["parameters"])
+                       if modes[label] == "view" and isinstance(ty, str) and self.lexical(ty) in parent_types}
+            if loan:
+                i = loan["parentInput"]
+                parents[f["parameters"][i][0]] = i
+            self.parents[n] = parents
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
         self.workers = {}
@@ -163,8 +178,8 @@ class Module:
                     arms.append(v["tag"]["text"] + fields)
                 derive = "" if self.owns(name) else " derive copy forget"
                 return f"{visibility}variant {name} = {' | '.join(arms)}{derive}"
-            case "resource" if name in self.cells:
-                return f"{visibility}type {name} = &word"
+            case "resource" if name in self.borrowed:
+                return f"{visibility}type {name} = {self.borrowed[name]}"
             case "resource" if self.resources.get(name) in self.plans:
                 if name in self.backing:
                     # The bundled release worker drops the collection itself.
@@ -208,6 +223,7 @@ class Function:
         self.binders = [t["text"] for t in decl.get("type_parameters", ())]
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
+        self.views = {n: n for n in module.parents.get(self.name, ())}
         self.lines = []
         self.names = set(module.names)
         self.duties = providers.Duties(self)
@@ -272,8 +288,8 @@ class Function:
         elif name in tags:
             name = result + "." + name
         elif key in m.residents:
-            i = m.residents[key]["parentInput"]
-            args[i] = "&" + args[i]
+            # The match selects success or refusal of the loan directly.
+            suffix = ""
         elif key in m.projections:
             suffix = "?"
         elif name in m.frames and key not in m.plans:
@@ -294,6 +310,8 @@ class Function:
             pass
         elif name not in {"word", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"}:
             raise Review(f"identify the checked target of {name}")
+        for i in m.parents.get(key, {}).values():
+            args[i] = self.views.get(args[i], "&" + args[i])
         for pos, mode in enumerate(self.modes(e)):
             if mode in ("edit", "take"):
                 args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
@@ -374,7 +392,7 @@ class Function:
             case "name":
                 return e["name"]["text"]
             case "field":
-                if self.expr_type(e["root"]) in self.module.cells:
+                if self.module.borrowed.get(self.expr_type(e["root"])) == "&word":
                     return f"{self.expr_type(e)}({self.expr(e['root'])})"
                 field = self.expr(e["root"]) + "." + e["name"]["text"]
                 ty = self.expr_type(e)
@@ -499,6 +517,54 @@ class Function:
         self.emit(depth, "else")
         self.emit(depth + 1, "return " + providers.stored(self, "Err", "0"))
 
+    def match(self, depth, value, arms):
+        m = self.module
+        loan = m.residents.get(m.target(value["name"]["text"])) if value["kind"] == "call" else None
+        active = [a for a in arms if a["body"]]
+        parent, enum = None, None
+        named = loan and m.borrowed[m.lexical(loan["role"])] != "&word"
+        if loan:
+            if named:
+                # A named iterator and all its steps need the exact same view.
+                arg = self.expr(value["args"][loan["parentInput"]])
+                if arg not in self.views:
+                    parent = arg
+                    view = self.fresh("loan")
+                    self.emit(depth, "scope")
+                    depth += 1
+                    self.emit(depth, f"using {view} := &{arg}")
+                    self.views[parent] = view
+            subject = "try " + self.match_subject(depth, value)
+        elif active and len(active) < len(arms) and all(n["text"] == "_" for a in active for n in a["names"]):
+            # An unmatched scalar tag falls through.
+            subject, enum = self.tag(depth, value)
+            arms = active
+        else:
+            subject = self.match_subject(depth, value)
+        self.emit(depth, "match " + subject)
+        after = None
+        for arm in arms:
+            tag = arm["tag"]["text"]
+            pattern = enum + "::" + tag if enum else self.pattern(arm, exits=bool(loan))
+            child = None
+            if named and tag == "Ok":
+                child = arm["names"][0]["text"]
+                if child == "_":
+                    child = self.fresh("cursor")
+                    pattern = f"ok({child})"
+            if child or arm["body"]:
+                self.emit(depth + 1, pattern + " =>")
+                if child:
+                    self.emit(depth + 2, f"using {child}")
+                self.statements(depth + 2, arm["body"])
+            else:
+                after = after or self.fresh("resume")
+                self.emit(depth + 1, f"{pattern} => goto {after}")
+        if after:
+            self.emit(depth, after + ":")
+        if parent:
+            del self.views[parent]
+
     def statements(self, depth, body):
         incoming = self.duties.live
         for position, s in enumerate(body):
@@ -556,28 +622,7 @@ class Function:
                 case "transfer":
                     self.emit(depth, s["token"]["text"])
                 case "match":
-                    active = [arm for arm in s["arms"] if arm["body"]]
-                    if value["kind"] == "call" and self.module.target(value["name"]["text"]) in self.module.residents:
-                        subject = "try " + self.match_subject(depth, value)
-                        arms = [(self.pattern(a, exits=True), a["body"]) for a in s["arms"]]
-                    elif active and len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
-                        # An unmatched scalar tag falls through.
-                        subject, enum = self.tag(depth, value)
-                        arms = [(enum + "::" + a["tag"]["text"], a["body"]) for a in active]
-                    else:
-                        subject = self.match_subject(depth, value)
-                        arms = [(self.pattern(a), a["body"]) for a in s["arms"]]
-                    self.emit(depth, "match " + subject)
-                    after = None
-                    for pattern, arm in arms:
-                        if arm:
-                            self.emit(depth + 1, pattern + " =>")
-                            self.statements(depth + 2, arm)
-                        else:
-                            after = after or self.fresh("resume")
-                            self.emit(depth + 1, f"{pattern} => goto {after}")
-                    if after:
-                        self.emit(depth, after + ":")
+                    self.match(depth, value, s["arms"])
                 case "patternBind":
                     if self.pattern_bind(depth, s, body[position + 1:]):
                         break
@@ -609,7 +654,6 @@ class Function:
             declared = {p["name"]["text"]: p for p in d["params"]}
             params = []
             loan = self.module.residents.get(self.name)
-            parent = f["parameters"][loan["parentInput"]][0] if loan else None
             for label in declared or in_types:
                 param = declared.get(label, {})
                 ref = param.get("type")
@@ -619,13 +663,16 @@ class Function:
                 mode = param.get("mode") or f["access"].get(label, "value")
                 prefix = "val " if mode == "value" else mode + " "
                 ty = self.ty(ty, mode, checked=not ref)
-                params.append(f"{label}:&{ty}" if label == parent else f"{prefix}{label}:{ty}")
+                if origin := f.get("origins", {}).get(label):
+                    ty += "@" + origin
+                params.append(f"{label}:&{ty}" if label in self.views else f"{prefix}{label}:{ty}")
             types = "<" + ",".join(t + ":integer" for t in self.binders) + ">" if self.binders else ""
             result = reference(d["result"]) if d["result"] else f.get("result")
             if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
             header = f"{visibility}fn {self.name}{types}{policy}({', '.join(params)})"
             if loan:
+                parent = f["parameters"][loan["parentInput"]][0]
                 cell, code = map(self.ty, f["result"]["Result"])
                 slot = self.fresh("resident")
                 header += f" -> {slot}:{cell}@{parent} ! {self.fresh('issue')}:{code}"
