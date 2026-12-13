@@ -102,8 +102,8 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
 
 private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
-  -- The inference graph has already reduced ordinary type properties.
-  if uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
+  -- The solver leaves only parameter obligations for these two predicates.
+  if uses.all (fun u => u.selectedBodies.isEmpty && u.goal matches .property .. | .integerLimit ..) then return uses
   let root := ProcInstance.mk d.name (d.params.map Ty.var)
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
   let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
