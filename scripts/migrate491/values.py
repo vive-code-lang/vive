@@ -54,6 +54,9 @@ class Module:
                               for ty, finish in report.get("terminals") or () if finish)
         self.owners = report.get("owners") or {}
         self.visible = {self.lexical(n) for n in report.get("visible") or ()}
+        self.residents = {name: loan for name, p in self.plans.items()
+                          if (loan := p.get("resident")) and p["formals"][loan["output"]]["type"] == "ref<word>"}
+        self.cells = {self.lexical(r["role"]) for r in self.residents.values()}
         self.backing = {}
         for ty, finish in self.resources.items():
             if plan := self.plans.get(finish):
@@ -159,6 +162,8 @@ class Module:
                     arms.append(v["tag"]["text"] + fields)
                 derive = "" if self.owns(name) else " derive copy forget"
                 return f"{visibility}variant {name} = {' | '.join(arms)}{derive}"
+            case "resource" if name in self.cells:
+                return f"{visibility}type {name} = &word"
             case "resource" if self.resources.get(name) in self.plans:
                 if name in self.backing:
                     return f"{visibility}resource {name} backing:{self.backing[name]}"
@@ -261,6 +266,9 @@ class Function:
             name = "Result." + name + result[6:]
         elif name in tags:
             name = result + "." + name
+        elif key in m.residents:
+            i = m.residents[key]["parentInput"]
+            args[i] = "&" + args[i]
         elif key in m.projections:
             suffix = "?"
         elif name in m.frames and key not in m.plans:
@@ -361,6 +369,8 @@ class Function:
             case "name":
                 return e["name"]["text"]
             case "field":
+                if self.expr_type(e["root"]) in self.module.cells:
+                    return f"{self.expr_type(e)}({self.expr(e['root'])})"
                 return self.expr(e["root"]) + "." + e["name"]["text"]
             case "binary" | "unary":
                 return self.operator(e, nested)
@@ -380,9 +390,10 @@ class Function:
                 raise Review(f"preserve evaluation of {e['kind']} at {site(e)}")
 
     @staticmethod
-    def pattern(a):
+    def pattern(a, exits=False):
         names = ", ".join(n["text"] for n in a["names"])
-        return a["tag"]["text"] + (f"({names})" if names else "")
+        tag = a["tag"]["text"]
+        return (tag.lower() if exits else tag) + (f"({names})" if names else "")
 
     def match_subject(self, depth, expr):
         subject = self.expr(self.extract(depth, expr))
@@ -536,7 +547,10 @@ class Function:
                     self.emit(depth, s["token"]["text"])
                 case "match":
                     active = [arm for arm in s["arms"] if arm["body"]]
-                    if active and len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
+                    if value["kind"] == "call" and self.module.target(value["name"]["text"]) in self.module.residents:
+                        subject = "try " + self.match_subject(depth, value)
+                        arms = [(self.pattern(a, exits=True), a["body"]) for a in s["arms"]]
+                    elif active and len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
                         # An unmatched scalar tag falls through.
                         subject, enum = self.tag(depth, value)
                         arms = [(enum + "::" + a["tag"]["text"], a["body"]) for a in active]
@@ -576,6 +590,7 @@ class Function:
 
     def render(self, visibility, spawn, policy):
         d, f = self.decl, self.checked
+        slot = None
         if d["kind"] == "implements":
             labels = ", ".join(t["text"] for t in d["params"])
             header = f"implements {self.name}({labels})"
@@ -583,6 +598,8 @@ class Function:
             in_types = dict(f.get("parameters", ()))
             declared = {p["name"]["text"]: p for p in d["params"]}
             params = []
+            loan = self.module.residents.get(self.name)
+            parent = f["parameters"][loan["parentInput"]][0] if loan else None
             for label in declared or in_types:
                 param = declared.get(label, {})
                 ref = param.get("type")
@@ -592,18 +609,23 @@ class Function:
                 mode = param.get("mode") or f["access"].get(label, "value")
                 prefix = "val " if mode == "value" else mode + " "
                 ty = self.ty(ty, mode, checked=not ref)
-                params.append(f"{prefix}{label}:{ty}")
+                params.append(f"{label}:&{ty}" if label == parent else f"{prefix}{label}:{ty}")
             types = "<" + ",".join(t + ":integer" for t in self.binders) + ">" if self.binders else ""
             result = reference(d["result"]) if d["result"] else f.get("result")
             if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
-            result = self.ty(result, checked=not d["result"])
-            header = f"{visibility}fn {self.name}{types}{policy}({', '.join(params)}):{result}"
+            header = f"{visibility}fn {self.name}{types}{policy}({', '.join(params)})"
+            if loan:
+                cell, code = map(self.ty, f["result"]["Result"])
+                slot = self.fresh("resident")
+                header += f" -> {slot}:{cell}@{parent} ! {self.fresh('issue')}:{code}"
+            else:
+                header += ":" + self.ty(result, checked=not d["result"])
             if visibility and (spawn or "spawn" in f.get("effects", ())):
                 header += " !{spawn}"
         self.emit(0, header)
         if self.name in self.module.plans:
-            providers.wrapper(self, self.module.plans[self.name])
+            providers.wrapper(self, self.module.plans[self.name], slot)
             return "\n".join(self.lines)
         match d["body"]["kind"]:
             case "signature":

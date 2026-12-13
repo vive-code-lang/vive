@@ -68,11 +68,13 @@ def return_arm(fn, depth, tag, fields, slots, singleton=None):
     fn.emit(depth, "return " + stored(fn, tag, ", ".join(values)))
 
 
-def wrapper(fn, plan):
+def wrapper(fn, plan, slot):
     """Project each exit by its checked slot index, including returned inputs."""
     arms = fn.module.alternatives(fn.checked["result"])
     variant = plan["stored"]
-    if plan.get("resident") or (not variant and arms.keys() != {"Ok", "Err"}):
+    if plan.get("resident") and slot is None:
+        raise Review(f"keep the returned {plan['resident']['role']} anchored to its parent")
+    if not variant and arms.keys() != {"Ok", "Err"}:
         raise Review(f"adapt the provider mapping of {fn.name}")
     words = plan.get("wordViews", ())
     args = [None] * len(plan["formals"])
@@ -93,10 +95,16 @@ def wrapper(fn, plan):
             args[i] = "&" + saved if i in words else saved
         else:
             args[i] = name
+    if slot:
+        args[plan["resident"]["output"]] = slot
     for i, formal in enumerate(plan["formals"]):
         if args[i] is None:
             args[i] = fn.fresh(formal["name"])
     call = f"invoke {target(plan)}({', '.join(args)})"
+    if slot:
+        fn.emit(1, f"if !try {call} fail {plan['err']['singleton']}")
+        fn.emit(1, "return")
+        return
     if variant:
         fn.emit(1, call + " ?")
         fn.emit(1, "match " + args[variant["slot"]])

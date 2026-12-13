@@ -96,6 +96,13 @@ name and constructs the declared alternative. In the
 in reverse order. Refusal of the provider call itself publishes no tag.
 If a payload check fails, the wrapper settles the owners in that alternative.
 
+A private lookup that lends a word returns `&word` anchored to its
+parent. The [draft vector lookup](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/resident-word-loans/candidate.vive)
+becomes `match try at(&vec, index)`. The `ok(cell)` arm copies the
+value before the caller replaces the item. The `err` arm receives
+the original miss code. A provider that lends a named iterator still
+needs review.
+
 When a record contains an owner, construction moves the owned fields.
 `unpack` consumes the record and gives each field a name. If an
 operation refuses while the caller holds a record or a stored result,

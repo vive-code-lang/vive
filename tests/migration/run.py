@@ -187,6 +187,8 @@ def collection_owners(work, draft, vive):
     vector = work / "vector"
     archived("surface/tests/stdlib/vector", vector, ("application.vive",))
     archived("surface/tests/stdlib/vector/std", vector / "std", ("vector.vive",))
+    residents = work / "residents"
+    archived("surface/tests/resources/resident-word-loans", residents, ("candidate.vive",))
     stored = work / "stored"
     archived("surface/tests/records/owned-wrappers/result-stored", stored, ("source.vive",))
     views = work / "views"
@@ -197,6 +199,8 @@ def collection_owners(work, draft, vive):
         (identity, "owned_vector", ["7"], 7),
         (vector / "application.vive", "vector_transfer", ["3", "1", "3", "false"],
          {"tag": "Complete", "payload": [True, 258, 66822]}),
+        (residents / "candidate.vive", "vector_transfer", ["1", "11", "0", "7"],
+         {"tag": "Observed", "payload": [11, 7, 264]}),
         (stored / "source.vive", "owned_vector", ["3", "true", "0", "0"], {"tag": "Ok", "payload": [10]}),
         (bag / "probe.vive", "owned_vector", ["3", "1"], {"tag": "Observed", "payload": [3]}),
         (direct / "deque.surface.vive", "owned_deque", ["3", "7", "9", "false"], {"tag": "Ok", "payload": [583]}),
