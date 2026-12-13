@@ -1,7 +1,7 @@
-# Both outputs are published on refusal; the caller binds them to other names.
+# Both outputs are published on refusal. The caller binds them to other names.
 places: word
 
-fn pair(?low, val x, ?high) -> low high ! low high
+pub proc pair(?low, val x, ?high) -> low high ! low high
   low = x
   high = x +% 1
   guard x < 8
@@ -9,67 +9,67 @@ fn pair(?low, val x, ?high) -> low high ! low high
 pub fn observe(val x) -> first second ! first second
   first, second = pair(..)?
 
-fn observe_choice(val x) -> first second ! first second
-  if try pair(first, x, second)
+pub fn observe_choice(val x) -> first second ! first second
+  if try invoke pair(first, x, second)
     return
   fail
 
-private mobile record PairStorage<A,B> a:A b:B
-type WordPair = PairStorage<word,word>
+pub opaque mobile record PairStorage<A,B> a:A b:B
+pub type WordPair = PairStorage<word,word>
 
-fn bump(edit pair:WordPair) -> marker:word
+pub fn bump(edit pair:WordPair) -> marker:word
   on fail return 7
   with edit pair
     pair.a = pair.a +% 1
     guard pair.a < 4
   return 3
 
-fn first_field(pair:&PairStorage<word,word>) -> value:&word@pair = &pair.a
+pub fn first_field(pair:&PairStorage<word,word>) -> value:&word@pair => &pair.a
 
-fn recover_owned(val x:word) -> result:word
+pub fn recover_owned(val x:word) -> result:word
   let pair:WordPair, a:word, marker:word
-  left = x
-  right = 1
+  left := x
+  right := 1
   pack(pair, left, right)
-  bump(..) ?
-  view = &pair
+  invoke bump(..)?
+  view := &pair
   let field:&word
   field = first_field(view)?
   ref.word(a, field)
   drop(field, view, pair)
   return (a <<% 4) | marker
 
-fn exchange(take left right:word) -> right left
+pub fn exchange(take left right:word) -> right left
   return
 
-fn observe_exchange(val x:word) -> action:word
-  left = x
-  right = 3
+pub fn observe_exchange(val x:word) -> action:word
+  left := x
+  right := 3
   left, right = exchange(move left right)?
   return left *% 10 +% right
 
 
-fn read_field_prefix(src:bytes, edit at) -> first second ! first second
+pub fn read_field_prefix(src:bytes, edit at) -> first second ! first second
   first = 91
   second = 92
   read src[at] u16le(at) u16le(first) u16le(second)
 
-fn read_cursor(src:bytes, edit at) -> first second ! first second
+pub fn read_cursor(src:bytes, edit at) -> first second ! first second
   first, second = 91, 92
   read src[edit at] u8(first) u16be(second)
 
-fn write_cursor(dst:mutbytes, edit at)
+pub fn write_cursor(dst:mutbytes, edit at)
   write dst[edit at] u8(17) u16be(at)
 
-fn cycle_words(val x) -> first second
+pub fn cycle_words(val x) -> first second
   first = x
   second = 3
   first, second = second, first
 
 arithmetic wrapping
 
-fn checked_increment [checked] (val x) -> next = x + 1
+pub fn checked_increment [checked] (val x) -> next => x + 1
 
-fn wrap_lanes(val x k) -> sum scaled
+pub fn wrap_lanes(val x k) -> sum scaled
   sum = x + 1
   scaled = (x * 3 - 1) << k
