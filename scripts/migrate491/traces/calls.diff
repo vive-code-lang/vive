@@ -101,3 +101,18 @@
 +    invokeExpression expr
      expect ";"
    return true
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -347,2 +347,12 @@
+     (test? : Option TestedCall := none) : Compile (Array String) := do
++  let first : Option Expr := call.args[0]?.map fun arg => if let .unary _ value := arg then value else arg
++  if let some (.name receiver) := first then
++    if receiver.text == "lane" && receiver.line == call.target.line && receiver.column == call.target.column then
++      let cursor := (← get).cursor
++      if let some i := cursor.tokens.findIdx? (fun t => t.line == receiver.line && t.column == receiver.column && t.text == "lane") then
++        let key := "lane." ++ cursor.tokens[i+2]!.text
++        if cursor.tokens[i+1]!.text == "." && cursor.tokens[i+3]!.text == "(" && (Core.IR.LaneOp.parse? key).isSome then
++          let site := (cursor.path,receiver.line,receiver.column)
++          let event := Lean.Json.arr #[Lean.toJson "instruction_calls",Lean.toJson site,Lean.toJson ("lane","`lane`")]
++          dbg_trace ("VIVE491 " ++ event.compress)
+   let ⟨t,_,callee⟩ := call
