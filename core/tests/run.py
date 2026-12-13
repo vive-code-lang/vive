@@ -166,7 +166,7 @@ SUITES = {
     'core-packages': [
         *package_clients('check.py', 'native_*.py', native_applications=('surfaceCompiler', 'vive')),
         *package_clients('edit_plans.py', 'plan_*.py'),
-        *package_clients('scoped_imports.py', 'import_*.py'),
+        *package_clients('scoped_imports.py', 'import_*.py', import_templates=('vive', 'viveCoverage')),
         python('packages/returned_indices.py', 'packageCore'),
         *package_clients('mixed_check.py', 'interop_*.py'),
         python('packages/framed_files.py', 'nativeC', 'surfaceCompiler', 'vive',

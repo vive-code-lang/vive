@@ -172,16 +172,24 @@ private def editorArgs (c : Context) (site : Site) (range? : Option RangeScope)
     if let some callee := signature then freshResults site callee actual (some store)
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
+/-- Literal and substituted handlers can belong to different files on one line. -/
+def Operation.handler (op : Operation) (c : Context) (name : String) : Except String String :=
+  match op.first? with
+  | none => .ok (resolveTarget c name)
+  | some t => c.targetAt {t with text := name}
+
 private def callbackPlan (c : Context) (site : Site) (op : Operation)
     (more : String → String → (xs : List String) → Read (EditCall.Extra op.range? xs)) :
-    Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ p.target = resolveTarget c p.handler} := do
+    Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ op.handler c p.handler = .ok p.target} := do
   match h : op.operands with
   | handler :: store :: index :: state =>
-    let target := resolveTarget c handler
-    let args ← more target store state
-    let names := (← get).scope.names
-    let key ← checkpoint site
-    return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key,none⟩,rfl,rfl,rfl⟩
+    match selected : op.handler c handler with
+    | .error e => throw e
+    | .ok target =>
+      let args ← more target store state
+      let names := (← get).scope.names
+      let key ← checkpoint site
+      return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key,none⟩,rfl,rfl,selected⟩
   | _ => throw "missing resident edit arguments"
 
 def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do

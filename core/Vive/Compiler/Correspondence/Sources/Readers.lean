@@ -90,7 +90,10 @@ def SourceLookup.origin : SourceLookup → String
 def SourceLookup.resolve (lookup : SourceLookup) (names : Definitions)
     (doc : LogicalSource.Document) (name : String) : Option String :=
   if let some (worker,file) := Source.FileNames.privateTarget? doc.env.calls name then
-    names.locals[(doc.snapshot.origin file,worker)]?
+    let origin := doc.snapshot.origin file
+    match lookup with
+    | .member _ => names.locals[(origin,worker)]?
+    | .projected _ p => p.resolve worker (some origin)
   else
     let key := doc.snapshot.names.symbol name
     match lookup with
@@ -102,7 +105,9 @@ def withProjection (index : Slices.Index) (q : CheckedProc)
   let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))
   let some orig := b.original? | return some {
     signature := default,body := default,slice? := some b,params := b.worker.params}
-  return (← read orig (.projected q.decl.origin b)).map fun s => {s with slice? := some b}
+  let raw ← b.source.scope.resolve orig.origin orig.name
+  return (← read {orig with name := raw.name} (.projected q.decl.origin b)).map fun s =>
+    {s with slice? := some b}
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/
 def indexDocuments (inputs : List (String × α)) (prepare : String → α → β) : Std.HashMap String (Thunk β) :=

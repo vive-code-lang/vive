@@ -33,8 +33,7 @@ private def owner (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : Che
 def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
   let (name,types) ← s.invocation w.target
   let some pr := s.slice? | throw "missing resident projection"
-  let proc ← pr.scope.resolve pr.worker.origin name
-  return ⟨proc.name,types⟩
+  return ⟨(pr.entry? name).getD name,types⟩
 
 structure Roles where
   key : Nat

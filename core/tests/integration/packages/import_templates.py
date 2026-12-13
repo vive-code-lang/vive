@@ -1,9 +1,10 @@
 """Resolve templates, declarations and table edits through dependencies."""
 import json
 import shutil
+import subprocess
 from zipfile import ZipFile
 
-from check import run
+from check import ROOT, run
 from scoped_imports import invoke, package
 
 
@@ -142,10 +143,19 @@ pub fn main() -> result:word
 
 
 def handler_scope(work):
+    def prove(path):
+        report = subprocess.check_output([ROOT / "core/.lake/build/bin/vive", "coverage", path, "go"])
+        claims = json.loads(report)["exports"][0]["proofs"]
+        for key in ("sourceProgram", "sourceFramed", "sourceEvaluation"):
+            assert claims[key]["status"] == "proved", (key, claims[key]["firstUnsupported"])
+
     client = """import recipes (Touch)
 
 fn change(edit item:word)
   item += 10
+
+fn visit(edit left right:mutslice<word>, edit size:word)
+  size += 70
 
 pub fn go():word
   let vec:buffer<word>
@@ -178,6 +188,7 @@ pub fragment Touch(place vec, place size, syntax caller)
     (app / "recipes.vive").write_text(recipes)
     # The first item gets both increments. Each pair adds two to size.
     assert invoke(app, "run", "--entry", "go")["result"] == 23
+    prove(app / "lib.vive")
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
                                                  "edit.call(recipes.change, vec, 0) ?"))
     invoke(app, error="recipes.change")
@@ -185,6 +196,7 @@ pub fragment Touch(place vec, place size, syntax caller)
     provider = package(work, "recipes", recipes)
     app = package(work, "use_recipes", client, provider.name)
     assert invoke(app, "run", "--entry", "go")["result"] == 23
+    prove(app)
     # A warm client cannot substitute its own change after the provider renames the handler.
     (provider / "lib.vive").write_text(recipes.replace("fn change(", "fn renamed("))
     invoke(app, error="template's defining scope")

@@ -62,20 +62,15 @@ def Invocation.actuals (i : Invocation) :=
 
 def Invocation.operation (i : Invocation) : Op := .call i.name i.types i.args i.windows
 
-/-- Exclusive-slice workers bind their calls in the original
-    module before searching the assembled package graph. -/
-def localTarget (src : Frame.Source) (site : LayoutSite) (name : String) : Result String :=
-  match src.slice? with
-  | none => .ok name
-  | some projection => do
-    if let some d := ChildForward.worker? projection name then return d.name
-    (projection.callee site name).map Proc.name
+/-- Project the already selected source identity, including imported workers. -/
+def localTarget (src : Frame.Source) (name : String) :=
+  (src.slice?.bind (·.entry? name)).getD name
 
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
 def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
   let (name,spelled) ← src.invocation symbol
-  let target ← localTarget src p.script.frame.layoutSite name
+  let target := localTarget src name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
   let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
@@ -106,7 +101,7 @@ theorem Targets.child {plan : InvocationPlan} (has : plan.Targets src p inv)
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
     ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
-      localTarget src p.script.frame.layoutSite name = .ok target ∧
+      localTarget src name = target ∧
       p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
       let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
@@ -118,10 +113,9 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
     cases eq : plan.resolved src p inv <;> simp [eq,Except.toOption] at target
     simp [target]
   obtain ⟨⟨name,spelled⟩,origin,h⟩ := Result.bind_ok ok
-  obtain ⟨target,bound,h⟩ := Result.bind_ok h
   obtain ⟨callee,found,h⟩ := Result.bind_ok h
   obtain ⟨ts,types,op⟩ := Result.bind_ok h
-  exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
+  exact ⟨name,spelled,localTarget src name,callee,ts,origin,rfl,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Complete plan i p q ∧ plan.InSequence p i ∧

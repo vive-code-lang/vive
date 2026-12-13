@@ -48,15 +48,36 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
     result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope,none,slices⟩
   return result
 
-def Projection.resolve (p : Projection) (name : String) : Option String := do
-  let _ ← (p.source.scope.resolveCall p.worker.layoutSite name).toOption
-  return name
+/-- Resolve the authored identity before replacing an exclusive parameter
+    with the worker's physical window. -/
+def Projection.resolve (p : Projection) (name : String) (issuer : Option String := none) : Option String :=
+  (p.source.scope.resolveAt p.worker.layoutSite issuer name).toOption.map Proc.name
+
+def Projection.worker? (p : Projection) (name : String) : Option Proc := do
+  if let some (file,key) := p.source.targets[name]? then
+    return ← (p.scope.resolve file key).toOption
+  let e ← p.imports.find? (·.source.name == name)
+  let worker ← e.entries.lookup ""
+  p.scope.procs.find? (·.name == worker)
+
+def Projection.entry? (p : Projection) (name : String) :=
+  (p.worker? name).map Proc.name
+
+/-- Replay starts before lowering. Restore the token and exact issuer
+    for a private identity selected by the lexical reader. -/
+private def Projection.authored (p : Projection) (line : Line) : Line := Id.run do
+  let op :: name :: args := line.words | return line
+  unless ["call","edit.call","split.call","ranges.call"].contains op do return line
+  if p.source.scope.publics.contains name then return line
+  let some d := p.source.scope.procs.find? (·.name == name) | return line
+  let name := d.name.takeWhile (· != '@')
+  let content := match line.content with
+    | .invoke c => .invoke {c with target := name}
+    | _ => Vive.Source.Instruction.ofWords (op :: name :: args)
+  return {line with content, issuedIn := some d.origin}
 
 def Projection.specialize (p : Projection) (types : List Ty) :=
   Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
-
-def Projection.callee (p : Projection) (site : LayoutSite) (target : String) (issuer : Option String := none) :=
-  p.scope.resolveAt site issuer (Vive.Source.Targets.name target)
 
 /-- Preserve symbolic labels at the start and end of every recorded
     expression when the child frame is expanded. Bind each generated
@@ -67,7 +88,9 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     | none,none => pure p.worker
     | some d,some orig => do
       let some replay := p.source.replay? | throw "missing child frame bindings"
-      let group ← replay {d with name := orig.name, params := orig.params, isMethod := orig.isMethod}
+      let group ← replay {d with
+        name := orig.name, params := orig.params, isMethod := orig.isMethod
+        body := d.body.map p.authored}
       let some d := group.find? (·.name == p.worker.name) | throw "missing exclusive worker"
       pure d
     | _,_ => throw "missing exclusive worker source"
@@ -76,7 +99,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     if (Vive.Source.LayoutQuery.fromOp? (line.words.headD "")).isSome then
       return {line with resolvedCall := line.resolvedCall.map instantiate}
     let "call" :: target :: args := line.words | return line
-    let callee ← p.callee d.layoutSite target line.issuedIn
+    let callee ← p.scope.resolveAt d.layoutSite line.issuedIn (Vive.Source.Targets.name target)
     let ts := instantiate (line.resolvedCall.getD [])
     return {line with issuedIn := none, content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name

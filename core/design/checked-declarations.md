@@ -621,6 +621,13 @@ of both workers followed by a single join. Each worker has its own
 address in the tree, even when both call the same procedure.
 None of these checks guarantees termination or native scheduling.
 
+For `edit.call`, `split.call` and `ranges.call` inside a fragment,
+`sourceFramed` [checks the handler](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
+at the site of its token. A literal names a procedure in the fragment’s
+defining scope. A substituted name keeps the scope of the argument.
+The [imported example](../tests/integration/packages/import_templates.py)
+uses both in one expansion, with private handlers that share names.
+
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`
 passes that child to another worker, `Framed.InvocationPlan.Targets.child`

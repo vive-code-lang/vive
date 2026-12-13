@@ -47,6 +47,7 @@ structure Operation where
   operands : List String
   selections? : Option (List Frame.CallOperand)
   range? : Option RangeScope := none
+  first? : Option Token := none
 
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
@@ -232,9 +233,9 @@ private def operation (ctx : SyntaxContext) (worker := false) : Parse Operation 
   if policy matches .primitive then
     let operand := Frame.readOperand ctx.views.calls (← get) (fun _ => false) [",",")"]
     let (args,tokens) ← ctx.views.calls.primitiveArguments target.text operand
-    return ⟨policy,target.text,args,none,rangeScope? ctx.views.calls tokens⟩
+    return ⟨policy,target.text,args,none,rangeScope? ctx.views.calls tokens,tokens.head?⟩
   let (args, selections?) ← callArguments ctx site (ctx.callable? target.text)
-  return ⟨policy, target.text, args, selections?,none⟩
+  return ⟨policy,target.text,args,selections?,none,none⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   let left ← operation ctx true

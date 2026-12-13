@@ -12,7 +12,8 @@ open Vive.Core (Result)
 open Vive.Core.Result (bind_ok)
 
 def Requested (key : String) (s : Frame.Source) (proc : String) :=
-  proc = key ∨ ∃ b d, s.slice? = some b ∧ b.original? = some d ∧ d.name = proc
+  proc = key ∨ ∃ b d raw, s.slice? = some b ∧ b.original? = some d ∧
+    b.source.scope.resolve d.origin d.name = .ok raw ∧ raw.name = proc
 
 /-- The slice lowering can produce a worker with no lexical original.
     Its catalog entry contains the projection and an empty body. -/
@@ -29,12 +30,14 @@ theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (O
   · rename_i b has
     split at ok
     · rename_i original backed
+      obtain ⟨raw,selected,ok⟩ := bind_ok ok
       obtain ⟨item,hit,ok⟩ := bind_ok ok
       cases item with
       | none => cases ok
       | some worker =>
         cases ok
-        exact .inr ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,rfl,rfl,hit⟩
+        exact .inr ⟨{original with name := raw.name},.projected q.decl.origin b,worker,
+          .inr ⟨b,original,raw,rfl,backed,selected,rfl⟩,rfl,rfl,hit⟩
     · rename_i absent
       cases ok
       have empty : b.original? = none := by

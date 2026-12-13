@@ -19,9 +19,7 @@ def Plan.kind (w : Plan) (r : Roles) : SlicePair.Kind :=
 def target (s : Frame.Source) (w : Plan) : Result ProcInstance := do
   let (name,types) ← s.invocation w.call.target
   let some p := s.slice? | throw "missing pair projection"
-  let d ← p.source.scope.resolve p.worker.origin name
-  let local_ := p.source.target? p.scope d.name
-  let some target := local_ <|> ((p.imports.find? (·.source.name == d.name)).bind (·.entries.lookup "")) |
+  let some target := p.entry? name |
     throw s!"missing original pair handler '{name}'"
   return ⟨target,types⟩
 

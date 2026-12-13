@@ -6,16 +6,10 @@ import Vive.Compiler.Correspondence.Frame.Contract
 namespace Vive.Compiler.Correspondence.Framed.ChildForward
 open Core
 
-def worker? (p : Slices.Projection) (name : String) : Option Proc := do
-  let d ← (p.source.scope.resolveCall p.worker.layoutSite name).toOption
-  let [_] := ExclusiveSlices.children d | none
-  let (origin,spelling) ← p.source.targets[d.name]?
-  (p.scope.resolve origin spelling).toOption
-
 def selected? (src : Frame.Source) (symbol : String) : Option Proc := do
   let p ← src.slice?
   let (name,_) ← (src.invocation symbol).toOption
-  worker? p name
+  (p.worker? name).filter (·.childWindows.length == 1)
 
 /-- Keep the authored name on the owner position. Source inputs and
     exits retain their names when the two coordinate slots intervene. -/
