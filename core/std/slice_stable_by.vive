@@ -158,7 +158,7 @@ namespace stable
       width += width
       goto pass
 
-  fn apply<T> edit child p val n
+  fn apply<T> edit child p, n
     expand IndexedPermute slice.swap child ..
 
 namespace

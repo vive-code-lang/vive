@@ -42,7 +42,7 @@ namespace Install
 def fields (v : Rows) (ys : Storage) (idx : Indices) := #[some (.buffer v.cap ys),idx.slot,reg v.n]
 
 private theorem form (v : Rows) (ys) (id_ xs) : args v.window ys id_ xs = fields v ys ⟨id_,xs⟩ := by
-  unfold args fields
+  unfold args Stable.Apply.args fields
   rw [v.width]; rfl
 
 theorem vector (c : Certificate q) (v : Rows) (a : Indices) (count : v.n ≤ a.size) (rank : Stable.Run v.positions a.map 0 v.n) :

@@ -51,7 +51,7 @@ permutation with ties in their original order.
 
 The proof follows maximal natural runs, the two-run shortcut and
 bottom-up index planning. `Stable.Apply.correct` applies any
-destination-to-source permutation within `4 + 19n` Reference
+destination-to-source permutation within `3 + 19n` Reference
 instructions including nested exchanges. The allocation-free
 `Stable.InPlace.worker` uses lower and upper bounds so rotations
 cross strictly unequal keys. The public worker takes this fallback

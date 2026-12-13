@@ -11,10 +11,11 @@ inductive Stage where
   | outer (cur last : Option Value)
   | inner (i : Nat) (last : Option Value)
 
-def Stage.frame (q : CheckedProc) (w : Window) (ys : Storage) (id_ : Nat) (xs : Table) (first : Nat) :
-    Stage → Machine.Frame
-  | .outer cur last => scan q w ys id_ xs first cur last
-  | .inner i last => follow q w ys id_ xs first i last
+def Stage.frame (q : CheckedProc) (w : Window) (ys : Storage) (id_ : Nat) (xs : Table) (first : Nat)
+    (stage : Stage) (bounded := true) : Machine.Frame :=
+  match stage with
+  | .outer cur last => scan q w ys id_ xs first cur last bounded
+  | .inner i last => follow q w ys id_ xs first i last bounded
 
 def Stage.invariant (w : Window) (goal : Sequence Value) (ys : Storage) (xs : Table) (first : Nat) : Stage → Prop
   | .outer .. => Realizes goal w.n (index xs) (w.read ys) ∧ Fixed (index xs) first ∧ first ≤ w.n
