@@ -148,6 +148,15 @@ def collection_owners(work, draft, vive):
         assert main(["--write", str(file), *provider], draft=draft, vive=vive) == 0
         assert run(vive, "run", file, *entry)["result"] == result
 
+    named = work / "named"
+    archived("surface/tests/libraries/borrowed-bytes/admission", named,
+             ("resource-identity.vive", "resource-identity-provider.vive"))
+    client = named / "resource-identity.vive"
+    selected = ["--core-library", str(named / "resource-identity-provider.vive")]
+    assert run(old, "run", client, "--entry", "run", *selected)["value"] == 7
+    assert main(["--write", str(client), *selected], draft=draft, vive=vive) == 0
+    assert run(vive, "run", client, "--entry", "run")["result"] == 7
+
     source = identity.read_text()
     identity.write_text(source.replace("finish_right(move right)", "finish_left(move right)"))
     wrong = subprocess.run([vive, "check", identity], capture_output=True, text=True)

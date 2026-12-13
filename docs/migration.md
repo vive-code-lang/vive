@@ -73,6 +73,8 @@ If a standalone draft caller needed a provider on the command line, select that 
 
 Bound collection operations keep their original provider and type arguments.
 If two resources both store word vectors, each gets its own nominal type.
+A resource named `Bytes` keeps its provider’s identity in a `Result` payload
+and at the call that settles it.
 The generated opener wraps the storage, edits use the wrapped field and
 the closer transfers it back to the original finalizer. If a scalar
 conversion refuses during an edit, the caller still holds the owner and

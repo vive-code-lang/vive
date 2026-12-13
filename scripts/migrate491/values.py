@@ -105,7 +105,7 @@ class Module:
             args = (self.type(t, binders=binders, checked=checked) for t in ty["Result"])
             return "Result<" + ",".join(args) + ">"
         name = self.lexical(ty) if checked else ty
-        if name in self.domains or name in self.products or name in self.tags or name in binders:
+        if name in self.domains or name in self.products or name in self.tags or name in self.resources or name in binders:
             return name
         return {"Word": "word", "Bool": "bool", "Words": "span", "words": "span",
                 "Bytes": "mutbytes" if mode == "edit" else "bytes"}.get(name, name)
