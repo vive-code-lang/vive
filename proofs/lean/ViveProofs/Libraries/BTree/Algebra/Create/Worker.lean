@@ -45,8 +45,8 @@ private theorem activate (g : Layout p q key) (pl : Mode) (ready : At p pol q 11
 
 theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) :
     ∃ n out mem, Returns p pol n (Machine.frame q (args t k none)) m out.isSome (args t k out) mem ∧ result t k pol m out mem := by
-  obtain ⟨_,a⟩ := Into.Projection.Size.worker (pol:=pol) (m:=m) g.sizeJob t.a
-  obtain ⟨_,b⟩ := Into.Projection.Size.worker (pol:=pol) (m:=m) g.sizeJob t.b
+  obtain ⟨_,a⟩ := Into.Projection.Size.count (pol:=pol) (m:=m) g.sizeJob t.a
+  obtain ⟨_,b⟩ := Into.Projection.Size.count (pol:=pol) (m:=m) g.sizeJob t.b
   obtain ⟨_,plan,c,h⟩ := Strategy.worker (m:=m) (pol:=pol) t g.planJob k
   have proof : Produces p pol (Machine.frame q (args t k none)) m (post t k pol m) := by
     refine Produces.start g.body (n:=11) (s:=base t k) ?_ rfl

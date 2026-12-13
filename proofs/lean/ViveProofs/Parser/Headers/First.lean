@@ -12,8 +12,6 @@ private theorem first_take {xs : List Token} (found : xs[0]? = some t) (positive
     (xs.take i ++ rest)[0]? = some t := by
   cases xs <;> cases i <;> simp_all
 
-theorem index_pos (ts : Array Token) : 0 < nameIndex ts := by unfold nameIndex; split <;> decide
-
 theorem Direct.Start.pos (h : Start ts i) : 0 < i := by have := h.forward; omega
 
 theorem Direct.Normal.first (h : Normal ts out) (orig : ts[0]? = some x) : out[0]? = some x := by
@@ -27,7 +25,7 @@ private theorem remove_first (orig : ts[0]? = some x) (pos : 0 < i) :
   rw [←Array.getElem?_toList,Direct.removed]
   exact first_take (by simpa using orig) pos _
 
-theorem readPeer_first (h : Vive.Surface.Frame.Logical.readPeer path ts = .ok (input,peer))
+theorem readPeer_first (h : Vive.Surface.Frame.Logical.readPeer path ts exported = .ok (input,peer))
     (start : ts[0]? = some x) : input[0]? = some x := by
   open Vive.Surface.Frame.Logical in
   cases found : siblingAt? ts (argumentStart ts) with
@@ -36,7 +34,7 @@ theorem readPeer_first (h : Vive.Surface.Frame.Logical.readPeer path ts = .ok (i
     rw [←h.1]; exact start
   | some port =>
     obtain ⟨file,stop⟩ := port
-    by_cases hidden : ts[0]!.text = "private"
+    by_cases hidden : exported = false
     · simp [readPeer,found,hidden,pure,Except.pure,throw,MonadExceptOf.throw,bind,Except.bind] at h
       rw [←h.1]
       exact remove_first start (by have := Direct.at_least_two ts; omega)
@@ -75,7 +73,7 @@ theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[
 
 theorem Substituted.first (h : Substituted ts table defaults q out) (orig : ts[0]? = some x) : out[0]? = some x := by
   obtain ⟨raw,read,_,grouped,qual⟩ := h
-  rw [qual.first (index_pos ts)]
+  rw [qual.first (Direct.name_positive ts)]
   obtain ⟨direct,normal,grouped⟩ := grouped
   have first : direct[0]? = some x := by simpa using normal.first (read.first orig (by have := Direct.at_least_two ts; omega))
   unfold Spliced at grouped

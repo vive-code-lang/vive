@@ -61,11 +61,17 @@ def control (row : Substring) := (control? row).isSome
   (after row first).any fun tail =>
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
 
-def assembly (row : Substring) := pair row "asm" "fragment"
-def applies (row : Substring) := starts row "instantiate" || pair row "defaults" ".."
+def applies (row : Substring) := starts row "instantiate"
 
-def statement (row : Substring) := starts row "fragment" || assembly row
-def defines (row : Substring) := starts row "family" || statement row
+def head (row : Substring) := (Source.RowHead.after? row "pub").getD row
+
+private def fragment (row : Substring) := starts row "fragment" || pair row "asm" "fragment"
+
+def assembly (row : Substring) := pair (head row) "asm" "fragment"
+def statement (row : Substring) := fragment (head row)
+def defines (row : Substring) :=
+  let row := head row
+  starts row "family" || fragment row
 
 def invokes (row : Substring) := row.front.isWhitespace && starts row.trimLeft "expand"
 

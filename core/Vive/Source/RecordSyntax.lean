@@ -12,15 +12,14 @@ def nominalHeader (words : List String) : Bool × List String :=
   let head := if published then words.drop 1 else words
   let fields := match head with
     | "opaque" :: "record" :: _ :: _ | "opaque" :: "variant" :: _ :: _
-    | "opaque" :: "mobile" :: "record" :: _ :: _ => "private" :: head.drop 1
+    | "opaque" :: "mobile" :: "record" :: _ :: _ | "opaque" :: "mobile" :: "variant" :: _ :: _ => "private" :: head.drop 1
     | _ => head
   (published,fields)
 
 /-- Record modifiers shared by declaration admission and field projection. -/
 def recordModifiers (source : List String) : Bool × Bool × List String :=
   let (isPrivate, words) := match source with
-    | "sealed" :: "variant" :: rest => (true, "variant" :: rest)
-    | "private" :: rest => (true, rest)
+    | "sealed" :: rest | "private" :: rest => (true, rest)
     | rest => (false, rest)
   match words with
   | "mobile" :: rest => (isPrivate, true, rest)

@@ -18,7 +18,7 @@ open Scalar.Header
 open Runtime.Parser (definition)
 
 def counter (ls : List String) : Option Counter := do
-  let ts ← definition ls "uint64_t vive_reserve_private" "size_t count"
+  let ts ← definition ls "uint64_t vv_rt_reserve_private" "size_t count"
   let .number base :: ts ← consume "static _Atomic uint64_t next = UINT64_C(" ts | none
   let .number shift :: ts ← consume ") <<" ts | none
   guard (base < 2^64 && shift < 64)
@@ -32,12 +32,12 @@ private def member (before : String) (ts : Tokens) : Option (Member × Tokens) :
   | _ => none
 
 def claim (ls : List String) : Option Claim := do
-  let ts ← definition ls "uint64_t vive_pair_first" "struct vive_bank_pair *pair"
+  let ts ← definition ls "uint64_t vv_rt_pair_first" "struct vive_bank_pair *pair"
   let ts ← consume "static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;" ts
   let ts ← consume "pthread_mutex_lock(&lock);" ts
   let (test,ts) ← member "if (" ts
   let (dst,ts) ← member ") {" ts
-  let (count,ts) ← member "= vive_reserve_private(" ts
+  let (count,ts) ← member "= vv_rt_reserve_private(" ts
   let (zero,ts) ← member ");" ts
   let .number cleared :: ts ← consume "=" ts | none
   let (reply,ts) ← member "; } uint64_t first =" ts
@@ -45,11 +45,11 @@ def claim (ls : List String) : Option Claim := do
   return ⟨test,dst,count,zero,cleared,reply⟩
 
 def initializer (ls : List String) : Option Initializer := do
-  let ts ← definition ls "void vive_init_private_at" "struct vive_row *rows, size_t count, uint64_t first"
+  let ts ← definition ls "void vv_rt_init_private_at" "struct vive_row *rows, size_t count, uint64_t first"
   let .number start :: ts ← consume "for (size_t i =" ts | none
   complete "; i < count; ++i) rows[i].bank = first + i; }" ts
-  let outer ← definition ls "void vive_init_private" "struct vive_row *rows, size_t count"
-  complete "vive_init_private_at(rows, count, vive_reserve_private(count)); }" outer
+  let outer ← definition ls "void vv_rt_init_private" "struct vive_row *rows, size_t count"
+  complete "vv_rt_init_private_at(rows, count, vv_rt_reserve_private(count)); }" outer
   return ⟨start⟩
 
 end Parser

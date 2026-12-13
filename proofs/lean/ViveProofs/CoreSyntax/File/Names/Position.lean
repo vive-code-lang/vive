@@ -113,7 +113,7 @@ theorem NamedSite.original (site : NamedSite types file rows d) :
 
 theorem NamedSite.fault {i : Nat} (site : NamedSite types file rows d) (doc : Document text rows stop)
     (hit : d.body[i]? = some ln) (cmd : (statement ln.words).2 = ["fault"]) :
-    ∃ raw src, Site file rows raw ∧ At text file rows raw.header ∧ coordinates d.header = coordinates raw.header ∧
+    ∃ raw src, Site file rows raw ∧ HeaderAt text file rows raw.header ∧ coordinates d.header = coordinates raw.header ∧
       raw.body[i]? = some src ∧ At text file rows src ∧ coordinates ln = coordinates src ∧ ln.words = src.words := by
   obtain ⟨raw,source,_,opening,body⟩ := site.original
   obtain ⟨ln0,member,coords,words⟩ := body i ln hit

@@ -65,6 +65,7 @@ structure Grant where
   indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
   bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
+  opened? : Option String := none
 
 def Grant.extent? (g : Grant) := g.bytes? <|> g.bounds?
 
@@ -76,7 +77,10 @@ structure NamedInput where
   ready : String
   grant? : Option Grant := none
 
+def NamedInput.slot (x : NamedInput) := (x.grant?.bind Grant.opened?).getD x.actual
+
 def NamedInput.bounds? (x : NamedInput) : Option String := do
+  guard (x.grant?.bind Grant.opened?).isNone
   let (a,b) ← x.grant?.bind Grant.extent?
   return x.actual ++ "[" ++ a.saved ++ "," ++ b.saved ++ "]"
 
@@ -165,23 +169,7 @@ structure Arguments where
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
   residents : Array Surface.Frame.ResidentRow := #[]
-  dispatch? : Option String := none
-
-/-- A logical invocation samples each value in source order. A complete
-    frame computes its expressions and bounds in source order, then reads
-    bare slots at dispatch. Its physical row keeps declaration order. -/
-def Arguments.evaluationOrder (a : Arguments) : List NamedInput :=
-  match a.dispatch? with
-  | none => a.inputs
-  | some at_ => a.inputs.filter (·.first != at_) ++ a.inputs.filter (·.first == at_)
-
-@[simp] theorem Arguments.mem_evaluationOrder {a : Arguments} :
-    x ∈ a.evaluationOrder ↔ x ∈ a.inputs := by
-  unfold evaluationOrder
-  cases a.dispatch? with
-  | none => rfl
-  | some at_ => by_cases h : x.first = at_ <;> simp [h]
-
+  untilEntry : List Surface.Frame.Close := []
 
 theorem Arguments.observed {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some e)
     (argAt : xs.inputs[i]? = some x) (known : xs.scope.observation e = some (key,fields)) :
@@ -199,7 +187,7 @@ theorem Arguments.word {xs : Arguments} {i : Nat} (eAt : xs.expanded[i]? = some 
     (by simp [PlaceScope.observation,known])
   exact ⟨r,hit,eq⟩
 
-def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.actual)
+def Arguments.row (xs : Arguments) := xs.inputs.map fun v => (v.formal,v.slot)
 
 structure CallResult where
   formal : String

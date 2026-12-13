@@ -1133,7 +1133,7 @@ test while the descriptor is unchanged. For an empty input the original
 loop runs from the start. For a short input it resumes after the last
 complete group, preserving earlier output.
 
-The same proof handles `if at == src.len then 0 else src.u16le[at]`.
+The same proof handles `if at == src.len then 0 else src.u16le[@at]`.
 When a complete field fits, its start is strictly before the endpoint.
 The original branch handles an exact end and a short final field.
 Both the address and the view must match. A shifted read from the
@@ -1791,7 +1791,8 @@ In a wrapping loop, consecutive fields can contribute directly to their
 positions in a 64-bit word.
 
 ```vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 fn load src:bytes =>
   bits = 0

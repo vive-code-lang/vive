@@ -20,7 +20,7 @@ def signatureForm (r : Reference md) (ws) : Decidable (SignatureForm r.rules ws)
   decidable_of_iff _ r.methods.signature_iff
 
 def AssemblyHead (cg : Grammar.Rules) : List String → Prop
-  | "private"::"asm"::"proc"::n::args => Header.Name n ∧ SignatureForm cg args
+  | "asm"::"proc"::n::args => Header.Name n ∧ SignatureForm cg args
   | _ => False
 
 def assemblyHead (r : Reference md) (ws) : Decidable (AssemblyHead r.rules ws) := by
@@ -33,7 +33,7 @@ def assemblyHead (r : Reference md) (ws) : Decidable (AssemblyHead r.rules ws) :
   · infer_instance
 
 theorem assembly_pieces (head : AssemblyHead cg ws) :
-    ∃ n, ∃ s : Segments, ws = ["private","asm","proc",n] ++ s.words ∧ Header.Name n ∧ s.canonical ∧
+    ∃ n, ∃ s : Segments, ws = ["asm","proc",n] ++ s.words ∧ Header.Name n ∧ s.canonical ∧
       Grouped cg (ref "storage-signature") s.groups := by
   unfold AssemblyHead at head
   split at head

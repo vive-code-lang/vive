@@ -25,14 +25,6 @@ theorem count (g : Count.Layout p q) (v : Arena) :
   refine At.clear (g.body.site 3) 2 rfl ?_
   exact At.finish (g.body.site 2) #[ref (wrap v.object),reg v.n] rfl ⟨rfl,rfl,rfl⟩
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q Length.wrapper 0 (Count.Layout p)
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 0 Length.wrapper 0 (Count.inspect p)
-
-theorem worker (g : Layout p q) (v : Arena) :
-    ∃ cost, Returns p pol cost (Machine.frame q #[ref (wrap v.object),none]) m true #[ref (wrap v.object),reg v.n] m := by
-  obtain ⟨_,len⟩ := count (m:=m) (pol:=pol) g.inner v
-  exact Length.forward g.target g.body len
-
 end Size
 
 namespace IsEmpty
@@ -42,10 +34,11 @@ def code (name : String) : List Instr :=
    .step (.select .eq 1 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) 2 2,
    .ret true]
 
-def body (set : Bool) (p : Checked) := if set then Size.Layout p else Length.Layout p
+def body (set : Bool) (p : Checked) (q : CheckedProc) :=
+  if set then Count.Layout p q else PLift (Body q Length.code 1)
 def read (p : Checked) : (set : Bool) → (q : CheckedProc) → Option (body set p q)
-  | true => Size.inspect p
-  | false => Length.inspect p
+  | true => Count.inspect p
+  | false => fun q => body? q Length.code 1
 
 abbrev Layout (p : Checked) (q : CheckedProc) (set : Bool) := Delegate p q code 1 (body set p)
 def inspect (p : Checked) (q : CheckedProc) (set : Bool) := delegate p q 0 code 1 (read p set)
@@ -56,8 +49,8 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) :
   let obj := ref (Create.source v set)
   have inner : ∃ k, Returns p pol k (Machine.frame g.target.proc #[obj,none]) m true #[obj,reg v.n] m := by
     cases set
-    · exact Length.worker g.inner v
-    · exact Size.worker g.inner v
+    · exact Length.count g.inner.down v
+    · exact Size.count g.inner v
   obtain ⟨_,len⟩ := inner
   let a := Bank.empty.set 0 obj
   let b := a.set 2 (reg v.n)

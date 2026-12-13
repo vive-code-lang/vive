@@ -174,4 +174,78 @@ theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (res
   apply valid (m.bound hit)
   exact ⟨target m refined,allowed,t,detect origin a b,src,domain read,rfl,a,b⟩
 
+private theorem openArgs (m : Matched d g) (ok : openOperands d t names_ = .ok (ids,ns)) :
+    ids.length + ns.length = names_.length ∧ (∀ i ∈ ids, Typed g i t) ∧
+    (ids = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
+  induction names_ generalizing ids ns with
+  | nil =>
+    cases Except.ok.inj ok
+    simp
+  | cons x xs ih =>
+    simp only [openOperands] at ok
+    obtain ⟨⟨ys,vs⟩,rest,ok⟩ := bind_ok ok
+    obtain ⟨count,items,missing⟩ := ih rest
+    obtain ⟨value,lit,ok⟩ := bind_ok ok
+    cases value <;> simp only [pure_bind] at ok
+    · obtain ⟨j,typed_,eq⟩ := bind_ok ok
+      cases Except.ok.inj eq
+      exact ⟨by simp; omega, List.forall_mem_cons.mpr ⟨m.typed typed_, items⟩, by simp⟩
+    cases Except.ok.inj ok
+    refine ⟨by simp; omega,items,fun h => List.forall_mem_cons.mpr ⟨?_,missing h⟩⟩
+    cases eq : d.index x <;> simp [integerRegister?,lit,eq,guard,Except.toOption,Option.bind]
+
+theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g) (typedInteger d fn dst names_) := by
+  have closed := m.integers (fn:=fn) (dst:=dst) (inputs:=names_)
+  unfold Ensures at closed ⊢
+  intro op ok
+  by_cases empty : d.decl.params.isEmpty <;> simp only [typedInteger,empty,↓reduceIte,pure_bind,bind_pure] at ok
+  · exact closed op ok
+  obtain ⟨i,index,ok⟩ := bind_ok ok
+  obtain ⟨t,origin,ok⟩ := bind_ok ok
+  by_cases opened : openIntegerTypes (d.slot i).ty t <;>
+    simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
+  case neg => exact closed op ok
+  obtain ⟨_,allowed,ok⟩ := bind_ok ok
+  have target_ : if fn.compares then g.ty i = .boolean else (g.ty i).admitsInteger := by
+    unfold openIntegerTarget at allowed
+    split at allowed <;> simp_all only [↓reduceIte,m.ty]
+    · exact m.expected allowed
+    split at allowed <;> first | assumption | contradiction
+  by_cases source_ : t.admitsInteger <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
+  case neg => contradiction
+  by_cases size_ : (names_.length == (if fn.unary then 1 else 2)) = true <;>
+    simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
+  case neg => contradiction
+  obtain ⟨⟨ids,ns⟩,args,eq⟩ := bind_ok ok
+  cases Except.ok.inj eq
+  obtain ⟨size,items,missing⟩ := openArgs m args
+  have source : g.ty (ids.head?.getD i) = t := by
+    cases ids with
+    | cons j _ => exact (items j List.mem_cons_self).2
+    | nil =>
+      have relation := selected origin
+      split at relation
+      · obtain ⟨n,mem,read⟩ := relation
+        rw [missing rfl n mem] at read
+        contradiction
+      exact (m.ty i).symm.trans relation
+  have selected_ : fn.compares ∨ fn == .cast ∨ fn == .bits ∨ t = g.ty i := by
+    have relation := selected origin
+    split at relation
+    · rename_i yes
+      simp only [separate,Bool.or_eq_true] at yes
+      rcases yes with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+    exact .inr (.inr (.inr (relation.symm.trans (m.ty i))))
+  refine ⟨?_,?_⟩
+  · simp only [Typing.Shape,source]
+    refine ⟨?_,target_,source_,selected_,size.trans (eq_of_beq size_),fun i h => (items i h).2⟩
+    simpa only [openIntegerTypes,Bool.or_eq_true,m.ty] using opened
+  simp [Typing.Traversal.openInteger,List.forall_mem_append]
+  rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
+  · exact (items j h).1
+  · exact m.bound index
+
 end Vive.Core.Check.OperandScope

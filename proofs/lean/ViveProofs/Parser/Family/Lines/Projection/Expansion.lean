@@ -26,26 +26,32 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
     | binding key value => exact many (xs:= [(key,value)]) ok (List.forall_mem_cons.mpr ⟨valid,by simp⟩)
     | rows _ _ => exact fun vs hit => selectedColumns _ (valid vs hit) ok
 
+private theorem lookupHeader {first : ExpandedRow} {body : Array ExpandedRow} (clean : Single first.text) :
+    Written (Lookup.block path ((#[first] ++ body).map (·.text)) 0 types).header.words := by
+  have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
+    rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
+  simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (catalogWords clean)
+
 private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : intro path lines pos row) : Single row.text := by
   obtain ⟨types,data,rs,title_,mem⟩ := h
-  have seen := words (input.at_ pos)
-  have rest : Written ((Vive.Source.tokens lines[pos]!).drop 1) := fun _ m => seen _ (List.mem_of_mem_drop m)
-  have kept : Written (Vive.Surface.Frame.CodeProjection.published ((Vive.Source.tokens lines[pos]!).drop 1)) := by
+  let ws := (Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1
+  have rest : Written ws := fun _ m => catalogWords (input.at_ pos) _ (List.mem_of_mem_drop m)
+  have kept : Written (Vive.Surface.Frame.CodeProjection.published ws
+      (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"])) := by
     unfold Vive.Surface.Frame.CodeProjection.published
+    have raw : Written (if ws.head? == some "table" then "static" :: ws.dropLast else ws) := by
+      split
+      · exact List.forall_mem_cons.mpr ⟨by decide, fun _ h => rest _ (List.dropLast_subset _ h)⟩
+      · exact rest
+    dsimp only
     split
-    · intro key hit
-      rcases List.mem_cons.mp hit with rfl | prev
-      · decide
-      · exact rest _ (List.dropLast_subset _ prev)
-    · exact rest
+    · exact List.forall_mem_cons.mpr ⟨by decide,raw⟩
+    · exact raw
   have head := kept.join (by decide : Single " ")
   unfold Parser.Family.Projection.Intro at title_
   split at title_
   · obtain ⟨labels,plan,rfl⟩ := title_
-    have intro_ : Written labels.toList := lookup plan (by
-      have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
-        rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
-      simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (words head))
+    have intro_ : Written labels.toList := lookup plan (lookupHeader head)
     rw [Array.toList_map] at mem
     obtain ⟨_,hit,rfl⟩ := List.mem_map.mp mem
     exact intro_ _ hit

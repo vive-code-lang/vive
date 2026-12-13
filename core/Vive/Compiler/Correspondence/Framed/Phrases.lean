@@ -6,7 +6,6 @@ import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
-import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.TupleColumns
 import Vive.Surface.Syntax.Lists
@@ -151,11 +150,6 @@ private def locals (logical compact : Bool) : Parse Statement := do
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
-    -- Later initializers see earlier groups, including private names
-    -- and new bindings that shadow previously opened fields.
-    if (← peek).text == "," then
-      for n in g.first :: g.rest do
-        modify fun c => {c with placeNames := c.placeNames.insert n.text, fieldNames := c.fieldNames.erase n.text}
     let shared := g.initial?.map fun _ => Expr.name g.first
     return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
   if compact then return .locals (← group)
@@ -236,7 +230,6 @@ private def operation (ctx : SyntaxContext) : Parse Operation := do
   return ⟨policy, target, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
-  expect "parallel"
   let left ← operation ctx
   expect "|"
   let right ← operation ctx
@@ -337,7 +330,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     if failureOnly then discard take; discard take
     let place ← named
     if let some ty ← Frame.localAnnotation then
-      unless ← accept ":=" do expect "="
+      expect ":="
       return .usingPlace ⟨place,some ty,some (← Frame.localInitializer)⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="
@@ -345,8 +338,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then return ← locals logical false
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if logical && Frame.Logical.Terminal.exitHead first then
-    let t ← Frame.Logical.Terminal.readExit (first == Frame.Logical.Terminal.contextual && (ctx.callable? next).isSome)
+  if logical && Frame.Logical.Layout.Line.exitWord first then
+    let t ← take
     return ← values ctx (t.text == "return")
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
@@ -356,8 +349,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
-  if logical && next == "<eof>" then return ← values ctx true
-  if first == "parallel" && next != "(" then return ← parallelCall ctx
+  if (← Frame.parallelHead).isSome then return ← parallelCall ctx
   return .operation (← operation ctx) (← suffix)
 
 def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do
@@ -369,7 +361,6 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
     if ctx.logical then
       if let .ok e := words.read ctx Frame.valueExpression then
         match e with
-        | .binary .. => return .returnValues true [e]
         | .call .. | .propagate _ (.call ..) => return .invoke e
         | _ => pure ()
     throw reason

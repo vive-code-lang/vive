@@ -152,6 +152,10 @@ theorem primitive (one : simple op) :
     refine many _ ?_ ⟨fresh (by assumption),required (by assumption)⟩
     intro i hi prev ok
     exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩
+  case openInteger =>
+    refine many _ ?_ (fresh (by assumption))
+    intro i hi prev ok
+    exact ⟨ok,required (Result.forM_ok (f := fun j => requireState c.decl s j true) (by assumption) hi)⟩
   case protocol.sendWord => exact word (by assumption)
   case clear.isFalse => contradiction
   -- Match readWord first. Scalar expressions check register occupancy directly.

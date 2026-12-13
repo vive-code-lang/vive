@@ -36,7 +36,7 @@ end Request
 abbrev instruction := alt (ref "instruction") (alt (ref "storage-call") primitive)
 abbrev row := Rule.optional label ⋅ Rule.optional op ⋅ nl
 
-abbrev visible := Rule.optional (alt (literal "private") (literal "policy"))
+abbrev visible := Rule.optional (literal "pub" ⋅ Rule.optional (literal "policy"))
 abbrev first := literal "proc" ⋅ ref "storage-header"
 abbrev header := visible ⋅ first
 abbrev head_ := ref "storage-proc-header"

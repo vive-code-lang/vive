@@ -17,11 +17,12 @@ def header (ws : List String) : Declaration := File.header {number := 1,content 
 def Provider (g : Grammar.Rules) (ws : List String) := ∃ b, Ebnf.Provider.Declaration g ws b
 
 def provider (r : Reference md) (ws) : Decidable (Provider r.rules ws) := by
-  let d := header ws
+  let line : Vive.Source.Line := {number := 1, content := .text ws}
+  let d := Ebnf.Provider.declared line
   letI := found d.foreignBinding (fun b => Ebnf.Provider.valid b) (fun _ => inferInstance)
-  refine decidable_of_iff (Ebnf.Provider.starts d.header.words ∧ ∃ b, d.foreignBinding = .ok b ∧ Ebnf.Provider.valid b) ?_
-  exact ⟨fun ⟨a,b,read,v⟩ => ⟨b,(r.providerRules.declaration_iff (d := d) rfl).mp ⟨a,read,v⟩⟩,
-    fun ⟨b,h⟩ => let ⟨a,read,v⟩ := (r.providerRules.declaration_iff (d := d) rfl).mpr h; ⟨a,b,read,v⟩⟩
+  refine decidable_of_iff (Ebnf.Provider.starts ws ∧ ∃ b, d.foreignBinding = .ok b ∧ Ebnf.Provider.valid b) ?_
+  exact ⟨fun ⟨a,b,read,v⟩ => ⟨b,(r.providerRules.declaration_iff line).mp ⟨a,read,v⟩⟩,
+    fun ⟨b,h⟩ => let ⟨a,read,v⟩ := (r.providerRules.declaration_iff line).mpr h; ⟨a,b,read,v⟩⟩
 
 def Method (g : Grammar.Rules) (ws : List String) := ∃ p n, Ebnf.MethodRules.Checked g ws p n
 

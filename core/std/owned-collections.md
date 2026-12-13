@@ -88,8 +88,9 @@ Choose the write operation by deciding what should happen when a key is already 
 
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
-| `map_insert` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
-| `map_get_or_insert` | Return a copy of the resident value. | Store and return the proposed value. |
+| `map_try_insert` | Refuse, keeping the resident pair and returning both offers. No implicit disposer is required. [Linear value example](tests/collections/insertion.vive) | Transfer both offers to the map. |
+| `map_insert_if_absent` | Keep the resident pair, dispose of the offered pair and return `inserted = 0`. | Insert the offered pair and return `inserted = 1`. |
+| `map_copy_or_insert` | Return a copy of the resident value. | Store and return the proposed value. |
 | `map_intern` | Return the word already assigned to the key. | Use the current entry count as its ID. |
 | `map_intern_row` | Return the ID and drop the offered key and initial row. | Intern the key and use the row at its ID, appending the initial row if needed. |
 | `map_intern_empty_row` | Return the ID and drop the offered key. | Use the prefilled row or append the row from `EmptyValue<T>`. |
@@ -146,7 +147,7 @@ With one prefilled row `42`, the offers `(9, 10), (3, 20), (9, 30)`
 return IDs `0, 1, 0` and leave rows `[42, 20]`.
 [Owned keys, prefilled rows and retry](../tests/integration/allocators/rows.vive)
 
-For an explicit default use `map_get_or_insert(edit pairs, move key, candidate)?`.
+For an explicit default use `map_copy_or_insert(edit pairs, move key, candidate)?`.
 The value must be copyable. The caller evaluates the default even on a hit.
 These operations consume the key on success and return it if insertion refuses.
 They reuse the first vacancy on a miss. Growing the table requires finding
@@ -218,9 +219,9 @@ Use `map_entry` if the absence of a key should lead to insertion. Match its `Has
 
 ## Use a hash set
 
-`set_init` reserves space for `HashSet<K>`. `set_contains` tests membership while preserving the query. `set_insert` transfers a new key on success. On a duplicate it keeps the resident, disposes of the offered key and returns `inserted = 0`. Refused growth returns the set and the offered key. [Set implementation](owned_hash_set.vive)
+`set_init` reserves space for `HashSet<K>`. `set_contains` tests membership while preserving the query. `set_try_insert` transfers a new key or refuses and returns the offer. `set_insert_if_absent` transfers a new key on success. On a duplicate it keeps the resident, disposes of the offered key and returns `inserted = 0`. Refused growth returns the set and the offered key. [Set implementation](owned_hash_set.vive)
 
-Use `set_replace` to keep the **offered** key when two equal keys own distinct allocations. Inserting a new key takes the success exit. Both displacement and refused insertion return a `HashSetReturned<K>` on the other exit. Pass it to `set_replace_result`. Its success exit gives you the displaced resident, and its refusal exit gives you your original candidate. [Replacement histories](../bench/hash-set-replace/README.md)
+Use `set_replace` to keep the **offered** key when two equal keys own distinct allocations. Success yields `None` for a new key or `Some(old)` containing the displaced resident. Refusal returns your original key. The [ordered set](btree.md#replacing-an-equal-key) uses the same `Option<K>` result. [Replacement histories](../bench/hash-set-replace/README.md)
 
 `set_take` transfers the original stored key, and `set_erase` disposes of it. For a predicate walk, open `set_filter`, borrow each key with `set_filter_item` and choose `set_filter_keep` or `set_filter_take`. `set_filter_close` returns the set with unvisited residents intact. `set_clear` disposes of residents and keeps capacity. `set_drop` also frees storage. [Filtering](../bench/hash-filter/README.md) · [Set algebra](../bench/set-algebra/README.md) · [Capacity and clear](../bench/hash-storage/README.md)
 
@@ -250,7 +251,7 @@ For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap
 bind policy_hash<RotateBuilder,word> rotating
 ```
 
-Bind `policy_equal<P,K>` as well when the equivalence relation changes. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests. On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
+Bind `policy_equal<P,K>` as well when the equivalence relation changes. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests. On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert_if_absent` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
 
 ## Storage, costs and evidence
 

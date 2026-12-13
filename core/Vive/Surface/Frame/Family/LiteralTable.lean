@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Block
 
-/-! A static table owns literal rows shared by declaration and statement
-    selectors. Its archived header carries spellings, including symbolic
-    operands resolved independently at each use. -/
+/-! A static table preserves literal cells and their order in source and
+    archived headers. A selector binds those same cells in every scope. -/
 namespace Vive.Surface.Frame.LiteralTable
 
 def readLines (file : Option String) (lines : Array String) (first : Nat) : Except String Source.Declaration := do
   let path := file.getD "<source>"
-  let name ← DeclarationFamily.readLine Family.tableName path lines[0]! first
+  let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[0]! first
   let mut rows : Array Source.Line := #[]
   for i in [1:lines.size] do
     let raw := lines[i]!
@@ -21,7 +20,7 @@ def readLines (file : Option String) (lines : Array String) (first : Nat) : Exce
           s!"expected {rows[0]!.words.length} columns in static table row, found {cells.size}"
       rows := rows.push ⟨number,.text cells.toList,file,column⟩
   if rows.isEmpty then failAt path name.toSite "S_SYNTAX" "expected rows after static table"
-  return {header := ⟨first,["static","table",name.text],file,1⟩,body := rows}
+  return {exported,header := ⟨first,["static","table",name.text],file,1⟩,body := rows}
 
 def read (file : Option String) (text : String) (first : Nat) :=
   readLines file (Source.Comments.templateRows text).1 first

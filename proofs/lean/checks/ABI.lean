@@ -122,7 +122,7 @@ private def packageChecks : IO Unit := do
       (Tuple.inspect candidate symbol false input.schema.shape.width result.output.width
         (recipe.entryRanges.map Packages.GuardC.rejects)).isOk
     for r in recipe.entryRanges do
-      if accepts (text.replace r.invalidInput "false") then
+      if accepts (text.replace (r.invalidInput fun i => s!"x{i}") "false") then
         throw (IO.userError s!"{logical}: accepted a disabled word guard")
     for line in text.splitOn "\n" do
       if (line.splitOn "vv_byte_range").length > 1 && accepts (text.replace line "") then
@@ -218,7 +218,7 @@ run_cmd
   let req : ViveProofs.Exports.Request := {symbol := "vive_pair"}
   discard <| IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readExport (.framed 2 2) p p "pair" req)
 
-private def supplied := "private foreign trusted nounwind proc obtain c vv_obtain in x:word a?:word b?:word ok = a b err =
+private def supplied := "extern c proc obtain = vv_obtain in x:word a?:word b?:word ok = a b err =
 proc pair in x:word a?:word b?:word ok = a b err =
   call obtain x a b ?
   return ok

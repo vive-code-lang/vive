@@ -18,7 +18,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
     (row : Row) (h : Header) (body : Frame.Body) : Prop where
   header : capturedText.headers[row.number]? = some h
   indexed : row? (all capturedText.text) row.number = some row
-  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "foreign"
+  ordinary : ¬h.declaration.isTypedAssembly ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
   ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
@@ -47,9 +47,9 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
 /-- Elaborate a procedure using its catalog tokens and the lexical
     surroundings of the forward pass. -/
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
-  let exits ← h.exits s.arithmetic s.qualifier
+  let exits ← h.exits h.arithmetic h.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
-    (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
+    (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
   return (s.appendFrame ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
@@ -77,11 +77,11 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collection
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head))
-    (mode : s.arithmetic = ambient capturedText.text row.number)
-    (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
+    (mode : h.arithmetic = ambient capturedText.text row.number)
+    (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
-        (groups h s.blocks.framePlaces) s.defaults ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
+        (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
       return (s.appendFrame ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits
   rw [source.step headers sites chosen,run,mode,ns,read,ok]

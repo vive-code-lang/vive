@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-types HashMap: *
-types Hm: *
+types Hm: Bucket
 imports hash_buckets sparse_clear buffer_growth
 pub imports empty_value
 
@@ -20,19 +19,19 @@ namespace
 
 fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   let cells:slots<Bucket<K,V>>
-  AllocateBuckets hm_buckets
+  expand AllocateBuckets hm_buckets
   pack map ..
 
 places map:HashMap<K,V> key stored:K entry:MapEntry<K,V>
 signature: value:V
 places query:ref<K>
 
-namespace map for HashMap
+namespace map
 
 fn len<K,V> map:&HashMap<K,V> -> size = map.cells.len
 
 # The map grows before inserting a new key into a three-quarters-full table.
-fn capacity_ref<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
+fn capacity<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
 
 fn clear<K,V> edit map
   with edit map
@@ -66,7 +65,7 @@ private probe<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K,V>>, m
     invoke hm_equal held key same either
   fail
 
-namespace map for HashMap
+namespace map
 
 fn reserve<K,V> edit map, additional
   with edit map as ..
@@ -124,12 +123,17 @@ private replace_value<V> resident:&V, edit proposal:V
 
 bind map_merge_values<ReplaceValue,_> replace_value
 
-namespace map for HashMap
+namespace map
 
 fn put<K,V> edit map take key value ! key value
   map_merge<ReplaceValue,K,V> .. ?
 
-fn insert<K,V> edit map take key value -> inserted ! key value
+fn try_insert<K,V> edit map take key value ! key value
+  with edit map as ..
+    if try hm_probe(..) fail
+    hm_insert_at .. ?
+
+fn insert_if_absent<K,V> edit map take key value -> inserted ! key value
   with edit map as ..
     if try hm_probe(..)
       drop value, key
@@ -150,7 +154,7 @@ fragment UpdateMapValue table key initial update local ..
     using on fail query
     using on fail fresh := initial
     update(edit fresh, ..)?
-    map_insert table query fresh inserted ?
+    map_insert_if_absent table query fresh inserted ?
 
 fragment ProbeBucket offered
   with edit map as ..
@@ -162,7 +166,7 @@ fragment ProbeBucket offered
     ..body
 
 # A hit returns the resident value. A miss reuses the probe for insertion.
-fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
+fn copy_or_insert<K,V> edit map take key val value -> selected:V ! key
   expand ProbeBucket [key value]
     using on fail selected = value
     using on fail value
@@ -171,7 +175,7 @@ fn get_or_insert<K,V> edit map take key val value -> selected:V ! key
 # Starting with an empty map, interning alone assigns dense, stable IDs.
 fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
   value = map.cells.len
-  map_get_or_insert .. ?
+  map_copy_or_insert .. ?
 
 fragment ClaimRow offered
   expand ProbeBucket offered
@@ -239,7 +243,7 @@ fn ref<K,V> edit map query -> value
   entry .. ?
   drop(stored)
 
-namespace map for HashMap
+namespace map
 
 fn take_entry<K,V> edit map key -> stored, out:V
   query = &key
@@ -302,7 +306,7 @@ private position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
   fail
 
 # Returned references borrow the collection. An independent query may end here.
-namespace map for HashMap
+namespace map
 
 fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
   hm_lookup .. ?

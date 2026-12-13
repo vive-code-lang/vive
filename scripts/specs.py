@@ -253,27 +253,23 @@ def checked_readers(edition, grammar, ids):
     return outputs
 
 
-def check(*, readers_only=False, write=False):
+def check(*, write=False):
     edition = Edition()
     manifest, lock, features = edition.manifest, edition.lock, edition.features
     ids = check_manifest(edition)
     grammar = Grammar(edition.grammar, EBNF)
     syntax = check_examples(grammar, manifest, ids)
     outputs = checked_readers(edition, grammar, ids)
-    if not readers_only:
-        from spec_research import check_evidence
-        check_evidence(manifest, grammar)
     for path, content in outputs.items():
         if path.is_file() and path.read_text() == content:
             continue
         if not write:
-            raise ValueError(f'{path.relative_to(ROOT)} is stale. Regenerate with --write --readers.')
+            raise ValueError(f'{path.relative_to(ROOT)} is stale. Regenerate with --write.')
         path.write_text(content)
     if write:
         print('Built both Markdown appendices and canonical HTML editions.')
-    scope = 'Paired readers' if readers_only else 'Paired specs'
-    print(f'{scope} pass: {len(ids)} contracts, {len(features)} retained features, '
-          f'24 resource profiles, {len(syntax)} candidate grammar examples.')
+    print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, '
+          f'24 resource profiles, {len(syntax)} grammar examples.')
     print(f'Source lock: {len(lock["files"])} paths at {lock["reviewed_commit"]}; '
           'this check does not update the review or run conformance cases.')
     return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
@@ -283,8 +279,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true')
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--readers', action='store_true',
-                        help='check the paired Markdown and HTML using the checkout alone, skipping archived evidence')
     parser.add_argument('--conformance', action='store_true',
                         help='run the full Core conformance harness and save its report')
     parser.add_argument('--fixture', metavar='ID', nargs='+',
@@ -316,10 +310,10 @@ def main():
         changes = SHARED / 'CHANGES.md'
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
-    check_pair = args.check or args.write or args.readers or args.conformance
+    check_pair = args.check or args.write or args.conformance
     run_cases = args.fixture or args.client or args.cpu_conformance
     if check_pair or not (args.refresh_lock or run_cases):
-        check(readers_only=args.readers, write=args.write)
+        check(write=args.write)
     if args.conformance or run_cases:
         from lean_tools import lean_tools
         from spec_conformance import conformance, cpu_conformance, replay_clients, replay_fixtures

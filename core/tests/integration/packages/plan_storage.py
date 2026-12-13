@@ -7,7 +7,7 @@ from edit_plans import build, driver, emit, value
 
 
 def field_locations(work):
-    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n'
                                      '[native]\nlocal=["lib.vive#other"]\n'
                                      '[native.reborrow]\nvive_other=["p"]\n')
@@ -44,7 +44,7 @@ fn other(p:ref<Part>) -> x = p.index +% 1
 
 
 def layout_only(work):
-    (work / "vive.toml").write_text('[package]\nname="inline"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="inline"\nversion="1"\n'
                                     '[exports]\ncharge="vive_charge"\n')
     (work / "lib.vive").write_text("""import entries.vive
 private fn stride<T>() -> size:word = sizeof<Entry<T>>()
@@ -60,7 +60,7 @@ fn charge(n:word) -> total:word = n * stride<slots<u16>>()?
 
 
 def projected_fields(work):
-    (work / "vive.toml").write_text('[package]\nname="charges"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="charges"\nversion="1"\n'
                                     '[[exports]]\nprefix="vive_"\nprocedures=["charge","pick","scan"]\n')
     word = ctypes.c_uint64
     class Store(ctypes.Structure):
@@ -99,7 +99,7 @@ fn scan source:&Store indices:word[] -> total ! total
 
 
 def transparent_transfers(work):
-    (work / "vive.toml").write_text('[package]\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
                                     '[dependencies]\nstd={modules=["swap"]}\n'
                                     '[exports]\nfirst="vive_first"\nsecond="vive_second"\nidle="vive_idle"\n')
     (work / "lib.vive").write_text("""import box.vive
@@ -134,7 +134,7 @@ fn idle(x:word) -> y:word = x +% 2
 
 
 def literal_transfers(work):
-    (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="pairs"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nsecond="vive_second"\n')
     source = work / "lib.vive"
     header = "private record Pair lo hi:word derive copy forget\nfn pair() -> :Pair\n"
@@ -159,11 +159,11 @@ fn second(x:word) -> n:word
 
 def separate_view(work):
     """An opaque byte reader's body can change without changing its callers."""
-    (work / "vive.toml").write_text('[package]\nname="views"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="views"\nversion="1"\n'
                                     '[exports]\na="vive_a"\nb="vive_b"\n'
                                     '[native]\nseparate=["read.vive"]\n')
     (work / "lib.vive").write_text("""imports read
-defaults word checked
+places: word
 fn a n => first(n)?
 fn b n => first(n)?
 fn first n =>
@@ -171,7 +171,7 @@ fn first n =>
   byte_test(row[..n])?
 """)
     for i, expr in enumerate(("row[0] +% 1", "row[0] +% 2", "row.len")):
-        (work / "read.vive").write_text(f"defaults word checked\nfn byte_test row:bytes => {expr}\n")
+        (work / "read.vive").write_text(f"places: word\nfn byte_test row:bytes => {expr}\n")
         planned, files = emit(work, "cache")
         if i == 1:
             assert len(planned) == 1
@@ -182,7 +182,7 @@ fn first n =>
 
 
 def fixed_windows(work):
-    (work / "vive.toml").write_text('[package]\nname="windows"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="windows"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\ntotal="vive_total"\n')
     source = """places: word
 fn total n, values:view<word> =>
@@ -209,7 +209,7 @@ fn first n =>
 
 
 def resident_transfers(work):
-    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
     (work / "lib.vive").write_text("""import put.vive
 family Append(name, size)
@@ -239,7 +239,7 @@ instantiate Append(full, 0)
 
 
 def store_workers(work):
-    (work / "vive.toml").write_text('[package]\nname="store"\nversion="1"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="store"\nversion="1"\n'
                                      '[exports]\nuse="vive_use"\n[native]\ninline=["vive_use"]\n')
     src = work / "lib.vive"
     body = """fn amount(n:word) -> out:word = n + 1
@@ -260,7 +260,7 @@ fn use(edit rows:slots<word>, n:word) -> out:word = adjust(edit rows, n)?
 
 def indexed_edits(work):
     manifest = work / "vive.toml"
-    manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\n'
                         'first="vive_first"\nlast="vive_last"\n')
     source = work / "lib.vive"
     row = "record Row repr C items:array<word,2> derive copy forget\n"
@@ -284,7 +284,7 @@ fn clear_first(edit row:Row)
 
 
 def shared_resident(work):
-    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n[exports]\nprobe="vive_probe"\n')
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\nprobe="vive_probe"\n')
     (work / "lib.vive").write_text("""struct Row rank:word payload:word[4]
 private fn first(edit rows:buffer<Row>)
   rows[0].rank = 1

@@ -219,6 +219,7 @@ SUITES = {
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('compatibility/1.0/check.py', 'nativeC', REFERENCE_CASES),
         python('source_forms/check.py', 'vive', 'surfaceCompiler'),
         *framed_clients(),
         *logical_clients(),

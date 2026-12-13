@@ -13,22 +13,6 @@ open Vive.Editor
 open Vive.Surface (ModuleGraph Frontend CheckedFunction)
 open ViveProofs.Inference
 
-theorem mixed_admitted (source : Vive.Source.frameGraph graph provider = .ok (file,entry,some f)) :
-    Frontend.admit (Vive.Source.valueCalls graph).1 provider = .ok f := by
-  unfold Vive.Source.frameGraph Vive.Source.lowerFrameValues at source
-  dsimp only at source
-  split at source
-  · generalize eq : Vive.Source.valueCalls graph = pair at *
-    obtain ⟨g,ts⟩ := pair
-    simp only [pure_bind] at source
-    obtain ⟨_,made,source⟩ := Result.bind_ok source
-    split at source
-    · obtain ⟨_,_,source⟩ := Result.bind_ok source
-      cases Except.ok.inj source
-      exact made
-    · cases source
-  · cases source
-
 theorem loaded_lexical (load_ : Returned (ModuleGraph.load path original tab standalone saved) u g v)
     (run : Returned (Vive.Surface.Program.ofGraph g opts session?) v prog w) (member : fn ∈ prog.checked.functions) :
     Origins.Lexical fn := by

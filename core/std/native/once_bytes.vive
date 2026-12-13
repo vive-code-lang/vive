@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../owned_vector.vive
+methods vector_push_reserved as push_reserved, vector_reserve as reserve
 defaults word wrapping
 
 private mobile record OnceSlot dispose c vv_once_drop handle:word

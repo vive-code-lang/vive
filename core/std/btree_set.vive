@@ -1,4 +1,4 @@
-import btree.vive
+imports btree option
 
 # The same balanced tree owns one key per member. Its value field is private.
 private record BTreeSet<K> map:BTreeMap<K,word>
@@ -22,31 +22,28 @@ places key:ref<K>@set
 fn set_len<K>(&set) -> n
   len set.map n?
 
-fn set_read_len<K>(&set) -> n
-  return set_len(set)?
-
 fn set_is_empty<K>(&set) -> empty
-  set_read_len .. ?
+  btree_set_len .. ?
   empty = n == 0
 
 fn set_try_insert<K> edit set take key:K ! key
   unit = 0
   invoke try_insert set.map key unit ?
 
-# Each outcome transfers exactly its resident or incoming key. Matching consumes
-# the result. Its ordinary value can also live across another collection call.
-sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
+fn set_insert_if_absent<K> edit set take key:K -> inserted ! key
+  unit := word(0)
+  invoke insert_if_absent set.map key unit inserted ?
 
-fn set_replace<K> edit set take key:K -> result:BTreeSetReplace<K> ! key
-  let vacant:BTreeVacant<K,word>, old:K, unit
+fn set_replace<K> edit set take key:K -> displaced:Option<K> ! key
+  let vacant:BTreeVacant<K,word>, old:K
   if try replace_or_vacant(set.map, key, old, vacant)
-    return Displaced(move old)
-  unit = 0
-  vacant_insert vacant unit set.map else refused
-  return Inserted()
+    return Some(move old)
+  unit := word(0)
+  invoke vacant_insert vacant unit set.map else refused
+  return None()
   refused:
-  vacant_close vacant set.map key else refused
-  return Refused(move key)
+  invoke vacant_close vacant set.map key else refused
+  fail
 
 fn set_contains<K> edit set query -> found
   contains set.map .. ?
@@ -328,8 +325,8 @@ private fn relation<K> edit left right:ref<BTreeSet<K>> want -> yes
   let a b:ref<BTreeMap<K,word>>
   a = &left.map
   b = &right.map
-  btree_read_len a n?
-  btree_read_len b m?
+  btree_len a n?
+  btree_len b m?
   guard n != 0 else satisfied
   if m == 0
     guard want == 0 -> satisfied, failed
@@ -450,8 +447,8 @@ private fn side_try_clone<K> ..Reader edit side -> copy:SetAlgebraSide<K>@set
 private fn algebra_mode<K> edit a b, request -> mode
   let n m lo hi
   guard !(request in [0, 3]) else ordinary
-  btree_set_read_len a n?
-  btree_set_read_len b m?
+  btree_set_len a n?
+  btree_set_len b m?
   guard n != 0 else empty
   guard m != 0 else separated
   left = &a.map
@@ -493,8 +490,8 @@ private fn algebra_mode<K> edit a b, request -> mode
 
 private fn algebra_open<K> edit a b, request -> cursor
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode n m
-  btree_set_read_len a n?
-  btree_set_read_len b m?
+  btree_set_len a n?
+  btree_set_len b m?
   algebra_mode .. ?
   if mode < 4
     right_active = left_active = 1

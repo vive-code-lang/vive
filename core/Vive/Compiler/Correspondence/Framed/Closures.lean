@@ -110,13 +110,13 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
     if let some flag := flag? then
       let yes ← label
       let no ← label
-      perform b.key.toSite ⟨.infer,op,args,none⟩ (.branch yes no)
+      perform b.key.toSite ⟨.primitive,op,args,none⟩ (.branch yes no)
       mark b.key.toSite yes
       callerReturn b.key.toSite results
       mark b.key.toSite no
       effect b.key.toSite "eq" [flag,"1"] edge
     else
-      perform b.key.toSite ⟨.infer,op,args,none⟩ edge
+      perform b.key.toSite ⟨.primitive,op,args,none⟩ edge
       if forward.exits then callerReturn b.key.toSite results
     return ctx
   match recv with

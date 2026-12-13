@@ -130,7 +130,7 @@ proc remove_window_set in keys:bytes query:mutbytes offset:word count:word reser
   call set_erase_ref<PackedBytes> table q -> duplicate_hit removed
 removed:
   call packed_len q result else bad_key
-  call set_insert<PackedBytes> table stored inserted else bad_key
+  call set_insert_if_absent<PackedBytes> table stored inserted else bad_key
   eq inserted 1 else lost
   call set_erase_bytes table query[offset,count] else lost
   jump done

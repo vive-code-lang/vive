@@ -80,8 +80,10 @@ theorem set_index (step : Performs g decl policy s (.set i first) sample ok t) :
     cases done
     exact ⟨w,held,rfl⟩
 
-theorem test_index (step : Performs g decl policy s (.cmp .lt (.reg i) (.reg b)) sample ok t) :
-    ∃ x y, readArg s (.reg i) = .ok x ∧ readArg s (.reg b) = .ok y ∧ t = s ∧ ok = decide (x < y) := by
+theorem test_index (inclusive : Bool)
+    (step : Performs g decl policy s (.cmp (if inclusive then .le else .lt) (.reg i) (.reg b)) sample ok t) :
+    ∃ x y, readArg s (.reg i) = .ok x ∧ readArg s (.reg b) = .ok y ∧
+      t = s ∧ ok = decide (x.toNat < endAt inclusive y) := by
   cases step with
   | denied h => contradiction
   | scheduled event => cases event
@@ -89,7 +91,8 @@ theorem test_index (step : Performs g decl policy s (.cmp .lt (.reg i) (.reg b))
     obtain ⟨x,left,more⟩ := Result.bind_ok raw
     obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
-    exact ⟨x,y,left,right,rfl,rfl⟩
+    refine ⟨x,y,left,right,rfl,?_⟩
+    cases inclusive <;> simp [IR.Cmp.eval,endAt,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
 
 theorem binary_words (performed : Performs g d policy s (.bin f dst a b) sample ok t) :
     ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ t = s.set! dst (some (.word (f.eval x y))) := by

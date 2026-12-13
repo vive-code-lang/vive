@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Operands
+import Vive.Core.TypeBindings
 
 namespace Vive.Core.Check
 
@@ -62,5 +63,34 @@ def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : Li
     throw "bit operations require an unrestricted integer result"
   let operands ← args.mapM (integerOperand scope source src (op == .set))
   return .scalar i (.integer ⟨op,src.rep,dst⟩ operands.head! (operands[1]?.getD (.lit 0)))
+
+/-- Exact literals constrain the eventual carrier. Only register operands
+    have a storage location to read in the polymorphic frame. -/
+def openOperands (scope : OperandScope) (source : Ty) : List String → Result (List Nat × List Int)
+  | [] => pure ([],[])
+  | arg :: rest => do
+    let (reads,literals) ← openOperands scope source rest
+    if let some n ← intLiteral? arg then return (reads,n :: literals)
+    return ((← scope.typed arg source) :: reads,literals)
+
+def openIntegerTarget (op : IntFn) (dst : Slot) : Result Unit := do
+  if op.compares then expectTy dst .boolean
+  else unless dst.ty.admitsInteger do throw s!"expected an integer, found {dst.ty.spelling}"
+
+def openIntegerTypes (dst src : Ty) := (dst matches .var _) || (src matches .var _)
+
+/-- Specialization rechecks this instruction after substituting every slot
+    type. No width or signedness is chosen for an open parameter. -/
+def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
+  if scope.decl.params.isEmpty then return ← resolveInteger scope op out args
+  let i ← scope.index out
+  let target := (scope.slot i).ty
+  let source ← integerSource scope op target args
+  unless openIntegerTypes target source do return ← resolveInteger scope op out args
+  openIntegerTarget op (scope.slot i)
+  unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
+  unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"
+  let (reads,literals) ← openOperands scope source args
+  return .openInteger i op reads literals
 
 end Vive.Core.Check

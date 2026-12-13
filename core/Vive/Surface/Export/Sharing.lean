@@ -11,7 +11,7 @@ def GeneratedHelpers.add (scope : String) (state : GeneratedHelpers × Array Sou
   let name? := match d.procedure with
     | some proc => some proc.name
     | none => match d.header.words with
-      | ["private","ambient",name,_] => some name
+      | ["private","ambient","fn",name,"=",_] => some name
       | _ => none
   if let some name := name? then
     let key := (scope,name)

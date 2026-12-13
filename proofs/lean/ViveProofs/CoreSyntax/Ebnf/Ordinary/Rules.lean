@@ -37,7 +37,7 @@ def slotGroup := groupMode ⋅ many prefixName ⋅ typedName
 def entryClause := literal "in" ⋅ ref "signature-list" ∥ literal "(" ⋅ many (ref "typed-slot-group") ⋅ literal ")"
 def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ block
 def flags := Rule.optional (literal "cold") ⋅ Rule.optional (literal "deadlock_free") ⋅ args
-def procedure := Rule.optional (literal "private") ⋅ literal "proc" ⋅ name ⋅ flags
+def procedure := Rule.optional (literal "pub") ⋅ literal "proc" ⋅ name ⋅ flags
 
 end Ordinary
 

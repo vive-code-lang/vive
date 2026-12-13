@@ -12,68 +12,10 @@ namespace TypeNames
 
 def intrinsic (name : String) : Bool :=
   match Core.parseTy [] name with
-  | .ok (.named ..) => name == "Word"
+  | .ok (.named ..) => false
   | _ => true
 
-/-- Keep both providers of an ambiguous suffix so users can resolve
-    the selection without searching their imports. -/
-def selection (s : TypeNames) (name : String) : Except (String × String) (Option String) := Id.run do
-  if s.prefixes.isEmpty || name.isEmpty || name.any (fun c => c == '.' || c == ':') then return .ok none
-  let mut selected := none
-  for stem in s.prefixes do
-    if let some target := s.provider? (stem ++ name) then
-      if let some first := selected then
-        if first != target then return .error (first,target)
-      selected := some target
-  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return .ok none
-  return .ok selected
-
-def opened? (s : TypeNames) (name : String) : Option String :=
-  (s.selection name).toOption.join
-
-/-- Explicit bindings take priority over an open family. -/
-def lookup? (s : TypeNames) (name : String) : Option String :=
-  s.bindings[name]? <|> s.opened? name
-
-private def checkedName (s : TypeNames) (name : String) : Except String (Option String) := do
-  if let some direct := s.bindings[name]? then return some direct
-  match s.selection name with
-  | .ok value => return value
-  | .error (first,second) =>
-    if (s.provider? name).isSome || intrinsic name then return none
-    throw s!"ambiguous short name '{name}' matches '{first}' and '{second}'. Write the full name"
-
-def ambiguity? (s : TypeNames) (name : String) : Option String :=
-  match s.checkedName name with | .ok _ => none | .error reason => some reason
-
-/-- A selected suffix depends on the whole family choice. A call
-    whose lookup missed may also change meaning if a type is added. -/
-def queries (s : TypeNames) (name : String) (seen : Std.HashSet String) (call := false) : Std.HashSet String := Id.run do
-  if s.prefixes.isEmpty || s.bindings.contains name then return seen
-  let selected := (s.opened? name).isSome
-  unless selected || (call && !intrinsic name && (s.provider? name).isNone) do return seen
-  let seen := if selected then seen.insert name else seen
-  return s.prefixes.foldl (fun acc stem => acc.insert (stem ++ name)) seen
-
-private def changed (s : TypeNames) (before after_ : Source.Line)
-    (seen : Std.HashSet String) : Std.HashSet String := Id.run do
-  let mut seen := seen
-  for old in before.words, new in after_.words do
-    if old != new then
-      for name in old.split (fun c => !c.isAlphanum && c != '_') do
-        seen := s.queries name seen
-  return seen
-
-/-- Every use in a physical declaration occurs in a word changed by
-    nominal substitution. Preserve those queries with the declaration. -/
-private def tracked (s : TypeNames) (d result : Source.Declaration) (body := false) : Source.Declaration :=
-  let queries := Id.run do
-    if s.prefixes.isEmpty then return d.missingTypes?
-    let mut seen := s.changed d.header result.header (.ofList (d.missingTypes?.getD []))
-    if body then
-      for old in d.body, new in result.body do seen := s.changed old new seen
-    return if seen.isEmpty then none else some seen.toList
-  {result with missingTypes? := queries}
+def lookup? (s : TypeNames) (name : String) := s.bindings[name]?
 
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
@@ -123,7 +65,7 @@ def expandNotation (ty : String) : String := Id.run do
   let value := ty.takeWhile (· != '@')
   return explicitType value.length value ++ ty.drop value.length
 
-/-- Nominal declarations after lowering struct and packed headers. -/
+/-- Nominal declarations after lowering packed headers. -/
 abbrev dataKinds := ["type","domain","record","variant","resource","host","opaque"]
 
 def declared? (d : Source.Declaration) : Option String := do
@@ -132,8 +74,7 @@ def declared? (d : Source.Declaration) : Option String := do
   return if kind == "domain" then name.takeWhile (· != '=') else Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
-  if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}
-  else s.insert name name
+  {bindings := s.bindings.erase name}
 
 def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   if env.isEmpty || !name.contains '<' then return env
@@ -157,12 +98,11 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
 /-- Substitute constructors, leaving place names after @ untouched. The
     underlying type parser still checks applications in the resolved scope. -/
-@[specialize] private def substitute [Monad m] (env : TypeNames) (ty : String)
-    (read : String → String → m String) : m String := do
+def resolve (env : TypeNames) (ty : String) : String := Id.run do
   if env.isEmpty then return ty
   let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
   let mut rest := ty.toSubstring.dropWhile inName
-  if rest.isEmpty then return ← read ty.trim ty
+  if rest.isEmpty then return env.getD ty.trim ty
   let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
   let mut first : String.Pos := 0
   let mut arrays := []
@@ -173,29 +113,20 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
     let raw := ty.extract first rest.startPos
     let name := raw.trim
     let dimension := c == '>' && arrays.head? == some true
-    let value := if dimension then pure (env.getD (dimensionKey name) raw)
-      else if !qualified || !name.contains ':' then read name raw else pure raw
+    let value := if dimension then env.getD (dimensionKey name) raw
+      else if !qualified || !name.contains ':' then env.getD name raw else raw
     if qualified then
       if c == '<' then arrays := (name == "array") :: arrays
       if c == '>' then arrays := arrays.drop 1
-    result := (result ++ (← value)).push c
+    result := (result ++ value).push c
     rest := rest.drop 1
     first := rest.startPos
     rest := rest.dropWhile inName
   let raw := ty.extract first rest.startPos
-  return result ++ (← read raw.trim raw) ++ rest.toString
-
-def resolve (env : TypeNames) (ty : String) : String :=
-  Id.run (env.substitute ty env.getD)
+  return result ++ env.getD raw.trim raw ++ rest.toString
 
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)
-
-/-- A declared type must resolve each constructor. Exact bindings, dimensions
-    and loan origins retain the same scope as ordinary substitution. -/
-def checkedAnnotation (env : TypeNames) (ty : String) : Except String String :=
-  env.substitute (expandNotation ty) fun name raw => do
-    return (← env.checkedName name).getD raw
 
 def call (env : TypeNames) (target : String) : String :=
   if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
@@ -238,7 +169,7 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
             return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
         Source.Targets.mapApplications words (pure ∘ types.call)
     {l with content := .text words}
-  return types.tracked d {d with body} true
+  return {d with body}
 
 def mapField (ty : String → String) : Source.Field → Source.Field
   | .slot f => .slot {f with type := f.type.map ty}
@@ -289,27 +220,27 @@ def declaration (env : TypeNames) (d : Source.Declaration)
       | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w
     let header := {d.header with content := .text (before ++ after.map slot)}
     let frame := mapFrame p.frame types.resolve types.procedureSlot resolved
-    return types.tracked d {d with header,procedure := some {p with frame}}
+    return {d with header,procedure := some {p with frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
     let newName := env.getD name name ++ raw.drop name.length
     let rest := dataTypes types.resolve types.call kind tail
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
-    return types.tracked d {d with header := {d.header with content := .text header}}
+    return {d with header := {d.header with content := .text header}}
   if let "impl" :: name :: receiver :: params := words then
     let env := params.foldl (fun types n => types.erase n) env
     let body := d.body.map fun l => match l.words with
       | ["type",n,t] => {l with content := ["type",n,env.resolve t]}
       | _ => l
-    return env.tracked d {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body} true
+    return {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body}
   if let ["dynamic",name,receiver] := words then
     let body := d.body.map fun l => match l.words with
       | [tag,t] => {l with content := [tag,env.resolve t]}
       | _ => l
-    return env.tracked d {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body} true
+    return {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body}
   if let ["bind",target,impl] := words then
-    return env.tracked d {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
+    return {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
   return d
 
 end TypeNames

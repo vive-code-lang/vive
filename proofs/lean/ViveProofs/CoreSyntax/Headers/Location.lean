@@ -14,7 +14,7 @@ open Vive.Source.Headers (Context dimensionTokens)
 open Vive.Source.Rows (all)
 open Vive.Surface.Frame (TypeNames)
 open Vive.Core.Result (bind_ok)
-open Parser.Headers (Tokens Point Initial)
+open Parser.Headers (Tokens Point Initial Keyword)
 
 open Vive.Source.Headers (assemblyHeader assemblyPrefix)
 
@@ -30,18 +30,19 @@ theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts)
   simp [word]
 
 private theorem first (initial : Initial ts x) :
-    Initial (if assemblyPrefix ts then ts.eraseIdx! 1 else ts) x := by
-  split
-  · rename_i asm
-    obtain ⟨priv,tag⟩ := Bool.and_eq_true_iff.mp asm
-    have live : 1 < ts.size := by
-      cases eq : ts[1]? with
-      | none => simp [eq] at tag
-      | some t => exact (Array.getElem?_eq_some_iff.mp eq).1
-    rcases initial with ⟨hit,kw⟩ | ⟨pub,_⟩
-    · exact .inl ⟨by rw [Array.eraseIdx!,dif_pos live,Array.getElem?_eraseIdx_of_lt live (by decide),hit],kw⟩
+    ∃ y, Initial (if assemblyPrefix ts then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else ts) y ∧
+      y.toSite = x.toSite ∧ (Keyword y → Keyword x) := by
+  by_cases asm : assemblyPrefix ts
+  · rw [if_pos asm]
+    unfold assemblyPrefix at asm
+    rcases initial with ⟨hit,_⟩ | ⟨pub,_⟩
+    · have kind : Keyword x := by simp [hit] at asm; simp [Keyword,asm]
+      obtain ⟨ok,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
+      refine ⟨ts[0].toSite.token "fn",.inl ⟨?_,by change "fn" ≠ "pub"; decide⟩,rfl,fun _ => kind⟩
+      simp [Array.getElem?_append,getElem!_pos ts 0 ok]
     · cases at_ : ts[0]? <;> simp_all [Parser.Headers.Direct.word]
-  · exact initial
+  · rw [if_neg asm]
+    exact ⟨x,initial,rfl,id⟩
 
 private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h else pure h) = .ok raw)
     (site : Point path file line text h.declaration.header) (has : h.declaration.procedure = some p) :
@@ -53,12 +54,6 @@ private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h
     exact ⟨⟨site.file,site.number,site.spelling⟩,has⟩
   · cases wrap
     exact ⟨site,has⟩
-
-private theorem boundHeader (s : Vive.Source.Headers.Scope) (d : Vive.Source.Declaration) :
-    (s.bindProvider d).header = d.header := by
-  simp only [Vive.Source.Headers.Scope.bindProvider, Id.run, pure]
-  repeat' split
-  all_goals rfl
 
 theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
@@ -77,7 +72,7 @@ theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.to
   have origin := parsed.point scan one (fun x before => first (same x before))
   obtain ⟨p,has,_⟩ := parsed.procedure
   obtain ⟨first,proc⟩ := retained wrap origin has
-  simp only [renamed,boundHeader,TypeNames.declaration,proc]
+  simp only [renamed,TypeNames.declaration,proc]
   split
   · exact first
   exact ⟨first.file,first.number,first.spelling⟩

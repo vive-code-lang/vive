@@ -14,7 +14,7 @@ class SourceText(unittest.TestCase):
   | subs x10, x10, #1
 asm fragment Shift n
   lsl x9, x9, #{n}
-private asm fn load
+asm fn load
   | mov x9, #0
   instructions
     # advance one row

@@ -208,7 +208,9 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let emitted := if !cleanup.isEmpty then edge.insertOnSuccess else edge
   let atCall := b.lines.size + b.before.size
   let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
-  let placed := b.addLine {line with content := .invoke ⟨spec,source,emitted⟩}
+  let placed := b.addLine {line with
+    content := .invoke ⟨spec,source,emitted⟩
+    requiresSpawn := line.requiresSpawn || callee.spawn? == some true}
   return {placed with lines := placed.lines ++ cleanup, calls := b.calls.insert atCall (op,emitted)}
 
 end Vive.Core.Check.Elaboration

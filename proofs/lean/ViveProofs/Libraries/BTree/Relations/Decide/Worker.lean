@@ -51,8 +51,8 @@ private theorem sizes (s : Bank) : PC p pol q t w m 4 (bank t w s) := by
 
 theorem worker :
     ∃ n ans mem, Returns p pol n (Machine.frame q (args t w none)) m ans.isSome (args t w ans) mem ∧ valid t w pol m ans mem := by
-  obtain ⟨_,sizeA⟩ := Length.worker (pol:=pol) (m:=m) g.countJob t.a
-  obtain ⟨_,sizeB⟩ := Length.worker (pol:=pol) (m:=m) g.countJob t.b
+  obtain ⟨_,sizeA⟩ := Length.count (p:=p) (pol:=pol) (m:=m) g.countJob t.a
+  obtain ⟨_,sizeB⟩ := Length.count (p:=p) (pol:=pol) (m:=m) g.countJob t.b
   have proof : Produces p pol (Machine.frame q (args t w none)) m (post t w pol m) := by
     refine Produces.start g.body (n:=9) (s:=base t w Bank.empty) ?_ rfl
     refine At.borrow (g.body.site 0) t.a.object rfl ?_

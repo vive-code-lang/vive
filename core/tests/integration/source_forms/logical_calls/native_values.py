@@ -3,10 +3,46 @@ import ctypes as c
 import os
 import unittest
 
-from caller import BYTE, Caller, SOURCE, WORD, observe
+from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 
 
 class NativeValues(Caller):
+    def test_boolean_conditions(self):
+        source = """fn identity<T>(value:T):T => value
+fn check(edit count:word):bool
+  count += 1
+  return true
+pub fn caller(x:i16, allowed:bool) -> visits value retryable:word
+  count := 0
+  ready := identity(x < 0)?
+  selected := if ready then allowed else false
+  a := if selected && check(edit count)? then 7 else 3
+  b := if check(edit count)? ^ selected then 1 else 0
+  return count, a, b
+"""
+        fn = self.export(source, [c.c_int16, c.c_bool])
+        assert observe(fn, -3, True) == (2, 7, 0)
+        assert observe(fn, -3, False) == (1, 3, 1)
+        assert observe(fn, 1, True) == (1, 3, 1)
+        self.check_framed()
+        for body in ("guard n\n  return 0", "while n\n    break\n  return 0", "return !n",
+                     "return if n then 7 else 3", "return false && n"):
+            self.source.write_text(f"pub fn caller(n:i16):word\n  {body}\n")
+            self.assert_rejected([VIVE, "check", self.source], "bool condition", "i16", "!= 0")
+
+    def test_grouped_comparisons(self):
+        source = """pub fn caller(x:word, selected:bool) -> left right both:word
+  left = if (x < 3) == selected then 7 else 8
+  right = if selected == (x in 1..3) then 4 else 5
+  both = if 0 < x && x < 3 then 1 else 0
+"""
+        fn = self.export(source, [WORD, c.c_bool])
+        assert observe(fn, 0, True) == (7, 5, 0)
+        assert observe(fn, 2, False) == (8, 5, 1)
+        for test in ("x < 3", "x in 1..3"):
+            self.source.write_text(source.replace(f"({test})", test))
+            self.assert_rejected([VIVE, "check", self.source], "comparison operators require explicit grouping")
+
     def test_inline_statement(self):
         source = """places: word
 private fn accept(pos)
@@ -174,9 +210,9 @@ private fn counted(edit calls, x) -> n
   return x
 fn caller(x) -> calls present other
   calls = 0
-  present = counted(edit calls, x)? in "\0\x3fA\x80\xffA"
+  present = counted(edit calls, x)? in b"\0\x3fA\x80\xffA"
   other = 1
-  guard !(x in "\x80\xff") else done
+  guard !(x in b"\x80\xff") else done
   other = 0
   done:
 """, [WORD])

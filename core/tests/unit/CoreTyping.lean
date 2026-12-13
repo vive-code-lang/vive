@@ -53,7 +53,7 @@ end"
 /-- Callback metadata used to hide the first assembly operand from
     admission, allowing an owner in the native register frame. -/
 private def assemblyOperand : Bool :=
-  let src := "private asm proc kernel in x:owner ok x err x
+  let src := "asm proc kernel in x:owner ok x err x
   target x86_64
   | nop
 end

@@ -74,7 +74,7 @@ private def layout (observe : Bool) (header : String) : Option Unit :=
 
 private def receipt (observe : Bool) (header : String) : Option Unit := do
   let ts ← functionTokens header "vv_owner_receipt" "vv_owner *owner" "void" (profile observe)
-  let cb := if observe then "if (owner->issued) vive_record_receipt(owner->bank, owner->epoch);" else ""
+  let cb := if observe then "if (owner->issued) vv_rt_record_receipt(owner->bank, owner->epoch);" else ""
   complete (cb ++ "(void)owner; }") ts
 
 private def release : Tokens → Option (List Action)

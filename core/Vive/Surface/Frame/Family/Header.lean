@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Range
-import Vive.Surface.Frame.Substitution
+import Vive.Surface.Frame.Origins
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
 namespace Vive.Surface.Frame
@@ -20,7 +20,6 @@ structure Scope where
   fields? : String → Option (List (String × String)) := fun _ => none
   collection : String → String := id
   sites : Array RowOrigin := #[]
-  rowBindings : Thunk Substitution.Bindings := .pure {}
 
 def Scope.privateRoots (s : Scope) (line : Nat) :=
   s.sites[line-1]?.map RowOrigin.privateRoots |>.getD (.pure {})
@@ -35,7 +34,6 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
   | none =>
-    if let some reason := s.codes.ambiguity? name then .error reason else
     match s.fields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
@@ -93,49 +91,12 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   let tokens ← lexFrame path source 1
   return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
 
-/-- A table cell can refer to a captured input or a forwarded place.
-    Substitute marked spans from right to left so offsets remain valid. -/
-private def argumentCell (site : RowOrigin) (key value : String) : String :=
-  match site.fragment.bind (fun f => f.keys.find? key) with
-  | none => value
-  | some local_ =>
-    let marks := local_.marks.mergeSort fun a b => a.1 >= b.1
-    marks.foldl (fun s (offset,mark) =>
-      let name := match mark.use with
-        | .member key => key
-        | _ => privateSymbol ((s.drop offset).take mark.width)
-      s.take offset ++ name ++ s.drop (offset + mark.width)) value
-
-/-- Resolve the caller's private places once per selection. An argument
-    naming a local static binding carries the value of that binding. -/
-def Scope.bindings (s : Scope) (selector : Token) : Substitution.Bindings :=
-  let env := s.rowBindings.get
-  match s.sites[selector.line-1]? with
-  | none => env
-  | some site =>
-    site.caller.fold (init := env) fun out key value =>
-      let name := argumentCell site key value
-      out.insert key (env.getD name name)
-
-def contextualCell (env : Substitution.Bindings) (cell : String) :=
-  if pathCell cell || cell.contains ':' then Substitution.text cell env
-  else env.getD cell cell
-
-/-- Symbolic table cells see the arguments of this source row followed
-    by its static bindings. Code members and record fields keep their names. -/
-def Scope.contextualRows (s : Scope) (selector : Token) (rows : Array (Array String)) :=
-  let key := s.collection selector.text
-  if key.front == '[' || (s.codes.namedRows? key).isSome then
-    let env := s.bindings selector
-    if env.isEmpty then rows else rows.map fun row => row.map (contextualCell env)
-  else rows
-
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
       match s.boundRows group.text (tuple || arity > 1) arity with
-      | .ok rows => return s.contextualRows group rows
+      | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal arity
 
@@ -164,11 +125,12 @@ def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
 def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   let first ← peek
   let width := rangeWidth scope (← get)
-  unless first.text == ".." || explicitRange first (← peekAt width) do return ← table scope tuple arity
-  let lo ← if first.text == ".." then pure 0 else rangeBound scope "start"
+  unless rangeMark first || explicitRange first (← peekAt width) do return ← table scope tuple arity
+  let lo ← if rangeMark first then pure 0 else rangeBound scope "start"
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"
-  return rangeRows lo (← rangeBound scope "limit")
+  let hi ← rangeBound scope "limit"
+  return rangeRows lo (hi + (dots.text == "..=").toNat)
 
 /-- Stop at the selector so outer bindings cannot replace a new binder. -/
 def loopHead (joined splice : Bool) : Parse Binders := do

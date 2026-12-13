@@ -66,7 +66,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   all_goals try rfl
   all_goals dsimp only [run,Typing.restoresOctets,creates,loanSource,HostView.Operation.destination]
   all_goals try simp only [Bool.false_eq_true,↓reduceIte,Typing.changes_get,Typing.changes_table,
-    Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+    Typing.changes_fromWords,Typing.changes_openInteger,Typing.changes_scalar,Typing.changes_window]
   case' openSlice.h => dsimp only [noChild] at child; simp only [child]
   case' host.get.h => rw [p.ty]; dsimp only [creates,loanSource]
   case' move.h src dst =>

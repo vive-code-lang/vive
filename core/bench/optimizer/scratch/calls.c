@@ -14,17 +14,17 @@ void probe_free(void *p) {
     if (p) fputs("free\n", stderr);
     free(p);
 }
-bool probe_vive_restore(struct vive_row *r, uint64_t *v) {
+bool probe_vv_rt_restore(struct vive_row *r, uint64_t *v) {
     fprintf(stderr, "restore %llu\n", (unsigned long long)r->bank);
-    return vive_restore(r, v);
+    return vv_rt_restore(r, v);
 }
-void probe_vive_forget_saved(struct vive_row *r) {
+void probe_vv_rt_forget_saved(struct vive_row *r) {
     fprintf(stderr, "forget %llu\n", (unsigned long long)r->bank);
-    vive_forget_saved(r);
+    vv_rt_forget_saved(r);
 }
-void probe_vive_dispose(struct vive_row *rows, size_t n) {
+void probe_vv_rt_dispose(struct vive_row *rows, size_t n) {
     fputs("dispose\n", stderr);
     for (size_t i = 0; i < n; i++)
         fprintf(stderr, "dispose %llu\n", (unsigned long long)rows[i].bank);
-    vive_dispose(rows, n);
+    vv_rt_dispose(rows, n);
 }

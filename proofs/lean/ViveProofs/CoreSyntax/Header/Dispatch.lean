@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.HeaderKinds
 import ViveProofs.CoreSyntax.Header.Foreign
 import ViveProofs.CoreSyntax.Unicode.Lines
 
@@ -9,13 +10,13 @@ import ViveProofs.CoreSyntax.Unicode.Lines
 namespace ViveProofs.CoreSyntax.Header
 open Vive.Source
 
-theorem Foreign.prefix_ (h : Foreign words b) : ∃ tail, words = "foreign" :: tail := by
+theorem Foreign.prefix_ (h : Foreign words b) : ∃ tail, words = "extern" :: tail := by
   cases h with
   | region head _ => exact ⟨_,head⟩
   | provider head _ =>
     cases head <;> exact ⟨_,rfl⟩
 
-theorem Ordinary.normal (h : Ordinary words p) : words.head? ≠ some "foreign" := by
+theorem Ordinary.normal (h : Ordinary words p) : words.head? ≠ some "extern" := by
   obtain ⟨_,_,head,_⟩ := h
   rcases head with rfl | rfl | rfl <;> simp
 
@@ -26,13 +27,21 @@ def Declared (source : List String) (p : Procedure) :=
   ∃ words, Visible source words ∧ ProcedureGrammar words p
 
 def Kind (words : List String) :=
-  ∃ kind tail, words = kind :: tail ∧ kind ∈ ["proc","foreign","method","asm"]
+  ∃ kind tail, words = kind :: tail ∧ kind ∈ ["proc","extern","method","asm"]
 
 theorem ProcedureGrammar.kind (h : ProcedureGrammar words p) : Kind words := by
   rcases h with ⟨_,_,head,_⟩ | ⟨_,provider,_⟩
   · rcases head with rfl | rfl | rfl <;> exact ⟨_,_,rfl,by simp⟩
   · obtain ⟨_,rfl⟩ := provider.prefix_
     exact ⟨_,_,rfl,by simp⟩
+
+theorem Declared.spelled (h : Declared (visibleHeader ws) p) :
+    sourceHeader (visibleHeader ws) = ws := by
+  apply source_header
+  obtain ⟨_,mark,body⟩ := h
+  obtain ⟨tag,tail,shape,allowed⟩ := body.kind
+  have kw : tag ≠ "private" := by intro e; simp [e] at allowed
+  rcases mark with e | e | e <;> simp [e,shape,kw]
 
 theorem Kind.strip (h : Kind words) (markers : Visible d.header.words words) : Declaration.words d = words := by
   obtain ⟨kind,tail,rfl,kinds⟩ := h
@@ -42,8 +51,8 @@ theorem Kind.strip (h : Kind words) (markers : Visible d.header.words words) : D
 
 private theorem raw_iff (raw : d.procedure = none) :
     Declaration.parseProcedure d = .ok p ↔ ProcedureGrammar d.words p := by
-  by_cases foreign : d.words.head? = some "foreign"
-  · obtain ⟨ws,first⟩ : ∃ ws, d.words = "foreign" :: ws := by
+  by_cases foreign : d.words.head? = some "extern"
+  · obtain ⟨ws,first⟩ : ∃ ws, d.words = "extern" :: ws := by
       cases e : d.words <;> simp_all
     have provider : d.parseProcedure = (do return (← d.foreignBinding).procedure) := by
       simp only [Declaration.parseProcedure,first]
@@ -67,7 +76,7 @@ theorem declared_iff (raw : d.procedure = none) :
     rwa [body.kind.strip markers]
 
 private theorem probe (ws : List String) :
-    ws.head?.any (["proc","foreign","method","asm"].contains ·) ↔ Kind ws := by
+    ws.head?.any (["proc","extern","method","asm"].contains ·) ↔ Kind ws := by
   cases ws <;> simp [Kind]
 
 theorem procedure_some_iff : Declaration.procedure? d = .ok (some p) ↔
@@ -95,19 +104,18 @@ theorem procedure_none_iff : Declaration.procedure? d = .ok none ↔ d.procedure
     Visibility is determined by its first token. -/
 def SourceHeader (source : List Char) (p : Procedure) (private_ : Bool) :=
   ∃ part rest words, Unicode.FirstLine source part rest ∧ Unicode.Sentence part words ∧
-    Declared words p ∧ private_ = (words.head? == some "private")
+    Declared (visibleHeader words) p ∧ private_ = ((visibleHeader words).head? == some "private")
 
 theorem parse_source_iff (raw : d.procedure = none) (cursor : Text.Suffix text first source)
-    (input : d.header.words = lineTokens ⟨text,⟨first⟩,⟨lineEnd text first⟩⟩) :
+    (input : d.header.words = visibleHeader (lineTokens ⟨text,⟨first⟩,⟨lineEnd text first⟩⟩)) :
     (Declaration.parseProcedure d = .ok p ∧ d.isPrivate = private_) ↔ SourceHeader source p private_ := by
-  rw [declared_iff raw]
+  rw [declared_iff raw, Declaration.isPrivate, input]
   constructor
   · rintro ⟨header,rfl⟩
-    obtain ⟨part,rest,first,lex⟩ := (Unicode.lineWords_iff cursor).mp input.symm
+    obtain ⟨part,rest,first,lex⟩ := (Unicode.lineWords_iff cursor).mp rfl
     exact ⟨part,rest,_,first,lex,header,rfl⟩
   · rintro ⟨part,rest,words,first,lex,header,rfl⟩
-    have eq := input.trans ((Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩)
-    rw [← eq] at header ⊢
+    rw [(Unicode.lineWords_iff cursor).mpr ⟨part,rest,first,lex⟩]
     exact ⟨header,rfl⟩
 
 end ViveProofs.CoreSyntax.Header

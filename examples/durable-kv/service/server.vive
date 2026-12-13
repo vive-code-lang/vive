@@ -96,7 +96,7 @@ fn workers(edit listener:Stream, ..SharedState, n:word) {
   invoke os_dup(listener,peer,error) else failed;
   invoke shared_clone(share,other) either;
   invoke cancel_clone(stop,token) either;
-  if try parallel workers(listener,share,stop,left) | workers(peer,other,token,right) {
+  if try invoke parallel workers(listener,share,stop,left) | workers(peer,other,token,right) {
     ok = 1;
   } else { ok = 0; }
   invoke cancel_release(token) either;

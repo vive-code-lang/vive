@@ -2,6 +2,7 @@
 import Vive.Core.CLayout
 import Vive.Core.IR.ObjectQueries
 import Vive.Core.Foreign.Parameters
+import Vive.Core.HostEntry.Carrier
 import Vive.Core.Native.Integer
 
 namespace Vive.Core.Native.Object
@@ -83,14 +84,13 @@ partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0)
 
 def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
-/-- An edited inline object occupies the caller's place on both exits. -/
-def edited (s : Slot) : Bool :=
-  s.live && (s.binding matches some (.edit _)) && (s.ty matches .named .. | .array ..)
+def inputValue (s : Slot) (i : Nat) : String :=
+  if s.hostEdit then s!"(*x{i})" else s!"x{i}"
 
 def address? (s : Slot) : Option (Ty × Bool) :=
   match s.ty with
   | .ref elem => some (elem, false)
-  | t => if edited s then some (t, true) else none
+  | t => if s.hostEdit then some (t, true) else none
 
 def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
   unless s.live do return []

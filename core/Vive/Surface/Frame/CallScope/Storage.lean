@@ -14,7 +14,7 @@ namespace Vive.Surface.Frame
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
     (name : String) : Option String := do
   if let some ty := types[name]? then return ty
-  if name.front == '"' then
+  if Core.ByteLiterals.quoted name then
     guard (name.back == '"')
     return "bytes"
   guard (name.contains '.')
@@ -57,11 +57,6 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
   else if keys.isEmpty then false
   else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
 
-/-- Lexical bindings shadow procedure-wide slots. Ordinary implicit places
-    already have their physical spelling. -/
-def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) : Option String :=
-  lexical[key]? <|> if privateName key then procedure[key]? else none
-
 namespace Callables
 
 /-- The prepared aliases are shared across callers and provider declarations.
@@ -71,6 +66,18 @@ def typeScope (s : Callables) : Core.TypeScope :=
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
+/-- Bind aliases against full target layouts in this caller's scope. Core
+    resolves alias chains once, independently of declaration order. -/
+def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run do
+  if s.aliases.isEmpty then return shapes
+  let scope := s.typeScope
+  let mut shapes := shapes
+  for row in s.aliases do
+    let ["type",lhs,"=",_] := row.words | continue
+    let some (_,body) := scope.alias? (Source.Targets.name lhs) | continue
+    shapes := shapes.add ["type",lhs,"=",body.spelling]
+  return shapes
 
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/

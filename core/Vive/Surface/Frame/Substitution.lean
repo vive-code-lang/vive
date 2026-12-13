@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Lexer.ASCII
 
@@ -7,7 +8,7 @@ namespace Vive.Surface.Frame
 /-- A symbolic row cell may supply a bare member. Forwarded places
     start with their root, which can be a private fragment name. -/
 def memberSpelling (value : String) :=
-  Lexer.letter (Lexer.byteAt value 0) || privateName value || value == "*"
+  (Lexer.letter (Lexer.byteAt value 0) && !Core.ByteLiterals.binary value) || privateName value || value == "*"
 
 def memberBinding? (env : Substitution.Bindings) (key : String) :=
   env[key]?.filter memberSpelling
@@ -88,7 +89,8 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :
   else if c.isAlpha || c == '_' then
     let stop := nameEnd s j
     let name := s.extract i stop
-    ⟨stop, (q.binding? env name (fun _ => labelAt s stop)).map (fun v => (name.length,v))⟩
+    if (name == "b" || name == "be") && s.get stop == '"' then {stop}
+    else ⟨stop, (q.binding? env name (fun _ => labelAt s stop)).map (fun v => (name.length,v))⟩
   else if c == '{' then
     let stop := nameEnd s j
     let name := s.extract j stop

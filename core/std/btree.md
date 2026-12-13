@@ -8,6 +8,8 @@ A word, word owner, or structurally ordered record can be a key. Mark fields wit
 | --- | --- |
 | Create a tree or inspect its size | `btree_init` reserves space for the requested entry count and returns no tree on refusal. Read the size with `btree_len`. The set equivalents are `btree_set_init` and `btree_set_len`. |
 | Keep the existing binding | `btree_try_insert` moves both inputs on success. A duplicate or allocation refusal returns the map, candidate key and value. `btree_set_try_insert` returns the set and candidate. |
+| Consume duplicates | `btree_insert_if_absent` returns 1 for a new pair. On an equal key it drops both offers, retains the original pair and returns 0. `btree_set_insert_if_absent` applies the same rule to its key. |
+| Replace a value | `btree_put` keeps the resident key, installs the offered value and drops the old value and offered key. Both this and `btree_insert_if_absent` require implicit disposers and return both offers on allocation refusal. [Insertion example](tests/collections/insertion.vive) |
 | Read an entry without removing it | Use a [borrowed lookup](#borrowed-lookups), or start a [shared scan](#shared-iteration). Try the [runnable bounded scan](borrowed-iteration.md#walk-a-bounded-set). |
 | Edit the value or insert on a miss | [Open an entry](#occupied-and-vacant-entries). To replace the key itself, [recover the displaced key](#replacing-an-equal-key). |
 | Transfer one resident to the caller | `btree_remove_entry` borrows a query and returns the original pair. `btree_remove` returns its value and requires an implicit disposer for its key. Both preserve the query and leave the output vacant on a miss. `btree_take` and `btree_set_take` return the matching resident. |
@@ -19,7 +21,7 @@ A word, word owner, or structurally ordered record can be a key. Mark fields wit
 
 `btree_get_key_value` lends a resident pair, `btree_get` lends its value and `btree_set_get` lends a key. Each takes a shared tree view and a separate shared query of the key type. The returned reference is tied to the tree view. Release the query immediately, keep the tree view until the result’s last use, and end both loans before editing the tree. Lookup allocates no storage and leaves the binding in its slot. A miss leaves the output vacant. [Owned queries and resource values](../bench/ordered/custody.vive)
 
-For a membership flag, call `btree_contains` or `btree_set_contains`. For a word-valued map, `btree_get_word` copies the value. Each preserves the query on either exit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. [Bounded lookup client](../bench/btree-bounds/bounds.vive)
+For a membership flag, call `btree_contains` or `btree_set_contains`. Use `btree_copy(&tree, &query)?` for a copyable value that must outlive a tree edit. Each preserves the query on either exit. To get the closest resident to a bound, use `btree_bound` or `btree_set_bound`. The `exclusive` flag skips an equal key and `reverse` searches toward smaller keys. [Bounded lookup client](../bench/btree-bounds/bounds.vive)
 
 ## Shared iteration
 
@@ -37,7 +39,7 @@ Opening a range reserves two traversal stacks and can refuse allocation. The cal
 
 ## Shared extrema and set relations
 
-`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_read_len` or `btree_set_read_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for an emptiness flag.
+`btree_first_key_value` and `btree_last_key_value` lend the first and last map entries. `btree_set_first` and `btree_set_last` lend the corresponding set keys. Each descends one side of the tree without allocating and takes the refusal exit on an empty tree. Use `btree_len` or `btree_set_len` to read size through the shared view, and `btree_is_empty` or `btree_set_is_empty` for an emptiness flag.
 
 `btree_set_is_subset`, `btree_set_is_superset` and `btree_set_is_disjoint` return a word boolean on success. The extrema can decide a relation before traversal, including when two ranges share just an endpoint. For comparable sizes, two readers merge the ordered streams in linear time. When the smaller set has at most one sixteenth as many keys as the larger, a reader probes the larger tree for each key in the smaller. Allocation refusal returns both views intact for retry. [Rust comparison, refusals and timings](../bench/btree-relations/README.md)
 
@@ -64,7 +66,7 @@ A vacant ticket saves the leaf and insertion position. If both the leaf and the 
 
 ## Replacing an equal key
 
-`btree_set_replace` returns a `BTreeSetReplace<K>`. Match `Inserted`, `Displaced old` or `Refused candidate`. The caller receives the original resident on displacement and the original candidate on refusal, with its settlement duty. The caller can keep this result while making further edits to the set. [Resource-key client](../bench/btree-order/keys.vive)
+`btree_set_replace` returns `None` on insertion or `Some(old)` on replacement. The [option](option.vive) owns the displaced key, including its settlement duty, and can outlive further edits to the set. On refusal the caller keeps the incoming key. [Resource-key client](../bench/btree-order/keys.vive)
 
 `btree_replace_or_vacant` replaces the key in its existing map slot on a hit, preserving the value and returning the former key without allocating. On a miss the vacant ticket holds the map and candidate. Insert a value or recover both with `btree_vacant_close`. [Replacement checks and timings](../bench/btree-order/README.md#replacing-a-resident-set-key)
 

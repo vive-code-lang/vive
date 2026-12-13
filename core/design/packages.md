@@ -14,6 +14,7 @@ Create a temporary project with a program and a test. The program parses a decim
 project=$(mktemp -d)
 cat > "$project/vive.toml" <<'TOML'
 [package]
+language = "1"
 name = "calculator"
 version = "1"
 [dependencies]
@@ -56,12 +57,21 @@ A program or test entry is a public procedure with no inputs and at most one res
 
 The shorter commands select the package driver for a directory or a manifest path. You can omit `DIR` when running the driver in the directory with `vive.toml`. `./vive package --help` lists the explicit package commands and flags.
 
+## Choose a language and compiler release
+
+Every source package, including each dependency, declares `language = "1"` under `[package]`. A standalone file uses language 1 when you pass it to a Vive 1.x compiler. A package's `version` identifies the package in dependencies, grants and diagnostics. For example, a library named `codec` with `version = "7"` still uses language 1 and its identity is `codec@7`.
+
+To require a minimum compiler release, set `min_compiler` to a 1.x version with all three components, such as `"1.0.0"`. Run `vive --version` to see the installed version. The driver compares the numeric release, ignoring wheel build suffixes. It checks every source manifest before reusing any compiled package. The [1.x compatibility policy](../../docs/spec/CPU.md#compatibility-policy) tells you what to expect when upgrading.
+
+For a [draft project](../../docs/migration.md), translate and check its sources before adding the language declaration. Repack draft `.vpkg` dependencies from migrated sources.
+
 ## Declare dependencies and exports
 
 `lib.vive` is the default Core source. The [guarded reader manifest](../tests/integration/packages/guarded/vive.toml) selects `client.vive`, imports a local library and publishes a C symbol.
 
 ```toml
 [package]
+language = "1"
 name = "guarded"
 version = "1"
 sources = ["client.vive"]
@@ -443,6 +453,7 @@ A template-only library can omit `sources`.
 
 ```toml
 [package]
+language = "1"
 name = "schema"
 version = "1"
 templates = ["rows.vive"]
@@ -666,6 +677,7 @@ public header gives C and C++ the same array.
 
 ```toml
 [package]
+language = "1"
 name = "levels"
 version = "1"
 
@@ -722,10 +734,10 @@ it in the loop. Editing the formula updates both the table and the loop.
 
 ### Share integer codes with a C or C++ caller
 
-Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
+Declare the names in order. Values start at zero and continue across lines. Use `pub` on the family to share its codes and lookup with other files. A generated family or table uses `pub static codes` or `pub static table`.
 
 ```text
-codes Color c lookup read_color
+pub codes Color c lookup read_color
   Red Green Blue
 end
 
@@ -831,8 +843,9 @@ Within a generated table or declaration family, a nested loop reads
 its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
-spelling. A named static table resolves symbolic cells at each use.
-In `[filled items]`, an argument supplied for `items` occupies one
+spelling. A named static table supplies the same tokens to every client.
+Write an inline list to use the enclosing bindings. In `[filled items]`,
+an argument supplied for `items` occupies one
 cell. It can be a path such as `u8.max`, a grouped expression such
 as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 
@@ -842,7 +855,7 @@ transitive imports if the provider has no import path back to the consumer.
 Mutually importing files share literal families during declaration expansion.
 Their procedure bodies can also use the generated families.
 
-The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
+The optional trailing `lookup read_color` defines `fn read_color name:bytes -> tag:word` with the family’s visibility. It compares the complete spelling, including case, and refuses on a miss. Small vocabularies use literal comparisons. For larger vocabularies the compiler estimates the dependent reads of a binary search inside each bucket. If testing one candidate saves reads within the same storage budget, the compiler first groups spellings by byte length. For multiple lengths it tries the first and final windows of each spelling, choosing a salt per length to place every member in a distinct slot. If this placement fails, it lets the first window move within the key, using an offset indexed by length. A second placement strategy selects the group from the length and middle window, then uses a one-byte selector to locate two windows. Both strategies verify the entire spelling before returning its tag. The compiler uses a sorted bucket search when placement fails. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
 With `c`, the package header exposes `VIVE_CODES_COLOR`. To keep a different symbol for existing callers, specify it after `c`. Its list of names and ordinals can supply both an enum and a string table.
 
@@ -1875,9 +1888,9 @@ after the symbol. This [catalog](../tests/integration/packages/header/lib.vive)
 uses an existing [header](../tests/integration/packages/header/catalog.h).
 
 ```vive
-extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
-extern c noescape read_key(key:word) -> code:word = .code(const Key*) value
-extern c match_key(code key:word) = key_match(_, const Key*) zero
+extern c noescape fn locate(data:bytes) -> key:word = key_at(const char*) nonnull
+extern c noescape fn read_key(key:word) -> code:word = .code(const Key*) value
+extern c fn match_key(code key:word) = key_match(_, const Key*) zero
 ```
 
 The first call passes the byte address and length to `key_at`. A null
@@ -1904,8 +1917,8 @@ macro. Without one, the provider uses Vive’s boolean return and staged outputs
 #### Share a word between native workers
 
 ```vive
-extern c noescape read_cursor() -> value:word = cursor thread_local
-extern c noescape replace_cursor(next:word) -> previous:word = cursor thread_local
+extern c noescape fn read_cursor() -> value:word = cursor thread_local
+extern c noescape fn replace_cursor(next:word) -> previous:word = cursor thread_local
 ```
 
 Each thread starts with its own zero. The first call reads the word and the
@@ -1923,13 +1936,13 @@ The [same catalog](../tests/integration/packages/header/lib.vive) uses a
 default key when a valid cursor has no selection.
 
 ```vive
-extern c noescape selected(cursor:word) -> key:word = .key(const Cursor*) nullable
-extern c fallback() -> find:word = address default_key nonnull
-extern c defaulted(find:word) -> key:word = *find nonnull(const Key*)
-extern c versioned() -> present:bool = defined CATALOG_VERSION value
-extern c version() -> n:word = const CATALOG_VERSION value
-extern c key_bytes() -> size:word = sizeof(Key) value
-extern c key_alignment() -> width:word = alignof(Key) value
+extern c noescape fn selected(cursor:word) -> key:word = .key(const Cursor*) nullable
+extern c fn fallback() -> find:word = address default_key nonnull
+extern c fn defaulted(find:word) -> key:word = *find nonnull(const Key*)
+extern c fn versioned() -> present:bool = defined CATALOG_VERSION value
+extern c fn version() -> n:word = const CATALOG_VERSION value
+extern c fn key_bytes() -> size:word = sizeof(Key) value
+extern c fn key_alignment() -> width:word = alignof(Key) value
 ```
 
 A null cursor refuses before any member access. For a null `key` member,
@@ -1951,7 +1964,7 @@ counts come back in the same order as in the
 [executable client](../tests/integration/packages/header/client.c).
 
 ```vive
-extern c noescape read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
+extern c noescape fn read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
 ```
 
 The call passes the original byte addresses. For each marked input,
@@ -1974,7 +1987,7 @@ is needed for it. In this example from the
 two Vive inputs supply five C arguments.
 
 ```vive
-extern c noescape rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
+extern c noescape fn rank(src:bytes, base:u32) -> key:word, delta:i64, used:word, half:f64 = rank_key(out:Delta*, len:size_t*, _, out:double*) nonnull
 ```
 
 The C call is `rank_key(&delta, data, &used, base, &half)`.
@@ -1993,7 +2006,7 @@ value separately. For a pointer stored in that temporary, use
 keeping the object it points to read-only.
 
 ```vive
-extern c noescape advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
+extern c noescape fn advance(left:i64, cursor:word) -> rest:i64, next key label:word = key_step(inout:ptrdiff_t*, inout:Key**, out:Key**, out:const char**) nonzero
 ```
 
 Here C advances a cursor and returns an entry with an optional label.
@@ -2018,7 +2031,7 @@ A package can supply a finalizer or a deferred action to C. The
 returns a function pointer that accepts one `Key *`.
 
 ```vive
-extern c noescape key_callback() -> fn:word = callback(Key*) void via advance_key
+extern c noescape fn key_callback() -> fn:word = callback(Key*) void via advance_key
 ```
 
 Vive emits a private `void (Key *)` entry in the declaring unit.
@@ -2042,7 +2055,7 @@ pointer member, use `out:Type*.member`. For example, the
 local `Match` to `key_info`.
 
 ```vive
-extern c noescape match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
+extern c noescape fn match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
 ```
 
 C determines the size and alignment of `Match`. On a nonzero return, the
@@ -2058,7 +2071,7 @@ C signature. The [catalog example](../tests/integration/packages/header/lib.vive
 uses the same lookup for a fixed function and one chosen by the host.
 
 ```vive
-extern c noescape locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
+extern c noescape fn locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
 ```
 
 The [caller](../tests/integration/packages/header/client.c) passes
@@ -2076,7 +2089,7 @@ representations and `len:T*` outputs apply.
 
 ```vive
 struct Item tag:u32 stamp:word
-extern c noescape apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
+extern c noescape fn apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
 ```
 
 Here the function address has type `vv_obj_Item (*)(vv_obj_Item, uint64_t *)`.
@@ -2134,7 +2147,7 @@ Vive and pass just its address with `data:char*`. For a read-only
 input use `data:const char*`.
 
 ```vive
-extern c noescape serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
+extern c noescape fn serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
 ```
 
 This function has C type `char *(*)(const void *, char *)`.
@@ -2157,7 +2170,7 @@ releases the page when the owner goes out of scope.
 
 ```vive
 private record PageOwner pin:PagePin address extent:word
-extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
+extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
 ```
 
 Calling `data := page_bytes(edit page)?` borrows the storage in place.
@@ -2243,7 +2256,7 @@ patterns. Padding between fields is allowed.
 
 ```vive
 struct PageRow tag:u8 count:word
-extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
+extern region fn counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
 ```
 
 With `rows := counters(edit page)?`, the expression
@@ -2260,7 +2273,7 @@ For noncontiguous storage use `slice<bytes>`.
 
 ```vive
 private record PageTable pin:PagePin address count:word
-extern region page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
+extern region fn page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
 ```
 
 Here `address` points to the first `vv_bytes` descriptor. A caller
@@ -2279,8 +2292,8 @@ lend it back without copying it. These declarations require a
 
 ```vive
 private record Location<T> address:word
-extern region publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
-extern region resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
+extern region fn publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
+extern region fn resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
 ```
 
 Supply vacant, exclusively owned storage with the native size and alignment
@@ -2304,7 +2317,7 @@ private make_number(seed:&word) -> value:word
   let n:word = seed
   return n
 
-extern region fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
+extern region fn fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
 ```
 
 To measure the emitted type, including a variant, use an empty buffer
@@ -2312,7 +2325,7 @@ to select its element type. The query reads no elements and needs no
 allocation.
 
 ```vive
-extern region native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
+extern region fn native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
 
 fn storage_size<T>() -> size alignment:word
   using witness:buffer<T> = ..0
@@ -2324,9 +2337,9 @@ holding only an address does nothing to keep the allocation alive.
 Arrange for the pin or an enclosing owner to retain it.
 
 ```vive
-extern region address_of<T>(value:&T) -> address:word = location
-extern region first_byte(data:bytes) -> address:word = location
-extern region at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
+extern region fn address_of<T>(value:&T) -> address:word = location
+extern region fn first_byte(data:bytes) -> address:word = location
+extern region fn at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
 ```
 
 `address_of(&row.field)?` gives the address of that field, including
@@ -2352,7 +2365,7 @@ private append(edit log:Log, value:word)
   entry := value
   buffer.reserve log.entries 1 ?
   buffer.put log.entries entry ?
-extern region append_at(address value:word) = edit via append
+extern region fn append_at(address value:word) = edit via append
 ```
 
 **The region grant makes the caller responsible for each address.**
@@ -2625,7 +2638,7 @@ with a private token. Only the token moves when the queue grows.
 ```vive
 private record PagePin dispose c release_page page:word
 record Window<T> pin:PagePin rows:T
-extern c retain page:word = retain_page
+extern c fn retain page:word = retain_page
 
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
@@ -3927,6 +3940,40 @@ and [where the entry or its separate executor protects the worker call](../../pr
 when the worker requires a cancellation scope. These proofs assume
 live host storage and correct execution by the native toolchain.
 
+## Compare standard library releases
+
+Use a clean checkout of each release so the compiler and the standard
+library come from the same revision. From the candidate checkout, set
+`previous` to the path of the preceding 1.x release and run
+
+```sh
+reports=$(mktemp -d)
+(cd "$previous" && ./dev build packageCore && python3 scripts/std_contract.py > "$reports/previous.jsonl") &&
+./dev build packageCore &&
+python3 scripts/std_contract.py > "$reports/current.jsonl" &&
+diff -u "$reports/previous.jsonl" "$reports/current.jsonl"
+```
+
+The [release query](../../scripts/std_contract.py) admits each standard
+module as the sole selection in `std.modules`. It records the public
+declarations available through that selection, including defaults, ordered
+fields and exits, loan origins, generic requirements, method bindings,
+effects, provider trust, static rows and template parameters. A declaration
+can appear under several selectors. To inspect one, run
+`python3 scripts/std_contract.py option`.
+
+For an exclusive-slice procedure, effect and permission positions count
+the public slots from zero. If the first parameter is an exclusive child
+and the second is a lock, an effect on the lock names slot 1.
+The worker's private start and count positions are omitted.
+
+Review additions as well as changed or missing entries. A new variant case
+can make an existing match incomplete. A new method binding can select a
+different body. A `selectedCall` requirement depends on the concrete
+specialization. Replay [unchanged clients](../../docs/spec/CPU.md#release-checks)
+to exercise these choices, template expansion and observable behavior.
+Identical reports alone do not establish source compatibility.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be
@@ -3936,6 +3983,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 ```
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+
+In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 
@@ -3956,6 +4005,14 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+For a module worker, `sourceEntry` preserves the public labels and modes
+alongside its positional slots. If `select(..)` forwards a local `x` and
+the provider changes the required input from `x` to `y`, the next build
+resolves the call again against `y`, even if both slots have the same type.
+An exclusive-slice function also keeps its public signature in source and
+compiled packages. For example, if `quantity` accepts `edit child:mutslice<word>`
+and `n:word=7`, a caller can write `quantity(edit child)?`. A change to
+the default takes effect on the next build.
 Each saved source slot carries a `mode` of `place`, `read`, `edit` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
@@ -4247,11 +4304,10 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
-Files that open a type family share the package's index of visible declarations.
-For a short name such as `Key` in a file with `types Tree: *`, a cached result
-depends on the choice of `TreeKey` and the absence of competing declarations.
-If a new type could turn a call into a constructor, the package records that
-dependency too. A new, unrelated type leaves those choices unchanged.
+With `types Tree: Key`, the cache tracks the selected `TreeKey`
+and the local spelling `Key`. Adding `OtherKey` leaves the selection
+unchanged. The same rule applies to procedure selections such as
+`calls tree: lookup`.
 
 A call such as `counter.step()?` can depend on which interfaces
 provide `step` for the type of `counter`. The cache records the

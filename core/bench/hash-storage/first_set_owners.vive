@@ -3,16 +3,15 @@ import ../../std/owned_hash_set.vive
 record SetTicket id:word payload:owner
 
 private proc first_set_put in set:HashSet<SetTicket> item:SetTicket via:word ok set via err =
-  locals inserted:word returned:HashSetReturned<SetTicket>
+  locals inserted:word
   eq via 0 -> insert replace
 insert:
-  call set_insert<SetTicket> set item inserted else refused
+  call set_insert_if_absent<SetTicket> set item inserted else refused
   drop inserted
   return ok
 replace:
-  call set_replace<SetTicket> set item returned -> done outcome
-outcome:
-  call set_replace_result<SetTicket> returned item else refused
+  match call set_replace<SetTicket> set item else refused with None -> done | Some item -> displaced
+displaced:
   drop item
 done:
   return ok
@@ -34,7 +33,7 @@ stored:
   return ok
 inspect:
   ref.local view set
-  call set_capacity_ref<SetTicket> view cap else release_view
+  call set_capacity<SetTicket> view cap else release_view
   drop view
   call set_len<SetTicket> set length else failed_item
   unpack item id payload

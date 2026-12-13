@@ -17,10 +17,12 @@ structure Header where
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
+  arithmetic : ArithmeticMode := .checked
+  qualifier : String := ""
   deriving Inhabited
 
-def access : Parse (List String) := do
-  if ← Surface.accept "private" then return ["private"]
+def access (exported : Bool) : Parse (List String) := do
+  unless exported do return ["private"]
   if ← Surface.accept "policy" then return ["policy"]
   return []
 
@@ -30,6 +32,7 @@ def sourceDeclaration (file : Option String) (site : Token) (vis : List String) 
   {header := ⟨site.line,pre ++ words,file,site.column⟩,procedure := some ⟨n,frame,cold⟩}
 
 def stateClause (kw : String) : Parse (List String) := do
+  if (← Surface.peekAt 1).text == "{" then return ["="]
   if ← Surface.accept kw then return ← frameStates
   return ["="]
 
@@ -38,10 +41,12 @@ def stateHeader (file : Option String) (site : Token) (vis : List String) (n : S
   Surface.expect ")"
   let ok ← stateClause "->"
   let err ← stateClause "!"
+  let spawn? ← spawnBound
   Surface.expect "<eof>"
   let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
   let frame ← liftM <| Source.Signature.parse words
-  return {declaration := sourceDeclaration file site vis n cold words frame,
+  let frame := {frame with spawn?}
+  return {declaration := sourceDeclaration file site vis n cold frame.render frame,
           inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
@@ -64,9 +69,9 @@ def portHeader (file : Option String) (site : Token) (vis : List String) (n : St
   let schema := (← readPorts defaults).schema defaults
   schema.header file site vis n cold
 
-def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
+def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := false) : Parse Header := do
   let site ← Surface.peek
-  let vis ← access
+  let vis ← access exported
   Surface.expect "fn"
   let (n,cold) ← procedureName
   Surface.expect "("

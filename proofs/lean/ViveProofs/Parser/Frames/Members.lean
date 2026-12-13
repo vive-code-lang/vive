@@ -64,7 +64,7 @@ theorem Group.span (h : Group commas r s xs t) (move : ∀ {u x v}, r u x v → 
   rintro _ _ _ ⟨_,item,sep⟩
   exact (move item).trans sep.span
 
-def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
+def inHeader (t _ : Token) := ![";","<eof>"].contains t.text
 
 def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (s : Cursor) (d : Declaration) (t : Cursor) :=
   ∃ tail : Array Token, TokenPrefix inHeader (if (token s).text = "fn" then advance s else s) tail.toList t ∧

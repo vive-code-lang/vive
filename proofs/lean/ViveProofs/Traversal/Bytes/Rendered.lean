@@ -5,13 +5,12 @@ import ViveProofs.Traversal.Bytes.Rendered.Input
 
     The source model uses the original bytes to find the first
     interrupting iteration. `Certificate.exec` follows the captured
-    Surface and Core inputs through the linked worker group and ABI
-    publication. It identifies every resulting input byte, including
-    edits made before a scalar trap and the recovery write of 201.
-    The public status distinguishes a trap from a typed error. The
-    typed result consists of its tag and value in declaration order.
+    files through the linked worker group and ABI publication.
+    It identifies every resulting input byte, including edits made
+    before a scalar refusal and the recovery write of 201. The
+    public status distinguishes refusal from a returned tag and value.
 
-    The inputs use the public numeric domains and a live parent
+    The inputs use the domains in `Walk.Request` and a live parent
     view shorter than 64 bytes. The C call uses the matching host
     allocation and admitted ranges, including live result objects
     for the pointer ABI. -/
@@ -74,7 +73,7 @@ theorem Certificate.exec :
   rw [lanes c x] at response
   exact ⟨fuel,reply,heap,ran,response,contents c input adm effect.publication⟩
 
-/-- A scalar trap leaves the model's written prefix in place and
+/-- Refusal on the scalar check leaves the written prefix in place and
     preserves the complete caller-owned pointer result vector. -/
 theorem Certificate.trapped (trap : x.result = none) :
     ∃ fuel, ABI.run c.artifact.product clang header macros fuel h x.mem.regions =

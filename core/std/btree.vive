@@ -45,11 +45,8 @@ namespace btree
 
 fn len<K,V>(&tree) -> size = tree.entries.len
 
-fn read_len<K,V>(&tree) -> size
-  return len(tree)?
-
 fn is_empty<K,V>(&tree) -> empty
-  read_len tree n?
+  btree_len tree n?
   empty = n == 0
 
 namespace
@@ -180,12 +177,22 @@ private fn split edit nodes top_node free_node, parent pos child
   count++
   nodes[parent] = count
 
-# Descend through non-full nodes, splitting a full child before entry.
-# On success node/pos identify a leaf with room for this absent key.
-private fn leaf<K,V> edit nodes entries needle root top_node free_node node pos
+private variant TreeInsertionSite = Leaf node:word pos:word | Resident slot:word derive copy forget
+
+# Locate a resident slot or make room in a leaf for a new binding. At
+# capacity, probe before growing so an equal key never needs allocation.
+private fn insertion_site<K,V> edit nodes links entries needle root top_node free_node, top free -> site:TreeInsertionSite
   let count child
-  hit = 0
-  on fail goto invalid
+  node, pos, hit := 0, 0, 0
+  if free == 0
+    cap := entries.capacity
+    if top >= cap
+      if root != 0
+        if try find(..) goto resident
+      invoke grow .. ?
+      if root == 0 then root, top_node = 20, 40
+
+  # Descend through non-full nodes, splitting a full child before entry.
   owner.load count nodes root ?
   if count == 9
     parent = 0
@@ -197,7 +204,7 @@ private fn leaf<K,V> edit nodes entries needle root top_node free_node node pos
     root = parent
   node = root
   scan:
-  scan .. -> invalid, descend
+  scan .. -> resident, descend
   descend:
   at = node + 10
   owner.load child nodes at ?
@@ -212,16 +219,16 @@ private fn leaf<K,V> edit nodes entries needle root top_node free_node node pos
     at = node + 1 + pos
     order = 0
     key_order .. ?
-    guard order != 1
+    guard order != 1 else resident
     guard order == 0 else next
     at = node + 11 + pos
     owner.load child nodes at ?
     next:
     node = child
     goto scan
-  return
-  invalid:
-  fail
+  return Leaf(node, pos)
+  resident:
+  return Resident(hit)
 
 # Insert into an already located nonfull leaf, taking the next free slot.
 private fn leaf_put<K,V> edit nodes links entries, node pos edit top free take key value ! key value
@@ -250,31 +257,37 @@ private fn leaf_put<K,V> edit nodes links entries, node pos edit top free take k
   refused:
   fail
 
-# On duplicate or refused growth, the caller retains both incoming values.
 namespace btree
 
 fn try_insert<K,V> edit tree take key value ! key value
   with edit tree as ..
-    let needle, node:word = 0, pos:word = 0, slot:word = 0, cap
-    needle = &key
-    # Only probe separately when a new element would require allocation.
-    # At capacity, detect a duplicate before requesting any storage.
-    guard free == 0 else locate
-    cap = entries.capacity
-    if top < cap
-      goto locate
-    guard root != 0 else grow
-    tree_find .. slot -> refused_loan, grow
-    grow:
-    tree_grow .. else refused_loan
-    guard root == 0 else locate
-    root, top_node = 20, 40
-    locate:
-    tree_leaf .. else refused_loan
-    tree_leaf_put .. ?
-    return
-    refused_loan:
-    fail
+    site := tree_insertion_site(.., needle: &key)?
+    match site
+      Leaf(node, pos) =>
+        invoke tree_leaf_put .. ?
+      Resident(_) => fail
+
+fn insert_if_absent<K,V> edit tree take key value -> inserted ! key value
+  with edit tree as ..
+    site := tree_insertion_site(.., needle: &key)?
+    match site
+      Leaf(node, pos) =>
+        invoke tree_leaf_put .. ?
+        return 1
+      Resident(_) =>
+        drop value, key
+        return 0
+
+# On an equal key retain the resident key and dispose of the old value.
+fn put<K,V> edit tree take key value ! key value
+  with edit tree as ..
+    site := tree_insertion_site(.., needle: &key)?
+    match site
+      Leaf(node, pos) =>
+        invoke tree_leaf_put .. ?
+      Resident(slot) =>
+        slots.exchange_field entries slot value value ?
+        drop value, key
 
 arithmetic checked
 
@@ -944,6 +957,10 @@ fn btree_get<K,V> ..Reader edit query -> value:ref<V>@tree
   value = &pair.value
   drop(pair)
 
+fn btree_copy<K,V> ..Reader edit query -> value:V
+  pair := btree_get_key_value(..)?
+  value = pair.value
+
 fn btree_visit_key<K,V>(edit visit:ref<BTreeVisit<K,V>>) -> key:ref<K> = &visit.key
 
 static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
@@ -1175,7 +1192,7 @@ fn range<K,V> ..Reader edit lower, lower_strict edit upper, upper_strict -> rang
   return
   invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  read_len tree count?
+  btree_len tree count?
   guard count != 0 else start
   fail
 
@@ -1265,7 +1282,7 @@ namespace btree
 
 fn iter<K,V> ..Reader -> iter:BTreeIter<K,V>@tree
   let range
-  read_len tree count?
+  btree_len tree count?
   range_all .. ?
   pack iter range count
 

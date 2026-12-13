@@ -215,7 +215,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     if let some (_, host) := conflict then
       throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
   let (units, frameRuntime) ← emitUnits layout plans
-  if let some (_, host) := layout.hosts.find? (fun (_, b) => HostABI.runtimeSymbol b.dropSymbol frameRuntime) then
+  if let some (_, host) := layout.hosts.find? (fun (_, b) => HostABI.runtimeSymbol b.dropSymbol) then
     throw s!"host destructor '{host.dropSymbol}' is reserved by the native runtime"
   let runtime := if frameRuntime then [("frame-runtime.c", "#include \"runtime.c\"\n")] else []
   let byteGeometry := if plans.any (fun e => e.args.any (·.caller == .sharedBytes)) then

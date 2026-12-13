@@ -9,7 +9,7 @@ fill:
   lt i n else choose
   call scan_rank i rank else bad
   set key rank
-  call set_insert<word> set key inserted else held
+  call set_insert_if_absent<word> set key inserted else held
   drop inserted
   add i i 1
   jump fill

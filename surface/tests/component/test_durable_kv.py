@@ -69,6 +69,7 @@ fn missing(''', 'private to its module'),
         probe = self.root / 'observer'
         probe.mkdir()
         (probe/'vive.toml').write_text('''[package]
+language = "1"
 name = "observer"
 version = "1"
 [[module]]
@@ -83,7 +84,7 @@ trust = ["observer@1/probe.vive"]
 ''')
         (probe/'probe.vive').write_text('''module observer;
 import wire as w;
-extern c noescape same(packet:bytes, key:bytes, value:bytes) = kv_same;
+extern c noescape fn same(packet:bytes, key:bytes, value:bytes) = kv_same;
 pub fn check(packet:bytes) -> length:word {
   invoke w.request(packet,req)?;
   match req {

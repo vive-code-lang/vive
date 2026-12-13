@@ -94,10 +94,15 @@ def certify (files : Vive.Source.Files) (root : String) (configure : Program →
     Result (Verified fun t : Surface.Translation files root configure => Certificate t.selected) :=
   verify (Surface.certify files root configure) fun t => check t.selected
 
-/-- Certify a standalone brace module directly from its source string. -/
-def certifyBrace (text root : String) :
-    Result (Verified fun t : Surface.BraceTranslation text root => Certificate t.selected) :=
-  verify (Surface.certifyBrace text root) fun t => check t.selected
+/-- Bind a standalone source string and certify its entry as a captured file. -/
+structure TextCertificate (text root : String) where
+  files : Vive.Source.Files
+  bound : ({texts := [("<source>",text)]} : Vive.Source.Files).bindFrameImports = .ok files
+  program : Verified fun t : Surface.Translation files root => Certificate t.selected
+
+def certifyText (text root : String) : Result (TextCertificate text root) := do
+  let ⟨files,bound⟩ ← Result.attach ({texts := [("<source>",text)]} : Vive.Source.Files).bindFrameImports
+  return ⟨files,bound,← certify files root⟩
 
 /-- Certify the entry selected by linking the supplied units. -/
 def certifyPackage (units : List Vive.Compiler.Package.Unit) (sources : List Vive.Compiler.Package.Admitted)

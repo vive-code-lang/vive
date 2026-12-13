@@ -57,7 +57,7 @@ fill:
   lt i n else prepared
   mul key i 2654435761
   add key key 109
-  call set_insert<word> table key inserted else bad_table
+  call set_insert_if_absent<word> table key inserted else bad_table
   drop inserted
   add i i 1
   jump fill

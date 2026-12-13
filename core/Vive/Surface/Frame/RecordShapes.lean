@@ -49,7 +49,7 @@ def RecordShape.product (shape : RecordShape) : Option ProductFields :=
   | .product _ fields | .host _ fields => some fields
   | _ => none
 
-private def RecordShape.visible (shape : RecordShape) : Option ProductFields :=
+def RecordShape.visible (shape : RecordShape) : Option ProductFields :=
   match shape.layout with
   | .opaque fields => some fields
   | _ => shape.product

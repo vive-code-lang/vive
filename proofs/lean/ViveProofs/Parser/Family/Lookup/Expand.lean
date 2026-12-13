@@ -20,7 +20,7 @@ theorem present_block : Present (block path lines pos types) := fun _ mem =>
 def groupName (d : Source.Declaration) := "_codes_" ++ d.header.words[1]!
 
 def emitted (doc : Source.Declaration) (r : Request) (ks : List Key) (d : DeclarationFamily) :=
-  rendered d r.operation (groupName doc) ks.toArray ++ [String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2)]
+  (rendered d r.operation (groupName doc) ks.toArray ++ [String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2)]).map (publish doc.exported)
 
 def Expansion (doc : Source.Declaration) (rows : List String) :=
   ∃ r ks d, Prepared (Source.codeParts doc.header.words).1 r ∧ Plan doc r.field ks ∧ Library ks.toArray d ∧ rows = emitted doc r ks d
@@ -29,9 +29,9 @@ private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines
     (read : request path (pos+1) (Source.codeParts doc.header.words).1 = .ok r) (layout : keys doc r.field = .ok labels) :
     expand path lines pos types = (do
       let body ← standard r.operation (groupName doc) labels
-      return body.push (String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2))) := by
+      return (body.push (String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2))).map (publish doc.exported)) := by
   subst doc
-  change request path (pos+1) (Source.codeParts (Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[pos]!))).1 = .ok r at read
+  change request path (pos+1) (Source.codeParts (Vive.Surface.Frame.Codes.namedMacro (Source.catalogWords lines[pos]!.toSubstring))).1 = .ok r at read
   simp only [expand,read,bind,Except.bind,capture_eq,layout]
   rfl
 

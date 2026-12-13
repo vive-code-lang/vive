@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "host"
 version = "1"
 sources = ["lib.vive"]

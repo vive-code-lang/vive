@@ -39,7 +39,7 @@ private theorem perform_run :
   simp only [perform, ReaderT.run_bind, show (read : Read Context).run ctx = pure ctx by rfl, pure_bind]
 
 theorem editor_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "edit.call")
+    (primitive : op.invokes = false) (target : resolveTarget ctx op.target = "edit.call")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.editors.toList, p.site = site ∧ p.op = op ∧ p.target = resolveTarget ctx p.handler := by
   rw [perform_run] at run
@@ -52,7 +52,7 @@ theorem editor_recorded {op : Operation} {ctx : Context}
   exact ⟨plan.val,by simp,plan.property⟩
 
 theorem pair_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = PairCall.form splitAt)
+    (primitive : op.invokes = false) (target : resolveTarget ctx op.target = PairCall.form splitAt)
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.pairs.toList, p.splitAt = splitAt ∧ p.call.site = site ∧
       p.call.op = op ∧ p.call.target = resolveTarget ctx p.call.handler := by
@@ -67,7 +67,7 @@ theorem pair_recorded {op : Operation} {ctx : Context}
   exact ⟨⟨plan.val,splitAt⟩,by simp,rfl,plan.property⟩
 
 theorem repeat_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")
+    (primitive : op.invokes = false) (target : resolveTarget ctx op.target = "buffer.repeat")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.repeats.toList, p.site = site ∧ p.op = op ∧ p.scope = s.scope.names := by
   rw [perform_run] at run
@@ -131,16 +131,15 @@ private theorem invoke_window {op : Operation}
   refine ⟨⟨op,target,state.scope.names,w.val,w.property,a,b⟩,?_,rfl,rfl,Option.some.inj (w.property.symm.trans source)⟩
   simp
 
-/-- Both an explicit invocation and a visible callee selected by
-    implicit invocation record the parsed window expressions. -/
+/-- An explicit invocation records its parsed window expressions. -/
 theorem window_recorded {op : Operation} {ctx : Context}
     (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (visible : invokes ctx op = true)
+    (explicit : op.invokes = true)
     (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
   rw [perform_run] at read_
   unfold performIn at read_
-  simp [visible,logical,source] at read_
+  simp [explicit,logical,source] at read_
   exact invoke_window logical source read_
 
 end Vive.Compiler.Correspondence.Framed

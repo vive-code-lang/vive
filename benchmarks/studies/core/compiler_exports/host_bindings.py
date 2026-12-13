@@ -16,6 +16,7 @@ from benchmarks.studies.core.optimizer.probe import collect, text_bytes
 
 def source(work, objects, views):
     (work / "vive.toml").write_text("""[package]
+language = "1"
 name = "counters"
 version = "1"
 
