@@ -1,5 +1,5 @@
 # A write before a short-input recovery or oversized store is observable.
-proc fields in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc fields in src:mutbytes mode:word value:word out?:word ok = out err =
   locals measured:word saved:word x:word
   bytes.len measured src
   set saved measured
@@ -20,7 +20,7 @@ short:
 end
 
 # The bypass edge reaches the same read without establishing a minimum.
-proc joined in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc joined in src:mutbytes mode:word value:word out?:word ok = out err =
   locals n:word
   bytes.len n src
   eq mode 0 -> tested use
@@ -31,7 +31,7 @@ use:
   return ok
 end
 
-private proc replace in n:word mode:word ok = err =
+proc replace in n:word mode:word ok = err =
   set n 64
   eq mode 0 -> refused accepted
 refused:
@@ -41,7 +41,7 @@ accepted:
 end
 
 # The call can replace a measured word on both ordinary exits.
-proc clobbered in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc clobbered in src:mutbytes mode:word value:word out?:word ok = out err =
   locals n:word
   bytes.len n src
   call replace n mode -> test test
@@ -52,7 +52,7 @@ test:
 end
 
 # The strict test establishes eight bytes when seven is the literal.
-proc threshold in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc threshold in src:mutbytes mode:word value:word out?:word ok = out err =
   locals n:word
   bytes.len n src
   eq mode 0 -> left right
@@ -68,7 +68,7 @@ short:
   return ok
 end
 
-private proc paint in part:mutbytes value:word ok = err =
+proc paint in part:mutbytes value:word ok = err =
   bytes.store part 0 121 ?
   bytes.store part 0 value ?
   return ok
@@ -76,7 +76,7 @@ end
 
 # A short window refuses before entering paint. An oversized byte refuses
 # inside paint after its first write. Both paths return the previously read byte.
-proc projected in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc projected in src:mutbytes mode:word value:word out?:word ok = out err =
   locals n:word old:word
   bytes.len n src
   eq n 8 ?

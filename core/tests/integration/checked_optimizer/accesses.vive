@@ -1,10 +1,11 @@
-import ../place_values/values.vive
-private proc replace in source:word target:word ok = err =
+pub import "../place_values/values.vive" (read_field, read_sized, rebound_window)
+
+proc replace in source:word target:word ok = err =
   set target source
   return ok
 end
 
-proc kept in data:bytes index:word marker:word out?:word ok = out err =
+pub proc kept in data:bytes index:word marker:word out?:word ok = out err =
   locals length:word
   bytes.len length data
   lt index length ?
@@ -13,7 +14,7 @@ proc kept in data:bytes index:word marker:word out?:word ok = out err =
   return ok
 end
 
-proc retained in data:bytes index:word marker:word out?:word ok = out err =
+pub proc retained in data:bytes index:word marker:word out?:word ok = out err =
   locals length:word
   bytes.len length data
   lt index length ?
@@ -22,7 +23,7 @@ proc retained in data:bytes index:word marker:word out?:word ok = out err =
   return ok
 end
 
-proc changed in data:bytes index:word replacement:word out?:word ok = out err =
+pub proc changed in data:bytes index:word replacement:word out?:word ok = out err =
   locals length:word
   bytes.len length data
   lt index length ?
@@ -31,7 +32,7 @@ proc changed in data:bytes index:word replacement:word out?:word ok = out err =
   return ok
 end
 
-proc joined in data:bytes index:word initial:word out?:word ok = out err =
+pub proc joined in data:bytes index:word initial:word out?:word ok = out err =
   locals seen:word
   set seen initial
   bytes.load seen data index -> use use
@@ -40,7 +41,7 @@ use:
   return ok
 end
 
-proc widths in data:mutbytes index:word value:word out?:word ok = out err =
+pub proc widths in data:mutbytes index:word value:word out?:word ok = out err =
   locals seen:word
   bytes.read seen data index u16le ?
   bytes.read seen data index u16be ?
@@ -49,7 +50,7 @@ proc widths in data:mutbytes index:word value:word out?:word ok = out err =
   return ok
 end
 
-proc owner_reads in data:owner index:word marker:word out?:word ok = out err =
+pub proc owner_reads in data:owner index:word marker:word out?:word ok = out err =
   locals seen:word
   load seen data index ?
   call replace with marker seen ?
@@ -59,7 +60,7 @@ end
 
 # Moving the other owner preserves the observed word. Swapping it into
 # data invalidates the observation and can make the last read refuse.
-proc move_reads in data:owner other:owner i:word first:word second:word swapped:word ok = err =
+pub proc move_reads in data:owner other:owner i:word first:word second:word swapped:word ok = err =
   locals held:owner
   load first data i ?
   move other held
@@ -73,7 +74,7 @@ restore:
   return err
 end
 
-proc reloaded_copy in data:owner out?:word ok = out err =
+pub proc reloaded_copy in data:owner out?:word ok = out err =
   locals seen:word saved:word
   load seen data 0 ?
   set saved seen
@@ -83,7 +84,7 @@ proc reloaded_copy in data:owner out?:word ok = out err =
   return ok
 end
 
-proc stored_zero in data:owner out?:word ok = out err =
+pub proc stored_zero in data:owner out?:word ok = out err =
   locals word:word reloaded:word
   load word data 0 ?
   xor word word word
@@ -94,7 +95,7 @@ proc stored_zero in data:owner out?:word ok = out err =
   return ok
 end
 
-proc retained_refusal in data:owner out?:word ok = out err =
+pub proc retained_refusal in data:owner out?:word ok = out err =
   locals first:word copy:word
   load first data 0 ?
   store data 1 first ?
@@ -109,7 +110,7 @@ missing:
   return ok
 end
 
-proc banked in input:word out?:word ok = out err =
+pub proc banked in input:word out?:word ok = out err =
   locals saved:word
   save saved input
   restore out saved ?
@@ -118,7 +119,7 @@ end
 
 # The weaker incoming guard promises eight bytes. Spending four leaves
 # a four-byte read safe; an eight-byte read still needs its refusal edge.
-proc record_margin in data:bytes index:word mode:word out?:word ok = out err =
+pub proc record_margin in data:bytes index:word mode:word out?:word ok = out err =
   locals limit:word room:word
   bytes.len limit data
   lt limit index -> refuse ordered
@@ -143,7 +144,7 @@ refuse:
 end
 
 # A tagged record selects a field width at one dynamic offset.
-proc record_field in data:bytes index:word tag:word out?:word ok = out err =
+pub proc record_field in data:bytes index:word tag:word out?:word ok = out err =
   locals limit:word room:word
   bytes.len limit data
   le index limit ?
@@ -166,7 +167,7 @@ long:
 end
 
 # Two paths forward the remaining length through different temporaries.
-proc record_copy_join in data:bytes index:word tag:word out?:word ok = out err =
+pub proc record_copy_join in data:bytes index:word tag:word out?:word ok = out err =
   locals limit:word room:word tmp:word guard:word
   bytes.len limit data
   le index limit ?
@@ -186,7 +187,7 @@ field:
 end
 
 # Only one incoming edge carries the remaining length.
-proc record_mixed_join in data:bytes index:word tag:word out?:word ok = out err =
+pub proc record_mixed_join in data:bytes index:word tag:word out?:word ok = out err =
   locals limit:word room:word guard:word
   bytes.len limit data
   le index limit ?
@@ -205,7 +206,7 @@ end
 
 # The common copies survive losing their original representative. The two
 # incoming values can differ across executions of the same join.
-proc selected_copies in data:bytes index:word tag:word out?:word ok = out err =
+pub proc selected_copies in data:bytes index:word tag:word out?:word ok = out err =
   locals left:word right:word
   eq tag 0 -> from_index from_tag
 from_index:
@@ -222,13 +223,13 @@ field:
   return ok
 end
 
-private proc redirect in replacement:word dst:word ok = err =
+proc redirect in replacement:word dst:word ok = err =
   set dst replacement
   eq replacement 0 ?
   return ok
 end
 
-proc copied_call in data:bytes index:word tag:word out?:word ok = out err =
+pub proc copied_call in data:bytes index:word tag:word out?:word ok = out err =
   locals saved:word seen:word
   set saved index
   bytes.load seen data saved ?
@@ -238,7 +239,7 @@ field:
   return ok
 end
 
-proc loop_snapshot in data:bytes index:word count:word out?:word ok = out err =
+pub proc loop_snapshot in data:bytes index:word count:word out?:word ok = out err =
   locals previous:word
   set previous index
 loop:
@@ -260,7 +261,7 @@ end
 
 # Folding a source to a literal must preserve its equality with its copy,
 # even when the two incoming literals differ.
-proc joined_literals in data:bytes index:word tag:word out?:word ok = out err =
+pub proc joined_literals in data:bytes index:word tag:word out?:word ok = out err =
   locals field:word copy:word
   eq tag 0 -> first second
 first:
@@ -278,7 +279,7 @@ end
 
 # Independent guards bound two adjacent distances in a record. Together they
 # leave eight bytes after advancing the original index by four.
-proc chained_field in data:bytes index:word middle:word out?:word ok = out err =
+pub proc chained_field in data:bytes index:word middle:word out?:word ok = out err =
   locals limit:word first:word second:word
   bytes.len limit data
   le index middle ?
@@ -293,7 +294,7 @@ proc chained_field in data:bytes index:word middle:word out?:word ok = out err =
 end
 
 # The required width is established through a register comparison.
-proc register_guard in data:bytes index:word required:word out?:word ok = out err =
+pub proc register_guard in data:bytes index:word required:word out?:word ok = out err =
   locals limit:word room:word
   bytes.len limit data
   le index limit ?
@@ -305,7 +306,7 @@ proc register_guard in data:bytes index:word required:word out?:word ok = out er
 end
 
 # A large initial margin shrinks on every trip. The exit can be out of range.
-proc weakening_loop in data:bytes index:word count:word out?:word ok = out err =
+pub proc weakening_loop in data:bytes index:word count:word out?:word ok = out err =
   locals limit:word room:word
   bytes.len limit data
   le index limit ?
@@ -322,7 +323,7 @@ field:
   return ok
 end
 
-proc word_distance in low:word high:word threshold:word out?:word ok = out err =
+pub proc word_distance in low:word high:word threshold:word out?:word ok = out err =
   locals difference:word
   le low high ?
   sub difference high low
@@ -333,7 +334,7 @@ proc word_distance in low:word high:word threshold:word out?:word ok = out err =
 end
 
 # Only bits 12..19 survive either endian decode. Both source reads still need eight bytes.
-proc header_field in data:bytes index:word order:word out?:word ok = out err =
+pub proc header_field in data:bytes index:word order:word out?:word ok = out err =
   locals raw:word
   eq order 0 -> little big
 little:
@@ -347,33 +348,33 @@ field:
   return ok
 end
 
-fn join_tags(edit data:mutbytes, offset count:word) -> written:word
+pub fn join_tags(edit data:mutbytes, offset count:word) -> written:word
   for i in ..count
     pos := i * 4
-    left := data.u32le[pos] >> 16
-    right := data.u32le[offset + pos] >> 16
-    data.u32le[pos] = left | (right << 16)
+    left := data.u32le[@pos] >> 16
+    right := data.u32le[@offset + pos] >> 16
+    data.u32le[@pos] = left | (right << 16)
   return count * 4
 
-private proc header_word in data:bytes val index:word raw?:word ok = raw err =
+proc header_word in data:bytes val index:word raw?:word ok = raw err =
   bytes.read raw data index u64be ?
   return ok
 end
 
-private proc middle_byte in val raw:word out?:word ok = out err =
+proc middle_byte in val raw:word out?:word ok = out err =
   shr out raw 12
   and out out 255
   return ok
 end
 
-proc header_through_calls in data:bytes index:word mode:word out?:word ok = out err =
+pub proc header_through_calls in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word
   call header_word data index raw ?
   call middle_byte raw out ?
   return ok
 end
 
-proc header_full_exit in data:bytes index:word mode:word out?:word ok = out err =
+pub proc header_full_exit in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word
   call header_word data index raw ?
   eq mode 0 -> field full
@@ -385,7 +386,7 @@ full:
   return ok
 end
 
-private proc dispatch_word in val mode:word val input:word out?:word ok = out err =
+proc dispatch_word in val mode:word val input:word out?:word ok = out err =
   eq mode 0 -> low other
 low:
   and out input 15
@@ -400,7 +401,7 @@ mixed:
   return ok
 end
 
-proc dispatch_fields in data:bytes index:word mode:word out?:word ok = out err =
+pub proc dispatch_fields in data:bytes index:word mode:word out?:word ok = out err =
   locals x:word a:word b:word c:word d:word
   bytes.load x data index ?
   call dispatch_word 0 x a ?
@@ -413,12 +414,12 @@ proc dispatch_fields in data:bytes index:word mode:word out?:word ok = out err =
   return ok
 end
 
-private proc observe_word in loan:ref<word> out?:word ok = out err =
+proc observe_word in loan:ref<word> out?:word ok = out err =
   ref.word out loan
   return ok
 end
 
-proc borrowed_call in data:bytes index:word mode:word out?:word ok = out err =
+pub proc borrowed_call in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word observed:word loan:ref<word>
   bytes.read raw data index u64be ?
   ref.local loan raw
@@ -432,7 +433,7 @@ refused:
   return err
 end
 
-proc borrowed_copy in data:bytes index:word mode:word out?:word ok = out err =
+pub proc borrowed_copy in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word copy:word loan:ref<word> observed:word
   bytes.read raw data index u64be ?
   set copy raw
@@ -448,7 +449,7 @@ refused:
 end
 
 # The same local holds two different values observed through shared references.
-proc borrowed_header in data:bytes index:word mode:word out?:word ok = out err =
+pub proc borrowed_header in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word field:word loan:ref<word> extra:word
   bytes.read raw data index u64be ?
   ref.local loan raw
@@ -470,7 +471,7 @@ end
 record BorrowWord bits:word
 record BorrowPair second:word first:BorrowWord
 
-proc borrowed_join in data:bytes index:word mode:word out?:word ok = out err =
+pub proc borrowed_join in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word loan:ref<word>
   bytes.read raw data index u64be ?
   eq mode 0 -> left right
@@ -485,7 +486,7 @@ observe:
   return ok
 end
 
-private proc choose_field in pair:ref<BorrowPair> mode:word chosen?:ref<word>@pair ok = chosen err =
+proc choose_field in pair:ref<BorrowPair> mode:word chosen?:ref<word>@pair ok = chosen err =
   locals inner:ref<BorrowWord>
   eq mode 2 -> refused choose
 choose:
@@ -502,7 +503,7 @@ refused:
   return err
 end
 
-proc borrowed_result in data:bytes index:word mode:word out?:word ok = out err =
+pub proc borrowed_result in data:bytes index:word mode:word out?:word ok = out err =
   locals raw:word other:word wrapped:BorrowWord pair:BorrowPair view:ref<BorrowPair> chosen:ref<word>
   bytes.read raw data index u64be ?
   set other mode
@@ -522,7 +523,7 @@ refused:
 end
 
 # Both incoming paths bound x. The write after the join must still refuse an empty view.
-proc guarded_byte in data:mutbytes val x:word out?:word ok = out err =
+pub proc guarded_byte in data:mutbytes val x:word out?:word ok = out err =
   locals selected:word
   le x 17 -> copy mask
 copy:
@@ -538,7 +539,7 @@ joined:
 failed: return err
 end
 
-proc reused_extent in data:bytes i:word out?:word ok = out err =
+pub proc reused_extent in data:bytes i:word out?:word ok = out err =
   locals n:word
   bytes.len n data
   le i n ?
@@ -548,13 +549,13 @@ proc reused_extent in data:bytes i:word out?:word ok = out err =
   return ok
 end
 
-private proc repaint in cells:owner status:word ok = err =
+proc repaint in cells:owner status:word ok = err =
   store cells 0 88 ?
   eq status 1 ?
   return ok
 end
 
-proc repainted in seed:word status:word out?:word ok = out err =
+pub proc repainted in seed:word status:word out?:word ok = out err =
   locals cells:owner prior:word
   owner.from cells seed ?
   load prior cells 0 else empty
@@ -570,7 +571,7 @@ end
 
 # A successful read at j covers an earlier address even when the proof
 # and the use are in reverse source order.
-proc ordered_reads in data:bytes i:word j:word out?:word ok = out err =
+pub proc ordered_reads in data:bytes i:word j:word out?:word ok = out err =
   locals first:word last:word
   jump bound
 consume:
@@ -584,7 +585,7 @@ bound:
 end
 
 # Separate comparisons can establish the same order.
-proc interval_reads in data:bytes i:word j:word out?:word ok = out err =
+pub proc interval_reads in data:bytes i:word j:word out?:word ok = out err =
   locals first:word last:word
   lt i 4 ?
   le 4 j ?
@@ -595,7 +596,7 @@ proc interval_reads in data:bytes i:word j:word out?:word ok = out err =
 end
 
 # Only the index below the quotient is known to fit when scaled.
-proc scale_edge in index:word length:word high?:word ok = high err =
+pub proc scale_edge in index:word length:word high?:word ok = high err =
   locals q:word rem:word
   divmod q rem length 3 ?
   lt index q -> fits other
@@ -606,7 +607,7 @@ other: mulhi high 3 index
 end
 
 # A zero mask has width zero. Its last bit index, width - 1, wraps.
-proc scale_bits in mask:word first?:word last?:word ok = first last err =
+pub proc scale_bits in mask:word first?:word last?:word ok = first last err =
   locals n:word
   clz n mask
   sub n 64 n
@@ -617,7 +618,7 @@ proc scale_bits in mask:word first?:word last?:word ok = first last err =
 end
 
 # Only the successful cast replaces the previous full-width input.
-proc scale_cast in n:i32 factor:u32 prior:word high?:word ok = high err =
+pub proc scale_cast in n:i32 factor:u32 prior:word high?:word ok = high err =
   locals scale:word
   int.bits scale factor
   int.cast prior n else unconverted
@@ -627,7 +628,7 @@ unconverted: mulhi high prior scale
   return ok
 end
 
-proc branch_choice in x:word y:word out?:word ok = out err =
+pub proc branch_choice in x:word y:word out?:word ok = out err =
   locals key:word
   select.lt key x y 0x100000000 3
   jump test
@@ -638,7 +639,7 @@ high: set out y
   return ok
 end
 
-proc saved_choice in x:word y:word key?:word out?:word ok = key out err =
+pub proc saved_choice in x:word y:word key?:word out?:word ok = key out err =
   select.lt key x y 0x100000000 3
   eq key 3 -> low high
 low: set out x
@@ -647,14 +648,14 @@ high: set out y
   return ok
 end
 
-proc four_bytes in data:bytes enough?:word ok = enough err =
+pub proc four_bytes in data:bytes enough?:word ok = enough err =
   locals length:word
   bytes.len length data
   select.eq enough length 4 1 0
   return ok
 end
 
-proc writable_width in data:mutbytes out?:word ok = out err =
+pub proc writable_width in data:mutbytes out?:word ok = out err =
   locals enough:word
   call four_bytes data enough ?
   eq enough 1 -> read refused
@@ -663,7 +664,7 @@ read: bytes.load out data 3 ?
 refused: return err
 end
 
-proc supplied_choice in x:word y:word out?:word ok = out err =
+pub proc supplied_choice in x:word y:word out?:word ok = out err =
   locals key:word large:word small:word
   set large 0x100000000
   set small 3
@@ -675,7 +676,7 @@ high: set out y
   return ok
 end
 
-private proc paired_headers in a:bytes b:bytes index:word out?:word ok = out err =
+proc paired_headers in a:bytes b:bytes index:word out?:word ok = out err =
   locals size:word zero:word first:word second:word
   bytes.len size a
   le 8 size ?

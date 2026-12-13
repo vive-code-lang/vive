@@ -1,6 +1,6 @@
 # The last three bytes fit after the unsigned guard. A store can still refuse
 # a value that cannot be represented in the field.
-proc last_field in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc last_field in src:mutbytes mode:word value:word out?:word ok = out err =
   locals n:word offset:word
   bytes.len n src
   le 3 n ?
@@ -11,7 +11,7 @@ proc last_field in src:mutbytes mode:word value:word out?:word ok = out err =
 end
 
 # One path can reach the subtraction without checking for wraparound.
-proc tail_bypass in src:bytes mode:word value:word out?:word ok = out err =
+pub proc tail_bypass in src:bytes mode:word value:word out?:word ok = out err =
   locals n:word offset:word
   bytes.len n src
   eq mode 0 -> checked use
@@ -22,7 +22,7 @@ use: sub offset n 8
 end
 
 # Only the arm with eight spare bytes can satisfy the four-byte read.
-proc joined_margin in src:bytes mode:word value:word out?:word ok = out err =
+pub proc joined_margin in src:bytes mode:word value:word out?:word ok = out err =
   locals n:word offset:word
   bytes.len n src
   eq mode 0 -> short wide
@@ -35,7 +35,7 @@ use: bytes.read out src offset u32le ?
   return ok
 end
 
-private proc replace_offset in offset:word mode:word value:word ok = err =
+proc replace_offset in offset:word mode:word value:word ok = err =
   set offset value
   eq mode 0 -> accepted refused
 accepted: return ok
@@ -43,7 +43,7 @@ refused: return err
 end
 
 # Both ordinary returns overwrite the slot from which the margin was derived.
-proc overwritten_tail in src:bytes mode:word value:word out?:word ok = out err =
+pub proc overwritten_tail in src:bytes mode:word value:word out?:word ok = out err =
   locals n:word offset:word
   bytes.len n src
   le 8 n ?

@@ -1,5 +1,5 @@
 # Both an equality and an unsigned upper bound admit the byte store.
-proc word_octet in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_octet in src:mutbytes mode:word value:word out?:word ok = out err =
   bytes.store src 0 93 ?
   eq mode 0 -> exact upper
 exact:
@@ -14,7 +14,7 @@ done:
 end
 
 # Two comparisons reach the same field store through opposite exits.
-proc word_field in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_field in src:mutbytes mode:word value:word out?:word ok = out err =
   bytes.store src 0 93 ?
   eq mode 0 -> left right
 left:
@@ -29,7 +29,7 @@ large:
 end
 
 # The bypass must retain the byte's value check.
-proc word_bypass in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_bypass in src:mutbytes mode:word value:word out?:word ok = out err =
   bytes.store src 0 93 ?
   eq mode 3 -> write test
 test:
@@ -41,7 +41,7 @@ done:
   return ok
 end
 
-private proc replace_word in value:word mode:word ok = err =
+proc replace_word in value:word mode:word ok = err =
   eq mode 1 -> small large
 small:
   set value 17
@@ -56,7 +56,7 @@ accepted:
 end
 
 # The callee can replace a bounded word on either return.
-proc word_call in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_call in src:mutbytes mode:word value:word out?:word ok = out err =
   bytes.store src 0 93 ?
   le value 255 ?
   call replace_word value mode -> write write
@@ -67,7 +67,7 @@ write:
 end
 
 # A nonstandard-width field still has an independent short-view exit.
-proc word_24 in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_24 in src:mutbytes mode:word value:word out?:word ok = out err =
   lt value 16777216 -> write done
 write:
   bytes.write src mode u24le value ?
@@ -77,7 +77,7 @@ done:
 end
 
 # The first store has a bounded definition. The second reuses the slot for an unrestricted input.
-proc word_defined in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_defined in src:mutbytes mode:word value:word out?:word ok = out err =
   locals byte:word
   and byte value 255
   bytes.store src 0 byte ?
@@ -90,7 +90,7 @@ done:
   return ok
 end
 
-private proc replace_argument in x:word value:word mode:word ok = err =
+proc replace_argument in x:word value:word mode:word ok = err =
   set x value
   eq mode 1 -> accept refuse
 accept:
@@ -99,13 +99,13 @@ refuse:
   return err
 end
 
-private proc increment_argument in x:word ok = err =
+proc increment_argument in x:word ok = err =
   add x x 1
   return ok
 end
 
 # Both returns from replace_argument can expose upper bits to the next call.
-proc word_call_operand in src:mutbytes mode:word value:word out?:word ok = out err =
+pub proc word_call_operand in src:mutbytes mode:word value:word out?:word ok = out err =
   locals x:word arg:word
   and x value 0xffffffff
   eq mode 0 -> bounded replace
@@ -126,7 +126,7 @@ end
 
 # A four-word lookup table can share its backing bytes with the running result.
 # Short views keep every write made before the first missing word.
-proc indexed_lanes in src:mutbytes count:word seed:word out?:word ok = out err =
+pub proc indexed_lanes in src:mutbytes count:word seed:word out?:word ok = out err =
   locals i:word offset:word x:word total:word
   set i 0
   set total 0
@@ -145,7 +145,7 @@ done:
   return ok
 end
 
-proc lookup_sum in src:bytes count:word seed:word out?:word ok = out err =
+pub proc lookup_sum in src:bytes count:word seed:word out?:word ok = out err =
   locals i:word offset:word x:word total:word
   set i 0
   set total 0
@@ -164,7 +164,7 @@ done:
 end
 
 # The destination retains its previous full word if the unaligned read refuses.
-proc read_or_high in src:bytes offset:word seed:word out?:word ok = out err =
+pub proc read_or_high in src:bytes offset:word seed:word out?:word ok = out err =
   locals value:word
   set value seed
   bytes.read value src offset u24be -> loaded short
@@ -178,7 +178,7 @@ end
 
 # Two independent byte orders seed a modular word recurrence. The widened
 # shift count and a full-width caller input both remain ordinary Core words.
-proc mix_words in src:bytes rounds:word seed:word out?:word ok = out err =
+pub proc mix_words in src:bytes rounds:word seed:word out?:word ok = out err =
   locals a:word b:word i:word left:word right:word
   bytes.read a src 0 u32be ?
   bytes.read b src 4 u32le ?
@@ -200,7 +200,7 @@ done:
   return ok
 end
 
-private proc next_octet in value:word stop:word ok = err =
+proc next_octet in value:word stop:word ok = err =
   add value value 1
   and value value 255
   eq value stop -> refuse pass
@@ -208,7 +208,7 @@ pass: return ok
 refuse: return err
 end
 
-proc called_lanes in src:mutbytes count:word stop:word out?:word ok = out err =
+pub proc called_lanes in src:mutbytes count:word stop:word out?:word ok = out err =
   locals i:word at:word value:word total:word
   set i 0
   set at 0
@@ -229,7 +229,7 @@ refused:
   return err
 end
 
-proc called_cursor in src:mutbytes count:word stop:word out?:word ok = out err =
+pub proc called_cursor in src:mutbytes count:word stop:word out?:word ok = out err =
   locals i:word at:word value:word total:word
   set i 0
   set at 0
