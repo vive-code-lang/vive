@@ -146,10 +146,11 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     unless Foreign.isInterface p.records t do ObjectShape.validate p.records t
   let aggregates ← aggregates p roots
   let declarations ← aggregates.mapM fun t => Declaration.ofType l t <$> hostDeclaration p l t
-  return (declarations, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
+  return (declarations ++ aliases p l aggregates, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes
-  (← aggregates p roots).mapM (hostDeclaration p l)
+  let types ← aggregates p roots
+  return (← types.mapM (hostDeclaration p l)) ++ (aliases p l types).map (·.text)
 
 end Vive.Core.Native.Object

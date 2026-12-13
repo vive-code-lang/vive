@@ -211,6 +211,7 @@ structure RenderPolicy where
   rows : RowOwners := {}
   sourceMembers : Std.HashSet String := {}
   masked : Std.HashSet String := {}
+  productAliases : Std.HashMap String (List String) := {}
 
 /-- A resident operation can delegate to an additional callback. -/
 def withResident (residents : Std.HashMap String ResidentCall) (name : String) (direct : List String) :=

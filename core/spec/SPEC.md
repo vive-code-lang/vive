@@ -4007,6 +4007,13 @@ the [source name or its escaped spelling](../../python/README.md#generate-c-for-
 Imports retain the provider's choice, including through a packed archive.
 Both modes use the same size, alignment and field offsets.
 
+For each public nominal name that identifies one C product or open
+interface in the exporting package, the header exposes its `vv_obj_`
+typedef. Open interfaces also expose the corresponding `_vtable`.
+A re-exported alias names the defining module's C type. If two public
+module members share the same short name but designate different types,
+neither receives that short typedef.
+
 With [`VIVE_CPP_NAMES`](../design/packages.md#use-source-names-in-c),
 C++17 callers can use `vive::types` aliases for public products and
 interfaces and `vive::codes` enums for exported code families. The

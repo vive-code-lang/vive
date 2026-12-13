@@ -17,6 +17,7 @@ class Exports:
     signatures: str | None
     raw: dict[str, str]
     adapters: dict[str, list[c_abi.Entry]]
+    product_aliases: dict[str, list[str]]
 
     @cached_property
     def declarations(self):
@@ -119,6 +120,18 @@ def expand_exports(packages, images):
     placement = {k: [name for s in getattr(root, k) for name in expanded.get(s, (s,))]
                  for k in EXPORT_OPTIONS}
     return replace(root, exports=exports, **placement)
+
+
+def product_aliases(root, logical):
+    """Expose a short name when the package publishes one nominal identity for it."""
+    targets = {}
+    for name, symbol in public_names(root.identity, logical, "nominals"):
+        targets.setdefault(name.rpartition(".")[2], set()).add(symbol)
+    aliases = {}
+    for name, symbols in sorted(targets.items()):
+        if len(symbols) == 1 and name not in symbols:
+            aliases.setdefault(next(iter(symbols)), []).append(name)
+    return aliases
 
 
 def resolve_formals(exports, headers):
@@ -281,4 +294,5 @@ def select(args, packages, images, installed, data):
         raise ValueError(f"native.signatures needs a distinct symbol, got {table!r}")
     raw = root.c_abi if library else {}
     adapters = c_abi.entries(raw, entries.values(), {*data.versions, table})
-    return Exports(entries, exports, inline, table, raw, adapters), workers
+    names = product_aliases(root, images.header(root)["logical"])
+    return Exports(entries, exports, inline, table, raw, adapters, names), workers

@@ -883,6 +883,12 @@ as both C and C++.
 
 ### Use source names in C++
 
+The C header gives each public C product or open interface with an
+unambiguous name a typedef. For example, `pub import sensor (Row as SensorRow)`
+lets callers use `vv_obj_SensorRow`. For an interface `Reader`, use
+`vv_obj_Reader_vtable` for its callbacks. If two modules publish different
+records called `Row`, re-export them under distinct names.
+
 Define `VIVE_CPP_NAMES` before including the first package header. In
 C++17 and later, `vive::types::Row` names the existing `vv_obj_Row`
 record or interface. In C++20 with `VIVE_CPP_SPANS` it can also name

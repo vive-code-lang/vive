@@ -22,7 +22,9 @@ def memberLabel (s : String) : String :=
 /-- The declaring package owns its product names through source imports
     and archives. Build a path only for a product with a named member or
     for an enclosing inline aggregate. Layout types are in dependency order. -/
-def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String) : Result Layout := do
+def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
+    (productAliases : Std.HashMap String (List String)) : Result Layout := do
+  let l := {l with productAliases}
   if sources.isEmpty then return l
   let records := Record.byName p.records
   let mut productLabels : Std.HashMap Ty C.Objects.Labels := {}
@@ -221,6 +223,20 @@ structure Declaration where
 def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
   ⟨text, if l.isPublicObject t then some (objectName t) else none⟩
 
+/-- Keep the nominal C type shared across modules. Each public spelling
+    gives a typedef and, for an open interface, a name for its method table. -/
+def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=
+  if l.productAliases.isEmpty then [] else types.flatMap fun t => Id.run do
+    let .named n args := t | return []
+    let some names := l.productAliases[n]? | return []
+    if !l.isPublicObject t then return []
+    let source := objectName t
+    let dynamic := Foreign.isInterface p.records t
+    return names.map fun label =>
+      let target := objectName (.named label args)
+      let table := if dynamic then s!"\ntypedef {source}_vtable {target}_vtable;" else ""
+      ⟨s!"typedef {source} {target};" ++ table, some target⟩
+
 /-- Declarations are separated by one newline. Only the bytes written
     by the public object writer participate in sharing. -/
 def Declaration.extents (ds : List Declaration) (offset : Nat) : List TypeExtent := Id.run do
@@ -256,6 +272,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}
     | _ => return none
+  let declarations := declarations ++ Object.aliases p l l.types
   let imports := l.linkedImports?.toList.map fun b => HostABI.cLinkage
     (b.declaration l ++ s!"extern const struct {b.symbol} {b.symbol};")
   let dropTypes := l.dropTypes p
