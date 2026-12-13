@@ -12,7 +12,7 @@ open Vive.Source (Invocation)
 def Named (d : Proc) (ln : Line) (spec key : String) (types : List Ty) : Prop :=
   match ln.resolvedCall with
   | some [] => key = spec ∧ types = []
-  | some ts => key = spec.takeWhile (· != '<') ∧ types = ts
+  | some ts => key = Elaboration.resolvedName spec ∧ types = ts
   | none => ∃ spellings : List String, Vive.Core.nameArg spec = Except.ok (key,spellings) ∧ spellings.mapM (Vive.Core.parseTy d.params) = Except.ok types
 
 theorem named (ok : Elaboration.readTarget d.params ln spec = .ok (key,types)) :

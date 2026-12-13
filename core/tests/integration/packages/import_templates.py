@@ -162,7 +162,7 @@ def handler_scope(work):
     def prove(path):
         report = subprocess.check_output([ROOT / "core/.lake/build/bin/vive", "coverage", path, "go"])
         claims = json.loads(report)["exports"][0]["proofs"]
-        for key in ("sourceProgram", "sourceFramed", "sourceEvaluation", "sourceResidentEdit"):
+        for key in ("sourceProgram", "sourceFramed", "sourceEvaluation", "sourceResidentEdit", "sourceSlicePair"):
             assert claims[key]["status"] == "proved", (key, claims[key]["firstUnsupported"])
 
     client = """import recipes (Touch)
@@ -183,13 +183,14 @@ pub fn go():word
   buffer.put vec y ?
   size := 0
   expand Touch(vec, size, change)
-  return vec[0] + vec[1] + size
+  return vec[0] * 100 + vec[1] + size
 """
     recipes = """fn change(edit item:word)
   item += 1
 
 fn visit(edit left right:mutslice<word>, edit size:word)
   size += left.len + right.len
+  slice.exchange left 0 size ?
 
 fn score(n:word):word => n + 1
 
@@ -202,8 +203,8 @@ pub fragment Touch(place vec, place size, syntax caller)
 """
     app = package(work, "gather", client)
     (app / "recipes.vive").write_text(recipes)
-    # The first item gets both increments. Each pair adds two to size.
-    assert invoke(app, "run", "--entry", "go")["result"] == 23
+    # The two edits give 14. Exchanging with size twice leaves [16, 4] and size 2.
+    assert invoke(app, "run", "--entry", "go")["result"] == 1607
     prove(app / "lib.vive")
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
                                                  "edit.call(recipes.change, vec, 0) ?"))
@@ -212,14 +213,14 @@ pub fragment Touch(place vec, place size, syntax caller)
     provider = package(work, "recipes", recipes)
     # Only the provider needs a child window. Both private spellings still collide.
     app = package(work, "use_recipes", client.replace("mutslice<word>", "word"), provider.name)
-    assert invoke(app, "run", "--entry", "go")["result"] == 23
+    assert invoke(app, "run", "--entry", "go")["result"] == 1607
     prove(app)
     # A warm client cannot substitute its own change after the provider renames the handler.
     (provider / "lib.vive").write_text(recipes.replace("fn change(", "fn renamed("))
     invoke(app, error="template's defining scope")
     (provider / "lib.vive").write_text(recipes)
     pack_dependency(provider, app)
-    assert invoke(app, "run", "--entry", "go", cache="cold")["result"] == 23
+    assert invoke(app, "run", "--entry", "go", cache="cold")["result"] == 1607
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
                                                  "split.call recipes.visit vec 1 size ?"))
     invoke(app, error="recipes.visit")

@@ -23,12 +23,18 @@ def Operand.actual? : Operand → Option (Nat × Option CallWindow)
     let pos := (token.revFind (· == '[')).getD token.endPos
     (token.extract 0 pos, token.extract pos token.endPos)
 
+/-- A lexical `<` starts type arguments. After the private linker
+    separator `@`, angle brackets belong to the symbol itself. -/
+def resolvedName (spec : String) : String :=
+  let stop := spec.find fun c => c == '<' || c == '@'
+  if spec.get stop == '<' then spec.extract 0 stop else spec
+
 /-- A resolved target may use a private symbol outside the source grammar.
     Parse type arguments only for an unresolved application. -/
 @[inline] def readTarget (params : List String) (line : Line) (spec : String) : Result (String × List Ty) :=
   match line.resolvedCall with
   | some [] => pure (spec,[])
-  | some ts => pure (spec.takeWhile (· != '<'),ts)
+  | some ts => pure (resolvedName spec,ts)
   | none => do
     let (name,spellings) ← nameArg spec
     pure (name,← spellings.mapM (parseTy params))

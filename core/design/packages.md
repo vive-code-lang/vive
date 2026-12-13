@@ -527,8 +527,10 @@ A private helper in the defining file stays private to the provider.
 An exported fragment can call its own resident edit or exclusive-slice handler.
 The archive keeps the handler’s source signature and checked workers so the
 client can select the same operation after the provider's source is removed.
-With source available, the `sourceResidentEdit` coverage report checks that
-each retained edit adapter calls the handler selected in the defining scope. The
+With source available, `sourceProgram` replays typed calls inside the
+handlers, including `slice.exchange` and `slice.swap`. `sourceResidentEdit`
+checks that each retained edit adapter calls the handler selected in the
+defining scope. The
 [worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 traces a renamed helper to its admitted declaration by file and name.
 

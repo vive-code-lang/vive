@@ -277,7 +277,7 @@ namespace Vive.Core.Check.Elaboration
 def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
   match line.resolvedCall with
   | some [] => name = call.target
-  | some (_ :: _) => name = call.target.takeWhile (· != '<')
+  | some (_ :: _) => name = resolvedName call.target
   | none => ∃ args : List String, Vive.Core.nameArg call.target = Except.ok (name,args)
 
 theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
