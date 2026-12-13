@@ -32,11 +32,11 @@ def yieldValue (t : Token) : Compile Unit := do
       else do
         let value ← syntaxP resultOperand
         expect ";"
-        let dst ← if places.isEmpty then freshSlot (← Expressions.bindingHint true value) else pure places[0]!
+        let dst ← if let some dst := places[0]?.join then pure dst else freshSlot (← Expressions.bindingHint true value)
         expressionTo dst value
         pure #[dst]
-    if places.isEmpty then
-      modify fun s => {s with blockValue? := some (.slots names destinations join keep)}
+    if places.isEmpty || places.contains none then
+      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep)}
     closeTo keep
     Expressions.jump t.toSite join
 
@@ -45,7 +45,7 @@ private def selected (block : Compile Unit) : Compile Unit := do
   block
   if ← fallsThrough then problem opening "a value arm must yield a value or transfer control"
 
-private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array String)
+private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Compile Unit := do
   let previous := (← get).blockValue?
   let join ← freshLabel
@@ -57,16 +57,16 @@ private def intoSlots (site : Site) (block : Compile Unit) (names : Array Token)
   if fresh then
     let some (.slots _ slots ..) := result | problem names[0]! "missing match result"
     if slots.isEmpty then problem names[0]! "no yielded value establishes the type of this binding"
-    for n in names, slot in slots do nameLocal n slot
+    for n in names, slot in slots do nameLocal n slot.get!
 
 def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile Unit :=
-  intoSlots site block #[] #[place] false
+  intoSlots site block #[] #[some place] false
 
 def tupleAssign (t : Token) (block : Compile Unit) : Compile Unit := do
   let (names,fresh) ← syntaxP tupleHead
   let c := (← get).cursor
   unless Line.valueSource c.tokens c.pos do return ← discard (tupleValues names fresh)
-  let places ← if fresh then pure #[] else names.mapM (fun n => writablePlace n)
+  let places ← if fresh then pure #[] else names.mapM tuplePlace
   intoSlots t.toSite block names places fresh
 
 def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
@@ -85,7 +85,7 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
     if let some raw := ty then
       let ty := localType (← get) raw
       let dst ← freshSlot ty
-      intoSlots t.toSite block #[n] #[dst] true
+      intoSlots t.toSite block #[n] #[some dst] true
       shareInitial n dst ty rest
     else intoSlots t.toSite block #[n] #[] true
 

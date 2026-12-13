@@ -548,6 +548,7 @@ def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := fals
     unless task.results.length == outputs.length do throw "task result arity"
     effect t.toSite "unpack" [task.ticket]
     let bound ← (outputs.zip task.results).mapM fun (d,src) => do
+      if d matches .temporary then return src
       if let .binding key true := d then
         nameLocal key src false
         return src

@@ -276,9 +276,13 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
       for (dst,src) in ← stageRow destinations values true do publishOne t.toSite dst src
   finishExit t.toSite (!failing) destinations editor?
 
-/-- An arm writes to the outer destinations even if its payload
-    shadows their source spellings. -/
-def tupleValues (names : Array Token) (declaration : Bool) (places : Array String := #[]) : Compile (Array String) := do
+/-- Capture outer places before an arm can shadow them. A discard acquires
+    its physical slot and type from the first yielded row. -/
+def tuplePlace (n : Token) : Compile (Option String) :=
+  if n.text == "_" then pure none else some <$> writablePlace n
+
+def tupleValues (names : Array Token) (declaration : Bool) (places : Array (Option String) := #[]) :
+    Compile (Array String) := do
   let start ← peek
   let mut exprs := #[]
   if let some values ← syntaxP (eachOperands? names.size) then
@@ -287,15 +291,19 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array Strin
   else
     let first ← syntaxP resultOperand
     if (← peek).text == ";" then
-      let targets := if places.isEmpty then names.map (Expressions.Destination.bind · declaration)
-        else places.map Expressions.Destination.place
+      let targets : Array Expressions.Destination := if places.isEmpty then
+          names.map fun n => if n.text == "_" then .temporary else .bind n declaration
+        else places.map (·.elim .temporary .place)
       if let some slots ← bindCall? targets first then
         expect ";"
         return slots
     exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
   unless exprs.size == names.size do problem start s!"expected {names.size} tuple values, found {exprs.size}"
   if declaration then return ← declareTuple names exprs
-  let destinations ← if places.isEmpty then names.mapM (fun n => writablePlace n) else pure places
+  let destinations ← names.mapIdxM fun i n => do
+    let place ← if places.isEmpty then tuplePlace n else pure places[i]!
+    if let some dst := place then return dst
+    freshSlot (← bindingType exprs[i]!)
   if let #[dst] := destinations then expressionTo dst exprs[0]!
   else
     for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do

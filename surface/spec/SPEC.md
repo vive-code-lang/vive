@@ -1008,7 +1008,15 @@ An unnamed expression result can reuse its place on reentry when it is unanchore
 Each `_` discards one eligible result or unpacked field without binding a name.
 In `_ middle _ := triple(x)?` and `unpack row _ middle _`, the first and last
 slots keep their separate types and only `middle` becomes a local.
-Every arm of `_ middle _ := match tag` supplies those same three positions.
+Use `_ middle _ = triple(x)?` to write an existing `middle`.
+For a child returning a pair, `_ last = await child` consumes its
+observation and writes the second result to `last`.
+Tuple expressions still run in order, including those at discarded positions.
+In `_ middle _ := match tag` or `_ middle _ = match tag`, the first
+yield establishes the discarded slots' types. Later yields supply the
+same positions. An assignment selects the outer writable places before
+an arm can shadow their names. A discard cannot be read and grants no
+permission to forget an owner.
 With a shared type, `_ n:word := tick()?` evaluates the initializer once
 and binds the value to `n`. [Match and group examples](../../core/tests/integration/source_forms/logical_calls/results.py)
 

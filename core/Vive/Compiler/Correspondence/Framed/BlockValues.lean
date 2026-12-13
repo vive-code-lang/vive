@@ -36,15 +36,15 @@ def yieldValue (site : Site) (values : Phrase) : Read Unit := do
         pure slots.toArray
       else do
         let e ← liftM (values.read (← syntaxContext) Surface.Frame.resultOperand)
-        let dst ← if places.isEmpty then temporary (← (term e).toInput.typeHint true) else pure places[0]!
+        let dst ← if let some dst := places[0]?.join then pure dst else temporary (← (term e).toInput.typeHint true)
         discard <| valueInto e dst
         pure #[dst]
-    if places.isEmpty then
-      modify fun s => {s with blockValue? := some (.slots names destinations join keep)}
+    if places.isEmpty || places.contains none then
+      modify fun s => {s with blockValue? := some (.slots names (destinations.map some) join keep)}
     closeTo keep
     goto site join
 
-private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array String)
+private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (places : Array (Option String))
     (fresh : Bool) : Read Unit := do
   let previous := (← get).blockValue?
   let join ← label
@@ -56,7 +56,7 @@ private def intoSlots (site : Site) (cases : Read Unit) (names : Array Token) (p
   if fresh then
     let some (.slots _ slots ..) := result | throw "missing match result"
     if slots.isEmpty then throw "missing match result"
-    for n in names, slot in slots do nameLocal n.text slot
+    for n in names, slot in slots do nameLocal n.text slot.get!
 
 def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   let ts := subject.tokens.toArray
@@ -73,7 +73,7 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   if i > 2 then
     if let .ok (names,fresh) := Phrase.read parser (subject.take i) Surface.Frame.tupleHead then
       if names.size > 1 then
-        let places ← if fresh then pure #[] else names.mapM fun n => writablePlace n.text
+        let places ← if fresh then pure #[] else names.mapM tuplePlace
         return ← intoSlots site cases names places fresh
   if ts[i-1]!.text == "=" && (i > 2 || parser.fieldNames[ts[0]!.text]?.any (·.projected)) then
     let head := subject.take (i+1)
@@ -81,13 +81,13 @@ def matched (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
     | .error e => throw e
     | .ok stmt =>
       let some w := WrittenStore.ofStatement parser head stmt h | throw "missing match destination"
-      return ← write site w (some fun dst => intoSlots site cases #[] #[dst] false)
+      return ← write site w (some fun dst => intoSlots site cases #[] #[some dst] false)
   let (key,rest,ty,fresh) ← liftM (Phrase.read parser (subject.take i) Surface.Frame.matchDestination)
-  unless fresh do return ← intoSlots site cases #[key] #[← writablePlace key.text] false
+  unless fresh do return ← intoSlots site cases #[key] #[some (← writablePlace key.text)] false
   if let some raw := ty then
     let ty := (← read).calls.nominals.annotation raw
     let dst ← temporary ty
-    intoSlots site cases #[key] #[dst] true
+    intoSlots site cases #[key] #[some dst] true
     shareInitial key dst ty rest
   else intoSlots site cases #[key] #[] true
 

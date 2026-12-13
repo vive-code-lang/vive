@@ -214,9 +214,15 @@ def write (site : Site) (origin : WrittenStore) (block? : Option (String → Rea
     discard <| valueInto rhs dst
   | _ => throw "unsupported assignment target"
 
-def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List String := []) : Read (List String) := do
+def tuplePlace (n : Surface.Token) : Read (Option String) :=
+  if n.text == "_" then pure none else some <$> writablePlace n.text
+
+def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : List (Option String) := []) :
+    Read (List String) := do
   if let [e] := es then
-    let targets := if slots.isEmpty then names.map fun n => Destination.binding n.text fresh else slots.map Destination.place
+    let targets : List Destination := if slots.isEmpty then
+        names.map fun n => if n.text == "_" then .temporary else .binding n.text fresh
+      else slots.map (·.elim .temporary .place)
     if let some outputs ← applied? e (some targets) then return outputs
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
@@ -228,7 +234,10 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
       valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src false
     return slots
-  let places ← if slots.isEmpty then names.mapM (fun n => writablePlace n.text) else pure slots
+  let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots
+  let places ← (places.zip es).mapM fun (place,e) => do
+    if let some dst := place then return dst
+    temporary (← valueType e)
   if let [dst] := places then discard <| valueInto es.head! dst
   else publishTuple names places es
   return places

@@ -133,6 +133,49 @@ pub fn caller(n:word):word !{spawn}
         assert observe(fn, 4)[0] == 8
         self.check_framed()
 
+    def test_discarded_assignment_positions(self):
+        fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
+  guard k < 9
+  return 7, k, true
+fn tick(edit seen:word):word
+  seen +%= 1
+  return seen
+pub fn caller(k:word) -> score:word
+  _ score _ = triple(2)?
+  on fail return score
+  _ score _ = match k
+    0 =>
+      score := 4
+      yield u8(8)?, score, false
+    _ => triple(k)?
+  _ score = tick(edit score)?, score
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 6, 9)] == [5, 7, 2]
+        self.check_framed()
+        export = [NATIVE, "export", self.source, "caller", "vive_caller"]
+        self.source.write_text(self.source.read_text() + "  return _\n")
+        self.assert_rejected(export, "unknown place '_'")
+        self.source.write_text("""resource Job id:word
+fn issue(x:word) -> item:Job, value:word
+  return Job(x), x
+pub fn caller(x:word) -> value:word
+  _ value = issue(x)?
+""")
+        self.assert_rejected(export, "must be vacant")
+
+    def test_discarded_task_output(self):
+        fn = self.export("""fn pair(k:word) -> first last:word
+  return k, k + 1
+pub fn caller(k:word) -> result:word !{spawn}
+  scope
+    child := spawn pair(k)?
+    _ result = await child
+    return
+  else return 0
+""", [WORD])
+        assert observe(fn, 2)[0] == 3
+        self.check_framed()
+
     def test_scoped_unnamed_owners(self):
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?
