@@ -16,21 +16,20 @@ def contains (s : FileExports) (name : String) :=
 @[inline] def withTables (s : FileExports) (tables : Symbols) :=
   {s with tables,columns := default}
 
-@[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
-    (templates := f) : FileExports :=
-  {dest.withTables (f dest.tables src.tables) with
-    procedures := f dest.procedures src.procedures, nominals := f dest.nominals src.nominals
-    templates := templates dest.templates src.templates, codes := f dest.codes src.codes}
-
 /-- Most files leave several declaration groups empty. Reuse the
     populated index when it is the only source of entries. -/
 @[inline] def overlay (dest src : Std.HashMap String α) :=
   if src.isEmpty then dest else if dest.isEmpty then src else dest.union src
 
+@[inline] private def update (dest src : FileExports) (f : Symbols → Symbols → Symbols)
+    (protocols : Protocols) : FileExports :=
+  {dest.withTables (f dest.tables src.tables) with
+    procedures := f dest.procedures src.procedures, nominals := f dest.nominals src.nominals
+    templates := f dest.templates src.templates, codes := f dest.codes src.codes
+    protocols,inherent := overlay dest.inherent src.inherent}
+
 def merge (dest src : FileExports) :=
-  {dest.update src overlay with
-     protocols := overlay dest.protocols src.protocols
-     inherent := overlay dest.inherent src.inherent}
+  dest.update src overlay (overlay dest.protocols src.protocols)
 
 /-- Build methods from declarations of one owner before adding imports.
     Neither a re-export nor a type alias can introduce a method on its target. -/
@@ -47,26 +46,31 @@ def indexMethods (src : FileExports) : FileExports :=
 /-- An input group uses the same authored name as a template but occupies
     its own slot under the internal `..` prefix. -/
 def qualify (dest src : FileExports) (alias : String) : FileExports :=
+  let stem := alias ++ "."
   let add := fun (out members : Symbols) => members.fold (fun acc n target =>
-    let key := if n.startsWith ".." then ".." ++ alias ++ "." ++ n.drop 2 else alias ++ "." ++ n
+    let key := if n.startsWith ".." then ".." ++ alias ++ "." ++ n.drop 2 else stem ++ n
     acc.insert key target) out
-  let protocols := src.protocols.fold (fun acc n methods => acc.insert (alias ++ "." ++ n) methods) dest.protocols
-  {dest.update src add with protocols, inherent := overlay dest.inherent src.inherent}
+  let protocols := src.protocols.fold (fun acc n methods => acc.insert (stem ++ n) methods) dest.protocols
+  dest.update src add protocols
 
-private def copy (key label : String) (out members : Symbols) :=
-  (members[key]?).elim out (out.insert label)
+@[inline] private def put (out : Std.HashMap String α) (label : String) (value : Option α) :=
+  value.elim out (out.insert label)
 
 def select (dest src : FileExports) (name local_ : String) : FileExports :=
-  let add := copy name local_
-  let out := dest.update src add (fun out members => copy (".." ++ name) (".." ++ local_) (add out members) members)
-  let inherent := (src.nominals[name]?).elim dest.inherent fun id =>
-    (src.inherent[id]?).elim dest.inherent (dest.inherent.insert id)
-  let tables := if !src.tables.contains name then out.tables else
-    (src.columns.val.get.getD name #[]).foldl (fun acc (suffix,id) => acc.insert (local_ ++ suffix) id) out.tables
+  let nominal := src.nominals[name]?
+  let inherent := nominal.elim dest.inherent fun id => put dest.inherent id src.inherent[id]?
+  let tables := (src.tables[name]?).elim dest.tables fun id =>
+    (src.columns.val.get.getD name #[]).foldl (fun acc (suffix,key) =>
+      acc.insert (local_ ++ suffix) key) (dest.tables.insert local_ id)
+  let templates := if src.templates.isEmpty then dest.templates else
+    put (put dest.templates local_ src.templates[name]?) (".." ++ local_) src.templates[".." ++ name]?
   let members := src.protocols[name]?
-  let procedures := (members.getD []).foldl (fun keys m =>
-    copy (name ++ "_" ++ m) (local_ ++ "_" ++ m) keys src.procedures) out.procedures
-  {out.withTables tables with inherent,procedures,protocols := members.elim dest.protocols (dest.protocols.insert local_)}
+  let procedures := put dest.procedures local_ src.procedures[name]?
+  let procedures := (members.getD []).foldl (fun acc m =>
+    put acc (local_ ++ "_" ++ m) src.procedures[name ++ "_" ++ m]?) procedures
+  {dest.withTables tables with
+    inherent,procedures,templates,codes := put dest.codes local_ src.codes[name]?
+    nominals := put dest.nominals local_ nominal, protocols := put dest.protocols local_ members}
 
 end FileExports
 
