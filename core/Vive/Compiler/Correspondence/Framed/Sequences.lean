@@ -45,7 +45,7 @@ private def Field.access (receiver op : String) (tag : Token) (pos : Position) (
   let index ← pos.offset site
   let selected ← match field with
     | .read n => do
-      let dst ← ensure n.text layout.valueType
+      let dst ← outputPlace n.text layout.valueType
       discard <| packedRead n.toSite layout.precision (some dst) fun bits =>
         effect n.toSite op [bits, receiver, index, layout.raw] .propagate
       pure index

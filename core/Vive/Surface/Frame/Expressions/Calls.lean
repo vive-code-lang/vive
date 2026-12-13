@@ -68,13 +68,15 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     let s ← get
     if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
-  | .forwarded token | .bind token false => bindLocal token ty
+  | .bind token false => writablePlace token
+  | .forwarded token => outputPlace token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name | .word name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
-  | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
+  | .bind t false => nameType t.text
+  | .forwarded t => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
 
 private structure Residents where
   rows : Array ResidentRow := #[]

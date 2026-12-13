@@ -95,10 +95,8 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
       let cell := Expr.index base s key
       loan.elim cell fun op => Expr.unary op cell
     let key := item.item.text
-    let ty ← typeFor (at_ i)
-    let target ← if item.mode != .assign then introduce key ty
-      else if (← get).scope.fieldNames[key]?.any (·.projected) then name key
-      else ensure key ty
+    let target ← if item.mode == .assign then writablePlace key
+      else introduce key (← typeFor (at_ i))
     -- Only a full traversal proves i * width fits by testing i < byteLength / width.
     let key ← if width == 1 then pure i
       else if !independent then pure (Expr.binary (s.token "*%") i (.literalAt s width))

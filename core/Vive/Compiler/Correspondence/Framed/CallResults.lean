@@ -21,7 +21,8 @@ def Destination.type? : Destination → Read (Option String)
   | .temporary => pure none
   | .place n | .word n => typeOf n
   | .binding key true => do return (← read).source.defaults.named[key]?
-  | .forwarded key | .binding key false => do return (← nameType key) <|> (← read).source.defaults.named[key]?
+  | .binding key false => nameType key
+  | .forwarded key => do return (← nameType key) <|> (← read).source.defaults.named[key]?
 
 private def resultHints (dest : Option (List Destination)) (expected : Option String) :=
   dest.elim (pure [expected]) (·.mapM Destination.type?)
@@ -37,7 +38,8 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
     let ctx ← read
     if ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
-  | .forwarded key | .binding key false => ensure key ty
+  | .binding key false => writablePlace key
+  | .forwarded key => outputPlace key ty
 
 private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
     (expected : Option String) (hints : Bindings) : Read Callable := do

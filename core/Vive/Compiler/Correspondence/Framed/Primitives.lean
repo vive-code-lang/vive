@@ -23,14 +23,6 @@ private def needsPlace (key : String) : Read Bool := do
   unless (← get).hasPlace key do return true
   return (← nameType key).isNone
 
-private def inferOutput (key ty : String) (site : Option Site := none) : Read String := do
-  unless (← get).scope.inner do return ← introduce key ty
-  let before := (← get).program.locals.size
-  let place ← if (← read).shared.get.contains key then ensure key ty else introduce key ty
-  if let some s := site then
-    if (← get).program.locals.size != before then beginResult s place ty
-  return place
-
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
 def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
@@ -49,7 +41,8 @@ def freshResults (site : Site) (callee : Callable) (args : List String) (store :
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| inferOutput key place.ty (some site)
+      let dst ← introduce key place.ty
+      if (← get).scope.inner then beginResult site dst place.ty
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
@@ -169,7 +162,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
       if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
           if (← needsPlace dst) then
-            discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
+            discard <| introduce dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
@@ -179,7 +172,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if (← needsPlace n) then discard <| inferOutput n field
+      if (← needsPlace n) then discard <| introduce n field
   return root :: expanded
 
 /-- A name in a procedure-operand position denotes a target. Declared
@@ -254,7 +247,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   if target = "ranges.call" then return ← op.issuePair false c site edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
-      if Surface.Frame.simpleDestination dst then discard <| ensure dst "word"
+      if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts target op.operands
   let args := arguments c (← get).scope.names target xs
   if logical && ["clear", "drop"].contains target && args.length > 1 then

@@ -339,10 +339,9 @@ end Callables
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
 def RecordShapes.withSelections (shapes : RecordShapes) (calls : Callables) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
-    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {}) : Option ValueNames :=
   let find := fun root =>
-    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+    shapes.placeType? types (bindings.getD root root) <|>
       shapes.indexedAliasType? aliases root
   let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
     if let .field name := access then guard (shapes.selectedNames.contains name)

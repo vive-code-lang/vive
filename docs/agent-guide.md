@@ -131,7 +131,7 @@ fn settle(val balance, amount) -> left short
 | Borrow | `r := &item` |
 | Borrow a host row | `view row := group.rows[i]` |
 
-`=` can introduce a procedure-local place. Put labels on separate lines. Nested `:=` shadows outer names after the initializer. Declare primitive destinations before use. A vacant slot has no readable value.
+`=` requires a known place, including a vacant output. Put labels on separate lines. Nested `:=` shadows outer names after the initializer. Declare primitive destinations before use. A vacant slot has no readable value.
 
 **Assignment makes an output live.** For success-only `-> total`, accumulate into `acc := 0` across fallible steps, then `return acc`. For partial progress initialize `total` and declare `-> total ! total`.
 

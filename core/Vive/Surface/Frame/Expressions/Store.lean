@@ -60,7 +60,7 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
       let used ← match action with
         | .read root op => do
           let field ← name
-          let n ← bindLocal field format.valueType
+          let n ← outputPlace field format.valueType
           if cursor == some n then problem field "the cursor and field destination must be distinct"
           discard <| packedRead field.toSite format.precision (some n) fun bits =>
             emit field.toSite [op,bits,root,index,format.raw,"?"]
@@ -282,8 +282,7 @@ def store (field : Bool) : Compile Unit := do
     writableProjection base
     let (op,rhs) ← assignment
     let value := Surface.Parser.updated op base rhs
-    let dst ← if op.isSome then assignmentPlace t value else resolve t.text
-    unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit
+    let dst ← writablePlace t
     expressionTo dst value
     expect ";"
     return
