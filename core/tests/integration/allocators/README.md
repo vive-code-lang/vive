@@ -3,12 +3,10 @@
 A record can name the C functions used to allocate and release blocks of its instances. The [pool module](pool.vive) uses the same functions for cells holding words and for cells holding rows.
 
 ```vive
-pub record Cell<T> align 64 allocator c pool_alloc pool_free {
-  value:T;
-}
+pub record Cell<T> align 64 allocator c pool_alloc pool_free value:T
 ```
 
-The line-oriented Core declaration is `record Cell<T> align 64 allocator c pool_alloc pool_free value:T`. Both `align` and `repr C` are optional. The compiler chooses an allocator from the resident type, so a buffer, sparse table or box needs no allocator field. A buffer of cells uses their allocator. A buffer of inline arrays of cells inherits their alignment and uses the default allocator for the arrays. Each nested owned block follows its own policy. See [object layout](../objects/README.md#allocation).
+Both `align` and `repr C` are optional. The compiler chooses an allocator from the resident type, so a buffer, sparse table or box needs no allocator field. A buffer of cells uses their allocator. A buffer of inline arrays of cells inherits their alignment and uses the default allocator for the arrays. Each nested owned block follows its own policy. See [object layout](../objects/README.md#allocation).
 
 ## Align a fresh payload
 
