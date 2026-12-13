@@ -11,28 +11,32 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1];BIN=CORE/".lake/build/bin"
 MAX=(1<<64)-1
-FAMILIES={"vector":("Vector","vector_transfer"),"heap":("BinaryHeap","binary_heap"),"deque":("Deque","deque_shrink")}
+FAMILIES={
+    "vector": ("Vector", "import std.owned_vector (Vector, vector_init, vector_capacity, vector_push, vector_pop, "
+                        "vector_shrink_to, vector_shrink_to_fit)"),
+    "heap": ("BinaryHeap", "import std.heap_storage (BinaryHeap, heap_init, heap_capacity, heap_push, heap_pop, "
+                          "heap_shrink_to, heap_shrink_to_fit)"),
+    "deque": ("Deque", "import std.owned_deque (Deque, deque_init, deque_capacity, deque_push_front, deque_push_back, "
+                       "deque_pop_front)\nimport std.deque_shrink (deque_shrink_to, deque_shrink_to_fit)"),
+}
 
 
 def fixture(tmp,kind,payload="owner"):
-    typ,module=FAMILIES[kind];table=f"{typ}<{payload}>"
+    typ,imports=FAMILIES[kind];table=f"{typ}<{payload}>"
     text=(HERE/"trace.vive.in").read_text()
-    cap=("buffer.capacity cap q\n  return ok" if kind=="vector" else
-         f"locals root:ref<{table}>\n  ref.local root q\n  call {kind}_capacity_ref<{payload}> root cap -> yes no\n"
-         "yes:\n  drop root\n  return ok\nno:\n  drop root\n  return err")
     push=(f"call {kind}_push<{payload}> q item -> pushed retained" if kind!="deque" else
           f"lt i front -> left right\nleft:\n  call deque_push_front<{payload}> q item -> pushed retained\n"
           f"right:\n  call deque_push_back<{payload}> q item -> pushed retained")
     owned=payload=="owner"
     pop=kind+("_pop_front" if kind=="deque" else "_pop")
-    parts=dict(MODULE=module,TYPE=table,CAP=cap,INIT=f"{kind}_init<{payload}>",PUSH=push,
+    parts=dict(IMPORTS=imports,TYPE=table,CAPACITY=f"{kind}_capacity<{payload}>",INIT=f"{kind}_init<{payload}>",PUSH=push,
                FIT=f"{kind}_shrink_to_fit<{payload}>",SHRINK=f"{kind}_shrink_to<{payload}>",POP=f"{pop}<{payload}>",
                ITEM_LOCALS="tail:word item:owner" if owned else "item:word",
                NEW_ITEM="xor tail i 90\n  owner.from item i tail else discard" if owned else "set item i",
                READ_TAG="owner.load tag item 0 else bad_item" if owned else "set tag item",
                BAD_ITEM="bad_item:\n  drop item\n  jump discard\n" if owned else "")
     for k,v in parts.items():text=text.replace("@"+k+"@",v)
-    src=tmp/(kind+".vive");src.write_text(text.replace("../../std/",os.path.relpath(CORE/"std",tmp)+"/"))
+    src=tmp/(kind+".vive");src.write_text(text)
     return src
 
 
@@ -66,9 +70,9 @@ def model(kind,case,deny):
 
 
 def custody(tmp,kind):
-    typ,module=FAMILIES[kind];q=typ+"<Ticket>"
-    src=tmp/"custody.vive";path=os.path.relpath(CORE/"std"/(module+".vive"),tmp)
-    base=f"import {path}\nresource Ticket data:owner\nproc probe in q:{q} floor:word ok = err =\n"
+    typ,imports=FAMILIES[kind];q=typ+"<Ticket>"
+    src=tmp/"custody.vive"
+    base=f"{imports}\nresource Ticket data:owner\nproc probe in q:{q} floor:word ok = err =\n"
     for suffix,param in (("to"," floor"),("to_fit","")):
         call=f"  call {kind}_shrink_{suffix}<Ticket> q{param} -> ok_ no\n"
         src.write_text(base+call+"ok_:\n  return ok\nno:\n  return err\nend\n")

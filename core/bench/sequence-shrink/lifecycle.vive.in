@@ -1,6 +1,6 @@
-import @FAMILY@.vive
+import "@FAMILY@.vive" (shrink_trace)
 
-proc @KIND@ in n:word mode:word h?:word ok = h err =
+pub proc @KIND@ in n:word mode:word h?:word ok = h err =
   locals len:word front:word floor:word fit:word report:word
   shr len n 1
   set fit 1

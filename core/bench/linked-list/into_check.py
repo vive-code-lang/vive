@@ -19,7 +19,7 @@ def sources(tmp):
     source = source.replace('std.deque_storage', 'std.linked_list')
     source = source.replace('DequeIntoIter','ListIntoIter').replace('Deque','LinkedList').replace('deque_','list_')
     # Recover the linked list's exact remaining length at the same observation point.
-    source = source.replace('list_capacity_ref','list_len')
+    source = source.replace('list_capacity','list_len')
     typed, raw = tmp/'typed.vive', tmp/'raw.vive'
     typed.write_text(source)
     source = '\n'.join(row for row in source.splitlines() if not row.startswith("import std.list_into_iter"))
