@@ -30,6 +30,26 @@ run_cmd do
       | throwError "incorrect padded prefix in the exported worker"
 
 run_cmd
+  -- The common prefix compares two local windows in each group.
+  let src ← Vive.Compiler.load "../../core/std/byte_scans.vive"
+  let name := "byte_common_prefix"
+  let (graph,_) ← IO.ofExcept (src.prepareRoots name)
+  for fast in [false,true] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph name src (some fast))
+
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn change(edit data:mutbytes, first count:word) -> n:word
+  range := edit data[first, count]
+  if count > 0
+    range[0] = 41
+  return count")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "change")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "change" src)
+  for (before,after) in [("(size_t)a1 :", "(size_t)a2 :"), (": a0.data)", ": NULL)")] do
+    let definitions := a.product.unit.definitions.map (·.replace before after)
+    if (Native.ViewC.Group.readGroup a.graph "change" a.header.wrapper.target {a.product.unit with definitions}).isOk then
+      throwError "accepted a changed mutable window at {before}"
+
+run_cmd
   -- A strict upper bound of 16 excludes the initial probe. Raising it by one admits the probe.
   for (limit,grouped) in [(16,false),(17,true)] do
     let src ← IO.ofExcept (Vive.Compiler.fromSource s!"pub fn field(data:bytes):word

@@ -22,6 +22,7 @@ theorem stable (upd : C.Views.Update vars s b t) : Stable vars b s t := by
     intro i h
     unfold touched
     split <;> first | contradiction | simp [loc,h]
+  | view dst => exact changed (by simp [touched,dst])
   | ref cap =>
     obtain ⟨_,_,_,which,_,_,_,rfl⟩ := captured cap
     exact changed (by simp [touched,which])

@@ -110,6 +110,7 @@ theorem changed (pins : Pinned w label s) (safe : anchored w b) (action : Update
       unfold touched
       split <;> first | contradiction | simp [loc,number]
     exact update fetch next pins change_ (by simp)
+  | view dst => exact update fetch next pins (by simp [touched,dst]) (by simp)
   | ref cap =>
     obtain ⟨i,j,x,which,src,v,_,rfl⟩ := captured cap
     simp only [anchored,which,src,Bool.and_eq_true,decide_eq_true_eq,bne_iff_ne] at safe

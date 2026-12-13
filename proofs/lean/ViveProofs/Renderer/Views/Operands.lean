@@ -12,14 +12,16 @@ open Workers (WordVal word_cast)
 variable {get : C.Scalar.Lookup} {operand : Arg}
 variable {vars : Vars} {m : Reference.Memory} {s : Reference.Slots} {c : C.Views.Slots} {i : Nat}
 
-theorem number_bound {p : Place} (pos : C.Views.number? vars p = some i) : i < vars.length := by
-  unfold C.Views.number? at pos
-  split at pos
-  · contradiction
-  have yes := (Option.filter_eq_some.mp pos).2
+private theorem named_bound (hit : C.Views.namedAt vars i) : i < vars.length := by
   cases h : vars[i]? with
-  | none => simp [h] at yes
+  | none => simp [C.Views.namedAt,h] at hit
   | some v => exact (List.getElem?_eq_some_iff.mp h).1
+
+theorem number_bound {p : Place} (pos : C.Views.number? vars p = some i) : i < vars.length :=
+  named_bound (C.Views.named_number pos)
+
+theorem index_bound {p : Place} (pos : C.Views.index? vars p = some i) : i < vars.length :=
+  named_bound (C.Views.named_index pos)
 
 theorem wide {p : Place} (pos : word? vars p = some i) : C.Views.number? vars p = some i ∧ C.Views.word32 vars i = false := by
   simpa [word?,Option.filter_eq_some] using pos

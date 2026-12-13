@@ -9,7 +9,7 @@ open C.Views (Vars Block Worker)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
 
 def atom : Op → Bool
-  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. => true
+  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. | .openWindow .. => true
   | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
   | _ => false
 

@@ -80,19 +80,27 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
 
-def loan (q : CheckedProc) (vars : Vars) (y : Nat) : Op → C.Views.Block → Prop
+def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
+instance : Decidable (editable vars i) := by unfold editable; infer_instance
+
+def windowLoan (vars : Vars) (src : WindowBorrow Nat Arg) (b : C.Views.Call.ByteWindow) :=
+  src.series?.isNone ∧ C.Views.view? vars b.dst = some src.dst ∧
+  (vars[src.dst]?).map (·.mode.kind) = some (.bytes b.edit) ∧
+  C.Views.view? vars b.parent = some src.source ∧ (editable vars src.dst → editable vars src.source) ∧
+  reads vars src.start b.start ∧ reads vars src.count b.count
+instance : Decidable (windowLoan vars src b) := by unfold windowLoan; infer_instance
+
+def loan (q : CheckedProc) (vars : Vars) (y n : Nat) : Op → C.Views.Block → Prop
   | .borrow dst src ⟨false,[]⟩,.borrow p a label =>
       (q.decl.slots[src]?).map (·.ty) = some .word ∧ C.Views.loan? vars p = some dst ∧
         C.Views.word? vars a = some src ∧ label = C.label y
   | .scalar dst (.project src ⟨true,[]⟩),.assign p (.load (.outer (.deref a))) label =>
       C.Views.word? vars p = some dst ∧ C.Views.loan? vars a = some src ∧
         C.Views.number? vars (.deref a) = none ∧ label = C.label y
+  | .openWindow w,.window a yes no => yes = C.label y ∧ no = C.label n ∧ windowLoan vars w a
   | .endLoans _,.jump label => label = C.label y
   | _,_ => False
-instance : Decidable (loan q vars y op b) := by unfold loan; split <;> infer_instance
-
-def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
-instance : Decidable (editable vars i) := by unfold editable; infer_instance
+instance : Decidable (loan q vars y n op b) := by unfold loan; split <;> infer_instance
 
 def window (vars : Vars) (source : Nat) : Option (CallWindow × Bool) → Option C.Views.Call.Window → Prop
   | none,none => True

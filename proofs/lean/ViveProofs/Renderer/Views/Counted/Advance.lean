@@ -39,7 +39,7 @@ private theorem untouched {vars : Vars} {s t : Slots} {b : Statement} (ok : reta
     cases e
     have apart : j ≠ i := by simpa [retains,target,slot] using ok
     simp [readWord,apart]
-  | ref _ => cases b <;> cases eq
+  | ref _ | view _ => cases b <;> cases eq
 
 private theorem updated {vars : Vars} {p : C.Scalar.Place} {s t : Slots} (pos : word? vars p = some i)
     (other : i ≠ j) (put : putWord vars s p value_ = some t) :

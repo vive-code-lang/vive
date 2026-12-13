@@ -52,6 +52,7 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
   case scalar => exact scalar_inputs types reads
+  case openWindow => exact .inr (.inl (series_inputs types reads))
   case equalViews => exact .inr (.inl (equal_views types reads))
   all_goals
     have refs := sources reads

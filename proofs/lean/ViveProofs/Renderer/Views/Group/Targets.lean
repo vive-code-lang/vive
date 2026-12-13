@@ -57,6 +57,9 @@ theorem eval (b : Block) :
     split <;> rfl
   | seeking _ | spanCopy _ | prefixScan _ | lanes _ | scan _ | copying _ | mapping _ | affine _ | rectangle _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
   | borrow _ _ _ | assign _ _ _ | equal _ _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
+  | window w y n =>
+    simp [Function.comp_def,target,Block.eval,status,frame]
+    congr 1; funext child; cases child <;> simp [Function.comp_def,status,frame]
   | branch c y n =>
     simp [Function.comp_def,target,Block.eval,status,frame]
     congr 1; funext b; cases b <;> rfl

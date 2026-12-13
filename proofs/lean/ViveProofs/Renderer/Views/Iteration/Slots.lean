@@ -84,22 +84,18 @@ theorem Keeps.restore {w : Worker} {site : C.Views.Call.Site} (placed : site.rou
 
 theorem kept {b : Block} (change_ : C.Views.Update vars s b t) : Keeps vars s t := by
   intro i
-  unfold readWord
+  have kept {j : Nat} (v) (bound : j < vars.length) :
+      readWord (s.set! j v) (vars.length+i) = readWord s (vars.length+i) := by
+    simp [readWord,show j ≠ vars.length+i by omega]
   cases change_ with
   | same => rfl
   | word _ put =>
     obtain ⟨j,pos,more⟩ := Option.bind_eq_some.mp put
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp more
-    have bound := number_bound pos
-    cases done
-    simp [Array.set!_eq_setIfInBounds,show j ≠ vars.length+i by omega]
+    cases done; exact kept _ (number_bound pos)
+  | view dst => exact kept _ (index_bound (Option.filter_eq_some.mp dst).1)
   | ref made =>
     obtain ⟨j,_,_,pos,_,_,_,rfl⟩ := captured made
-    obtain ⟨_,hit⟩ := Option.filter_eq_some.mp pos
-    have bound : j < vars.length := by
-      by_cases h : j < vars.length
-      · exact h
-      simp [List.getElem?_eq_none (Nat.le_of_not_gt h)] at hit
-    simp [Array.set!_eq_setIfInBounds,show j ≠ vars.length+i by omega]
+    exact kept _ (index_bound (Option.filter_eq_some.mp pos).1)
 
 end ViveProofs.Renderer.Views.Iteration

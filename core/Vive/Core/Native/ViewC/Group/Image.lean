@@ -45,7 +45,7 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
       (output : Produces f.worker x y pair t) :
       Rule name members f pc loc (.step (.bin op dst x y) next no) (.product t)
-  | loan (h : loan f.proc f.worker.vars y op b) : Rule name members f pc loc (.step op y n) b
+  | loan (h : loan f.proc f.worker.vars y n op b) : Rule name members f pc loc (.step op y n) b
   | call (child : Member p texts) (known : child ∈ members) (path : Bridge f child site xs ws y n) :
       Rule name members f pc loc (.step (.call child.key.1 [] xs ws) y n) (.call site)
 
@@ -106,7 +106,7 @@ where
     else match ins,b with
       | .step ..,.byte .. => .error "unproved byte access"
       | .step ..,.packed _ => .error "unproved packed access"
-      | .step op y _,b => if h : loan f.proc f.worker.vars y op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
+      | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
       | _,_ => .error "unrecognized block"
 
 inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member p texts)) (f : Member p texts)

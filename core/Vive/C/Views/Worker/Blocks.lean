@@ -59,6 +59,7 @@ inductive Block where
   | byte (guard : Option Expr) (transfer : Transfer)
   | ret (success : Bool)
   | equal (dst left right : Place) (target : String)
+  | window (w : Call.ByteWindow) (yes no : String)
   | prefixScan (p : Prefix.Plan)
   deriving DecidableEq, Repr
 
@@ -202,6 +203,14 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   | some label => return ⟨label,s,m⟩
   | none => t.apply profile vars s m offset arg
 
+def Call.ByteWindow.child? (w : Call.ByteWindow) (vars : Vars) (s : Slots) (m : Heap) : Option (Option Descriptor) := do
+  let d ← getView vars s w.parent
+  let count ← value (lookup vars s) w.count
+  if count > d.len then return none
+  let offset ← value (lookup vars s) w.start
+  if offset > d.len - count then return none
+  return some (← d.child? m offset count)
+
 def Numeric.form : Block → Option Floating.Fragment
   | .assign dst e next => some ⟨none,dst,.integer e,next⟩
   | .calculation (.guarded g) => some ⟨some (g.condition,g.refusal),g.dst,.integer g.expr,g.finish⟩
@@ -215,6 +224,12 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.H
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
+  | .window w yes no =>
+    match ← w.child? vars s m with
+    | none => return .running ⟨no,s,m⟩
+    | some child =>
+      let i ← view? vars w.dst
+      return .running ⟨yes,s.set! i (some (.view child)),m⟩
   | .equal p left right l =>
     let same ← equalBytes m (← getView vars s left) (← getView vars s right)
     return .running ⟨l,← putWord vars s p (if same then 1 else 0),m⟩

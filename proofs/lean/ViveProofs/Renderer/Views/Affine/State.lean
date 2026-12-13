@@ -57,7 +57,7 @@ private theorem current {b : Block} (simple : Plain b) (ran : b.eval vars s heap
   generalize f.slots = out at h ⊢
   cases h with
   | same => rfl
-  | ref => contradiction
+  | ref | view => contradiction
   | word known made =>
     obtain ⟨n,where_,rest⟩ := Option.bind_eq_some.mp made
     obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp rest

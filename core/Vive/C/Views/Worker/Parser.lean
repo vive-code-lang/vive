@@ -58,6 +58,7 @@ where
     if let some (p,tail) := Rectangle.Parser.parse ts then return (.rectangle p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
+    if let some (b,y,n,tail) := Call.Parser.byteWindow ts then return (.window b y n,tail)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
     if let some (f,tail) := Scalar.Parser.fragment ts then

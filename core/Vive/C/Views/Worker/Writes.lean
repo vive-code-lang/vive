@@ -2,7 +2,7 @@
 import Vive.C.Views.Worker.Width
 import Vive.C.Views.Worker.Labels
 
-/-! A direct transfer writes at most one scalar object in the
+/-! A direct transfer writes at most one local object in the
     automatic frame. Byte stores update their backing allocation. -/
 namespace Vive.C.Views
 variable {vars : Vars} {s : Slots} {f u : Frame} {b : Block}
@@ -20,6 +20,7 @@ def Block.output : Block → Option Scalar.Place
 inductive Update (vars : Vars) (s : Slots) : Block → Slots → Prop where
   | same : Update vars s code s
   | word (target : code.output = some p) (put : putWord vars s p n = some t) : Update vars s code t
+  | view {w : Call.ByteWindow} (dst : view? vars w.dst = some i) : Update vars s (.window w yes no) (s.set! i (some (.view child)))
   | ref (made : capture vars s dst src = some t) : Update vars s (.borrow dst src label) t
 
 theorem captured (h : capture vars s dst src = some t) :
@@ -90,6 +91,12 @@ theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
   | seeking _ | prefixScan _ | spanCopy _ | lanes _ | scan _ | copying _ | mapping _ | affine _ | rectangle _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | call _ | tiled _ | counted _ | product _ | calculation _ => cases run_
   | ret _ => cases run_
   | jump l => cases run_; exact ⟨.head _,.same⟩
+  | window w y n =>
+    obtain ⟨_,_,result⟩ := Option.bind_eq_some.mp run_
+    split at result
+    · cases result; exact ⟨by simp [Block.targets],.same⟩
+    · obtain ⟨_,dst,ret⟩ := Option.bind_eq_some.mp result
+      cases ret; exact ⟨.head _,.view dst⟩
   | borrow p q l =>
     obtain ⟨_,cap,ret⟩ := Option.bind_eq_some.mp run_
     cases ret
@@ -119,6 +126,15 @@ theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     cases eq
     exact packed_step packed_
 
+private theorem Normalized.nonword (state : Normalized vars s) (v : Value) (other : ∀ x, v ≠ .word x) :
+    Normalized vars (s.set! i (some v)) := by
+  intro j x seen
+  by_cases eq : i = j
+  · subst j
+    have inside : i < s.size := by simpa using (Array.getElem?_eq_some_iff.mp seen).1
+    simp [inside,other] at seen
+  · exact state (by simpa [eq] using seen)
+
 theorem Normalized.statement (state : Normalized vars s) (ran : b.eval vars s heap = some (.running f)) :
     Normalized vars f.slots := by
   have change_ := (Block.successor ran).2
@@ -126,11 +142,9 @@ theorem Normalized.statement (state : Normalized vars s) (ran : b.eval vars s he
   cases change_ with
   | same => intro i x h; exact state h
   | word _ put => intro i x h; exact state.put put h
+  | view _ => intro j x seen; exact state.nonword _ (by simp) seen
   | ref cap =>
-    obtain ⟨i,_,_,_,_,_,live,rfl⟩ := captured cap
-    intro j x seen
-    by_cases eq : i = j
-    · subst j; simp [live] at seen
-    · exact state (by simpa [eq] using seen)
+    obtain ⟨i,_,_,_,_,_,_,rfl⟩ := captured cap
+    intro j x seen; exact state.nonword _ (by simp) seen
 
 end Vive.C.Views

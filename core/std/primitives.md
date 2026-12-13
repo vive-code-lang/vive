@@ -350,6 +350,10 @@ and memory on the Reference machine. The
 [authored library check](../../proofs/lean/checks/Authored.lean)
 reports the per-byte term of each instruction bound.
 
+Run `./dev coverage std.byte_scans byte_common_prefix` from the repository
+root for the C export. The [`renderedViews` claim](../design/checked-declarations.md#check-proof-coverage)
+covers the local windows used by each group comparison in both C profiles.
+
 ### Encode Base64 or decode a prefix
 
 The [Base64 routines](base64.vive) borrow `dst:mutbytes` and write into

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Loans.Anchors
-import ViveProofs.Renderer.Views.Active
+import ViveProofs.Renderer.Views.Loans.Window
 import Vive.Core.Native.ViewC.Group.Routing
 
 /-! A private word loan associates the logical immutable value with the actual captured automatic. Dereferencing either the local or inherited pointer reads that value. -/
@@ -13,15 +13,12 @@ open Core.Typing (WellTyped)
 open FrameOccupancy.Composition
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots}
 
-theorem atomic (rule : ViewC.Group.loan q vars y op b) : atom op := by
+theorem atomic (rule : ViewC.Group.loan q vars y n op b) : atom op := by
   unfold ViewC.Group.loan at rule
   split at rule <;> first | rfl | contradiction
 
-private theorem loanBound (h : C.Views.loan? vars p = some i) : i < vars.length := by
-  have ok := (Option.filter_eq_some.mp h).2
-  cases get : vars[i]? with
-  | none => simp [get] at ok
-  | some v => exact (List.getElem?_eq_some_iff.mp get).1
+private theorem loanBound (h : C.Views.loan? vars p = some i) : i < vars.length :=
+  index_bound (Option.filter_eq_some.mp h).1
 
 private theorem survives (slots : List Nat) (state : Storage n m s c homes) :
     Storage n m (slots.foldl (fun a i => a.set! i none) s) c homes := by
@@ -49,7 +46,7 @@ private theorem refer (ran : runOp policy s m (.scalar dst (.project src ⟨true
 
 theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
     (site : q.code[pc]? = some (.step op y n)) (state : Storage vars.length m s c homes) [Named homes vars]
-    (pins : Pinned worker label c) (rule : ViewC.Group.loan q vars y op b) (ran : runOp policy s m op = .ok effect) :
+    (pins : Pinned worker label c) (rule : ViewC.Group.loan q vars y n op b) (ran : runOp policy s m op = .ok effect) :
     Follows b vars m c y n effect homes := by
   unfold ViewC.Group.loan at rule
   split at rule
@@ -69,6 +66,8 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
     refine assigned state dst (integer ?_)
     simp [Workers.WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,no,src,pins.deref loc]
     rfl
+  · obtain ⟨rfl,rfl,window⟩ := rule
+    exact openWindow state window ran
   · cases ran
     cases rule
     exact ⟨_,rfl,survives _ state,.refl⟩

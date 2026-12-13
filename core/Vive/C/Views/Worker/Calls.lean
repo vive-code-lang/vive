@@ -16,6 +16,15 @@ structure Window where
   stride : Nat
   deriving DecidableEq, Repr
 
+/-- A local byte view with an offset and length measured in bytes. -/
+structure ByteWindow where
+  dst : Place
+  edit : Bool
+  parent : Place
+  start : Expr
+  count : Expr
+  deriving DecidableEq, Repr
+
 def Window.bounds (size a b : Expr) : List Expr :=
   [.binary .gt a size,.binary .gt b (.binary .sub size a)]
 
@@ -87,6 +96,18 @@ def operand : Tokens → Option (Operand × Tokens)
     let (value, .symbol ")" :: rest) ← literal true ts | none
     return (value,rest)
   | ts => literal false ts <|> (Scalar.Parser.actual ts).map fun (var,tail) => (.actual var,tail)
+
+/-- The guarded assignment uses the same parent, count and offset
+    in its bounds tests and its descriptor literal. -/
+def byteWindow (ts : Tokens) : Option (ByteWindow × String × String × Tokens) := do
+  let .name "if" :: .symbol "(" :: ts := ts | none
+  let (.unary .logicalNot (.unary .logicalNot outside), .symbol ")" :: ts) ← Scalar.Parser.expression {} ts | none
+  let (refused,ts) ← Scalar.Parser.jump ts
+  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
+  let (.child false edit child,.symbol ";" :: ts) ← operand ts | none
+  guard (child.stride == 1 && terms outside == child.tests)
+  let (accepted,ts) ← Scalar.Parser.jump ts
+  return (⟨dst,edit,child.parent,child.start,child.count⟩,accepted,refused,ts)
 
 def call (ts : Tokens) : Option (Site × Tokens) := do
   if let some (site,rest) := Scalar.Parser.invocationWith operand ts then return (⟨site,none⟩,rest)

@@ -39,18 +39,10 @@ private def comparison (ts : Tokens) : Option Block := do
   let (b,[]) ← Views.comparison Block.equal ts | none
   return b
 
-/-- The guarded byte window installs a descriptor only when both bounds
-    fit. Match all uses of its parent and both coordinates. -/
 private def byteWindow (w : Worker) (ts : Tokens) : Option Block := do
-  let .name "if" :: .symbol "(" :: ts := ts | none
-  let (.unary .logicalNot (.unary .logicalNot outside), .symbol ")" :: ts) ← Scalar.Parser.expression {} ts | none
-  let (refused,ts) ← Scalar.Parser.jump ts
-  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
-  let (.child false edit child,.symbol ";" :: ts) ← Views.Call.Parser.operand ts | none
-  guard (kind w.vars dst == some (if edit then "vv_mutbytes" else "vv_bytes"))
-  guard (child.stride == 1 && Views.Call.terms outside == child.tests)
-  let (accepted,[]) ← Scalar.Parser.jump ts | none
-  return .object (.window dst child.parent child.start child.count 1 1 .same accepted refused)
+  let (b,yes,no,[]) ← Views.Call.Parser.byteWindow ts | none
+  guard (kind w.vars b.dst == some (if b.edit then "vv_mutbytes" else "vv_bytes"))
+  return .object (.window b.dst b.parent b.start b.count 1 1 .same yes no)
 
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then

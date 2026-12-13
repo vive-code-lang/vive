@@ -23,6 +23,7 @@ def gate (t : Ordered) := {t with yes := name t.yes, no := name t.no}
 
 def target : Block → Block
   | .jump l => .jump (name l)
+  | .window w y n => .window w (name y) (name n)
   | .borrow p q l => .borrow p q (name l)
   | .assign p e l => .assign p e (name l)
   | .equal p x y l => .equal p x y (name l)
