@@ -248,9 +248,16 @@ def _selectors(src, owner):
                 yield src.offset(line, column), (call.rsplit(":", 1)[0], name)
 
 
+def syntax_scope(src):
+    return src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
+
+
+def syntax_names(value):
+    return {t.partition(".")[0] for t in re.findall(r"[A-Za-z_][\w.]*", value)}
+
+
 def _syntax_reads(files, owner, words):
-    bindings = {src: src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
-                for src in files.values()}
+    bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
         for pos, (path, value) in chain(src.trace("syntax_read"), _selectors(src, owner)):
@@ -259,7 +266,7 @@ def _syntax_reads(files, owner, words):
             caller = files.get(Path(src.locate(path)))
             if not fragment or not caller or caller is src:
                 continue
-            names = {t.partition(".")[0] for t in re.findall(r"[A-Za-z_][\w.]*", value)}
+            names = syntax_names(value)
             # The qualifier may have been inserted before a short code member.
             # A substituted default can also read its caller's selected family.
             if pos not in qualified:
@@ -297,6 +304,7 @@ def rewrite(files, sdk=()):
             site = f"{src.path}:{line}"
             rows[site] = src, row
             if active and row[0].column > margin:
+                src.template_lines[line] = header
                 labels = [t.text for t in row]
                 words[site] = set(labels)
                 if family:
@@ -318,6 +326,7 @@ def rewrite(files, sdk=()):
                             active.bound.add(name)
             elif site in fragments and any(t.text in ("fragment", "family") for t in row[:2]):
                 active, margin = fragments[site], row[0].column
+                header = line
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
                 active.default_names = {t.text for t in row[begin:]}

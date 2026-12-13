@@ -553,6 +553,24 @@ def implicit_result(path, draft, vive):
     assert main(args, draft=draft, vive=vive) == 0
     assert run(vive, "run", path, "--entry", "main")["result"] == 42
 
+    # One worker name, three input layouts and two independently chosen widths.
+    shutil.copyfile(HERE / "caller_widths.vive491", path.with_name("advance.vive"))
+    a, b = path.with_name("small.vive"), path.with_name("wide.vive")
+    a.write_text("import advance.vive\ntype Local = u8\nplaces: Local\nplaces carry:word\n"
+                 "instantiate Advance step x\nfn main():word => word(step(255, 255)?)\n")
+    b.write_text("import advance.vive\ntype Local = word\nplaces: Local\n"
+                 "namespace high\ninstantiate Advance step x\n"
+                 "namespace low\nplaces carry:u8\ninstantiate Advance step x\nnamespace\n"
+                 "fn main():word => low_step(255, 255)? * 1000 + high_step(255, 255)?\n")
+    for compiler in (draft / "core/.lake/build/bin/surfaceCompiler", vive):
+        if compiler == vive:
+            assert main(["--write", str(a), str(b)], draft=draft, vive=vive) == 0
+        for caller, value in ((a, 0), (b, 255256)):
+            assert run(compiler, "run", caller, "--entry", "main")["result"] == value
+            binary = path.with_suffix(".bin")
+            run(compiler, "build", caller, "--entry", "main", "-o", binary)
+            assert run(binary)["rows"][0]["word"] == value
+
 
 def case_call(path, draft, vive):
     source = """variant Report = Value payload:word derive copy forget

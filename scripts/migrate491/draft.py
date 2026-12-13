@@ -57,6 +57,7 @@ class Draft(Source):
         self.column_inputs = report["columnInputs"]
         self.static_lists = {}
         self.added_inputs = {}
+        self.template_lines = {}
         self.origins = report["origins"]
         self.indents = {}
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))
@@ -122,6 +123,8 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
+                if name == "shared_roles":
+                    payload = (filename, line), payload
                 single = name in ("columns", "bare_members", "member_prefixes", "member_shadows")
                 path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)
                 src = sources.get(path)

@@ -1,10 +1,14 @@
 """Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from itertools import groupby
+from pathlib import Path
 import re
 
+from .captures import syntax_names, syntax_scope
 from .draft import Token
+from .numbers import instance_arguments, instance_key
 
 PHYSICAL = {"proc": "proc", "raw_method": "method", "map": "map"}
 
@@ -35,6 +39,10 @@ class Header:
     @property
     def end(self):
         return self.tokens[-1].end
+
+    @property
+    def typed_result(self):
+        return any(t.text == ")" and u.text == ":" for t, u in zip(self.tokens, self.tokens[1:]))
 
 
 def _selections(src):
@@ -226,9 +234,9 @@ def _vacancies(src, h):
             src.replace(name.start, name.end, lambda render, n=name: render(n.start, n.end) + "?")
 
 
-def _result(src, h):
+def _result(src, h, inherited):
     tokens = h.tokens
-    types = {s.anonymous for s in h.selections}
+    types = {inherited} if inherited else {s.anonymous for s in h.selections}
     arrow = next((i for i, t in enumerate(tokens) if t.text == "->"), None)
     # A referenced signature supplies the opening on its own source row.
     local = any(s.arguments for s in h.selections)
@@ -251,20 +259,19 @@ def _result(src, h):
                     src.replace(t.start, t.end, "")
     if h.body and h.kind != "extern":
         marker = h.body[0]
-        if len(h.body) == 1:
+        if len(h.body) == 1 or inherited:
             # A trailing => used the default result type for a statement body.
             if marker.text == "=>" and not types:
                 src.review(marker.start, "include a caller that expands this implicit result")
                 return
-            if arrow is None and local and None not in types and not any(
-                t.text == ")" and u.text == ":" for t, u in zip(tokens, tokens[1:])
-            ):
+            if arrow is None and local and None not in types and not h.typed_result:
                 if len(types) != 1:
                     src.review(marker.start, "expansions need different result types")
                     return
                 _parentheses(src, h, len(tokens))
                 src.replace(h.end, h.end, ":" + next(iter(types)))
-            src.replace(h.end, marker.end, "")
+            if len(h.body) == 1:
+                src.replace(h.end, marker.end, "")
         elif marker.text == "=":
             if arrow is None and types == {None}:
                 indent = " " * (tokens[0].column + 1)
@@ -328,14 +335,75 @@ def _openings(src):
         src.replace(pos, end, lambda render, a=pos+2, b=end: render(a, b) + "(..)")
 
 
+def _family_types(src, declarations):
+    """Keep the input and result widths chosen at each family expansion."""
+    if not src.template_lines:
+        return {}, {}
+
+    @cache
+    def scope(file):
+        return syntax_scope(src.files.get(Path(file), src))
+
+    # The operands may repeat under two namespaces in the same caller.
+    uses = {(f.path, line): head for f in src.files.values()
+            for line, (owner, (head, _)) in f.trace("family_use") if f.locate(owner) == str(src.path)}
+    families = set(uses.values())
+    origins = {(file, row): line for (file, row, _), (_, (caller, line, _)) in src.arguments.items()
+               if str(caller) == file and (caller, line) in uses}
+    slots = {t.start: (h, i) for h in declarations if h.kind == "fn" and not h.physical
+             and src.template_lines.get(h.tokens[0].line) in families
+             for i, t in enumerate(h.tokens)}
+    observations = defaultdict(set)
+    for pos, (file, line, _, _, ty, _, _) in src.trace("signatures"):
+        if not ty or pos not in slots:
+            continue
+        h, _ = slots[pos]
+        if (h.body and h.body[0].text == "=>" and not h.typed_result
+                and not any(t.text in ("->", "!") for t in h.tokens)):
+            observations[h.start].add((src.locate(file), line, ty))
+    labels = {}
+    for pos, (site, (used, _, _, roles)) in src.trace("shared_roles"):
+        if not used and pos in slots:
+            h, i = slots[pos]
+            labels[pos] = h.tokens[i:i + len(roles)]
+            for t, (_, ty, _, _) in zip(labels[pos], roles):
+                observations[t.start].add((*site, ty))
+    selected, requests = {}, {}
+    for key, rows in observations.items():
+        types = {ty for _, _, ty in rows}
+        if len(types) == 1 and all(scope(file).get(n) == scope(str(src.path)).get(n)
+                                   for file, _, ty in rows for n in syntax_names(ty)):
+            selected[key] = types.pop()
+        else:
+            instances = defaultdict(set)
+            for file, line, ty in rows:
+                binding = src.origins[file][line - 1][4]
+                instances[instance_key(file, binding, origins.get((file, line)))].add(ty)
+            requests[key] = key, "T", instances
+    selected.update(instance_arguments(src, requests))
+    return selected, labels
+
+
 def rewrite(src):
     _openings(src)
     groups = dict(src.trace("inferred_words"))
+    declarations = headers(src)
+    widths, labels = _family_types(src, declarations)
     observed = defaultdict(lambda: (set(), set()))
-    for pos, (used, mode, default, roles) in src.trace("shared_roles"):
+    for pos, ((file, row), (used, mode, default, roles)) in src.trace("shared_roles"):
+        if not used and pos in widths:
+            fields = []
+            for label, (name, ty, access, opening) in zip(labels[pos], roles):
+                if name != label.text and src.origins[file][row - 1][4].get(label.text) == name:
+                    name = label.text
+                    src.replace(label.start, label.end, "{" + name + "}")
+                fields.append((name, widths.get(label.start, ty), access, opening))
+            roles = fields
+            used = True
         observed[pos][used].add((mode, default, tuple(map(tuple, roles))))
-    for h in headers(src):
-        shared = observed if h.kind == "signature" else {}
+    for h in declarations:
+        inherited = widths.get(h.start)
+        shared = observed if h.kind == "signature" or any(t.start in widths for t in h.tokens) else {}
         if groups or shared:
             _annotations(src, h.tokens, groups, shared)
         _visibility(src, h)
@@ -344,4 +412,4 @@ def rewrite(src):
         elif h.kind not in PHYSICAL:
             if h.physical:
                 _vacancies(src, h)
-            _result(src, h)
+            _result(src, h, inherited)

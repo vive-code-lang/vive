@@ -43,6 +43,16 @@ Migration puts the resolved types on each schema. In the
 If one template needs different types in different expansions, give each
 schema its type arguments explicitly.
 
+A family could inherit each caller’s `places:` default and named place
+types. List the entry files together so the patch can preserve each choice,
+including a type alias local to one caller. For the
+[Advance family](../tests/migration/caller_widths.vive491), the item and
+result have the same type, but the carry can have a different width.
+The migrated header is `pub fn op({item}:T, carry:T1):T`. Each
+`instantiate` supplies both types. With both inputs set to 255 and
+`T=word`, an eight-bit carry wraps to zero and the worker returns the
+original item. A word carry lets the worker increment the item to 256.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view

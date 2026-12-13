@@ -126,7 +126,12 @@ def _encoding(expr, caller, predicate):
     return _Encoding(caller[match[1]], "" if predicate else selector)
 
 
-def _instance_arguments(src, requests):
+def instance_key(file, bindings, line=None):
+    # Identical written operands can denote different types in different callers.
+    return str(file), line, tuple(sorted(bindings.items()))
+
+
+def instance_arguments(src, requests):
     """Share a formal among operands needing the same value at every family use."""
     if not requests:
         return {}
@@ -136,31 +141,23 @@ def _instance_arguments(src, requests):
             rows[file.path, line] = list(tokens)
         for call, (owner, (header, bindings)) in file.trace("family_use"):
             if Path(file.locate(owner)) == src.path:
-                calls[header].append(((file.path, call), tuple(sorted(dict(bindings).items()))))
-    owners, active = {}, None
-    for (path, line), row in rows.items():
-        if path != src.path:
-            continue
-        if active and row[0].column > rows[path, active][0].column:
-            owners[line] = active
-        else:
-            active = line if line in calls else None
+                calls[header].append(((file.path, call), instance_key(file.path, dict(bindings))))
     used = {t.text for t in src.tokens}
     parameters, result = {}, {}
-    for role, (base, instances) in requests.items():
-        span, _ = role
+    for role, (pos, base, instances) in requests.items():
         common = set.intersection(*({key + suffix for key, arg in binding for suffix in ("", ".from_bits")
                                      if values == {arg + suffix}}
-                                    for binding, values in instances.items()))
+                                    for (_, _, binding), values in instances.items()))
         if len(common) == 1:
             result[role], = common
             continue
-        head = owners.get(src.position(span[0])[0])
+        head = src.template_lines.get(src.position(pos)[0])
         inputs = defaultdict(set)
-        for site, binding in calls[head]:
-            inputs[site].update(instances.get(binding, {None}))
+        for site, key in calls[head]:
+            exact = key[0], site[1], key[2]
+            inputs[site].update(instances.get(exact, instances.get(key, {None})))
         if not inputs or any(len(ts) != 1 or None in ts for ts in inputs.values()):
-            src.review(span[0], f"pass a separate {base.replace('_', ' ')} to each template instance")
+            src.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
             continue
         actual = tuple(sorted((site, next(iter(ts))) for site, ts in inputs.items()))
         if (head, actual) not in parameters:
@@ -232,7 +229,7 @@ def rewrite(src):
                 src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
-        key = tuple(sorted(caller.items()))
+        key = instance_key(source.locate(filename), caller)
         if reason in ("bitInput", "receiver"):
             receivers.setdefault(span, {}).setdefault(key, set()).add(ty)
             if reason == "bitInput":
@@ -293,19 +290,19 @@ def rewrite(src):
         expr = raw[span[1]] or src.text[span[0]:span[1]]
         instances = amounts[span]
         values = set().union(*instances.values())
-        if len(values) == 1 and all(_fixed_encoding(expr, dict(key)) for key in instances):
+        if len(values) == 1 and all(_fixed_encoding(expr, dict(key)) for _, _, key in instances):
             src.replace(*span, values.pop())
         else:
-            requests[span, False] = "integer_offset", instances
+            requests[span, False] = span[0], "integer_offset", instances
     for role, instances in widths.items():
         instances = instances | overrides[role]
         if role in casts and len(set().union(*instances.values())) > 1:
-            requests[role] = "operand_type", instances
+            requests[role] = role[0][0], "operand_type", instances
     for span, instances in arms.items():
         types = set().union(*instances.values())
         if (span, False) in casts and "word" in types and len(types) > 1:
-            requests[span, False] = "choice_type", instances
-    selected = _instance_arguments(src, requests)
+            requests[span, False] = span[0], "choice_type", instances
+    selected = instance_arguments(src, requests)
     for span in offsets:
         if (span, False) in selected:
             src.replace(*span, selected[span, False])
