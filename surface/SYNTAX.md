@@ -2379,6 +2379,10 @@ You can break the calculation across lines inside its parentheses.
 In `read{(i)}<word>(x)?`, keep `<` next to `}` even if you put
 `i` on a later line.
 
+A parenthesized continuation in a static loop or conditional can
+start at the left margin. In `add(x i)?` you can move `x i` to
+the next line. The space still separates the two operands.
+
 To step back in a ring, write `w{(i - 1 + 4) % 4}`. The temporary
 value of `i - 1` may be negative. A final negative value such as
 `{(0 - 1)}` is an error.

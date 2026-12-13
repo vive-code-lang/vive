@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Binding
+import ViveProofs.Parser.Layout.Template.Indent
 import ViveProofs.Parser.Layout.Template.Reader
 import ViveProofs.Diagnostics.Substitution.Columns
 import ViveProofs.Text.Scan
@@ -57,33 +57,27 @@ def scopes (env : Frame.Substitution.Bindings) (ts : Array Token) : Nat → List
 def envAt (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) :=
   if h : i < ts.size then (Frame.RowBinding.step ts env (scopes env ts i) i ts[i]).1 else env
 
-def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) (t : Token) :=
+def copy (env : Std.HashMap String String) (ts : Array Token) (i : Nat) (t : Token) :=
   let bound := envAt env ts i
-  let column := t.column-removed
   match t.role with
-  | .composed parts => {Frame.RowBinding.composed bound t parts with column}
-  | _ => {t with column,text := substitution bound t.text}
-
-private theorem translate_eq (t : Token) (removed : Nat) (text : String) :
-    Frame.RowBinding.translate t removed text = {t with column := t.column-removed,text} := by
-  unfold Frame.RowBinding.translate
-  split <;> simp_all
+  | .composed parts => Frame.RowBinding.composed bound t parts
+  | _ => {t with text := substitution bound t.text}
 
 def locatedCopy (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
-    (ts : Array Token) (removed i : Nat) (t : Token) :=
-  if Frame.RowBinding.literal sources ts i t then {t with column := t.column-removed}
-  else Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) (copy env ts removed i t)
+    (ts : Array Token) (i : Nat) (t : Token) :=
+  if Frame.RowBinding.literal sources ts i t then t
+  else Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) (copy env ts i t)
 
 /-- An authored bare selector keeps its literal name and lexical site. -/
 theorem member_literal (ts : Array Token) (i : Nat) (role : t.role = .ordinary)
     (site : Frame.memberSite ts i) (bare : t.text.contains '{' = false)
     (visible : Frame.privateName t.text = false) :
-    locatedCopy #[] sites env ts removed i t = {t with column := t.column-removed} := by
+    locatedCopy #[] sites env ts i t = t := by
   simp [locatedCopy,Frame.RowBinding.literal,role,site,bare,visible]
 
 private theorem copied_name (role : t.role = .ordinary)
     (bound : Frame.RowBinding.literal sources ts i t = false) :
-    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
+    (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   have keeps (w : Token) : (Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) w).text = w.text := by
     unfold Frame.RowBinding.locate
     dsimp only
@@ -92,13 +86,13 @@ private theorem copied_name (role : t.role = .ordinary)
 
 /-- An interpolation asks for the cell explicitly in every position. -/
 theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
-    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text :=
+    (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text :=
   copied_name role (by simp [Frame.RowBinding.literal,hole])
 
 /-- The name after a procedure keyword binds even before a shared signature. -/
 theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
     (keyword : ts[i-1]!.text = "fn" ∨ ts[i-1]!.text = "proc") :
-    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
+    (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   apply copied_name role
   rcases keyword with fn | proc <;>
     simp_all [Frame.RowBinding.literal,Frame.memberSite,Frame.Substitution.procedureHead]
@@ -106,7 +100,7 @@ theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.ro
 /-- An anonymous header's signature binds even before a result type. -/
 theorem closure_signature (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
     (colon : ts[i-1]!.text = ":") :
-    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
+    (locatedCopy sources sites env ts i t).text = substitution (envAt env ts i) t.text := by
   apply copied_name role
   simp_all [Frame.RowBinding.literal,Frame.memberSite]
 
@@ -120,8 +114,8 @@ private theorem bare_front (s : String) (no : s.contains '{' = false) : s.front 
   simp [yes] at no
 
 open Frame.RowBinding in
-theorem unbound_copy (sites removed) (plain : unbound env t = true) :
-    locate sites env (firstKey t) (token env removed t) = translate t removed t.text := by
+theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
+    locate sites env (firstKey t) (token env t) = t := by
   simp only [unbound,brace_eq,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
   obtain ⟨⟨⟨role,range⟩,no⟩,miss⟩ := plain
   have none := Std.HashMap.getElem?_eq_none_of_contains_eq_false miss
@@ -129,38 +123,54 @@ theorem unbound_copy (sites removed) (plain : unbound env t = true) :
   simp only [firstKey,token,role,bindName,brace_eq,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
   cases site : sites[t.text]? <;> simp [locate,range,front,none,site,Id.run]
 
-private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
-    (Frame.RowBinding.walk ts env removed i (scopes env ts i) out sites sources).toList =
-      out.toList ++ (ts.toList.mapIdx (locatedCopy sources sites env ts removed)).drop i := by
+private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token) :
+    (Frame.RowBinding.walk ts env i (scopes env ts i) out sites sources).toList =
+      out.toList ++ (ts.toList.mapIdx (locatedCopy sources sites env ts)).drop i := by
   rw [Frame.RowBinding.walk]
   split
   · rename_i live
     dsimp only
     have next : Frame.RowBinding.step ts env (scopes env ts i) i ts[i] = (envAt env ts i,scopes env ts (i+1)) := by
       simp only [envAt,scopes,dif_pos live]
-    have here : Frame.RowBinding.token (envAt env ts i) removed ts[i] = copy env ts removed i ts[i] := by
-      simp only [Frame.RowBinding.token,bind_name,translate_eq]
-      rfl
-    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (locatedCopy sources sites env ts removed)).length by simpa)]
+    have here : Frame.RowBinding.token (envAt env ts i) ts[i] = copy env ts i ts[i] := by
+      unfold Frame.RowBinding.token copy
+      dsimp only
+      split
+      · simp_all
+      · simp only [bind_name]
+        split <;> simp_all
+    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (locatedCopy sources sites env ts)).length by simpa)]
     by_cases skip : Frame.RowBinding.unbound (envAt env ts i) ts[i]
-    · have same := unbound_copy sites removed skip
+    · have same := unbound_copy sites skip
       rw [here] at same
-      simp [locatedCopy,skip,same,translate_eq]
-    · simp [locatedCopy,skip,translate_eq]
+      simp [locatedCopy,skip,same]
+    · simp [locatedCopy,skip]
   · rename_i end_
     rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]
 termination_by ts.size-i
 
+def aligned (ts : Array Token) (removed : Nat) :=
+  (ts.toList.mapIdx (positioned ts removed)).toArray
+
+private theorem aligned_eq (ts : Array Token) (removed : Nat) :
+    Frame.RowBinding.dedent ts removed = aligned ts removed := by
+  apply Array.toList_inj.mp
+  simpa [aligned] using dedent_eq ts removed
+
 def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := {})
     (sources : Array Frame.RowOrigin := #[]) :=
   ∃ template, Rejoin ts 0 template ∧
-    out.toList = template.mapIdx (locatedCopy sources sites (environment names values) template.toArray removed)
+    let body := aligned template.toArray removed
+    out.toList = body.toList.mapIdx (locatedCopy sources sites (environment names values) body)
 
-theorem row_iff : bindRow names values removed (rowTemplate ts) sites sources = out ↔ Instantiated names values removed ts out sites sources := by
-  have eq : (bindRow names values removed (rowTemplate ts) sites sources).toList =
-      (rowTemplate ts).toList.mapIdx (locatedCopy sources sites (environment names values) (rowTemplate ts) removed) := by
+theorem row_iff : bindRow names values (Frame.RowBinding.dedent (rowTemplate ts) removed) sites sources = out ↔
+    Instantiated names values removed ts out sites sources := by
+  rw [aligned_eq]
+  let body := aligned (rowTemplate ts) removed
+  have eq : (bindRow names values body sites sources).toList =
+      body.toList.mapIdx (locatedCopy sources sites (environment names values) body) := by
     simpa [bindRow,scopes] using
-      walk_eq sources sites (environment names values) (rowTemplate ts) removed 0 (Array.mkEmpty (rowTemplate ts).size)
+      walk_eq sources sites (environment names values) body 0 (Array.mkEmpty body.size)
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
@@ -171,21 +181,25 @@ theorem row_iff : bindRow names values removed (rowTemplate ts) sites sources = 
 theorem Instantiated.origin (h : Instantiated names values removed ts out sites sources) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
-      t = locatedCopy sources sites (environment names values) (rowTemplate ts) removed k
-        {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!} := by
+      t = locatedCopy sources sites (environment names values) (aligned (rowTemplate ts) removed) k
+        (positioned (rowTemplate ts) removed k
+          {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!}) := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template
+  dsimp only at eq
   rw [eq,Array.toArray_toList] at hit
   obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
-  obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem inside)
-  refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using inside,fun _ => e.position,?_⟩
+  have raw : k < (rowTemplate ts).toList.length := by simpa [aligned] using inside
+  obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem raw)
+  refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using raw,fun _ => e.position,?_⟩
+  simp only [aligned,List.toList_toArray,List.getElem_mapIdx]
   rw [e.origin]
 
 theorem Instantiated.size (h : Instantiated names values removed ts out sites sources) : out.size = (rowTemplate ts).size := by
   obtain ⟨template,trace,copy_⟩ := h
   rw [trace.unique (source ts)] at copy_
-  simpa using congrArg List.length copy_
+  simpa [aligned] using congrArg List.length copy_
 
 theorem Instantiated.bound (h : Instantiated names values removed ts out sites sources) : out.size ≤ ts.size := by
   rw [h.size]

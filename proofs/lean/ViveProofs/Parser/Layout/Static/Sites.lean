@@ -36,14 +36,11 @@ private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copie
   have last := (complete (ts:=ts) (i:=i) (by omega)).bound
   have prior := slice (first:=i) fun _ => last
   unfold copiedRow Frame.Logical.Static.written
-  dsimp only
-  split
-  · exact prior
-  · apply prior.trans
-    intro t mem
-    rw [Array.toList_map] at mem
-    obtain ⟨raw,ok,rfl⟩ := List.mem_map.mp mem
-    exact ⟨raw,ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  rw [Template.dedent_eq]
+  apply prior.trans
+  intro t mem
+  obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
+  exact ⟨_,List.getElem_mem ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 private theorem scopeMarker (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
   ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩

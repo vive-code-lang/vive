@@ -120,10 +120,19 @@ def active (ts : Array Token) (i : Nat) (t : Token) : List Scope → List Scope
     else live
   (env,next)
 
-/-- Local constants keep the indentation of their suffix. Reuse
-    each unchanged token across subsequent bindings. -/
-@[inline] def translate (t : Token) (removed : Nat) (text : String) :=
-  if removed == 0 && text == t.text then t else {t with column := t.column-removed,text}
+/-- Move a whole physical line by the same amount. A continuation
+    starting near the left margin may have less indentation to remove. -/
+def dedentFrom (ts : Array Token) (removed i prior : Nat) (out : Array Token) :=
+  if h : i < ts.size then
+    let t := ts[i]
+    let shift := if i != 0 && ts[i-1].line == t.line then prior else min removed (t.column-1)
+    let next := if shift == 0 then t else {t with column := t.column-shift}
+    dedentFrom ts removed (i+1) shift (out.push next)
+  else out
+termination_by ts.size-i
+
+def dedent (ts : Array Token) (removed : Nat) :=
+  if removed == 0 then ts else dedentFrom ts removed 0 0 (Array.mkEmpty ts.size)
 
 /-- Render the holes in source order. Unbound private names keep their
     new positions for the next static row. Inserted text is never rescanned. -/
@@ -163,10 +172,12 @@ def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token)
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)
 
-@[inline] def token (env : Substitution.Bindings) (removed : Nat) (t : Token) :=
+@[inline] def token (env : Substitution.Bindings) (t : Token) :=
   match t.role with
-  | .composed parts => {composed env t parts with column := t.column-removed}
-  | _ => translate t removed (bindName env t.text)
+  | .composed parts => composed env t parts
+  | _ =>
+    let text := bindName env t.text
+    if text == t.text then t else {t with text}
 
 /-- The first part of a name supplies its scope. In `{provider}_read`
     that is the selected cell, in `read_{kind}` it is the template. -/
@@ -192,21 +203,21 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : 
   t.role == .ordinary && !roleMarker t.text && !hasBrace t.text && !env.contains t.text
 
 /-- Bind in source order without saving an environment for each token. -/
-def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
+def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     (stack : List Scope) (out : Array Token) (sites : RowSites := {}) (sources : Array RowOrigin := #[]) : Array Token :=
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
-    let emitted := if unbound next.1 t || literal sources ts i t then translate t removed t.text
-      else locate sites next.1 (firstKey t) (token next.1 removed t)
-    walk ts outer removed (i+1) next.2 (out.push emitted) sites sources
+    let emitted := if unbound next.1 t || literal sources ts i t then t
+      else locate sites next.1 (firstKey t) (token next.1 t)
+    walk ts outer (i+1) next.2 (out.push emitted) sites sources
   else out
 termination_by ts.size-i
 
 end RowBinding
 
-def bindRow (names values : Array String) (removed : Nat) (template : Array Token)
+def bindRow (names values : Array String) (template : Array Token)
     (sites : RowSites := {}) (sources : Array RowOrigin := #[]) :=
-  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size) sites sources
+  RowBinding.walk template (Substitution.environment names values) 0 [] (Array.mkEmpty template.size) sites sources
 
 end Vive.Surface.Frame

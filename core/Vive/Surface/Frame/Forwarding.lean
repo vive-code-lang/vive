@@ -38,7 +38,7 @@ private def selectedRole (cells : List (String × String × Option Site)) (t : T
   unless t.text.contains '{' || t.role matches .composed _ do return t
   let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
   let sites := Std.HashMap.ofList (cells.filterMap fun (key,_,site) => site.map (key,·))
-  let name := RowBinding.token env 0 t
+  let name := RowBinding.token env t
   let chosen := RowBinding.locate sites env (RowBinding.firstKey t) name
   if chosen.toSite != name.toSite then return {chosen with role := .ordinary}
   return chosen

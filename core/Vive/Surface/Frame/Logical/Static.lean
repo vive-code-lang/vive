@@ -109,7 +109,7 @@ def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array T
     physical line. Directive recognition resumes at the next logical row. -/
 def written (ts : Array Token) (first last removed : Nat) :=
   let row := ts.extract first last
-  if removed == 0 then row else row.map fun t => {t with column := t.column-removed}
+  RowBinding.dedent row removed
 
 open scoped Vive.Analysis.ResultOrder
 
@@ -143,9 +143,9 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
       let outer := copyScope tables anchor.line source
-      let template := rowTemplate source
+      let template := RowBinding.dedent (rowTemplate source) (body.shift+removed)
       let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
-        let bound := bindRow selection.names row (body.shift+removed) template (selection.origins n) tables.sites
+        let bound := bindRow selection.names row template (selection.origins n) tables.sites
         let nested ← expand tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer n) out
       walk tables path tokens body.stop active rows

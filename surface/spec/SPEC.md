@@ -1694,9 +1694,12 @@ For one destination, `count := ..row` infers the type of `row.count`.
 
 Inside an indented logical body, a newline within parentheses separates
 tokens in the same statement. A continuation can start at any column,
-including the left margin. The next statement follows the indentation
-at the start of the logical row. Its end is the first newline after all parentheses
-close. Strings and comments keep their ordinary lexical meaning.
+including the left margin. A static copy moves all tokens on each
+physical line by the same amount, limited by its leading indentation.
+This preserves [gaps and attachments](../../proofs/lean/ViveProofs/Parser/Layout/Template/Indent.lean).
+The next statement follows the indentation at the start of the logical
+row. Its end is the first newline after all parentheses close. Strings
+and comments keep their ordinary lexical meaning.
 
 A computed word or selected input such as `p.x` can span lines in
 one logical row. Its first token gives the diagnostic site. Its last

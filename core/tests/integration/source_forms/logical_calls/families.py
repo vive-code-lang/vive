@@ -736,6 +736,23 @@ pub fn caller(x) -> sum last input
         bad.write_text("fn negative():word => {(0 - 1)}\n")
         self.assert_rejected([VIVE, "check", bad], "unsigned word")
 
+    def test_static_copies_keep_argument_gaps(self):
+        source = """fn g<T>(v:T):word => sizeof<T>()
+fn add(a b:word):word => a +% b
+pub fn caller(x:word):word
+  total := 0
+  static for i in [4 5]
+    static if 1 == 1
+      total +%= add(
+x i)?
+      total +%= (
+g<word>(x)?)
+  return total
+"""
+        assert observe(self.export(source, [WORD]), 7)[0] == 39
+        self.source.write_text(source.replace("g<word>", "g <word>"))
+        self.assert_rejected([VIVE, "check", self.source], "comparison operators require explicit grouping")
+
     def test_multiline_operand_boundaries(self):
         source = """places: word
 signature Input x
