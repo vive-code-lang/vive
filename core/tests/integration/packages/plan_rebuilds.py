@@ -19,7 +19,7 @@ def toolchain_edits(work):
                                     '[exports]\nlevel="vive_level"\n[native]\n'
                                     'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
     (work / "lib.vive").write_text("extern c fn number() -> n:word = const LEVEL value\n"
-                                   "fn level(x:word) -> n:word = x +% number()?\n")
+                                   "pub fn level(x:word) -> n:word => x +% number()?\n")
     (work / "level.h").write_text("#include <offset.h>\nunsigned extra(void);\n#define LEVEL (BASE + OFFSET + extra())\n")
     for offset in (0, 4):
         directory = work / str(offset)
@@ -101,17 +101,17 @@ def image_ownership(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="colors"\nversion="1"\n[exports]\n'
                                     'consume="vive_consume"\nreader="vive_reader"\n'
                                     '[native]\nlocal=["lib.vive#consume"]\n')
-    (work / "lib.vive").write_text("""import rows.vive
-fn consume i:word -> :word
-  v = reader(i)?
-  v +% 4
+    (work / "lib.vive").write_text("""pub import "rows.vive" (reader)
+pub fn consume(i:word):word
+  v := reader(i)?
+  return v +% 4
 """)
     for shift in (1, 2):
-        (work / "rows.vive").write_text(f"""private fn shade i:word -> :u8
+        (work / "rows.vive").write_text(f"""fn shade(i:word):u8
   tabulate 16
   guard i < 16
-  u8(i +% {shift})
-fn reader i:word -> :word = word(shade(i)?)
+  return u8(i +% {shift})
+pub fn reader(i:word):word => word(shade(i)?)
 """)
         report = build(work, shift)
         if shift == 2:
@@ -124,7 +124,7 @@ fn reader i:word -> :word = word(shade(i)?)
 def spelling_edits(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="words"\nversion="1"\n[exports]\n'
                                     'probe="vive_probe"\n')
-    (work / "lib.vive").write_text('imports words\nfn probe name:bytes -> tag:word = find(name)?\n')
+    (work / "lib.vive").write_text('import "words.vive" (find)\npub fn probe(name:bytes) -> tag:word => find(name)?\n')
     prefix = b"prefix_with_a_shared_center_and_tail_"
     # One moving window distinguishes the pair. A third name differing
     # at byte 24 requires the indexed search to compare two distant bytes.
@@ -141,16 +141,16 @@ def spelling_edits(work):
     missing = {b"", b"?", prefix, b"startxxstop", b"startxXxxxstop"}
     word = ctypes.c_uint64
     for i, keys in enumerate(groups):
-        rows = ['codes Terms lookup find by key', '  columns key:bytes']
+        rows = ['pub codes Terms lookup find by key columns key:bytes']
         for j, name in enumerate(keys):
             spelling = ''.join(f'\\x{b:02x}' for b in name)
             if name.startswith(prefix):
                 split = 4 * len(prefix)
-                rows.append(f'  row{j} ("{spelling[:split]}" "{spelling[split:]}")')
+                rows.append(f'  row{j} (b"{spelling[:split]}" b"{spelling[split:]}")')
             else:
-                rows.append(f'  row{j} "{spelling}"')
+                rows.append(f'  row{j} b"{spelling}"')
             missing.update([name, name[:-1], name+b"!"])
-        (work / "words.vive").write_text("\n".join([*rows, "end", ""]))
+        (work / "words.vive").write_text("\n".join([*rows, ""]))
         build(work, str(i))
         find = ctypes.CDLL(str(work / f"{i}.so")).vive_probe
         find.argtypes = (ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(word))
@@ -166,24 +166,24 @@ def shared(work):
     manifest.write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n[exports]\nmapped="vive_mapped"\n'
                         'a="vive_a"\nb="vive_b"\nkeyed="vive_keyed"\n')
     source = work/"lib.vive"
-    original = """private proc read<T> cold in v:T copy?:T out?:word ok = copy out err =
+    original = """proc read<T> cold in v:T copy?:T out?:word ok = copy out err =
   dup copy v
   set out 7
   return ok
 end
-map mapped u8 u8 identity_word
-private proc identity_word in x:word ok = err =
+pub map mapped u8 u8 identity_word
+proc identity_word in x:word ok = err =
   return ok
 end
-proc keyed in n:word out?:word ok = out err =
+pub proc keyed in n:word out?:word ok = out err =
   value.hash out n
   return ok
 end
-proc Other in n:word out?:word ok = out err =
+pub proc Other in n:word out?:word ok = out err =
   add out n 1
   return ok
 end
-""" + "".join(f"""proc {name} in n:word out?:word ok = out err =
+""" + "".join(f"""pub proc {name} in n:word out?:word ok = out err =
   locals copied:word
   call read<word> n copied out ?
   return ok
@@ -221,7 +221,7 @@ end
     assert value(keyed, "other", 10) == value(lib, "keyed", 10)
     # Changing one key user should visit its callees, even if a different
     # input type is encountered first when all exports are linked together.
-    keys = source.read_text().replace("proc Other in n:word", "proc Other in n:u8")
+    keys = source.read_text().replace("pub proc Other in n:word", "pub proc Other in n:u8")
     source.write_text(keys)
     full = build(work, "two-keys")
     source.write_text(keys.replace("value.hash out n", "value.hash out n\n  add out out 1", 1))
@@ -238,12 +238,12 @@ def loop(work):
     (work/"vive.toml").write_text('[package]\nlanguage="1"\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
     source = work/"lib.vive"
     original = """places: word
-fn total n -> result
-  sum = 0
+pub fn total(n) -> result
+  sum := 0
   for i in 0..n
     sum += delta(i)?
   return sum
-proc delta in n:word out?:word ok = out err =
+pub proc delta in n:word out?:word ok = out err =
   set out n
 """
     for size, step in ((64, 1), (64, 2), (1, 1)):
@@ -281,13 +281,13 @@ proc delta in n:word out?:word ok = out err =
         assert any(result["imported_bodies"].values()) == (base == "0")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, expected)
 
-    nested = original.replace("fn total", """fn total n -> result
-  sum = 0
+    nested = original.replace("pub fn total", """pub fn total(n) -> result
+  sum := 0
   for i in 0..n
     sum += row(i)?
     sum += i * i
   return sum
-fn row""")
+pub fn row""")
     # Move the input copy across the branch without changing body size.
     # Only the entry seed is unconditional. The private edit must replan row.
     for seed, fallback, imported, expected in (("n", "7", True, 65), ("7", "n", False, 57)):
@@ -339,10 +339,10 @@ def shared_graphs(work):
         dep = project / "dep"
         dep.mkdir(parents=True)
         (dep / "vive.toml").write_text('[package]\nlanguage="1"\nname="base"\nversion="1"\n')
-        (dep / "lib.vive").write_text(f"fn delta() -> :word = {n}\n")
+        (dep / "lib.vive").write_text(f"pub fn delta():word => {n}\n")
         (project / "vive.toml").write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
                                           '[features.other]\n[dependencies]\nbase="dep"\n')
-        (project / "lib.vive").write_text("fn read() -> :word = delta()?\n")
+        (project / "lib.vive").write_text("import base (delta)\npub fn read():word => delta()?\n")
     # Returning to the unchanged first tree must restore its dependency.
     for n in (3, 7, 3):
         flags = ["--feature", "other"] if n == 7 else []
@@ -379,12 +379,14 @@ def checkouts(work):
         variant = emit(other, "trial", "--reuse-from", work)
         saved = emit(fork, "generated", "--seed-from", work)
         writer.rollback()
-    assert saved["seed_status"] == "copied" and saved["checked"] == ["delta"]
+    # Only the edited delta worker changes across all three checkouts.
+    delta, = saved["checked"]
+    assert saved["seed_status"] == "copied" and len(saved["reused"]) == 2
     leaf = emit(other, "leaf", "--reuse-from", fork)
     assert not leaf["admitted_packages"] and not leaf["checked"] and not leaf["optimized"]
     assert not emit(fork, "repeat", "--seed-from", work)["checked"]
     assert first["units"] == second["units"]
-    assert variant["checked"] == ["delta"] and variant["reused"]
+    assert variant["checked"] == [delta] and variant["reused"] == saved["reused"]
     assert str(other / "lib.vive") in variant["sources"] and str(work / "lib.vive") not in variant["sources"]
     for path in [*first["units"], "package.h"]:
         expected = (other/"generated"/path).read_bytes()
@@ -395,15 +397,15 @@ def checkouts(work):
 
     # Matching files on disk cannot revive a stale admission.
     (fork / "lib.vive").write_bytes((work / "lib.vive").read_bytes())
-    assert emit(work, "stale", "--reuse-from", fork)["checked"] == ["delta"]
+    assert emit(work, "stale", "--reuse-from", fork)["checked"] == [delta]
 
     # A family keeps the location of its definition across successive copies.
     base, branch, child = (work / n for n in ("base", "branch", "child"))
     for d in (base, branch, child):
         d.mkdir()
         (d/"vive.toml").write_text('[package]\nlanguage="1"\nname="score"\nversion="1"\n[exports]\nscore="vive_score"\n')
-        (d/"lib.vive").write_text("import family.vive\ninstantiate Pick(score)\n")
-        (d/"family.vive").write_text("family Pick(name)\n  fn {name}(x:word) -> out:word\n    guard x != 0\n    return x +% 1\n")
+        (d/"lib.vive").write_text('import "family.vive" (Pick)\ninstantiate Pick(score)\n')
+        (d/"family.vive").write_text("pub family Pick(name)\n  pub fn {name}(x:word) -> out:word\n    guard x != 0\n    return x +% 1\n")
     emit(base)
     for src, dst in ((base, branch), (branch, child)):
         copied = emit(dst, "generated", "--seed-from", src)
@@ -463,12 +465,12 @@ def checkouts(work):
 def report_sites(work):
     (work/"vive.toml").write_text('[package]\nlanguage="1"\nname="sites"\nversion="1"\n[exports]\ntotal="vive_total"\nread="vive_read"\n')
     original = """places: word
-fn total n -> result
-  sum = 0
+pub fn total(n) -> result
+  sum := 0
   for i in 0..n
     sum += i
   return sum
-proc read in data:bytes index:word out?:word ok = out err =
+pub proc read in data:bytes index:word out?:word ok = out err =
   bytes.read out data index u32le ?
   return ok
 end
@@ -500,18 +502,18 @@ def shared_targets(work):
     args = [work, "--cache", work / "cache"]
     program = [driver, "build", *args, "--bin", "answer", "-o", binary]
     library = [driver, "build", *args, "--kind", "static", "-o", work / "lib.a"]
-    source.write_text("fn answer() -> status:word = 27\n")
+    source.write_text("pub fn answer() -> status:word => 27\n")
     subprocess.check_output(library)
     assert not json.loads(subprocess.check_output(program))["optimized"]
     # Inspecting loops updates the library plan without rendering its new body.
-    source.write_text("fn answer() -> status:word = 37\n")
+    source.write_text("pub fn answer() -> status:word => 37\n")
     subprocess.check_output([driver, "package", "loops", *args])
     subprocess.check_output(program)
     assert subprocess.run([binary]).returncode == 37
     # Two link targets can use the same local indices for different definitions.
-    source.write_text("fn answer() -> status:word = 43\n")
+    source.write_text("pub fn answer() -> status:word => 43\n")
     subprocess.check_output(library)
-    source.write_text("fn answer() -> status:word = 51\n")
+    source.write_text("pub fn answer() -> status:word => 51\n")
     subprocess.check_output(program)
     assert subprocess.run([binary]).returncode == 51
 
