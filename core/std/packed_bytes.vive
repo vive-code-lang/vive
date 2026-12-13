@@ -33,20 +33,15 @@ fragment MatchWord place store i value
 
 pub fn packed_from src offset count -> out:PackedBytes
   part := src[offset,count]
-  words := extent(count)?
-  let data:owner
-  owner.new data words ?
-  using on fail data
-  expand PackedWords part StoreWord data
-  return .(move data, count)
+  using on fail out = packed_zeroed(count)?
+  expand PackedWords part StoreWord out.data
 
 pub fn packed_len key -> size => key.size
 
 pub fn packed_get key index -> byte
-  store := &key.data
   guard index < key.size
   shift := (7 - (index & 7)) * 8
-  return (store[index >> 3] >> shift) & 255
+  return (key.data[index >> 3] >> shift) & 255
 
 pub fn packed_write key, out:mutbytes, offset
   packed_write_prefix(.., key.size)?
@@ -55,14 +50,13 @@ namespace packed
   # Validate the full destination before writing any part of the prefix.
   pub fn write_prefix key, out:mutbytes, offset size
     guard size <= key.size
-    store := &key.data
     dest := edit out[offset,size]
     full := size >> 3
     for i in ..full
-      dest.u64be[i] = store[i]
+      dest.u64be[i] = key.data[i]
     tail := size & 7
     if tail != 0
-      value := store[full]
+      value := key.data[full]
       pos := 8 * full
       static for width format in [4 u32be, 2 u16be]
         if tail & width != 0
@@ -71,11 +65,7 @@ namespace packed
           pos += width
       if tail & 1 != 0 then dest[pos] = value >> 56
 
-  pub fn zeroed size -> key:PackedBytes
-    words := extent(size)?
-    let data:owner
-    owner.new data words ?
-    return .(move data, size)
+  pub fn zeroed size -> key:PackedBytes => .(owner.new(extent(size)?)?, size)
 
   # The old partial word is already padded. New words are zero-filled.
   pub fn grow edit key:PackedBytes, size
@@ -137,8 +127,7 @@ namespace packed
       offset := at & 7
       head := min(count, (8 - offset) & 7)
       if head != 0
-        wire := load_word(input, start, head)?
-        replace_octets(edit data, at >> 3, offset, head, wire)?
+        replace_octets(edit data, at >> 3, offset, head, load_word(input, start, head)?)?
       from := start + head
       words := (count - head) >> 3
       left := (count - head) & 7
@@ -160,8 +149,7 @@ namespace packed
         for i in ..words
           data[write_slot + i] = input[read_slot + i]
       if left != 0
-        bits := load_word(input, limit - left, left)?
-        replace_octets(edit data, write_slot + words, 0, left, bits)?
+        replace_octets(edit data, write_slot + words, 0, left, load_word(input, limit - left, left)?)?
 
   # Skip four aligned ASCII words together, then count only bytes before limit.
   pub fn ascii_end key start limit -> next
@@ -186,16 +174,14 @@ namespace packed
     return limit
 
   pub fn starts_with(key prefix:&PackedBytes) -> found
-    other := &prefix.data
-    store := &key.data
     n := prefix.size
     if n > key.size return 0
     full := n >> 3
     for i in ..full
-      if store[i] != other[i] return 0
+      if key.data[i] != prefix.data[i] return 0
     if n & 7 != 0
       shift := (8 - (n & 7)) * 8
-      return ((store[full] ^ other[full]) >> shift) == 0
+      return ((key.data[full] ^ prefix.data[full]) >> shift) == 0
     return 1
 
   # Match the structural hash: owner length, packed words, byte length.
@@ -210,7 +196,6 @@ namespace packed
     expand SplitMix64 state hash shifted
 
   pub fn eq_bytes key src -> equal
-    store := &key.data
     if key.size != src.len return 0
-    expand PackedWords src MatchWord store
+    expand PackedWords src MatchWord key.data
     return 1
