@@ -3,21 +3,21 @@ import Vive.Surface.Frame.Family.StaticWord
 import ViveProofs.Arithmetic.Evaluation
 
 /-! Static rows and Core Reference use the same mathematical operation
-    once the operator and the operand domain have been selected. -/
+    once the operand domain and the lexical integer policy have been selected. -/
 namespace ViveProofs.Arithmetic
 open Vive.Core Vive.Surface
-open Vive.Surface.Frame.StaticWord (Integer)
+open Vive.Surface.Frame.StaticWord (Integer Scope)
 
 private theorem check_eq (r : Integer) (path : String) (site : Site) (n : Int) :
     (r.check path site n).toOption = checked r.domain n := by
   by_cases ok : r.domain.lo ≤ n ∧ n ≤ r.domain.hi <;>
     simp [Integer.check, IntDomain.contains, checked, ok, pure, Except.pure, failAt, Except.toOption]
 
-private theorem not_extremum {op : Token} {k : IntegerOp} (kind : IntegerOp.parse? op.text = some k) :
+private theorem not_extremum {scope : Scope} {op : Token} {k : IntegerOp} (kind : scope.operator? op = some k) :
     Frame.extremum op.text = false := by
   unfold Frame.extremum
   by_cases lo : op.text = "min" <;> by_cases hi : op.text = "max" <;>
-    simp_all [IntegerOp.parse?, IntegerOp.shift?]
+    simp_all [Scope.operator?, IntegerOp.parse?, IntegerOp.shift?]
 
 private theorem unrestricted {r : Integer} (typed : r.ty.intDomain? = some r.domain)
     (ok : Requirements.IntegerLimit.unrestricted.check r.ty = .ok ()) :
@@ -42,12 +42,13 @@ private theorem wrapped (r : Integer) (path : String) (op : Token)
 
 /-- Given operands at the selected type, a static application and the
     mathematical Core instruction agree on both success and refusal. -/
-theorem static_meaning {r : Integer} {op : Token} {k : IntegerOp} {fn : IntFn}
-    (kind : IntegerOp.parse? op.text = some k) (code : IntFn.parse? k.fixedOpcode = some fn)
+theorem static_meaning {scope : Scope} {r : Integer} {op : Token} {k : IntegerOp} {fn : IntFn}
+    (kind : scope.operator? op = some k) (code : IntFn.parse? k.fixedOpcode = some fn)
     (typed : r.ty.intDomain? = some r.domain)
     (eligible : ∀ d, Requirements.IntegerLimit.bits? fn = some d → d.check r.ty = .ok ())
     (a b : Int) (path : String) :
-    (r.apply (some k) path op a b).toOption = meaning ⟨fn, r.rep, r.domain⟩ a b := by
+    (r.apply (scope.operator? op) path op a b).toOption = meaning ⟨fn, r.rep, r.domain⟩ a b := by
+  rw [kind]
   have ordinary := not_extremum kind
   have guard : (b < 0 ∨ (r.rep.width.bits : Int) ≤ b) ↔ ¬ (0 ≤ b ∧ b < (r.rep.bits : Int)) := by
     unfold IntRep.bits
@@ -77,14 +78,14 @@ theorem static_meaning {r : Integer} {op : Token} {k : IntegerOp} {fn : IntFn}
 
 /-- Compare the encoded result with Reference, including a signed count
     represented independently of the data. -/
-theorem static_reference {r : Integer} {op : Token} {k : IntegerOp} {fn : IntFn}
-    (kind : IntegerOp.parse? op.text = some k) (code : IntFn.parse? k.fixedOpcode = some fn)
+theorem static_reference {scope : Scope} {r : Integer} {op : Token} {k : IntegerOp} {fn : IntFn}
+    (kind : scope.operator? op = some k) (code : IntFn.parse? k.fixedOpcode = some fn)
     (typed : r.ty.intDomain? = some r.domain)
     (eligible : ∀ d, Requirements.IntegerLimit.bits? fn = some d → d.check r.ty = .ok ())
     (valid : Representable r.domain) (ha : InRange r.rep a)
     (count : IntRep) (hb : InRange (if fn.shifts then count else r.rep) b) (path : String) :
     (IntOp.mk fn r.rep r.domain).eval (intWord a) (intWord b) =
-      (r.apply (some k) path op a b).toOption.map intWord := by
+      (r.apply (scope.operator? op) path op a b).toOption.map intWord := by
   rw [static_meaning kind code typed eligible]
   by_cases shifts : fn.shifts
   · rw [if_pos shifts] at hb
