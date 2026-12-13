@@ -119,7 +119,31 @@ theorem taken (p : r.proper q.kind) : (Plan.find q).spec e=r.spec q := by
     simp only [Contract.spec,answer _ _ p,if_pos h,Plan.hit,success,Adapter.Diagram.eval,a,input_,fields,
       Option.map,chosen _ _ p h,old,spec];rfl
   · simp only [Contract.spec,answer _ _ p,if_neg h,refuse,Adapter.Diagram.eval,a,input_,spec];rfl
+
+theorem borrowed : Plan.lookup.spec e = r.lookup := by
+  have root : value e Plan.ring.ref = Value.reference r.ring.value := congrArg Value.reference r.ring_
+  have index : value e (bits Plan.ix) = Value.word r.index := by simp [at_]
+  by_cases h : r.at_ < r.len
+  · let b := r.bucket_ .index
+    have id_ : atI b = r.ring.bucket r.at_ := r.bucket_index .index trivial h
+    have live : Plan.src.get e (atI b) = some (r.ring.at_ r.at_) := by
+      rw [id_]; exact r.valid.live _ h
+    have yes : Question.test e (.has Plan.src b) := by rw [Laws.has,live]; rfl
+    have loan : value e (Sequence.loan Plan.src b) = Value.reference (r.ring.at_ r.at_) := by
+      rw [Laws.loanValue,live]; rfl
+    have idx : atI (Plan.head+Plan.ix) = r.ring.head+r.at_ := r.total .index trivial h
+    have hit : Plan.lookup.answer e = ⟨true,[Plan.ring.ref,bits Plan.ix,Sequence.loan Plan.src b],[]⟩ := by
+      unfold b bucket_ sum pos Plan.index_ at yes ⊢
+      by_cases front : r.ring.head+r.at_ < r.ring.cap <;> simp only [front,↓reduceIte] at yes <;>
+        simp [Plan.lookup,Contract.answer,Adapter.Diagram.eval,idx,front,h,yes,success]
+    rw [Contract.spec,hit]
+    simp only [Plan.lookup,interpret,List.map_cons,Option.map,root,index,loan,lookup,if_pos h]; rfl
+  · have miss : Plan.lookup.answer e = ⟨false,Plan.lookup.input,[]⟩ := by
+      simp [Plan.lookup,Contract.answer,Adapter.Diagram.eval,h,refuse]
+    rw [Contract.spec,miss]
+    simp only [Plan.lookup,interpret,List.map_cons,Option.map,root,index,lookup,if_neg h]; rfl
 end Request
+def lookup? := Delegate.lift Request.lookup Request.input Request.borrowed
 def find? (q) := Delegate.lift (find q) (fun r=>r.val.input) (fun r=>r.val.taken q r.property)
 end Ring
 

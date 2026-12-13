@@ -43,13 +43,13 @@ private def state (v : View) (x : Value) (side : Side) (pos len : Nat) (b : Bank
 def returns (w : StructuralKeys.Plan) (v : View) (x : Value) (side : Side) (m : Memory) : Post := fun ok out t =>
   ∃ i, ok = true ∧ out = args v x side (reg i) ∧ t = m ∧ Answer side w v x i
 
-private theorem select (site : q.code[pc]? = some (.step (.select .lt 3 (.reg 4) (.reg 2) (.reg 8) (.reg 3)) next next))
-    (rank : Rank o x key r) (read : readArg (packed 9 s) (.reg 4) = .ok r)
-    (bound : readArg (packed 9 s) (.reg 2) = .ok side.limit)
-    (one : readArg (packed 9 s) (.reg 8) = .ok j.toUInt64) (two : readArg (packed 9 s) (.reg 3) = .ok i.toUInt64)
-    (set : earlier side o x key → At p pol q 9 next m (s.set 3 (reg j)) P)
-    (keep : ¬earlier side o x key → At p pol q 9 next m (s.set 3 (reg i)) P) :
-    At p pol q 9 pc m s P := by
+theorem select (site : q.code[pc]? = some (.step (.select .lt 3 (.reg chosen) (.reg 2) (.reg advance) (.reg 3)) next next))
+    (rank : Rank o x key r) (read : readArg (packed n s) (.reg chosen) = .ok r)
+    (bound : readArg (packed n s) (.reg 2) = .ok side.limit)
+    (one : readArg (packed n s) (.reg advance) = .ok j.toUInt64) (two : readArg (packed n s) (.reg 3) = .ok i.toUInt64)
+    (set : earlier side o x key → At p pol q n next m (s.set 3 (reg j)) P)
+    (keep : ¬earlier side o x key → At p pol q n next m (s.set 3 (reg i)) P) :
+    At p pol q n pc m s P := by
   have equiv := earlier_iff (side := side) rank
   by_cases first : r < side.limit
   · refine At.write site _ _ ?_ (set (equiv.mpr first))

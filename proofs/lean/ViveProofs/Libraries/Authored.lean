@@ -350,6 +350,12 @@ constructors with their exact representability checks.
     and search its two physical runs. It returns 1 exactly when a logical
     resident and the query have equal structural key streams. Both views
     and memory survive the search, including a hit after the wrap.
+    For ordered queries, `DequeKeys.Bounds.Answer.partition` gives the
+    lower or upper bound when the logical sequence is sorted.
+    `DequeKeys.Binary.Answer.member_iff` connects the match bit to
+    membership, and `Slices.Bounds.Match.first` identifies the first
+    equal key even across the wrap. Without a sorted-input premise,
+    the position is in range or at the end and the bit tests that position.
 
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is

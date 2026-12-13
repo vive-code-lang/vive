@@ -57,30 +57,15 @@ abbrev Worker.key (g : Worker rs p q ty) := g.bound.worker.key
 
 def args (v : View) (x : Value) (pos found : Option Value) := #[v.slot,ref x,pos,found]
 
-structure Answer (key : StructuralKeys.Plan) (v : View) (x : Value) (pos : Nat) (found : Bool) : Prop where
-  bound : Bounds.Answer .lower key v x pos
-  tested : found = true ↔ pos < v.n ∧ key.same (v.read pos) x
+abbrev Answer (key : StructuralKeys.Plan) (v : View) := Bounds.Match key v.read v.n
 
 /-- A sorted slice returns the first equal key or its insertion index.
     Equality here compares the selected key of a possibly owning record. -/
 theorem Answer.first (h : Answer k v x pos found) (sorted : Sorted k.order v.read v.n) :
-    ∀ i, i < v.n → k.same (v.read i) x → pos ≤ i := by
-  intro i low same
-  have before := h.bound.partition sorted i low
-  have tie := (k.tied _ _).mp same
-  exact Nat.le_of_not_gt (fun lt => before.mp lt tie.2)
+    ∀ i, i < v.n → k.same (v.read i) x → pos ≤ i := Bounds.Match.first h sorted
 
 theorem Answer.member_iff (h : Answer k v x pos found) (sorted : Sorted k.order v.read v.n) :
-    found = true ↔ Contains.Member k v x := by
-  constructor
-  · exact fun hit => ⟨pos,h.tested.mp hit⟩
-  · rintro ⟨i,low,same⟩
-    have le := h.first sorted i low same
-    have inside := Nat.lt_of_le_of_lt le low
-    have before := h.bound.partition sorted pos inside
-    have tie := (k.tied _ _).mp same
-    have right : k.order.le x (v.read pos) := Classical.byContradiction fun no => Nat.lt_irrefl _ (before.mpr no)
-    exact h.tested.mpr ⟨inside,(k.tied _ _).mpr ⟨k.order.trans (sorted pos i le low) tie.1,right⟩⟩
+    found = true ↔ Contains.Member k v x := Bounds.Match.member_iff h sorted
 
 private def post (key : StructuralKeys.Plan) (v : View) (x : Value) (m : Memory) : Post := fun ok out t =>
   ∃ pos b, ok = true ∧ out = args v x (reg pos) (word (StructuralKeys.bit b)) ∧ t = m ∧ Answer key v x pos b

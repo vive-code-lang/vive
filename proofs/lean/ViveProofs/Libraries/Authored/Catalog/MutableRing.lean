@@ -23,6 +23,9 @@ def both := op "Request.pair" domain "acquires two contiguous runs split at the 
 def shared := rule "Collection.Ring.Request.shared" domain
   "Returns both physical runs in logical order, splitting at the end of storage" full
   "Retains the shared deque and memory" "constant" Request.shared shared?
+def read := rule "Collection.Ring.Request.lookup" domain
+  "Lends the original resident at the logical index" "Refuses an out-of-range index"
+  "Retains the shared deque, index and memory" "constant" Request.lookup lookup?
 def measure (pair : Bool) := op "Request.size" domain
   (if pair then "returns the two run lengths" else "returns the remaining iterator length") full (size pair) (size? pair)
 def pick (q : Reference.Library.Collection.Ring.Query) := op "Request.spec" domain
@@ -33,6 +36,7 @@ def put (k : Kind) := op "Request.put" "an acquired vacancy and a replacement re
 def close := op "Request.close" domain "recovers the current deque" full Request.close close?
 def registry : Registry
   | "deque_runs",[_]=>some shared
+  | "deque_get",[_]=>some read
   | "deque_open",[_]=>some (pick .index)
   | "deque_close",[_]=>some (put .entry)
   | "deque_range_mut",[_]=>some (start true)

@@ -40,6 +40,12 @@ def split (before : Fields) (after_ : Scalar → Fields) : Contract :=
 def runs := split [ring,none] fun a => [none,queue ring a (len-a)]
 def piece (i n : Scalar) := tuple [bits i,bits n]
 def shared := split [ring.ref,none,none] fun a => [ring.ref,piece head a,piece 0 (len-a)]
+def lookup : Contract :=
+  let fields := [some ring.ref,some (bits ix),none]
+  let bad := refuse fields
+  let at_ i := Adapter.Diagram.branch (Question.has src i) (success [ring.ref,bits ix,Sequence.loan src i]) bad
+  let pos := head+ix
+  ⟨fields,.branch (.cmp .lt ix len) (.branch (.cmp .lt pos cap) (at_ pos) (at_ (pos-cap))) bad⟩
 def size (pair : Bool) := readOnly [(queue ring low high).ref] (if pair then 2 else 1)
   (yes (if pair then [bits low,bits high] else [bits (high-low)]))
 def close : Contract := ⟨[queue ring low high,none],success [none,ring]⟩

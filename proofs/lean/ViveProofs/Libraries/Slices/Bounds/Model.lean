@@ -45,6 +45,30 @@ theorem Answer.partition (answer : Answer side key v needle pos) (ordered : Sort
     (i : Nat) (low : i < v.n) : i < pos ↔ earlier side key.order (v.read i) needle :=
   answer.exact_ (initial side ordered needle) i low
 
+/-- The match bit tests the key at the lower bound, in logical order. -/
+structure Match (k : StructuralKeys.Plan) (read : Sequence Value) (n : Nat) (x : Value)
+    (pos : Nat) (found : Bool) : Prop where
+  bound : Boundary (fun i => earlier .lower k.order (read i) x) n pos
+  tested : found = true ↔ pos < n ∧ k.same (read pos) x
+
+theorem Match.first (h : Match k xs n x pos found) (sorted : Sorted k.order xs n)
+    (i : Nat) (low : i < n) (same : k.same (xs i) x) : pos ≤ i := by
+  have before := h.bound.exact_ (initial .lower sorted x) i low
+  have tie := (k.tied _ _).mp same
+  exact Nat.le_of_not_gt (fun lt => before.mp lt tie.2)
+
+theorem Match.member_iff (h : Match k xs n x pos found) (sorted : Sorted k.order xs n) :
+    found = true ↔ ∃ i, i < n ∧ k.same (xs i) x := by
+  constructor
+  · exact fun hit => ⟨pos,h.tested.mp hit⟩
+  · rintro ⟨i,low,same⟩
+    have le := h.first sorted i low same
+    have inside := Nat.lt_of_le_of_lt le low
+    have before := h.bound.exact_ (initial .lower sorted x) pos inside
+    have tie := (k.tied _ _).mp same
+    have right : k.order.le x (xs pos) := Classical.byContradiction fun no => Nat.lt_irrefl _ (before.mpr no)
+    exact h.tested.mpr ⟨inside,(k.tied _ _).mpr ⟨k.order.trans (sorted pos i le low) tie.1,right⟩⟩
+
 structure Cursor (test : Nat → Prop) (n first rem : Nat) : Prop where
   bound : first+rem ≤ n
   left : Initial test n → ∀ i, i < first → test i
