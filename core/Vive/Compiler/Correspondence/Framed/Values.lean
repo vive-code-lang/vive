@@ -405,7 +405,7 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       ordinary.eval dst
     let read := scalar ordinary.term eval
     let hint := fun (_ : Bool) => do selectionHint ordinary.term (← parentType)
-    {ordinary with hint? := some hint, eval, test := read.test, inspect := read.inspect,
+    {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
                    resultPath? := some input, path? := some path}
 
 private theorem extendPath_term (append : Term → Term) : (extendPath t b append).term = t.term := by

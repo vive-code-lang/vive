@@ -100,23 +100,16 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
       | problem op "bitwise complement requires an integer"
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
-  let x ← if op.text == "!" then eval.conditionInput arg
-    else if op.text == "-" then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "@" => problem op "expected a scalar packed layout for a byte address"
-  | "!" =>
-    let r ← resultPlace dest
-    Observe.choice "==" x "0" r 1 0
-    emit op.toSite ["select.eq",r,x,"0","1","0"]
-    return r
   | "-" =>
+    let x ← eval.intOperand arg arg dest
     if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
     return ← arithmetic op "0" x dest expected
   | _ => problem op "unknown unary word operator"
 
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
-  if op.text == "&&" || op.text == "||" then return ← eval.materialize e dest
   if op.text == "^" && ((← isBoolean dest) || (dest.isNone && (← bindingType e) == "bool")) then
     let out ← dest.elim (freshSlot "bool") pure
     let (x,y) ← Observe.group do
@@ -125,7 +118,7 @@ private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs
     emit op.toSite ["bool-xor",out,x,y]
     return out
   let mixed := commonArithmetic op.text
-  let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed (IntegerOp.shift? op.text).isSome
+  let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
     else pure (y,x)
@@ -146,29 +139,11 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
-    if let (.literal _ first, .literal _ second) := (yes, no) then
-      if (← placeType result).any (← get).shapes.isWord then
-        let truth := fun _ => do
-          let x ← eval.conditionInput test
-          Observe.choice "!=" x "0" result first second
-          pure ("eq",x,"0",true)
-        let (op,left,right,reversed) ← match test with
-          | .binary comparison a b => do
-            if let some cmp := comparison? comparison.text then
-              let (x,y) ← eval.pair a b none true
-              let (op,left,right) ← predicateOperands t.toSite cmp x y
-              Observe.choice comparison.text x y result first second
-              pure (op,left,right,cmp.reversed)
-            else truth ()
-          | _ => truth ()
-        let a ← eval.word yes
-        let b ← eval.word no
-        selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
-        return result
+    if let (.literal _ a, .literal _ b) := (yes, no) then
+      if a <= wordMax && b <= wordMax && (← placeType result).any shapes.isWord then
+        return ← eval.selectWord test (some result) a b
     select result
     return result
-  if membership t.text then
-    return ← eval.materialize e dest
   if (← get).logical.isSome then
     if let [receiver,method] := t.text.splitOn "." then
       let root ← resolve receiver
@@ -243,7 +218,9 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
         else if contextualInteger a then
           discard <| eval.value a (some dst)
-        else if (← eval.typedPredicate? a (some dst) none).isNone then
+        else
+          if predicateSyntax a then
+            if (← eval.typedPredicate? a (some dst) none).isSome then return
           castInto t.toSite dst (← eval.word a)
     let s ← get
     if let some dst := dest then
@@ -294,7 +271,9 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
   if let some (base,ty) ← byteProjection? e then
     return ← eval.readByteView e base ty dest expected
-  if let some dst ← eval.typedPredicate? e dest expected then return dst
+  if predicateSyntax e then
+    if let some dst ← eval.typedPredicate? e dest expected then return dst
+    return ← eval.selectWord e dest 1 0
   if let some t := decimalAtom? e then
     let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then

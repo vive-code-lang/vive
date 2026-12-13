@@ -111,7 +111,9 @@ private def selectionCase : IO Unit := do
 
 -- The alternate edge still enters the high assignment directly.
 private def literalCase : IO Unit := do
-  let (q,w,text) ← readImage "bench/optimizer/literal-branches/branches.vive" "joined"
+  let path := "bench/optimizer/literal-branches/branches.vive"
+  optimizedCase path "combined" [(0,1,some 222),(42,0,some 111),(0,42,some 111)]
+  let (q,w,text) ← readImage path "joined"
   for (x,y,bypass,expected) in [(0,1,0,7),(0,0,0,2^63+7),(0,1,1,2^63+7)] do
     let .returned true dest := runWorker text w.address w.blocks.length (w.storage [x,y,bypass])
       | throw (IO.userError "expected the literal branch to return")

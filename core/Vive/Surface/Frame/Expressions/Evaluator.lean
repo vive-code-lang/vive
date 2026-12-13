@@ -152,12 +152,9 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       return ← byteSet t.toSite (← eval.memberWord subject) literal (some yes) ["else",no]
     if t.text == "in []" then
       let (signed,subject,members) ← eval.memberInputs args
-      if signed then
-        if let some last := members.back? then
-          compareMembers t.toSite signed subject members.pop yes
-          return ← memberTest t.toSite signed subject last ["->",yes,no]
-      compareMembers t.toSite signed subject members yes
-      return ← jump t.toSite no
+      let some last := members.back? | return ← jump t.toSite no
+      compareMembers t.toSite signed subject members.pop yes
+      return ← memberTest t.toSite signed subject last ["->",yes,no]
     if let some inclusive := inclusiveRange? t.text then
       let types ← args.mapM (bindingHint true)
       let shapes := (← get).shapes
@@ -196,23 +193,42 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
   Observe.condition "!=" x "0" route
   emit e.site ["eq",x,"0","->",no,yes]
 
-def Evaluator.materialize (eval : Evaluator) (e : Expr) (dest : Option String) : Compile String := do
-  let dst ← resultPlace dest
-  choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
-  return dst
+/-- Select the requested literals directly, even under negation and
+    short-circuit operators. A predicate's word value selects 1 or 0. -/
+def Evaluator.selectWord (eval : Evaluator) (e : Expr) (dest : Option String) (yes no : Nat) : Compile String := do
+  if let .unary {text := "!", ..} arg := e then
+    return ← eval.selectWord arg dest no yes
+  if let .binary t lhs rhs := e then
+    if let some cmp := comparison? t.text then
+      let (a,b) ← eval.pair lhs rhs none true
+      let out ← resultPlace dest
+      let (op,x,y) ← predicateOperands e.site cmp a b
+      Observe.choice t.text a b out yes no
+      let (pass,fail) := if cmp.reversed then (no,yes) else (yes,no)
+      selectValue e.site op out x y (toString pass) (toString fail)
+      return out
+  if predicateSyntax e then
+    let out ← resultPlace dest
+    let put := fun n : Nat => assignSlot e.site (some out) (toString n)
+    choose e.site (eval.branch e) (put yes) (put no)
+    return out
+  let x ← eval.conditionInput e
+  let out ← resultPlace dest
+  Observe.choice "!=" x "0" out yes no
+  selectValue e.site "eq" out x "0" (toString no) (toString yes)
+  return out
 
 /-- Emit a predicate directly into a known type when both outcomes fit.
     Its operands keep their own types and short-circuit evaluation. -/
 def Evaluator.typedPredicate? (eval : Evaluator) (e : Expr) (dest expected : Option String) : Compile (Option String) := do
-  unless predicateSyntax e do return none
   let some ty := (← dest.mapM placeType).join <|> expected | return none
   let some form := (← get).shapes.predicateForm? ty | return none
   let dst ← dest.elim (freshSlot ty) pure
   match form with
-  | .literals => return some (← eval.materialize e (some dst))
-  | .bits =>
-    emit e.site ["int.bits",dst,← eval.word e]
-    return some dst
+  | .literals =>
+    choose e.site (eval.branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
+  | .bits => emit e.site ["int.bits",dst,← eval.selectWord e none 1 0]
+  return some dst
 
 private def selectFrom (slot : Expr) : Expr → Expr
   | .unary op arg => .unary op (selectFrom slot arg)

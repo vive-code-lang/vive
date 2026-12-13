@@ -145,13 +145,10 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
   match members with
   | .words ws =>
     let (signed,x,ws) ← inputs subject ws
-    if signed then
-      if let some last := ws.getLast? then
-        equalAny site signed x ws.dropLast yes
-        return ← equalMember site signed x last (.branch yes no)
-    unless signed do query token x (.words true) yes no
-    equalAny site signed x ws yes
-    goto site no
+    unless signed do query token x (.words ws.isEmpty) yes no
+    let some last := ws.getLast? | goto site no
+    equalAny site signed x ws.dropLast yes
+    equalMember site signed x last (.branch yes no)
   | .bounds low high inclusive =>
     let shapes := (← read).source.environment.shapes
     let types ← #[subject,low,high].mapM (·.typeHint true)

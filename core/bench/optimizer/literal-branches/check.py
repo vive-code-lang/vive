@@ -14,7 +14,7 @@ MAX = 2**64-1
 
 def main(cc):
     source = HERE/'branches.vive'
-    names = ('joined','returning','split')
+    names = ('joined','returning','split','combined')
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         units = []
@@ -40,6 +40,8 @@ def main(cc):
                         expected = (7 if not bypass and left < right else 2**63+7)^left
                     elif name == 'returning':
                         expected = 19 if left <= right else 91
+                    elif name == 'combined':
+                        expected = 222 if left < 42 and right in (0,1) else 111
                     else:
                         expected = 5 if left == right else None
                     output = WORD(4129)

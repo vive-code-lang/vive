@@ -228,16 +228,9 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     (expected : Option String := none) (wordOnly := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
-    unless (← get).ambientArithmetic && (comparison? t.text).isSome do
-      let some op := IEEE.Binary.ofSymbol? t.text
-        | problem t "expected a floating arithmetic operator"
-      return ← floatArithmetic s ty op.spelling [x,y] dest
-  if let some cmp := comparison? t.text then
-    let out ← resultPlace dest
-    let (op,l,r) ← predicateOperands s cmp x y
-    Observe.choice t.text x y out 1 0
-    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
-    return out
+    let some op := IEEE.Binary.ofSymbol? t.text
+      | problem t "expected a floating arithmetic operator"
+    return ← floatArithmetic s ty op.spelling [x,y] dest
   let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
   let checked := op matches .add | .sub | .mul | .div | .rem | .shiftL | .shiftR
