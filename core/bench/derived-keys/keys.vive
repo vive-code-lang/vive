@@ -1,193 +1,106 @@
-import library.vive
+import library (Packet, Phantom, digest, same, packet_new, packet_read)
 
 record Empty
 record Triple a:word b:word c:word
-
-proc empty_record in result?:word ok result err -
-  locals left:Empty right:Empty
-  pack left
-  pack right
-  value.eq left right else broken
-  value.hash result left
-  drop right
-  drop left
-  return ok
-broken:
-  fault
-end
-
-proc triple in result?:word ok result err -
-  locals item:Triple a:word b:word c:word
-  set a 0
-  set b 1
-  set c 18446744073709551615
-  pack item a b c
-  value.hash result item
-  drop item
-  return ok
-end
-
-proc word_alias in result?:word input:word ok result input err input
-  locals key_snapshot:word key_snapshot_:word
-  set result input
-  value.hash result result
-  return ok
-end
-
-proc repeated_word_hash in count:word result?:word ok count result err count
-  locals i:word hash:word
-  set i 0
-  set result 0
-loop:
-  lt i count else done
-  value.hash hash i
-  xor result result hash
-  add i i 1
-  jump loop
-done:
-  return ok
-end
-
-proc packet_hash in result?:word tag:word ok result tag err tag
-  locals item:Packet word:word
-  set word 8
-  call packet_new item word tag else broken
-  call digest<Packet> item result else broken_item
-  drop item
-  return ok
-broken_item:
-  fault
-broken:
-  fault
-end
-
-proc packet_equal in result?:word word:word tag:word ok result word tag err word tag
-  locals left:Packet right:Packet fixed:word marker:word equal:word a:word b:word
-  set fixed 8
-  set marker 13
-  call packet_new left fixed marker else broken
-  call packet_new right word tag else broken_left
-  call same<Packet> left right equal else broken_both
-  call packet_read left a else broken_both
-  call packet_read right b else broken_both
-  mul result equal 1000
-  mul a a 10
-  add result result a
-  add result result b
-  drop right
-  drop left
-  return ok
-broken_both:
-  fault
-broken_left:
-  fault
-broken:
-  fault
-end
-
-proc self_equal in result?:word input:word ok result input err input
-  locals item:Packet tag:word
-  set tag 13
-  call packet_new item input tag else broken
-  value.eq item item else broken_item
-  call packet_read item result else broken_item
-  drop item
-  return ok
-broken_item:
-  fault
-broken:
-  fault
-end
-
-# The unused type argument is not a key; the actual record field is.
-proc phantom in result?:word ok result err -
-  locals item:Phantom<buffer<owner>> token:word
-  set token 17
-  pack item token
-  call digest<Phantom<buffer<owner>>> item result else broken
-  drop item
-  return ok
-broken:
-  fault
-end
-
-proc empty_owners in result?:word length:word ok result length err length
-  locals left:owner right:owner hash:word equal:word
-  owner.from left else broken
-  owner.new right length else broken_left
-  call same<owner> left right equal else broken_both
-  value.hash result left
-  value.hash hash right
-  add result result hash
-  add result result equal
-  drop right
-  drop left
-  return ok
-broken_both:
-  fault
-broken_left:
-  fault
-broken:
-  fault
-end
-
-# Prefix-equal nested records must compare their following field; differences
-# inside the payload must win first. Both original owners remain readable.
-proc packet_order in result?:word word:word tag:word ok result word tag err word tag
-  locals left:Packet right:Packet fixed:word marker:word a:word b:word
-  set fixed 8
-  set marker 13
-  call packet_new left fixed marker else failed
-  call packet_new right word tag else held
-  value.cmp result left right
-  call packet_read left a else broken
-  call packet_read right b else broken
-  mul result result 100
-  add result result a
-  add result result b
-  drop right
-  drop left
-  return ok
-broken:
-  fault
-held:
-  drop left
-failed:
-  return err
-end
-
-proc word_order in a:word b:word result?:word ok a b result err a b
-  locals key_snapshot:word
-  set result b
-  value.cmp result a result
-  value.cmp key_snapshot a a
-  add result result key_snapshot
-  return ok
-end
-
-proc owner_prefix in last:word result?:word ok last result err last
-  locals left:owner right:owner
-  owner.from left 5 last else failed
-  owner.from right 5 else held
-  value.cmp result left right
-  drop right
-  drop left
-  return ok
-held:
-  drop left
-failed:
-  return err
-end
-
 resource Pending id:word
 
-# Comparing scalar priorities cannot dispose of an outstanding resource.
-proc pending_order in a:word b:word result?:word ok a b result err a b
-  locals pending:Pending mark:word
-  set mark 17
-  pack pending mark
+pub fn empty_record() -> result:word
+  using left := Empty()
+  using right := Empty()
+  on fail
+    fault()
+  value.eq left right ?
+  value.hash result left
+
+pub fn triple() -> result:word
+  using item := Triple(0, 1, 18446744073709551615)
+  value.hash result item
+
+# The generated alias snapshot must avoid both names already in scope.
+pub fn word_alias(take result:word) -> result
+  let key_snapshot key_snapshot_:word
+  value.hash result result
+
+pub fn repeated_word_hash(count:word) -> result:word
+  result = 0
+  for i in ..count
+    let hash:word
+    value.hash hash i
+    result ^= hash
+
+pub fn packet_hash(tag:word): word
+  on fail
+    fault()
+  using item := packet_new(8, tag)?
+  return digest(edit item)?
+
+pub fn packet_equal(word tag:word): word
+  on fail
+    fault()
+  using left := packet_new(8, 13)?
+  using right := packet_new(word, tag)?
+  equal := same(edit left, edit right)?
+  a := packet_read(left)?
+  b := packet_read(right)?
+  return equal *% 1000 +% a *% 10 +% b
+
+pub fn self_equal(input:word): word
+  on fail
+    fault()
+  using item := packet_new(input, 13)?
+  value.eq item item ?
+  return packet_read(item)?
+
+# The unused type argument is not a key. The actual record field is.
+pub fn phantom(): word
+  using item:Phantom<buffer<owner>> := Phantom(17)
+  return digest(edit item)?
+
+pub fn empty_owners(length:word): word
+  on fail
+    fault()
+  let left right:owner
+  owner.from left ?
+  using left
+  owner.new right length ?
+  using right
+  equal := same(edit left, edit right)?
+  let a b:word
+  value.hash a left
+  value.hash b right
+  return a +% b +% equal
+
+# A nested difference takes priority over the tag. Both owners survive.
+pub fn packet_order(word tag:word): word
+  using left := packet_new(8, 13)?
+  using right := packet_new(word, tag)?
+  on fail
+    fault()
+  let order:word
+  value.cmp order left right
+  a := packet_read(left)?
+  b := packet_read(right)?
+  return order *% 100 +% a +% b
+
+pub fn word_order(a b:word) -> result:word
+  let key_snapshot:word
+  result = b
+  value.cmp result a result
+  value.cmp key_snapshot a a
+  result +%= key_snapshot
+
+pub fn owner_prefix(last:word) -> result:word
+  let left right:owner
+  owner.from left 5 last ?
+  using left
+  owner.from right 5 ?
+  using right
+  value.cmp result left right
+
+# Comparing priorities leaves a mandatory resource available to consume.
+pub fn pending_order(a b:word) -> result:word
+  pending := Pending(17)
   value.cmp result a b
+  let mark:word
   unpack pending mark
-  add result result mark
-  return ok
-end
+  result +%= mark

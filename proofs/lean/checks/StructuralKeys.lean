@@ -20,15 +20,10 @@ run_cmd
   let path ← IO.FS.realPath "../../core/bench/derived-keys/keys.vive"
   let extra := "
 record Stamped tag:i16 kind:u8
-proc stamp in x:Stamped y:Stamped order?:word hash?:word ok x y order hash err x y order hash
+pub fn stamp(edit x y:Stamped) -> order hash:word ! order hash
   value.cmp order x y
   value.hash hash y
-  value.eq x y -> same different
-same:
-  return ok
-different:
-  return err
-end
+  value.eq x y ?
 "
   let files ← Vive.Source.load path [(path.toString,extra)]
   let stamp ← IO.ofExcept (certify files "stamp")

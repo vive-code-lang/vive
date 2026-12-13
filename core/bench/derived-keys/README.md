@@ -4,6 +4,11 @@
 
 `value.cmp out left right` compares structural keys and writes 0, 1 or 2 for less, equal or greater. Words use unsigned order. Owners compare lexicographically and a proper prefix sorts first. Records compare fields in declaration order until the first difference. Both keys remain live. A word result may alias an input, and comparing an input with itself yields 1. The checker applies the same `K:key` restriction as hashing and equality. Concrete word comparison is non-faulting, so it can run while an unrelated resource is live. The checker conservatively applies fault custody to comparison of distinct owner, record or generic slots.
 
+The [key library](library.vive) publishes an opaque packet, a constructor
+and a reader. The [client](keys.vive) compares and hashes two packets and
+reads both payloads through the library. It also checks aliases, an empty
+record, a phantom type parameter and an outstanding mandatory resource.
+
 ## Exercise key derivation
 
 The [word fixture](keys.vive) hashes each integer from 0 through 3,499 and combines the results with XOR. The interpreter charges fuel for each derived instruction, including traversal of the key. From `core/` with the [Core tools](../README.md) built, run
@@ -13,6 +18,10 @@ The [word fixture](keys.vive) hashes each integer from 0 through 3,499 and combi
 ```
 
 The JSON reports `"status":"ok"` and `"result":5211862044937575724`. Run `python3 bench/derived-keys/check.py` to check all 27 cases. The runner uses this fuel limit for the repeated hash and compares the Reference result, native result and allocation counts with the independent expectations. [Key checks](check.py)
+
+With `--baseline-bin-dir /path/to/other/core/.lake/build/bin`, the runner
+replays the same expectations against the other checkout’s client, compiler
+and runtime. This lets a draft compiler use its original spelling.
 
 For collection clients of the key operations, run the [vector](../owned-vector/README.md) and [hash collection](../owned-collections/README.md) checks from `core/` with GCC and its ASan/UBSan runtimes installed.
 

@@ -88,8 +88,7 @@ int main(int argc, char **argv) {{
 '''
 
 
-def check(bin_dir, runtime, sanitize):
-    source = HERE / "keys.vive"
+def check(bin_dir, runtime, source, sanitize):
     run(bin_dir / "vive", "check", source)
     with tempfile.TemporaryDirectory(prefix="vive-derived-keys-") as temp:
         temp = Path(temp)
@@ -123,10 +122,11 @@ def main():
     args = parser.parse_args()
     binary = args.bin_dir.resolve()
     runtime = args.runtime_dir.resolve() if args.runtime_dir else binary.parents[2] / "runtime"
-    check(binary, runtime, args.sanitize)
+    check(binary, runtime, HERE / 'keys.vive', args.sanitize)
     if args.baseline_bin_dir:
         baseline = args.baseline_bin_dir.resolve()
-        check(baseline, baseline.parents[2] / "runtime", args.sanitize)
+        core = baseline.parents[2]
+        check(baseline, core / "runtime", core / "bench/derived-keys/keys.vive", args.sanitize)
 
 
 if __name__ == "__main__":
