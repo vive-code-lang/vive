@@ -1,35 +1,54 @@
-# The representation is module-private because this is a resource.
-resource Reader handle:word
-private foreign trusted nounwind proc raw_open c vloop_open in handle?:word data?:word ok handle data err data
-private foreign trusted nounwind proc raw_read c vloop_read in handle:word data?:word ok handle data err handle data
-private foreign trusted nounwind proc raw_close c vloop_close in handle:word data?:word ok data err data
+pub import "../resources/failure-scope/loops/provider.vive" as raw (Reader)
+import std.result (Result)
 
-proc open_reader in resource?:Reader data?:word ok resource data err data
-  locals handle:word
-  call raw_open handle data else refused
-  pack resource handle
-  return ok
-refused:
-  return err
-end
+pub domain Byte = 0..=63
+pub domain Code = 0..=63
+pub domain Wide = 0..=255
+pub domain Done = 0
+pub type Reply = Result<Byte,Code>
+pub type Flag = Result<bool,Code>
+pub type Broad = Result<Byte,Wide>
+domain Bit = 0..=1
+pub type Closed = Result<Done,Code>
 
-proc read_reader in resource:Reader data?:word ok resource data err resource data
-  locals handle:word
-  unpack resource handle
-  call raw_read handle data -> read_ok read_error
-read_ok:
-  pack resource handle
-  return ok
-read_error:
-  pack resource handle
-  return err
-end
+pub fn open_reader() -> reader:Reader ! code:word
+  match try raw.open_reader()
+    ok(owner, _) => return move owner
+    err(error) => fail error
 
-proc close_reader in resource:Reader data?:word ok data err data
-  locals handle:word
-  unpack resource handle
-  call raw_close handle data else failed
-  return ok
-failed:
-  return err
-end
+pub fn read_reader(edit reader:Reader):Reply
+  return match try raw.read_reader(edit reader)
+    ok(value) => Reply.Ok(Byte(value))
+    err(error) => Reply.Err(Code(error))
+
+pub fn close_reader(take reader:Reader):Closed
+  return match try raw.close_reader(move reader)
+    ok(value) => Closed.Ok(Done(value))
+    err(error) => Closed.Err(Code(error))
+
+pub fn unwind(take reader:Reader)
+  invoke raw.close_reader reader data either
+
+pub fn read_flag(edit reader:Reader):Flag
+  return match try raw.read_reader(edit reader)
+    ok(value) => Flag.Ok(Bit(value) == 1)
+    err(error) => Flag.Err(Code(error))
+
+fn finish<T,E>(val prior:Result<T,E>, val closed:Result<Done,E>, replace:bool):Result<T,E>
+  match closed
+    Ok(_) => return prior
+    Err(code) =>
+      if replace return Result.Err(code)
+      return match prior
+        Ok(_) => Result.Err(code)
+        Err(first) => Result.Err(first)
+
+pub fn settle<T>(take reader:Reader, val prior:Result<T,Code>, replace:bool):Result<T,Code>
+  closed := close_reader(move reader)?
+  return finish(prior, closed, replace)?
+
+pub fn settle_broad(take reader:Reader, val prior:Broad, replace:bool):Broad
+  closed:Result<Done,Wide> := match try raw.close_reader(move reader)
+    ok(value) => Result.Ok(Done(value))
+    err(error) => Result.Err(Wide(error))
+  return finish(prior, closed, replace)?
