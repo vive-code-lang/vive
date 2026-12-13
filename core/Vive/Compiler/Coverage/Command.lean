@@ -14,7 +14,7 @@ def isProject (path : System.FilePath) : IO Bool := do
 
 private def checkFile (path : System.FilePath) (check : CheckQuery) : IO UInt32 := do
   let files := (← CommandSource.capture path).files
-  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let p ← Compiler.checkFiles files
   let root := files.texts.head!.1
   let resolve := fun name => Entries.inFile p root name (Entries.published files root)
   IO.println (← IO.ofExcept (check.run p resolve)).compress

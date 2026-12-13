@@ -156,7 +156,7 @@ def command (args : List String) : IO UInt32 := do
   let some (shorten, trials) := options? flags | IO.eprintln usage; return 2
   try
     let files := (← CommandSource.capture file).files
-    let program ← IO.ofExcept (fromFiles files)
+    let program ← checkFiles files
     let root := files.texts.head!.1
     let name ← IO.ofExcept (Entries.inFile program root name (Entries.published files root))
     IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress

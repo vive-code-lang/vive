@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 EXAMPLE = CORE / "examples/resource"
 NATIVE = CORE / ".lake/build/bin/nativeC"
-ALIAS = """import cursor.vive
+ALIAS = """import "cursor.vive"
 extern c proc duplicate = vf_destroy in handle:word ok - err -
 pub proc forged in id:word out?:word ok id out err id
   locals copy:word
@@ -20,7 +20,7 @@ pub proc forged in id:word out?:word ok id out err id
 refused: return err
 end
 """
-RETRY = """import cursor.vive
+RETRY = """import "cursor.vive" (Cursor, cursor_destroy, cursor_try_destroy)
 pub proc close_retry in cursor:Cursor ok - err -
   call {closer} cursor else retry
   return ok
@@ -30,7 +30,7 @@ retry:
 refused: return err
 end
 """
-CANCEL = """import pending-read.vive
+CANCEL = """import "pending-read.vive" as job (Reading, Cancelling, read_cancel)
 pub proc invalid in reading:Reading ok - err reading
   locals cancelling:Cancelling again:Cancelling
   call read_cancel reading cancelling else refused
@@ -132,8 +132,8 @@ def main():
         pending = EXAMPLE / "pending-read.vive"
         shutil.copyfile(pending, temp / pending.name)
         invalid = temp / "invalid.vive"
-        for action, diagnostic in (("drop cancelling", "'ReadJob<CancelRequested>' has no implicit disposer"),
-                                   ("call read_cancel cancelling again else refused", "expected ReadJob<ActiveRead>, found ReadJob<CancelRequested>")):
+        for action, diagnostic in (("drop cancelling", "'job.ReadJob<job.CancelRequested>' has no implicit disposer"),
+                                   ("call read_cancel cancelling again else refused", "expected job.ReadJob<job.ActiveRead>, found job.ReadJob<job.CancelRequested>")):
             invalid.write_text(CANCEL.format(action=action))
             r = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True, text=True)
             assert r.returncode == 1 and diagnostic in r.stderr, r

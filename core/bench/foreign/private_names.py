@@ -10,7 +10,7 @@ BIN = CORE / '.lake/build/bin'
 
 def module(peer, name, value, private):
     visibility = '' if private else 'pub '
-    return f"""import {peer}.vive
+    return f"""import "{peer}.vive"
 extern c proc raw = host_{name} in out?:word ok out err -
 
 proc worker<T> in n:word token:T out?:word ok = out err =
@@ -48,7 +48,7 @@ proc transform in x:word ok = err =
   add x x {value}
   return ok
 end
-map {name}_map u8 u8 transform
+pub map {name}_map u8 u8 transform
 
 pub proc {name}_host in out?:word ok out err -
   call raw out ?
@@ -57,8 +57,8 @@ end
 """
 
 
-ROOT = """import left.vive
-import right.vive
+ROOT = """pub import "left.vive" (left, left_host, left_map)
+pub import "right.vive" (right, right_host, right_map, preference)
 pub proc sum in n:word out?:word ok = out err =
   locals token:word a:word b:word visible:word
   set token 0
@@ -132,10 +132,18 @@ def check():
         root.write_text(ROOT.replace('call preference visible ?', 'call raw visible ?'))
         refused([BIN / 'vive', 'check', root], "procedure 'raw' is private to its module")
         root.write_text(ROOT + '\npub proc preference in out?:word ok out err -\n  set out 1\n  return ok\nend\n')
-        refused([BIN / 'vive', 'check', root], "duplicate procedure 'preference'")
+        refused([BIN / 'vive', 'check', root], "import selection 'preference' conflicts with a local declaration")
         root.write_text(ROOT)
         left.write_text(left.read_text() + '\nproc raw in out?:word ok out err -\n  set out 0\n  return ok\nend\n')
         refused([BIN / 'vive', 'check', root], "duplicate procedure 'raw'")
+
+        # Equal public aliases can hide distinct private types.
+        for provider in (left, right):
+            provider.write_text("record Token derive copy forget\npub type Handle = Token\n"
+                                "pub fn use(t:Handle):word => 1\n")
+        root.write_text('import "left.vive", "right.vive"\n'
+                        'pub fn test(t:left.Handle):word => right.use(t)?\n')
+        refused([BIN / 'vive', 'check', root], f"expected {right}::Token, found {left}::Token")
     print('Scoped private calls, recursion, maps, native grants and duplicate-name rejections passed.')
 
 

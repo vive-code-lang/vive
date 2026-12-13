@@ -485,6 +485,10 @@ the qualifier is the last module component or the filename stem.
 For example, `import util.steps, "other steps.vive" as other` binds
 `steps.next` and `other.next` if each provider exports `next`.
 A qualifier cannot designate different providers in one file.
+A standalone type error can distinguish `steps.Cell` from `other.Cell`
+using the qualifiers in the file where the error occurs. If a type
+alias hides two distinct declarations with the same name, the
+diagnostic identifies their defining files.
 
 List exact selections in parentheses to bind short names. A selection
 can span several lines between the parentheses. Outside them a newline

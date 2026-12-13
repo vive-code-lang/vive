@@ -68,7 +68,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
   let options ← readExportOptions flags
   let ⟨root,input⟩ ← CommandSource.capture path options.modules
-  let graph ← IO.ofExcept (fromFiles input)
+  let graph ← checkFiles input
   let file := input.texts.head!.1
   let members := Entries.published input file
   let entries ← IO.ofExcept (selection.resolve file input graph)

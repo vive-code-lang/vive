@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Diagnostic
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Sources
@@ -39,15 +40,7 @@ private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String)
     for (name,id) in m.nominals do
       if id == Surface.Package.memberName m.package m.name name then
         names := names.insert id (m.origin ++ "." ++ name)
-  if names.isEmpty then return message
-  let mut out := ""
-  let mut word := ""
-  for c in message.toList do
-    if c.isAlphanum || c == '_' then word := word.push c
-    else
-      out := (out ++ names.getD word word).push c
-      word := ""
-  return out ++ names.getD word word
+  return Diagnostic.render names message
 
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/
