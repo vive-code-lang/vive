@@ -126,8 +126,7 @@ def syntax_ (c : Closed sg) (cg : Rules) (path : String) (names : Array String) 
   · exact sentence c _ _ _ _
   · infer_instance
 
-def directive (raw : String) :=
-  Frame.FamilyDirective.control raw.toSubstring.trimLeft || Frame.FamilyDirective.invokes raw.toSubstring
+def directive (raw : String) := Vive.Source.AssemblyText.usesSource raw.toSubstring
 
 structure Group where
   authored : String
@@ -155,7 +154,7 @@ theorem groups_length (rows) : (groups rows).length = rows.length := by
     simp [ih]; omega
 
 def commands (source normalized : List String) :=
-  ((groups source).zip normalized).filterMap fun (group,text) =>
+  ((groups (layoutRows source).toList).zip normalized).filterMap fun (group,text) =>
     let raw := group.authored
     if (words true raw).isEmpty then none
     else some (raw.length - raw.trimLeft.length,command raw text)
@@ -232,11 +231,11 @@ private def layoutRow (s : String) :=
 def assemblyRows (rows : List String) (supplied := false) : InstructionRows := Id.run do
   let call (s : String) := supplied && Vive.Surface.Frame.FamilyDirective.invokes s.toSubstring
   let opens (s : String) := Vive.Source.AssemblyText.header s.toSubstring || call s
-  unless rows.any opens do return {rows}
-  let groups := (Staged.groups rows).toArray
+  let src := layoutRows rows
+  unless src.any opens do return {rows}
+  let groups := (Staged.groups src.toList).toArray
   -- A final empty layout row can hold the closing parenthesis.
   let text := printRows (groups.toList.map (·.physical)) ++ "\n"
-  let src := rows.toArray
   let mut out := groups.map (·.authored)
   let mut selections := []
   for r in Vive.Source.Rows.all text do

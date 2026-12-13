@@ -97,9 +97,12 @@ family Store copy
   asm fn put:Write
     target x86_64
     instructions
+      /*
+      expand Inactive()
+      */
       static for direct slot in [0 dst, 1 answer]
         static if direct != 0
-          expand copy slot
+          /* output */ expand copy slot
         static else
           movq %[src], (%[{slot}])
       static if false

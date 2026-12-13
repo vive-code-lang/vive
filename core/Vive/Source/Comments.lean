@@ -51,7 +51,13 @@ def plan (reg : Region) (r : Rows.Row) : Plan :=
     let depth := Rows.nesting r.slice reg.depth
     let template := if reg.heading then r.slice :: reg.template else reg.template
     ⟨{reg with depth,template,heading := reg.heading && depth != 0},true⟩
-  else if inside then ⟨reg,false⟩ else
+  else if inside then
+    let left := r.slice.trimLeft
+    let note := Surface.Lexer.opensNote left.str left.startPos.byteIdx &&
+      (FamilyDirective.nextWord left.str left.stopPos.byteIdx left.startPos.byteIdx).toOption.join.all
+        fun word => word == "expand" || word == "static"
+    ⟨reg,note⟩
+  else
   let source := r.slice.trimLeft.front != '|'
   let depth := if source then Rows.nesting r.slice 0 else 0
   let top := Rows.topLevel r.slice
