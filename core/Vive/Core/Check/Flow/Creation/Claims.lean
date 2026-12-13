@@ -37,7 +37,7 @@ theorem span (src : Source g) (type_ : Shape g (.openSpan i a b c)) : g.roots i 
   · simp [Env.roots,origins,absent] at hit
   have shape := type_.2.1
   unfold Env.ty at shape
-  simp [Slot.localWindow,shape] at window
+  simp [Slot.localWindow,shape,show Ty.span.isWindow = false from rfl] at window
 
 theorem ticket (src : Source g) (types : HasOperands g (.destination (.claim i a j))) :
     g.roots i = some (.exact a none) := by

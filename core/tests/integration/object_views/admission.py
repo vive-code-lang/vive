@@ -122,6 +122,11 @@ fn size(rows:view<Pair<u32>>) -> n:word
 """
     check(pair, True)
     reject(pair.replace('Pair<u32>', 'Pair<u8>'), 'unrestricted fields and no padding')
+    reject("""fn conflict(edit a b:mutview<word>, i:word)
+  part := if i == 0 then edit a[..2][1..] else edit b[1..]
+  b[0] = 3
+  part[0] = 9
+""", 'live mutable window')
     field = '''record Row repr C tag:u8 history:word[2] derive copy forget
 fn history(rows:view<Row>, indices:u8[]) -> cells:view<word>
   return rows[word(indices[0])].history[..]

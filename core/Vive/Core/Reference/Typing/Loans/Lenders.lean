@@ -47,7 +47,7 @@ theorem read_sources (sig : Signature (g.withProc d)) (kind : readType s.ty) (na
   simp only [Slot.localWindow, Bool.and_eq_true] at shared
   obtain ⟨⟨⟨permitted,_⟩,_⟩,inputs⟩ := shared
   obtain ⟨t,ty⟩ : ∃ elem, s.ty = .slice elem := by
-    cases t : s.ty <;> first | exact ⟨_,rfl⟩ | simp [t,readType] at kind permitted
+    cases t : s.ty <;> first | exact ⟨_,rfl⟩ | simp [t,readType,Ty.isWindow,Ty.isByteView,Ty.isTypedView] at kind permitted
   refine ⟨t,ty,fun n member => ?_⟩
   have input := List.all_eq_true.mp inputs n member
   rcases Bool.or_eq_true_iff.mp input with input | localRef
@@ -56,10 +56,10 @@ theorem read_sources (sig : Signature (g.withProc d)) (kind : readType s.ty) (na
     | some src =>
       simp only [h,Option.any_some,Bool.and_eq_true] at input
       have key := List.find?_some h
-      refine ⟨src,List.mem_of_find?_eq_some h,eq_of_beq key,input.1.1,?_⟩
+      refine ⟨src,List.mem_of_find?_eq_some h,eq_of_beq key,input.1,?_⟩
       rw [ty] at input
       exact input.2
-  · simp [ty] at localRef
+  · simp [ty,Ty.isWindow,Ty.isByteView,Ty.isTypedView] at localRef
 
 theorem named_lender (sig : Signature (g.withProc d)) (kind : readType s.ty) (named : s.origins.isSome)
     (member : s ∈ d.args) (root : n ∈ s.roots) : Lender d s (index d n) := by

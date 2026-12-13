@@ -90,29 +90,43 @@ def expressionResult [Monad m] (calls : Callables) (place : String → String) (
   let some sources ← (windowSources? place (producers calls place resolve) expr {}).run | return ty
   return ty ++ "@" ++ String.intercalate "|" sources.names.toList
 
+def entireWindow (first count : Expr) :=
+  first matches .literal _ 0 && count matches .name {text := "..", ..}
+
+/-- A single window or whole field initializes the destination directly.
+    A further cut or index leaves an intermediate descriptor in that arm. -/
+private def intermediateView : Expr → Bool → Bool
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩, held =>
+    intermediateView yes held || intermediateView no held
+  | .field src _, held | .unary _ src, held => intermediateView src held
+  | .index src .., held => held || intermediateView src true
+  | .window src _ i n, held =>
+    held || (src matches .window .. | .call ..) || intermediateView src (!entireWindow i n)
+  | _, _ => false
+
 /-- Collect the distinct lenders in arm order, then check the live inputs once.
     Issuance checks the actual projection without executing the other arms. -/
 def initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
     (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
   unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
   let some target := calls.storageType? ty | return ty
-  unless target matches .bytes | .slice _ do return ty
+  let intermediate := target.isWindow && intermediateView e false
+  unless (target matches .bytes | .slice _) || intermediate do return ty
   let some sources := windowSources? place (fun _ _ _ => none) e {} | return ty
   let mut pending := sources.roots
-  let mut anchor := target != .bytes && sources.projected
+  let mut anchor := sources.projected || intermediate
   for f in sig.entry do
     if pending.isEmpty then break
     let .slot input := f | continue
     unless input.live && pending.contains input.name do continue
     let some src := input.type.bind calls.storageType? | return ty
-    if target == .bytes then
-      unless src == .bytes || src.storedByteRoot do return ty
-      anchor := anchor || src.storedByteRoot
-    else unless target.acceptsLoanOrigin src do return ty
+    unless target.acceptsLoanOrigin src do return ty
+    anchor := anchor || (target == .bytes && src.storedByteRoot)
     pending := pending.erase input.name
   for name in pending do
-    unless target == .bytes && ((lookup name).bind calls.storageType? matches some (.ref _)) do return ty
-    anchor := true
+    let some parent := (lookup name).bind calls.storageType? | return ty
+    unless target.isWindow && target.acceptsLoanOrigin parent do return ty
+    anchor := anchor || (target == .bytes && parent.storedByteRoot)
   return if anchor then ty ++ "@" ++ String.intercalate "|" sources.names.toList else ty
 
 def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
@@ -354,9 +368,6 @@ def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option 
   let edit := (target <|> s.storageType? src).any Core.Ty.isExclusiveView
   let (op,ty) ← s.window? src edit f.type
   return (op,(target.filter Core.Ty.isByteView).elim ty (·.spelling))
-
-def entireWindow (first count : Expr) :=
-  first matches .literal _ 0 && count matches .name {text := "..", ..}
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))

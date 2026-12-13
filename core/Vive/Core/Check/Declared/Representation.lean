@@ -48,14 +48,11 @@ private theorem lender (d : Proc) (n : String) (s : Slot) :
 
 private theorem local_window (xs ys : List Slot) (s : Slot) :
     (descriptor s).localWindow (xs.map descriptor) (ys.map descriptor) = s.localWindow xs ys := by
-  unfold Slot.localWindow Slot.sharedWindow
-  have same (n : String) : ((xs.map descriptor).find? (·.name == n)).any
-        (fun a => a.live && !a.ty.isExclusiveView && (descriptor s).ty.acceptsLoanOrigin a.ty) =
-      (xs.find? (·.name == n)).any
-        (fun a => a.live && !a.ty.isExclusiveView && s.ty.acceptsLoanOrigin a.ty) := by
-    rw [named]
-    cases xs.find? (·.name == n) <;> rfl
-  simp only [same,List.any_map]
+  unfold Slot.localWindow Slot.windowLenders
+  have mapped (item : Option Slot) (p : Slot → Bool) :
+      (item.map descriptor).any p = item.any (fun x => p (descriptor x)) := by
+    cases item <;> rfl
+  simp only [List.any_map,named,mapped]
   rfl
 
 private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :

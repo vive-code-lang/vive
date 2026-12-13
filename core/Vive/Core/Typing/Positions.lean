@@ -118,8 +118,11 @@ theorem RootsMatch.bound (roots : RootsMatch g (g.slot i)) (layout : g.slots = g
     · cases h : g.caller.args.find? (·.name == name) with
       | none => simp [h] at read
       | some p => exact arg h
-    obtain ⟨p,inside,ok⟩ := List.any_eq_true.mp (Bool.and_eq_true_iff.mp named).2
-    exact List.mem_map.mpr ⟨p,List.mem_append_right _ inside,eq_of_beq (Bool.and_eq_true_iff.mp ok).1⟩
+    cases h : g.caller.locals.find? (·.name == name) with
+    | none => simp [h] at named
+    | some p =>
+      have eq := List.find?_some h
+      exact List.mem_map.mpr ⟨p,List.mem_append_right _ (List.mem_of_find?_eq_some h),eq_of_beq eq⟩
   simpa [layout] using List.idxOf_lt_length present
 
 private theorem occupied_image (v : Option Roots) : occupied (v.elim .live .loan) := by cases v <;> rfl

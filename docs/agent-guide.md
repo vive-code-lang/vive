@@ -630,7 +630,7 @@ pub fn check_quote(src expected:bytes): word
 
 Readers can share spans and views in `invoke`. Logical calls also share references. `f(data[..cut], edit data[cut..])?` lends disjoint read/write windows. Signed indices check nonnegativity **after** evaluation at declared width. An unrestricted scalar slice can supply a temporary, nonescaping shared native view. `u8[3][2]` holds two rows of three bytes.
 
-`rows:bytes[] := [header payload[..n]]` borrows both regions. Pass `rows` or `rows[i][..n]` to a helper. The row check precedes the window check. `part := (if use then data[start..] else rows[i])[..n]` evaluates only the selected source.
+`rows:bytes[] := [header payload[..n]]` borrows both regions. `rows[i][..n]` checks the row before the cut. `part := (if use then data[start..] else rows[i])[..n]` evaluates only the selected source. Choices between typed field cuts infer their lenders.
 
 ### Choose what each visit does
 

@@ -60,6 +60,13 @@ def inline_arrays(dll, probe):
     suffix(source + before, (1, 2), 17, source + changed)
     for args in [(2, 0), (1, 3), (1, 4)]:
         suffix(initial, args, None, initial)
+    choice = probe('field_choice', word, word, word)
+    cell = struct.pack('=I', 81)
+    changed = before[:4] + cell + before[8:12] + bytes([7]) + before[13:]
+    choice(initial, (0, 2**64 - 1), struct.unpack('=I', before[4:8])[0], changed + before)
+    changed = before[:8] + cell + before[12:13] + bytes([7]) + before[14:]
+    choice(before + source, (1, 2), 17, before + changed)
+    choice(initial, (1, 3), None, initial)
     snapshot = probe('field_snapshot', word, word, word)
     snapshot(initial, (1, 1), None, initial, fault=True)
     split = probe('mark_split', word, word)

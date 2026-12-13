@@ -126,8 +126,13 @@ private theorem shared_anchor {n : String} {t : Ty} (xs ys : List Slot)
 
 private theorem retain_window {s : Slot} {d : Proc} (xs : List Slot) (h : s.localWindow d.args d.locals) :
     s.localWindow d.args (d.locals ++ xs) := by
-  simp only [Slot.localWindow, Bool.and_eq_true, List.all_eq_true, List.any_append, Bool.or_eq_true] at h ⊢
-  exact ⟨h.1, fun n here => (h.2 n here).imp_right (fun k => ⟨k.1,.inl k.2⟩)⟩
+  simp only [Slot.localWindow, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true] at h ⊢
+  refine ⟨h.1, fun n here => (h.2 n here).imp_right ?_⟩
+  intro local_
+  refine ⟨local_.1,?_⟩
+  rw [List.find?_append]
+  cases found : d.locals.find? (·.name == n) <;> simp [found] at local_ ⊢
+  exact local_.2
 
 private theorem retained_roots (xs : List Slot) (h : RootsMatch (declarationEnv p d) s) :
     RootsMatch (declarationEnv p {d with locals := d.locals ++ xs}) s := by

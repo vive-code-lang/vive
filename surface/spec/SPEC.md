@@ -4939,7 +4939,16 @@ window. For packed bytes, `src[..]` selects complete cells, while
 An exclusive result needs an exclusive lender. Typed windows retain
 their element type.
 
-A local `bytes` place can name several shared lenders, for example `let part:bytes@src|rows`. Each lender MUST be a retained read-only input or a shared local reference initialized before it lends. Each assignment MUST project a window from one of them. A conditional initializer can infer these names when at least one branch selects stored octets. Intermediate field and slot borrows can end after the projection. Every named lender MUST stay live until the last use of `part`. Naming a local reference in this way does not allow returning a loan into local storage.
+A local window can name compatible lenders, for example
+`let part:view<word>@rows|backup`. Each assignment MUST derive from a
+declared lender. A writable window requires writable lenders.
+A [conditional between field cuts](../../core/tests/integration/object_views/access.vive)
+can infer the lenders and evaluates only the selected arm. The lenders
+can be incoming or local windows. Read-only bytes can also borrow
+from references, octet slices and tables of byte descriptors.
+Intermediate projections can end, but every named lender MUST stay live
+through the last use of `part`. A local origin cannot let a loan into
+frame-owned storage escape.
 
 A local `T[]` may name incoming shared references or slices. Every
 assignment MUST borrow from a declared lender. A fresh conditional can infer

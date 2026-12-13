@@ -943,7 +943,15 @@ An array or buffer of `u8`, a reference to either, or a `slice<u8>` can lend its
 
 A read-only `bytes` result may select an existing descriptor from a
 retained `slice<bytes>` and name that table as its origin.
-It may also name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way. A local byte window can also name a shared local reference initialized before it lends. Releasing an intermediate projection preserves the declared lender. Ending the named reference while the window remains live is an error.
+It may also name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way.
+
+A local window can name its compatible incoming or local lenders.
+For example, `part:mutview<word>@left|right` can borrow a projected
+array from either writable view. Shared byte windows can also name
+references or the slices described above. The selected lender must be
+live when it grants access. Ending an intermediate projection retains
+the named lender until the child ends.
+[Conditional projections](../tests/integration/object_views/README.md)
 
 A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
 The view covers initialized elements and keeps the buffer borrowed

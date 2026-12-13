@@ -161,7 +161,7 @@ theorem local_roots_match {p : Program} (ready : checkPositions (findDecl? p.rec
     simp only [Slot.localWindow, Bool.and_eq_true] at allowed
     have loan : s.ty.isLoan := by
       have kind := allowed.1.1.1
-      cases h : s.ty <;> first | rfl | simp [h] at kind
+      cases h : s.ty <;> first | rfl | simp [h,Ty.isWindow,Ty.isByteView,Ty.isTypedView] at kind
     exact ⟨loan,allowed.1.1.2,by simp [pos],.inr shared⟩
   · exact pos.2.1
 

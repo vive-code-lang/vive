@@ -491,6 +491,16 @@ pub fn field_suffix(edit raw:mutbytes, row cut:word):word
   fill_field(edit packets[row].data[1..], 0)?
   return prior
 
+pub fn field_choice(edit raw:mutbytes, row cut:word):word
+  let packets:mutview<Packet>
+  view.open packets raw 0 2 ?
+  data := if row == 0 then edit packets[0].data[1..] else edit packets[row].data[cut..]
+  old := word(data[0])
+  data[0] = u32(81)
+  tags:mutbytes := if row == 0 then packets[0].tags[..1] else packets[row].tags[1..]
+  shade(edit tags)?
+  return old
+
 pub fn field_snapshot(edit raw:mutbytes, row i:word) -> result:word
   let packets:mutview<Packet>
   view.open packets raw 0 2 ?

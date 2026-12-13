@@ -31,24 +31,18 @@ def Check.checkFormalLoans (find : String → Option Record) (d : Proc) : Result
             s!"borrowed {Check.resultLabel a} needs an explicit origin @input"
           else s!"borrowed parameter '{a.name}' must remain live on both exits")
 
-@[noinline] private def referenceNames (locals : List Slot) :=
-  Thunk.mk fun _ => Std.HashSet.ofList ((locals.filter fun a => a.ty matches .ref _).map (·.name))
+private def localNames (locals : List Slot) :=
+  deferredIndex fun _ => Analysis.NameIndex.first (·.name) locals
 
 private theorem indexed_window (s : Slot) (args locals : List Slot) :
-    s.sharedWindow args (fun n => (referenceNames locals).get.contains n) = s.localWindow args locals := by
-  unfold Slot.localWindow
-  congr 1
-  funext n
-  apply Bool.eq_iff_iff.mpr
-  simp [referenceNames,Thunk.get,Std.HashSet.contains_ofList,List.any_eq_true,and_assoc,and_comm,and_left_comm]
-  rfl
+    s.windowLenders args (fun n => (localNames locals).get.get n) = s.localWindow args locals := rfl
 
 def Check.checkInitialLocals (find : String → Option Record) (d : Proc) (slots : List Slot) : Result Unit := do
-  let names := referenceNames d.locals
+  let names := localNames d.locals
   for s in slots do
     if s.origins.isSome && (ScopedRecords.roots? find s.ty).isNone &&
-        !s.sharedWindow d.args (fun n => names.get.contains n) then
-      throw "a local borrow source requires a scoped record, bytes with shared lenders, or a slice with shared input lenders"
+        !s.windowLenders d.args (fun n => names.get.get n) then
+      throw "a local borrow source requires a scoped record, a window with compatible lenders, or a slice with shared input lenders"
     if s.byteSource.isSome then
       unless s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args s.ty) do
@@ -66,7 +60,7 @@ def Check.checkInitialLocals (find : String → Option Record) (d : Proc) (slots
   checkInitialLocals index.val d d.locals
 
 /-- A local with storage at entry is initialized from an immutable
-    byte source. Scoped records, shared byte windows and slices can declare lenders. -/
+    byte source. Scoped records, windows and slices can declare lenders. -/
 structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
   origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args d.locals
   live : s.live = s.byteSource.isSome

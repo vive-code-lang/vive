@@ -54,17 +54,16 @@ def Ty.acceptsLoanOrigin (target parent : Ty) : Bool :=
       (target == .bytes && (parent.storedByteRoot || parent == .slice .bytes))
   else parent matches .ref _ | .slice _
 
-/-- A named slice reborrows the original shared inputs. A byte window
-    keeps its immediate parents and can also name a local reference. -/
-abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bool) : Bool :=
-  (s.ty matches .bytes | .slice _) && !s.live && !args.any (·.name == s.name) &&
+/-- A slice reborrows shared inputs. A window can also name a local
+    lender. The operation issuing the loan checks the actual origin. -/
+abbrev Slot.windowLenders (s : Slot) (args : List Slot) (lookup : String → Option Slot) : Bool :=
+  (s.ty.isWindow || s.ty matches .slice _) && !s.live && !args.any (·.name == s.name) &&
     s.roots.all fun n =>
-      (args.find? (·.name == n)).any (fun a =>
-        a.live && !a.ty.isExclusiveView && s.ty.acceptsLoanOrigin a.ty) ||
-      (s.ty == .bytes && localRef n)
+      (args.find? (·.name == n)).any (fun a => a.live && s.ty.acceptsLoanOrigin a.ty) ||
+      (s.ty.isWindow && (lookup n).any (s.ty.acceptsLoanOrigin ·.ty))
 
 def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
-  s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
+  s.windowLenders args fun n => locals.find? (·.name == n)
 
 /-- A product can retain an allocation through its fields. Inline C objects
     and scoped positions can lend temporary storage that ends with the frame. -/

@@ -192,6 +192,11 @@ a shared `view<u32>`. After its last read, `edit packets[row].data[1..]`
 lends a writable suffix. Index zero in the helper is index one in the
 original field. The same cut on `tags` lends `mutbytes`.
 
+In [`field_choice`](access.vive), each arm cuts a field. Only the
+selected row and bounds are checked. The writable result keeps
+`packets` live across the join, so the temporary projection can
+end there. After the last write, the next choice can edit the tags.
+
 In [`history_read`](access.vive), each subscript advances a counter.
 If the outer row is invalid, the inner subscript and later call argument
 never run. The framed reader checks these projections in order and
