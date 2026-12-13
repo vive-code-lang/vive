@@ -66,14 +66,32 @@ def packages(work, draft, vive):
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
 
 
+def archived(source, directory, files):
+    directory.mkdir()
+    for name in files:
+        original = subprocess.check_output(["git", "show", f"{REVISION}:{source}/{name}"], cwd=ROOT)
+        (directory / name).write_bytes(original)
+
+
+def aliased_values(work, draft, vive):
+    root = work / "modules"
+    archived("surface/tests/modules/fixtures", root,
+             ("entry.vive", "left.vive", "right.vive", "other.vive", "units.vive"))
+    entry = root / "entry.vive"
+    assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
+    for name in ("run", "alias"):
+        actual = run(vive, "run", entry, "--entry", name, "--inputs", "[2]")
+        assert actual == {"status": "ok", "result": {"tag": "Ok", "payload": [3]}}, actual
+    entry.write_text("import units (Small)\npub fn expose(x:Small):Small => x\n")
+    denied = subprocess.run([vive, "check", entry], capture_output=True)
+    assert denied.returncode and b"Small" in denied.stderr, denied
+
+
 def projected_task(work, draft, vive):
     """Each worker must see Other(0) as a value after the exit map is removed."""
-    source = "surface/tests/package-interop/task-projection"
     app = work / "projection"
-    app.mkdir()
-    for name in ("api.vive", "policy.vive", "vive.toml", "CASES.json"):
-        original = subprocess.check_output(["git", "show", f"{REVISION}:{source}/{name}"], cwd=ROOT)
-        (app / name).write_bytes(original)
+    archived("surface/tests/package-interop/task-projection", app,
+             ("api.vive", "policy.vive", "vive.toml", "CASES.json"))
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("scoped variant package needs migration review")
     for case in json.loads((app / "CASES.json").read_text())["cases"]:
@@ -127,6 +145,7 @@ def check(draft, vive):
         projected_task(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
+        aliased_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         implicit_result(path, draft, vive)

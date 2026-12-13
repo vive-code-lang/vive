@@ -59,7 +59,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A literal, shift or generic expression took its width from another operand | Explicit conversions preserve the draft's calculation width. Check the largest and smallest values that occur in your program. |
 | A family procedure ended its header with `=>` | Include a caller that instantiates the family so the reader can recover the return type and the final expression. |
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |
-| An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. |
+| An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. Two aliases of one draft value module still name the same declarations. Unpublished types stay private. |
 
 ## What the check establishes
 

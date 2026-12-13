@@ -33,7 +33,10 @@ class Module:
         tree = report["tree"]
         checked = report["checked"] or {}
         self.symbols = report.get("symbols", {})
-        self.prefixes = {i["path"]["text"]: i["alias"]["text"] + "." for i in tree["imports"]}
+        self.imports = {i["alias"]["text"]: i["path"]["text"] for i in tree["imports"]}
+        self.prefixes = {}
+        for alias in sorted(self.imports, key=lambda a: (len(a), a)):
+            self.prefixes.setdefault(self.imports[alias], alias + ".")
         self.prefixes[tree["module"]["text"]] = ""
         self.functions = {self.lexical(n): f for n, f in checked.get("functions", {}).items()}
         # An authored variant body already constructs each logical alternative.
@@ -49,13 +52,18 @@ class Module:
         self.products = {self.lexical(n) for n in checked.get("records", {})}
         self.tags = {self.lexical(n): {tag for tag, _ in arms}
                      for n, arms in checked.get("sums", {}).items()}
-        api = checked.get("api", {})
-        self.public = {self.lexical(n) for k in ("domains", "sums", "records") for n in api.get(k, {})}
         self.instances = defaultdict(list)
         for f in self.functions.values():
             if origin := f.get("template_instance"):
                 self.instances[self.lexical(origin["declaration"])].append(f)
         self.needs_result = False
+
+    def target(self, name):
+        """Resolve any written alias to the spelling used in the checked tables."""
+        root, dot, member = name.partition(".")
+        if dot and root in self.imports:
+            return self.prefixes[self.imports[root]] + member
+        return name
 
     def lexical(self, name):
         if name in self.symbols:
@@ -65,15 +73,18 @@ class Module:
             return self.prefixes[qualifier] + member
         return name
 
-    def type(self, ty, mode="value", binders=()):
+    def type(self, ty, mode="value", binders=(), *, checked=False):
+        # Authored and displayed types use import aliases. Only the checker
+        # qualifies its inferred types by module identity.
+        if isinstance(ty, str) and ty.startswith("Result["):
+            ty = {"Result": ty[7:-1].split(",")}
         if isinstance(ty, dict):
             if "host" in ty:
-                return self.lexical(ty["host"])
+                return self.lexical(ty["host"]) if checked else ty["host"]
             self.needs_result = True
-            return "Result<" + ",".join(self.type(t, binders=binders) for t in ty["Result"]) + ">"
-        if ty.startswith("Result["):
-            return self.type({"Result": ty[7:-1].split(",")}, mode, binders)
-        name = self.lexical(ty)
+            args = (self.type(t, binders=binders, checked=checked) for t in ty["Result"])
+            return "Result<" + ",".join(args) + ">"
+        name = self.lexical(ty) if checked else ty
         if name in self.domains or name in self.products or name in self.tags or name in binders:
             return name
         return {"Word": "word", "Bool": "bool", "Words": "span", "words": "span",
@@ -81,8 +92,7 @@ class Module:
 
     def declaration(self, d, spawn):
         name = d["name"]["text"]
-        public = d["public"] or name in self.public
-        visibility = "pub " if public else ""
+        visibility = "pub " if d["public"] else ""
         match d["kind"]:
             case "domain":
                 return visibility + domain(d)
@@ -128,8 +138,8 @@ class Function:
     def emit(self, depth, text):
         self.lines.append("  " * depth + text)
 
-    def ty(self, typ, mode="value"):
-        return self.module.type(typ, mode, self.binders)
+    def ty(self, typ, mode="value", *, checked=True):
+        return self.module.type(typ, mode, self.binders, checked=checked)
 
     def expr_type(self, e):
         raw = self.expressions.get(site(e))
@@ -138,6 +148,7 @@ class Function:
     def call(self, e):
         m = self.module
         name = e["name"]["text"]
+        key = m.target(name)
         args = [self.expr(arg) for arg in e["args"]]
         result = self.expr_type(e)
         tags = m.tags.get(result, ())
@@ -146,7 +157,7 @@ class Function:
             name = "Result." + name + result[6:]
         elif name in tags:
             name = result + "." + name
-        elif name in m.frames and name not in m.plans:
+        elif name in m.frames and key not in m.plans:
             fn = m.frames[name]
             for pos, param in enumerate(fn["parameters"]):
                 mode, typ = param["mode"], param["type"]
@@ -156,16 +167,16 @@ class Function:
                     args[pos] = f"word({args[pos]})"
             call = f"{name}({', '.join(args)})?"
             return f"{result}({call})" if result in m.domains else call
-        elif name in m.functions or name in m.instances:
-            fn = m.functions.get(name) or m.instances[name][0]
+        elif key in m.functions or key in m.instances:
+            fn = m.functions.get(key) or m.instances[key][0]
             for pos, (label, _) in enumerate(fn["parameters"]):
                 mode = fn["access"].get(label)
                 if mode in ("edit", "take"):
                     args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
             suffix = "?"
-        elif name in m.domains or name in self.binders or name == "Word":
-            name = self.ty(name)
-        elif name.rpartition(".")[0] in m.tags or name in m.products:
+        elif key in m.domains or name in self.binders or name == "Word":
+            name = self.ty(name, checked=False)
+        elif key.rpartition(".")[0] in m.tags or key in m.products:
             pass
         elif name not in {"word", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"}:
             if not name.startswith("lane."):
@@ -286,7 +297,7 @@ class Function:
                         self.duties.bind(depth, name, value["arg"])
                         continue
                     annotation = s["annotation"]
-                    ty = self.ty(annotation["text"]) if annotation else self.expr_type(value)
+                    ty = self.ty(annotation["text"], checked=False) if annotation else self.expr_type(value)
                     if ty:
                         name += ":" + ty
                     self.value(depth, name + " := ", value)
@@ -349,12 +360,14 @@ class Function:
                     raise Review(f"supply a type for {label} in {self.name}")
                 mode = param["mode"]
                 prefix = "val " if mode == "value" else mode + " "
-                params.append(f"{prefix}{label}:{self.ty(ty, mode)}")
+                ty = self.ty(ty, mode, checked=not param["type"])
+                params.append(f"{prefix}{label}:{ty}")
             types = "<" + ",".join(t + ":integer" for t in self.binders) + ">" if self.binders else ""
             result = reference(d["result"]) if d["result"] else f.get("result")
             if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
-            header = f"{visibility}fn {self.name}{types}({', '.join(params)}):{self.ty(result)}"
+            result = self.ty(result, checked=not d["result"])
+            header = f"{visibility}fn {self.name}{types}({', '.join(params)}):{result}"
             if visibility and (spawn or "spawn" in f.get("effects", ())):
                 header += " !{spawn}"
         self.emit(0, header)
