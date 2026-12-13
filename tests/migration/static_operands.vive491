@@ -1,0 +1,25 @@
+static table Terms =
+  u8.max
+  narrow
+
+family Upper(name, T)
+  fn name():word
+    n := 0
+    static for x in [T.max]
+      n = word(x +% 1)
+    return n
+instantiate Upper(short, u8)
+instantiate Upper(wide, u16)
+
+fn main():word
+  guard short()? == 256 && wide()? == 65536
+  narrow:u8 := 255
+  total := 0
+  static for x in Terms
+    total += word(x +% 1)
+    total += word(x.bits +% narrow)
+    total += word(x.bits <<% u8(8))
+  static for x in [i8.min, narrow]
+    total += word(~(x))
+    total += word((x).bits +% u8(255))
+  return total

@@ -5,6 +5,7 @@ from itertools import chain, groupby
 from pathlib import Path
 import re
 
+from . import columns
 from .captures import syntax_names, syntax_scope
 from .template_inputs import insert_inputs, parameter_range
 from .templates import argument_start
@@ -306,7 +307,59 @@ def _fixed_value(src, raw, span, instances):
     return None
 
 
-def _observations(src, events, raw):
+def _caller_rows(src):
+    """Expose caller-only collections to the same column edits as local lists."""
+    tokens = src.tokens
+    foreign = {tokens[s["selector"]]: s for s in src.selectors if not s["rows"] and not s["cells"]}
+    if not foreign:
+        return {}
+    indices = {t.start: i for i, t in enumerate(tokens)}
+    tables = defaultdict(dict)
+    sites = {(pos, file, line) for pos, ((file, line), _) in src.trace("cell_integer")}
+    sites.update((pos, src.locate(last[0]), last[1][0]) for pos, (_, (_, last)) in src.trace("numbers") if last)
+    for pos, file, line in sorted(sites):
+        caller = src.files.get(Path(file))
+        if not caller or not caller.bindings["tables"] or pos not in indices:
+            continue
+        bindings, use = observed_instance(src, file, line)
+        for selector, s in foreign.items():
+            if not s["first"] <= indices[pos] < s["stop"]:
+                continue
+            name = bindings.get(selector.text, selector.text)
+            rows = caller.bindings["tables"].get(name)
+            if rows and use not in tables[selector]:
+                tables[selector][use] = [row.copy() for row in rows]
+    for selector, uses in tables.items():
+        rows = list(chain.from_iterable(uses.values()))
+        owners = [use for use, table in uses.items() for _ in table]
+        src.column_inputs.append(dict(foreign[selector], rows=rows, uses=owners, contextual=True))
+    src.column_inputs.sort(key=lambda s: s["selector"])
+    return tables
+
+
+def _integer_cells(src):
+    if not src.selectors:
+        return {}
+    tables = _caller_rows(src)
+    selected = {}
+    for pos, ((file, line), (member, n)) in src.trace("cell_integer"):
+        caller, instance = observed_instance(src, file, line)
+        aliases = {key + member[len(v):] for key, v in caller.items() if member.startswith(v + ".")}
+        for name in aliases | {member}:
+            selected[pos, (instance, name)] = n
+    operands = columns.integer_operands(src, selected, instance_arguments)
+    for selector, uses in tables.items():
+        if src.static_lists.pop(selector.start, None) is None:
+            continue
+        values = {use: {"[" + ", ".join(" ".join(row) for row in rows) + "]"}
+                  for use, rows in uses.items()}
+        names = instance_arguments(src, {selector: (selector.start, "integer_rows", values)})
+        if selector in names:
+            src.replace(selector.start, selector.end, names[selector])
+    return operands
+
+
+def _observations(src, events, raw, cells):
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
     for start, (ty, (reason, last)) in events:
         # A signed peer matters only if another instance needs a conversion.
@@ -335,6 +388,10 @@ def _observations(src, events, raw):
                 src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
+        if (start, ty, reason) in cells:
+            operand = cells[start, ty, reason]
+            if operand is None or re.sub(r"[(){}\s]", "", src.text[start:span[1]]) == operand:
+                continue
         yield span, ty, reason, caller, key
 
 
@@ -361,7 +418,7 @@ def rewrite(src):
     predicates, receivers = set(), {}
     negative = set()
     arms = {}
-    for span, ty, reason, caller, key in _observations(src, events, raw):
+    for span, ty, reason, caller, key in _observations(src, events, raw, _integer_cells(src)):
         start, end = span
         if reason in ("magnitude", "wrappedMagnitude"):
             operands[span].setdefault(key, set()).add("-" + ty)

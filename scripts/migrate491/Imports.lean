@@ -132,18 +132,24 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let callees := checked.procs.filterMap fun p =>
     if used.contains p.decl.name && p.decl.origin != label then
       some (p.decl.name,(p.decl.location,p.decl.sourceName)) else none
+  let tables := used.toList.filterMap fun name => do
+    let some (.table table) := env.codes.namedRows? name | none
+    return (name,toJson table.rows)
   let syntaxNames := words.toList.filterMap fun name => do
     let target := (lexical[name]?).getD (names.resolve name)
     if let some group := env.codes.group? target then
       let owner := if frame.scope.codes.direct.contains group.family then some path else
         (exports.names.find? fun (_,members) => members.contains group.family).map Prod.fst
       return (name,toJson (owner,group.family))
+    if let some (.table table) := env.codes.namedRows? target then
+      return (name,toJson (table.site.file.getD path, table.site.number))
     let origin ← (env.calls.typeOrigins.getD target []).head?
     return (name,toJson origin.location)
   return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("callees",toJson callees),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj syntaxNames), ("origins",toJson origins), ("workers",Json.mkObj workers),
-    ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]
+    ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
+    ("tables",Json.mkObj tables)]
 
 end Migration

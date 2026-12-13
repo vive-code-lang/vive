@@ -11,7 +11,7 @@
  inductive EncodingPart where
 --- a/core/Vive/Surface/Syntax/Cursor.lean
 +++ b/core/Vive/Surface/Syntax/Cursor.lean
-@@ -45,6 +45,17 @@
+@@ -45,6 +45,22 @@
      (NumericMember.named? field).bind fun member =>
        if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
  
@@ -24,12 +24,17 @@
 +  let owner := typeName ()
 +  let name := if field == "bits" then ".".intercalate (owner.splitOn ".").dropLast else owner
 +  dbg_trace (c.migrationRead root name)
++  if let .integer n := value then
++    let at_ := Lean.toJson (c.path,root.line,root.column)
++    let cell := Lean.toJson (owner ++ "." ++ field, toString n)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "cell_integer",at_,cell]).compress)
++    pure ()
 +  return value
 +
  open scoped Pass.Recursion
  
  abbrev Parse := Pass Cursor
-@@ -203,7 +214,7 @@
+@@ -203,7 +219,7 @@
  def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
    if !fields.isEmpty then
      let typeName := fun () => (callName root fields.pop).text
@@ -38,7 +43,7 @@
        -- A raw endpoint is already a word. Keep the bit selector
        -- on that word when a subscript follows its final field.
        if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
-@@ -217,7 +228,7 @@
+@@ -217,7 +233,7 @@
          let n := fields.size - drop
          unless (EncodingPart.ofName? fields[n]!.text).isSome do break
          let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
@@ -47,7 +52,7 @@
            return (fields.extract n fields.size).foldl .field (v.expr root)
    return fields.foldl .field (c.placeExpr root)
  
-@@ -301,7 +312,9 @@
+@@ -301,7 +317,9 @@
    let words := args.map (·.callee.text)
    set {c with pos}
    let name := root.callee

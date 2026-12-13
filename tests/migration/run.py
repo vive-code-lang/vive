@@ -84,6 +84,7 @@ OUTCOMES = {
     "slice_transfer": 431,
     "slice_separators": 7915,
     "static_binders": 31,
+    "static_operands": 67319,
     "instruction_names": 84,
     "instruction_exports": 178,
     "byte_writer": 107,
@@ -131,12 +132,14 @@ def packages(work, draft, vive):
                                       "family SelectSample(name, rows=Samples)\n"
                                       "  static for worker in rows\n    fn name():word\n      let out:word\n"
                                       "      parallel worker(0,out) | idle()?\n      return out\n"
-                                      "fragment Increment dst\n  value:Cell := 255\n  expand AddOne dst value\n")
+                                      "fragment Increment dst\n  static for high in Edges\n"
+                                      "    guard word(high +% 1) == 256\n    value:Cell := high\n    expand AddOne dst value\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
-    (app / "lib.vive").write_text("type Cell = u16\nfn incremented():word\n  let n:word\n  Increment n\n  return n\n"
+    (app / "lib.vive").write_text("type Cell = u16\nstatic table Edges\n  u8.max\n"
+                                  "fn incremented():word\n  let n:word\n  Increment n\n  return n\n"
                                   "fn sample(n:word):word => 4 + n\ninstantiate SelectSample(read_sample)\n"
                                   "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"

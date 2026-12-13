@@ -115,7 +115,12 @@ def _private_owners(fragment, src, rows, scopes):
         same = {k for k in lexical if caller.bindings["syntax"].get(k) == provider[k]}
         if parent := scopes.get(site):
             same -= parent.bound | parent.inputs
-        same.update(k for k, uses in fragment.worker_uses.items() if site not in uses)
+        # Even a shared table can resolve its worker names in a different scope.
+        for key, uses in fragment.worker_uses.items():
+            if site in uses:
+                same.discard(key)
+            elif key not in lexical or key not in caller.bindings["syntax"]:
+                same.add(key)
         private[site] = same | {k for k, (_, given) in members.items() if site not in given}
     mixed = set.union(*private.values()) - set.intersection(*private.values())
     return private, mixed | members.keys() | (fragment.worker_uses.keys() & fragment.bound)

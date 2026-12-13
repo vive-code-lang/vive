@@ -32,6 +32,10 @@ family Single(name)
     fn name():word
       n := 0
       return n.{chosen}()?
+family Fixed(name)
+  static for chosen in SampleRows
+    fn name():word => chosen(0)?
 instantiate Collect(local_sample)
 instantiate Single(local_single)
+instantiate Fixed(local_fixed)
 fn local_pair():word => 10 * local_sample()? + local_single()?
