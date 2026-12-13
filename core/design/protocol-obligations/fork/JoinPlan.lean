@@ -200,9 +200,11 @@ inductive Mode where
   | code | reference | table
   deriving BEq
 
-private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners) (mode : Mode) (parent left right : String)
-    (targets : List String) : Except String String := do
-  let find := fun name => Frontend.nameIndex "procedure" name p.names
+private abbrev Plan := Mode → String → String → String → List String → Except String String
+
+private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners)
+    (names : Source.FileNames) : Plan := fun mode parent left right targets => do
+  let find := fun name => Frontend.nameIndex "procedure" (names.symbol name) p.names
   let [ff, ft, tf, tt] ← targets.mapM find | throw "expected four continuations in ff ft tf tt order"
   let parent ← find parent
   let left ← find left
@@ -218,23 +220,25 @@ private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) 
       ("rightFirst", Lean.toJson reverse), ("result", result)])
   return (Lean.Json.arr rows).compress
 
-private def load (source : String) : IO (Vive.Core.Checked × Model.Scheduler.Checked × Owners) := do
-  let modules ← IO.ofExcept (← Source.load source).modules
+private def load (source : String) : IO Plan := do
+  let path ← IO.FS.realPath source
+  let files ← Source.load path
+  let modules ← IO.ofExcept files.modules
   let program ← IO.ofExcept (Compiler.check modules)
   let some model := Compiler.Scheduler.certify program | throw (IO.userError "outside the heap scheduler model")
   let frames ← IO.ofExcept (Frontend.Layouts.frames modules)
-  return (program, model, frames.map fun f => (f.name, f.origin))
+  let owners := frames.map fun f => (f.name, f.origin)
+  return process program model owners (files.names.getD path.toString {})
 
 def compile (mode : Mode) (source parent left right : String) (targets : List String) : IO String := do
-  let (program, p, owners) ← load source
-  IO.ofExcept <| process program p owners mode parent left right targets
+  IO.ofExcept <| (← load source) mode parent left right targets
 
 def batch (source requests : String) : IO Unit := do
-  let (program, p, owners) ← load source
+  let plan ← load source
   for line in (← IO.FS.readFile requests).splitOn "\n" do
     if line.isEmpty then continue
     let parent :: left :: right :: targets := line.splitOn " " | throw (IO.userError "bad request")
-    IO.println (if (process program p owners .code parent left right targets).isOk then "ok" else "refused")
+    IO.println (if (plan .code parent left right targets).isOk then "ok" else "refused")
 
 end Vive.ForkPlan
 

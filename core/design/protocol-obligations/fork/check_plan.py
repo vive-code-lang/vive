@@ -51,7 +51,7 @@ def run(core, out):
     scoped = out / "scoped.vive"
     support = out / "scope-lib.vive"
     support.write_text((HERE / "scope-lib.vive").read_text())
-    scoped.write_text('import scope-lib.vive\n' + source.read_text().replace("proc work in", "private proc work in"))
+    scoped.write_text('import "scope-lib.vive" (branded)\n' + source.read_text().replace("pub proc work(", "proc work("))
     base = ["main", "work", "work", *target_table(("work", "work"))]
     assert "vive_checked_join" in lean(scoped, *base)
     for arg, replacement, diagnostic in ((1, "hidden", "private procedure"), (1, "branded", "frame mismatch"),
