@@ -15,7 +15,7 @@ fn accumulate(s:&Scale, edit total:Counter, edit rows:mutview<Counter>) -> value
   rows[0].value = total.value
   return total.value
 
-fn fields(s:&Scale) -> factor:&word@s, keys:slice<u8>@s
+fn fields(s:&Scale) -> factor:&word@s, keys:u8[]@s
   keys = s.keys[..]
   factor = &s.factor
 

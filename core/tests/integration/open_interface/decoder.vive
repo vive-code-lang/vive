@@ -5,7 +5,7 @@ pub interface Decode<Value>(self:&Self)
   fn weight(input:bytes) -> weight:Value
   fn scale(value:Value) -> scaled:Value
   fn accumulate(edit total:Counter, edit rows:mutview<Counter>) -> value:word
-  fn fields() -> factor:&Value@self, keys:slice<u8>@self
+  fn fields() -> factor:&Value@self, keys:u8[]@self
 
 pub dynamic Decoder = Decode<word>
 
