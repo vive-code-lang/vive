@@ -3499,10 +3499,17 @@ selected precisions, write `pub fn cast<F:float,G:float>(x:F):G => G(x)`.
 A conversion to the same precision preserves every bit. `F.from_bits(raw)?`
 reads an exact encoding and refuses nonzero upper bits when `F` is `f32`.
 
-A floating parameter can take a computed constant such as
-`static(7 / 2)`. A generic parameter can take its precision from
-another input or the declared result. Each whole or fractional decimal
-literal takes the parameter’s floating precision. The compiler rounds each step and passes
+A generic call can take its floating precision from another input or
+the declared result, even when the caller uses a parameter such as
+`F:float`. Here `x` gives `0.98` the precision selected for `F`.
+
+```vive
+fn scale<T:float>(value factor:T):T => value * factor
+pub fn reduce<F:float>(x:F):F => scale(x, 0.98)?
+```
+
+Whole and fractional decimal literals take that precision. For a computed
+constant such as `static(7 / 2)`, the compiler rounds each step and passes
 the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
 to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).

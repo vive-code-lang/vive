@@ -1650,8 +1650,9 @@ can combine several floating parameters with other type parameters.
 Arithmetic, comparisons and extrema on `T` use the caller’s precision.
 A transparent alias such as `type Sample<T> = T` keeps that precision.
 Decimal literals and each step of a closed `static` expression round
-at the selected width. Another argument or the destination of a generic
-call can set the precision for a closed floating expression.
+at the selected width. A closed floating expression in a generic call
+can take its precision from another argument or the destination. Either
+may have a floating type parameter from the caller.
 
 `T.from_bits(raw)?` imports an exact encoding. At binary32 it refuses
 a word with nonzero upper bits. `T(x)` converts an integer or float

@@ -502,6 +502,19 @@ pub fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("a: 9,", "a: 65536,"))
         self.assert_rejected([VIVE, "check", bad], "outside u16")
 
+    def test_nested_call_uses_the_callers_float_precision(self):
+        fn = self.export("""type Sample<T> = T
+fn second<A:float>(x y:A):A => y
+fn sample<F:float>(x:Sample<F>):F
+  y := second(x, 1.000000059604644775390626)?
+  return y
+fn signed_zero<F:float>():F => second(1, -0)?
+pub fn caller() -> narrow wide sign:word
+  return sample<f32>(0)?.bits, sample<f64>(0)?.bits, signed_zero<f32>()?.bits
+""", [])
+        assert observe(fn) == (0x3f800001, 0x3ff0000010000000, 0x80000000)
+        self.check_framed()
+
     def test_computed_constructor_context(self):
         fn = self.export("""record Cell repr C value:u16 derive copy forget
 record Pair<T> repr C a b:T derive copy forget

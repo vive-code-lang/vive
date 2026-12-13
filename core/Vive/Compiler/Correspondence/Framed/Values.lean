@@ -138,7 +138,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then
         let ty := (← dst.mapM floatPlace?).join
-        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
+        if n.isDecimal || ty.isSome then return ← decimal n.toSite e dst
       if let some n := Surface.Frame.negatedInteger? e then
         let number := "-" ++ toString n
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
