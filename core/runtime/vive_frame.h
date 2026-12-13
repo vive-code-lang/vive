@@ -16,7 +16,7 @@ static inline void vv_issue_owner(struct vive_row *row, vv_owner *owner) {
 #else
     (void)owner;
 #endif
-    vive_issue(row);
+    vv_rt_issue(row);
 }
 
 static inline void vv_workspace_free(void *data) { VV_FREE(data); }

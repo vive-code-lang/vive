@@ -48,10 +48,9 @@ Link the provider’s implementation alongside `runtime/runtime.c`.
 ## Calling a Core procedure from C or Rust
 
 Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
-A raw provider cannot use the C program entry name `main`.
-If any selected root needs the [frame runtime](../runtime/runtime.h), names
-such as `vive_init` and `vive_pair_first` are reserved throughout the batch.
-Choose another export name or rename a conflicting C provider and its binding.
+Raw C providers must avoid `main` and the [frame runtime](../runtime/runtime.h)
+prefix `vv_rt_`. Linking that runtime leaves public names such as `vive_init`
+available to the application.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 

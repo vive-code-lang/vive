@@ -70,7 +70,6 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
 structure ExportNames where
   symbol : String
   providers : List (String × Core.Native.Provider)
-  frameRuntime : Bool
   usesIeeeRuntime : Bool
   metadata : Option Lean.Json := none
   providerObjects : List String
@@ -78,7 +77,6 @@ structure ExportNames where
 def ExportNames.ofExport (u : C.Export) : ExportNames where
   symbol := u.symbol
   providers := u.providers
-  frameRuntime := u.runtime
   usesIeeeRuntime := u.usesIeeeRuntime
   providerObjects := u.providerObjects
 

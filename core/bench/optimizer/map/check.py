@@ -21,7 +21,7 @@ def output(*args, data=None, dump=None):
 
 def build(compiler, runtime, out):
     cc = ["clang", *CFLAGS, "-std=c11", "-I", runtime, "-I", out]
-    link = ["-Wl,--gc-sections,--wrap=vive_release", "-pthread", "-ldl", "-lm"]
+    link = ["-Wl,--gc-sections,--wrap=vv_rt_release", "-pthread", "-ldl", "-lm"]
     run(*cc, "-c", runtime / "runtime.c", "-o", out / "runtime.o")
     run(*cc, "-c", HERE / "snapshot.c", "-o", out / "snapshot.o")
     run(*cc, "-DSNAPSHOT_MAIN", "-c", HERE / "snapshot.c", "-o", out / "driver.o")

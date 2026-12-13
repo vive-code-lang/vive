@@ -39,22 +39,13 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
     return (group.sources, jobs)
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
-    Result (List (String × Core.Native.Provider)) := do
-  let frame := units.any (·.frameRuntime)
-  -- Another root can introduce runtime.h or link its function definitions.
-  if frame then
-    for unit in units do
-      unless unit.frameRuntime do Core.Native.HostABI.checkSymbol unit.symbol true
-  let check := fun name (shape : Core.Native.Provider) => do
-    checkName name
-    if frame && shape != .header && Core.Native.HostABI.runtimeSymbol name true then
-      throw s!"foreign C symbol '{name}' is reserved by the native runtime"
-  Core.Native.Provider.collect check (units.flatMap (·.providers)) "declarations across exports"
+    Result (List (String × Core.Native.Provider)) :=
+  Core.Native.Provider.collect (fun name _ => checkName name) (units.flatMap (·.providers)) "declarations across exports"
 
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/
 def checkExternalProviders (units : List ExportNames) : Result Unit := do
-  if units.length < 2 || !units.any (fun u => u.frameRuntime || !u.providers.isEmpty) then return
+  if units.length < 2 || units.all (·.providers.isEmpty) then return
   let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
   discard <| sharedProviders units fun name => do
     if names.contains name then throw s!"foreign C symbol '{name}' conflicts with a public export in this batch"
