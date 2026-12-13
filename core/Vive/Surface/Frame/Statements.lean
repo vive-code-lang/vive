@@ -338,7 +338,6 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)
-    missingTypes := members.queries
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   s.checkMembers

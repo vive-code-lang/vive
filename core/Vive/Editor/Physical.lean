@@ -360,12 +360,6 @@ private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
   let file := idx.doc.fileScope
   let calls := idx.calls
-  -- A wildcard supplies an unambiguous name absent from the current scope.
-  for group in calls.localTargets.prefixes do
-    for (key,s) in idx.family group do
-      if idx.globals.contains s.name then continue
-      let .ok (selected,_) := calls.prefixTarget {} default s.name | continue
-      if selected == key then aliases := aliases.push ⟨s,file⟩
   let mut stop := file.end
   for (line,qualifier) in idx.doc.namespaces.reverse do
     let start : Position := ⟨line-1,0⟩

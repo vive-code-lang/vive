@@ -51,6 +51,9 @@ abbrev LabelCleanup := List (Bool × List String)
 structure Declaration where
   peer? : Option String := none
   localHeader? : Option Bool := some true
+  /-- The authored data name is visible to importers. Its physical header
+      separately controls access to fields and constructors. -/
+  exported : Bool := false
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
@@ -75,7 +78,6 @@ structure Declaration where
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
-  missingTypes? : Option (List String) := none
   /-- Interface selection depends on bindings for this receiver and method. -/
   memberLookups? : Option (List (Core.Ty × String)) := none
   deriving Inhabited

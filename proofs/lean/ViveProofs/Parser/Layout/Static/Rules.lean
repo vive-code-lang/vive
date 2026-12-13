@@ -99,7 +99,7 @@ inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List 
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
       (read : Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels) = .ok row)
       (tail : Walk codes path ts (rowEnd ts i) (scope i levels) xs) :
-      Walk codes path ts i levels (row.tokens.toList ++ xs)
+      Walk codes path ts i levels (row.toList ++ xs)
   | enabled (apply_ : Selected codes path ts i (.condition test) first body)
       (yes : Choice ts[i]! i levels test true)
       (tail : Walk codes path ts first (child ts i levels body test) xs) :

@@ -313,7 +313,7 @@ static for i in [1, 2]
 fn probe(x:word) -> y:word = pick1(pick2(x)?)?
 namespace
 calls numbers: pick2
-calls alpha: *
+calls alpha: one
 fn last(x:word) -> y:word = pick2(one(x)?)?
 codes Tags
 namespace alpha

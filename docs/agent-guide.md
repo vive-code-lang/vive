@@ -341,7 +341,7 @@ fn ticks(k) =>
 
 ### Products, field names and edits
 
-`struct` is public with C layout, `copy` and `forget`. Use `private record Pair a b:word derive copy forget`. Records lacking `forget` need disposal. Owned fields restrict permissions. `repr C` includes padding. Specify wire encoding separately. `private record Item read id:word seal:word` exposes only id. Equality needs visible, comparable fields and ignores padding. Avoid keywords like `sum` in field names.
+`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. A record lacking `forget` needs disposal. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
 
 `region.vive`
 

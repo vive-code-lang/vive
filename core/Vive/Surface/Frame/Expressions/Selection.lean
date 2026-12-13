@@ -223,7 +223,6 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
         let codes := (← get).codes
         if let some group := codes.group? n.text then
           return ← assignSlot field.toSite dest (toString group.members.size)
-        if let some reason := codes.ambiguity? n.text then problem n reason
   let place ← resolvePlace field base
   if !(← get).projections.isEmpty then
     let path := ".".intercalate (place.root :: place.fields ++ [field.text])

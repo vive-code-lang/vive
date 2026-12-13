@@ -606,23 +606,10 @@ definition. Package implementations use their package binding environment.
 
 In a logical file, `types Lane: Packet Header` binds `Packet` to `LanePacket` and `Header` to `LaneHeader`. Each suffix is a separate identifier. `private type Row = LanePacket` binds a single name to a named type. Both forms apply throughout the file. A target MUST name a declared type in the file or its visible dependencies. Resolve the target in the ordinary type scope before adding any local names. An unknown target, duplicate local name or conflict with an existing type is an error, including for an unused binding. A generic type parameter in a declaration shadows a file-local name in that declaration. Type arguments apply to the resolved constructor, so `Packet<word>` denotes `LanePacket<word>`. Field types, procedure signatures and record constructors use the same bindings. Importers and generated interfaces see the canonical names. Declaration families and fragments resolve their expanded text in the file that instantiates them.
 
-`types Lane: *` opens that family throughout the file. For a short
-identifier `Packet`, look up `LanePacket` in the same visible type scope
-as an explicit selection. Existing types, explicit local bindings and
-generic parameters take precedence. The short name MUST identify one
-canonical target across the open families. With `LanePacket` and
-`SignalPacket` both visible, a local annotation such as `Packet[2]`
-or a constructor such as `Packet(x)` reports the competing names.
-Write the full type name or select `types Lane: Packet`. An ordinary
-procedure named `Packet` keeps its priority in a call. In `Maybe.Some(x)`,
-the same family rule applies to `Maybe`. Each qualified spelling retains
-its ordinary binding.
-
 A `types` selection can also name a visible code family. In a logical
 procedure and its file or procedure `codes:` selection, resolve an exact
-family first, then use the file's selected types and prefixes. A wildcard
-suffix must identify one provider among the visible nominal types and code
-families. For example, given `types Lane: *` and `codes LanePhase = Done`,
+family first, then use the file's explicit selections. Given
+`types Lane: Phase` and `codes LanePhase = Done`,
 `Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
 names in one `codes:` list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
@@ -639,7 +626,7 @@ A file may declare one `namespace types Lane`. Each subsequent `struct`,
 `record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
 declaration appends its written name to `Lane` to form its public name.
 For example, `struct Packet tag:word` declares `LanePacket`. The
-directive opens `types Lane: *` and binds each of its declarations to
+directive binds each of its declarations to
 its written name throughout the file. An explicit selection of the same
 target agrees with that binding. A conflicting selection is an error.
 An earlier signature can use the short name for a later type. A record
@@ -680,15 +667,6 @@ In `extern c add(x:word step:word=1) -> word = add_step`, the outer
 `=` binds the C symbol. A logical call `add(x)?` supplies one for
 `step`. The C function still receives both inputs and the result pointer.
 See the [typed provider example](../../core/tests/integration/object_providers/README.md).
-
-`calls lane: *` opens a procedure family for the file. For each unbound
-call name `n`, query each open prefix `p` for the visible procedure
-`p_n`. A single match selects that procedure with its type arguments.
-Two matches are ambiguous and require an explicit selector or the full
-name. Qualified names, explicitly selected names, local procedures,
-active namespaces, declared types, parameters and primitive spellings
-retain their ordinary meanings. Package admission observes missing
-procedure and nominal lookups that can affect the choice.
 
 To call a function or macro in a granted header, put its
 [return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
@@ -1495,6 +1473,8 @@ An ordinary local or public binding takes precedence. If the lookup
 needs a grant and two imported helpers grant the same name, the
 call is ambiguous.
 
+Use `pub` to export a type name. The declaration separately controls access to its representation. With `pub opaque record Meter read stamp:word secret:word`, a caller can read `stamp` but cannot write fields, inspect `secret`, construct a meter or unpack one. For a `pub resource`, the defining file controls construction and settlement. Clients can construct and match a `pub variant`, only match a `pub sealed variant`, and do neither with a `pub opaque variant`.
+
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
 A `struct` declares a public ordinary product with `repr C` and
@@ -1504,7 +1484,7 @@ and optional alignment as the corresponding record. Omit an explicit
 In a braced value module, write `pub struct`. The expanded record
 determines the type, layout, calling convention and archived header.
 
-An ordinary logical `record` or `struct` can give a field group a signed
+A `record`, `resource` or `struct` can give a field group a signed
 integer or an integer-valued built-in scalar member as its default.
 The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic record
@@ -1525,16 +1505,16 @@ An uninitialized, moved or ill-typed visible place is still an error.
 zeros. An imported source header carries the defaults, so the caller
 supplies the chosen values when constructing the ordinary record.
 
-In a logical `struct`, the declaring file's preceding `places: T`
+In a `record` or `resource`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or
-an indented line. For example, with `places: word`, `struct Span tag:u8
-base count` expands as `struct Span tag:u8 base count:word`. An explicit
+an indented line. For example, with `places: word`, `record Span tag:u8
+base count` expands as `record Span tag:u8 base count:word`. An explicit
 annotation supplies the type of its whole group. Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
 A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. A field named `else` can be read as `page.else` or borrowed as `&page.else`, including within a longer path. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
-In an indented logical `struct` or its single-line form, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
+In a `record` or `resource`, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
 A typed child in a place record may name projections of its direct fields. In `struct Page bounds(start limit):Span tag:u8`, `page.limit` and `page.bounds.limit` identify the same storage. Write `bounds(*):Span` to select every field stored directly in `Span`. Adding a field to `Span` then adds a selected name to `Page` and can conflict with another name there. Use an explicit list when the parent should expose a fixed set of names. The named child must resolve to a product that declares each listed field. The selected names must be unique across the parent's stored fields and selections, including unused selections. Reads, edits and escaping loans use the full path, including through an indexed parent. Constructing or enumerating a `Page` uses the stored fields `bounds` and `tag` in declaration order. When a call or constructor takes `..page` as its source, a target input named `limit` selects `page.bounds.limit`. A package that imports a public parent sees its selected fields. Changing the selection can require checking the caller again even if the native layout is unchanged. [Package case](../../core/tests/integration/packages/import_types.py) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/members.py)
 
