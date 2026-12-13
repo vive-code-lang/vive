@@ -4,6 +4,8 @@
 
 The ticket retains each original resident key, cached hash and bucket position. `map_disjoint_close` accepts exactly one value in every occupied query position. A missing value or a displacement into a previously vacant position returns the ticket and projection unchanged so the caller can correct them. All plan and result storage is reserved before any resident moves. The type checker prevents a client from dropping the ticket, reusing the map during a batch or opening a batch across an outstanding shared map loan. Rust lends mutable references and panics on repeated hits. Vive transfers linear values and can refuse an allocation.
 
+The [shared fixture](fixture.vive) builds the map and query buffer in the same order for both key types. `open_batch` releases the queries on either exit. The [word-key receiver](receiver.vive) edits occupied slots in place and takes two owners out together to swap them. It also tries to close an incomplete or displaced projection, corrects the positions and closes the ticket. The [owned-key receiver](owned_keys.vive) reads only occupied slots, then drains the restored map to check the original key/value pairs.
+
 The two suites at `8648cf8d` use issuer `36fcf7a4`. Both compile the concrete Vive receiver, compare release and fatal ASan/UBSan/LSan native runs against Rust 1.88, and interpret selected histories independently.
 
 | Receiver | Ordinary histories | Denied allocation attempts | Reference histories |

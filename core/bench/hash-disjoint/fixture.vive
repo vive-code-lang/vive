@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+import std.owned_map_core (
+  HashMap, MapDisjoint, map_init, map_insert_if_absent, map_get_disjoint_mut, map_disjoint_close
+)
+
+places: word
+arithmetic wrapping
+
+pub fn payload tag -> item:owner => owner.from(tag, tag ^ 90)?
+pub fn query_rank code i -> rank => (code >> (4 * i)) & 15
+
+# The two receivers preserve identical positions and payloads across key types.
+pub family Fixture K key_of
+  fn prepare n reverse width code -> map:HashMap<K,owner>, list:buffer<K>
+    using on fail map = map_init(n)?
+    for i in ..n
+      rank := if reverse == 0 then i else n - i - 1
+      map_insert_if_absent(edit map, key_of(rank)?, payload(rank + 700)?)?
+
+    buffer.init list width ?
+    using on fail list
+    for i in ..width
+      using on fail key := key_of(query_rank(code, i)?)?
+        buffer.put list key ?
+
+# Release the queries on both exits, before either receiver reads the result.
+pub fn open_batch<K> take map:HashMap<K,owner>, take list:buffer<K> -> held:MapDisjoint<K,owner>, values:slots<owner> ! map
+  using list
+  invoke map_get_disjoint_mut(map, list[..], held, values)?
+
+# Both parts of the ticket remain live on refusal. Close only a corrected shape.
+pub fn close_batch<K> take held:MapDisjoint<K,owner>, take values:slots<owner> -> map:HashMap<K,owner>
+  retry
+    invoke map_disjoint_close(..) or retry
