@@ -7,6 +7,8 @@ import std.vector_iter (VectorIter, vector_iter, vector_iter_clone, vector_iter_
 import std.swap (swap)
 
 instantiate HeapOperations
+places: word
+places heap:BinaryHeap<T> vec:Vector<T> item:T
 places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
 places drain:HeapDrain<T> iter:HeapIter<T>@heap
 places inner:VectorIter<T>@cells

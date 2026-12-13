@@ -3,7 +3,7 @@ import std.owned_vector (Vector, vector_clear, vector_compare_at, vector_order_a
 
 pub family HeapOperations
   places: word
-  places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
+  places cells:buffer<T> vec:Vector<T>
   signature View<T> heap:&BinaryHeap<T>
   signature Reader<T> edit heap:&BinaryHeap<T>
   arithmetic wrapping
@@ -32,6 +32,8 @@ pub family HeapOperations
       invoke heap_sift vec first root size ?
 
 instantiate HeapOperations
+places: word
+places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
 
 namespace
   arithmetic wrapping
