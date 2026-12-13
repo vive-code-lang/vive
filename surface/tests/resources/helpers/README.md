@@ -1,63 +1,20 @@
-# Private helpers with a retained owner
+# Retain a file across a helper call
 
-This is an **experimental implemented** slice, frozen at `66c4d35` before lowering. Reuse the existing `edit`
-parameter mode for one explicitly typed opaque owner in a private Surface body:
+Follow `read(edit owner)` in the [file policy](../owned/policy.vive).
+A read error produces a stored `Err`. A value outside the declared
+domain refuses the call. In both cases the caller still has the file.
+On refusal, `on fail` closes it. With a stored result, the caller
+passes it to `finish(move owner, work)`, which closes the file and
+combines the operation and cleanup outcomes.
 
-```vive
-relay(edit h:ExitResource) -> Result[Value,Code] {
-  return inspect(h);
-}
-```
+Swapping the read and close procedures violates those exit contracts.
+The [owner tests](../../component/test_owned.py) exercise both mistakes.
+The [event replay](../owned/README.md) checks when the file is closed.
 
-The helper retains that exact owner on every ordinary return and on the private
-Core error edge used for a modeled Surface trap. It may invoke admitted `edit`
-operations and nested private helpers, but cannot consume, copy, replace, return
-or acquire a second owner. Public owner parameters, private `take` bodies, loans,
-owner-valued returns, recursion and cancellation remain outside this first slice.
+## Earlier qualification
 
-Shared lowering must use a typed Core owner formal live on both exits. The
-helper's trap propagates with custody retained; the caller selects its finalizer
-once. Inline lowering must have the same behavior without copying the owner.
-Arguments still evaluate left to right, before entering the helper. Scalar and
-copyable-outcome parameters retain their independent snapshot semantics.
-
-The client reuses all thirteen literal cases from `../exit-policy.json` unchanged.
-Its nested `relay` → `inspect` → Core read path must preserve early returns,
-ordinary error zero, combined causes, acquisition refusal and caller cleanup
-after a checked conversion traps inside the helper. Native order, liveness,
-finalization counts and untouched trap outputs remain independently observed.
-Eight source edits reject unsupported custody operations and caller use after
-consumption. Both Clang/GCC pass 26 reference/78 native observations each against
-the unchanged oracle. Private `take` bodies remain outside this slice. Retained
-loops are separately admitted and tested by [S-OWNER-005](../../../spec/SPEC.md#s-owner-005).
-
-This adds no new keyword or implicit cleanup/error policy. It is a compositional
-capability, not an established token reduction. Core admission and actual
-reference/native execution remain required. Future `take` helpers need a separate
-both-exit cleanup and caller-error contract; do not infer them from this profile.
-
-
-Later mixed copyable-outcome/owner parameter-order and helper-local `?` controls
-pass the same thirteen cases with both compilers. Private error propagation
-retains the helper input; the caller still owns ordinary finalization. The
-parameter seed deliberately distinguishes tag/payload swaps. These source
-variants are later qualification, not part of the original source freeze.
-
-Two edits to actual generated shared Core provide independent controls: dropping
-the retained owner rejects admission; routing the relay's trap edge to success
-still admits, but the frozen behavior oracle detects the false ordinary result.
-The latter still closes once and preserves event order, so a cleanup-count-only
-check would miss it. C/native faults remain outside this modeled-trap contract.
-
-```sh
-python3 surface/tests/resources/owned/replay.py --binding direct --owner-helpers \
-  --lake /path/to/lake --cc clang --artifacts /tmp/vive-owner-helpers \
-  --report /tmp/vive-owner-helpers.json
-python3 surface/tests/resources/helpers/controls.py \
-  --generated /tmp/vive-owner-helpers/shared.vive --cc clang \
-  --artifacts /tmp/vive-owner-controls --report /tmp/vive-owner-controls.json
-```
-
-Add `--owner-helper-propagation` to replay the later mixed-parameter/propagation
-source. Reports keep their actual Core tool and Git bases; rebuild and rerun after
-relevant incoming compiler changes before claiming current compatibility.
+The [original helper guide](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/resources/helpers/README.md)
+describes the [first client](program.vive), [eight refusal probes](rejections.json)
+and [generated Core controls](controls.py). Its inline and shared modes
+belong to the compiler at that revision. The current event replay
+reuses the [same thirteen inputs](../exit-policy.json).

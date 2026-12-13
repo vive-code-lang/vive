@@ -53,6 +53,10 @@ fn consume(take owner:ExitResource):bool
 
     def test_retained_and_consumed_owners_are_distinct(self):
         for old, new, reason in [
+            ('host.read_resource(owner, reply)', 'host.finish_resource(owner, reply)',
+             'not definitely live'),
+            ('host.finish_resource(owner, result)', 'host.read_resource(owner, result)',
+             'must be vacant'),
             ('owner: move owner', 'owner: owner', "Pass 'move owner'"),
             ('read(edit owner)?', 'read(move owner)?', "Pass 'edit owner'"),
             ('host.finish_resource(owner, ignored)', 'host.read_resource(owner, ignored)',
