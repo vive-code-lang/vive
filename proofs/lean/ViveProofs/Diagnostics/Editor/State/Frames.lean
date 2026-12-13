@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Editor.State.Loops
 import Vive.Editor.Physical
 
-/-! Frame indexing retains the original document, checked uses and editable body ranges. -/
+/-! Frame indexing retains the original document and editable body ranges. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -12,12 +12,11 @@ open Vive.Editor
 structure Anchors where
   doc : Document
   error : Option String
-  uses : Std.HashMap Lean.Lsp.Position Symbol
   bodies : Std.HashMap String Lean.Lsp.Range
 
-def anchors (i : Index) : Anchors := ⟨i.doc,i.error,i.uses,i.bodies⟩
+def anchors (i : Index) : Anchors := ⟨i.doc,i.error,i.bodies⟩
 
-/-- Frame headers and slots leave both checked uses and receiver sites in place. -/
+/-- Frame headers and slots leave receiver sites in place. -/
 def entries (i : Index) := (anchors i,i.methodSites)
 
 theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List α}

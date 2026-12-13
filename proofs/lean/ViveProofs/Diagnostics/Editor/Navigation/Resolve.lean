@@ -4,7 +4,7 @@ import ViveProofs.Diagnostics.Editor.Navigation.Word
 import ViveProofs.Diagnostics.Editor.Navigation.Projection
 import ViveProofs.Diagnostics.Editor.Position.Row
 
-/-! The exact source token and typed or lexical binding chosen for a cursor lookup. -/
+/-! The exact source token and receiver or lexical binding chosen for a cursor lookup. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
@@ -25,11 +25,10 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
   all_goals simp [found]
 
 def Chosen (i : Index) (p : Pos) (t : Token) (name : String) (loc : Range) (sym : Symbol) (hit : Range) :=
-  (i.uses[loc.start]? = some sym ∧ loc = hit) ∨
-  (i.uses[loc.start]? = none ∧ ((i.methodSites[loc.start]? = some sym ∧ loc = hit) ∨
-    (i.methodSites[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧
+  (i.methodSites[loc.start]? = some sym ∧ loc = hit) ∨
+  (i.methodSites[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧
     Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name (i.doc.before loc.end).2) name sym ∧
-    (⟨(i.doc.before loc.end).2,loc.end⟩ : Range) = hit)))
+    (⟨(i.doc.before loc.end).2,loc.end⟩ : Range) = hit)
 
 def Choice (i : Index) (p : Pos) (t : Token) (s : Symbol) (r : Range) :=
   let loc := i.doc.span (t,t)
@@ -43,12 +42,10 @@ theorem resolve_iff (i : Index) (p : Pos) : i.resolve? p = some (s,r) ↔ ∃ t,
   | some t =>
     let place := i.doc.span (t,t)
     simp only [Option.some.injEq,exists_eq_left',Choice,Chosen,←member_iff]
-    cases hit : i.uses[place.start]? <;> unfold place at hit
-    · cases receiver : i.methodSites[place.start]? <;> unfold place at receiver
-      · cases valid : Vive.Identifier.valid t.text <;>
-          simp [hit,receiver,valid,guard,Option.bind_eq_some,←and_assoc,exists_and_right]
-      · simp [hit,receiver]
-    · simp [hit]
+    cases receiver : i.methodSites[place.start]? <;> unfold place at receiver
+    · cases valid : Vive.Identifier.valid t.text <;>
+        simp [receiver,valid,guard,Option.bind_eq_some,←and_assoc,exists_and_right]
+    · simp [receiver]
 
 structure Selection (i : Index) (p : Pos) (sym : Symbol) (r : Range) where
   token : Token
@@ -60,7 +57,7 @@ structure Selection (i : Index) (p : Pos) (sym : Symbol) (r : Range) where
 
 /-- The selected symbol belongs to the exact token under the
     user's cursor. Named lookup follows its maximal qualification
-    in the original source after checking typed uses and receiver calls. -/
+    in the original source after checking receiver calls. -/
 theorem selected {i : Index} {key : String} (parsed : i.doc = Document.parse key i.doc.map.source)
     (hit : i.resolve? p = some (sym,r)) : Nonempty (Selection i p sym r) := by
   obtain ⟨t,lookup_,choose⟩ := (resolve_iff i p).mp hit

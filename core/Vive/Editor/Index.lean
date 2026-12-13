@@ -65,8 +65,6 @@ structure Index where
   typeOrigin? : String → Option String := fun _ => none
   locals : Array Binding := #[]
   scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
-  /-- Exact binding sites from the value solver. -/
-  uses : Std.HashMap Position Symbol := {}
   /-- Receiver targets selected by frame lowering. -/
   methodSites : Std.HashMap Position Symbol := {}
   error : Option String := none
@@ -218,7 +216,6 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
-  if let some s := i.uses[r.start]? then return (s,r)
   if let some s := i.methodSites[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
@@ -257,8 +254,8 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
     for t in row do
       unless names.contains t.text do continue
       let p := i.doc.start t
-      -- An untracked variable use can only resolve inside its binding.
-      if localVariable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      -- A variable use can only resolve inside its binding.
+      if localVariable && !bindings.any (fun b => contains b.scope p) then continue
       let lookup := fun key => (if names.contains key then narrowed else i).visible? p key
       let some (s,r) := i.resolveToken? t p lookup | continue
       let loc : Location := ⟨i.doc.uri,r⟩

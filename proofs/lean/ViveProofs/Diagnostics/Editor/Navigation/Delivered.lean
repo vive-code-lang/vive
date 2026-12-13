@@ -12,27 +12,19 @@ open Vive.Editor
 open Lean (toJson)
 open State (Session Observed)
 
-theorem Selection.typed (src : Selection i p s r) (tracked : (i.uses[src.source.area.start]?).isSome) :
-    i.uses[src.source.area.start]? = some s ∧ src.source.area = r := by
-  rcases src.origin with typed | ⟨unseen,_⟩
-  · exact typed
-  · simp [unseen] at tracked
-
-theorem Selection.receiver (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none)
+theorem Selection.receiver (src : Selection i p s r)
     (selected : (i.methodSites[src.source.area.start]?).isSome) :
     i.methodSites[src.source.area.start]? = some s ∧ src.source.area = r := by
-  rcases src.origin with ⟨known,_⟩ | ⟨_,method_ | ⟨unseen,_⟩⟩
-  · rw [known] at untracked;contradiction
+  rcases src.origin with method_ | ⟨unseen,_⟩
   · exact method_
   · simp [unseen] at selected
 
-theorem Selection.lexical (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none)
+theorem Selection.lexical (src : Selection i p s r)
     (ordinary : i.methodSites[src.source.area.start]? = none) :
     Vive.Identifier.valid src.token.text ∧ Member i
       (i.memberScope i.doc (i.tokenScope p src.token (name src.source) ((i.scope p)[·]?))
         (name src.source) (i.doc.before src.source.area.end).2) (name src.source) s := by
-  rcases src.origin with ⟨known,_⟩ | ⟨_,⟨method_,_⟩ | ⟨_,valid,member,_⟩⟩
-  · rw [known] at untracked;contradiction
+  rcases src.origin with ⟨method_,_⟩ | ⟨_,valid,member,_⟩
   · rw [method_] at ordinary;contradiction
   · exact ⟨valid,member⟩
 
