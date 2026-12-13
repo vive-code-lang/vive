@@ -42,9 +42,7 @@ structure Binding (registry : Catalog) (decls : List String) (f : Member p texts
 abbrev rule (registry : Catalog) (ds : List String) : Group.ExternalRule p texts :=
   fun f loc q xs ws y n => ws = [] ∧ Nonempty (Binding registry ds f loc q xs y n)
 
-structure Index (texts : List String) where
-  workers : C.Views.Program.Index texts
-  handlers : C.Scalar.DefinitionIndex C.Scalar.Foreign.Parser.read texts
+abbrev Index := Group.Handlers C.Scalar.Foreign.Parser.read
 
 private def binding (idx : Index texts) (registry : Catalog) (ds : List String) (f : Member p texts) (loc : String)
     (q : CheckedProc) (xs : List Nat) (y n : Nat) : Result (Binding registry ds f loc q xs y n) :=
@@ -66,26 +64,17 @@ private def binding (idx : Index texts) (registry : Catalog) (ds : List String) 
       throw s!"{q.decl.name}: incorrect word provider invocation or return edge"
   | _ => .error s!"{q.decl.name}: missing word provider call"
 
-def reader (idx : Index texts) (reg : Catalog) (ds : List String) : Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
-  fun f loc i => match i with
-  | .step (.call name [] xs []) y n => match hit : p.findProc? name with
-    | some q => do
-      if external : q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone then
-        let link ← binding idx reg ds f loc q xs y n
-        return some ⟨.call hit external.1 external.2 ⟨rfl,⟨link⟩⟩⟩
-      return none
-    | none => .ok none
-  | _ => .ok none
-
 abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
   Group.Image p name sym u .entire (rule registry u.declarations)
 
 def inspect (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image registry p name sym u) := do
-  let leaves := fun key => (p.findProc? key).any (·.decl.nativeLeaf.isSome)
-  let idx := C.Views.Program.index u.definitions
-  let workers ← Group.members p u.definitions (name,sym) leaves idx
-  let handlers := C.Scalar.DefinitionIndex.prepare C.Scalar.Foreign.Parser.read u.definitions
-  Group.group .entire sym u workers (reader ⟨idx,handlers⟩ registry u.declarations)
+    Result (Image registry p name sym u) :=
+  Group.withProviders p name sym u C.Scalar.Foreign.Parser.read fun idx =>
+    Group.provided fun q _ f loc xs ws y n =>
+      match ws with
+      | [] => do
+        let link ← binding idx registry u.declarations f loc q xs y n
+        return some ⟨rfl,⟨link⟩⟩
+      | _ => .ok none
 
 end Vive.Core.Native.ViewC.Providers

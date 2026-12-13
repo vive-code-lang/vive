@@ -69,32 +69,14 @@ private def bindSite (idx : Foreign.Index texts) (t : FloatingC.Ambient.Tables t
     throw s!"{site.symbol}: numerical handler also resolves to a worker"
   | _ => .error s!"{q.decl.name}: missing provider call"
 
-def reader (idx : Foreign.Index texts) (t : FloatingC.Ambient.Tables texts) (reg : Catalog) (ds : List String) :
-    Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
-  fun f loc i => match i with
-  | .step (.call name [] xs ws) y n => match hit : p.findProc? name with
-    | some q => do
-      if ext : q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone then
-        have sel : p.findProc? q.decl.name = some q := by
-          have h : p.procs.find? (·.decl.name == name) = some q := by simpa using hit
-          have eq : q.decl.name = name := by simpa using List.find?_some h
-          rwa [eq]
-        let b ← bindSite idx t reg ds q sel f loc xs ws y n
-        return some ⟨.call hit ext.1 ext.2 b.down⟩
-      return none
-    | none => .ok none
-  | _ => .ok none
-
 abbrev Image (reg : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
   Group.Image p name sym u .entire (rule reg u.declarations)
 
 def inspect (reg : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image reg p name sym u) := do
-  let skip := fun key => (p.findProc? key).any (·.decl.nativeLeaf.isSome)
-  let idx := C.Views.Program.index u.definitions
-  let workers ← Group.members p u.definitions (name,sym) skip idx
-  let handlers := C.Scalar.DefinitionIndex.prepare C.Views.Foreign.Parser.read u.definitions
-  let numeric := FloatingC.Ambient.Tables.prepare u.definitions
-  Group.group .entire sym u workers (reader ⟨idx,handlers⟩ numeric reg u.declarations)
+    Result (Image reg p name sym u) :=
+  Group.withProviders p name sym u C.Views.Foreign.Parser.read fun idx =>
+    let numeric := FloatingC.Ambient.Tables.prepare u.definitions
+    Group.provided fun q sel f loc xs ws y n =>
+      (bindSite idx numeric reg u.declarations q sel f loc xs ws y n).map some
 
 end Vive.Core.Native.ViewC.Ambient

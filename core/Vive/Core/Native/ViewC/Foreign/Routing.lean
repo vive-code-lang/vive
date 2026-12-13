@@ -43,9 +43,7 @@ structure Binding (reg : Catalog) (ds : List String) (f : Member p texts) (loc :
 abbrev rule (reg : Catalog) (ds : List String) : Group.ExternalRule p texts :=
   fun f loc q xs ws y n => Nonempty (Binding reg ds f loc q xs ws y n)
 
-structure Index (texts : List String) where
-  workers : C.Views.Program.Index texts
-  handlers : C.Scalar.DefinitionIndex C.Views.Foreign.Parser.read texts
+abbrev Index := Group.Handlers C.Views.Foreign.Parser.read
 
 private def adapter (idx : Index texts) (reg : Catalog) (ds : List String)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (sym : String) : Result (Adapter reg ds p texts q sym) :=
@@ -70,30 +68,14 @@ def binding (idx : Index texts) (reg : Catalog) (ds : List String) (f : Member p
     throw s!"{q.decl.name}: unexpected ordinary worker"
   | _ => .error s!"{q.decl.name}: missing borrowed-byte provider call"
 
-def reader (idx : Index texts) (reg : Catalog) (ds : List String) : Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
-  fun f loc i => match i with
-  | .step (.call name [] xs ws) y n => match hit : p.findProc? name with
-    | some q => do
-      if external : q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone then
-        have sel : p.findProc? q.decl.name = some q := by
-          have h : p.procs.find? (·.decl.name == name) = some q := by simpa using hit
-          have eq : q.decl.name = name := by simpa using List.find?_some h
-          rwa [eq]
-        let b ← binding idx reg ds f loc q sel xs ws y n
-        return some ⟨.call hit external.1 external.2 ⟨b⟩⟩
-      return none
-    | none => .ok none
-  | _ => .ok none
-
 abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
   Group.Image p name sym u .entire (rule registry u.declarations)
 
 def inspect (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :
-    Result (Image registry p name sym u) := do
-  let leaves := fun key => (p.findProc? key).any (·.decl.nativeLeaf.isSome)
-  let idx := C.Views.Program.index u.definitions
-  let workers ← Group.members p u.definitions (name,sym) leaves idx
-  let handlers := C.Scalar.DefinitionIndex.prepare C.Views.Foreign.Parser.read u.definitions
-  Group.group .entire sym u workers (reader ⟨idx,handlers⟩ registry u.declarations)
+    Result (Image registry p name sym u) :=
+  Group.withProviders p name sym u C.Views.Foreign.Parser.read fun idx =>
+    Group.provided fun q sel f loc xs ws y n => do
+      let link ← binding idx registry u.declarations f loc q sel xs ws y n
+      return some ⟨⟨link⟩⟩
 
 end Vive.Core.Native.ViewC.Foreign

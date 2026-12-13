@@ -258,6 +258,19 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
       return ⟨all,top,known,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,separation,links.2.2,rules.down⟩
     throw "missing or unproved C word helper"
 
+structure Handlers (read : String → Option α) (texts : List String) where
+  workers : C.Views.Program.Index texts
+  handlers : C.Scalar.DefinitionIndex read texts
+
+@[inline] def withProviders (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    {rule : ExternalRule p unit.definitions} (read : String → Option α)
+    (prepare : Handlers read unit.definitions → ProviderReader rule) :
+    Result (Image p name symbol unit .entire rule) := do
+  let leaves := fun key => (p.findProc? key).any (·.decl.nativeLeaf.isSome)
+  let idx := C.Views.Program.index unit.definitions
+  let workers ← members p unit.definitions (name,symbol) leaves idx
+  group .entire symbol unit workers (prepare ⟨idx,C.Scalar.DefinitionIndex.prepare read unit.definitions⟩)
+
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
   let all ← members p unit.definitions (name,symbol)
   group .entire symbol unit all noneProvided
