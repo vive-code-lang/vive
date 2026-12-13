@@ -129,7 +129,7 @@ abbrev dataKinds := ["type","domain","record","variant","resource","host","opaqu
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
   guard (dataKinds.contains kind)
-  return Source.Targets.name name
+  return if kind == "domain" then name.takeWhile (· != '=') else Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
   if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}

@@ -9,7 +9,7 @@ open Vive.Core Result
 open Arithmetic (Representable)
 
 inductive Ranged : Ty → Prop
-  | integer (valid : Representable d) : Ranged (.integer d)
+  | integer {d : IntType} (valid : Representable d.storage) : Ranged (.integer d)
   | word : Ranged .word
   | octet : Ranged .octet
   | boolean : Ranged .boolean

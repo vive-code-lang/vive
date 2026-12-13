@@ -23,6 +23,7 @@ private theorem target (m : Matched d g) (ok : integerTarget d fn i = .ok dst) :
   split at ok <;> simp_all only [↓reduceIte]
   · obtain ⟨_,ty,eq⟩ := bind_ok ok
     exact ⟨m.expected ty,(Except.ok.inj eq).symm⟩
+  split at ok <;> try contradiction
   rw [←m.ty]
   exact domain ok
 

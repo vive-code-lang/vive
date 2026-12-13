@@ -8,7 +8,7 @@ namespace Vive.Core.Native.Object
 
 def rustType : Ty → String
   | .word | .fp .binary64 => "u64"
-  | .octet => "u8" | .integer d => d.rep.spelling
+  | .octet => "u8" | .integer d => d.storage.rep.spelling
   | .fp .binary32 => "u32" | .boolean => "bool"
   | t => objectName t
 
@@ -70,7 +70,7 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
 partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false)
     (labels : C.Objects.Labels := .indexed) : List String :=
   match shape with
-  | .scalar (.integer d) => (Integer.invalid d x).map fun t => "if (" ++ t ++ ") " ++ failure
+  | .scalar (.integer d) => (Integer.invalid d.storage x).map fun t => "if (" ++ t ++ ") " ++ failure
   | .scalar .boolean => if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
   | .scalar _ => []
   | .product _ fs => fs.zipIdx.flatMap fun (f,i) =>

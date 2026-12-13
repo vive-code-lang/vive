@@ -17,7 +17,7 @@ private def tuple (items : List String) : String := match items with
   | xs => "(" ++ String.intercalate ", " xs ++ ")"
 
 private def rustType : Ty → String
-  | .integer d => d.rep.spelling
+  | .integer d => d.storage.rep.spelling
   | .fp p => p.hostRep.spelling
   | .octet => "u8"
   | .boolean => "bool"
@@ -176,7 +176,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- substitute its getters throughout the worker even when several entries share it.
   let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters (params.map (·.c)) ++ ")"
   let invalid := inputs.flatMap fun (s,i) => match s.ty with
-    | .integer d => Integer.invalid d s!"x{i}"
+    | .integer d => Integer.invalid d.storage s!"x{i}"
     | _ => []
   let inlineCall := if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]
   let end_ := finish protect inlineCall target ("struct " ++ resultName) (ret true) (ret false)

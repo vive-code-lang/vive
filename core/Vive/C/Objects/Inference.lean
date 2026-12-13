@@ -9,7 +9,7 @@ open Scalar (Place)
 /-- The scalar representation is specified by the C type token.
     Refinement checks are read separately from statement syntax. -/
 def Storage.atom (s : Storage) : Atom :=
-  ⟨match s with | .flag => .boolean | .integer rep => .integer (.full rep),s.width,[]⟩
+  ⟨match s with | .flag => .boolean | .integer rep => .integer (.structural (.full rep)),s.width,[]⟩
 
 private def reconstruct (reg : Registry) : Nat → String → Option Layout
   | 0,_ => none

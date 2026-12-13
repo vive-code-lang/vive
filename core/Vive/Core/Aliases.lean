@@ -39,25 +39,47 @@ def packedDeclaration (name : String) (entries : List String) : Result (PackedNa
     fields := fields.insert key field
   return (id,fields)
 
+/-- The header pass resolves integer literals and both endpoint conventions.
+    Keep the name in the slot type, including through transparent aliases. -/
+def IntType.declared (name : String) : List String → Result IntType
+  | [ty] => do
+    let some rep := IntRep.ofName? ty | throw s!"expected an integer type, found '{ty}'"
+    return .fixed name rep
+  | [first,"..=",last] => do
+    let some lo := decimalInt? first | throw "expected an integer lower bound"
+    let some hi := decimalInt? last | throw "expected an integer upper bound"
+    let d := IntType.interval name lo hi
+    if lo > hi then throw s!"empty domain '{name}'"
+    let rep := d.storage.rep
+    unless rep.lower ≤ lo && hi ≤ rep.upper do throw s!"domain '{name}' exceeds {rep.spelling} storage"
+    return d
+  | _ => throw s!"expected the integer type or bounds of '{name}'"
+
+inductive AliasTarget where
+  | expression (rhs : TypeExpr)
+  | concrete (ty : Ty)
+  deriving Inhabited
+
 structure Alias where
   name : String
   params : List String
-  rhs : TypeExpr
+  rhs : AliasTarget
   location : String
-  packet? : Option PackedName := none
   deriving Inhabited
 
-private def aliasHeader (words : List String) : Result (List String × Option PackedName) := do
-  let "type" :: name :: "packed" :: fields := words | return (words,none)
-  let (key,_) ← packedDeclaration name fields
-  return (["type",name,"=","bytes"],some key)
-
-def parseAlias (location : String) (words : List String) : Result Alias := do
-  let (words,packet) ← aliasHeader words
-  let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<parameters> = Type'"
-  let (name, params) ← declaredName lhs
-  if reservedTypeName name then throw s!"{location}: reserved type name '{name}'"
-  return ⟨name, params, ← TypeExpr.read rhs, location,packet⟩
+def parseAlias (location : String) : List String → Result Alias
+  | "type" :: name :: "packed" :: fields => do
+    let (id,_) ← packedDeclaration name fields
+    return ⟨name,[],.concrete (.packedBytes false (.packet id)),location⟩
+  | "domain" :: name :: "=" :: spec => do
+    let n ← SourceSlots.identifier name
+    if reservedTypeName n then throw s!"{location}: reserved type name '{n}'"
+    return ⟨n,[],.concrete (.integer (← IntType.declared n spec)),location⟩
+  | ["type",lhs,"=",rhs] => do
+    let (name,params) ← declaredName lhs
+    if reservedTypeName name then throw s!"{location}: reserved type name '{name}'"
+    return ⟨name,params,.expression (← TypeExpr.read rhs),location⟩
+  | _ => throw s!"{location}: expected 'type Name<parameters> = Type'"
 
 abbrev RecordArities := List (String × Nat)
 
@@ -157,10 +179,11 @@ where
   visit (decls : Std.HashMap String Alias) (active : Std.HashSet String) (scope : TypeScope) (a : Alias) : Result TypeScope := do
     if scope.aliases.contains a.name then return scope
     if active.contains a.name then throw s!"{a.location}: cyclic type alias '{a.name}'"
-    if let some id := a.packet? then
-      return {scope with aliases := scope.aliases.insert a.name ([],.packedBytes false (.packet id))}
-    let bound := a.params.map fun n => (n,Ty.var n)
-    let (body, scope) ← bodyAt decls (active.insert a.name) bound a.rhs scope
+    let (body,scope) ← match a.rhs with
+      | .concrete ty => pure (ty,scope)
+      | .expression rhs =>
+        let bound := a.params.map fun n => (n,Ty.var n)
+        bodyAt decls (active.insert a.name) bound rhs scope
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
   partial_fixpoint
   bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))

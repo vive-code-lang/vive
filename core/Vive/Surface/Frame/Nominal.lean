@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Scalar
+import Vive.Surface.Syntax.Bounds
 import Vive.Surface.Frame.Data
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Parameters
@@ -194,6 +195,11 @@ private def readEmpty (header : Source.Line) (derives : List String) :
 def declaration (header : Source.Line) (words : List String) : Except String Source.Declaration := do
   let build := fun fields => {header with content := .text (TypeNames.dataNotation fields)}
   let (opaque_,_,kind :: raw :: tail) := Source.recordModifiers words | return {header := build words}
+  if kind == "domain" then
+    let path := header.file.getD "<source>"
+    let tokens ← lexFrame path (" ".intercalate words) header.number
+    let (bound,_) ← Pass.finish (Parser.domainWords <* Surface.expect "<eof>") {path,tokens}
+    return {header := {header with content := .text bound}}
   if kind == "variant" then
     let flags := (Source.recordMembers tail).derives
     if flags.contains "zero" then

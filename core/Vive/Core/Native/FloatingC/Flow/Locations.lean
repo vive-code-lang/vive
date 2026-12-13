@@ -42,7 +42,7 @@ def homes (vars : Places) : ScalarC.Homes :=
 
 /-- Local bit transfers may store the word in a signed C object. -/
 def localStorage (t : Ty) : Option C.Scalar.CType :=
-  if t = .integer (IntDomain.full ⟨true,.u64⟩) then some .i64 else storage t
+  if t = .integer (.structural (IntDomain.full ⟨true,.u64⟩)) then some .i64 else storage t
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧

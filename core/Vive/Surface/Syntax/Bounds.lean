@@ -17,4 +17,19 @@ def Parser.declaredInteger : Parse Int := do
   let some value := integerLimit? bounds key.text | syntaxError key "expected min or max"
   return value
 
+/-- Normalize endpoints as exact integers before choosing their carrier. -/
+def Parser.domainWords : Parse (List String) := do
+  expect "domain"
+  let name ← identifier
+  expect "="
+  if (← peekAt 1).text != "." then
+    if let some rep := Intrinsic.integer? (← peek).text then
+      discard take
+      return ["domain",name.text,"=",rep.spelling]
+  let first ← declaredInteger
+  let last ← if ← accept "..=" then declaredInteger
+    else if ← accept ".." then (· - 1) <$> declaredInteger
+    else pure first
+  return ["domain",name.text,"=",toString first,"..=",toString last]
+
 end Vive.Surface

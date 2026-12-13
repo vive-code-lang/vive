@@ -164,7 +164,7 @@ def Layout.typeId (l : Layout) (t : Ty) :=
     and foreign provider declarations. -/
 def objectName : Ty → String
   | .boolean => "bool"
-  | .integer d => d.rep.ctype
+  | .integer d => d.storage.rep.ctype
   | .octet => "uint8_t"
   | .fp .binary32 => "uint32_t"
   | .word | .fp .binary64 => "uint64_t"

@@ -3077,6 +3077,26 @@ yields negative zero. If either operand is NaN, the result is the first
 operand, including its sign and payload. The comparison observes the native
 floating environment and requires the module's ambient grant.
 
+### Give an integer its own type
+
+Use `domain` for values that callers must distinguish even when their
+representations are identical. Use `type` for another name for the same type.
+
+```vive
+pub domain Octet = u8
+pub fn invert(x:Octet):Octet => ~x
+```
+
+`invert` returns 255 at zero. `Octet` inherits eight-bit arithmetic from
+`u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
+
+Use an interval to give each value a checked range. `domain Count = 0..20`
+ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
+built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`
+accepts only zero. Read the first and last legal values as `Count.min`
+and `Count.max`. Choose an explicit representation before using bits,
+shifts or wrapping arithmetic on an interval, for example `u8(count) << 2`.
+
 ### Widen a value and keep the original arithmetic
 
 A declared integer destination can accept a narrower integer when

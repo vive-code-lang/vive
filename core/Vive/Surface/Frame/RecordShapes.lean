@@ -241,6 +241,9 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
 
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
+  if let "domain" :: name :: "=" :: spec := words then
+    let .ok i := Core.IntType.declared name spec | return shapes
+    return shapes.insert name {parameters := [], layout := .atom (.integer i)}
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
     if let some atom := (Core.parseTy params rhs).toOption.bind shapes.carrier? then

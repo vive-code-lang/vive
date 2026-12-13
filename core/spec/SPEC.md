@@ -252,6 +252,15 @@ The scalar C validator checks both assignments when the compiler emits an adjace
 
 **Fixed integers.** The types `i8`, `i16`, `i32` and `i64` are signed. Their unsigned counterparts use `u`, including the octet `u8`. `word` remains distinct. `range<low,high>` selects the narrowest containing integer, signed when low is negative. `range<low,high,i32>` selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.
 
+A [nominal integer domain](../../surface/spec/SPEC.md#fixed-integers-and-ranges)
+carries its defining name through slot typing, transparent aliases and
+specialization. `domain T = u8` uses an unsigned eight-bit scalar. For
+`domain T = lo..hi` the last legal value is `hi - 1`. For `lo..=hi`
+it is `hi`. These intervals use signed or unsigned 64-bit storage according
+to the sign of `lo`. Bit operations, shifts and wrapping arithmetic need a
+destination with a declared width. The native ABI uses the scalar's storage
+representation and checks interval bounds.
+
 A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. [Integer operations and examples](../tests/integration/integers/README.md)
 
 A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare `-` is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as `0` or `-0`. [Reader](../Vive/Core/Decimal.lean) · [Exact signed grammar](../../proofs/lean/ViveProofs/Text/Signed.lean)
