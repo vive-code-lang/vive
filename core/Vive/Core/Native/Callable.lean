@@ -39,7 +39,7 @@ structure Native.Callable where
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
 def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Projection := none)
     (cBinding : Option HostView.C.Binding := none) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
@@ -58,7 +58,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := Native.Mask.required p
   let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol (b decl.decl.origin) concurrent
+    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none =>
       Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]

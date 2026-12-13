@@ -3272,8 +3272,9 @@ scope. Here `import member_fields (Payload as Detail, Row, Group, checked_amount
 makes `Detail.ready` and `member_fields.Payload.ready` name the same field.
 Rust's generated trait uses the unqualified type name when available.
 If several aliases qualify, it uses the first in lexical order.
-For a reexport, Rust resolves a projection or type missing from this
-scope in the file that declares the selected procedure. If that type's
+For a reexport, both adapters resolve a projection missing from this
+scope in the file that declares the selected procedure. Rust uses
+the same scope to resolve a missing type. If that type's
 name is already bound to another type in the exporting file, the binding
 prepends `::` before applying the Rust escaping rules.
 Nested types outside both scopes use their declared module name when

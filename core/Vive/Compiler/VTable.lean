@@ -88,7 +88,8 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
   let roots ← d.vtable.zipIdx.mapM fun ((member,_),i) => forward p view receiver member (s!"{symbol}_impl{i}")
   let checked ← Core.check {p with procs := roots ++ p.procs}
   ObjectShape.validate checked.records receiver
-  let emit ← prepareExports checked options.trusted true [] policy options.optimizer (cBinding := options.cBinding)
+  let emit ← prepareExports checked options.trusted true [] policy options.optimizer
+    (project := fun _ => pure (none,options.cBinding))
   let mut declarations := #[]
   let mut methods := #[]
   let table : TableNames := { symbol }

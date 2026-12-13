@@ -13,7 +13,7 @@ namespace Vive.Core
 def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (finish : Native.Lowering → C.Export → α) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Projection := none)
     (cBinding : Option HostView.C.Binding := none) : Result α := do
   checkNativeOrigins p trustedModules
   let (embedded, inlineRequested) := match placement with
@@ -42,16 +42,20 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement (fun _ unit => unit)
     (policy := policy) (options := options)
 
+/-- Host projections selected for an individual worker in a batch. -/
+abbrev HostProjections := String → Result (Option Native.BorrowedABI.Projection × Option HostView.C.Binding)
+
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) (binding : Option Native.BorrowedABI.Request := none)
-    (cBinding : Option HostView.C.Binding := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := [])
+    (project : HostProjections := fun _ => pure (none,none)) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   let program : RootReader := if shareTables then p.rootReader else ⟨p.reachableNamed⟩
   let originals := if withInterface then p.proceduresByName else {}
   return fun proc symbol placement => do
     let (graph,named) ← program.select proc
+    let (binding,cBinding) ← project proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
     renderSpecialized graph proc symbol trusted placement (fun l unit => {unit with workers := describe l})
       tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding

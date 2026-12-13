@@ -105,7 +105,10 @@ def check_host_writes(vive, out):
 
 
 def check_projection(native, out, compile_c):
-    export = [native, "export-many", FIXTURES / "members.vive", out, "inspect", "vive_inspect", "--c-host"]
+    facade = out / "facade.vive"
+    path = os.path.relpath(FIXTURES / "members.vive", out)
+    facade.write_text(f'pub import "{path}" as api (inspect)\n')
+    export = [native, "export-many", facade, out, "inspect", "vive_inspect", "--c-host"]
     narrow = out / "narrow.c-host"
     narrow.write_text(MAPPING.read_text().replace("borrow Group active", "borrow Group active.data"))
     expect_rejection([*export, narrow], "active.size")

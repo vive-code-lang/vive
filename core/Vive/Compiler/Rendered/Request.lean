@@ -13,13 +13,13 @@ structure Request where
   placement : Vive.C.Placement := .external
   options : Vive.Compiler.ExportOptions := {}
   policy : Loops.PolicyFile := {}
-  binding : Option Native.BorrowedABI.Request := none
+  binding : Option Native.BorrowedABI.Projection := none
   withInterface : Bool := false
 
 def Request.emit (r : Request) (p : Checked) (root : String) : Result Vive.C.Export := do
   let o := r.options
   let emit ← Vive.Compiler.exporter p r.symbols o.trusted o.valueRoots r.policy o.optimizer
-    o.workspaceRoots r.binding o.cBinding r.withInterface
+    o.workspaceRoots (fun _ => pure (r.binding,o.cBinding)) r.withInterface
   emit root r.symbol r.placement
 
 def Request.embedded (r : Request) : Bool :=

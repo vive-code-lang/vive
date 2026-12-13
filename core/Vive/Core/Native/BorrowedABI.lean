@@ -15,9 +15,6 @@ structure Projection where
   members : List Member := []
   label : String → String := id
 
-/-- Resolve a projection in the defining file of each selected entry. -/
-abbrev Request := String → Projection
-
 private def tuple (items : List String) : String := match items with
   | [item] => item
   | xs => "(" ++ String.intercalate ", " xs ++ ")"
