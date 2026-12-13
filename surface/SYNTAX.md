@@ -3578,6 +3578,13 @@ To choose between two shared sources, write
 Only the selected arm runs. For an explicit `invoke`, bind the view
 to a local first.
 
+In a `split.call` or `ranges.call` callback, a `mutslice<T>` child can
+lend a shared slice. For example, `view := right[..]` borrows the whole
+right child. `scan(right[1..3])?` lends its second and third residents.
+It refuses if the child has fewer than three. End the shared loan
+before swapping residents in that child.
+[Window and swap example](../core/tests/integration/source_forms/logical_calls/windows.py)
+
 Given `data:&buffer<u8>`, write `part:view<u8> := data[first,count]`
 to read a window in place. The bounds use the initialized length.
 Finish using `part` before editing the buffer.

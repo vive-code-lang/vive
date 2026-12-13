@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderTypes
+import Vive.Core.ExclusiveSlices.Children
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.PackedLayout
 
@@ -208,12 +209,14 @@ def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option 
   let some p := orderedField? e | return none
   return (← s.byteReceiver? declared p.source).map fun _ => p.layout
 
+private def sharedElement? (ty : Core.Ty) := ty.sliceElement? <|> Core.ExclusiveSlices.element? ty
+
 private def sliceChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
     Expr → m (Option Core.Ty)
   | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
     let some elem ← sliceChoice? declared yes | return none
     return if (← sliceChoice? declared no) == some elem then some elem else none
-  | .window place .. => do return (← declared place).bind Core.Ty.sliceElement?
+  | .window place .. => do return (← declared place).bind sharedElement?
   | e@(.name _) => do
     let some (.slice elem) ← declared e | return none
     return some elem
@@ -290,7 +293,7 @@ def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
     view of octets requires an element view. -/
 private def sequenceWindow? (parent : Core.Ty) (target : Option Core.Ty) (edit writable : Bool) :
     Option (String × String) := do
-  let elem ← parent.sliceElement?
+  let elem ← if writable then parent.sliceElement? else sharedElement? parent
   if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then
     return windowResult "view.open" (.view writable elem)
   return windowResult "slice.open" (.slice elem)
@@ -346,6 +349,13 @@ structure InputViews where
 def InputViews.slice (v : InputViews) := v.calls.sliceInput
 def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
 
+/-- Open the bounded child before lending a range to the callee. -/
+def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
+  let .name n := parent | none
+  let ty ← v.calls.storageType? (← v.lookup n.text)
+  guard (Core.ExclusiveSlices.element? ty).isSome
+  return fullWindow parent
+
 /-- Assigning a window or slice descriptor borrows its full range. -/
 def wholeRead? (s : Callables) (ty target : String) : Option (String × String) :=
   if ty == "word" then none else
@@ -361,9 +371,11 @@ def wholeCut (s : Callables) (parent first count : Expr) (src dst op : String) (
   (parent matches .name _) && (first matches .literal _ 0) && (count matches .name {text := "..", ..}) &&
     stride == 1 && (s.wholeRead? src dst).any (·.2 == op)
 
-/-- A bare or explicitly shared buffer place supplies its initialized
-    elements. Work through the ordinary window so its length is read here. -/
+/-- A child lends from its own slice. A bare or explicitly shared
+    buffer place supplies a window over its initialized elements. -/
 def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
+  if let .window parent site first count := arg then
+    return .window (← views.childWindow? parent) site first count
   guard (formal.any views.slice)
   let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
   guard (src matches .name .. | .field .. | .index ..)

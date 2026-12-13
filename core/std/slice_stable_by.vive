@@ -208,7 +208,7 @@ namespace
   pub fn slice_sort_by<P,T> edit child, policy
     let data, cut stop left_back right_back, p q tmp:owner
     n := child.len
-    slice.view data child ?
+    data = child[..]
     invoke stable_run_end .. 0 n cut left_back else bad_view
     if cut == n
       drop(data)
@@ -315,7 +315,7 @@ pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan
   n := child.len
   if n > 1
-    slice.view data child ?
+    data = child[..]
     buffer.init keys n else close_view
     invoke cache_project_all(..) else unplaced
     drop(data)
@@ -357,7 +357,7 @@ pub fn slice_sort_by_cached_key_with_settlement<P,T,K:ord> edit child, policy
   let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
   n := child.len
   if n > 1
-    slice.view data child ?
+    data = child[..]
     buffer.init keys n else close_view
     invoke cache_project_all(..) else unplaced
     drop(data)

@@ -160,11 +160,7 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
     if let some e := inputAtom? cursor (arg.origin?.getD (site.token src)) windows f ty src then
       return {arg with value := .resident e}
   if ty == "word" then return arg
-  let e ← match arg.value with
-    | .window .. => return arg
-    | .resident e => pure e
-    | .place _ => pure (arg.operand site)
-  let some cut@(.window base _ i n) := windows.cut? f.type e | return arg
+  let some cut@(.window base _ i n) := windows.cut? f.type (arg.operand site) | return arg
   let value : CallOperand := match fieldPath base with
     | (.name k,fields) => .window (".".intercalate (k.text::fields)) i n
     | _ => .resident cut

@@ -101,7 +101,7 @@ fn visit_child_groups<P,T,V> edit child policy visitor back
   first := 0
   end := child.len
   while first != end
-    slice.view view child ?
+    view = child[..]
     invoke chunk_mut_length .. else held_view
     drop(view)
     start = advance_group(..)?

@@ -147,10 +147,11 @@ theorem PlaceScope.reference {scope : PlaceScope} (h : scope.loan? e = some (n,f
 abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
   ∀ pair ∈ es.zip xs, (scope.observation pair.1).all (fun key => pair.2.read?.map InputRead.origin == some key) = true
 
-/-- Resolve implicit whole-buffer cuts after aligning the authored and
-    forwarded positions. Grants then check the ordinary window expression. -/
+/-- Align buffer and child windows with the callee's positions so
+    grants check the ordinary bounded slice expression. -/
 def bufferArguments (windows : Surface.Frame.Callables.InputViews) (fs : List Source.Formal) (es : List Expr) :=
-  if fs.any (fun f => f.type.any windows.slice) && fs.length == es.length then
+  if (fs.any (fun f => f.type.any windows.slice) || es.any (· matches .window (.name ..) ..)) &&
+      fs.length == es.length then
     fs.zipWith (fun f e => (windows.cut? f.type e).getD e) es
   else es
 

@@ -165,12 +165,17 @@ def Evaluator.readWindow (eval : Evaluator) (e parent : Expr) (site : Site)
     pure (".".intercalate (place.root :: place.fields))
   let storage ← declaredByteType? input
   let op := Callables.projectedWindow storage op
+  let child := storage.bind Core.ExclusiveSlices.element?
+  if let some elem := child then
+    if op == "slice.open" && (first matches .literal _ 0) && (count matches .name {text := "..", ..}) then
+      return ← childView site src elem.spelling dest
   let stride := (← cellFormat? (some ty)).elim 1 (·.layout.bytes)
   if (← get).calls.wholeCut parent first count from_ (target.getD ty) op stride then
     return ← assignSlot site (some (← dest.elim (freshSlot ty) pure)) src
   let width := windowCount parent src count
   let (a,n,_) ← Observe.group (windowBounds eval.coordinateInput first width false {} stride)
   let dst ← dest.elim (freshSlot ty) pure
+  let src ← child.elim (pure src) fun elem => childView site src elem.spelling
   if Callables.needsSlice storage ((← placeType dst).bind (← get).calls.storageType?) then
     let tmp ← freshSlot "slice<u8>"
     emit site ["slice.open",tmp,src,a,n,"?"]

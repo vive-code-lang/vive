@@ -70,6 +70,11 @@ def WindowRead.lend (x : WindowRead) (site : Surface.Site) (p : Selected) (elem 
     root := child
   return out
 
+def childSlice (site : Surface.Site) (src elem : String) (dst : Option String := none) : Read String := do
+  let whole ← result dst ("slice<" ++ elem ++ ">")
+  effect site "slice.view" [whole,src] .propagate
+  return whole
+
 def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf
   if let some (p,elem) ← window.array? then return ← window.lend site p elem edit dst target
@@ -81,6 +86,10 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
       let (name,fields) ← address root
       pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
     | none => pure window
+  let child := (← declaredType? w.parent).bind Core.ExclusiveSlices.element?
+  if let some elem := child then
+    if op == "slice.open" && Windows.entire w.start w.count then
+      return ← childSlice site (← w.receiver).name elem.spelling dst
   let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
   if (← read).calls.wholeCut w.parent w.start w.count from_ (target.getD ty) op stride then
     let src := (← w.receiver).name
@@ -89,6 +98,7 @@ def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (d
   let some (first,count) := grant.extent? | throw "missing window bounds"
   consumes saved.reads.toList
   let out ← result dst ty
+  let src ← child.elim (pure src) fun elem => childSlice site src elem.spelling
   openRange site op out src first.saved count.saved
   return out
 

@@ -12,8 +12,7 @@ private def borrowCell (site : Site) (step : Subscript) (place index : String)
     (target : Option String := none) : Read (String × Option String) := do
   let loan ← result target ("ref<" ++ step.element ++ ">")
   if step.kind == "mutslice" then
-    let view ← temporary ("slice<" ++ step.element ++ ">")
-    effect site "slice.view" [view,place] .propagate
+    let view ← childSlice site place step.element
     let ready ← checkpoint site
     effect site "slice.get" [loan,view,index] .propagate
     return (loan,some ready)

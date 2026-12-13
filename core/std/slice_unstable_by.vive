@@ -81,7 +81,7 @@ namespace child
 pub fn slice_sort_unstable_by<P,T> edit child, policy
   let data:T[], direction complete reverse_first
   n := child.len
-  slice.view data child ?
+  data = child[..]
   invoke child_direction .. else failed
   drop(data)
   guard direction != 0 else done
@@ -141,7 +141,7 @@ pub fn slice_select_nth_unstable_by<P,T> edit child, policy val rank
   maximum:
   wanted = 2
   extreme:
-  slice.view view child ?
+  view = child[..]
   invoke child_extreme view .. candidate else failed
   drop(view)
   if rank != candidate

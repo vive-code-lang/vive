@@ -9,7 +9,5 @@ pub fn slice_view_order_code_at<P,T> data:T[], policy:&P val a b -> order
 
 # The read view ends on both comparator exits, before the caller can swap.
 pub fn slice_order_code_at<P,T> edit child:mutslice<T>, policy:&P val a b -> order
-  let data:T[]
-  slice.view data child ?
-  using data
+  using data := child[..]
   invoke slice_view_order_code_at .. ?

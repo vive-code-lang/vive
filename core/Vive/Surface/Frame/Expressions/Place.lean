@@ -272,12 +272,17 @@ def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → 
     (fun _ i => index i) (.project mutable) out
   return out
 
+/-- A child can only lend from the initialized range of its own window. -/
+def childView (site : Site) (root elem : String) (dest : Option String := none) : Compile String := do
+  let view ← dest.elim (freshSlot ("slice<" ++ elem ++ ">")) pure
+  emit site ["slice.view",view,root,"?"]
+  return view
+
 private def borrowIndexed (site : Site) (kind elem root idx : String)
     (dest : Option String := none) : Compile String := do
   let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
   if kind == "mutslice" then
-    let view ← freshSlot ("slice<" ++ elem ++ ">")
-    emit site ["slice.view",view,root,"?"]
+    let view ← childView site root elem
     emit site ["slice.get",cell,view,idx,"?"]
   else emit site [residentBorrow kind,cell,root,idx,"?"]
   return cell

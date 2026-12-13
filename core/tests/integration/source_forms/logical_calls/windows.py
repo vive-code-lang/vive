@@ -481,6 +481,42 @@ pub fn caller [wrapping] (row:Block, start stop) -> n steps sum
         assert observe(fn, data, 8, 0, 2) == (3, 2, 0)
         self.check_framed()
 
+    def test_shared_child_windows(self):
+        fn = self.export("""fn span_count(a b:word[]):word
+  return 10 *% a.len +% b.len
+
+fn visit(edit left right:mutslice<word>, lo hi:word):word
+  let seen:word
+  if lo < hi
+    seen = span_count(left[..], right[lo..hi])?
+    part := right[lo..hi]
+    seen += part[0]
+  else
+    invoke span_count(left[..], right[lo..hi], seen)?
+  if right.len > 1
+    slice.swap right 0 1 ?
+  return seen
+
+pub fn caller(cut lo hi:word) -> first last seen:word
+  using rows:buffer<word> := ..0
+  buffer.reserve rows 5 ?
+  for i in ..5
+    x := i *% 3
+    buffer.put rows x ?
+  let observed:word
+  if try split.call(visit, rows, cut, lo, hi, observed)
+    return rows[0], rows[4], observed
+  fail
+""", [WORD, WORD, WORD])
+        assert observe(fn, 0, 1, 3) == (3, 12, 5)
+        assert observe(fn, 2, 1, 3) == (0, 12, 31)
+        assert observe(fn, 3, 1, 2) == (0, 9, 43)
+        assert observe(fn, 2, 3, 3) == (0, 12, 20)
+        assert observe(fn, 5, 0, 0) == (0, 12, 50)
+        for lo, hi in [(0, 4), (2, 1)]:
+            assert not fn(2, lo, hi, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed("sourceOwnership", "sourceSlicePair")
+
     def test_mutable_child_place(self):
         fn = self.export("""places: word
 mobile record Row count:word values:buffer<word>
@@ -499,8 +535,7 @@ fn observe(edit count:word, edit row:&Row)
 fn visit(edit left right:Window, n index:word):word
   place row = right[index]
   row.count += n
-  let shared:Row[]
-  slice.view shared right ?
+  shared := right[..]
   read:word := 0
   if try invoke observe read &shared[index]
     drop shared

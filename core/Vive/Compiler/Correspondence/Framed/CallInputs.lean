@@ -286,7 +286,9 @@ private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
-  let selected := arg.window?.bind (fun w => Surface.Frame.Callables.selectedWindow? w.parent)
+  let ctx ← read
+  let selected := arg.window?.bind fun w =>
+    Surface.Frame.Callables.selectedWindow? w.parent <|> (scope.inputViews ctx).childWindow? w.parent
   let bound ← arg.prepare?
   let latest ← if bound.isSome then do pure (← get).program.calls.back? else pure none
   let arg := bound.getD arg
