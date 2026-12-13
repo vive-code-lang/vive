@@ -280,6 +280,24 @@ pub proc use(out?:word, %State.active) ok(out,%State.active) err(%State.active)
             with self.assertRaises(Diagnostic):
                 request('check', path='buyer.vive', source=buyer, files={'provider.vive': changed})
 
+    def test_mixed_frame_moves_a_word_into_a_vacant_group(self):
+        source = """frame Counter n:word
+pub proc fill(value:word, %Counter.empty) -> %Counter
+  n = move value
+pub fn main():word
+  value := 42
+  let result:word
+  invoke fill(value, result)?
+  return result
+"""
+        run = request('run', path='main.vive', source=source, entry='main')
+        self.assertEqual(run['observation']['result'], 42)
+        masked = source.replace('-> %Counter', 'ok(%Counter) err(=)')
+        for marker in ('%Counter.empty', 'ok(%Counter)'):
+            malformed = masked.replace(marker, marker.replace('Counter', 'Co unter'))
+            with self.assertRaises(Diagnostic):
+                request('check', path='main.vive', source=malformed)
+
     def test_signature_for_a_returned_group_member(self):
         source = "signature Input take x:word n:word\nfn bump(..a:Input) -> a.x => a.x +% a.n\n"
         row = request('signature', path='take.vive', source=source, entry='bump')['signatures'][0]

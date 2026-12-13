@@ -12,7 +12,7 @@ import ViveProofs.Parser.Frames.Procedure
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound stateWords physicalHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound physicalWords maskClause physicalHeader expressionTail portHeader)
 open Vive.Source (Signature)
 open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
@@ -30,28 +30,34 @@ theorem Clause.span (h : Clause kw s xs t) : Span s t := by
   · exact Span.advance.trans h.span
   · rw [←h.2]; exact .refl
 
-def schemaWords (ins success error : List String) := ["in"] ++ ins ++ ["ok"] ++ success ++ ["err"] ++ error
+abbrev Mask := Operands.Arguments id Frames.Single .list
+
+theorem Mask.span (h : Mask s names t) : Span s t :=
+  (h.progress fun _ _ _ word => word.span).1
+
+private theorem maskSlots_iff : Reads (Vive.Surface.Frame.parseOperands id Vive.Surface.Frame.slotWord) s names t ↔
+    Mask s names t := by
+  rw [Operands.operands_iff]
+  exact Operands.Arguments.congr (fun _ _ _ => Frames.single_iff)
 
 inductive Layout : Bool → Cursor → List String → Cursor → Prop
-  | states (open_ : (token s).text = "(") (entry : States (advance s) ins u) (close : (token u).text = ")")
-      (success : Clause "->" (advance u) ok v) (failure : Clause "!" v err w) :
-      Layout false s (schemaWords ins ok err) w
-  | masks (entry : Frames.Formals s args u) (ok : (token u).text = "ok") (yes : Operands.Words (advance u) good v)
-      (err : (token v).text = "err") (no : Operands.Words (advance v) bad w) :
+  | states (entry : Frames.Formals s args u) (success : Clause "->" u ok v) (failure : Clause "!" v err w) :
+      Layout false s (Frames.signatureWords args ok err) w
+  | masks (entry : Frames.Formals s args u) (ok : (token u).text = "ok") (yes : Mask (advance u) good v)
+      (err : (token v).text = "err") (no : Mask (advance v) bad w) :
       Layout true s (Frames.signatureWords args good bad) w
 
-theorem layout_iff {masked : Bool} : Reads (if masked then Vive.Surface.Frame.readMasks else stateWords) s words t ↔
-    Layout masked s words t := by
+theorem layout_iff {masked : Bool} : Reads (physicalWords masked) s words t ↔ Layout masked s words t := by
   cases masked
-  · simp only [Bool.false_eq_true,↓reduceIte,stateWords,reads_bind,states_iff,reads_expect,clause_iff,
+  · simp only [Bool.false_eq_true,↓reduceIte,physicalWords,reads_bind,Frames.formals_iff,clause_iff,
       reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
     constructor
-    · rintro ⟨open_,_,_,entry,close,_,_,yes,_,_,no,rfl,rfl⟩
-      exact .states open_ entry close yes no
-    · rintro ⟨open_,entry,close,yes,no⟩
-      exact ⟨open_,_,_,entry,close,_,_,yes,_,_,no,rfl,rfl⟩
-  · simp only [↓reduceIte,Vive.Surface.Frame.readMasks,reads_bind,Frames.formals_iff,reads_expect,
-      Operands.arguments_segment_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
+    · rintro ⟨_,_,entry,_,_,yes,_,_,no,rfl,rfl⟩
+      exact .states entry yes no
+    · rintro ⟨entry,yes,no⟩
+      exact ⟨_,_,entry,_,_,yes,_,_,no,rfl,rfl⟩
+  · simp only [↓reduceIte,physicalWords,maskClause,reads_bind,Frames.formals_iff,reads_expect,
+      maskSlots_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
     constructor
     · rintro ⟨_,_,entry,ok,_,_,yes,err,_,_,no,rfl,rfl⟩
       exact .masks entry ok yes err no
@@ -61,7 +67,7 @@ theorem layout_iff {masked : Bool} : Reads (if masked then Vive.Surface.Frame.re
 
 theorem Layout.span (h : Layout masked s words t) : Span s t := by
   cases h with
-  | states _ entry _ yes no => exact (((Span.advance.trans entry.span).trans .advance).trans yes.span).trans no.span
+  | states entry yes no => exact (entry.span.trans yes.span).trans no.span
   | masks entry _ yes _ no => exact (((entry.span.trans .advance).trans yes.span).trans .advance).trans no.span
 
 inductive Physical (file : Option String) (site : Token) (vis : List String) (name : String) (cold masked : Bool)

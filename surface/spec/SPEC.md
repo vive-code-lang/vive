@@ -196,6 +196,14 @@ named by `expose`. This holds for file and package imports. The
 [frame rules](../../core/std/word-collections.md#defining-a-frame) still determine
 which positions are live on each exit.
 
+A named frame can occupy any position in the entry list. For example,
+`proc add(delta:word, %Counter)` keeps the entry positions live on
+both exits. Use `-> %Counter` to return only that state on success or
+`! %Counter` on failure. An omitted exit inherits the full entry live
+set. Use `ok(…) err(…)` to list individual places alongside states on
+an exit. Each name in `%Frame.state` is one identifier. Enclose a
+name that spells a Boolean literal in backticks.
+
 For a named frame, `frames` records the kinds of its `slots` in
 declaration order. Its `exposed` names map to zero-based positions.
 Each declared name in `states` maps to its live positions in ascending

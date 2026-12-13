@@ -24,10 +24,14 @@ theorem Access.span (h : Access exported s vis t) : Span s t := by
   · exact .advance
   · exact .refl
 
-def masks (kind : Token) (s : Cursor) :=
-  kind.text != "fn" && Vive.Surface.Frame.Logical.hasMasks s.tokens s.pos
+def inputEnd (kind : Token) (s : Cursor) :=
+  if kind.text == "fn" then none else Vive.Surface.Frame.Logical.afterInputs? s.tokens s.pos
 
-def layout (kind : Token) (s : Cursor) := masks kind s || (token s 1).text == "%"
+def masks (kind : Token) (s : Cursor) :=
+  (inputEnd kind s).any fun i => s.tokens[i]?.any (·.text == "ok")
+
+def layout (kind : Token) (s : Cursor) :=
+  masks kind s || s.tokens.any (·.text == "%") (s.pos+1) ((inputEnd kind s).getD (s.pos+2))
 
 inductive Body (kind : Token) (file : Option String) (defaults : PlaceTypes) (site : Token) (vis : List String) (name : String)
     (cold : Bool) (s : Cursor) : Header → Cursor → Prop
@@ -45,8 +49,8 @@ theorem Body.span (h : Body kind file defaults site vis name cold s val t) : Spa
 
 theorem headerBody_iff : Reads (headerBody file site vis n cold defaults kind) s h t ↔
     Body kind file defaults site vis n cold s h t := by
-  simp only [headerBody,reads_bind,reads_get,reads_peekAt,reads_expect,kind_iff,reads_ite,pure_bind,bind_pure,
-    physical_iff,individual_iff,beq_iff_eq,and_assoc,exists_and_left,exists_eq_left',exists_const]
+  simp only [headerBody,reads_bind,reads_get,reads_expect,kind_iff,reads_ite,pure_bind,bind_pure,
+    physical_iff,individual_iff,and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
   · rintro (⟨yes,style,states⟩ | ⟨no,open_,slots⟩)
     · exact .physical yes style states

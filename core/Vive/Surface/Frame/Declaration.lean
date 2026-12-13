@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature.ResultTypes
 import Vive.Source.Signature
-import Vive.Surface.Frame.TypePolicy
-import Vive.Surface.Syntax.Lists
+import Vive.Surface.Frame.Logical.Parameters
 
 namespace Vive.Surface.Frame
 
@@ -12,13 +11,17 @@ def formalSlot : Parse String := do
   let name := symbolText (← Surface.take)
   return if ← Surface.accept "?" then name ++ "?" else name
 
+def slotWord : Parse String := do
+  if (← Surface.peek).text == "%" then Logical.frameState
+  else return TypeNames.mapSlot TypeNames.expandNotation (← typeOperand (parseWord [",",")"]))
+
 /-- Read a single annotation and a shared one through the same lexical
     type scope. Untyped places, frames and capabilities keep their spelling. -/
 def formalSlots : Parse (List String) := do
   let first ← Surface.peek
   let next ← Surface.peekAt 1
   let second ← if next.text == "?" then Surface.peekAt 2 else pure next
-  unless formalName first && (formalName second || second.text == ":") do return [← typeOperand (parseWord [",",")"])]
+  unless formalName first && (formalName second || second.text == ":") do return [← slotWord]
   let names ← Parser.manyWhile formalName formalSlot
   Surface.expect ":"
   let ty ← Logical.typeWord [",",")"]
@@ -50,15 +53,5 @@ def readBlock (name : String) : Parse (Array Token) := do
   let cursor ← get
   let body := cursor.tokens.extract start cursor.pos
   return body.push ((← Surface.peek).toSite.token "<eof>")
-
-def readMasks : Parse (List String) := do
-  let args ← readFormals
-  Surface.expect "ok"
-  let yes ← parseArguments
-  Surface.expect "err"
-  let no ← parseArguments
-  let inputs := args.flatMap fun (mode,slot) => mode.words slot
-  let words := Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
-  return words.map (TypeNames.mapSlot TypeNames.expandNotation)
 
 end Vive.Surface.Frame

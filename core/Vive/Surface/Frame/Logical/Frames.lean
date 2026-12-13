@@ -41,17 +41,22 @@ def stateClause (kw : String) : Parse (List String) := do
   if ← Surface.accept kw then return ← frameStates
   return ["="]
 
-def stateWords : Parse (List String) := do
-  Surface.expect "("
-  let entry ← frameStates
-  Surface.expect ")"
-  let ok ← stateClause "->"
-  let err ← stateClause "!"
-  return ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
+def maskClause (kw : String) : Parse (List String) := do
+  Surface.expect kw
+  parseOperands id slotWord
+
+/-- A named state occupies one formal position, alongside places and grants.
+    The two physical header forms differ only in how they spell their exits. -/
+def physicalWords (masked : Bool) : Parse (List String) := do
+  let args ← readFormals
+  let yes ← if masked then maskClause "ok" else stateClause "->"
+  let no ← if masked then maskClause "err" else stateClause "!"
+  let inputs := args.flatMap fun (mode,slot) => mode.words slot
+  return Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
 
 def physicalHeader (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold masked : Bool) : Parse Header := do
-  let words ← (if masked then readMasks else stateWords)
+  let words ← physicalWords masked
   let spawn? ← spawnBound
   Surface.expect "<eof>"
   let frame ← liftM <| Source.Signature.parse words
@@ -89,8 +94,9 @@ def portHeader (file : Option String) (site : Token) (vis : List String) (n : St
 def headerBody (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold : Bool) (defaults : PlaceTypes) (kind : Token) : Parse Header := do
   let c ← get
-  let masked := kind.text != "fn" && hasMasks c.tokens c.pos
-  if masked || (← Surface.peekAt 1).text == "%" then
+  let after := if kind.text == "fn" then none else afterInputs? c.tokens c.pos
+  let masked := after.any fun i => c.tokens[i]?.any (·.text == "ok")
+  if masked || c.tokens.any (·.text == "%") (c.pos+1) (after.getD (c.pos+2)) then
     checkKind kind true
     return ← physicalHeader file site vis n cold masked
   Surface.expect "("
