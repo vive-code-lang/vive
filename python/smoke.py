@@ -269,15 +269,26 @@ def check_std_import(work):
                       "pub fn greatest(x y:bytes):word => max(compare(x, y)?, 1)\n")
     assert signature(values, "greatest")["success"][0]["type"] == "word"
     subprocess.run([*cli, "check", values], cwd=work, check=True)
+    policies = work / "map.vive"
+    shutil.copyfile(FIXTURES / "compatibility/1.0/map.vive", policies)
+
+    def check_map(*target):
+        for key, status, value in (("8", "ok", 1133), ("9", "err", None)):
+            row = subprocess.check_output([*cli, *target, "--inputs", key], cwd=work)
+            assert json.loads(row) == {"status": status, "result": value}
+
+    check_map("run", policies, "--entry", "revise")
     manifest = work / "vive.toml"
     manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
-                        '[dependencies]\nstd={modules="byte_order"}\n'
-                        '[[module]]\nname="values"\nsources=["values.vive"]\n')
+                        '[dependencies]\nstd={modules=["byte_order","owned_hash_map"]}\n'
+                        '[[module]]\nname="values"\nsources=["values.vive","map.vive"]\n')
     archive = work / "client.vpkg"
     subprocess.check_output([*cli, "package", "pack", work, "--body", "*", "-o", archive,
                              "--cache", work / "pack-cache"], cwd=work)
     values.unlink()
+    policies.unlink()
     manifest.unlink()
+    check_map("package", "run", archive, "--cache", work / "run-cache", "--entry", "values.revise")
     call = [*cli, "package", "run", archive, "--entry", "values.greatest", "--inputs", "hex:ff", "hex:00"]
     result = subprocess.check_output([*call, "--cache", work / "run-cache"], cwd=work)
     assert json.loads(result) == {"status": "ok", "result": 2}

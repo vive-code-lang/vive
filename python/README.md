@@ -838,8 +838,10 @@ CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py 
 ```
 
 The [smoke test](smoke.py) builds a package twice and calls it with borrowed
-bytes. It packs a client of the bundled standard library, removes its sources
-and runs the archive with a fresh cache. It also rebuilds a C++ client
+bytes. It runs the [unchanged map caller](../core/tests/integration/compatibility/1.0/map.vive)
+with the bundled standard library, then packs it with a byte-order client.
+It removes the sources and replays the archive with a fresh cache, including
+the map’s duplicate offers and missing-key refusal. It also rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
 The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
 [Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.
