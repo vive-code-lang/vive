@@ -1,8 +1,8 @@
-import ticket.vive
+import "ticket.vive" (AnsweredClose, LiveClose, PendingClose, ReleaseReady, acquire, authorize, observe, release, submit)
 
-private foreign trusted nounwind proc wait_for_poll c vc_wait_for_poll in key:word ok key err key
+extern c proc wait_for_poll = vc_wait_for_poll in key:word ok key err key
 
-proc drive in key:word result?:word ok key result err key
+pub proc drive(key:word, result?:word) ok key result err key
   locals live:LiveClose pending:PendingClose held:AnsweredClose ready:ReleaseReady
   call acquire key live ?
 submit_again: call submit live pending else submit_again

@@ -1,8 +1,8 @@
-import cursor.vive
+import "cursor.vive" (HeldCursor, LiveCursor, Transaction, abort_txn, begin_txn, close_cursor, commit_txn, open_cursor, release_cursor)
 
 # Preserve the primary and close result as distinct scalar values. The
 # enclosing operation can report both even when resource release succeeds.
-proc run_case in key:word primary:word outcome:word receipt?:word primary_error?:word close_failed?:word close_error?:word ok key primary outcome receipt primary_error close_failed close_error err key primary outcome
+pub proc run_case(key:word, primary:word, outcome:word, receipt?:word, primary_error?:word, close_failed?:word, close_error?:word) ok key primary outcome receipt primary_error close_failed close_error err key primary outcome
   locals txn:Transaction live:LiveCursor held:HeldCursor
   call begin_txn key txn ?
   call open_cursor txn live else abort
@@ -31,7 +31,7 @@ failed: return err
 end
 
 # A cursor held by a different transaction leaves this one's commit available.
-proc commit_other in txn:Transaction other:HeldCursor receipt?:word ok other receipt err txn other
+pub proc commit_other(txn:Transaction, other:HeldCursor, receipt?:word) ok other receipt err txn other
   call commit_txn txn receipt ?
   return ok
 end

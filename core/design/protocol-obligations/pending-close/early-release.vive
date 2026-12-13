@@ -1,4 +1,4 @@
-import ticket.vive
+import "ticket.vive" (AnsweredClose, LiveClose, PendingClose, ReleaseReady, acquire, observe, release, submit)
 
 # This call consumed the right number of owners but released before permission
 # in the earlier interface. The current library requires a ReleaseReady here.

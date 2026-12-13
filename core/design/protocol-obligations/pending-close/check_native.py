@@ -64,7 +64,8 @@ def main():
     (out / "ticket.vive").write_bytes((HERE / "ticket.vive").read_bytes())
     for name, (signature, body, diagnostic) in MISUSES.items():
         source = out / f"{name}.vive"
-        source.write_text(f"import ticket.vive\nproc bad in {signature}\n  {body}\n  return ok\nend\n")
+        source.write_text('import "ticket.vive" (AnsweredClose, LiveClose, PendingClose, ReleaseReady, release, submit)\n'
+                          f'proc bad in {signature}\n  {body}\n  return ok\nend\n')
         _, err = run(name, [bin_dir / "vive", "check", source], expected=1)
         if diagnostic not in err:
             raise RuntimeError(f"{name} failed at a different site\n{err}")

@@ -1,6 +1,6 @@
-import resource.vive
+import "resource.vive" (acquire, finish_ready)
 
-proc main in %Resource.empty ok %Resource.empty err %Resource.empty
+pub proc main in %Resource.empty ok %Resource.empty err %Resource.empty
   call acquire else refused
   branch discard finish
 discard:

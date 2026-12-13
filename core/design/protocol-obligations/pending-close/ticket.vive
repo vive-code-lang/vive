@@ -1,15 +1,15 @@
-resource LiveClose id:word
-resource PendingClose id:word
-resource AnsweredClose id:word answer:word
-resource ReleaseReady held:AnsweredClose
+pub resource LiveClose id:word
+pub resource PendingClose id:word
+pub resource AnsweredClose id:word answer:word
+pub resource ReleaseReady held:AnsweredClose
 
-private foreign trusted nounwind proc raw_acquire c vc_acquire in key:word id?:word ok key id err key
-private foreign trusted nounwind proc raw_submit c vc_submit in id:word ok id err id
-private foreign trusted nounwind proc raw_observe c vc_observe in id:word answer?:word ok id answer err id
-private foreign trusted nounwind proc raw_permission c vc_wait_for_release in id:word ok id err id
-private foreign trusted nounwind proc raw_release c vc_release in id:word ok - err -
+extern c proc raw_acquire = vc_acquire in key:word id?:word ok key id err key
+extern c proc raw_submit = vc_submit in id:word ok id err id
+extern c proc raw_observe = vc_observe in id:word answer?:word ok id answer err id
+extern c proc raw_permission = vc_wait_for_release in id:word ok id err id
+extern c proc raw_release = vc_release in id:word ok - err -
 
-proc acquire in key:word live?:LiveClose ok key live err key
+pub proc acquire(key:word, live?:LiveClose) ok key live err key
   locals id:word
   call raw_acquire key id ?
   pack live id
@@ -17,7 +17,7 @@ proc acquire in key:word live?:LiveClose ok key live err key
 end
 
 # A refused submission issued no request and returns the unsubmitted owner.
-proc submit in live:LiveClose pending?:PendingClose ok pending err live
+pub proc submit(live:LiveClose, pending?:PendingClose) ok pending err live
   locals id:word
   unpack live id
   call raw_submit id else refused
@@ -27,7 +27,7 @@ refused: pack live id
   return err
 end
 
-proc observe in pending:PendingClose held?:AnsweredClose ok held err pending
+pub proc observe(pending:PendingClose, held?:AnsweredClose) ok held err pending
   locals id:word answer:word
   unpack pending id
   call raw_observe id answer else waiting
@@ -37,7 +37,7 @@ waiting: pack pending id
   return err
 end
 
-proc authorize in held:AnsweredClose ready?:ReleaseReady ok ready err held
+pub proc authorize(held:AnsweredClose, ready?:ReleaseReady) ok ready err held
   locals view:ref<AnsweredClose> field:ref<word> id:word
   ref.local view held
   ref.field field view id
@@ -49,7 +49,7 @@ proc authorize in held:AnsweredClose ready?:ReleaseReady ok ready err held
   return ok
 end
 
-proc release in ready:ReleaseReady result?:word ok result err -
+pub proc release(ready:ReleaseReady, result?:word) ok result err -
   locals held:AnsweredClose id:word value:word
   unpack ready held
   unpack held id value

@@ -3,7 +3,7 @@ frame Resource handle:owner tag:word
   state ready handle tag
 end
 
-proc acquire in %Resource.empty ok %Resource.pending err %Resource.empty
+pub proc acquire in %Resource.empty ok %Resource.pending err %Resource.empty
   alloc handle 1 else refused
   set tag 1
   return ok
@@ -11,7 +11,7 @@ refused:
   return err
 end
 
-proc finish_ready in %Resource.ready ok %Resource.empty err %Resource.empty
+pub proc finish_ready in %Resource.ready ok %Resource.empty err %Resource.empty
   release handle
   clear tag
   # A marker lets the reference and native observers distinguish this call.

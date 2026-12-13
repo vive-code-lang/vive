@@ -1,16 +1,16 @@
-resource Transaction site:word serial:word
-resource Prepared tx:Transaction
-resource CommitTicket tx:Transaction
-private record Receipt site:word serial:word applied:word
+pub resource Transaction site:word serial:word
+pub resource Prepared tx:Transaction
+pub resource CommitTicket tx:Transaction
+pub opaque record Receipt site:word serial:word applied:word
 
-private foreign trusted nounwind proc raw_begin c ct_begin in site:word serial:word ok = err =
-private foreign trusted nounwind proc raw_prepare c ct_prepare in site:word serial:word ok = err =
-private foreign trusted nounwind proc raw_write c ct_write in site:word serial:word ok = err =
-private foreign trusted nounwind proc raw_observe c ct_observe in site:word serial:word applied?:word ok site serial applied err site serial
-private foreign trusted nounwind proc raw_abort c ct_abort in site:word serial:word ok - err -
-private foreign trusted nounwind proc raw_delegate c ct_delegate in site:word serial:word ok - err -
+extern c proc raw_begin = ct_begin in site:word serial:word ok = err =
+extern c proc raw_prepare = ct_prepare in site:word serial:word ok = err =
+extern c proc raw_write = ct_write in site:word serial:word ok = err =
+extern c proc raw_observe = ct_observe in site:word serial:word applied?:word ok site serial applied err site serial
+extern c proc raw_abort = ct_abort in site:word serial:word ok - err -
+extern c proc raw_delegate = ct_delegate in site:word serial:word ok - err -
 
-proc begin in site:word serial:word tx?:Transaction ok site serial tx err site serial
+pub proc begin(site:word, serial:word, tx?:Transaction) ok site serial tx err site serial
   locals s:word n:word
   call raw_begin site serial ?
   set s site
@@ -20,7 +20,7 @@ proc begin in site:word serial:word tx?:Transaction ok site serial tx err site s
 end
 
 # This call has no submission effect. Only this refusal returns a Transaction.
-proc prepare in tx:Transaction ready?:Prepared ok ready err tx
+pub proc prepare(tx:Transaction, ready?:Prepared) ok ready err tx
   locals s:word n:word
   unpack tx s n
   call raw_prepare s n else refused
@@ -32,14 +32,14 @@ refused:
   return err
 end
 
-proc abort_fresh in tx:Transaction ok - err -
+pub proc abort_fresh(tx:Transaction) ok - err -
   locals s:word n:word
   unpack tx s n
   call raw_abort s n ?
   return ok
 end
 
-private proc key in view:ref<CommitTicket> site?:word serial?:word ok view site serial err view site serial
+proc key(view:ref<CommitTicket>, site?:word, serial?:word) ok view site serial err view site serial
   locals tx:ref<Transaction> field:ref<word>
   ref.field tx view tx
   ref.field field tx site
@@ -52,7 +52,7 @@ private proc key in view:ref<CommitTicket> site?:word serial?:word ok view site 
   return ok
 end
 
-private proc receipt in ticket:CommitTicket applied:word result?:Receipt ok applied result err applied result
+proc receipt(ticket:CommitTicket, applied:word, result?:Receipt) ok applied result err applied result
   locals tx:Transaction s:word n:word a:word
   unpack ticket tx
   unpack tx s n
@@ -61,13 +61,13 @@ private proc receipt in ticket:CommitTicket applied:word result?:Receipt ok appl
   return ok
 end
 
-proc receipt_words in result:Receipt site?:word serial?:word applied?:word ok site serial applied err site serial applied
+pub proc receipt_words(result:Receipt, site?:word, serial?:word, applied?:word) ok site serial applied err site serial applied
   unpack result site serial applied
   return ok
 end
 
 # Occupy the ticket before the first operation that might change the world.
-proc submit in ready:Prepared ticket?:CommitTicket result?:Receipt ok result err ticket
+pub proc submit(ready:Prepared, ticket?:CommitTicket, result?:Receipt) ok result err ticket
   locals tx:Transaction view:ref<CommitTicket> s:word n:word applied:word
   unpack ready tx
   pack ticket tx
@@ -85,7 +85,7 @@ uncertain:
 end
 
 # A failed observation returns the same ticket. Observation never calls write.
-proc resolve in ticket:CommitTicket result?:Receipt ok result err ticket
+pub proc resolve(ticket:CommitTicket, result?:Receipt) ok result err ticket
   locals view:ref<CommitTicket> s:word n:word applied:word
   ref.local view ticket
   call key view s n -> observe observe
@@ -100,7 +100,7 @@ waiting:
 end
 
 # The provider takes custody. This exit says nothing about the write outcome.
-proc delegate in ticket:CommitTicket ok - err -
+pub proc delegate(ticket:CommitTicket) ok - err -
   locals tx:Transaction s:word n:word
   unpack ticket tx
   unpack tx s n

@@ -27,7 +27,8 @@ def main():
         (out / "cursor.vive").write_bytes((HERE / "cursor.vive").read_bytes())
         for name, (signature, locals_, body, error) in REFUSALS.items():
             source = out / f"{name}.vive"
-            source.write_text(f"import cursor.vive\nproc misuse in {signature}\n  {locals_}\n  {body}\n  return ok\nend\n")
+            source.write_text('import "cursor.vive" (HeldCursor, LiveCursor, Transaction, commit_txn, open_cursor)\n'
+                              f'proc misuse in {signature}\n  {locals_}\n  {body}\n  return ok\nend\n')
             result = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
             if result.returncode != 1 or error not in result.stderr:
                 raise RuntimeError(f"{name}: expected {error}\n{result.stderr}")

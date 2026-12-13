@@ -1,7 +1,7 @@
-import attempt.vive
+import "attempt.vive" (CommitTicket, Prepared, Receipt, Transaction, abort_fresh, begin, delegate, prepare, receipt_words, resolve, submit)
 
 # policy 1 delegates an uncertain ticket; policy 2 retries definite refusal.
-proc drive in site:word serial:word policy:word out_site?:word out_serial?:word applied?:word ok site serial policy out_site out_serial applied err site serial policy
+pub proc drive(site:word, serial:word, policy:word, out_site?:word, out_serial?:word, applied?:word) ok site serial policy out_site out_serial applied err site serial policy
   locals tx:Transaction ready:Prepared ticket:CommitTicket result:Receipt
   call begin site serial tx ?
 prepare_again:
