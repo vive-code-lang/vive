@@ -41,15 +41,16 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
     if !negated && t.text == "in bytes" then
       let #[subject,.name literal] := args | problem t "expected a byte literal"
       return ← byteSet t.toSite (← evaluator.memberWord subject) literal none refusal
-    if let (some inclusive, #[subject,.literal low lo,.literal high hi]) := (inclusiveRange? t.text,args) then
-      if !negated && !(← canBeNegative subject) then
-        let x ← evaluator.memberWord subject
-        if lo > wordMax then problem (low.token "") "integer does not fit in a word"
-        if hi > wordMax then problem (high.token "") "integer does not fit in a word"
-        if hi < lo || (hi == lo && !inclusive) then return ← emit t.toSite (["lt","0","0"] ++ refusal)
-        if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
-        let last := if inclusive then hi else hi-1
-        return ← emit t.toSite (["le",x,toString last] ++ refusal)
+    if let (some inclusive, #[subject,low,high]) := (inclusiveRange? t.text,args) then
+      if let some (lo,hi) ← constantBounds? low high (numberType subject) then
+        if !negated && !(← canBeNegative subject) then
+          let x ← evaluator.memberWord subject
+          if lo > wordMax then problem (low.site.token "") "integer does not fit in a word"
+          if hi > wordMax then problem (high.site.token "") "integer does not fit in a word"
+          if hi < lo || (hi == lo && !inclusive) then return ← emit t.toSite (["lt","0","0"] ++ refusal)
+          if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
+          let last := if inclusive then hi else hi-1
+          return ← emit t.toSite (["le",x,toString last] ++ refusal)
     if t.text == "in []" && args.size > 1 then
       if negated then
         if let ["else",target] := refusal then

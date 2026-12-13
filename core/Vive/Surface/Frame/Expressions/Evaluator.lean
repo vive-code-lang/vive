@@ -31,7 +31,9 @@ def Evaluator.word (eval : Evaluator) (e : Expr) (dest : Option String := none) 
 /-- Word inputs take the completed value. Keep each operation in
     its operand domain, then widen if every value fits. -/
 def Evaluator.wordInput (eval : Evaluator) (e : Expr) : Compile String :=
-  eval.word e none (some "word")
+  match wordConstant? e with
+  | some n => pure (toString n)
+  | none => eval.word e none (some "word")
 
 /-- A predicate can produce a word directly. Other inputs must supply a
     Boolean value, including the result of a specialized call. -/
@@ -91,6 +93,9 @@ private def booleanPeer (e other : Expr) (dest : Option String) : Compile (Optio
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other then return toString n
+  if let some n := wordConstant? e then
+    unless contextualInteger other || (wordConstant? other).isSome do
+      if (← numberType other) == "word" then return toString n
   -- Keep a direct array field in place when both operands are reads.
   -- An effectful operand still observes the ordinary evaluation order.
   if (e matches .field ..) && !mayEdit other then
@@ -141,7 +146,9 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     eval.intOperand e other dest
   let l ← holdBefore lhs (← input lhs rhs) rhs
   if mixed && (rhs matches .field .. | .index ..) then
-    return (l,← eval.word rhs none (← placeType l))
+    let ty ← placeType l
+    if ty == some "word" then return (l,← eval.wordInput rhs)
+    return (l,← eval.word rhs none ty)
   return (l,← input rhs lhs)
 
 def Evaluator.operands (eval : Evaluator) (args : Array Expr)

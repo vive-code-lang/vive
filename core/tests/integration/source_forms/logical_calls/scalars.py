@@ -209,6 +209,8 @@ pub fn caller(x:u8) -> row wide sign:word
 """, [c.c_uint8])
         assert observe(fn, 255) == (0, 263, 8)
         self.check_framed()
+        self.source.write_text("pub fn caller():u8 => word.min +% u8.bit_width\n")
+        self.assert_rejected([VIVE, "check", self.source], "requires word")
 
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool

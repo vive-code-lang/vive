@@ -133,6 +133,24 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
 def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
   shapes.fixedInteger ty && (shapes.integerFit (some "word") (some ty) matches .checked)
 
+/-- A layout word or literal encoding is already a complete word.
+    Use its digits when the receiving operand is also a word. -/
+def wordConstant? : Expr → Option Nat
+  | .call {role := .integer "word", ..} ⟨[.literal _ n]⟩
+  | .field (.literal _ n) {text := "bits", ..} =>
+    if n ≤ Core.IntDomain.word.hi then some n else none
+  | _ => none
+
+/-- A word subject keeps its domain when either limit is a layout
+    word. Other subjects retain the ordinary literal interval rule. -/
+def constantBounds? {m : Type → Type} [Monad m] (low high : Expr) (subject : m String) :
+    m (Option (Nat × Nat)) := do
+  if let (.literal _ lo,.literal _ hi) := (low,high) then return some (lo,hi)
+  let bound := fun e => match e with | .literal _ n => some n | _ => wordConstant? e
+  let some lo := bound low | return none
+  let some hi := bound high | return none
+  return if (← subject) == "word" then some (lo,hi) else none
+
 /-- A primitive constant can stay immediate if its peer already fixes
     the common width. Resolve both names in the reader's lexical scope. -/
 @[inline] def RecordShapes.immediate? {m : Type → Type} [Monad m] (shapes : RecordShapes)
@@ -140,8 +158,10 @@ def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
     (e other : Expr) : m (Option Nat) := do
   let (.call t ⟨[.literal _ n]⟩, .name peer) := (e, other) | return none
   let some rep := StaticWord.integer? t.text | return none
+  unless n ≤ (Core.IntDomain.full rep).hi do return none
   let known := match t.role with | .integer ty => ty == t.text | _ => false
-  unless n ≤ (Core.IntDomain.full rep).hi && (known || (← constructor t) == some t.text) do return none
+  unless known do
+    unless (← constructor t) == some t.text do return none
   let some ty ← peerType peer.text | return none
   return if t.text == ty || (shapes.widening? t.text ty).isSome then some n else none
 

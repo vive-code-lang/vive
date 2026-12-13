@@ -19,7 +19,9 @@ def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
 
 def Input.wordInput (x : Input) : Read String :=
-  x.readAs none (some "word") >>= boolWord x.term.site
+  match Surface.Frame.wordConstant? x.term with
+  | some n => pure (toString n)
+  | none => x.readAs none (some "word") >>= boolWord x.term.site
 
 def Input.conditionInput (x : Input) : Read String := do
   if Surface.Frame.booleanSyntax x.term then return ← x.wordInput
@@ -49,6 +51,9 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
   let resolve := fun t : Token => do return ctx.numericConstructor? {t with text := ← liftM (ctx.targetAt t)}
   if let some n ← ctx.source.environment.shapes.immediate? resolve nameType x.term other.term then
     return toString n
+  if let some n := Surface.Frame.wordConstant? x.term then
+    unless Surface.Frame.contextualInteger other.term || (Surface.Frame.wordConstant? other.term).isSome do
+      if (← other.numberType) == "word" then return toString n
   if (x.term matches .field ..) && !mayWrite other.term then
     if let some fields := components x.term then
       let place ← name (".".intercalate fields)
@@ -96,7 +101,9 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     x.number other dst
   let held ← holdBefore a.term (← input a b) b.term
   let y ← if mixed && (b.term matches .field .. | .index ..) then
-      boolWord b.term.site (← b.readAs none (← typeOf held.saved))
+      let ty ← typeOf held.saved
+      if ty == some "word" then b.wordInput
+      else boolWord b.term.site (← b.readAs none ty)
     else input b a
   consumes [held]
   return (held.saved, y)

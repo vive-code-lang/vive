@@ -192,7 +192,7 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
     Framed.bytes token site (← memberWord subject) data none fail
     return true
   | .bounds low high inclusive =>
-    let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
+    let some (lo,hi) ← Surface.Frame.constantBounds? low.term high.term subject.numberType | return false
     if ← canBeNegative subject then return false
     let x ← memberWord subject
     let next ← label
