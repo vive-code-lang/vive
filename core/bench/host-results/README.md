@@ -3,7 +3,7 @@
 A public, non-generic Core procedure can return several words through one C call. In the [`three` fixture](results.vive), the caller supplies `seed`. The procedure initializes the three vacant word slots. With a seed of 7 it returns 7, 8 and 9.
 
 ```vive
-proc three in a?:word seed:word b?:word c?:word ok = c b a err =
+pub proc three in a?:word seed:word b?:word c?:word ok = c b a err =
   set a seed
   add b seed 1
   add c seed 2
@@ -64,7 +64,7 @@ In the reference interpreter, `runHostObserved` exposes the results as
 refusal or fault. `RunReport.word` extracts a single result. From the
 checkout root, try the [positional CLI](../../spec/SPEC.md#vc-013).
 It also accepts `main` with live inputs. For example, save
-`fn main(src:bytes): word = src.len` in `count.vive` and run
+`pub fn main(src:bytes):word => src.len` in `count.vive` and run
 `./vive run count.vive main hex:aa55` to get `"result":2`.
 A [service entry](../../spec/SPEC.md#reference-execution-options)
 reports physical `rows`.

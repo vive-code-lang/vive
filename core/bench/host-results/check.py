@@ -27,12 +27,12 @@ def main():
     with TemporaryDirectory() as tempdir:
         temp = Path(tempdir)
         entry = temp / "entry.vive"
-        entry.write_text("fn main(input:bytes) -> count first:word\n  return input.len, input[0]\n")
+        entry.write_text("pub fn main(input:bytes) -> count first:word\n  return input.len, input[0]\n")
         assert run("main", "hex:ff", source=entry) == {"status": "ok", "result": [1, 255]}
         assert run("main", "hex:", source=entry) == {"status": "err", "result": None}
-        entry.write_text("fn main(): f64 = 1.0\n")
+        entry.write_text("pub fn main():f64 => 1.0\n")
         assert run(source=entry) == {"status": "ok", "result": 0x3ff0000000000000}
-        entry.write_text("fn main() -> a b:word = 1,2\n")
+        entry.write_text("pub fn main() -> a b:word => 1,2\n")
         assert [row["word"] for row in run(source=entry)["rows"]] == [1, 2]
 
         units = []
