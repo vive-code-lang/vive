@@ -3,15 +3,16 @@
 # in the input buffer. The next description, if present, starts at stop.
 places: word
 
-fn sequence_bounds(data:bytes, start) -> first, stop
-  marker = data[start]?
+pub fn sequence_bounds(data:bytes, start) -> first, stop
+  marker := data[start]?
   guard marker == 62
-  i = start + 1
+  i := start + 1
+  let c:word
   while i < data.len
     c = data[i]?
     i++
     if c == 10 break
-  begin = i
+  begin := i
   while i < data.len
     c = data[i]?
     if c == 62 break

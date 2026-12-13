@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
+import std.os (Stream)
+import "io.vive" (print_real)
 
-private record Planet x y z vx vy vz mass:f64 derive copy forget
+pub opaque record Planet x y z vx vy vz mass:f64 derive copy forget
 
 places: word
 places bodies:buffer<Planet>
 
 # Initial positions are in AU, velocities in AU/day and masses in solar units.
-private fn add_body(edit bodies, x y z vx vy vz mass:f64)
+fn add_body(edit bodies, x y z vx vy vz mass:f64)
   # 365.24 days per year and 4*pi^2 mass units per solar mass.
   days := 365.24
   solar := 39.47841760435743
-  body = Planet(x y z, vx*days, vy*days, vz*days, mass*solar)
+  body := Planet(x y z, vx*days, vy*days, vz*days, mass*solar)
   buffer.put bodies body ?
 
-private fn system() -> bodies
+fn system() -> bodies
   buffer.init bodies 5 ?
   using on fail bodies
   # Sun
@@ -41,24 +42,24 @@ private fn system() -> bodies
     5.1513890204661145e-5)?
 
   # Offset the Sun's velocity so the total initial momentum is zero.
-  let px py pz:f64 = 0
+  px py pz:f64 := 0
   for i in 1..5
-    body = bodies[i]
+    body := bodies[i]
     static for axis in [x y z]
       p{axis} += body.mass * body.v{axis}
-  sun = bodies[0]
+  sun := bodies[0]
   static for axis in [x y z]
     sun.v{axis} = -p{axis} / sun.mass
   bodies[0] = move sun
 
-private fn advance(edit bodies, dt:f64)
+fn advance(edit bodies, dt:f64)
   let dx dy dz d2 distance factor:f64
   for i in 0..5
-    a = bodies[i]
+    a := bodies[i]
     for j in i+1..5
-      b = bodies[j]
+      b := bodies[j]
       static for axis in [x y z]
-        d{axis} = a.axis - b.axis
+        d{axis} = a.{axis} - b.{axis}
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
       factor = dt / (d2 * distance)
@@ -68,25 +69,25 @@ private fn advance(edit bodies, dt:f64)
       bodies[j] = move b
     # All pairs involving i are finished.
     static for axis in [x y z]
-      a.axis += dt*a.v{axis}
+      a.{axis} += dt*a.v{axis}
     bodies[i] = move a
 
-private fn energy(planets:&buffer<Planet>) -> result:f64
+fn energy(planets:&buffer<Planet>) -> result:f64
   let dx dy dz d2 distance:f64
   total := 0.0
   for i in 0..5
-    a = planets[i]
+    a := planets[i]
     total += 0.5*a.mass * (a.vx*a.vx + a.vy*a.vy + a.vz*a.vz)
     for j in i+1..5
-      b = planets[j]
+      b := planets[j]
       static for axis in [x y z]
-        d{axis} = a.axis - b.axis
+        d{axis} = a.{axis} - b.{axis}
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
       total -= a.mass*b.mass / distance
   return total
 
-fn n_body(edit out:Stream, steps)
+pub fn n_body(edit out:Stream, steps)
   using bodies := system()?
   let initial final:f64
   # One time step is 0.01 years.

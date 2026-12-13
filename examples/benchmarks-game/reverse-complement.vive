@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
-import dna.vive
+import std.byte_buffer (byte_buffer_zeroed)
+import std.os (Stream, os_write_all_at)
+import "io.vive" (write)
+import "dna.vive" (sequence_bounds)
 places: word
 
 # Low five bits fold uppercase and lowercase ASCII letters onto 1..26.
 # Skip input line breaks, then wrap the reversed sequence at 60 columns.
-private fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
-  i = data.len
+fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
+  i := data.len
+  let col used:word
   used = col = 0
-  while i
+  while i != 0
     i--
-    letter = data[i]?
+    letter := data[i]?
     if letter == 10 || letter == 13 continue
     rows[used] = codes[letter & 31]?
     used++
@@ -22,17 +25,17 @@ private fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
       if used == rows.len
         write(edit out, rows)?
         used = 0
-  if col
+  if col != 0
     rows[used] = 10
     used++
   invoke os_write_all_at out rows 0 used error ?
 
-fn reverse_complement(edit out:Stream, data:bytes)
+pub fn reverse_complement(edit out:Stream, data:bytes)
   using rows := byte_buffer_zeroed(61 * 1024)?
-  start = 0
+  start := 0
   while start < data.len
-    first, stop = sequence_bounds(data, start)?
-    header = first - start
+    first, stop := sequence_bounds(data, start)?
+    header := first - start
     invoke os_write_all_at out data start header error ?
     reverse(edit out, data[first,stop-first], "?TVGHEFCDIJMLKNOPQYSAABWXRZ", edit rows)?
     start = stop

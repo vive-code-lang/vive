@@ -1,45 +1,47 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import io.vive
+import std.byte_buffer (byte_buffer_zeroed)
+import std.os (Stream)
+import "io.vive" (print_number, write)
 places: word
 
 # Nonnegative binary64 values have the same order as their unsigned bit patterns.
-private fn inside(cr ci:f64) -> pixel
-  let zr zi real2 imag2:f64 = 0
+fn inside(cr ci:f64) -> pixel
+  zr zi real2 imag2:f64 := 0
   limit := 4.0
   for iteration in 0..50
     zi = (zr + zr) * zi + ci
     zr = real2 - imag2 + cr
     real2 = zr * zr
     imag2 = zi * zi
-    norm = real2 + imag2
+    norm := real2 + imag2
     if norm.bits > limit.bits return 0
   return 1
 
-private fn draw(edit row:mutbytes, y, n)
+fn draw(edit row:mutbytes, y, n)
   let cr:f64
   width := f64(n)
   at := f64(y)
   ci := (at + at) / width - 1
-  bits = 0
+  bits := 0
   for x in 0..n
     at = f64(x)
     cr = (at + at) / width - 1.5
-    bit = inside(cr,ci)?
+    bit := inside(cr,ci)?
     bits = (bits << 1) | bit
     if (x & 7) == 7
       row[x >> 3] = bits
       bits = 0
-  if n & 7
+  if n & 7 != 0
     row[n >> 3] = bits << (8 - (n & 7))
 
-fn mandelbrot(edit out:Stream, n)
+pub fn mandelbrot(edit out:Stream, n)
   guard n > 0
   write(edit out, "P4\n")?
   print_number(edit out, n)?
   write(edit out, " ")?
   print_number(edit out, n)?
   write(edit out, "\n")?
-  stride = (n + 7) / 8
+  stride := (n + 7) / 8
   using row := byte_buffer_zeroed(stride)?
   for y in 0..n
     invoke draw row y n ?

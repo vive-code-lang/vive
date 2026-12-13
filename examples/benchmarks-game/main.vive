@@ -1,25 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import binary-trees.vive
-import fannkuch-redux.vive
-import fasta.vive
-import k-nucleotide.vive
-import mandelbrot.vive
-import n-body.vive
-import pidigits.vive
-import regex-redux.vive
-import reverse-complement.vive
-import spectral-norm.vive
+import std.ascii (ascii_decimal)
+import std.os (os_arg, os_close, os_stdout)
+import "binary-trees.vive" (binary_trees)
+import "io.vive" (read_input)
+import "fannkuch-redux.vive" (fannkuch_redux)
+import "fasta.vive" (fasta)
+import "k-nucleotide.vive" (k_nucleotide)
+import "mandelbrot.vive" (mandelbrot)
+import "n-body.vive" (n_body)
+import "pidigits.vive" (pidigits)
+import "regex-redux.vive" (regex_redux)
+import "reverse-complement.vive" (reverse_complement)
+import "spectral-norm.vive" (spectral_norm)
 
 places: word
 
-private fn argument() -> n
+fn argument() -> n
   invoke os_arg 1 text error ?
   using text
   invoke ascii_decimal text word.max n ?
 
 static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidigits, spectral_norm]
-  fn {run}_main()
-    n = argument()?
+  pub fn {run}_main()
+    n := argument()?
     invoke os_stdout out error ?
     if try invoke run(out, n)
       invoke os_close out error ?
@@ -28,7 +31,7 @@ static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidi
     fail
 
 static for run in [k_nucleotide, regex_redux, reverse_complement]
-  fn {run}_main()
+  pub fn {run}_main()
     using data := read_input()?
     invoke os_stdout out error ?
     if try invoke run(out, data)
