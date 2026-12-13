@@ -5,6 +5,7 @@ import Vive.Core.Typing.Delta.Inputs
 import Vive.Core.Requirements.Permissions
 import ViveProofs.Cost.Inline.Checked
 import ViveProofs.Cost.NativeLayout.Snapshot
+import ViveProofs.Cost.NativeLayout.State
 
 /-! A checked method accepts objects, byte ranges and opaque handles for
     disposable stores and private owners. Lexical declarations distinguish vtables from C products. -/

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.HostABI.Adapters
+import Vive.Core.IR.ExitMasks
+import Vive.Analysis.Unique
 
 /-! A checked package owns one disposer per storage type. A shared
     handle observes that identity without binding or retiring the owner. -/
@@ -10,7 +12,7 @@ def stateSlots (d : Proc) :=
 
 /-- Count a store type once per host, even if several formals use it. -/
 def storeTypes (d : Proc) : List Ty :=
-  ((stateSlots d).map (·.1.ty.referent)).eraseDups
+  Analysis.unique ((stateSlots d).map (·.1.ty.referent))
 
 def opaqueDeclarations (l : Layout) (elements : List Ty) : List Object.Declaration :=
   elements.map fun t => .named ("vv_buf_" ++ bufferLabel t) (wrappedDeclarations [opaqueAlias l t])
@@ -24,13 +26,22 @@ def stateParameter (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
     .wrapped c (cv ++ owner) s!"x{i}"
   | _ => .pointer c s!"x{i}"
 
-def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
-  if byValue then throw "a state export requires the status ABI"
-  let storage := s.ty.referent
-  unless entry.liveOnExit true s && entry.liveOnExit false s && (storage.dropParams graph.records).isSome do
-    throw "a state export must return its disposable storage on both ordinary exits"
-  if (← reachableTypes graph [storage]).any Ty.isBorrowed then
-    throw "persistent state cannot contain a call-scoped borrow"
+/-- Stores often share their resident types. Walk each dependency once
+    on success. Diagnose a refusal in formal order. -/
+def checkStates (graph : Checked) (entry : Proc) (states : List (Slot × Nat)) (byValue : Bool) : Result Unit :=
+  if !states.tail.isEmpty && (group states).isOk then .ok ()
+  else states.forM fun s => group [s]
+where
+  group (slots : List (Slot × Nat)) : Result Unit := do
+    if byValue then throw "a state export requires the status ABI"
+    let retained := entry.withExitMasks slots.length fun yes no =>
+      slots.all fun (s,_) => yes s.name && no s.name
+    let roots := slots.map (·.1.ty.referent)
+    let dispose := ParamStep.children (Ty.dropStep graph.records)
+    unless retained && (Analysis.Reachable.extendFromRoots roots dispose {}).isOk do
+      throw "a state export must return its disposable storage on both ordinary exits"
+    if (← reachableTypes graph roots).any Ty.isBorrowed then
+      throw "persistent state cannot contain a call-scoped borrow"
 
 def storageAddress (ty : Ty) (name : String) : String :=
   "&" ++ name ++ "->" ++ if ty.referent matches .buf _ then "buffer" else "slots"
