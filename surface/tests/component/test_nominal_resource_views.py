@@ -1,135 +1,111 @@
-"""Opaque resource views reuse genuine checked deque carriers and exact Source types."""
-from copy import deepcopy
+"""An opaque queue can lend its deque without giving away the owner."""
+import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+from surface.tests.native import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-CORE = ROOT/'core/std/owned_deque.vive'
-HEADER = '''module nominal_views;
-pub domain Count=0..4;
-pub domain Item=0..63;
-pub domain Done=0..0;
-pub resource Queue using finish;
-pub open(cap:Count)->Result[Queue,Done] = deque_init[word];
-pub push(edit queue:Queue,item:Item)->Result[Done,Done] = deque_push_back[word];
-pub pop(edit queue:Queue)->Result[Item,Done] = deque_pop_front[word];
-pub finish(take queue:Queue)->Result[Done,Done] = deque_drop[word];
-pub length(view renamed:Queue)->Result[Count,Done] = deque_len_ref[word];
-pub capacity(view renamed:Queue)->Result[Count,Done] = deque_capacity_ref[word];
+VIVE = Path(__file__).resolve().parents[3] / 'vive'
+QUEUE = '''import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back)
+pub domain Count = 0..=4
+pub domain Item = 0..=63
+pub opaque record Queue items:Deque<word>
+pub opaque record Twin items:Deque<word>
+pub fn open(cap:Count) -> queue:Queue
+  items := deque_init<word>(word(cap))?
+  pack queue items
+
+pub fn push(edit q:Queue, item:Item)
+  deque_push_back(edit q.items, word(item))?
+
+pub fn pop(edit q:Queue):Item => Item(deque_pop_front(edit q.items)?)
+pub fn borrow(r:&Queue):&Deque<word> => &r.items
+pub fn length(renamed:&Queue):Count => Count(deque_len(borrow(renamed)?)?)
+pub fn capacity(renamed:&Queue):Count => Count(deque_capacity_ref(&renamed.items)?)
+pub fn length_twin(renamed:&Twin):Count => Count(deque_len(&renamed.items)?)
 '''
-RUN = '''pub run(cap:Count,value:Item)->Result[Count,Done] {
- match open(cap) {
-  Err(code)=>return Err(code);
-  Ok(queue)=>{
-   pushed:=push(queue,value);
-   observed:=length(queue);
-   room:=capacity(queue);
-   popped:=pop(queue);
-   closed:=finish(queue);
-   return observed;
-  }
- }
-}
+CLIENT = '''import queue as q
+pub fn run(cap:q.Count, value:q.Item) -> n:q.Count room:q.Count got:q.Item
+  using queue := q.open(cap)?
+  q.push(edit queue, value)?
+  count := q.length(&queue)?
+  capacity := q.capacity(&queue)?
+  popped := q.pop(edit queue)?
+  return count, capacity, popped
 '''
 
 
-class NominalResourceViews(ProviderTestCase):
-    provider_path = CORE
+def selected(path, name):
+    return json.loads(subprocess.check_output([VIVE, 'core-api', path, '--select', name]))
 
-    def checked(self, source, library=None):
-        return load(self.directory/'probe.vive', library or self.library, source=source)
 
-    def test_genuine_opaque_deque_API_and_both_Core_modes(self):
-        checked = self.checked(HEADER+RUN)
-        nominal = next(n for n in self.library.interface['nominals'] if n['name'] == 'Deque')
-        self.assertFalse(nominal['hostOwned'])
-        self.assertFalse(nominal['constructible'])
-        self.assertIsNone(nominal.get('anchor'))
-        self.assertIsNone(nominal.get('pairedRoots'))
-        self.assertEqual(set(checked.observation['owner_types'].values()), {'Deque<word>'})
-        for name, callee in [('length', 'deque_len_ref<word>'), ('capacity', 'deque_capacity_ref<word>')]:
-            with self.subTest(name=name):
-                fn = checked.api(name)['functions'][name]
-                self.assertEqual(fn['parameters'], [['renamed', 'nominal_views.Queue']])
-                self.assertEqual(fn['access'], {'renamed': 'view'})
-                self.assertEqual(fn['result'], {'Result': ['nominal_views.Count', 'nominal_views.Done']})
-                self.assertTrue(fn['surface_only'])
-                plan = checked.observation['providers'][name]
-                self.assertEqual(plan['callee'], callee)
-                self.assertEqual(plan['inputs'], [0])
-                self.assertEqual(plan['ownerViews'], [0])
-                self.assertEqual(plan['formals'][0]['ty'],
-                                 {'kind': 'ref', 'element': {'kind': 'nominal', 'name': 'Deque',
-                                                          'arguments': [{'kind': 'word'}]}})
-                self.assertEqual(plan['ok'], {'outputs': [1], 'singleton': None})
-                self.assertEqual(plan['err'], {'outputs': [], 'singleton': 0})
-                with self.assertRaises(Diagnostic) as caught:
-                    export(checked, name)
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            self.assertIn('ref.local ', core)
-            self.assertIn(':ref<Deque<word>>', core)
-            path = self.directory/(mode+'.vive')
-            path.write_text(core)
-            self.core_admits(path)
+class NominalResourceViews(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.queue = Path(scratch.name) / 'queue.vive'
+        self.queue.write_text(QUEUE)
+        self.client = self.queue.with_name('client.vive')
+        self.client.write_text(CLIENT)
 
-    def test_shared_physical_carrier_keeps_Source_nominals_and_readonly_modes(self):
-        twin = '''pub resource Twin using finish_twin;
-pub finish_twin(take twin:Twin)->Result[Done,Done] = deque_drop[word];
-pub length_twin(view renamed:Twin)->Result[Count,Done] = deque_len_ref[word];
-'''
-        checked = self.checked(HEADER+twin+RUN)
-        self.assertEqual(set(checked.observation['owner_types'].values()), {'Deque<word>'})
-        self.assertEqual(set(checked.observation['owner_types']),
-                         {'nominal_views.Queue', 'nominal_views.Twin'})
+    def rejects(self, path, source, reason):
         with self.assertRaises(Diagnostic) as caught:
-            self.checked(HEADER+twin+RUN.replace('observed:=length(queue)', 'observed:=length_twin(queue)'))
-        self.assertEqual(caught.exception.code, 'S_TYPE')
-        helper = '''reader(edit original:Queue)->Result[Done,Done] { return push(original,1); }
+            request('check', path=path, source=source)
+        self.assertIn(reason, caught.exception.message)
+
+    def test_deque_and_queue_readers_return_the_input_on_both_exits(self):
+        for path, reader, ty in (('std.owned_deque', 'deque_len', 'Deque'),
+                                 (self.queue, 'length', 'Queue'),
+                                 (self.queue, 'capacity', 'Queue')):
+            with self.subTest(reader=reader):
+                interface = selected(path, reader)
+                owner, = interface['nominals']
+                self.assertFalse(owner['hostOwned'])
+                self.assertFalse(owner['constructible'])
+                self.assertIsNone(owner['anchor'])
+                self.assertIsNone(owner.get('pairedRoots'))
+                procedure, = interface['procedures']
+                view, output = procedure['formals']
+                self.assertEqual(view['ty']['kind'], 'ref')
+                self.assertEqual(view['ty']['element']['name'], ty)
+                self.assertTrue(view['entry'] and view['ok'] and view['err'])
+                self.assertTrue(output['ok'])
+                self.assertFalse(output['entry'] or output['err'])
+                self.assertIsNone(output['loanFrom'])
+
+    def test_pop_after_two_reads_in_source_and_exported_program(self):
+        output = self.client.parent / 'out' / 'export.vive'
+        output.parent.mkdir()
+        emitted = request('emit-core-export', path=self.client, entry='run', outputDir=output.parent)
+        output.write_text(emitted['core'])
+        for path, name in ((self.client, 'run'), (output, emitted['core_entry'])):
+            with self.subTest(path=path):
+                run = request('run', path=path, entry=name, inputs=[4, 42])
+                self.assertEqual(run['observation']['result'], [1, 4, 42])
+
+    def test_equal_carriers_keep_distinct_identities_and_private_fields(self):
+        self.rejects(self.client, CLIENT.replace('q.length(', 'q.length_twin('), 'q.Twin')
+        self.rejects(self.client, CLIENT + 'pub fn expose(r:&q.Queue):word => r.items.head\n',
+                     "record 'q.Queue' is private")
+        self.rejects(self.queue, QUEUE + 'pub fn expose(r:&Queue):word => r.items.head\n',
+                     "record 'Deque' is private")
+
+    def test_borrowed_fields_cannot_change_origins_or_transfer_the_owner(self):
+        view, result = selected(self.queue, 'borrow')['procedures'][0]['formals']
+        self.assertEqual(result['loanFrom'], view['name'])
+        self.rejects(self.queue, QUEUE + 'pub fn leak(a b:&Queue) -> out:&Deque<word>@a => &b.items\n',
+                     "must derive from 'a'")
+        self.rejects(self.queue, QUEUE + '''pub fn leak(cap:Count, r:&Queue) -> out:&Deque<word>@r
+  using local := open(cap)?
+  return &local.items
+''', "must derive from 'r'")
+        for operation in ('push(edit r, Item(1))?', 'release(move r)?'):
+            with self.subTest(operation=operation):
+                source = QUEUE + f'''fn release(take q:Queue)
+  drop(q)
+pub fn reader(r:&Queue)
+  {operation}
 '''
-        self.checked(HEADER+helper+RUN)
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(HEADER+helper.replace('reader(edit original:', 'reader(view original:')+RUN)
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        self.assertIn('view resource cannot be passed for edit or take', caught.exception.message)
-
-    def test_negative_genuine_nominal_flags_preserve_ordinary_carrier_exclusions(self):
-        self.checked(HEADER+RUN)
-        word = {'kind': 'word'}
-        for field, value in [('hostOwned', True), ('constructible', True),
-                             ('anchor', word), ('pairedRoots', [word, word])]:
-            data = deepcopy(self.library.interface)
-            nominal = next(n for n in data['nominals'] if n['name'] == 'Deque')
-            nominal[field] = deepcopy(value)
-            library = Provider.for_source(CORE, data, self.directory)
-            with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                self.checked(HEADER+RUN, library)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
-
-    def test_negative_genuine_reference_frames_cannot_escape_or_change_carrier(self):
-        self.checked(HEADER+RUN)
-        for change in ('wrong-carrier', 'not-retained', 'output-loan', 'borrowed-output'):
-            data = deepcopy(self.library.interface)
-            worker = next(p for p in data['procedures'] if p['name'] == 'deque_len_ref')
-            reference = next(f for f in worker['formals'] if f['entry'])
-            result = next(f for f in worker['formals'] if not f['entry'])
-            if change == 'wrong-carrier':
-                reference['ty'] = {'kind': 'ref', 'element': {'kind': 'buffer',
-                                                            'element': {'kind': 'parameter', 'name': 'T'}}}
-            elif change == 'not-retained': reference['err'] = False
-            elif change == 'output-loan': result['loanFrom'] = reference['name']
-            else:
-                result['ty'] = {'kind': 'ref', 'element': {'kind': 'word'}}
-            library = Provider.for_source(CORE, data, self.directory)
-            with self.subTest(change=change), self.assertRaises(Diagnostic) as caught:
-                self.checked(HEADER+RUN, library)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
-
-
-if __name__ == '__main__':
-    unittest.main()
+                self.rejects(self.queue, source, 'expected Queue, found ref<Queue>')
