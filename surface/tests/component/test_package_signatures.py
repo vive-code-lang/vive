@@ -40,6 +40,17 @@ class PackageSignatures(PackageCase):
                                               'pub fn main():word => twice(37)?\n')
             self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 74)
 
+    def test_body_defined_public_helper_can_consume_one_owner_at_a_time(self):
+        with workspace() as root:
+            demo = package(root, "cells", """pub resource Cell raw:word
+pub fn detach(take cell:Cell) -> raw:word
+  unpack cell raw
+pub fn total(take left right:Cell):word
+  return detach(move left)? +% detach(move right)?
+pub fn main():word => total(Cell(19), Cell(23))?
+""")
+            self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 42)
+
     def test_physical_and_logical_entries_survive_without_bodies(self):
         with workspace() as root:
             source = shutil.copytree(ROOT / "core/tests/integration/packages/mixed", root / "packet")
