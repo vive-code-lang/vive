@@ -3,7 +3,8 @@ import std.ieee_order (FloatNumberKey)
 instantiate FloatNumberKey rank32 u32 f32.inf.bits
 instantiate FloatNumberKey rank64 u64 f64.inf.bits
 
-fn below<F:float>(a b:F):bool => a < b
+type Sample<T> = T
+fn below<F:float>(a b:Sample<F>):bool => a < b
 fn lesser<F:float>(a b:F):F => min(a,b)
 
 static for F in [f32, f64]

@@ -17,7 +17,6 @@ def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option C
 /-- Resolve the scalar carrier before interpreting the spelling as a bit
     projection. A record can itself have a field named `bits`. -/
 def RecordShapes.bitType? (shapes : RecordShapes) (name : String) : Option Core.Ty := do
-  if shapes.floatParam? == some name then return .var name
   let ty ← shapes.scalar? name
   match ty with
   | .word | .fp _ | .octet | .integer _ | .var _ => some ty
@@ -26,7 +25,8 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) : Option Core.
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   match shapes.scalar? ty with
   | some .word => wordAllowed
-  | some (.integer _) | some .octet | some (.var _) => true
+  | some (.integer _) | some .octet => true
+  | some (.var n) => shapes.integerParam n
   | _ => false
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
@@ -52,7 +52,10 @@ private def nominalInteger : Core.Ty → Bool
 
 /-- An integer parameter can be instantiated with a nominal domain. -/
 def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
-  (shapes.scalar? ty).any fun t => nominalInteger t || (t matches .var _)
+  match shapes.scalar? ty with
+  | some (.var n) => shapes.integerParam n
+  | some t => nominalInteger t
+  | none => false
 
 @[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
     (explicit := false) :
@@ -123,14 +126,18 @@ def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option 
   | _ => none
 
 def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
-  if shapes.floatParam? == some ty then some ty else (shapes.floatPrecision? ty).map (·.spelling)
+  match shapes.scalar? ty with
+  | some (.fp p) => some p.spelling
+  | some (.var n) => shapes.floatParam?.filter (· == n)
+  | _ => none
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (types : TypeNames) (bound : String → m Bool) (target : String) : m (Option String) := do
   let name := types.resolve target
   let ty := match shapes.scalar? name with
-    | some (.integer _) | some .octet | some (.var _) => some name
+    | some (.integer _) | some .octet => some name
+    | some (.var n) => if shapes.integerParam n then some name else none
     | some (.fp p) => some p.spelling
     | some .word => some "word"
     | _ => none

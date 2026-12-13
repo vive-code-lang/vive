@@ -212,23 +212,24 @@ def RecordShapes.floatParam? (shapes : RecordShapes) : Option String := do
   guard proc.floatFamily
   proc.params.head?
 
+private def RecordShapes.scalarParam (shapes : RecordShapes) (name : String) :=
+  shapes.integerParam name || shapes.floatParam? == some name
+
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
   if !ty.endsWith ">" then
-    if shapes.integerParam ty then return .var ty
+    if shapes.scalarParam ty then return .var ty
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := ty.takeWhile (· != '<')
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
   let params := shapes.procedure?.elim [] (·.params)
   let t ← shapes.carrier? (← (Core.parseTy params ty).toOption)
-  if let .var n := t then guard (shapes.integerParam n)
+  if let .var n := t then guard (shapes.scalarParam n)
   else guard t.isScalar
   return t
 
-/-- A declared floating parameter has a scalar carrier at every instance.
-    For other names, follow transparent aliases to a known scalar type. -/
 def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) : Bool :=
-  shapes.floatParam? == some ty || (shapes.scalar? ty).isSome
+  (shapes.scalar? ty).isSome
 
 def RecordShapes.dereference (shapes : RecordShapes) (app : String × List String) :
     Except String (String × List String) :=

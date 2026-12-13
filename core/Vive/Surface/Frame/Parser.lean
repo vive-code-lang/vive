@@ -145,12 +145,7 @@ def State.operand (st : State) :=
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     (name : String) (member : NumericMember) : Option ScalarEndpoint :=
-  let resolve := fun ty =>
-    let t := calls.nominals.resolve ty
-    if member matches .query _ && shapes.procedure?.any (fun p => p.floatFamily && p.params.head? == some t) then
-      some (Core.Ty.var t)
-    else shapes.scalar? t
-  scalarMember? resolve name member
+  scalarMember? (shapes.scalar? ∘ calls.nominals.resolve) name member
 
 def name : Compile Token := syntaxP parseName
 
