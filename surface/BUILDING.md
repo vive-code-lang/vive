@@ -544,7 +544,8 @@ worker from calling that provider.
 With `import units as u`, a public call can return `u.Item`.
 `signature` uses that local spelling. When the file exports no name
 for the type, `api` can show `units.Item`. Changing a private
-qualifier leaves the fingerprint unchanged.
+qualifier leaves the fingerprint unchanged. A private import with
+no type declarations does not reserve a filename prefix for types.
 
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.

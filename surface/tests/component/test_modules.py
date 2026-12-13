@@ -384,6 +384,9 @@ pub fn pair(x y:word) -> out:word !{spawn}
         wrapped = request('api', **fields)
         files['mid.vive'] = files['mid.vive'].replace('old', 'other')
         self.assertEqual(request('api', **fields), wrapped)
+        files['helpers/data.vive'] = 'pub fn spare():word => 9'
+        fields['source'] += '\nimport "helpers/data.vive" as helpers'
+        self.assertEqual(request('api', **fields), wrapped)
 
     def test_reexported_signatures_distinguish_same_named_hidden_types(self):
         files = {}

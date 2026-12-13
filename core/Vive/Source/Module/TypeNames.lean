@@ -20,9 +20,12 @@ def Files.hiddenTypeNames (files : Files) (origin : String) (published : Symbols
   let mut queue := #[origin]
   for i in [:scopes.size] do
     -- A lexical view can still need selected procedure providers. A public
-    -- view names all owners left outside the re-export graph directly.
+    -- view needs prefixes only for type owners outside the re-export graph.
     if i == queue.size then
-      let remaining := if preferExports then files.names.keys else files.dependencies.getD origin []
+      let remaining := if preferExports then
+          files.names.fold (init := []) fun owners file scope =>
+            if scope.own.nominals.isEmpty then owners else file :: owners
+        else files.dependencies.getD origin []
       let roots := (remaining.filter (!paths.contains ·)).map fun dep =>
         let stem := (System.FilePath.mk dep).fileStem.getD dep ++ "."
         ((declared dep).getD stem,dep)
