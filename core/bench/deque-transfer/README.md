@@ -1,5 +1,10 @@
 # VecDeque append, split and reserve
 
+Append and split normalize each starting index once. They move one
+resident at a time, wrapping each cursor at its own capacity. Either
+ring can have a non-power-of-two capacity after exact reservation.
+See the [mixed-capacity transfer client](../deque-exact/mixed.vive).
+
 `deque_append` moves the donor's elements to the receiver in logical order. The empty donor keeps its allocation. `deque_split_off` keeps the prefix in the original backing and creates a suffix before the first move. `deque_reserve` takes an additional count and checks the length sum before growing. A refused allocation leaves the input sequences available. The library moves the shorter wrapped segment when a larger allocation changes its physical position. The implementation uses checked slot operations and admits elements that require explicit settlement. [Deque source](../../std/owned_deque.vive) · [Rust 1.88 method census](results/rust-vecdeque-1.88.tsv)
 
 The conformance program compares stock Rust with two independently wrapped rings, invalid cuts, refused allocations and reuse of the empty donor. On each sanitizer host, 1,742 stock histories, 29,878 native allocation and settlement histories, and 157 Reference executions passed. Both hosts observed 276 refills using the donor's original allocation and occupancy table. The checker rejected using the same deque as both append arguments and splitting while a resident was borrowed. [Conformance program](check.py) · [Allocation and address observer](audit.c)

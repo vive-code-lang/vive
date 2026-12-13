@@ -16,12 +16,14 @@ namespace deque
   fn transfer_run<T> edit src:slots<T> pos edit dst:slots<T> dest count
     scap := src.capacity
     dcap := dst.capacity
-    for i in ..count
-      from := pos + i
-      invoke wrap from scap either
-      to := dest + i
-      invoke wrap to dcap either
+    from := pos
+    to := dest
+    invoke wrap from scap either
+    invoke wrap to dcap either
+    repeat count
       slots.move src from dst to either
+      expand RingAdvance from scap
+      expand RingAdvance to dcap
 
   pub fn append<T> edit deq donor:Deque<T>
     with edit donor as src sh

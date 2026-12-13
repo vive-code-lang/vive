@@ -14,7 +14,7 @@ private theorem physical_mod (valid : head < cap) (bounded : offset < cap) :
   · exact (Nat.mod_eq_of_lt (by omega)).symm
   · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
 
-/-- The mask used for each endpoint is exactly its ring coordinate. -/
+/-- A power-of-two capacity also admits a masked ring coordinate. -/
 theorem masked_position (head offset bits : Nat) (valid : head < 2^bits)
     (bounded : offset < 2^bits) :
     (head + offset) &&& (2^bits - 1) = physical (2^bits) head offset := by
@@ -89,8 +89,8 @@ theorem grown_slots_distinct (valid : head < cap) (room : len ≤ cap)
       growth_preserves_position valid room grow right] at same
   exact position_injective (by omega) (by omega) same
 
-/-- A representable power-of-two ring has room for the unmasked sum used
-    by the transfer loop, including the end position of an empty range. -/
+/-- A representable ring has room for the initial unwrapped position,
+    including the end position of an empty range. -/
 theorem index_sum_fits_word (valid : head < cap) (offset : index ≤ cap)
     (capacity_bound : cap ≤ 2^63) : head + index < 2^64 := by omega
 
