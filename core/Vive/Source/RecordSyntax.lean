@@ -5,6 +5,17 @@ import Vive.Identifier
     and Surface field projection. -/
 namespace Vive.Source
 
+/-- Separate source publication from the physical product's permissions.
+    `opaque Name` alone declares a host-owned type. -/
+def nominalHeader (words : List String) : Bool × List String :=
+  let published := words.head? == some "pub"
+  let head := if published then words.drop 1 else words
+  let fields := match head with
+    | "opaque" :: "record" :: _ :: _ | "opaque" :: "variant" :: _ :: _
+    | "opaque" :: "mobile" :: "record" :: _ :: _ => "private" :: head.drop 1
+    | _ => head
+  (published,fields)
+
 /-- Record modifiers shared by declaration admission and field projection. -/
 def recordModifiers (source : List String) : Bool × Bool × List String :=
   let (isPrivate, words) := match source with
