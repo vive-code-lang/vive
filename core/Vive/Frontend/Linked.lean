@@ -143,8 +143,8 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
   let mut parsedRecords := #[]
   for r in rawRecords do
     let (present, next) := declared.containsThenInsert r.name
-    if present then throw s!"{r.location}: duplicate record '{r.name}'"
     declared := next
+    if present then throw s!"{r.location}: duplicate record '{r.name}'"
     parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
   let records := parsedRecords.toList
   checkSelectedFields rawRecords records
