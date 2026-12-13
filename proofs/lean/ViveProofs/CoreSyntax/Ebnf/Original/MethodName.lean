@@ -22,7 +22,8 @@ theorem token_of_method (m : MethodPrefix d.header.words) (h : Vive.Source.Decla
   simp [←e,ProcedureLine.words,ProcedureLine.start,frame.1]
 
 private def pending (path : String) (d : Declaration) (name : String) (sig : List String) : RawProc :=
-  {header := locatedLine path d.header,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+  {header := locatedLine path d.header,name,sourceName? := d.sourceName?,sig,
+   frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
 
 private theorem selects {d : Declaration} (h : MethodToken d.header.words s) (path : String) :
     ∃ sig, classify path d = .ok (.proc (pending path d s sig)) := by
