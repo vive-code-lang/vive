@@ -279,7 +279,6 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
-  let mut grants : Extents := {}
   let mut views : Callables.InputReads := {}
   let mut saved := captures?.getD {}
   let last ← lastInputEdit args id
@@ -336,12 +335,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved
       saved := next
       names := names.insert f.name name
-      -- Core opens a word span separately. Keep its bounds until all
-      -- operands have run, as for a call that handles refusal locally.
-      let parent := (← placeType name).bind (← get).calls.storageType?
-      if separate || (parent matches some .span | some .owner | some (.ref .owner)) then
-        grants := grants.insert f.name (lo,n)
-      else windows := windows.insert f.name (lo,n)
+      windows := windows.insert f.name (lo,n)
       continue
     if !saved.isEmpty then saved ← InputEdits.survivingCuts (← get).path (editedOperands none) a saved
     let hint := callee.inputHint f <|> hints[f.name]?
@@ -405,10 +399,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         emit t.toSite [op,dst,src,a,n,"?"]
         emit t.toSite ["drop",dst]
       emit t.toSite ["drop",loan]
-  if !grants.isEmpty then
+  if separate && !windows.isEmpty then
     let slots := callee.inputs.map fun f => (f,names.get! f.name)
-    let places ← lendArguments t slots (fun _ f => grants[f.name]?)
+    let places ← lendArguments t slots (fun _ f => windows[f.name]?)
     for f in callee.inputs, dst in places do names := names.insert f.name dst
+    windows := {}
   return {names,windows,residents,owners,cuts := saved}
 
 private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)

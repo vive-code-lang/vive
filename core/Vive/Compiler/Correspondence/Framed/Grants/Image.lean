@@ -39,6 +39,10 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
   | bytes (view : raw = .byteView parent) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : parent.window i.toNat n.toNat = some child) :
       Image s raw m (.bytes a b) (.byteView child) m
+  | span (available : ∀ slots i, liveAt slots i = .ok raw → readWords slots i = .ok cells)
+      (start : readArg s a = .ok i) (count : readArg s b = .ok n)
+      (projected : Core.Span.project cells i.toNat n.toNat = some view) :
+      Image s raw m (.span a b) (.span view) m
 
 private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
     (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
@@ -76,6 +80,20 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     cases done
     exact ⟨v,_,read,.dense src,rfl⟩
   | slice => exact Grants.slice ran accept
+  | span =>
+    obtain ⟨cells,read,more⟩ := Result.bind_ok ran
+    obtain ⟨i,start,more⟩ := Result.bind_ok more
+    obtain ⟨n,count,done⟩ := Result.bind_ok more
+    dsimp only at done
+    split at done
+    · rename_i view cut
+      cases done
+      obtain ⟨raw,live,words⟩ := Result.bind_ok read
+      exact ⟨raw,_,live,.span (fun t j hit => by
+        unfold readWords
+        rw [hit]
+        exact words) start count cut,rfl⟩
+    · cases done; contradiction
   | view a b layout =>
     obtain ⟨parent,read,more⟩ := Result.bind_ok ran
     obtain ⟨i,start,more⟩ := Result.bind_ok more
@@ -115,16 +133,9 @@ theorem sameArg {a : Arg} (content : Frame.Lifetime.content s a = Frame.Lifetime
 
 theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ method.coordinates, readArg s a = readArg t a) :
     Image s raw m method item next := by
-  cases h with
-  | elements payload => exact .elements payload
-  | dense h => exact .dense h
-  | shared h => exact .shared h
-  | bytes raw i n bounds =>
-    exact .bytes raw ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
-  | view raw i n bounds =>
-    exact .view raw ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
-  | slice has i n bounds =>
-    exact .slice has ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
+  cases h <;> constructor <;> first
+    | assumption
+    | rw [same _ (by simp [Method.coordinates])]; assumption
 
 def Published (method : Method) (s : Slots) (slot : Nat) (path : Core.PlacePath) (dst : Nat)
     (log : List Frame.Order.Event) :=

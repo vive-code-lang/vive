@@ -17,6 +17,7 @@ inductive Method where
   | slice (first count : Arg)
   | view (first count : Arg) (layout : ObjectShape.Layout)
   | bytes (first count : Arg)
+  | span (first count : Arg)
   deriving DecidableEq
 
 def Method.window (size : Nat) := Method.bytes (.lit 0) (.reg size)
@@ -26,12 +27,15 @@ def Method.operation (d h : Nat) : Method → Op
   | .shared => .host (.shareBytes d h)
   | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
+  | .span a b => .openSpan d h a b
   | .view a b layout => .object (.view d h a b ⟨layout,.same⟩)
   | .bytes a b => .openWindow ⟨d,h,a,b,none⟩
 
-def Method.coordinates : Method → List Arg
-  | .slice a b | .view a b _ | .bytes a b => [a,b]
-  | _ => []
+@[simp] def Method.bounds? : Method → Option (Arg × Arg)
+  | .span a n | .slice a n | .view a n _ | .bytes a n => some (a,n)
+  | _ => none
+
+def Method.coordinates (m : Method) := m.bounds?.elim [] fun (a,n) => [a,n]
 
 theorem Method.executed {method : Method}
     (accepted : Performs g dec policy s (method.operation d h) e true out) :
@@ -45,16 +49,11 @@ theorem Method.executed {method : Method}
   | declined | denied => contradiction
   | returned => cases method <;> cases eq
 
-def Method.issued (m : Method) (tag : Bool) : Bool := match m with
-  | .slice .. | .view .. | .bytes .. => tag
-  | _ => true
+def Method.issued (m : Method) (tag : Bool) := m.bounds?.isNone || tag
 
 theorem Method.success {method : Method} (hit : method.issued tag)
     (step : Performs g d policy s (method.operation target holder) e tag t) : tag = true := by
-  cases method
-  case slice => exact hit
-  case view => exact hit
-  case bytes => exact hit
+  cases method <;> try exact hit
   all_goals
     cases step with
     | primitive raw =>

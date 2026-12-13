@@ -627,6 +627,11 @@ For `right[i].count += n` it follows the same bounds, saved index and replacemen
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
 
+For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
+`span` parameter receives a range of words. A proved `sourceFramed` report
+ties the [span and its endpoints](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
+to the source storage at the successful opening.
+
 A call can also edit rows in different stores. In
 [`images`](../tests/integration/objects/packets.vive),
 `pair(edit a[0].left, edit b[index].right, ..)` captures two indices.

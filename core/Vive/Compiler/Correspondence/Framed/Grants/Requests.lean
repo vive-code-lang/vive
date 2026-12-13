@@ -244,10 +244,7 @@ def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀
 instance : Decidable (Suitable inv) := by unfold Suitable; infer_instance
 
 def localCut (mode : Option Method) (issued : Bool) : Option (Arg × Arg) :=
-  match mode with
-  | some (.slice i n) | some (.view i n _) => some (i,n)
-  | some (.bytes i n) => if issued then some (i,n) else none
-  | _ => none
+  if !issued && (mode matches some (.bytes ..)) then none else mode.bind Method.bounds?
 
 def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) (issued : Bool) :=
   let windows := call.windows.filter (·.position == pos)

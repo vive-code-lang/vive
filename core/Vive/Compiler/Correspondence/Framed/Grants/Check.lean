@@ -24,6 +24,7 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.host (.shareBytes i h)) .. => if i = dst then some (h,.shared) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
+  | .step (.openSpan i h a n) .. => if i = dst then some (h,.span a n) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
   | _ => none
@@ -146,8 +147,8 @@ private def delivered (s : Frame.Script) (method : Option Method) (request : Gra
     if c.saved != c.value && (Capture.operand s c.value).toOption == some wanted then
       {c with saved := c.value, copied := c.ready}
     else c
-  match method, request.bounds? with
-  | some (.slice i n), some (a,b) | some (.view i n _), some (a,b) | some (.bytes i n), some (a,b) =>
+  match method.bind Method.bounds?, request.bounds? with
+  | some (i,n), some (a,b) =>
     {request with bounds? := some (actual a i,actual b n)}
   | _, _ => request
 

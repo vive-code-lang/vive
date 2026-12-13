@@ -71,7 +71,7 @@ def Check.OperandScope.callActual (d : OperandScope) (token : String) (position 
   let [start, count] := (range.dropRight 1).splitOn "," | malformed
   let i ← d.index base
   let ty := (d.slot i).ty
-  unless ty.isWindow || ty.sliceElement?.isSome do
+  unless ty.isWindow || ty.sliceElement?.isSome || (ty matches .span | .owner | .ref .owner) do
     throw s!"'{base}' cannot supply a window"
   return (i, some { position, start := ← d.word start, count := ← d.word count })
 

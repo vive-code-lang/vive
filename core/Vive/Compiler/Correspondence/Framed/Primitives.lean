@@ -222,7 +222,7 @@ def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := 
   op.performIn (← read) site edge
 
 private def localWindow (calls : Surface.Frame.Callables) (formal : Source.Formal) :=
-  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..)
+  calls.storageType? (formal.type.getD "") matches some (.slice _) | some (.view ..) | some .span
 
 /-- A byte member opens a full descriptor before the cut. An inline
     array lends storage through an element grant even to a byte formal. -/

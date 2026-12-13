@@ -30,7 +30,7 @@ private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Opt
     Option (String × String) := do
   guard live
   if let some w := window then
-    guard ((formal matches .slice _) || (formal.isTypedView && !source.isByteView))
+    guard ((formal matches .span | .slice _) || (formal.isTypedView && !source.isByteView))
     let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
     return (word w.start, word w.count)
   let .slice _ := formal | none
@@ -125,7 +125,7 @@ def CallArgs.issue (args : CallArgs) (line : Line) (pc : Nat) (edge : Continuati
     let j := base.slots.size
     let temp := s!"slice loan {j}"
     let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
-    let op := if ty.isTypedView then "view.open" else "slice.open"
+    let op := match ty with | .view .. => "view.open" | .span => "span.open" | _ => "slice.open"
     let opener : Line := {location := line.location, content := [op,temp,parent,first,count] ++ failure.words}
     let descriptor : Slot := {name := temp, ty, location := some line.location}
     let builder := {current with

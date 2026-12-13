@@ -6,6 +6,25 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_word_subspan(self):
+        fn = self.export("""places: word
+fn head(xs:span):word
+  if xs.len == 0 return 7
+  return xs[0]
+
+pub fn caller(xs:span, first last) -> a b size
+  on fail goto invalid
+  invoke head(xs[first..last], x)?
+  return x, head(xs[first..last])?, xs.len
+  invalid:
+  return 0, 0, xs.len
+""", [OUT, c.c_size_t, WORD, WORD])
+        data = (WORD * 3)(5, 8, 2)
+        assert observe(fn, data, 3, 1, 3) == (8, 8, 3)
+        assert observe(fn, data, 3, 3, 3) == (7, 7, 3)
+        assert observe(fn, data, 3, 1, 4) == (0, 0, 3)
+        self.check_framed()
+
     def test_selected_window(self):
         source = """places: word
 type Wire = bytes<f32be>
