@@ -74,6 +74,8 @@ theorem interpolated {name : String} (bindings : Environment env)
 theorem replaced (scope : Environment env) (hit : Diagnostics.Substitution.Replaced env raw v) : Single v := by
   cases hit with
   | bare _ hit => exact scope _ _ hit
+  | quoted _ _ hit =>
+    rcases Diagnostics.Substitution.quoted_keys hit with key | key <;> exact scope _ _ key
   | braced _ hit => exact interpolated scope hit
 
 theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by

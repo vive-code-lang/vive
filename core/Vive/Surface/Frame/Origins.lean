@@ -49,11 +49,11 @@ def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
 
-/-- An interpolation first tries the braced key, then the bare name. -/
+/-- A wrapped spelling first tries its own key, then the plain name. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
   keys[key]? <|> do
-    let name := Family.unbraced key
-    guard (key == "{" ++ name ++ "}")
+    let name := if key.front == '`' then (key.drop 1).dropRight 1 else Family.unbraced key
+    guard (key == "{" ++ name ++ "}" || key == "`" ++ name ++ "`")
     keys[name]?
 
 structure LocalRow where
@@ -174,11 +174,15 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
   !row.inputs.isEmpty &&
     Replacement.supplied row.inputs (row.source.extract 0 ⟨row.source.utf8ByteSize - remaining⟩).length
 
+/-- Preserve an explicit quote even if the declaration used a bare spelling. -/
+def LocalMark.atKey (m : LocalMark) (key : String) :=
+  if key.front == '`' then {m with spelling? := some key} else m
+
 /-- A private root can continue into an adjacent literal suffix. -/
 def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
   Replacement.lookup changes off none fun first width offset =>
     let key := (scope.source.drop first).take width
-    (scope.keys.find? key).bind (·.marks.lookup offset)
+    ((scope.keys.find? key).bind (·.marks.lookup offset)).map (·.atKey key)
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMarks) := do
   let text ← o.caller[key]?
@@ -196,9 +200,7 @@ def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
   Replacement.lookup o.changes (column-1) o.literal? fun first width offset => do
     let row ← o.fragment
     let entry ← row.keys.find? ((row.source.drop first).take width)
-    -- An already bound place keeps its provider but can also be
-    -- supplied and forwarded through a nested statement fragment.
-    if entry.declared then o.file.map fun file => {file,instance? := o.instance?}
+    if entry.declared then o.literal?
     else entry.modules.lookup offset
 
 def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=

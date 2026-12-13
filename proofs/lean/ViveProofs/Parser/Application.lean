@@ -199,10 +199,10 @@ def suffixAt (s : Cursor) (stop : Nat) :=
   typeArguments s.typeName? ((s.tokens.toList.drop s.pos).take (stop-s.pos))
 
 def nameAt (root : Token) (suffix : String) :=
-  {root.unquoted.callee with text := root.unquoted.callee.text ++ suffix}
+  {root.placeKey.unquoted.callee with text := root.placeKey.unquoted.callee.text ++ suffix}
 
 def plainName (root : Token) (s : Cursor) :=
-  if (token s).text == "(" then root.unquoted.callee else root.unquoted
+  if (token s).text == "(" then root.placeKey.unquoted.callee else root.placeKey.unquoted
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/

@@ -102,9 +102,11 @@ def valueIndex? (line : Array Token) (i := 1) := firstIndex? line (fun n _ => va
 
 def valueHeader (line : Array Token) := (valueIndex? line).isSome
 
+def destination (word : String) := word == "=" || word == ":=" || word == ":"
+
 def pending (line : Array Token) (indented : Bool) :=
   let first := line[0]!.text
-  let assigned := word line 1 "=" || word line 1 ":=" || word line 2 "="
+  let assigned := line[1]?.any (destination ·.text) || word line 2 "="
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(" && line[0]!.endColumn == line[1]!.column) && line.back!.text != ":") ||
     (indented && valueHeader line) ||
     (first == "scope" && line.size == 1) ||

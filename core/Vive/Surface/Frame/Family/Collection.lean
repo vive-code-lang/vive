@@ -65,7 +65,7 @@ def logicalRows (body : Array String) : Array (Array Token) := Id.run do
 /-- Inspect the binding heads of a logical row. Calls and projections
     have no implicit declarations here. The ordinary reader checks the
     selected statements after argument substitution. -/
-def targets (tokens : Array Token) : Array String := Id.run do
+private def bindingHeads (tokens : Array Token) : Array String := Id.run do
   let ts := rowTemplate tokens
   -- A literal prefix belongs to the fragment. A leading hole has no
   -- literal name and can still stand for a type or a supplied role.
@@ -78,7 +78,8 @@ def targets (tokens : Array Token) : Array String := Id.run do
   let head := word start
   let second := word (start+1)
   let c : Cursor := { path := "", tokens := ts, pos := start+1 }
-  if second == ":" && word (start+2) == "<eof>" then
+  if second == ":=" || (second == ":" &&
+      (word (start+2) == "<eof>" || (Logical.typedInitializer? ts start).isSome)) then
     return #[head]
   if head == "for" then
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
@@ -93,7 +94,6 @@ def targets (tokens : Array Token) : Array String := Id.run do
     let pos := Logical.Layout.Line.usingName ts start
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
   if (Logical.viewInitializer? ts start).isSome then return #[second]
-  if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return bindingNames placeGroup c
   if head == "let" then return bindingNames letGroup c
   if head == "edit" then
@@ -101,14 +101,27 @@ def targets (tokens : Array Token) : Array String := Id.run do
     return bindingNames letGroup {c with pos := arrow+1}
   if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
-    Identifier.valid (word i) || word i == ",") start
+    Identifier.valid (word i) || (word i).front == '`' || word i == ",") start
   unless word stop == ":=" || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
   return (ts.extract start stop).map Token.text
+
+/-- Bare and quoted identifiers share an invocation slot. Boolean
+    literals only name a place when quoted. -/
+def targets (tokens : Array Token) : Array String :=
+  (bindingHeads tokens).map fun key =>
+    if booleanWord key then spellName key
+    else if key.front != '`' then key
+    else
+      let name := (key.drop 1).dropRight 1
+      if Identifier.valid name && !booleanWord name then name else key
+
+def privateKey (key : String) :=
+  if key.front == '`' then Identifier.valid ((key.drop 1).dropRight 1) true else Identifier.valid key
 
 def infer (reserved : Std.HashSet String) : List String → List String
   | [] => []
   | k::ks =>
-    if Identifier.valid k && k != "_" && !reserved.contains k then
+    if privateKey k && k != "_" && !reserved.contains k then
       k :: infer (reserved.insert k) ks
     else infer reserved ks
 
@@ -140,12 +153,11 @@ def State.record (s : State) (text : String) :=
 
 def misplaced (line : String) :=
   let row := line.toSubstring
-  FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row
+  (FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row || Source.fileGroupDirective row) &&
+    !(FamilyDirective.nextWord line line.utf8ByteSize 0 1).toOption.join.any Logical.Layout.Line.destination
 
 def misplacedAt? (body : FamilyBody) : Option Nat :=
-  FamilyBody.firstStart? body.rows fun line =>
-    let row := line.drop body.indent
-    misplaced row || Source.fileGroupDirective row.toSubstring
+  FamilyBody.firstStart? body.rows fun line => misplaced (line.drop body.indent)
 
 def bodyMarker (line : String) : Bool :=
   if let some tail := Source.RowHead.dropPrefix? line.toSubstring.trimLeft "..body" then

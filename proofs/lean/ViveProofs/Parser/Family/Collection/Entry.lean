@@ -16,12 +16,12 @@ open Declared (Document)
 
 namespace Collection
 
-open Vive.Surface.Frame.FragmentLocals (resolve infer targets logicalRows)
+open Vive.Surface.Frame.FragmentLocals (resolve infer targets logicalRows privateKey)
 
-/-- Selection keeps only plain, non-discarded names from the binding
+/-- Selection keeps only non-discarded place names from the binding
     heads and excludes every reserved parameter and explicit local. -/
 theorem inferred_iff (seen : Std.HashSet String) :
-    k ∈ infer seen names ↔ k ∈ names ∧ Vive.Identifier.valid k ∧ k ≠ "_" ∧ k ∉ seen := by
+    k ∈ infer seen names ↔ k ∈ names ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ seen := by
   induction names generalizing seen with
   | nil => simp [infer]
   | cons n rest ih =>
@@ -42,7 +42,7 @@ theorem inferred_distinct (seen : Std.HashSet String) (names : List String) :
 theorem private_iff :
     k ∈ resolve true ps rows written ↔
       k ∈ written.getD #[] ∨
-      (∃ row ∈ logicalRows rows, k ∈ targets row) ∧ Vive.Identifier.valid k ∧ k ≠ "_" ∧
+      (∃ row ∈ logicalRows rows, k ∈ targets row) ∧ privateKey k ∧ k ≠ "_" ∧
         k ∉ (((ps.map (·.key)) ++ written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced) := by
   simp [resolve,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
@@ -69,14 +69,24 @@ theorem Entry.site (e : Entry) (path : String) : (e.family path).declarationSite
   by_cases same : e.body.first = e.index+1 <;> simp [DeclarationFamily.declarationSite,Entry.family,same]
 
 def Forbidden (raw : List Char) :=
-  Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
+  (Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw [] ∨
+    Vive.Source.fileGroupDirective (String.mk raw).toSubstring) ∧
+    ¬∃ word, Directive.WordAt raw (Text.width raw) 1 word ∧ word ∈ ["=",":=",":"]
 
 theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
-  simp only [misplaced,Forbidden,Bool.or_eq_true,Directive.starts_row,Directive.defines_row,Directive.Defines,Directive.applies_row,or_assoc]
+  have second (word : String) :
+      Vive.Surface.Frame.FamilyDirective.nextWord line line.utf8ByteSize 0 1 = .ok (some word) ↔
+      Directive.WordAt line.toList (Text.width line.toList) 1 word := by
+    simpa using Directive.next_iff (word:=word) (Text.Suffix.start line) (Text.width line.toList) 1
+  simp only [misplaced,Forbidden,Bool.and_eq_true,Bool.or_eq_true,Directive.starts_row,Directive.defines_row,
+    Directive.Defines,Directive.applies_row,or_assoc,←second]
+  cases Vive.Surface.Frame.FamilyDirective.nextWord line line.utf8ByteSize 0 1 with
+  | error _ => simp [Except.toOption]
+  | ok maybe => cases maybe <;> simp [Except.toOption,Vive.Surface.Frame.Logical.Layout.Line.destination,or_assoc,and_assoc]
 
 def Clean (b : FamilyBody) :=
   ∀ i (live : i < b.rows.size), Body.depth b.rows 0 i = 0 →
-    ¬Forbidden (b.rows[i].toList.drop b.indent) ∧ ¬Vive.Source.fileGroupDirective (b.rows[i].drop b.indent).toSubstring
+    ¬Forbidden (b.rows[i].toList.drop b.indent)
 
 theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b := by
   have cut (row : String) : (row.drop b.indent).toList = row.toList.drop b.indent := Text.drop_eq ..

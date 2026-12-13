@@ -17,6 +17,8 @@ def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat
   let marks := row.privateMarks token.column token.text
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   if let some site := row.owner? token.column then
+    -- An explicitly forwarded private place keeps its provider and mark.
+    let site := if marks.isEmpty then site else {site with inputs? := none}
     return {key with modules := (offset,site) :: key.modules}
   return key
 

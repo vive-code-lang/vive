@@ -42,7 +42,7 @@ theorem Arrow.index (h : Arrow ts kind i) : i < ts.size := by
   exact at_
 
 def Control (ts : Array Token) :=
-  ¬(Has ts 1 "=" ∨ Has ts 1 ":=" ∨ Has ts 2 "=") ∧ ts[0]!.text ∈ controls ∧
+  ¬(Has ts 1 "=" ∨ Has ts 1 ":=" ∨ Has ts 1 ":" ∨ Has ts 2 "=") ∧ ts[0]!.text ∈ controls ∧
     ¬(ts[0]!.text = "match" ∧ Has ts 1 "(" ∧ ts[0]!.endColumn = ts[1]!.column) ∧ ts.back!.text ≠ ":"
 
 def ScopedBinding (ts : Array Token) :=
@@ -131,7 +131,11 @@ private theorem marked (ts : Array Token) (keyword : String) : ts.any (·.text =
   simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
 
 theorem pending_iff : pending ts deep ↔ Open ts deep := by
-  simp only [Open,Control,pending,valueHeader_iff,usingBlock_iff,marked,word_iff,Bool.and_eq_true,Bool.or_eq_true,
+  have assigned : ts[1]?.any (Vive.Surface.Frame.Logical.Layout.Line.destination ·.text) =
+      (word ts 1 "=" || word ts 1 ":=" || word ts 1 ":") := by
+    unfold word
+    cases ts[1]? <;> rfl
+  simp only [Open,Control,pending,assigned,valueHeader_iff,usingBlock_iff,marked,word_iff,Bool.and_eq_true,Bool.or_eq_true,
     Bool.not_eq_true',beq_iff_eq,bne_iff_ne,List.contains_iff_mem,and_assoc,or_assoc]
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc,and_assoc]
 

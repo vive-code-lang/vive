@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.LocalSyntax
@@ -55,9 +56,20 @@ private def localAt (env : Bindings) (source : String) (remaining : Nat) : Bool 
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
     (locals : Option LocalRow) (remaining : Nat) (source : String) :=
   env[name]?.filter fun _ =>
-    (q != .dot && q != .code && (q.headerName || !label () ||
+    -- Fragment calls expand before the statement reader sees a token.
+    let invocation := name == "expand" && q == .bare && (locals.bind (·.keys[name]?)).any (·.declared) &&
+      let start := source.toSubstring.trimLeft
+      start.bsize == remaining && FamilyDirective.starts start name
+    (!invocation && q != .dot && q != .code && (q.headerName || !label () ||
       (locals.bind (·.keys[name]?)).any (·.declared) || localAt env source remaining)) ||
       locals.any (·.supplied remaining)
+
+/-- A quoted place can name a private declaration. Quoted selectors
+    and syntax inputs keep their literal names. -/
+def Qualifier.quoted? (q : Qualifier) (env : Bindings) (key : String) (locals : Option LocalRow) : Option String :=
+  if q != .dot && q != .code && (locals.bind (·.keys.find? key)).any (·.declared) then
+    env[key]? <|> env[(key.drop 1).dropRight 1]?
+  else none
 
 /-- A discarded column still occupies its position in the selected row. -/
 def columns (names values : Array String) : List (String × String) :=
@@ -112,12 +124,16 @@ structure Step where
   value? : Option (Nat × String) := none
 
 /-- Scan one token. A symbol or explicit {name} interpolation can name
-    a binding. Copy numerals, comments, quoted bytes and backtick strings. -/
+    a binding. Copy numerals, comments and quoted bytes. -/
 def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals : Option LocalRow := none) : Step :=
   let c := s.get i
   let j := s.next i
   if c == '#' || (c == '/' && s.get j == '/') then {stop := s.endPos}
-  else if c == '"' || c == '`' then {stop := quotedEnd s c j}
+  else if c == '"' then {stop := quotedEnd s c j}
+  else if c == '`' then
+    let stop := quotedEnd s c j
+    let key := s.extract i stop
+    ⟨stop,(q.quoted? env key locals).map fun v => (key.length,v)⟩
   else if c.isAlpha || c == '_' then
     let stop := nameEnd s j
     let name := s.extract i stop

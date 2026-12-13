@@ -47,7 +47,10 @@ def label : Chars → Bool
 def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Option Vive.Surface.Frame.LocalRow) (source : String) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
-  else if c == '"' || c == '`' then ⟨c::quoted c cs,none⟩
+  else if c == '"' then ⟨c::quoted c cs,none⟩
+  else if c == '`' then
+    let word := c::quoted c cs
+    ⟨word,q.quoted? env (String.mk word) locals⟩
   else if c.isAlpha || c == '_' then
     let key := String.mk (c::name)
     if (key == "b" || key == "be") && (cs.dropWhile identifier).head? == some '"' then ⟨c::name,none⟩
@@ -83,9 +86,20 @@ theorem interpolation_keys (hit : interpolation env name embedded = some word) :
   | none => left; simpa [key] using found
   | some v => right; simpa [key] using found
 
-/-- Bare names keep their typed cell. Braced names use its spelling. -/
+theorem quoted_keys (hit : Qualifier.quoted? q env key locals = some v) :
+    env[key]? = some v ∨ env[(key.drop 1).dropRight 1]? = some v := by
+  unfold Qualifier.quoted? at hit
+  split at hit
+  · cases eq : env[key]? with
+    | none => right; simpa [eq] using hit
+    | some _ => left; simpa [eq] using hit
+  · cases hit
+
+/-- Bare and quoted names keep their typed cell. Braced names use its spelling. -/
 inductive Replaced (env : Bindings) : Chars → String → Prop
   | bare (key : String) (hit : env[key]? = some v) : Replaced env key.data v
+  | quoted (cs : Chars) (q : Qualifier) (hit : q.quoted? env (String.mk ('`'::cs)) locals = some v) :
+      Replaced env ('`'::cs) v
   | braced (key : String) (hit : interpolation env key embedded = some v) :
       Replaced env ('{'::key.data ++ ['}']) v
 
@@ -93,6 +107,9 @@ theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched
     Replaced env (token q env c cs locals source).original v := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
+  · have opening : c = '`' := by simp_all
+    subst c
+    exact .quoted _ q matched
   · exact .bare _ (Option.filter_eq_some.mp matched).1
   · have opening : c = '{' := by simp_all
     subst c
@@ -186,6 +203,12 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   · simp [Segment.atByte,String.endPos,input.size]
   split
   · simp [Segment.atByte,quote _ tail,j,Nat.add_assoc]
+  split
+  · obtain ⟨rest,eq⟩ := quoted_prefix c cs
+    have text : Suffix s i ((c::quoted c cs) ++ rest) := by simpa [eq]
+    have spelled : s.extract ⟨i⟩ ⟨i + (c.utf8Size + width (quoted c cs))⟩ = String.mk (c::quoted c cs) :=
+      by simpa using text.extract
+    simp [Segment.atByte,quote _ tail,j,Nat.add_assoc,spelled]
   split
   · dsimp only [name,more] at *
     split <;> simp [Segment.atByte,j,Nat.add_assoc]

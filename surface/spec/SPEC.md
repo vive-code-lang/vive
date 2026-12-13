@@ -3809,6 +3809,12 @@ otherwise start with a keyword. A quoted callee keeps its name in a test,
 even in `` if !try `in`(x) fail ``.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
 
+The same rules hold in a statement fragment. After `` `true` := 9 ``,
+`guard true` tests the literal and `` dst = `true` `` reads the private
+place. `n` and `` `n` `` name the same private place. A selector such
+as `` row.`n` `` still reads the row's field.
+[Quoted fragment places](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
+
 `C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.
 
 Inside an indented procedure, an open parenthesis continues the statement across physical lines. The [clamp example](examples/clamp.vive) puts the two operands of `min` on separate lines. The inner `max` closes first. The line that closes `min` ends the return statement. The continuation lines do not open new scopes.

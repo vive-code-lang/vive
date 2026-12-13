@@ -71,7 +71,7 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   have positive := h.parameters.2.1
   rw [show d.firstLine+j-1 = d.firstLine-1+j by omega]
   simp only [body,depth] at eq ok
-  exact ⟨row,idx,eq,fun start => (ok start).1⟩
+  exact ⟨row,idx,eq,ok⟩
 
 def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {}) : RowOrigin :=
   {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,

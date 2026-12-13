@@ -51,6 +51,12 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 
 @[inline] def booleanWord (word : String) := word == "true" || word == "false"
 
+/-- A contextual keyword can also denote a fragment's private place. -/
+@[inline] def Token.placeKey (t : Token) : Token :=
+  match t.role with
+  | .privateWord name => {t with text := name, role := .spelling t.text}
+  | _ => t
+
 /-- Resolve a backtick spelling only after recognizing the token's role.
     A quoted keyword can then denote a place without shadowing the keyword. -/
 @[inline] def Token.unquoted (t : Token) : Token :=
@@ -291,7 +297,7 @@ def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except To
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   let next ← peek
-  let n := root.unquoted
+  let n := root.placeKey.unquoted
   let some pos := Parser.applicationEnd c.tokens c.pos root next
     | return if next.text == "(" then n.callee else n
   let args := (c.tokens.extract c.pos pos).toList

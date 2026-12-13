@@ -246,10 +246,19 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
   let body := #[s.token "return"] ++ h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h
 
+private def statementWords : Std.HashSet String :=
+  .ofList (["then","or","try","invoke","isolated","permit","fn","move","as"] ++ Calls.reserved)
+
+def contextual (key : String) := Surface.reserved key || statementWords.contains key
+
 def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
   if marks.isEmpty then return t
   if let [(0,mark)] := marks then
-    if mark.width == t.text.length then return mark.token t
+    if mark.width == t.text.length then
+      if let some key := mark.spelling? then
+        if contextual key then
+          return {t with text := key, role := .privateWord (privateSymbol t.text)}
+      return mark.token t
   return RowBinding.compose t marks id fun name => (privateSymbol name,true)
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=

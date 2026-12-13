@@ -51,7 +51,7 @@ def Parser.assignmentOp : Parse (Option Token) := do
     place in the caller, including a local with a keyword spelling. -/
 def Parser.rangeSource : Parse Expr := do
   let root ← take
-  let mut source := (← get).placeExpr root.unquoted
+  let mut source := (← get).placeExpr root.placeKey.unquoted
   while ← accept "." do source := .field source (← identifier).unquoted
   return source
 

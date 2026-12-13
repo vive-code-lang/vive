@@ -150,14 +150,14 @@ theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = 
   exact ⟨a,b,c,d⟩
 
 private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
-    ∃ name, keys[name]? = some entry ∧ (key = name ∨ key = "{" ++ name ++ "}") := by
+    ∃ name, keys[name]? = some entry ∧ (key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`") := by
   cases eq : keys[key]? with
   | some _ =>
     simp [LocalKeys.find?,eq] at hit
     exact ⟨key,by simpa [hit] using eq,.inl rfl⟩
   | none =>
     simp [LocalKeys.find?,eq,guard,Option.bind_eq_some] at hit
-    exact ⟨_,hit.2,.inr hit.1⟩
+    exact ⟨_,hit.2,.inr ((Classical.em _).imp id hit.1)⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
@@ -168,18 +168,20 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       let j := after_.foldl (fun n edit => edit.original n) e.start
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
-      ∃ name entry, source.keys[name]? = some entry ∧
-        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,mark) ∈ entry.marks := by
+      ∃ name entry pinned, source.keys[name]? = some entry ∧
+        (key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`") ∧
+        (x-e.start,pinned) ∈ entry.marks ∧ mark = pinned.atKey key := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
     rw [LocalRow.mark?,Replacement.lookup] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,Option.bind_eq_some] at hit
-      obtain ⟨entry,at_,found⟩ := hit
+    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2] at hit
+      obtain ⟨pinned,chosen,rfl⟩ := Option.map_eq_some.mp hit
+      obtain ⟨entry,at_,found⟩ := Option.bind_eq_some.mp chosen
       obtain ⟨name,registered,key⟩ := lookup at_
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
-      exact ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,registered,key,by simp [eq]⟩
+      exact ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,pinned,registered,key,by simp [eq],rfl⟩
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original,LocalRow.mark?] using hit
@@ -192,12 +194,14 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
     operand. The label keeps the authored spelling and the place stays private. -/
 theorem private_label (t : Vive.Surface.Token) (name : String) :
     let decl := Logical.markedName t [(0,{width := t.text.length, spelling? := some name})]
-    decl.text = privateSymbol t.text ∧ decl.operandName.text = name := by
+    decl.placeKey.text = privateSymbol t.text ∧ decl.operandName.text = name := by
   have hidden : Vive.Identifier.privateName (privateSymbol t.text) := by
     apply (privateName_iff _).mpr
     apply (Text.startsWith_iff ..).mpr
     exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
-  simp [Logical.markedName,LocalMark.token,Id.run,Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden]
+  by_cases word : Logical.contextual name <;>
+    simp [Logical.markedName,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
+      Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :

@@ -11,10 +11,10 @@ open Vive.Surface.Frame.Logical (selection directFields placeIndex placeSubscrip
 open Declarations (Series manyWhile_iff)
 
 def PlaceName (v : Token) :=
-  v.text ≠ "true" ∧ v.text ≠ "false" ∧ (Grammar.Lexical.Name v.unquoted.text true ∨ Vive.Surface.Frame.privateName v.text)
+  v.text ≠ "true" ∧ v.text ≠ "false" ∧ (Grammar.Lexical.Name v.placeKey.unquoted.text true ∨ Vive.Surface.Frame.privateName v.placeKey.text)
 
 def PlaceToken (s : Cursor) (v : Token) (t : Cursor) :=
-  PlaceName (token s) ∧ (token s).unquoted = v ∧ advance s = t
+  PlaceName (token s) ∧ (token s).placeKey.unquoted = v ∧ advance s = t
 
 theorem placeToken_iff : Reads Vive.Surface.Frame.parseName s v t ↔ PlaceToken s v t := by
   simp [parseName,Vive.Surface.Frame.bindingName,PlaceToken,PlaceName,Vive.Surface.booleanWord,Grammar.Lexical.name_iff,

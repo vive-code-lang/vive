@@ -71,6 +71,31 @@ pub fn caller(item:u8) -> first second third:word
 """, [c.c_uint8])
         self.assertEqual(observe(fn, 255), (256, 256, 18))
         self.check_framed("sourceProgram")
+    def test_quoted_fragment_places(self):
+        source = """record Box Tag:word derive copy forget
+fragment Add(place dst, a:word, b:word)
+  dst = a +% b
+fragment Read(place dst, item:Box)
+  match:word := item.`Tag`
+  `true` := `match`
+  Tag := 11
+  `fn` := `Tag`
+  value := fn(x:word):word => x
+  `expand` := value(`fn`)?
+  `scope` := expand
+  scope
+    guard true
+    expand Add(dst, `true`, scope)
+pub fn caller(`true`:word) -> result original:word
+  expand Read(result, Box(5))
+  original = `true`
+"""
+        fn = self.export(source, [WORD])
+        self.assertEqual(observe(fn, 27)[:2], (16, 27))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("`true` :=", "true :="))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "true is a Boolean literal")
 
     def test_fragment_private_labels(self):
         source = """fragment Count(place n, syntax target)

@@ -80,6 +80,8 @@ inductive TokenRole where
   | initializer
   /-- A static integer keeps its resolved type when read as an expression. -/
   | integer (type : String)
+  /-- A contextual word retains its syntax until a reader selects a place. -/
+  | privateWord (name : String)
   deriving Inhabited, Repr, DecidableEq
 
 /-- Both `..` and the shorthand `place row.x` can select a role by name. -/
