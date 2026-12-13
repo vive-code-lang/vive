@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.Core.Run
 import Vive.Core.WordDemand
 import Vive.Core.WordNarrow.Plan
@@ -15,12 +16,16 @@ private def readBytes (text : String) : IO ByteArray := do
 
 def main (args : List String) : IO Unit := do
   let [source,cases] := args | throw (IO.userError "expected a program and cases")
-  let p ← Vive.Compiler.load source
-  let some q := p.procs.find? (·.decl.name == "peak_quotient") | throw (IO.userError "missing peak loop")
+  let files ← Vive.Source.load source
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let root := files.texts.head!.1
+  let members := Vive.Compiler.Entries.published files root
+  let resolve := fun name => IO.ofExcept (Vive.Compiler.Entries.inFile p root name members)
+  let q ← IO.ofExcept (p.procedure (← resolve "peak_quotient"))
   let some plan := WordDemand.analyze q (StoredWord.analyze q) | throw (IO.userError "missing width plan")
   unless plan.locals.any (fun i => q.decl.slots[i]!.name == "peak") do
     throw (IO.userError "the cell maximum needs only 32 bits")
-  let some tags := p.procs.find? (·.decl.name == "tag_bits") | throw (IO.userError "missing tag call")
+  let tags ← IO.ofExcept (p.procedure (← resolve "tag_bits"))
   let narrow := (WordNarrow.select p tags).toList.map fun i => tags.decl.slots[i]!.name
   unless narrow.contains "tag" && !narrow.contains "full" do
     throw (IO.userError "tag_pair returns one narrow and one full word")
@@ -31,7 +36,7 @@ def main (args : List String) : IO Unit := do
     let data ← readBytes bytes
     let expected ← if result == "-" then pure [] else do pure [← word result]
     let inputs := [HostInput.bytes data,.word (← word seed),.word (← word mode)]
-    let (r,m) ← IO.ofExcept (runHostObserved p name inputs)
+    let (r,m) ← IO.ofExcept (runHostObserved p (← resolve name) inputs)
     unless r.fault.isNone && r.ok == !expected.isEmpty && r.outputs.map Prod.snd == expected &&
         m.map ByteArray.data == #[data.data] do throw (IO.userError row)
     count := count + 1

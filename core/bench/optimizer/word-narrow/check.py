@@ -151,10 +151,10 @@ def long_predicates(out, compiler, cc):
         for i in reversed(range(511)):
             compare, op = (">=", "&&") if mixed and i % 2 else ("<", "||")
             predicate = f"v {compare} {100 + 37*i} {op} ({predicate})"
-        program.write_text(f"""fn scan(data:bytes, enabled:word) -> out:word
-  found = 0
+        program.write_text(f"""pub fn scan(data:bytes, enabled:word) -> out:word
+  found := 0
   for i, v in data.u32le
-    if enabled
+    if enabled != 0
       mask := {predicate}
       found |= mask & 65535
   return found

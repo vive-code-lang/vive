@@ -1,4 +1,4 @@
-private proc fill in dst:mutbytes i:word stop:word value:word ok = err =
+proc fill in dst:mutbytes i:word stop:word value:word ok = err =
 next:
   lt i stop -> put done
 put:
@@ -11,7 +11,7 @@ refused:
   return err
 end
 
-proc fill_range in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
+pub proc fill_range in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
   call fill dst start stop value else refused
   set out start
   return ok
@@ -19,7 +19,7 @@ refused:
   return err
 end
 
-proc fill_pairs in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
+pub proc fill_pairs in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
   locals pos:word
   shl pos start 1
 next:
@@ -35,7 +35,7 @@ done:
   return ok
 end
 
-proc sum_range in src:bytes start:word stop:word out?:word ok = out err =
+pub proc sum_range in src:bytes start:word stop:word out?:word ok = out err =
   locals byte:word sum:word
   set sum 0
 next:
@@ -53,7 +53,7 @@ refused:
 end
 
 # Loading into the index invalidates the comparison until it is tested again.
-proc chase_range in src:bytes start:word stop:word out?:word ok = out err =
+pub proc chase_range in src:bytes start:word stop:word out?:word ok = out err =
   locals remaining:word last:word
   set remaining 3
   set last 0
@@ -73,14 +73,14 @@ refused:
 end
 
 static for layout width in [u16be 2, u24le 3, u32le 4, u64be 8]
-  fn fill_{layout}(dst:mutbytes, start stop value:word) -> out:word
+  pub fn fill_{layout}(dst:mutbytes, start stop value:word) -> out:word
     for i in start..stop
-      pos = i *% width
+      pos := i *% width
       bytes.write dst pos layout value ?
     return max(start, stop)
 
-fn fill_descending(dst:mutbytes, start stop value:word) -> out:word
-  pos = (stop -% 1) *% 4
+pub fn fill_descending(dst:mutbytes, start stop value:word) -> out:word
+  pos := (stop -% 1) *% 4
   for i in start..stop
     bytes.write dst pos u32le value ?
     pos = pos -% 4

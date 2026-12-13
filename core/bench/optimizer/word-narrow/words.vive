@@ -1,7 +1,7 @@
-import accumulators.vive
+pub import "accumulators.vive" (accumulate, observe_high, union_masks, peak_quotient, limit_masks, range_masks, guarded_masks, window_peaks, mask_peak)
 
 # Both ordinary returns can change the in-place argument.
-private proc mix in state:word ok = err =
+proc mix in state:word ok = err =
   locals bit:word
   and bit state 1
   eq bit 0 -> even odd
@@ -13,12 +13,12 @@ odd:
   return err
 end
 
-private proc wide in state:word ok = err =
+proc wide in state:word ok = err =
   xor state state 0x10000000000
   return ok
 end
 
-proc rolling in data:bytes seed:word count:word out?:word ok = out err =
+pub proc rolling in data:bytes seed:word count:word out?:word ok = out err =
   locals state:word pos:word next:word
   and state seed 0xffffffff
   set pos 0
@@ -37,7 +37,7 @@ done:
   return ok
 end
 
-proc fields in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc fields in data:bytes seed:word mode:word out?:word ok = out err =
   locals value:word
   and value seed 0xffffffff
   eq mode 0 -> le16 test
@@ -57,7 +57,7 @@ done:
   return ok
 end
 
-proc counts in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc counts in data:bytes seed:word mode:word out?:word ok = out err =
   locals value:word
   and value seed 0xffffffff
   eq mode 0 -> s0 a
@@ -99,14 +99,14 @@ smax:
   return ok
 end
 
-proc upper in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc upper in data:bytes seed:word mode:word out?:word ok = out err =
   locals hi:word
   shr hi seed 32
   shr out hi 7
   return ok
 end
 
-proc wide_paths in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc wide_paths in data:bytes seed:word mode:word out?:word ok = out err =
   locals value:word
   and value seed 0xffffffff
   eq mode 0 -> call load_test
@@ -125,7 +125,7 @@ dynamic:
   return ok
 end
 
-proc bits32 in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc bits32 in data:bytes seed:word mode:word out?:word ok = out err =
   locals x:f32 word:word
   fp.from_bits x seed ?
   fp.bits word x
@@ -133,7 +133,7 @@ proc bits32 in data:bytes seed:word mode:word out?:word ok = out err =
   return ok
 end
 
-proc bits64 in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc bits64 in data:bytes seed:word mode:word out?:word ok = out err =
   locals x:f64 word:word
   fp.from_bits x seed
   fp.bits word x
@@ -141,7 +141,7 @@ proc bits64 in data:bytes seed:word mode:word out?:word ok = out err =
   return ok
 end
 
-proc mixed32 in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc mixed32 in data:bytes seed:word mode:word out?:word ok = out err =
   locals x:f32 word:word state:word
   and state seed 0xffffffff
   fp.from_bits x mode ?
@@ -153,7 +153,7 @@ proc mixed32 in data:bytes seed:word mode:word out?:word ok = out err =
 end
 
 # The result remains a full word, including the sign of a negative product.
-proc signed_product in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc signed_product in data:bytes seed:word mode:word out?:word ok = out err =
   locals x:word y:word a:word b:word copied:word side:word
   bytes.read x data 1 u16le ?
   bytes.read y data 3 u16be ?
@@ -172,7 +172,7 @@ multiply:
 end
 
 # A predecessor without a sign expansion can supply any 64-bit word.
-proc product_bypass in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc product_bypass in data:bytes seed:word mode:word out?:word ok = out err =
   locals x:word y:word a:word b:word
   bytes.read x data 1 u16le ?
   bytes.read y data 3 u16be ?
@@ -188,7 +188,7 @@ multiply:
   return ok
 end
 
-private proc replace_product in a:word mode:word ok = err =
+proc replace_product in a:word mode:word ok = err =
   eq mode 0 -> refused accepted
 refused:
   set a 0x100000001
@@ -199,7 +199,7 @@ accepted:
 end
 
 # Both call returns replace a previously sign-expanded word.
-proc product_call in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc product_call in data:bytes seed:word mode:word out?:word ok = out err =
   locals a:word b:word
   sext a seed 16
   call replace_product a mode -> multiply multiply
@@ -209,21 +209,21 @@ multiply:
   return ok
 end
 
-proc product_literal in data:bytes seed:word mode:word out?:word ok = out err =
+pub proc product_literal in data:bytes seed:word mode:word out?:word ok = out err =
   locals a:word
   sext a seed 16
   mul out a 0xffffffffffffffff
   return ok
 end
 
-private fn tag_pair(source other:word) -> tag:word full:word
+fn tag_pair(source other:word) -> tag:word full:word
   bits := tag_payload(source)?
   tag = bits | 0x80000000
   full = other
 
-private fn tag_payload(source:word) -> bits:word = source & 0x7fffffff
+fn tag_payload(source:word) -> bits:word => source & 0x7fffffff
 
-fn tag_bits(data:bytes, seed mode:word) -> out:word
-  bits = seed & u32.max
-  tag, full = tag_pair(bits mode)
+pub fn tag_bits(data:bytes, seed mode:word) -> out:word
+  bits := seed & u32.max
+  tag, full := tag_pair(bits mode)
   out = ((tag ^ bits) >> 31) ^ (full >> 31)
