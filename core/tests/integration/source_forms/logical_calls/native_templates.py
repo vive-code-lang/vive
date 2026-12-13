@@ -149,10 +149,10 @@ pub fn caller(x:word) -> mask choice count:word
   static marker := b"A\0é\xff"
   static if marker.len == 5 && marker.stride == 1
     Greeting marker
-private fn size() -> n:word ! reason:word
+fn size() -> n:word ! reason:word
   static marker := b"A\0é\xff"
   return marker.len
-fn caller() -> length last blank:word
+pub fn caller() -> length last blank:word
   static {empty} := ""
   msg := Label::Greeting.message
   guard msg[..4] == "A\0\u{e9}"
@@ -209,7 +209,7 @@ static codes Meta =
       static value := prop
       label=value
 family Read len White
-  fn caller -> count limit total:word
+  pub fn caller() -> count limit total:word
     sum := Color::White
     static for i in ..len
       sum +%= i
@@ -242,12 +242,12 @@ instantiate Total(Span::Last.stop)
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
 static for i in Level::B..=Level::C
-  fn param_{i} -> out:word = i
+  fn param_{i}():word => i
 static codes Items =
   static for i in ..=Level.len
     Item{i}=i
-fn pair(x y:word) -> out:word = x *% 10 +% y
-fn caller -> count pairValue total:word
+fn pair(x y:word):word => x *% 10 +% y
+pub fn caller() -> count pairValue total:word
   static n := 4
   acc := 1
   static for i in u64.max..=u64.max
@@ -564,12 +564,11 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
 
     def test_static_offsets(self):
         fn = self.export("""static for i, name in [start, end]
-  fn offset_{name} x:word -> result:word = x +% i
-places: word
-fn caller(x) -> lo hi sum
+  fn offset_{name}(x:word):word => x +% i
+pub fn caller(x:word) -> lo hi sum:word
   lo = offset_start(x)?
   hi = offset_end(x)?
-  total = 0
+  total := 0
   static expand i, field factor in [hi 2, lo 4]
     total +%= field *% (factor +% i)
   return lo, hi, total
@@ -643,24 +642,19 @@ pub fn caller(x) -> low high original
         assert observe(fn, 7) == (5, 12, 7)
 
     def test_static_relations(self):
-        fn = self.export("""codes Op
-  compare_lt compare_le
-end
-codes Relation
-  LessEqual Less
-end
-places: word
-private fn relation_lt() -> value = Relation::Less
-private fn relation_le() -> value = Relation::LessEqual
-fragment Match(code, read, expected)
+        fn = self.export("""codes Op = compare_lt compare_le
+codes Relation = LessEqual Less
+fn relation_lt():word => Relation::Less
+fn relation_le():word => Relation::LessEqual
+fragment Match(tag, code, syntax read, expected, check) local value
   if tag == code
-    value = read()?
+    value := read()?
     guard value == expected
     return tag, value, tag == check
-fn caller(tag) -> op relation strict
+pub fn caller(tag:word) -> op relation strict:word
   static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
     static for (check, group) in [(first, Relation)]
-      expand Match(Op::compare_{suffix}, relation_{suffix}, {group}::{kind})
+      expand Match(tag, Op::compare_{suffix}, relation_{suffix}, {group}::{kind}, check)
   fail
 """, [WORD])
         assert observe(fn, 0) == (0, 1, 1)
