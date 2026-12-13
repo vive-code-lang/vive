@@ -26,7 +26,7 @@ def graph(work, family, size, diamond):
         pkg.mkdir()
         manifest = f'[package]\nlanguage="1"\nname="p{i}"\nversion="1"\n[dependencies]\n'
         manifest += ''.join(f'p{d}="../p{d}"\n' for d in deps)
-        name = f'f{i}'
+        name = f'g{i}'
         if family == 'logical':
             name = f'm{i}.f'
             manifest += f'[[module]]\nname="m{i}"\nsources=["lib.vive"]\n'
@@ -40,7 +40,7 @@ pub proc apply<T> in r:ref<T> x:word out?:word ok = out err =
   return ok
 end
 """
-            src += ''.join(f'import p{d} (f{d})\n' for d in deps)
+            src += ''.join(f'import p{d} (g{d})\n' for d in deps)
             src += f"""record Policy{i}
 proc choose in r:ref<Policy{i}> x:word out?:word ok = out err =
   set out x
@@ -55,11 +55,11 @@ pub proc {name} in x:word out?:word ok = out err =
   drop r
   drop p
 """
-            src += ''.join(f'  call f{d} y z ?\n  set y z\n  drop z\n' for d in deps)
+            src += ''.join(f'  call g{d} y z ?\n  set y z\n  drop z\n' for d in deps)
             src += '  set out y\n  return ok\nrefused:\n  drop r\n  drop p\n  return err\nend\n'
         else:
-            src = ''.join(f'import p{d} (f{d})\n' for d in deps)
-            expr = ' +% '.join(f'f{d}(x)?' for d in deps) or 'x'
+            src = ''.join(f'import p{d} (g{d})\n' for d in deps)
+            expr = ' +% '.join(f'g{d}(x)?' for d in deps) or 'x'
             src += f'pub fn {name}(val x:word) -> out:word => {expr}\n'
         if i == size - 1:
             manifest += f'[exports]\n"{name}"="vive_graph"\n'
