@@ -24,9 +24,9 @@ def endpoint (back : Bool) : Rule :=
     (VectorInto.Query.pop back).call (VectorInto.Query.pop back).certify?
 
 def length : Rule :=
-  rule "VectorInto.Query.length" "A live iterator"
+  rule "VectorInto.Query.length" "A shared view of a live iterator"
     "Returns the unread count as a word" "Always succeeds"
-    "Retains the iterator and memory" "constant"
+    "Retains the iterator reference and memory" "constant"
     VectorInto.Query.length.call VectorInto.Query.length.certify?
 
 def borrowed : Rule :=

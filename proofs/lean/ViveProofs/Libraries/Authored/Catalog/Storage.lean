@@ -41,8 +41,8 @@ private def shapes : List (String × Nat × Handle × Bool) :=
    ("btree_into_projection",3,Handle.treeInto.wrapped,true),
    ("map_into",2,.into,false),("set_into",1,.into,false),("map_into_projection",3,Handle.into.wrapped,true),
    ("map_drain",2,Handle.into.wrapped,true),("set_drain",1,.setDrain,true),
-   ("vector_into",1,Handle.compact.wrapped,false),("vector_drain",1,Handle.compact.wrapped.wrapped,true),
-   ("heap_drain",1,Handle.compact.wrapped.wrapped.wrapped,true),("vector_splice",1,.splice,true),
+   ("vector_into",1,Handle.compact.wrapped,true),("vector_drain",1,Handle.compact.wrapped,true),
+   ("heap_drain",1,Handle.compact.wrapped.wrapped,true),("vector_splice",1,.splice,true),
    ("byte_vector",0,.bytes,true),("utf8_string",0,Handle.bytes.wrapped,true)]
 
 def lookup (name : String) (arity : Nat) : Option Rule :=

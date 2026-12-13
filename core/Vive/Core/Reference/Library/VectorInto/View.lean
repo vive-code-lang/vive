@@ -7,9 +7,9 @@ namespace Vive.Core.Reference.Library.VectorInto
 open Machine
 
 def viewCode : List Instr :=
-  [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1,.step (.len 2 3) 2 2,
-   .step (.openSlice 1 3 (.lit 0) (.reg 2)) 5 6,.ret true,.ret false,
-   .step (.endLoans [3]) 3 3,.step (.endLoans [3]) 4 4]
+  [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.len 3 2) 2 2,
+   .step (.openSlice 1 2 (.lit 0) (.reg 3)) 5 6,.ret true,.ret false,
+   .step (.endLoans [2]) 3 3,.step (.endLoans [2]) 4 4]
 
 abbrev View (q : CheckedProc) := Body q viewCode 2
 
@@ -30,15 +30,15 @@ theorem View.executes (h : View q) (x : Sized) : (slice x).runs p q 5 := by
   let n := word r.value.pending.size.toUInt64
   let data := some (Value.slice r.value.unread.toArray 0 r.value.unread.length)
   let s := #[b,none,none,none]
-  let t := #[b,none,none,v]
-  let u := #[b,none,n,v]
-  let a := #[b,data,n,v]
-  let out := #[b,data,n,none]
-  have borrow : runOp r.policy s r.mem (.borrow 3 0 ⟨true,[0]⟩) = .ok ⟨true,t,r.mem⟩ := rfl
-  have count : runOp r.policy t r.mem (.len 2 3) = .ok ⟨true,u,r.mem⟩ := rfl
-  have view : runOp r.policy u r.mem (.openSlice 1 3 (.lit 0) (.reg 2)) = .ok ⟨true,a,r.mem⟩ :=
+  let t := #[b,none,v,none]
+  let u := #[b,none,v,n]
+  let a := #[b,data,v,n]
+  let out := #[b,data,none,n]
+  have borrow : runOp r.policy s r.mem (.borrow 2 0 ⟨true,[0]⟩) = .ok ⟨true,t,r.mem⟩ := rfl
+  have count : runOp r.policy t r.mem (.len 3 2) = .ok ⟨true,u,r.mem⟩ := rfl
+  have view : runOp r.policy u r.mem (.openSlice 1 2 (.lit 0) (.reg 3)) = .ok ⟨true,a,r.mem⟩ :=
     project r.value x.property (cap := r.cap) rfl rfl
-  have end_ : runOp r.policy a r.mem (.endLoans [3]) = .ok ⟨true,out,r.mem⟩ := rfl
+  have end_ : runOp r.policy a r.mem (.endLoans [2]) = .ok ⟨true,out,r.mem⟩ := rfl
   dsimp only [slice,Adapter.Call.runs]
   rw [frame,entry_vacant_locals h.vacant]
   refine ⟨out,?_,rfl⟩

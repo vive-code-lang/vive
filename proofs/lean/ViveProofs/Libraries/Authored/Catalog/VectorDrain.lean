@@ -3,7 +3,7 @@ import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorDrain.Open
 import Vive.Core.Reference.Library.VectorDrain.Close
-import Vive.Core.Reference.Library.VectorDrain.View
+import Vive.Core.Reference.Library.VectorInto.View
 
 /-! Select specifications for arbitrary element types. Drain close is
 available for types with ordinary destruction. -/
@@ -34,17 +34,17 @@ def endpoint (back : Bool) : Rule :=
     ("Transfers the " ++ side ++ " unread resident to the caller")
     "An exhausted drain retains its state and leaves the item slot vacant"
     "Preserves the other residents, capacity and memory" "constant"
-    (VectorDrain.pop back) (VectorDrain.pop? back)
+    (VectorDrain.pop back) (VectorInto.Query.pop back).certify?
 
 def count : Rule :=
   rule "VectorDrain.length" "A reference to a drain"
     "Returns the count of unread residents as a word" "Always succeeds"
-    "Preserves the reference and memory" "constant" VectorDrain.length VectorDrain.measure?
+    "Preserves the reference and memory" "constant" VectorDrain.length VectorInto.Query.length.certify?
 
 def view : Rule :=
   rule "VectorDrain.slice" "A reference to a drain with a word count"
     "Lends the unread residents in order" "Always succeeds"
-    "Preserves the reference and memory" "constant" VectorDrain.slice VectorDrain.view?
+    "Preserves the reference and memory" "constant" VectorDrain.slice VectorInto.view?
 
 def recover : Rule :=
   rule "VectorDrain.finish" "A drain with a word count"

@@ -7,8 +7,25 @@ import std.rearrange (vector_rotate)
 # Its front and back steps never keep an item or grow the vector.
 pub opaque record VectorIntoIter<T> cursor:compact<T>
 
-places: word
+# A drain must recover its retained prefix even after the last transfer.
+pub resource VectorDrain<T> cursor:compact<T>
 
+family Unread prefix Position parent
+  namespace prefix
+    pub fn len<T> {parent}:&Position<T> -> n:word => parent.cursor.len
+    pub fn slice<T> {parent}:&Position<T> -> view:T[]
+      cursor := &parent.cursor
+      view = cursor[..]
+
+    static for step _ in IterSteps
+      pub fn step<T> edit {parent}:Position<T> -> item:T
+        with edit parent as cursor
+          compact.{step} cursor item ?
+
+instantiate Unread vector_into VectorIntoIter iter
+instantiate Unread vector_drain VectorDrain drain
+
+places: word
 places item:T vec:Vector<T>
 places drain:VectorDrain<T> iter:VectorIntoIter<T>
 
@@ -18,30 +35,13 @@ namespace vector_into
     compact.open cursor vec
     pack iter cursor
 
-  static for step _ in IterSteps
-    pub fn step<T> edit iter -> item
-      with edit iter as ..
-        compact.{step} cursor item ?
-
-  pub fn len<T> edit iter -> n
-    with edit iter as ..
-      n = cursor.len
-
-  # Borrow only the contiguous interval between the two consuming endpoints.
-  pub fn slice<T>(edit iter:&VectorIntoIter<T>) -> view:T[]
-    let n
-    cursor := &iter.cursor
-    n = cursor.len
-    if try slice.open(view, cursor, 0, n) return
-    fail
-
   # Recover the remaining owners in their original order and capacity.
   pub fn remaining<T> take iter -> vec ! vec
     unpack iter cursor
     invoke compact_finish cursor vec either
 
   pub fn release_empty<T> take iter ! iter
-    let left vec
+    let vec
     with move iter as ..
       guard cursor.len == 0 else retained
       compact.close vec cursor else retained
@@ -52,43 +52,21 @@ namespace vector_into
       fail
       done:
 
-# The drain owns the vector until the caller explicitly recovers it. Its
-# inner cursor can reach only the selected interval, in either direction.
-pub resource VectorDrain<T> inner:VectorIntoIter<T>
-
 namespace vector
   pub fn drain<T> take vec, first end -> drain ! vec
-    let cursor:compact<T>, inner:VectorIntoIter<T>
+    let cursor:compact<T>
     size := vec.len
     # [prefix, selected, tail] becomes [prefix, tail, selected].
     rotate .. end size ?
     keep := size -% (end -% first)
     compact.open cursor vec keep ?
-    pack inner cursor
-    pack drain inner
-
-  pub fn drain_len<T>(edit drain:&VectorDrain<T>) -> n
-    inner := &drain.inner
-    cursor := &inner.cursor
-    n = cursor.len
-
-  pub fn drain_slice<T>(edit drain:&VectorDrain<T>) -> view:T[]
-    inner := &drain.inner
-    if try invoke into_slice(inner, view) return
-    fail
-
-static for step _ in IterSteps
-  pub fn vector_drain_{step}<T> edit drain -> item
-    with edit drain as ..
-      invoke vector_into_{step} inner item ?
+    pack drain cursor
 
 namespace vector_drain
   pub fn finish_empty<T> take drain -> vec ! drain
-    let count
-    with move drain as ..
-      invoke vector_into_len inner count?
-      guard count == 0
-      invoke vector_into_remaining inner vec either
+    with move drain as cursor
+      guard cursor.len == 0
+      compact.close vec cursor ?
 
   pub fn close<T> take drain -> vec ! drain
     let item

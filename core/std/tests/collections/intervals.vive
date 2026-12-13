@@ -25,3 +25,9 @@ pub fn main()
   using copy := heap_iter_clone(root, walk)?
   using lower := heap_iter_next_back(root, edit walk)?
   guard lower.rank == 3, top.rank == 11, heap_iter_len(root, copy)? == 2
+
+  using items := vec.into_iter(vec.filled(3, Score(7))?)?
+  taken := vec.into_next(edit items)?
+  using unread := &items
+  using rest := vec.into_slice(unread)?
+  guard taken.rank == 7, vec.into_len(unread)? == 2, rest[1].rank == 7

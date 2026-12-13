@@ -18,7 +18,7 @@ def Types.native (t : Types) (l : Native.Lowering) : C.Compaction.Into.Types :=
 def Kind.native (k : Kind) (t : Types) (l : Native.Lowering) : Method :=
   match k with
   | .begin_ => .begin_
-  | .query .length => .count
+  | .query .length => .count (l.layout.ctype (.ref t.wrapper)) (l.layout.ctype (.ref (.compact t.element)))
   | .query (.pop b) => .take b
   | .view => .view (l.layout.ctype (.ref t.wrapper)) (l.layout.ctype (.ref (.compact t.element)))
   | .release => .release
@@ -47,7 +47,7 @@ def helper? (index : Index out) (types : C.Compaction.Into.Types) (sym : String)
 
 def child? (index : Index out) (types : C.Compaction.Into.Types) : (m : Method) → Option (Child index types m)
   | .recover sym => helper? index types sym
-  | .begin_ | .take _ | .count | .view .. | .release => some ()
+  | .begin_ | .take _ | .count .. | .view .. | .release => some ()
 
 structure Image (g : Checked) (l : Native.Lowering) (name : String) where
   input : Source g name

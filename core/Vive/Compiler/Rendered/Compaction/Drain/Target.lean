@@ -18,9 +18,8 @@ abbrev NativeTypes := C.Compaction.Drain.Types
 
 def Types.native (t : Types) (l : Native.Lowering) : NativeTypes :=
   let ty := l.layout.ctype
-  let wrap := fun f => t.record.elim "" (fun r => ty (f r))
-  ⟨⟨ty t.element,wrap Wrappers.inner,(l.layout.hostBinding t.element).isSome⟩,wrap Wrappers.outer,
-    wrap (fun r => .ref r.outer),wrap (fun r => .ref r.inner),ty (.ref (.compact t.element))⟩
+  ⟨⟨ty t.element,t.record.elim "" ty,(l.layout.hostBinding t.element).isSome⟩,
+    t.record.elim "" (fun r => ty (.ref r)),ty (.ref (.compact t.element))⟩
 
 def Declarations (decls : List String) (t : NativeTypes) (k : Kind) :=
   (k.range = true ∨ C.Compaction.Drain.Layout decls t) ∧
@@ -30,13 +29,13 @@ instance : Decidable (Declarations ds t k) := by unfold Declarations; infer_inst
 
 structure Moves (r : Registry) (t : NativeTypes) (cert : Exchange → Type) where
   shape : Exchange
-  element : shape.element = t.inner.element
+  element : shape.element = t.cursor.element
   complete : shape.Complete r.types
   body : cert shape
 
 def Moves.read? (r : Registry) (t : NativeTypes) {cert : Exchange → Type} (read : (e : Exchange) → Option (cert e)) :
     Option (Moves r t cert) := do
-  let e ← C.Compaction.Rearrange.exchange? r.types t.inner.element
+  let e ← C.Compaction.Rearrange.exchange? r.types t.cursor.element
   return ⟨e.val,e.property.1,e.property.2,← read e.val⟩
 
 structure Releases (r : Registry) (l : Native.Lowering) (elem : Ty) where
@@ -65,10 +64,10 @@ def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w
   | .reverse => Moves r (t.native l) (fun e => PLift (C.Compaction.Rearrange.Reverses w e ordered))
   | .rotate => Moves r (t.native l) (C.Compaction.Rearrange.Rotation lookup w)
   | .begin_ => Moves r (t.native l) (C.Compaction.Drain.Begins lookup w (t.native l))
-  | .pop b => C.Compaction.Drain.Takes lookup w (t.native l) b
-  | .count => PLift (C.Compaction.Form w (C.Compaction.Drain.count (t.native l)))
-  | .view => C.Compaction.Drain.Views lookup w (t.native l)
-  | .finish => C.Compaction.Drain.Finishes lookup w (t.native l)
+  | .pop b => PLift (C.Compaction.Into.Form w (t.native l).cursor (.take b))
+  | .count => PLift (C.Compaction.Into.Form w (t.native l).cursor (.count (t.native l).wrapperRef (t.native l).cursorRef))
+  | .view => PLift (C.Compaction.Into.Form w (t.native l).cursor (.view (t.native l).wrapperRef (t.native l).cursorRef))
+  | .finish => PLift (C.Compaction.Form w (C.Compaction.Drain.finish (t.native l)))
   | .close => Cleanup r l t lookup w
 
 def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) (ordered := false) :
@@ -78,10 +77,10 @@ def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) 
   | .reverse => Moves.read? r u fun e => (C.Compaction.Rearrange.reverse e ordered).certify w
   | .rotate => Moves.read? r u (C.Compaction.Rearrange.rotation? lookup w)
   | .begin_ => Moves.read? r u (C.Compaction.Drain.begins? lookup w u)
-  | .pop b => C.Compaction.Drain.takes? lookup w u b
-  | .count => (C.Compaction.Drain.count u).certify w
-  | .view => C.Compaction.Drain.views? lookup w u
-  | .finish => C.Compaction.Drain.finishes? lookup w u
+  | .pop b => C.Compaction.Into.certify w u.cursor (.take b)
+  | .count => C.Compaction.Into.certify w u.cursor (.count u.wrapperRef u.cursorRef)
+  | .view => C.Compaction.Into.certify w u.cursor (.view u.wrapperRef u.cursorRef)
+  | .finish => (C.Compaction.Drain.finish u).certify w
   | .close => do
     let release ← Releases.read? r l t.element w
     return ⟨release,← C.Compaction.Drain.closes? lookup w u release.callee.symbol⟩

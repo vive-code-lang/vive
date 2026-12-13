@@ -4,6 +4,7 @@ import Vive.Compiler.Load
 import Vive.C.RuntimeHeader
 import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
+import Vive.Compiler.Rendered.Compaction.Drain.Ordered
 import Vive.C.Exchange.Locator
 import ViveProofs.Renderer.BufferEnd.Read
 import ViveProofs.ABI.Resources.Aligned.Public
@@ -109,3 +110,27 @@ run_cmd
         if (ViveProofs.Renderer.BufferEnd.inspect v.product f {} pc).isNone then throwError "missing product insertion"
         if (ViveProofs.Renderer.BufferEnd.packet short (l.emitter f) {} pc).isSome then
           throwError "accepted a partial product insertion"
+
+open Compiler.Rendered.Compaction in
+run_cmd
+  for (path,root) in [("vector-cursor-slice/workload","cursor_owner"),
+      ("vector-drain/range","range_trace"),("vector-iteration/trace","iterator_trace")] do
+    let source ← Compiler.load ("../../core/bench/" ++ path ++ ".vive")
+    let (src,_) ← IO.ofExcept (source.prepareRoots root)
+    let req : Compiler.Rendered.Request := {symbol := "vive_cursor"}
+    let l := (← IO.ofExcept (req.prepare src root)).lowering
+    let product ← IO.ofExcept (Compiler.Rendered.Emitted.read l)
+    let idx := C.Scalar.DefinitionIndex.prepare C.Compaction.worker product.unit.definitions
+    let drain := Drain.targets l.graph
+    unless (Drain.casesFor idx src root drain).length = drain.length do
+      throwError "{root}: unrecognized drain worker"
+    let iter := Into.images idx (Into.sources src l.graph drain)
+    for q in l.graph.procs do
+      if q.decl.sourceName.startsWith "vector_into_" && !iter.any (·.1 == q.decl.name) then
+        throwError "{root}: unrecognized {q.decl.sourceName}"
+    for ⟨_,im⟩ in iter do
+      if im.input.kind = .query (.pop false) then
+        let stale := im.definition.val.text.replace ".read++" ".read"
+        if let some w := C.Compaction.worker stale then
+          if (C.Compaction.Into.certify w (im.input.types.native l) (.take false)).isSome then
+            throwError "accepted a front step that left the resident available"

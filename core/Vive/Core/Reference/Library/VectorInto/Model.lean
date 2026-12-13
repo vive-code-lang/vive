@@ -40,13 +40,14 @@ def visit (back : Bool) (c : Core.Compaction α) := match pop back c with
   | some (x,d) => (d,some x)
   | none => (c,none)
 
-def Query.reply (q : Query) (c : Cursor) : Cursor × Option Value := match q with
-  | .length => (c,some (.word c.pending.size.toUInt64))
-  | .pop back => visit back c
-
 def Query.call (q : Query) (r : Request) : Adapter.Call :=
-  let (end_,result) := q.reply r.value
-  ⟨pair r.cap r.value none,r.mem,r.policy,0,result.isSome,pair r.cap end_ result,r.mem⟩
+  match q with
+  | .length =>
+    let ref := some (Value.reference (iterator r.cap r.value))
+    ⟨#[ref,none],r.mem,r.policy,0,true,#[ref,word r.value.pending.size.toUInt64],r.mem⟩
+  | .pop back =>
+    let (end_,result) := visit back r.value
+    ⟨pair r.cap r.value none,r.mem,r.policy,0,result.isSome,pair r.cap end_ result,r.mem⟩
 
 def slice (x : Sized) : Adapter.Call :=
   let r := x.val

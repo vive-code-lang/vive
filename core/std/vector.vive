@@ -20,9 +20,9 @@ pub import std.vector_iter (
 )
 pub import std.vector_into_iter (
   VectorIntoIter as IntoIter, vector_into_iter as into_iter, vector_into_len as into_len,
-  vector_into_next as into_next, vector_into_next_back as into_next_back,
+  vector_into_next as into_next, vector_into_next_back as into_next_back, vector_into_slice as into_slice,
   vector_into_remaining as into_remaining, vector_into_release_empty as into_release_empty,
   VectorDrain as Drain, vector_drain as drain, vector_drain_len as drain_len,
-  vector_drain_next as drain_next, vector_drain_next_back as drain_next_back,
+  vector_drain_next as drain_next, vector_drain_next_back as drain_next_back, vector_drain_slice as drain_slice,
   vector_drain_close as drain_close, vector_drain_finish_empty as drain_finish_empty
 )

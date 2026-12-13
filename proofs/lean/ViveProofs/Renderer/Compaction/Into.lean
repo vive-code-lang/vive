@@ -49,7 +49,7 @@ theorem take (method : im.input.kind = .query (.pop back)) (r : VectorInto.Reque
     let call := (VectorInto.Query.pop back).call r
     let moved := advanced c back
     call.runs g im.input.proc 4 ∧ call.ok = true ∧ call.out = VectorInto.pair r.cap next (some item) ∧
-    im.worker.Completes im.lookup im.worker.entry s ⟨true,delivered s moved (.item item),4,[]⟩ ∧
+    im.worker.Completes im.lookup im.worker.entry s ⟨true,delivered im.worker.locals.isEmpty s moved (.item item),4,[]⟩ ∧
     layout.Access r.cap (positionAt c back) ∧ c.storage.data (positionAt c back) = some item ∧
     moved.storage.base = c.storage.base ∧ moved.storage.data = c.storage.data ∧ moved.Models r.cap next := by
   obtain ⟨valid,cell,remain⟩ := projected model taken
@@ -59,8 +59,8 @@ theorem take (method : im.input.kind = .query (.pop back)) (r : VectorInto.Reque
     unfold positionAt; split <;> omega
   refine ⟨(im.body method).down.executes r,?_,?_,(im.implements method).take arg valid model.room cell,
     range,cell,?_,?_,remain⟩
-  · simp [VectorInto.Query.call,VectorInto.Query.reply,VectorInto.visit,taken]
-  · simp [VectorInto.Query.call,VectorInto.Query.reply,VectorInto.visit,taken]
+  · simp [VectorInto.Query.call,VectorInto.visit,taken]
+  · simp [VectorInto.Query.call,VectorInto.visit,taken]
   · cases back <;> rfl
   · cases back <;> rfl
 
@@ -79,17 +79,17 @@ theorem exhausted (method : im.input.kind = .query (.pop back)) (r : VectorInto.
     (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) (done : VectorInto.pop back r.value = none) :
     let call := (VectorInto.Query.pop back).call r
     call.runs g im.input.proc 4 ∧ call.ok = false ∧ call.out = call.args ∧
-    im.worker.Completes im.lookup im.worker.entry s ⟨false,returned s c,4,[]⟩ ∧
-    ∀ loc, loc ≠ tmp → returned s c loc = s loc := by
+    im.worker.Completes im.lookup im.worker.entry s ⟨false,returned im.worker.locals.isEmpty s c,4,[]⟩ ∧
+    ∀ loc, loc ≠ tmp → returned im.worker.locals.isEmpty s c loc = s loc := by
   have eq : c.read = c.storage.len := by simpa [empty _ done] using model.len_eq.symm
-  refine ⟨(im.body method).down.executes r,?_,?_,(im.implements method).exhausted arg eq,fun _ => returned_places arg⟩ <;>
-    simp [VectorInto.Query.call,VectorInto.Query.reply,VectorInto.visit,done]
+  refine ⟨(im.body method).down.executes r,?_,?_,(im.implements method).exhausted arg eq,fun _ => returned_places _ arg⟩ <;>
+    simp [VectorInto.Query.call,VectorInto.visit,done]
 
 theorem length (method : im.input.kind = .query .length) (r : VectorInto.Request)
     (model : c.Models r.cap r.value) (arg : s resident = some (.cursor c)) :
     let n := r.value.pending.size.toUInt64
     (VectorInto.Query.length.call r).runs g im.input.proc 4 ∧
-    im.worker.Completes im.lookup im.worker.entry s ⟨true,delivered s c (.word n),4,[]⟩ := by
+    im.worker.Completes im.lookup im.worker.entry s ⟨true,(referenced s).write dst (.word n),4,[]⟩ := by
   have eq : c.count = r.value.pending.size := model.unread
   exact ⟨(im.body method).down.executes r,by rw [←eq]; exact (im.implements method).length arg⟩
 
@@ -123,7 +123,7 @@ theorem release (method : im.input.kind = .release) (x : VectorInto.Consuming)
     call.ok = out.ok ∧
     (if x.val.value.pending.size = 0 then
       out.freed = [⟨c.storage.base,x.val.cap⟩] ∧ call.final.held = x.val.mem.held - x.val.cap ∧
-      out.state tmp = some (.buffer .empty)
+      out.state backing = some (.buffer .empty)
     else out.freed = [] ∧ call.out = call.args ∧ call.final = x.val.mem ∧ out.state resident = s resident) := by
   have no : c.kept = 0 := by simp [model.kept_eq,x.property.1]
   have count_ : c.count = x.val.value.pending.size := model.unread

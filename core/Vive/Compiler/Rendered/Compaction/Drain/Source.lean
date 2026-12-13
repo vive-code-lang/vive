@@ -2,11 +2,11 @@
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.VectorDrain.Open
 import Vive.Core.Reference.Library.VectorDrain.Close
-import Vive.Core.Reference.Library.VectorDrain.View
+import Vive.Core.Reference.Library.VectorInto.View
 import Vive.Core.Typing.Operands
 
 /-! A range operation fixes its element type. A drain operation also
-fixes the two nominal one-field wrappers around the compaction cursor. -/
+fixes the nominal type of its compaction cursor's wrapper. -/
 namespace Vive.Compiler.Rendered.Compaction.Drain
 open Core Reference.Library
 
@@ -28,47 +28,42 @@ def Kind.named? : String → Option Kind
 
 def Kind.range : Kind → Bool | .reverse | .rotate => true | _ => false
 
-structure Wrappers where
-  inner : Ty
-  outer : Ty
-  deriving DecidableEq
-
 structure Types where
   element : Ty
-  record : Option Wrappers
+  record : Option Ty
   deriving DecidableEq
 
-def parameters (e : Ty) (w : Wrappers) : Kind → List (Ty × Bool)
+def parameters (e w : Ty) : Kind → List (Ty × Bool)
   | .reverse => [(.buf e,true),(.word,true),(.word,true)]
   | .rotate => [(.buf e,true),(.word,true),(.word,true),(.word,true)]
-  | .begin_ => [(.buf e,true),(.word,true),(.word,true),(w.outer,false)]
-  | .pop _ => [(w.outer,true),(e,false)]
-  | .count => [(.ref w.outer,true),(.word,false)]
-  | .view => [(.ref w.outer,true),(.slice e,false)]
-  | .finish | .close => [(w.outer,true),(.buf e,false)]
+  | .begin_ => [(.buf e,true),(.word,true),(.word,true),(w,false)]
+  | .pop _ => [(w,true),(e,false)]
+  | .count => [(.ref w,true),(.word,false)]
+  | .view => [(.ref w,true),(.slice e,false)]
+  | .finish | .close => [(w,true),(.buf e,false)]
 
-def variables (e : Ty) (w : Wrappers) : Kind → List Ty
+def variables (e : Ty) : Kind → List Ty
   | .reverse => [.word,.word,.word]
   | .rotate => [.word]
-  | .begin_ => [.compact e,w.inner,.word,.word,.word]
-  | .pop _ => [w.inner]
-  | .count => [.ref w.inner,.ref (.compact e)]
-  | .view => [.ref w.inner]
-  | .finish => [.word,w.inner]
+  | .begin_ => [.compact e,.word,.word,.word]
+  | .pop _ => [.compact e]
+  | .count => [.ref (.compact e)]
+  | .view => [.ref (.compact e),.word]
+  | .finish => [.compact e,.word]
   | .close => [e]
 
-def fields (g : Checked) (q : CheckedProc) (e : Ty) (k : Kind) : Option Wrappers → Prop
+def fields (g : Checked) (q : CheckedProc) (e : Ty) (k : Kind) : Option Ty → Prop
   | none => k.range = true
   | some w =>
     let f := (Typing.env g q.decl default).fields
-    k.range = false ∧ f w.outer = some [w.inner] ∧ f w.inner = some [.compact e]
+    k.range = false ∧ f w = some [.compact e]
 
 instance : Decidable (fields g q e k w) := by unfold fields; split <;> infer_instance
 
 def Frame (g : Checked) (q : CheckedProc) (t : Types) (k : Kind) :=
-  let w := t.record.getD ⟨.word,.word⟩
+  let w := t.record.getD .word
   Kind.named? q.decl.sourceName = some k ∧ fields g q t.element k t.record ∧
-    q.decl.args.map (fun v => (v.ty,v.live)) = parameters t.element w k ∧ q.decl.locals.map (·.ty) = variables t.element w k
+    q.decl.args.map (fun v => (v.ty,v.live)) = parameters t.element w k ∧ q.decl.locals.map (·.ty) = variables t.element k
 
 instance : Decidable (Frame g q t k) := by unfold Frame; infer_instance
 
@@ -79,18 +74,17 @@ def Types.read (g : Checked) (q : CheckedProc) (k : Kind) : Option Types := do
   let f := (Typing.env g q.decl default).fields
   let slot := if k = .begin_ then 3 else 0
   let outer := (← q.decl.args[slot]?).ty.referent
-  let [inner] ← f outer | none
-  let [.compact e] ← f inner | none
-  return ⟨e,some ⟨inner,outer⟩⟩
+  let [.compact e] ← f outer | none
+  return ⟨e,some outer⟩
 
 def Meaning (g : Checked) (q : CheckedProc) : Kind → Type
   | .reverse => PLift (Rearrange.Reverse.Certificate q)
   | .rotate => Rearrange.Rotate.Certificate g q
   | .begin_ => VectorDrain.Begins g q
-  | .pop b => VectorDrain.Takes b g q
-  | .count => PLift (VectorDrain.Measures q)
-  | .view => VectorDrain.View g q
-  | .finish => VectorDrain.Finishes g q
+  | .pop b => PLift ((VectorInto.Query.pop b).Certificate q)
+  | .count => PLift (VectorInto.Query.length.Certificate q)
+  | .view => PLift (VectorInto.View q)
+  | .finish => PLift (VectorDrain.Finishes q)
   | .close => VectorDrain.Closes g q
 
 def meaning? (g : Checked) (q : CheckedProc) (k : Kind) : Option (Meaning g q k) :=
@@ -98,10 +92,10 @@ def meaning? (g : Checked) (q : CheckedProc) (k : Kind) : Option (Meaning g q k)
   | .reverse => body? q Rearrange.Reverse.code 3
   | .rotate => Rearrange.Rotate.Certificate.read? g q
   | .begin_ => VectorDrain.Begins.read? g q
-  | .pop b => VectorDrain.Takes.read? b g q
-  | .count => body? q VectorDrain.lenCode 2
-  | .view => VectorDrain.View.read? g q
-  | .finish => VectorDrain.Finishes.read? g q
+  | .pop b => body? q (VectorInto.Query.pop b).code 1
+  | .count => body? q VectorInto.Query.length.code 1
+  | .view => body? q VectorInto.viewCode 2
+  | .finish => body? q VectorDrain.finishCode 2
   | .close => VectorDrain.Closes.read? g q
 
 structure Source (g : Checked) (name : String) where

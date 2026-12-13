@@ -11,8 +11,9 @@ variable {w : Worker} {t : Types} {s : State α} {c : Cursor α} {lookup : Looku
 def full (c : Cursor α) : View α :=
   ⟨if c.count = 0 then none else some ⟨c.storage,c.read⟩,c.count⟩
 
-def referenced (s : State α) := s.write addr (.reference resident)
-def measured (s : State α) (c : Cursor α) := (referenced s).write tmp (.word c.count.toUInt64)
+def referenced (s : State α) := s.write tmp (.reference resident)
+def reported (s : State α) (c : Cursor α) := (referenced s).write dst (.word c.count.toUInt64)
+def measured (s : State α) (c : Cursor α) := (referenced s).write count (.word c.count.toUInt64)
 def borrowed (s : State α) (c : Cursor α) := (measured s c).write dst (.view (full c))
 
 theorem fits64 (fit : l.Fits cap) (size : l.bits ≤ 64) (ok : n ≤ cap) : n < 2^64 := by
@@ -25,16 +26,29 @@ theorem word_eq (ok : n < 2^64) : n.toUInt64.toNat = n := by
   simpa [UInt64.toNat_ofNat] using Nat.mod_eq_of_lt ok
 
 private theorem deref (ready : s resident = some (.cursor c)) :
-    (referenced s).loadCursor (.deref addr) = some c := by
-  simp [State.loadCursor,referenced,State.cursor,show resident ≠ addr by decide,ready]
+    (referenced s).loadCursor (.deref tmp) = some c := by
+  simp [State.loadCursor,referenced,State.cursor,show resident ≠ tmp by decide,ready]
+
+theorem Form.length (f : Form w t (.count p q)) (ready : s resident = some (.cursor c)) :
+    w.Completes lookup w.entry s ⟨true,reported s c,4,[]⟩ := by
+  let post := reported s c
+  have done : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
+  have jump := done.jump (pc:="L2") f.fetch
+  have size := jump.measure (pc:="L1") f.fetch (deref ready)
+  rw [f.entry]
+  exact size.borrow f.fetch
+
+theorem reported_places (s : State α) (c : Cursor α) :
+    reported s c dst = some (.word c.count.toUInt64) ∧ reported s c resident = s resident := by
+  simp [reported,referenced,show resident ≠ dst by decide,show resident ≠ tmp by decide]
 
 private theorem open_view (ready : s resident = some (.cursor c)) (bound : c.count < 2^64) (inside : c.read ≤ c.storage.len) :
-    (Operation.slice dst (.deref addr) zero (.load (.outer tmp)) ty).step (measured s c) "L5" "L6" =
+    (Operation.slice dst (.deref tmp) zero (.load (.outer count)) ty).step (measured s c) "L5" "L6" =
       some (.go "L5" (borrowed s c) []) := by
-  have arg : (measured s c).loadCursor (.deref addr) = some c := by
-    simp [State.loadCursor,State.cursor,measured,referenced,show addr ≠ tmp by decide,
-      show resident ≠ tmp by decide,show resident ≠ addr by decide,ready]
-  have len : position (measured s c) (.load (.outer tmp)) = some c.count := by
+  have arg : (measured s c).loadCursor (.deref tmp) = some c := by
+    simp [State.loadCursor,State.cursor,measured,referenced,show tmp ≠ count by decide,
+      show resident ≠ count by decide,show resident ≠ tmp by decide,ready]
+  have len : position (measured s c) (.load (.outer count)) = some c.count := by
     simp only [position,measured,State.here,bind,Option.bind,word_eq bound]
     rfl
   have all : c.view 0 c.count = some (full c) := by simp [Cursor.view,full,Cursor.count,inside]
@@ -46,15 +60,15 @@ theorem Form.view (f : Form w t (.view p q)) (ready : s resident = some (.cursor
   have done : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
   have jump := done.jump (pc := "L5") f.fetch
   have slice := jump.test (pc := "L2") f.fetch (open_view ready bound inside)
-  have count := slice.measure (pc := "L1") f.fetch (deref ready)
+  have size := slice.measure (pc := "L1") f.fetch (deref ready)
   rw [f.entry]
-  exact count.borrow f.fetch
+  exact size.borrow f.fetch
 
 theorem borrowed_places (s : State α) (c : Cursor α) :
     borrowed s c dst = some (.view (full c)) ∧ borrowed s c resident = s resident ∧
-      ∀ p, p ≠ addr → p ≠ tmp → p ≠ dst → borrowed s c p = s p := by
+      ∀ p, p ≠ count → p ≠ tmp → p ≠ dst → borrowed s c p = s p := by
   refine ⟨State.here _,?_,?_⟩
-  · simp [borrowed,measured,referenced,show resident ≠ addr by decide,show resident ≠ tmp by decide,
+  · simp [borrowed,measured,referenced,show resident ≠ count by decide,show resident ≠ tmp by decide,
       show resident ≠ dst by decide]
   · intro p a b d; simp [borrowed,measured,referenced,a,b,d]
 

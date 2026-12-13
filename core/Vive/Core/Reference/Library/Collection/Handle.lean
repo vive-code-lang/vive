@@ -44,7 +44,7 @@ def treeInto := {sparse with
 def into := {sparse with owner:=tuple [sparse.owner,word "next"]}
 def setDrain := {sparse with owner:=tuple [into.owner,object "meta",word "mask",word "initial"]}
 def bytes := {dense with owner:=tuple [dense.owner,word "capacity"],capacity:=arg "capacity"}
-def splice := {compact with owner:=tuple [compact.wrapped.wrapped.owner,object "donor",word "cut",word "install"]}
+def splice := {compact with owner:=tuple [compact.wrapped.owner,object "donor",word "cut",word "install"]}
 
 def count (h : Handle) (shared := true) := Sequence.count [h.value shared] h.len
 def reserved (h : Handle) := Sequence.count [h.owner.ref] h.capacity

@@ -103,8 +103,8 @@ structure CursorReports where
 def cursorWorkers (source : Checked) (l : Native.Lowering) (root : String)
     (product := Thunk.mk fun _ => Rendered.Emitted.read l) : CursorReports := Id.run do
   let src := Rendered.Compaction.sources source l.graph
-  let iter := Rendered.Compaction.Into.sources source l.graph
   let range := Rendered.Compaction.Drain.targets l.graph
+  let iter := Rendered.Compaction.Into.sources source l.graph range
   if src.isEmpty && iter.isEmpty && range.isEmpty then return {}
   let out ← match product.get with
     | .ok out => pure out

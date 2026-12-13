@@ -6,33 +6,33 @@ If unread elements remain the caller retains its exact cursor. -/
 namespace Vive.C.Compaction.Into
 variable {w : Worker} {t : Types} {s : State α} {c : Cursor α} {lookup : Lookup}
 
-def counted (s : State α) (c : Cursor α) := (s.write addr (.cursor c)).write count (.word c.count.toUInt64)
+def counted (s : State α) (c : Cursor α) := (s.write tmp (.cursor c)).write count (.word c.count.toUInt64)
 def retained (s : State α) (c : Cursor α) := (counted s c).write resident (.cursor c)
-def released (s : State α) (c : Cursor α) := (counted s c).write tmp (.buffer .empty)
+def released (s : State α) (c : Cursor α) := (counted s c).write backing (.buffer .empty)
 def receipt (c : Cursor α) : Receipt := ⟨c.storage.base,c.storage.cap⟩
 
 def dispose (s : State α) (c : Cursor α) : Exit α :=
   if c.count = 0 then ⟨true,released s c,6,[.release (receipt c)]⟩ else ⟨false,retained s c,5,[]⟩
 
-private theorem loaded (s : State α) (c : Cursor α) : counted s c addr = some (.cursor c) := by
-  simp [counted,show addr ≠ count by decide]
+private theorem loaded (s : State α) (c : Cursor α) : counted s c tmp = some (.cursor c) := by
+  simp [counted,show tmp ≠ count by decide]
 
 private theorem checked (f : Form w t .release) (ready : s resident = some (.cursor c))
     (rest : w.Completes lookup (if c.count.toUInt64 = 0 then "L3" else "L6") (counted s c) post) :
     w.Completes lookup w.entry s (post.after 3 []) := by
   have test := rest.zero (pc := "L2") f.fetch (State.here _)
-  have at_ : (s.write addr (.cursor c)).loadCursor addr = some c := by simp [State.loadCursor,State.cursor,addr]
+  have at_ : (s.write tmp (.cursor c)).loadCursor tmp = some c := by simp [State.loadCursor,State.cursor,tmp]
   have measure := test.measure (pc := "L1") f.fetch at_
   rw [f.entry]
   exact measure.copy f.fetch ready
 
 private theorem close (done : c.read = c.storage.len) :
-    closeBlock.apply (counted s c) = some ("L4",(counted s c).write tmp (.buffer c.close)) := by
+    closeBlock.apply (counted s c) = some ("L4",(counted s c).write backing (.buffer c.close)) := by
   simp [closeBlock,Block.apply,Transfer.inputs,State.cursor,loaded,Block.run,
     Move.accepts,guard,NativeCall.apply,done,Reply.success,Transfer.write]
 
 private theorem free (kept : c.kept = 0) (empty_ : c.read = c.storage.len) :
-    (Operation.release tmp).step ((counted s c).write tmp (.buffer c.close)) "L8" "L5" =
+    (Operation.release backing).step ((counted s c).write backing (.buffer c.close)) "L8" "L5" =
       some (.go "L8" (released s c) [.release (receipt c)]) := by
   simp [Operation.step,Cursor.close,kept,empty_,released,receipt]
 
@@ -65,8 +65,8 @@ theorem Form.release (f : Form w t .release) (ready : s resident = some (.cursor
 
 theorem dispose_slots (ready : s resident = some (.cursor c)) :
     (dispose s c).state resident = s resident ∧
-      ∀ i, i ≠ addr → i ≠ tmp → i ≠ count → (dispose s c).state i = s i := by
-  have away (i : Scalar.Place) (a : i ≠ addr) (b : i ≠ tmp) (d : i ≠ count) :
+      ∀ i, i ≠ tmp → i ≠ backing → i ≠ count → (dispose s c).state i = s i := by
+  have away (i : Scalar.Place) (a : i ≠ tmp) (b : i ≠ backing) (d : i ≠ count) :
       (dispose s c).state i = s i := by
     unfold dispose
     split

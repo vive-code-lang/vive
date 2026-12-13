@@ -1241,7 +1241,7 @@ above to see the helper and its caller in one report.
 
 `renderedVectorInto` checks the complete consuming-vector operations
 in the emitted unit. For a borrowed view of the unread elements, run
-`./dev coverage core/bench/vector-cursor-slice/view.vive inspect`.
+`./dev coverage core/bench/vector-cursor-slice/view.vive into_view`.
 The report lists each source name, type, native symbol and operation. The reader
 checks the wrapper's single cursor field, the pointer typedefs for a
 shared view, the full worker bodies and the linked finish helper.
@@ -1323,8 +1323,10 @@ the modeled C pointer accesses, arithmetic and typed assignments.
 [Unit reader](../Vive/Compiler/Optimization/Exchange/Unit.lean) · [Entry assumptions](../../proofs/lean/ViveProofs/Renderer/Exchange/Bindings.lean) · [Execution theorem](../../proofs/lean/ViveProofs/Renderer/Exchange/Product.lean)
 
 `renderedVectorDrain` checks reversal, rotation and the seven drain
-methods in the selected C unit. To check a drain that borrows its inner
-iterator’s slice, run `./dev coverage core/bench/vector-cursor-slice/view.vive inspect`.
+methods in the selected C unit. The drain owns a single compaction
+cursor. It shares the consuming iterator’s endpoint, count and slice
+bodies. To check a drain that lends its unread interval, run
+`./dev coverage core/bench/vector-cursor-slice/view.vive drain_view`.
 The report lists each method present in that graph. The certificate ties
 the declared Core signature and its instruction body to the parsed C
 worker and its callees. Each exchange moves every declared leaf once,
@@ -1344,11 +1346,11 @@ invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words
 | --- | --- | --- |
 | `vector_reverse` | \(7+6\lfloor w/2\rfloor+2(w\bmod 2)\) on success | Reverse the selected interval of width \(w\) in place. Invalid bounds preserve the vector. |
 | `vector_rotate` | At most \(31+6w\) | Exchange adjacent intervals while preserving order in each. Both empty-side cases succeed immediately. |
-| `vector_drain` | Rotation plus 8 on success | Place the surviving prefix and suffix before the selected sequence, and open the cursor at their boundary. Invalid bounds retain the vector. |
-| `vector_drain_next`, `vector_drain_next_back` | 8 | Transfer the chosen endpoint. Exhaustion preserves the cursor and the result pointee. |
-| `vector_drain_len`, `vector_drain_slice` | 5, 9 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
-| `vector_drain_finish_empty` | 14 on success, 9 on refusal | Return the surviving vector when empty. Otherwise retain the drain. |
-| `vector_drain_close` | \(25+11n\) | Drop the \(n\) unread elements from the front and recover the surviving vector. |
+| `vector_drain` | Rotation plus 7 on success | Place the surviving prefix and suffix before the selected sequence, and open the cursor at their boundary. Invalid bounds retain the vector. |
+| `vector_drain_next`, `vector_drain_next_back` | 4 | Transfer the chosen endpoint. Exhaustion preserves the cursor and the result pointee. |
+| `vector_drain_len`, `vector_drain_slice` | 4, 5 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
+| `vector_drain_finish_empty` | 5 | Return the surviving vector when empty. Otherwise retain the drain. |
+| `vector_drain_close` | \(12+7n\) | Drop the \(n\) unread elements from the front and recover the surviving vector. |
 
 Each C block count suffices for the corresponding Core invocation. It
 includes the calls to nested Vive workers. The drop at each iteration

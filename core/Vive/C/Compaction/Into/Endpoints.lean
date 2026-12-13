@@ -10,20 +10,27 @@ variable {w : Worker} {t : Types} {s : State α} {c : Cursor α} {lookup : Looku
 
 abbrev loaded (s : State α) (c : Cursor α) := s.write tmp (.cursor c)
 def started (s : State α) (b : Buffer α) := (loaded s (b.openAt 0)).write initial (.cursor (b.openAt 0))
-def delivered (s : State α) (c : Cursor α) (x : Local α) := ((loaded s c).write dst x).write resident (.cursor c)
-def returned (s : State α) (c : Cursor α) := (loaded s c).write resident (.cursor c)
+def delivered (direct : Bool) (s : State α) (c : Cursor α) (x : Local α) :=
+  if direct then (s.write resident (.cursor c)).write dst x
+  else ((loaded s c).write dst x).write resident (.cursor c)
+def returned (direct : Bool) (s : State α) (c : Cursor α) :=
+  if direct then s else (loaded s c).write resident (.cursor c)
 def positionAt (c : Cursor α) (back : Bool) := if back then c.storage.len-1 else c.read
 def advanced (c : Cursor α) (back : Bool) := if back then c.retreat else c.advance
 
-theorem delivered_places (s : State α) (c : Cursor α) (v : Local α) :
-    delivered s c v resident = some (.cursor c) ∧ delivered s c v dst = some v ∧
-      ∀ i, i ≠ tmp → i ≠ dst → i ≠ resident → delivered s c v i = s i := by
-  refine ⟨State.here _,?_,?_⟩
-  · simp [delivered,dst,resident]
-  · intro i a b d; simp [delivered,loaded,a,b,d]
+theorem delivered_places (direct : Bool) (s : State α) (c : Cursor α) (v : Local α) :
+    delivered direct s c v resident = some (.cursor c) ∧ delivered direct s c v dst = some v ∧
+      ∀ i, i ≠ tmp → i ≠ dst → i ≠ resident → delivered direct s c v i = s i := by
+  have ne : resident ≠ dst := by decide
+  cases direct <;> simp only [delivered,Bool.false_eq_true,↓reduceIte,State.here,State.away _ ne,
+    State.away _ ne.symm,true_and]
+  all_goals intro i a b d; simp [loaded,a,b,d]
 
-theorem returned_places (ready : s resident = some (.cursor c)) (ne : i ≠ tmp) : returned s c i = s i := by
-  by_cases h : i = resident <;> simp [returned,loaded,h,ready,ne]
+theorem returned_places (direct : Bool) (ready : s resident = some (.cursor c)) (ne : i ≠ tmp) :
+    returned direct s c i = s i := by
+  cases direct
+  · by_cases h : i = resident <;> simp [returned,loaded,h,ready,ne]
+  · rfl
 
 private theorem begin_apply (ready : s src = some (.buffer b)) :
     beginBlock.apply s = some ("L1",loaded s (b.openAt 0)) := by
@@ -40,49 +47,57 @@ theorem Form.start (f : Form w t .begin_) (ready : s src = some (.buffer b)) :
 private theorem stored (x : Local α) : ((loaded s c).write dst x) tmp = some (.cursor c) := by
   simp [loaded,tmp,dst]
 
-theorem Form.length (f : Form w t .count) (ready : s resident = some (.cursor c)) :
-    w.Completes lookup w.entry s ⟨true,delivered s c (.word c.count.toUInt64),4,[]⟩ := by
-  let x := Local.word (α := α) c.count.toUInt64
-  let post := delivered s c x
-  have ret : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
-  have save := ret.copy (pc := "L2") f.fetch (stored (s := s) (c := c) x)
-  have from_ : (loaded s c).loadCursor tmp = some c := by simp [State.loadCursor,State.cursor,tmp,loaded]
-  have measure := save.measure (pc := "L1") f.fetch from_
-  rw [f.entry]
-  exact measure.copy f.fetch ready
-
-private theorem take_apply (lt : c.read < c.storage.len) (room : c.storage.len ≤ c.storage.cap)
+private theorem take_apply {home : Scalar.Place} (ready : s home = some (.cursor c))
+    (lt : c.read < c.storage.len) (room : c.storage.len ≤ c.storage.cap)
     (cell : c.storage.data (positionAt c back) = some x) :
-    (takeBlock t back).apply (loaded s c) = some ("L2",(loaded s (advanced c back)).write dst (.item x)) := by
+    (takeBlock t back home).apply s = some ("L2",(s.write home (.cursor (advanced c back))).write dst (.item x)) := by
   have front : c.read < c.storage.cap := by omega
   have last : c.storage.len-1 < c.storage.cap := by omega
   cases back <;> simp only [positionAt,Bool.false_eq_true,↓reduceIte] at cell
-  all_goals simp [takeBlock,Block.apply,Transfer.inputs,State.cursor,loaded,Block.run,Move.accepts,guard,
+  all_goals simp [takeBlock,Block.apply,Transfer.inputs,State.cursor,ready,Block.run,Move.accepts,guard,
     NativeCall.apply,Buffer.load,lt,front,last,cell,Reply.success,Transfer.write,advanced]
+
+private theorem Form.atStep (f : Form w t (.take back)) (layout : w.locals.isEmpty = direct) :
+    w.fetch label = (blocks t (.take back) direct).lookup label := by rw [f.fetch,layout]
 
 theorem Form.take (f : Form w t (.take back)) (ready : s resident = some (.cursor c))
     (lt : c.read < c.storage.len) (room : c.storage.len ≤ c.storage.cap)
     (cell : c.storage.data (positionAt c back) = some x) :
-    w.Completes lookup w.entry s ⟨true,delivered s (advanced c back) (.item x),4,[]⟩ := by
-  let post := delivered s (advanced c back) (.item x)
-  have ret : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret f.fetch
-  have save := ret.copy (pc := "L2") f.fetch (stored (s := s) (c := advanced c back) (.item x))
-  have step := save.transfer (pc := "L1") f.fetch (take_apply lt room cell)
+    w.Completes lookup w.entry s ⟨true,delivered w.locals.isEmpty s (advanced c back) (.item x),4,[]⟩ := by
+  let moved := advanced c back
   rw [f.entry]
-  exact step.copy f.fetch ready
+  cases layout : w.locals.isEmpty
+  · let post := delivered false s moved (.item x)
+    have ret : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret (f.atStep layout)
+    have save := ret.copy (pc:="L2") (f.atStep layout) (stored (s:=s) (c:=moved) (.item x))
+    have run_ := take_apply (t:=t) (s:=loaded s c) (home:=tmp) (State.here _) lt room cell
+    simp only [loaded,State.overwrite] at run_
+    have step := save.transfer (pc:="L1") (f.atStep layout) run_
+    exact step.copy (f.atStep layout) ready
+  · let post := delivered true s moved (.item x)
+    have ret : w.Completes lookup "L3" post ⟨true,post,1,[]⟩ := .ret (f.atStep layout)
+    have save := ret.jump (pc:="L2") (f.atStep layout)
+    have step := save.transfer (pc:="L1") (f.atStep layout) (take_apply ready lt room cell)
+    exact step.jump (f.atStep layout)
 
-private theorem empty_apply (done : c.read = c.storage.len) :
-    (takeBlock t back).apply (loaded s c) = some ("L4",loaded s c) := by
-  cases back <;> simp [takeBlock,Block.apply,Transfer.inputs,State.cursor,loaded,Block.run,
+private theorem empty_apply {home : Scalar.Place} (ready : s home = some (.cursor c)) (done : c.read = c.storage.len) :
+    (takeBlock t back home).apply s = some ("L4",s) := by
+  cases back <;> simp [takeBlock,Block.apply,Transfer.inputs,State.cursor,ready,Block.run,
     Move.accepts,guard,NativeCall.apply,done,Reply.success,Transfer.write]
 
 theorem Form.exhausted (f : Form w t (.take back)) (ready : s resident = some (.cursor c))
     (done : c.read = c.storage.len) :
-    w.Completes lookup w.entry s ⟨false,returned s c,4,[]⟩ := by
-  have ret : w.Completes lookup "L5" (returned s c) ⟨false,returned s c,1,[]⟩ := .ret f.fetch
-  have save := ret.copy (pc := "L4") f.fetch (State.here _)
-  have step := save.transfer (pc := "L1") f.fetch (empty_apply done)
+    w.Completes lookup w.entry s ⟨false,returned w.locals.isEmpty s c,4,[]⟩ := by
   rw [f.entry]
-  exact step.copy f.fetch ready
+  cases layout : w.locals.isEmpty
+  · let post := returned false s c
+    have ret : w.Completes lookup "L5" post ⟨false,post,1,[]⟩ := .ret (f.atStep layout)
+    have save := ret.copy (pc:="L4") (f.atStep layout) (State.here _)
+    have step := save.transfer (pc:="L1") (f.atStep layout) (empty_apply (State.here _) done)
+    exact step.copy (f.atStep layout) ready
+  · have ret : w.Completes lookup "L5" s ⟨false,s,1,[]⟩ := .ret (f.atStep layout)
+    have save := ret.jump (pc:="L4") (f.atStep layout)
+    have step := save.transfer (pc:="L1") (f.atStep layout) (empty_apply ready done)
+    exact step.jump (f.atStep layout)
 
 end Vive.C.Compaction.Into

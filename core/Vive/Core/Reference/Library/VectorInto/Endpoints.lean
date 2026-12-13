@@ -39,55 +39,53 @@ def begin? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter
 
 namespace Query
 
-def op : Query → Op
-  | .length => .len 1 2
-  | .pop false => .compactNext 2 1
-  | .pop true => .compactNextBack 2 1
+private def op (back : Bool) : Op := if back then .compactNextBack 2 1 else .compactNext 2 1
 
-def code (query : Query) : List Instr :=
-  [.step (.unpack 0 [2]) 1 1,.step query.op 2 (if query = .length then 2 else 4),
-   .step (.pack 0 [2]) 3 3,.ret true] ++ if query = .length then [] else [.step (.pack 0 [2]) 5 5,.ret false]
+def code : Query → List Instr
+  | .length =>
+    [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.len 1 2) 2 2,.step (.drop 2) 3 3,.ret true]
+  | .pop back =>
+    [.step (.unpack 0 [2]) 1 1,.step (op back) 2 4,.step (.pack 0 [2]) 3 3,.ret true,
+     .step (.pack 0 [2]) 5 5,.ret false]
 
 abbrev Certificate (k : Query) (q : CheckedProc) := Body q k.code 1
 
-theorem read (k : Query) (c : Cursor) :
-    runOp policy (opened cap c) m k.op = .ok ⟨(k.reply c).2.isSome,opened cap (k.reply c).1 (k.reply c).2,m⟩ := by
+private theorem read (back : Bool) (c : Cursor) :
+    let v := visit back c
+    runOp policy (opened cap c) m (op back) = .ok ⟨v.2.isSome,opened cap v.1 v.2,m⟩ := by
   have view : readCompact (opened cap c) 2 = .ok (cap,c) := rfl
-  cases k with
-  | length => rfl
-  | pop back =>
-    cases back <;> simp only [op,reply,visit,VectorInto.pop,runOp,view,bind,Except.bind,Bool.false_eq_true,↓reduceIte]
-    · cases c.next <;> rfl
-    · cases c.nextBack <;> rfl
-
-variable {k : Query}
-
-private theorem first (h : Certificate k q) : q.code[0]? = some (.step (.unpack 0 [2]) 1 1) := h.site 0
-private theorem ask (h : Certificate k q) : q.code[1]? = some (.step k.op 2 (if k = .length then 2 else 4)) := h.site 1
-
-private theorem exit (h : Certificate k q) (r : Request) :
-    let answer := k.reply r.value
-    let yes := answer.2.isSome
-    let at_ := if yes then 2 else if k = .length then 2 else 4
-    run p r.policy q r.mem 2 at_ (opened r.cap answer.1 answer.2) =
-      .ok (.returned yes (packed r.cap answer.1 answer.2),r.mem) := by
-  dsimp only
-  cases ok : (k.reply r.value).2.isSome
-  · cases k <;> try contradiction
-    exact (step (h.site 4) wrap).trans (ret (h.site 5))
-  · exact (step (h.site 2) wrap).trans (ret (h.site 3))
+  cases back <;> simp only [op,visit,VectorInto.pop,runOp,view,bind,Except.bind,Bool.false_eq_true,↓reduceIte]
+  · cases c.next <;> rfl
+  · cases c.nextBack <;> rfl
 
 theorem Certificate.executes (h : Certificate k q) (r : Request) : (k.call r).runs p q 4 := by
-  dsimp only [call,Adapter.Call.runs]
-  rw [frame,entry_vacant_locals h.vacant]
-  let result := k.reply r.value
-  refine ⟨packed r.cap result.1 result.2,?_,rfl⟩
-  exact (step (first h) unpack).trans ((step (ask h) (read k r.value)).trans (exit h r))
+  cases k with
+  | length =>
+    let v := some (Value.reference (iterator r.cap r.value))
+    let c := some (Value.reference (.compact r.cap r.value))
+    let n := word r.value.pending.size.toUInt64
+    have loan : runOp r.policy #[v,none,none] r.mem (.borrow 2 0 ⟨true,[0]⟩) = .ok ⟨true,#[v,none,c],r.mem⟩ := rfl
+    have len : runOp r.policy #[v,none,c] r.mem (.len 1 2) = .ok ⟨true,#[v,n,c],r.mem⟩ := rfl
+    have end_ : runOp r.policy #[v,n,c] r.mem (.drop 2) = .ok ⟨true,#[v,n,none],r.mem⟩ := by
+      have live : liveAt #[v,n,c] 2 = .ok (.reference (.compact r.cap r.value)) := rfl
+      simp only [runOp,live,Reference.release,bind,pure,Except.bind,Except.pure]
+      rfl
+    dsimp only [call,Adapter.Call.runs]
+    rw [frame,entry_vacant_locals h.vacant]
+    exact ⟨_,(step (h.site 0) loan).trans ((step (h.site 1) len).trans ((step (h.site 2) end_).trans (ret (h.site 3)))),rfl⟩
+  | pop back =>
+    let v := visit back r.value
+    dsimp only [call,Adapter.Call.runs]
+    rw [frame,entry_vacant_locals h.vacant]
+    refine ⟨packed r.cap v.1 v.2,(step (h.site 0) unpack).trans ((step (h.site 1) (read back r.value)).trans ?_),rfl⟩
+    cases (visit back r.value).2.isSome
+    · exact (step (h.site 4) wrap).trans (ret (h.site 5))
+    · exact (step (h.site 2) wrap).trans (ret (h.site 3))
 
 def certify? [DecidableEq Instr] (k : Query) (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation k.call p q) := do
   let cert ← body? q k.code 1
-  return ⟨⟨4,0⟩,Certificate.executes cert.down⟩
+  return ⟨⟨4,0⟩,by cases k <;> exact Certificate.executes cert.down⟩
 
 end Query
 end Vive.Core.Reference.Library.VectorInto

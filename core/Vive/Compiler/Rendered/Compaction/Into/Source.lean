@@ -36,7 +36,7 @@ def Kind.parameters (m : Kind) (t : Types) : List (Ty × Bool) :=
   match m with
   | .begin_ => [(.buf t.element,true),(t.wrapper,false)]
   | .query (.pop _) => [it,(t.element,false)]
-  | .query .length => [it,(.word,false)]
+  | .query .length => [(.ref t.wrapper,true),(.word,false)]
   | .view => [(.ref t.wrapper,true),(.slice t.element,false)]
   | .recover _ => [it,(.buf t.element,false)]
   | .release => [it]
@@ -44,8 +44,9 @@ def Kind.parameters (m : Kind) (t : Types) : List (Ty × Bool) :=
 def Kind.locals (m : Kind) (t : Types) : List Ty :=
   let cursor := Ty.compact t.element
   match m with
-  | .view => [.word,.ref cursor]
-  | .release => [.word,.buf t.element,cursor,.word]
+  | .query .length => [.ref cursor]
+  | .view => [.ref cursor,.word]
+  | .release => [.buf t.element,cursor,.word]
   | _ => [cursor]
 
 def Frame (p : Checked) (q : CheckedProc) (t : Types) (m : Kind) :=
@@ -66,7 +67,7 @@ def inspect? (p : Checked) (q : CheckedProc) : Option (Σ m, Meaning p q m) := d
   for k in [VectorInto.Query.length,.pop false,.pop true] do
     if let some proof := body? q k.code 1 then return ⟨.query k,proof⟩
   if let some proof := body? q VectorInto.viewCode 2 then return ⟨.view,proof⟩
-  if let some proof := body? q VectorInto.releaseCode 4 then return ⟨.release,proof⟩
+  if let some proof := body? q VectorInto.releaseCode 3 then return ⟨.release,proof⟩
   let r ← VectorInto.Recovery.read? p q
   return ⟨.recover r.finish.name,⟨r,rfl⟩⟩
 
@@ -92,10 +93,12 @@ def source (g : Checked) (name : String) : Option (Source g name) := do
     if ok : Frame g proc types m then return ⟨proc,h,m,types,ok,proof⟩
     none
 
-def sources (g targets : Checked) : List (Σ name,Source g name) :=
+def sources (g targets : Checked) (drains : List String) : List (Σ name,Source g name) :=
   targets.procs.filterMap fun q => do
     let _ ← item? q
     let name := q.decl.name
+    -- Drain methods use the same cursor bodies and have their own report.
+    guard (!drains.contains name)
     return ⟨name,← source g name⟩
 
 end Vive.Compiler.Rendered.Compaction.Into

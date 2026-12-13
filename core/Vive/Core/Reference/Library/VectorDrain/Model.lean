@@ -11,7 +11,7 @@ open Rearrange (Input between)
 def outside (x : Input) := x.xs.take x.first.toNat ++ x.xs.drop x.stop.toNat
 def selected (x : Input) := between x.xs x.first.toNat x.stop.toNat
 def cursor (x : Input) : Cursor := ⟨(outside x).toArray,0,selected x⟩
-def drain (cap : Nat) (c : Cursor) : Value := .record [iterator cap c]
+abbrev drain := iterator
 def pair (cap : Nat) (c : Cursor) (result : Option Value := none) : Slots := #[some (drain cap c),result]
 
 def begin_ (x : Input) : Adapter.Call :=
@@ -25,14 +25,8 @@ def pop (back : Bool) (r : Request) : Adapter.Call :=
   let (end_,item) := visit back r.value
   ⟨pair r.cap r.value,r.mem,r.policy,0,item.isSome,pair r.cap end_ item,r.mem⟩
 
-def borrowed (r : Request) : Option Value := some (.reference (drain r.cap r.value))
-
-def length (r : Request) : Adapter.Call :=
-  ⟨#[borrowed r,none],r.mem,r.policy,0,true,#[borrowed r,word r.value.pending.size.toUInt64],r.mem⟩
-
-def slice (x : Sized) : Adapter.Call :=
-  let r := x.val
-  ⟨#[borrowed r,none],r.mem,r.policy,0,true,#[borrowed r,some (.slice r.value.unread.toArray 0 r.value.unread.length)],r.mem⟩
+abbrev length := VectorInto.Query.length.call
+abbrev slice := VectorInto.slice
 
 def restored (cap : Nat) (kept : Array Value) : Slots := #[none,some (.buffer cap kept)]
 

@@ -4,6 +4,7 @@ import std/deque_into_iter.vive
 import std/list_into_iter.vive
 import std/vector_transfer.vive
 import std/vector_iter.vive
+import std/vector_into_iter.vive
 import std/binary_heap.vive
 calls vector: split_off
 
@@ -56,4 +57,9 @@ fn main():word
   using nodes := list_into_iter(list_init<word>(0)?)?
   guard deque_into_len(edit remaining)? == 0
   guard list_into_len(edit nodes)? == 0
+  using scan := vector_into_iter(vector_filled(2, word(5))?)?
+  guard vector_into_len(edit scan)? == 2
+  using unread := &scan
+  using tail := vector_into_slice(edit unread)?
+  guard tail[1] == 5
   return peek(&q)? +% 100 *% found

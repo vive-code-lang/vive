@@ -11,7 +11,7 @@ open Objects (Variable)
 inductive Method where
   | begin_
   | take (back : Bool)
-  | count
+  | count (iterRef cursorRef : String)
   | view (iterRef cursorRef : String)
   | recover (worker : String)
   | release
@@ -54,7 +54,7 @@ def Present (decls : List String) (test : Tokens → Bool) :=
 instance : Decidable (Present ds p) := by unfold Present; infer_instance
 
 def Aliases (decls : List String) (types : Types) : Method → Prop
-  | .view r c => Present decls (pointer · r types.wrapper) ∧ Present decls (pointer · c "vv_compact")
+  | .count r c | .view r c => Present decls (pointer · r types.wrapper) ∧ Present decls (pointer · c "vv_compact")
   | _ => True
 
 instance : Decidable (Aliases ds t m) := by unfold Aliases; split <;> infer_instance
@@ -69,8 +69,8 @@ def dst := Place.deref (.name "a1")
 def resident := Place.field src "f0"
 def initial := Place.field dst "f0"
 def tmp := Place.name "s2"
-def addr := Place.name "s3"
-def count := Place.name "s4"
+def count := Place.name "s3"
+def backing := Place.name "s1"
 def zero := Expr.literal .u64 0
 def operands : Operands := ⟨tmp,dst⟩
 
@@ -83,55 +83,61 @@ def params (t : Types) (m : Method) : List Variable :=
   match m with
   | .begin_ => [pointerTo "vv_buffer" "a0",out t.wrapper]
   | .take _ => [arg,out t.element]
-  | .count => [arg,out "uint64_t"]
+  | .count r _ => [⟨r,"a0",false,true⟩,out "uint64_t"]
   | .view r _ => [⟨r,"a0",false,true⟩,out "vv_slice"]
   | .recover _ => [arg,out "vv_buffer"]
   | .release => [arg]
 
-def locals : Method → List Variable
-  | .view _ p => [local_ "uint64_t" "s2",local_ p "s3"]
+def locals (direct : Bool) : Method → List Variable
+  | .take _ => if direct then [] else [local_ "vv_compact" "s2"]
+  | .count _ p => [local_ p "s2"]
+  | .view _ p => [local_ p "s2",local_ "uint64_t" "s3"]
   | .release =>
-    [local_ "uint64_t" "s1",local_ "vv_buffer" "s2",local_ "vv_compact" "s3",local_ "uint64_t" "s4"]
+    [local_ "vv_buffer" "s1",local_ "vv_compact" "s2",local_ "uint64_t" "s3"]
   | _ => [local_ "vv_compact" "s2"]
 
 def beginBlock : Block := ⟨⟨.start zero,tmp,src⟩,"L1",some "L1"⟩
-def takeBlock (t : Types) (back : Bool) : Block :=
+def takeBlock (t : Types) (back : Bool) (home : Place) : Block :=
   let op := if back then Move.nextBack t.element t.copy else Move.next t.element t.copy
-  ⟨⟨op,tmp,dst⟩,"L2",some "L4"⟩
-def closeBlock : Block := ⟨⟨.stop false,addr,tmp⟩,"L4",some "L6"⟩
-def restoreBlock : Block := ⟨⟨.start zero,addr,tmp⟩,"L6",some "L6"⟩
+  ⟨⟨op,home,dst⟩,"L2",some "L4"⟩
+def closeBlock : Block := ⟨⟨.stop false,tmp,backing⟩,"L4",some "L6"⟩
+def restoreBlock : Block := ⟨⟨.start zero,tmp,backing⟩,"L6",some "L6"⟩
 
-def blocks (t : Types) (m : Method) : List (String × Instruction) :=
+def blocks (t : Types) (m : Method) (direct : Bool) : List (String × Instruction) :=
   let read := Instruction.test (.copy tmp resident) "L1" "L1"
   let publish := fun l => Instruction.test (.copy resident tmp) l l
   match m with
   | .begin_ => [("L0",.transfer beginBlock),("L1",.test (.copy initial tmp) "L2" "L2"),("L2",.ret true)]
   | .take back =>
-    [("L0",read),("L1",.transfer (takeBlock t back)),("L2",publish "L3"),("L3",.ret true),
-     ("L4",publish "L5"),("L5",.ret false)]
-  | .count => [("L0",read),("L1",.test (.measure dst tmp) "L2" "L2"),("L2",publish "L3"),("L3",.ret true)]
+    let home := if direct then resident else tmp
+    let save := if direct then Instruction.jump else publish
+    [("L0",if direct then .jump "L1" else read),("L1",.transfer (takeBlock t back home)),
+     ("L2",save "L3"),("L3",.ret true),("L4",save "L5"),("L5",.ret false)]
+  | .count .. =>
+    [("L0",.test (.borrow tmp resident) "L1" "L1"),("L1",.test (.measure dst (.deref tmp)) "L2" "L2"),
+     ("L2",.jump "L3"),("L3",.ret true)]
   | .view .. =>
-    [("L0",.test (.borrow addr resident) "L1" "L1"),("L1",.test (.measure tmp (.deref addr)) "L2" "L2"),
-     ("L2",.test (.slice dst (.deref addr) zero (.load (.outer tmp)) t.element) "L5" "L6"),
+    [("L0",.test (.borrow tmp resident) "L1" "L1"),("L1",.test (.measure count (.deref tmp)) "L2" "L2"),
+     ("L2",.test (.slice dst (.deref tmp) zero (.load (.outer count)) t.element) "L5" "L6"),
      ("L3",.ret true),("L4",.ret false),("L5",.jump "L3"),("L6",.jump "L4")]
   | .recover fn => [("L0",read),("L1",.invoke fn operands "L2" "L2"),("L2",.ret true)]
   | .release =>
-    [("L0",.test (.copy addr resident) "L1" "L1"),("L1",.test (.measure count addr) "L2" "L2"),
-     ("L2",.test (.zero count) "L3" "L6"),("L3",.transfer closeBlock),("L4",.test (.release tmp) "L8" "L5"),
-     ("L5",.transfer restoreBlock),("L6",.test (.copy resident addr) "L7" "L7"),("L7",.ret false),("L8",.ret true)]
+    [("L0",.test (.copy tmp resident) "L1" "L1"),("L1",.test (.measure count tmp) "L2" "L2"),
+     ("L2",.test (.zero count) "L3" "L6"),("L3",.transfer closeBlock),("L4",.test (.release backing) "L8" "L5"),
+     ("L5",.transfer restoreBlock),("L6",.test (.copy resident tmp) "L7" "L7"),("L7",.ret false),("L8",.ret true)]
 
 structure Form (w : Worker) (t : Types) (m : Method) : Prop where
   parameters : w.params = params t m
-  variables : w.locals = locals m
+  variables : w.locals = locals w.locals.isEmpty m
   entry : w.entry = "L0"
-  body : w.blocks = blocks t m
+  body : w.blocks = blocks t m w.locals.isEmpty
 
 def certify (w : Worker) (t : Types) (m : Method) : Option (PLift (Form w t m)) :=
-  if h : w.params = params t m ∧ w.locals = locals m ∧ w.entry = "L0" ∧ w.blocks = blocks t m then
+  if h : w.params = params t m ∧ w.locals = locals w.locals.isEmpty m ∧ w.entry = "L0" ∧ w.blocks = blocks t m w.locals.isEmpty then
     some ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2⟩⟩
   else none
 
-theorem Form.fetch (f : Form w t m) : w.fetch label = (blocks t m).lookup label := by
+theorem Form.fetch (f : Form w t m) : w.fetch label = (blocks t m w.locals.isEmpty).lookup label := by
   rw [Scalar.Worker.fetch,f.body]
 
 end Vive.C.Compaction.Into

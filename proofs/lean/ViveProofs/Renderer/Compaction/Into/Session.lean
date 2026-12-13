@@ -8,7 +8,7 @@ call. The front and back operations share the same backing. -/
 namespace ViveProofs.Renderer.Compaction.Into
 open Vive Core Core.Reference Reference.Library
 open VectorInto (Request Event walk)
-open C.Compaction.Into (resident dst delivered borrowed)
+open C.Compaction.Into (resident dst referenced borrowed)
 abbrev Token := C.Compaction.Cursor Value
 abbrev Frame := C.Compaction.State Value
 
@@ -22,7 +22,7 @@ variable (f : Family g l ty) {layout : C.Compaction.Layout}
 retains its backing range and points to its first unread object. -/
 def Measurements (r : Request) (p : Token) :=
   ∃ bound : r.value.pending.size < 2^64, ∀ s : Frame, s resident = some (.cursor p) →
-    f.count.executes (VectorInto.Query.length.call r) s ⟨true,delivered s p (.word r.value.pending.size.toUInt64),4,[]⟩ ∧
+    f.count.executes (VectorInto.Query.length.call r) s ⟨true,(referenced s).write dst (.word r.value.pending.size.toUInt64),4,[]⟩ ∧
     f.view.executes (VectorInto.slice ⟨r,bound⟩) s ⟨true,borrowed s p,5,[]⟩
 
 theorem bounded {r : Request} {p : Token} (fit : layout.Fits r.cap) (small : layout.bits ≤ 64)
@@ -56,7 +56,7 @@ private theorem project (r : Request) (p : Token) (back : Bool) (fit : layout.Fi
   | none =>
     simp only [VectorInto.visit,h]
     refine ⟨p,m,rfl,rfl,?_,?_⟩
-    · simp [VectorInto.Query.call,VectorInto.Query.reply,VectorInto.visit,h]
+    · simp [VectorInto.Query.call,VectorInto.visit,h]
     · intro s arg
       obtain ⟨source,_,_,target,rest⟩ := exhausted op.image op.method r m arg h
       exact ⟨_,⟨source,target⟩,(rest resident (by decide)).trans arg,rest dst (by decide)⟩
@@ -67,7 +67,7 @@ private theorem project (r : Request) (p : Token) (back : Bool) (fit : layout.Fi
     refine ⟨_,next,base,data,ok,?_⟩
     intro s arg
     obtain ⟨source,_,_,target,_⟩ := Into.take op.image op.method r m fit arg h
-    have post := C.Compaction.Into.delivered_places s (C.Compaction.Into.advanced p back) (.item x)
+    have post := C.Compaction.Into.delivered_places op.image.worker.locals.isEmpty s (C.Compaction.Into.advanced p back) (.item x)
     exact ⟨_,⟨source,target⟩,post.1,post.2.1⟩
 
 def Session (r : Request) (c : Token) : List (Event Value) → Token → Prop

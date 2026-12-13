@@ -55,7 +55,7 @@ theorem settled (im : Image g lower name) (kind : im.input.kind = .close)
     (source : items.map Prod.snd = r.value.unread)
     (rep : ∀ x ∈ items,Represents (im.implements kind).release.shape x.1 x.2)
     (prior : Paired before r.mem) :
-    let n := 25+11*items.length
+    let n := 12+7*items.length
     let fn := (im.implements kind).release.callee
     let call := Core.Reference.Library.VectorDrain.close r
     let effects := destroyed fn.symbol logical.unread
@@ -70,9 +70,9 @@ theorem settled (im : Image g lower name) (kind : im.input.kind = .close)
   have effect := (im.implements kind).release.effect
   obtain ⟨done_,paired⟩ := batch (callee rt storage effect) items prior rep
   refine ⟨?_,?_,survivors model,?_,?_⟩
-  · rw [show n = 25+11*r.value.unread.length by unfold n; rw [a]]
+  · rw [show n = 12+7*r.value.unread.length by unfold n; rw [a]]
     exact (im.body kind).executes r
-  · rw [show n = 25+11*logical.unread.length by unfold n; rw [b]]
+  · rw [show n = 12+7*logical.unread.length by unfold n; rw [b]]
     exact (im.implements kind).body.complete model input
   · unfold effects
     rw [calls fn rt storage,←cells]
