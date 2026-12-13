@@ -112,6 +112,7 @@ private theorem headers (ok : Files.bindHeaders start focus calls symbol types c
   obtain ⟨providers,read_,ok⟩ := bind_ok ok
   obtain ⟨lexical,publish,ok⟩ := bind_ok ok
   obtain ⟨final_,link,ok⟩ := bind_ok ok
+  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   refine ⟨.inr ⟨_,plan,providers,lexical,final_,prepare,read_,publish,link,rfl⟩,?_⟩
   obtain ⟨_,rfl⟩ := composed link
