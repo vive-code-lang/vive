@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.migrate491.driver import main, observer
 
 
-OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11}
+OUTCOMES = {"packed": 3082, "bindings": 524, "numbers": 260, "receivers": 45, "call_order": 11, "conditions": 30}
 
 
 def run(*args):
@@ -23,8 +23,23 @@ def run(*args):
     return json.loads(p.stdout)
 
 
+def packages(work, draft, vive):
+    helper, app = work / "helper", work / "app"
+    helper.mkdir()
+    app.mkdir()
+    (helper / "vive.toml").write_text('[package]\nname = "helper"\nversion = "1"\n')
+    (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
+                                   '[dependencies]\nhelper = { path = "../helper" }\n')
+    (helper / "lib.vive").write_text("fn bump(x:u8) -> u8 => x + 1\n")
+    (app / "lib.vive").write_text("fn main():word => word(bump(73)?)?\n")
+    if main(["--write", str(app)], draft=draft, vive=vive):
+        raise RuntimeError("sibling dependency needs migration review")
+    assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
+        packages(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         binary = Path(tmp) / "main"
         for name, word in OUTCOMES.items():
