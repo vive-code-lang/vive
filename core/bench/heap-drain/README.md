@@ -1,5 +1,7 @@
 # BinaryHeap drain
 
+The [resource example](held.vive) removes a `Duty` from either end and exhausts the cursor. Its [caller](../heap-storage/held.vive) keeps that item live while the recovered heap takes and returns a second one.
+
 Opening a drain moves the heap into a private cursor. Each call to `heap_drain_next` or `heap_drain_next_back` hands the caller an original element in heap storage order. The cursor can return its remaining length without moving anything. Closing it gives the caller the empty heap with its original allocation and capacity. When elements have no implicit disposer, callers take and settle them individually. Finishing with live elements returns the drain intact. [Library](../../std/binary_heap.vive) · [Mandatory-resource client](held.vive)
 
 Both GCC 13 and Clang 18 sanitizer builds checked 300 stock Rust traces, 4,740 native allocation histories, 74 Reference executions and five rejected clients each. The native traces checked 1,500 retained backing addresses and 11,220 reads from original payload addresses. A second client covered mandatory resources with 18 Rust traces and 90 native and Reference histories per host. The Lean proof covers the full compaction cursor, taking either end and recovering the exhausted buffer. [Rust oracle](stock.rs) · [Ownership checks](check.py) · [Proof](Drain.lean)

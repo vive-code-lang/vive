@@ -1,0 +1,48 @@
+import std.binary_heap (BinaryHeap, heap_from_vector, heap_init, heap_into_vector, heap_pop, heap_push)
+import std.owned_vector (vector_release_empty)
+
+pub family HeldHeap Duty hold
+  places: word
+  arithmetic wrapping
+
+  fn settle take item:Duty edit h
+    unpack item rank data
+    using data
+    h = h * 33 + data[0]
+
+  fn push edit heap:BinaryHeap<Duty>, id edit h
+    let data:owner
+    tail := id ^ 90
+    owner.from data id tail ?
+    item := Duty(id, move data)
+    on fail
+      invoke settle item h either
+    heap_push(edit heap, move item)?
+
+  fn release_heap take heap:BinaryHeap<Duty> edit h
+    while true
+      while try invoke heap_pop(edit heap, item)
+        invoke settle item h either
+      if !try invoke heap_into_vector(move heap, cells) continue
+      if try vector_release_empty(move cells) return
+      while !try invoke heap_from_vector(move cells, heap)
+        continue
+
+  # The first duty stays live outside the heap while the same backing
+  # takes and returns the second. Both require explicit settlement.
+  pub fn held_trace first second mode unused -> result
+    h := 7
+    heap := heap_init<Duty>(2)?
+    on fail
+      invoke release_heap heap h either
+    push(edit heap, first, edit h)?
+    held := hold(edit heap, mode, edit h)?
+    scope
+      on fail
+        invoke settle held h either
+      push(edit heap, second, edit h)?
+      item := heap_pop(edit heap)?
+      invoke settle item h either
+    settle(move held, edit h)?
+    invoke release_heap heap h either
+    return h
