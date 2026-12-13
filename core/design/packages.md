@@ -4304,17 +4304,15 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
-With `types Tree: Key`, the cache tracks the selected `TreeKey`
-and the local spelling `Key`. Adding `OtherKey` leaves the selection
-unchanged. The same rule applies to procedure selections such as
-`calls tree: lookup`.
+With `import tree (TreeKey as Key, tree_lookup as lookup)`, the
+client uses the chosen type and procedure. Adding `OtherKey` leaves
+both selections unchanged.
 
-A call such as `counter.step()?` can depend on which interfaces
-provide `step` for the type of `counter`. The cache records the
-matching interfaces, even if the set is empty. Adding one can
-select a different procedure. Adding two with the same method
-can make the call ambiguous. In either case Vive rechecks the
-caller. Aliases use the underlying type, including type arguments.
+An explicit `methods tree.step` selects the declaration for
+`counter.step()?`. Without a selection, an inherent method belongs
+to the module that declares the nominal type. An alias retains that
+identity. Adding another interface to a dependency cannot switch
+the client's receiver call.
 [Example and edit test](../tests/integration/packages/import_methods.py)
 
 The disk cache stores each procedure's checked frame and inputs together.

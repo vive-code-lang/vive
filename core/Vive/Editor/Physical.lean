@@ -366,9 +366,6 @@ private def Index.callBindings (idx : Index) : Array Binding := Id.run do
         if !s.name.startsWith qualifier && calls.lexical key then
           aliases := aliases.push ⟨s,⟨start,stop⟩⟩
     stop := start
-  -- Explicit selections take precedence over a namespace abbreviation.
-  for (name,key) in calls.localTargets.selected do
-    if let some s := idx.globals[key]? then aliases := aliases.push ⟨{s with name},file⟩
   return aliases
 
 def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do

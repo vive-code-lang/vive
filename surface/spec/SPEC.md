@@ -532,39 +532,13 @@ requires a public definition when the program is linked. For example, the
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
-In a logical file, `types Lane: Packet Header` binds `Packet` to `LanePacket` and `Header` to `LaneHeader`. Each suffix is a separate identifier. `private type Row = LanePacket` binds a single name to a named type. Both forms apply throughout the file. A target MUST name a declared type in the file or its visible dependencies. Resolve the target in the ordinary type scope before adding any local names. An unknown target, duplicate local name or conflict with an existing type is an error, including for an unused binding. A generic type parameter in a declaration shadows a file-local name in that declaration. Type arguments apply to the resolved constructor, so `Packet<word>` denotes `LanePacket<word>`. Field types, procedure signatures and record constructors use the same bindings. Importers and generated interfaces see the canonical names. Declaration families and fragments resolve their expanded text in the file that instantiates them.
-
-A `types` selection can also name a visible code family. In a logical
-procedure and its file or procedure `codes:` selection, resolve an exact
-family first, then use the file's explicit selections. Given
-`types Lane: Phase` and `codes LanePhase = Done`,
-`Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
-names in one `codes:` list is a duplicate. The selected name applies to
-qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. In a declaration template
-or generated table, put the `types` selection before its first use.
-The projection reads the local code families declared so far and the
-visible imported families. If a record and a code family
-both match a short name in a static loop, choose one explicitly or use
-its full name. An array count can use either spelling, as in
-`u8[Phase.len]` or `u8[LanePhase.len]`. Column schemas use the
-declared family name.
-
-A file may declare one `namespace types Lane`. Each subsequent
-`record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
-declaration appends its written name to `Lane` to form its public name.
-For example, `record Packet repr C tag:word derive copy forget` declares `LanePacket`. The
-directive binds each of its declarations to
-its written name throughout the file. An explicit selection of the same
-target agrees with that binding. A conflicting selection is an error.
-A signature or a constructor can name a type declared later in the same file.
-The two spellings denote the same type or vocabulary in constructors,
-field spreads, column values, array dimensions and static loops. An
-importing file uses the public spelling or its own local selection.
-C declarations use the public name. Procedure qualification follows
-the file's `namespace` directives. [Two providers with local Row types](../../core/tests/integration/packages/import_types.py)
-
-In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+An import selection applies to type constructors, code families, named
+tables and procedures throughout the file. A type parameter shadows the
+selected name inside its own declaration. An ordinary alias such as
+`type Row = layout.Packet` retains the target's representation and methods.
+A selected catalog name resolves its members, column values, patterns,
+dimensions and static iterations in the defining catalog. A catalog's
+private column types need not be selected by its clients.
 
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
 
@@ -2014,7 +1988,7 @@ A static list in a procedure or a `static codes` declaration can continue on lat
 
 Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset.
 
-A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. If a direct or transitive import has no path back to the consumer, its generated code families and tables are also visible, including names computed by templates. Its generated nominal types participate in short-name selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. A dependency can export generated code families, tables and nominal types. Each is available through an import qualifier or explicit selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 

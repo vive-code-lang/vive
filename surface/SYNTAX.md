@@ -2090,75 +2090,8 @@ To reuse a row pattern, invoke a fragment with `expand` and indent
 its inputs underneath. The fragment receives the rows at its `..body`
 splice after the enclosing selector binds its names. [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
-### Use local names for related types
-
-When several types in a file share a prefix, list the suffixes once.
-Use each shorter name in a signature, record field or constructor.
-
-```vive
-types Lane: Packet Header
-
-record LanePacket payload:word derive copy forget
-record LaneHeader packet:Packet derive copy forget
-
-fn wrap(x:word) -> result:Header
-  packet := Packet(x)
-  return Header(packet)
-```
-
-A caller of `wrap` receives a `LaneHeader` containing a `LanePacket`.
-The short names belong to the file that declares them. Another file can
-choose its own `Packet`. To choose a name independently of the prefix,
-write `private type Row = LanePacket`. A binding covers the whole file,
-including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls/declarations.py).
-
-Use an exact selection for code families in a logical body and in
-declaration templates that follow the selection. With
-`codes LanePhase = Queued=4 Done=9` and `types Lane: Phase`,
-write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
-A later `static codes` block can use `Phase.len` and `Phase::Done`.
-A type such as `u8[Phase.len]` reserves one byte per member.
-[Package example](../core/tests/integration/packages/import_types.py)
-
-### Declare types under one public prefix
-
-Write `namespace types Sensor` before the first declaration in a family.
-It publishes the following types and code families under `Sensor` and
-binds each declaration to its written name inside the file.
-
-```vive
-namespace types Sensor
-codes Field c columns width:u8
-  reading 4
-  flags 1
-record Sample repr C ..Field:word derive copy forget
-fn sensor_sample(x:word) -> :Sample
-  Sample(x, Field::flags.width)
-```
-
-`Sample` contains the fields `reading` and `flags` from `Field`. A caller
-imports `SensorSample` and `SensorField`. A second provider can use the
-same short names under its own prefix. The generated C header gives
-the caller `vv_obj_SensorSample` and `VIVE_CODES_SENSOR_FIELD`. [Source and packed providers](../core/tests/integration/packages/scoped_imports.py)
-
-### Select calls from a procedure family
-
-List the short names you use in this file. Each name selects one
-visible procedure through its full prefix and suffix.
-
-```vive
-calls lane: advance
-fn lane_advance(x:word) -> n:word = x +% 1
-fn next(x:word) -> n:word = advance(x)?
-```
-
-`advance(x)?` calls `lane_advance(x)?`. A caller importing this file
-uses `lane_advance` or selects its own short name. The selected
-procedure can also come from an import. Add suffixes on the same
-line, as in `calls lane: advance observe`. Every explicit selection
-must resolve, even one you have yet to use. If a dependency removes
-`lane_observe` or introduces its own `observe`, a cached build
-reports the conflict just as a fresh build would.
+<a id="use-local-names-for-related-types"></a>
+<a id="select-calls-from-a-procedure-family"></a>
 
 ### Import and re-export a name
 
@@ -2168,7 +2101,7 @@ individual names to use throughout this file.
 ```vive
 import bridge (Item, get as left), "high.vive" as h
 pub fn choose(x:word) -> result:word
-  let first:Item = left(x)?
+  first:Item := left(x)?
   next := h.make(first.a)?
   return next.b +% min(8, 5)
 ```
@@ -2184,6 +2117,12 @@ an exact file relative to the caller, even for `"std/bitmap.vive"`.
 For a filename such as `"my steps.vive"`, choose a qualifier with
 `as steps`. A public import lists the names callers should see.
 A private declaration cannot be selected or re-exported.
+
+The same rule applies to catalogs and static tables. With
+`import sensor (Field as Channel)`, use `Channel::Flags.width`
+or iterate its rows with `static for name width in Channel`.
+A second module can export its own `Field` without changing this selection.
+A column keeps the labels and values of the module that defined it.
 
 Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each

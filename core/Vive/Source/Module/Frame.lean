@@ -82,15 +82,12 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
     (bindings : HeaderBindings := {}) (locate : Line → Line := id)
     (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
   let hidden := Comments.hidden source
-  let localNames ← LocalNames.read file source hidden bindings.types
-  let types := bindings.types.insertMany localNames.types
-  let ctx : Headers.Context := {bindings with file,exportedOnly,types,owned := localNames.owned,locate,hidden,imported}
+  let ctx : Headers.Context := {bindings with file,exportedOnly,locate,hidden,imported}
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
-  let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets,
-                              emptyOwners := bindFactories s.calls}
+  let calls := {s.calls with emptyOwners := bindFactories s.calls}
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {localNames, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+  return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)

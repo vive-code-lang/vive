@@ -198,13 +198,7 @@ private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
   let mut calls : Std.HashSet String := {}
   let mut types : Std.HashSet String := {}
-  -- An explicit selection must resolve without a collision, even when unused.
-  for a in prepared.localAliases do
-    if a.kind != .method then types := types.insert a.name
-    match a.kind with
-    | .nominal => types := types.insert a.target
-    | .procedure => calls := (calls.insert a.name).insert a.target
-    | .method => calls := calls.insert a.target
+  calls := calls.insertMany prepared.methods
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
     for (_,name) in info.aliases do moduleNames := moduleNames.insert name

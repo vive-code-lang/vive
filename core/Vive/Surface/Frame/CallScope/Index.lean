@@ -66,7 +66,7 @@ structure Callables where
   inherent? : String → String → Option String := fun _ _ => none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
-  localTargets : Source.Targets.Local := {}
+  methods : Source.Targets.Methods := {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
@@ -144,12 +144,6 @@ def missingImport? (s : Callables) (name : String) : Option String := do
   let c ← s.shared[name]?
   return s!"procedure '{name}' requires import of {← c.modulePath}"
 
-def localTarget? (s : Callables) (name : String) : Option String := do
-  if s.localTargets.selected.isEmpty then none else
-    let stem := Source.Targets.name name
-    let target ← s.localTargets.selected[stem]?
-    return target ++ name.drop stem.length
-
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
 def find? (s : Callables) (name : String) : Option Callable :=
@@ -202,7 +196,7 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
     Preserve the missing namespace candidate for incremental builds. -/
 def resolveTarget (s : Callables) (qualifier spelling : String) : String × Option String := Id.run do
   let name := s.nominals.call spelling
-  if let some target := s.localTarget? name <|> s.memberTarget? name then return (target,none)
+  if let some target := s.memberTarget? name then return (target,none)
   let stem := Source.Targets.name name
   if qualifier.isEmpty || stem.startsWith qualifier then return (name,none)
   let qualified := qualifier ++ stem
@@ -323,7 +317,7 @@ def withLocals (s declarations : Callables) :=
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
                    bindings := declarations.bindings, members,nominals,
-                   localTargets := declarations.localTargets}
+                   methods := declarations.methods}
   {s with associated := s.localBindings declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

@@ -10,7 +10,7 @@ open Lean
 abbrev Templates := List (String × Frame.DeclarationFamily)
 
 structure Prepared where
-  localAliases : Array Source.LocalNames.Alias := #[]
+  methods : Array String := #[]
   templates : Templates := []
   direct : Std.HashMap String FramedText := {}
   lexical : Std.HashMap String Source.FrameInterface := {}
