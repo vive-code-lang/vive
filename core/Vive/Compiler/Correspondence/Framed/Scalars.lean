@@ -143,18 +143,27 @@ def castNumber (site : Site) (dst src : String) : Read Unit := do
     effect site "int.cast" [dst,signed] .propagate
     mark site done_
 
-private def orderedKeys (s : Site) (ty l r : String) : Read (String × String) := do
+private def orderedTest (s : Site) (ty op l r : String) : Read (String × String × String) := do
   let word := typed s none "word"
   let (sign,low,infinity,ceiling) ← match (← read).source.environment.shapes.floatPrecision? ty with
     | some p =>
       let sign := (IEEE.zero p true).toNat
-      pure (toString sign, toString (sign - 1), toString (IEEE.infinity p false).toNat, toString (2^p.width - 1))
+      pure (toString sign, toString (sign - 1), toString (IEEE.infinity p false).toNat, pure (toString (2^p.width - 1)))
     | none => do
       let sign ← word "type.msb_mask" [ty]
       let low ← word "sub" [sign,"1"]
       let fraction ← word "type.fraction_bits" [ty]
       let inf ← word "sub" [sign,← word "shl" ["1",fraction]]
-      pure (sign, low, inf, ← word "type.bit_mask" [ty])
+      pure (sign, low, inf, word "type.bit_mask" [ty])
+  if op == "eq" then
+    let x ← word "fp.bits" [l]
+    let y ← word "fp.bits" [r]
+    let magnitude ← word "and" [x,low]
+    let either ← word "and" [← word "or" [x,y],low]
+    let unordered ← word "select.lt" [infinity,magnitude,"1","0"]
+    let identical ← word "select.eq" [x,y,"1","0"]
+    let zero ← word "select.eq" [either,"0","1","0"]
+    return ("lt",unordered,← word "or" [identical,zero])
   let rank := fun x unordered => do
     let raw ← word "fp.bits" [x]
     let magnitude ← word "and" [raw,low]
@@ -162,7 +171,7 @@ private def orderedKeys (s : Site) (ty l r : String) : Read (String × String) :
     let below ← word "sub" [sign,magnitude]
     let ordered ← word "select.lt" [raw,sign,above,below]
     word "select.lt" [infinity,magnitude,unordered,ordered]
-  return (← rank l ceiling, ← rank r "0")
+  return (op,← rank l (← ceiling), ← rank r "0")
 
 private def leafOperands (site : Site) (cmp : Comparison) (a b : String) (direct := false) : Read (String × String × String) := do
   let (a,b) ← integerOperands site a b
@@ -170,8 +179,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) (direct
   if let some ty ← floatPlace? a then
     unless (← floatPlace? b) == some ty do throw "incompatible floating operands"
     if (← get).scope.ambient then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
-    let (x,y) ← orderedKeys site ty l r
-    return (operator,x,y)
+    return ← orderedTest site ty operator l r
   if operator == "eq" then
     if let some ty ← typeOf a then
       if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)

@@ -227,6 +227,10 @@ to check the [six comparisons and two selections](../../tests/integration/ieee_b
 When a typed comparison supplies a Boolean, the worker can write its
 result directly. Negating an ordering test reverses the comparison
 after computing the two keys, so `!(x < y)` includes unordered pairs.
+For equality, [two bits](../../../proofs/lean/ViveProofs/Arithmetic/Order/Query.lean)
+replace the order keys. One detects a NaN on the left. The other signals
+identical encodings or two zeros. Equality holds when the first bit is
+zero and the second is one.
 The `renderedWorker` proof follows the generic helpers through constant
 folding and matches the emitted C workers. It preserves each Boolean as
 zero or one through copies, XOR, word conversion and calls. Boolean

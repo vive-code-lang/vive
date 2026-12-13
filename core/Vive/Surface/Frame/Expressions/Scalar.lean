@@ -88,19 +88,30 @@ private def comparisonField (site : Site) (row ty : String) (path : List String)
   emit site (Core.FieldProjection.words slot row path borrow)
   if (← get).shapes.boolean ty then boolWord site slot else pure slot
 
-/-- Reflect negative magnitudes below the shared zero. Ordered keys are
-    strictly between the two NaN sentinels. -/
-private def numberKeys (s : Site) (ty left right : String) : Compile (String × String) := do
+/-- Equality can compare the original encodings. Ordering reflects
+    negative magnitudes below the shared zero, between two NaN sentinels. -/
+private def numberTest (s : Site) (ty op left right : String) : Compile (String × String × String) := do
   let value := floatResult s "word" none
   let (sign,low,inf,high) ← if let some p := (← get).shapes.floatPrecision? ty then
       let top := 2 ^ (p.width - 1)
-      pure (toString top, toString (top - 1), toString (p.special * p.unit), toString (2 * top - 1))
+      pure (toString top, toString (top - 1), toString (p.special * p.unit), pure (toString (2 * top - 1)))
     else do
       let sign ← value "type.msb_mask" [ty]
       let low ← value "sub" [sign,"1"]
       let unit ← value "shl" ["1",← value "type.fraction_bits" [ty]]
       let inf ← value "sub" [sign,unit]
-      pure (sign, low, inf, ← value "type.bit_mask" [ty])
+      pure (sign, low, inf, value "type.bit_mask" [ty])
+  if op == "eq" then
+    let x ← value "fp.bits" [left]
+    let y ← value "fp.bits" [right]
+    let mag ← value "and" [x,low]
+    let both ← value "and" [← value "or" [x,y],low]
+    let nan ← value "select.lt" [inf,mag,"1","0"]
+    let same ← value "select.eq" [x,y,"1","0"]
+    let zeros ← value "select.eq" [both,"0","1","0"]
+    -- Both flags are bits. A match needs equal encodings or two zeros,
+    -- and the left encoding must be ordered.
+    return ("lt",nan,← value "or" [same,zeros])
   let key := fun x nan => do
     let bits ← value "fp.bits" [x]
     let mag ← value "and" [bits,low]
@@ -108,7 +119,7 @@ private def numberKeys (s : Site) (ty left right : String) : Compile (String × 
     let neg ← value "sub" [sign,mag]
     let ordered ← value "select.lt" [bits,sign,pos,neg]
     value "select.lt" [inf,mag,nan,ordered]
-  return (← key left high, ← key right "0")
+  return (op,← key left (← high), ← key right "0")
 
 private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct := false) : Compile (String × String × String) := do
   let left ← placeType x
@@ -136,8 +147,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) (direct
       let other := right.getD "word"
       syntaxP <| parseError (site.token y) "S_TYPE" s!"Floating comparisons need the same precision. Convert {ty} or {other} explicitly."
     if (← get).ambientArithmetic then return ("eq",← ambient site ty op [l,r] "word","1")
-    let (a,b) ← numberKeys site ty l r
-    return (op,a,b)
+    return ← numberTest site ty op l r
   if !direct && ((← integerType? x).isSome || (← integerType? y).isSome) then
     return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)
