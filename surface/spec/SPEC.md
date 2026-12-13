@@ -1244,6 +1244,11 @@ its list, as in `read, write = flags(x)?`.
 Functions named `while` or `repeat` leave the loop headers
 `while (busy)` and `repeat (count)` unchanged.
 
+Indent statements under `scope` to give their locals and cleanup actions
+a shorter lifetime. The next sibling sees the enclosing places and any writes
+to them. Braces do not delimit blocks.
+[Scoped bindings and cleanup](../../core/tests/integration/source_forms/logical_calls/results.py)
+
 For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. Put each jump label on its own line,
 ending in `:`. On one line, `x: T := value` binds a local named `x`
@@ -5367,7 +5372,7 @@ A logical procedure can reserve its own result slot in a fixed `destinations<T>`
 <a id="s-task-001"></a>
 #### S-TASK-001 - Scoped calls and observation
 
-A `scope` starts one or more children. Each `name := spawn f(inputs)?` binds an observation. An optional `foreground` call ends the launch list and runs on the calling thread. Ordinary statements following the list run after the join. Public callers require [spawn authority](#s-effect-001).
+A `scope` can start with one or more launches. Each `name := spawn f(inputs)?` binds an observation. An optional `foreground` call ends the launch list and runs on the calling thread. Ordinary statements following the list run after the join. Public callers need [spawn authority](#s-effect-001) for these launches. Without a launch, `scope` opens a lexical block with no `foreground` call or denial handler.
 
 [Complete example](examples/tasks.vive)
 

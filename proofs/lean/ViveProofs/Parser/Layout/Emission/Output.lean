@@ -3,7 +3,7 @@ import ViveProofs.Parser.Layout.Emission.Form
 import ViveProofs.Parser.Layout.Emission.Inline
 import ViveProofs.Parser.Priority
 
-/-! The braced spelling of each line form. Recovery handlers precede
+/-! The delimited spelling of each line form. Recovery handlers precede
     the protected statement, and an inline transfer follows its
     condition inside a block. Numeric updates keep the authored
     destination, operator and operand together. -/
@@ -14,12 +14,12 @@ open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
   let site := ts[i]!.toSite
-  [site.token "{",site.token "on",site.token "fail"] ++ (ts.extract (i+1) ts.size).toList ++
-    [site.token ";"] ++ (ts.extract 0 i).toList ++ [site.token ";",site.token "}"]
+  [site.token "<indent>",site.token "on",site.token "fail"] ++ (ts.extract (i+1) ts.size).toList ++
+    [site.token ";"] ++ (ts.extract 0 i).toList ++ [site.token ";",site.token "<dedent>"]
 
 def transferTokens (ts : Array Token) (i : Nat) :=
   let site := ts[0]!.toSite
-  (ts.extract 0 i).toList ++ [site.token "{"] ++ (ts.extract i ts.size).toList ++ [site.token ";",site.token "}"]
+  (ts.extract 0 i).toList ++ [site.token "<indent>"] ++ (ts.extract i ts.size).toList ++ [site.token ";",site.token "<dedent>"]
 
 def operatorSeparator (ts : Array Token) :=
   ts[1]!.text = "," ∧ ts[1]!.line = ts[2]!.line ∧ ts[1]!.column = ts[2]!.column

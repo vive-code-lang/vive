@@ -778,7 +778,7 @@ pub fn inspect(serial value:word): word
 | Lifetime needed | Pattern |
 | --- | --- |
 | Local until block exit | `using v := make(...)?` or `using v:T := make(...)?`. Use `_` for an unnamed result. For an existing place use `using v = make(...)?` or `using v` once live. |
-| Local in a shorter region | Indent a body under `using v`. The next sibling statement is outside it. |
+| Shorter lifetime | Indent a block under `scope` or `using v`. |
 | Transferred on success | `using on fail v := make(...)?`, then `return move v` or move it into a consumer |
 | Result initialized early | `out = create(...)?` then `on fail drop(out)` before fallible work. On success leave out live. |
 | Recover from subsequent refusal | `on fail return fallback`, `on fail drop(v)`, or `on fail` with an indented body |

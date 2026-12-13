@@ -3,11 +3,12 @@ import ViveProofs.Parser.Layout.Resolution.Sites
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Calls.Preservation
 
-/-! Each braced token from line expansion or a stack transition
+/-! Each normalized token from line expansion or a stack transition
     retains a site of its input stream. A line terminator originates
     at its first authored token, even through code resolution. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
+open Grammar.Layout (indent dedent)
 open Vive.Surface.Frame.Logical.Layout (Ending)
 
 open Vive.Surface.Frame.Logical (placeCalls placeFilterCall)
@@ -72,7 +73,7 @@ theorem Printed.sites (h : Printed path ts codes kind i j e) (live : i+1 < ts.si
   | semi site => simp only [end_,Anchored] at term; simp [semi,term,first,contents]
   | block t | binding t =>
     simp only [end_,Anchored] at term
-    simp [opened,semi,term,first,contents]
+    simp [indent,semi,term,first,contents]
 
 private theorem closes_sites (at_ : p t.toSite) : Sites p (closes t k) := by
   intro s mem
@@ -85,7 +86,7 @@ theorem Rows.sites (h : Rows path ts codes i level parents values out) (ne : 0 <
   induction h with
   | done =>
     have last := src.last ne
-    simp [closes_sites last,brace,last]
+    simp [closes_sites last,dedent,last]
   | @delimiter i _ _ _ _ _ _ live _ _ _ ih =>
     have t := src.item (i:=i) (by omega)
     by_cases sep : ts[i]!.text = "\n" <;> simp [separator,sep,closes_sites t,t,ih]
@@ -93,13 +94,13 @@ theorem Rows.sites (h : Rows path ts codes i level parents values out) (ne : 0 <
     have t := src.item (i:=i) (by omega)
     simp [closes_sites t,row.sites live src,ih]
 
-theorem Braced.sites (h : Braced path ts codes result) (ne : 0 < ts.size) (src : Sites p ts.toList) :
+theorem DelimitedBody.sites (h : DelimitedBody path ts codes result) (ne : 0 < ts.size) (src : Sites p ts.toList) :
     Sites p result.toList := by
   obtain ⟨_,rows,eq⟩ := h
   rw [eq]
   exact Sites.cons.mpr ⟨src.item ne,rows.sites ne src⟩
 
-theorem Braced.origin (h : Braced path ts codes result) (ne : 0 < ts.size) (mem : t ∈ result.toList) :
+theorem DelimitedBody.origin (h : DelimitedBody path ts codes result) (ne : 0 < ts.size) (mem : t ∈ result.toList) :
     ∃ authored ∈ ts.toList, authored.toSite = t.toSite := h.sites ne (Sites.original _) t mem
 
 end ViveProofs.Parser.Layout

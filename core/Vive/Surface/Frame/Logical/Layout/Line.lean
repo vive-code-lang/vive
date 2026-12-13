@@ -4,9 +4,9 @@ import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.IntegerOp
 
-/-! Classify one logical line in context and spell its braced form.
+/-! Classify one logical line in context and mark its boundaries.
     A complete form carries its own terminators. An ordinary statement
-    needs a semicolon. A block header opens a brace at its source site. -/
+    needs a semicolon. A block header opens a scope at its source site. -/
 namespace Vive.Surface.Frame.Logical.Layout
 
 inductive RowKind where
@@ -29,8 +29,8 @@ def Emission.write (e : Emission) (out : Array Token) :=
   match e.ending with
   | .complete => out ++ e.tokens
   | .semi site => (out ++ e.tokens).push (site.token ";")
-  | .block first => (out ++ e.tokens).push (first.toSite.token "{")
-  | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
+  | .block first => (out ++ e.tokens).push (first.toSite.token "<indent>")
+  | .binding first => ((out.push (first.toSite.token "<indent>")) ++ e.tokens).push (first.toSite.token ";")
 
 abbrev insertedBefore := Token.insertedBefore
 
@@ -57,8 +57,8 @@ def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool 
   for i in [first:ts.size] do
     let key := ts[i]!.text
     if depth == 0 then
-      if [";", "}"].contains key || (key == "," && !grouped) then return false
-      if ["{", "=>"].contains key then return true
+      if [";", "<dedent>"].contains key || (key == "," && !grouped) then return false
+      if ["<indent>", "=>"].contains key then return true
       if key == "->" || key == "!" then grouped := true
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1
@@ -134,12 +134,12 @@ def classify (line : Array Token) (indented : Bool) : Form := Id.run do
 
 def handler (line : Array Token) (i : Nat) :=
   let site := line[i]!.toSite
-  #[site.token "{",site.token "on",site.token "fail"] ++ line.extract (i+1) line.size ++
-    #[site.token ";"] ++ line.extract 0 i ++ #[site.token ";",site.token "}"]
+  #[site.token "<indent>",site.token "on",site.token "fail"] ++ line.extract (i+1) line.size ++
+    #[site.token ";"] ++ line.extract 0 i ++ #[site.token ";",site.token "<dedent>"]
 
 def exit (line : Array Token) (i : Nat) :=
   let site := line[0]!.toSite
-  line.extract 0 i ++ #[site.token "{"] ++ line.extract i line.size ++ #[site.token ";",site.token "}"]
+  line.extract 0 i ++ #[site.token "<indent>"] ++ line.extract i line.size ++ #[site.token ";",site.token "<dedent>"]
 
 def caseHead (line : Array Token) (i : Nat) := #[line[0]!.toSite.token "case"] ++ line.extract 0 (i+1)
 
@@ -197,8 +197,8 @@ def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : E
   | _ =>
     let site := line[0]!.toSite
     -- Keep the leading 'else' in the header. A later 'then' is a separator.
-    let body := child.write ((inlineHeader line pos).push (site.token "{"))
-    .ok ⟨body.push (site.token "}"),.complete⟩
+    let body := child.write ((inlineHeader line pos).push (site.token "<indent>"))
+    .ok ⟨body.push (site.token "<dedent>"),.complete⟩
 
 def emitStatement (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
   match inlineStatement? line indented with

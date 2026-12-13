@@ -66,15 +66,15 @@ private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compil
 private def armDepth (current : Nat) : Compile Nat := do
   let mut depth := current
   while depth > 0 do
-    if ← accept "{" then depth := depth + 1
-    else if ← accept "}" then depth := depth - 1
+    if ← accept "<indent>" then depth := depth + 1
+    else if ← accept "<dedent>" then depth := depth - 1
     else break
   return depth
 
 /-- Byte literals of different lengths cannot match the same view. Dispatch
     on its extent once, then test same-length arms in their authored order. -/
 private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (total : Bool) : Compile Unit := do
-  expect "{"
+  expect "<indent>"
   let choose ← freshLabel
   let done_ ← freshLabel
   jump site choose
@@ -128,7 +128,7 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (to
 private def closedArms (site : Site) (block : Compile Unit) (head : Compile Token)
     (bind : Token → Compile α) : Compile (Array α) := do
   let done_ ← freshLabel
-  expect "{"
+  expect "<indent>"
   let mut arms := #[]
   let mut joins := false
   let mut depth := 1
@@ -324,7 +324,7 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
   let next_ ← freshLabel
   let entry := (← get).lines.size
   let mut ctx : MatchContext := {subject, family, doneLabel := done_, nextLabel := next_}
-  expect "{"
+  expect "<indent>"
   let mut depth := 1
   repeat
     depth ← armDepth depth

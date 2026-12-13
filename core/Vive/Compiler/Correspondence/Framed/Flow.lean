@@ -50,6 +50,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
     match token.val.text, value with
     | "scope", [] =>
       let (jobs,tail) := Tasks.jobs body
+      if jobs.isEmpty then return ← after.insert (.scope body)
       return ⟨none, .tasks token jobs tail (after.alternative.getD []) :: after.rest⟩
     | "if", test => return ⟨none, choice test :: after.rest⟩
     | "else", [] => return ⟨some body, ← after.complete⟩

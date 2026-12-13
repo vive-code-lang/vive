@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions.Lower
 
-/-! A scope prepares one frame per worker, then composes binary joined
+/-! A scope with launches prepares one frame per worker, then composes binary joined
     calls. The continuation sees the joined results in lexical bindings. -/
 namespace Vive.Surface.Frame.Tasks
 open Expressions
@@ -32,13 +32,24 @@ private structure Job where
   names : Array Token
   call : ResolvedCall
 
-private def job? (mode : String) : Compile (Option Job) := do
-  let s ← get
-  let (names, cursor) := match tupleHead s.cursor with
+/-- A launch names its worker. A bare `foreground` can also be
+    a place, even on the left of `in` or in an assignment. -/
+@[inline] def workerPrefix (marker worker : Token) (rest : Unit → Cursor) :=
+  ["spawn","foreground"].contains marker.text &&
+    (Lexer.letter (Lexer.byteAt worker.text 0) || worker.text.front == '`' || privateName worker.text) &&
+    !(worker.text == "in" && (Parser.membership worker (.name marker) (rest ()) matches .ok ..))
+
+private def jobHead? (source : Cursor) : Option (Array Token × Cursor) := do
+  let (names,c) := match tupleHead source with
     | .ok (ns,true) c => (ns,c)
-    | _ => (#[],s.cursor)
-  unless cursor.tokens[cursor.pos]?.any (·.text == mode) &&
-      !cursor.tokens[cursor.pos+1]?.any (·.text == "(") do return none
+    | _ => (#[],source)
+  let marker ← c.tokens[c.pos]?
+  guard (workerPrefix marker (← c.tokens[c.pos+1]?) fun _ => {c with pos := c.pos+2})
+  return (names,c)
+
+private def job? (mode : String) : Compile (Option Job) := do
+  let some (names,cursor) := jobHead? (← get).cursor | return none
+  unless cursor.tokens[cursor.pos]!.text == mode do return none
   modify fun st => {st with cursor}
   let op ← take
   if mode == "spawn" && names.size != 1 then problem op "bind one observation per child"
@@ -196,7 +207,14 @@ def await (t : Token) : Compile Unit := do
 
 def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
   discard take
-  expect "{"
+  let c := (← get).cursor
+  if (jobHead? {c with pos := c.pos+1}).isNone then
+    block
+    let next ← peek
+    if next.text == "else" && (← peekAt 1).text == "<indent>" then
+      problem next "a scope needs a spawn before a denial handler"
+    return
+  expect "<indent>"
   let site := head.toSite
   let failed ← freshLabel
   let done_ ← freshLabel
@@ -206,7 +224,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
     repeat
       let some child ← job? "spawn" | break
       jobs := jobs.push child
-    if jobs.isEmpty then problem head "scope must begin with 'name := spawn worker(inputs)?'"
+    if jobs.isEmpty then problem (← peek) "foreground needs a preceding spawn in this scope"
     let front ← job? "foreground"
     let enclosing := (← get).closing
     let keep := (← get).mark
@@ -233,7 +251,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       unless job.names.size == initial.results.length do
         problem job.call.target s!"bind {initial.results.length} foreground results"
       for n in job.names, (_,result) in initial.results do nameLocal n result false
-    while !(← accept "}") do statement
+    while !(← accept "<dedent>") do statement
   if ← fallsThrough then jump site done_
   mark site failed
   if ← accept "else" then

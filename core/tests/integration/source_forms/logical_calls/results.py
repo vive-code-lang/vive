@@ -96,6 +96,43 @@ pub fn caller(k:word):word
         assert [observe(fn, k)[0] for k in (0, 1)] == [242, 149]
         self.check_framed()
 
+    def test_lexical_scope_without_a_worker(self):
+        fn = self.export("""fn issue(n:word) -> item:owner
+  owner.from item n ?
+pub fn caller(n:word):word
+  chosen := n
+  foreground := 0
+  scope
+    chosen := chosen +% 1
+    using item := issue(chosen)?
+    scope
+      foreground = chosen
+    scope
+      valid := foreground in 0..8
+      guard valid
+  return chosen +% foreground
+""", [WORD])
+        assert observe(fn, 4)[0] == 9
+        self.check_framed()
+        for body in ("scope\n    return 1\n  else\n    return 0",
+                     "scope\n    n := foreground worker()?\n    return n"):
+            self.source.write_text("fn worker():word => 1\npub fn caller():word\n  " + body + "\n")
+            self.assert_rejected([VIVE, "check", self.source], "spawn")
+
+    def test_scoped_closure_authority(self):
+        fn = self.export("""fn in(n:word):word => n
+pub fn caller(n:word):word !{spawn}
+  launch := fn(x:word):word !{spawn}
+    scope
+      h := spawn in(x)?
+      other := foreground in(x)?
+      first := await h
+      return first +% other
+  return launch(n)?
+""", [WORD])
+        assert observe(fn, 4)[0] == 8
+        self.check_framed()
+
     def test_scoped_unnamed_owners(self):
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?

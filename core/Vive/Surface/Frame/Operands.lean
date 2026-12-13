@@ -126,7 +126,7 @@ def resultOperand : Parse Expr := do
     block or its independently delimited result phrase. -/
 def terminalRow? (c : Cursor) : Option (List Nat) :=
   let inspect : Parse (Option (List Nat)) := do
-    let wrapped ← Surface.accept "{"
+    let wrapped ← Surface.accept "<indent>"
     unless ← Surface.accept "return" do Surface.expect "yield"
     let mut row := []
     repeat
@@ -135,7 +135,7 @@ def terminalRow? (c : Cursor) : Option (List Nat) :=
       unless ← Surface.accept "," do break
     if wrapped then
       Surface.expect ";"
-      Surface.expect "}"
+      Surface.expect "<dedent>"
     else Surface.expect "<eof>"
     return some row.reverse
   match inspect c with

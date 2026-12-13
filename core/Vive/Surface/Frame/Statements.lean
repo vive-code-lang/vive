@@ -255,17 +255,19 @@ mutual
     else if t.text == "case" && next != "(" then
       problem t "case must be inside match"
     else if t.text == "await" && placeName next then Tasks.await t
-    else if t.text == "scope" && next == "{" then Tasks.scope t statement block
+    else if t.text == "scope" && next == "<indent>" then Tasks.scope t statement block
     else if t.text == "retry" then retryBlock t block
     else if t.text == "with" then withBlock contents block
-    else if t.text == "{" then block
+    else if t.text == "<indent>" then block
+    else if t.text == "{" || t.text == "}" then
+      problem t "use indentation for blocks. Indent a standalone block under 'scope'."
     else if ← structured? t block itemBody then pure ()
     else if ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else operation
 
   private partial def contents : Compile Unit := do
-    expect "{"
-    while !(← accept "}") do
+    expect "<indent>"
+    while !(← accept "<dedent>") do
       let t ← peek
       if t.text == "<eof>" then problem t "expected }"
       statement

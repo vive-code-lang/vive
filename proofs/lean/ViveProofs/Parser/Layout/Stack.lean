@@ -3,8 +3,8 @@ import ViveProofs.Parser.Layout.Transform
 
 /-! In a successful expansion, pending block headers coincide
     precisely with strict increases of the next row's column.
-    At the next row, the braced and EBNF passes agree on the live
-    column stack. The automatic outer braces enclose the entire body. -/
+    At the next row, the lowering and EBNF passes agree on the live
+    column stack. The outer scope markers enclose the entire body. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Grammar.Layout (Dedents Shift indent dedent)
@@ -48,15 +48,15 @@ theorem Printed.shift (h : Printed path ts codes value i j e)
     exact .align pops
 
 theorem Rows.final (h : Rows path ts codes i level parents values output) :
-    ∃ xs, output = xs ++ [brace ts.back!,ts.back!] := by
+    ∃ xs, output = xs ++ [dedent ts.back!,ts.back!] := by
   induction h with
   | done => exact ⟨_,rfl⟩
   | delimiter _ _ _ _ ih | line _ _ _ _ _ ih =>
     obtain ⟨xs,rfl⟩ := ih
     exact ⟨_ ++ xs,(List.append_assoc _ _ _).symm⟩
 
-theorem Braced.enclosed (h : Braced path ts codes result) :
-    ∃ inner, result.toList = opened ts[0]! :: inner ++ [brace ts.back!,ts.back!] := by
+theorem DelimitedBody.enclosed (h : DelimitedBody path ts codes result) :
+    ∃ inner, result.toList = indent ts[0]! :: inner ++ [dedent ts.back!,ts.back!] := by
   obtain ⟨xs,rows,seq⟩ := h
   obtain ⟨ys,rfl⟩ := rows.final
   exact ⟨ys,seq⟩

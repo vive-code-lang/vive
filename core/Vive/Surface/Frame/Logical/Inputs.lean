@@ -55,7 +55,7 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
   ts[i]?.any fun t => t.text == "," ||
     match g with
     | .arguments => t.text == ")" && !ts[i+1]?.any (·.text == ":=")
-    | .results line => t.line != line || [";","}","\n","<eof>","else"].contains t.text ||
+    | .results line => t.line != line || [";","<dedent>","\n","<eof>","else"].contains t.text ||
         (t.text == "or" && ts[i+1]?.any (·.text == "return"))
 
 /-- Simple payloads use the static row reader. -/

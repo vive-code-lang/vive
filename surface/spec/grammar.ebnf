@@ -421,8 +421,10 @@ logical-control = scope | logical-inline | logical-alternate | ( fragment-call |
                   [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
                 | "match", match-subject, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT
                 | value-match-head, "match", match-subject, NEWLINE, INDENT, value-arm, { value-arm }, DEDENT ;
-scope = "scope", NEWLINE, INDENT, launch, { launch }, [ foreground ], [ logical-statements ], DEDENT,
-        [ "else", NEWLINE, INDENT, logical-statements, DEDENT ] ;
+scope = "scope", NEWLINE, INDENT,
+        ( logical-statements, DEDENT
+        | launch, { launch }, [ foreground ], [ logical-statements ], DEDENT,
+          [ "else", NEWLINE, INDENT, logical-statements, DEDENT ] ) ;
 launch = CORE-NAME, ":=", "spawn", logical-call, "?", NEWLINE ;
 foreground = [ destination-names, ":=" ], "foreground", logical-call, "?", NEWLINE ;
 logical-iteration = logical-traversal, [ "where", logical-condition ] ;

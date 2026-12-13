@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Frames.Formals
-import ViveProofs.Parser.Frames.Braces
+import ViveProofs.Parser.Frames.Blocks
 import ViveProofs.CoreSyntax.Header.Frame
 
 /-! The formals and both exit clauses assemble the physical frame. -/

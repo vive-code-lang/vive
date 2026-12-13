@@ -69,12 +69,8 @@ structure Binding where
   params : Array Token
   selection? : Option Selection := none
 
-private def parameters (stops : List String) : Parse (Array Token) := do
-  let mut params := #[]
-  while !(([";","<eof>"] ++ stops).contains (← Surface.peek).text) do
-    if (← Surface.peek).text == "{" && !params.back?.any (fun t : Token => t.text == "!") then break
-    params := params.push (← Surface.take)
-  return params
+private def parameters (stops : List String) : Parse (Array Token) :=
+  Parser.manyWhile (fun t => !([";","<indent>","<eof>"] ++ stops).contains t.text) Surface.take
 
 def binding : Parse Binding := do
   let site ← Surface.peek

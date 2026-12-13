@@ -76,7 +76,7 @@ def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
 def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
   let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts
   if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token "\n"]
-  else p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
+  else p.anchor.toSite.token "<indent>" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
     (bind : (pattern ts i levels f first body codes.sites).Binds values out) :

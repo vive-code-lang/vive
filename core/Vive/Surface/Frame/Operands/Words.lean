@@ -80,7 +80,7 @@ def typeWord (stops : List String) (callee := false) : Parse String := do
 def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
   let colon ← ts[name+1]?
   guard (colon.text == ":" && (← ts[name+2]?).line == colon.line)
-  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
+  let .ok _ c := parseWord [":=",",","=",":",";","<indent>","<dedent>"] {path := "", tokens := ts, pos := name+2}
     | none
   guard ((← ts[c.pos]?).text == ":=")
   return c.pos

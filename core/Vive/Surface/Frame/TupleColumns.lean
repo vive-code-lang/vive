@@ -23,14 +23,11 @@ def eachOperands? (width : Nat) : Parse (Option (Array Expr)) := do
   let ts := cursor.tokens
   let mut columns : Array (Nat × Surface.Column) := #[]
   let mut stop := ts.size - 1
-  let mut braces := 0
   for h : i in [cursor.pos:ts.size] do
     let t := ts[i]
-    if (braces == 0 && t.text == ";") || t.text == "<eof>" then
+    if t.text == ";" || t.text == "<eof>" then
       stop := i
       break
-    if t.text == "{" then braces := braces + 1
-    if t.text == "}" then braces := braces - 1
     let some col := eachColumn? ts i | continue
     unless col.cells.size == width do
       Surface.syntaxError t s!"expected {width} cells in 'each', found {col.cells.size}"

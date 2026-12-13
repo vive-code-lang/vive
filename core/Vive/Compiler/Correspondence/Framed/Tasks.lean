@@ -8,13 +8,14 @@ import Vive.Surface.Frame.Statements.Tasks
     and the grouping of adjacent window cuts are shared layout rules. -/
 namespace Vive.Compiler.Correspondence.Framed.Tasks
 open Surface (Site Token)
-open Surface.Frame.Tasks (Arm denialFlag splitWindows)
+open Surface.Frame.Tasks (Arm denialFlag splitWindows workerPrefix)
 
 private def header? (row : Phrase) : Option (List Token × Bool × Phrase) := do
   let at_ := ((row.findIdx? (·.val.text == ":=")).map (· + 1)).getD 0
   let marker ← row[at_]?
   let call := row.drop (at_ + 1)
-  guard (["spawn","foreground"].contains marker.val.text && !call.head?.any (·.val.text == "("))
+  guard (workerPrefix marker.val (← call.head?).val fun _ =>
+    {path := "", tokens := (Phrase.tokens call).toArray.push (marker.val.toSite.token "<eof>"), pos := 1})
   let keys := (Phrase.tokens (row.take (at_-1))).filter (·.text != ",")
   return (keys,marker.val.text == "spawn",call)
 

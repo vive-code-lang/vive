@@ -13,7 +13,7 @@ abbrev Body (s : Frame.Source) (ctx : Selection.Context) (graph : Checked) (q : 
     operands are interpreted before the Core operand resolver runs. -/
 theorem Body.source {s : Frame.Source} {ctx : Selection.Context} {q : CheckedProc}
     (body : Body s ctx graph q) :
-    ∃ rows flow p, (∃ start : Mark "{", ∃ stop : Mark "}", ∃ eof : Mark "<eof>",
+    ∃ rows flow p, (∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
       s.body.tokens.toList = start.val :: spell rows ++ [stop.val, eof.val]) ∧
       shape rows = .ok flow ∧ meaning s q.decl.origin flow = .ok p ∧
       p.script s ctx.linked q.decl.name q.decl.origin = .ok body.script := by

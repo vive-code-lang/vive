@@ -3,14 +3,14 @@ import ViveProofs.Parser.Layout.Rendering
 
 /-! The layout judgment relates an input index and its active column
     stack to a suffix of the resulting token stream. Every dedent,
-    pass-through brace, expanded line, and final marker is located.
-    The initial opening brace uses the first token's site. -/
+    scope delimiter, expanded line, and final marker is located.
+    The initial scope uses the first token's site. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout
-open Grammar.Layout (Dedents)
+open Grammar.Layout (Dedents indent dedent)
 
-def Delimiter (t : Token) := t.text = "{" ∨ t.text = "}" ∨ t.text = "\n"
+def Delimiter (t : Token) := t.text = "<indent>" ∨ t.text = "<dedent>" ∨ t.text = "\n"
 instance : Decidable (Delimiter t) := by unfold Delimiter; infer_instance
 
 def separator (t : Token) : List Token := if t.text = "\n" then [] else [t]
@@ -22,7 +22,7 @@ private theorem emitted_boundary (t : Token) (out : Array Token) :
 def aligned (first : Token) (level : Nat) (parents : List Nat) (k : Nat) (stack : List Nat) :=
   Dedents first.column (level::parents) k (first.column::stack)
 
-def closes (t : Token) (n : Nat) := List.replicate n (brace t)
+def closes (t : Token) (n : Nat) := List.replicate n (dedent t)
 def col (ts : Array Token) (i : Nat) := ts[i]!.column
 
 def levelAt (ts : Array Token) (i j : Nat) (e : Emission) :=
@@ -50,7 +50,7 @@ def valuesAt (ts : Array Token) (i j : Nat) (e : Emission) (values : MatchStack)
 inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) :
     Nat → Nat → List Nat → MatchStack → List Token → Prop
   | done (last : ts.size ≤ i+1) :
-      Rows path ts codes i level parents values (closes ts.back! parents.length ++ [brace ts.back!,ts.back!])
+      Rows path ts codes i level parents values (closes ts.back! parents.length ++ [dedent ts.back!,ts.back!])
   | delimiter (live : i+1 < ts.size) (pops : aligned ts[i]! level parents k stack)
       (br : Delimiter ts[i]!) (rest : Rows path ts codes (i+1) (col ts i) stack (remaining ts i values) suffix) :
       Rows path ts codes i level parents values (closes ts[i]! k ++ separator ts[i]! ++ suffix)
@@ -59,7 +59,7 @@ inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) :
       (rest : Rows path ts codes j (levelAt ts i j e) (parentsAt ts i e stack) (valuesAt ts i j e values) suffix) :
       Rows path ts codes i level parents values (closes ts[i]! k ++ spelling e ++ suffix)
 
-private theorem delimiter_iff : (x.text == "{" || x.text == "}" || x.text == "\n") = true ↔ Delimiter x := by
+private theorem delimiter_iff : (x.text == "<indent>" || x.text == "<dedent>" || x.text == "\n") = true ↔ Delimiter x := by
   simp [Delimiter,or_assoc]
 
 private theorem armsAt_eq (c : Nat) (cs : MatchStack) :
@@ -130,10 +130,10 @@ theorem walk_iff : walk path ts codes i level parents values acc = .ok result �
   ⟨produced,fun ⟨_,rows,eq⟩ => rows.walk eq⟩
 
 /-- The entire layout expansion for a sequence with a terminal marker. -/
-def Braced (path : String) (ts : Array Token) (codes : Frame.Codes) (result : Array Token) :=
-  ∃ suffix, Rows path ts codes 0 (col ts 0) [] [] suffix ∧ result.toList = opened ts[0]! :: suffix
+def DelimitedBody (path : String) (ts : Array Token) (codes : Frame.Codes) (result : Array Token) :=
+  ∃ suffix, Rows path ts codes 0 (col ts 0) [] [] suffix ∧ result.toList = indent ts[0]! :: suffix
 
-theorem read_iff : Vive.Surface.Frame.Logical.Layout.read path ts codes = .ok result ↔ Braced path ts codes result :=
+theorem read_iff : Vive.Surface.Frame.Logical.Layout.read path ts codes = .ok result ↔ DelimitedBody path ts codes result :=
   walk_iff
 
 end ViveProofs.Parser.Layout

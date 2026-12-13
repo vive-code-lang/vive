@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Layout.Emission.Output
 
 /-! Every token emitted from a logical line uses an authored site.
-    A trailing semicolon or opening brace is anchored at its first
+    A statement end or scope opener is anchored at its first
     token. The role's index bounds also cover inline match bodies. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface

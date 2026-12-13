@@ -10,6 +10,7 @@ import ViveProofs.Parser.Layout.Emission.Sites
     its header's site on the delimiter it contributes. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
+open Grammar.Layout (indent)
 open Vive.Surface.Frame.Logical (placeFilterCall)
 open Vive.Surface.Frame.Logical.Layout
 theorem bind_result (m : Except String α) (f : α → Except String β) :
@@ -51,21 +52,21 @@ def spelling (e : Emission) :=
   match e.ending with
   | .complete => e.tokens.toList
   | .semi site => e.tokens.toList ++ [semi site]
-  | .block head => e.tokens.toList ++ [opened head]
-  | .binding head => opened head :: e.tokens.toList ++ [semi head.toSite]
+  | .block head => e.tokens.toList ++ [indent head]
+  | .binding head => indent head :: e.tokens.toList ++ [semi head.toSite]
 
 theorem writes (e : Emission) (out : Array Token) :
     (e.write out).toList = out.toList ++ spelling e := by
   cases e with
-  | mk ts ending => cases ending <;> simp [Emission.write,spelling,semi,opened,List.append_assoc]
+  | mk ts ending => cases ending <;> simp [Emission.write,spelling,semi,indent,List.append_assoc]
 
 /-- The selected child writes exactly as it would on a row of its own. -/
 theorem Emission.Enclosed.writes (b : Emission.Enclosed line pos child e) :
-    spelling e = Emission.inlineHead line pos ++ [opened line[0]!] ++
-      spelling child ++ [line[0]!.toSite.token "}"] := by
+    spelling e = Emission.inlineHead line pos ++ [indent line[0]!] ++
+      spelling child ++ [line[0]!.toSite.token "<dedent>"] := by
   obtain ⟨done,tail,last,tokens⟩ := b
   cases h : child.ending <;> simp only [h,Emission.Closed] at last
-  all_goals simp only [spelling,done,h,opened,semi,tokens,last,List.append_assoc,List.append_nil]
+  all_goals simp only [spelling,done,h,indent,semi,tokens,last,List.append_assoc,List.append_nil]
 
 structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (kind : RowKind)
     (i j : Nat) (e : Emission) : Prop where

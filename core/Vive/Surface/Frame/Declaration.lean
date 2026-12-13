@@ -39,15 +39,15 @@ def readFormals : Parse (List (Source.SlotMode × String)) := do
   return (← Surface.Parser.parens formalWords).toList.flatten
 
 open scoped Pass.Recursion in
-def bracedBody (name : String) : Parse (Array Token) := do
+def readBlock (name : String) : Parse (Array Token) := do
   let start := (← get).pos
-  Surface.expect "{"
+  Surface.expect "<indent>"
   let mut depth := 1
   while depth > 0 do
     let t ← Surface.take
     if t.text == "<eof>" then Surface.syntaxError t s!"unterminated body of {name}"
-    if t.text == "{" then depth := depth+1
-    if t.text == "}" then depth := depth-1
+    if t.text == "<indent>" then depth := depth+1
+    if t.text == "<dedent>" then depth := depth-1
   let cursor ← get
   let body := cursor.tokens.extract start cursor.pos
   return body.push ((← Surface.peek).toSite.token "<eof>")

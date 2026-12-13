@@ -2,47 +2,49 @@
 import Vive.Surface.Frame.Declaration
 import ViveProofs.Parser.Frames.Stream
 
-/-! Exact extent of a retained braced body. Reading stops after the
+/-! Exact extent of a retained block. Reading stops after the
     matching close. The appended marker has the next token's site. -/
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Parse Token Cursor peek take expect syntaxError)
-open Vive.Surface.Frame (bracedBody)
-open Grammar.Delimiters (step)
+open Vive.Surface.Frame (readBlock)
 open scoped Vive.Surface.Pass.Recursion
+
+def depthStep (n : Nat) (word : String) :=
+  if word == "<indent>" then n+1 else if word == "<dedent>" then n-1 else n
 
 inductive Region : Nat → Cursor → Cursor → Prop
   | stop : Region 0 s s
   | read (positive : d > 0) (word : (token s).text ≠ "<eof>")
-      (rest : Region (step d (token s).text) (advance s) t) : Region d s t
+      (rest : Region (depthStep d (token s).text) (advance s) t) : Region d s t
 
 def slice (s t : Cursor) := (t.tokens.extract s.pos t.pos).push ((token t).toSite.token "<eof>")
 
 def Body (s : Cursor) (ts : Array Token) (t : Cursor) :=
-  (token s).text = "{" ∧ Region 1 (advance s) t ∧ slice s t = ts
+  (token s).text = "<indent>" ∧ Region 1 (advance s) t ∧ slice s t = ts
 
 private structure Reader (n : String) (phase : Nat → Parse (ForInStep Nat)) : Prop where
-  run : bracedBody n = (do
+  run : readBlock n = (do
     let s ← get
-    expect "{"
+    expect "<indent>"
     let _ ← forIn Lean.Loop.mk 1 (fun _ => phase)
     let u ← get
     let last ← peek
     return (u.tokens.extract s.pos u.pos).push (last.toSite.token "<eof>"))
   done : ∀ {d s k t}, Reads (phase d) s (.done k) t ↔ d = 0 ∧ d = k ∧ s = t
   more : ∀ {d s k t}, Reads (phase d) s (.yield k) t ↔
-    d > 0 ∧ (token s).text ≠ "<eof>" ∧ step d (token s).text = k ∧ advance s = t
+    d > 0 ∧ (token s).text ≠ "<eof>" ∧ depthStep d (token s).text = k ∧ advance s = t
 
 private theorem reader (n : String) : ∃ phase, Reader n phase := by
   refine ⟨?_,?_,?_,?_⟩
   rotate_left
-  · rw [bracedBody]
+  · rw [readBlock]
     simp only [forIn_eq]
     exact rfl
   · intro d s k t
     simp [reads_ite,and_assoc,exists_and_left]
   · intro d s k t
-    by_cases l : (token s).text = "{" <;> by_cases r : (token s).text = "}" <;>
-      simp [reads_ite,step,l,r,and_assoc,exists_and_left]
+    by_cases l : (token s).text = "<indent>" <;> by_cases r : (token s).text = "<dedent>" <;>
+      simp [reads_ite,depthStep,l,r,and_assoc,exists_and_left]
 
 private theorem Reader.region (reader : Reader n phase) (h : Steps (fun d => Reads (phase d)) d s k t) : Region d s t := by
   induction h with
@@ -54,7 +56,7 @@ private theorem Reader.steps (reader : Reader n phase) (h : Region d s t) : Step
   | stop => exact .done (reader.done.mpr ⟨rfl,rfl,rfl⟩)
   | read pos live _ ih => exact .more (reader.more.mpr ⟨pos,live,rfl,rfl⟩) ih
 
-theorem body_iff : Reads (bracedBody n) s ts t ↔ Body s ts t := by
+theorem body_iff : Reads (readBlock n) s ts t ↔ Body s ts t := by
   obtain ⟨phase,reader⟩ := reader n
   rw [reader.run]
   simp only [reads_bind,reads_pure,reads_get,reads_expect,reads_peek,forIn_iff,and_assoc,exists_and_left,exists_eq_left']
@@ -88,8 +90,8 @@ private theorem Region.stopped (h : Region d s t) (zero : d = 0) : t = s := by
   | stop => rfl
   | read pos => omega
 
-private theorem closing (positive : d > 0) (zero : step d word = 0) : word = "}" := by
-  unfold step at zero
+private theorem closing (positive : d > 0) (zero : depthStep d word = 0) : word = "<dedent>" := by
+  unfold depthStep at zero
   split at zero
   · omega
   · split at zero
@@ -109,11 +111,11 @@ theorem Body.marker (h : Body s body t) : body.back? = some ((token t).toSite.to
   simp
 
 theorem Region.close (h : Region d s t) (positive : 0 < d) :
-    ∃ u, (token u).text = "}" ∧ t = advance u := by
+    ∃ u, (token u).text = "<dedent>" ∧ t = advance u := by
   induction h with
   | stop => omega
   | @read d s t pos _ rest ih =>
-    by_cases zero : step d (token s).text = 0
+    by_cases zero : depthStep d (token s).text = 0
     · exact ⟨s,closing pos zero,rest.stopped zero⟩
     · exact ih (by omega)
 

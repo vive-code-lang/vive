@@ -121,7 +121,7 @@ def read (run : Compile Unit) : Compile Token := do
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then do
-      let ts ← syntaxP <| bracedBody t.text
+      let ts ← syntaxP <| readBlock t.text
       if h.inputGroups.widths.isEmpty then pure ts
       else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind parent.cursor.path h ts true)
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens

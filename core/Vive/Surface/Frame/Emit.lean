@@ -210,12 +210,12 @@ def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : C
 
 def freshWord := freshSlot "word"
 
--- Layout separators and closing braces can point to the beginning of
+-- Statement and block ends can point to the beginning of
 -- the row. Use the last authored token for both scope boundaries.
 private def State.lexicalEnd (s : State) : Nat × Nat := Id.run do
   for i in [:s.cursor.pos] do
     let t := s.cursor.tokens[s.cursor.pos - i - 1]!
-    unless t.text == "}" || t.text == ";" do
+    unless t.text == "<dedent>" || t.text == ";" do
       return (t.line,t.sourceColumn + t.width)
   let first := s.cursor.tokens[0]!
   return (first.line,first.sourceColumn)

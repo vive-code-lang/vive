@@ -25,7 +25,7 @@ def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias {}
 def expressionType (s : State) : Except String String := do
   let read : Compile String := do
     s.logical.openings.forM namePlace
-    expect "{"
+    expect "<indent>"
     expect "return"
     let expr ← syntaxP valueExpression
     let hint ← Expressions.bindingHint true expr

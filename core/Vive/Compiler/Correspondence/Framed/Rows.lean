@@ -10,14 +10,14 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Token)
 
 abbrev Mark (text : String) := {t : Token // t.text = text}
-abbrev Part := {t : Token // t.text ≠ "{" ∧ t.text ≠ "}" ∧ t.text ≠ ";"}
+abbrev Part := {t : Token // t.text ≠ "<indent>" ∧ t.text ≠ "<dedent>" ∧ t.text ≠ ";"}
 abbrev Phrase := List Part
 
 def Phrase.tokens (xs : Phrase) : List Token := xs.map Subtype.val
 
 inductive Row where
   | statement (words : Phrase) (stop : Mark ";")
-  | block (head : Phrase) (start : Mark "{") (body : List Row) (stop : Mark "}")
+  | block (head : Phrase) (start : Mark "<indent>") (body : List Row) (stop : Mark "<dedent>")
 
 mutual
   def Row.tokens : Row → List Token
@@ -39,7 +39,7 @@ private structure Current where
 private def Current.tokens (s : Current) : List Token :=
   spell s.rows.reverse ++ Phrase.tokens s.words.reverse
 
-private abbrev Enclosing := List (Current × Mark "{")
+private abbrev Enclosing := List (Current × Mark "<indent>")
 
 private def opened : Enclosing → List Token
   | [] => []
@@ -53,8 +53,8 @@ private def Scan.tokens (s : Scan) := opened s.parents ++ s.current.tokens
 
 private def Scan.push (s : Scan) (t : Token) : Option Scan :=
   let c := s.current
-  if h : t.text = "{" then some {parents := (c, ⟨t, h⟩) :: s.parents}
-  else if h' : t.text = "}" then
+  if h : t.text = "<indent>" then some {parents := (c, ⟨t, h⟩) :: s.parents}
+  else if h' : t.text = "<dedent>" then
     match s.parents, c.words with
     | (outer, start) :: rest, [] =>
       let row := Row.block outer.words.reverse start c.rows.reverse ⟨t, h'⟩
@@ -100,7 +100,7 @@ def block (tokens : Array Token) : Option (List Row) := do
 /-- Every token in an accepted interpretation comes from the retained
     body, once, in source order. Each phrase ends at its delimiter. -/
 theorem block_tokens (read : block tokens = some body) :
-    ∃ start : Mark "{", ∃ stop : Mark "}", ∃ eof : Mark "<eof>",
+    ∃ start : Mark "<indent>", ∃ stop : Mark "<dedent>", ∃ eof : Mark "<eof>",
       tokens.toList = start.val :: spell body ++ [stop.val, eof.val] := by
   obtain ⟨s, scan, result⟩ := Option.bind_eq_some.mp read
   have equal := scanned scan

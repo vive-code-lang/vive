@@ -21,7 +21,7 @@ def align (path : String) (first : Token) (level : Nat) (parents : List Nat) (ou
   if level == first.column then .ok (out,parents)
   else match parents with
     | above :: rest =>
-      if first.column < level then align path first above rest (out.push (first.toSite.token "}"))
+      if first.column < level then align path first above rest (out.push (first.toSite.token "<dedent>"))
       else mismatch
     | [] => mismatch
 where
@@ -32,7 +32,7 @@ abbrev scan := Rows.scan
 abbrev scan_progress := @Rows.scan_progress
 
 def finish (eof : Token) (parents : List Nat) (out : Array Token) :=
-  let close := eof.toSite.token "}"
+  let close := eof.toSite.token "<dedent>"
   let out := parents.foldl (fun xs _ => xs.push close) out
   (out.push close).push eof
 
@@ -74,7 +74,7 @@ def enter (e : Emission) (level : Nat) (stack : MatchStack) :=
   else if Line.word e.tokens 0 "match" then (level,.arm) :: stack
   else stack
 
-/-- Assemble braced syntax from consecutive lines. A generated line
+/-- Mark block boundaries from consecutive lines. A generated line
     break closes nested indentation without introducing a scope. -/
 def walk (path : String) (tokens : Array Token) (codes : Codes)
     (pos level : Nat) (parents : List Nat) (arms : MatchStack) (out : Array Token) : Except String (Array Token) := do
@@ -82,7 +82,7 @@ def walk (path : String) (tokens : Array Token) (codes : Codes)
     let head := tokens[pos]
     let (out,parents) ← align path head level parents out
     let arms := armsAt head.column arms
-    if head.text == "{" || head.text == "}" || head.text == "\n" then
+    if head.text == "<indent>" || head.text == "<dedent>" || head.text == "\n" then
       walk path tokens codes (pos+1) head.column parents arms (boundary head out)
     else
       have progress : pos < (scan tokens tokens[pos].line true pos false).1 := scan_progress active
@@ -98,7 +98,7 @@ decreasing_by all_goals omega
 
 def read (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) :=
   let first := tokens[0]!
-  walk path tokens codes 0 first.column [] [] #[first.toSite.token "{"]
+  walk path tokens codes 0 first.column [] [] #[first.toSite.token "<indent>"]
 
 end Layout
 
@@ -155,26 +155,26 @@ termination_by ts.size - i
 
 /-- Keep a local procedure intact until its input types and inherited
     groups are known. Its own reader handles any procedures nested in it. -/
-private def outerScope (braced : Bool) (ts : Array Token) : Array Bool := Id.run do
+private def outerScope (normalized : Bool) (ts : Array Token) : Array Bool := Id.run do
   let mut visible := Array.mkEmpty ts.size
   let mut level := 0
   let mut body := 0
   let mut outer : Option Nat := none
   for i in [:ts.size] do
     let token := ts[i]!
-    if braced then
-      if token.text == "{" then level := level + 1
-      else if token.text == "}" then level := level - 1
+    if normalized then
+      if token.text == "<indent>" then level := level + 1
+      else if token.text == "<dedent>" then level := level - 1
     else if i == 0 || !Calls.sameLine ts i (i-1) then level := token.column
     if i < body || outer.any (· < level) then
       visible := visible.push false
       continue
     outer := none
     if token.text == "fn" && i > 0 && ["=",":=","move"].contains ts[i-1]!.text then
-      let boundary := if braced then Calls.through ts.size (fun j => !["{",";","<eof>"].contains ts[j]!.text) (i+1)
+      let boundary := if normalized then Calls.through ts.size (fun j => !["<indent>",";","<eof>"].contains ts[j]!.text) (i+1)
               else (Layout.scan ts token.line false (i+1) false).1
       let follows := ts[boundary]?.any fun t =>
-        if braced then t.text == "{" else t.text != "<eof>" && level < t.column
+        if normalized then t.text == "<indent>" else t.text != "<eof>" && level < t.column
       if Layout.Line.functionBody (ts.extract i boundary) 0 follows then
         body := boundary
         outer := some level
@@ -202,10 +202,10 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
 termination_by ts.size - i
 decreasing_by all_goals omega
 
-def bind (path : String) (h : Header) (ts : Array Token) (braced := false) :=
+def bind (path : String) (h : Header) (ts : Array Token) (normalized := false) :=
   if ts.isEmpty || h.inputGroups.widths.isEmpty then .ok ts
   else if ts.any (·.text == "fn") then
-    let visible := outerScope braced ts
+    let visible := outerScope normalized ts
     write path (fun i => if visible[i]! then h.inputGroups else {}) ts 0 (Array.mkEmpty ts.size)
   else write path (fun _ => h.inputGroups) ts 0 (Array.mkEmpty ts.size)
 

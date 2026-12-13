@@ -35,7 +35,7 @@ private def openingPattern : Compile Pattern := do
     expect "?"
     return ⟨some tag.text, some labels⟩
   let mut labels := #[]
-  while (← peek).text != "{" do labels := labels.push (← syntaxP patternLabel)
+  while (← peek).text != "<indent>" do labels := labels.push (← syntaxP patternLabel)
   return ⟨none, some labels.toList⟩
 
 private def openFields (site : Token) (root : String) (p : Pattern) (consume : Bool) : Compile Unit := do

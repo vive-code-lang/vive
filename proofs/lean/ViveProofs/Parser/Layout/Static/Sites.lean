@@ -45,7 +45,7 @@ private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copie
     obtain ⟨raw,ok,rfl⟩ := List.mem_map.mp mem
     exact ⟨raw,ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
-private theorem brace (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
+private theorem scopeMarker (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
   ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem copiedBody_sites (body : Array Token) :
@@ -67,13 +67,13 @@ private theorem enclosed (h : Pattern.Binds p row made)
     Traced p.origins (p.block codes n body) := by
   have more : Traced p.origins body.toList.dropLast := h.traced.trans (by simpa using nested)
   have last (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
-    Traced.cons (brace p text) (by simp [Traced])
+    Traced.cons (scopeMarker p text) (by simp [Traced])
   have fresh := more.trans (copiedBody_sites (outer:=p.outer codes) (line:=p.anchor.line) (n:=n) body)
   unfold Pattern.block
   dsimp only
   split
   · exact fresh.append (last "\n")
-  · exact Traced.cons (brace p "{") (fresh.append (last "}"))
+  · exact Traced.cons (scopeMarker p "<indent>") (fresh.append (last "<dedent>"))
 
 theorem Expansion.traced (h : Expansion codes path ts out) : Traced ts.toList.dropLast out.toList.dropLast := by
   refine @Expansion.rec

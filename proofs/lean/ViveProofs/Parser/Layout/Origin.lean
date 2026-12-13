@@ -189,8 +189,8 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-private theorem applied (path : String) (inputs : Header) (ts : Array Token) (braced := false) :
-    Result path ts (Frame.Logical.InputGroup.bind path inputs ts braced) := by
+private theorem applied (path : String) (inputs : Header) (ts : Array Token) (normalized := false) :
+    Result path ts (Frame.Logical.InputGroup.bind path inputs ts normalized) := by
   unfold Frame.Logical.InputGroup.bind
   split
   · exact ⟨.refl,rfl⟩
@@ -201,9 +201,9 @@ private theorem applied (path : String) (inputs : Header) (ts : Array Token) (br
       emitted path contexts ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
     split <;> exact run _
 
-theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts braced = .ok out) :
+theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts normalized = .ok out) :
     Traced ts.toList out.toList ∧ out.back? = ts.back? := by
-  have h := applied path inputs ts braced
+  have h := applied path inputs ts normalized
   rw [ok] at h
   exact h
 
@@ -248,7 +248,7 @@ theorem normalized : Frame.Logical.normalizeBody path ts = .ok out ↔
   simp only [Frame.Logical.normalizeBody,bind_result,ColumnTest.expansion]
 
 def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
-  ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result
+  ∃ tokens, DelimitedBody path input codes.codes tokens ∧ Frame.Logical.normalizeBody path tokens = .ok result
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
     (raw : Array Token) (result : ScopedBody) (inputs : Header) :=
@@ -316,7 +316,7 @@ private theorem selection_sites (ts : Array Token) :
 theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       WrittenBody path expanded codes result.tokens := by
-  obtain ⟨body,placed,ts,_,words,_,scope,calls,sel,group,resolve,braced,rfl⟩ := h
+  obtain ⟨body,placed,ts,_,words,_,scope,calls,sel,group,resolve,normalized,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨selected,suffix⟩ := selection_sites ts
@@ -324,7 +324,7 @@ theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
   exact ⟨_,((((origins.trans (Calls.locations body.2)).trans sel.all).trans (selected.trans members)).trans matched).trans sites,
-    ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+    ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),normalized⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes h.codeNames (inlineBody h).toArray result h := by
@@ -336,7 +336,7 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
   rw [←same,prepare_iff]
 
 /-- The selected authored tokens yield exactly this located,
-    braced sequence after preprocessing and offside expansion. -/
+    normalized sequence after preprocessing and offside expansion. -/
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
     (sites : Array Frame.RowOrigin) (tokens : ScopedBody) :=
   ∃ raw, Input h path source firstLine sites raw ∧ Prepared path (Frame.Logical.bodyTables codes sites) h.codeNames raw tokens h

@@ -41,10 +41,8 @@ theorem Located.source (h : Located site src t) :
   obtain ⟨p, _, _, r, seen, _, best, eq⟩ := h
   exact ⟨p, r, by rw [seen.split, best.split], eq⟩
 
-/-- The end marker is unique among tokens, including when syntax
-    contains a quoted spelling whose contents spell that marker. -/
-theorem Lexeme.not_eof : ¬Lexeme "<eof>".toList := by
-  change ¬Lexeme ['<','e','o','f','>']
+/-- Only operators can start with this character, and none has four characters. -/
+theorem Lexeme.not_marker : ¬Lexeme ('<' :: a :: b :: c :: rest) := by
   intro h
   cases h with
   | name n =>
@@ -53,6 +51,8 @@ theorem Lexeme.not_eof : ¬Lexeme "<eof>".toList := by
   | number n => exact (by decide : ¬Digit none '<') n.first
   | punctuation marks => cases marks
   | quoted q _ => exact (by decide : ¬Quote '<') q
+
+theorem Lexeme.not_eof : ¬Lexeme "<eof>".toList := not_marker
 
 def LocatedStream (site : Site) (source : List Char) (ts : List Token) :=
   ∃ body, ts = body ++ [(advance site source).token "<eof>"] ∧ ∀ t ∈ body, Located site source t
@@ -146,6 +146,12 @@ theorem lex_eof_iff (h : lex path source line = .ok ts) {i : Nat} (at_ : ts[i]? 
 
 theorem lex_member (h : lex path source line = .ok ts) (m : t ∈ ts.toList) :
     t.text = "<eof>" ∨ Lexeme t.text.toList := (lex_located h).member m
+
+theorem lex_no_block (h : lex path source line = .ok ts) (member : t ∈ ts.toList) :
+    t.text ≠ "<indent>" ∧ t.text ≠ "<dedent>" := by
+  obtain end_ | word := lex_member h member
+  · rw [end_]; decide
+  · constructor <;> intro eq <;> rw [eq] at word <;> exact Lexeme.not_marker word
 
 theorem lex_rejection (h : lex path source line = .error e) :
     RejectedAt path (.atPosition line 1) source.toList e := (lex_error_iff.mp h).locations

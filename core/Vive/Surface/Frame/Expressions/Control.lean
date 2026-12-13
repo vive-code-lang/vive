@@ -321,7 +321,7 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
     let body ← freshLabel
     let test ← freshLabel
     let stop ← freshLabel
-    let count ← if (← peek).text == "{" then pure none else do
+    let count ← if (← peek).text == "<indent>" then pure none else do
       let left ← freshWord
       expressionInto left
       emit s ["lt","0",left,"else",stop]

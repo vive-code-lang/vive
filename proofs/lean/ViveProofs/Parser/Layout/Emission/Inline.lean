@@ -93,7 +93,7 @@ theorem inlineHead_eq : (Frame.Logical.Layout.inlineHeader ts pos).toList = inli
 def Enclosed (ts : Array Token) (pos : Nat) (child e : Emission) :=
   let site := ts[0]!.toSite
   e.ending = .complete ∧ ∃ tail, Closed child.ending tail ∧
-    e.tokens.toList = inlineHead ts pos ++ [site.token "{"] ++ child.tokens.toList ++ tail ++ [site.token "}"]
+    e.tokens.toList = inlineHead ts pos ++ [site.token "<indent>"] ++ child.tokens.toList ++ tail ++ [site.token "<dedent>"]
 
 theorem enclose_iff : encloseStatement path ts pos child = .ok e ↔ Enclosed ts pos child e := by
   unfold encloseStatement Enclosed

@@ -91,7 +91,7 @@ def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array T
     (outer : Option PrivateRoots) (n : Nat) :=
   let body := copiedBody outer anchor.line n body
   if splice then (out ++ body.pop).push (anchor.toSite.token "\n")
-  else ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
+  else ((out.push (anchor.toSite.token "<indent>")) ++ body.pop).push (anchor.toSite.token "<dedent>")
 
 /-- Parentheses can place an ordinary value named `static` on a fresh
     physical line. Directive recognition resumes at the next logical row. -/
