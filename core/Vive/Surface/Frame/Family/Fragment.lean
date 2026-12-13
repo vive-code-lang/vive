@@ -279,10 +279,42 @@ def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blo
     collect path p rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
+def closes (r : ExpandedRow) := r.origin.scopeMarker && r.text != "namespace"
+
+def continues (r : ExpandedRow) :=
+  r.text.isEmpty || r.text.front.isWhitespace || Source.codeEnd r.text.toSubstring
+
+/-- A family can finish with a header whose body follows the
+    instantiation. Avoid building an order for ordinary declarations. -/
+def followed (rs : Array ExpandedRow) : Bool := Id.run do
+  let mut closing := false
+  for r in rs do
+    if closing then
+      if r.text.isEmpty then continue
+      if continues r then return true
+    closing := closes r
+  return false
+
+/-- Keep the generated scope ends after the supplied body. All
+    authored rows retain their order, shifts and original locations. -/
+def closeAfterBody (rs : Array ExpandedRow) (order : Array (Placement rs.size)) :=
+  let (rows,ends) := order.foldl next (#[],#[])
+  rows ++ ends
+where
+  next (s : Array (Placement rs.size) × Array (Placement rs.size)) (p : Placement rs.size) :=
+    let (rows,ends) := s
+    let r := rs[p.index]
+    if closes r then (rows,ends.push p)
+    else if continues r then (rows.push p,ends)
+    else ((rows ++ ends).push p,#[])
+
 def place (path : String) (rs : Array ExpandedRow) (tree : Blocks) :
     Except String (Option (Array (Placement rs.size))) := do
-  let some items := tree | return none
-  return some (← arrange path rs.size (nest items.toList 0) #[])
+  let some items := tree | do
+    unless followed rs do return none
+    return some (closeAfterBody rs (Array.ofFn fun i => ⟨i,0⟩))
+  let order ← arrange path rs.size (nest items.toList 0) #[]
+  return some (if followed rs then closeAfterBody rs order else order)
 
 def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size))) : Array ExpandedRow :=
   match order with

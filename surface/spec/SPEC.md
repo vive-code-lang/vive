@@ -2586,7 +2586,10 @@ token, with balanced brackets and the original token order. In
 supplies a complete mixed input list. A comma after the closing parenthesis
 separates template arguments. If the family's last line opens a declaration
 header, indented statements at the instantiation site supply its body and
-keep their local source positions. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template)
+keep their local source positions. The declaration's place types and
+arithmetic apply through that body. Dedenting restores the instantiating
+scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
+[Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
 
 A family argument can also be an indexed path such as `rows[i].counts[0]`.
 Each index must be a name or an integer literal. The compiler substitutes

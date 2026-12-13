@@ -27,7 +27,7 @@ theorem Trace.unique (h : Trace path src deps p ts codes) (k : Trace path src de
   subst q
   exact ⟨rfl,Fragment.Series.unique h.fragments k.fragments⟩
 
-open Vive.Surface.Frame.FamilyFragment.Body (place render)
+open Vive.Surface.Frame.FamilyFragment.Body (place render closes followed)
 
 def result (path : String) (p : Prepared) (ts : List Tree) :
     Except String (Option Vive.Surface.Frame.Expansion) :=
@@ -48,13 +48,27 @@ theorem Trace.run (h : Trace path src deps p ts codes) : expandFamilies path src
   rw [expandFamilies,Pass.prepare_iff.mpr h.declarations]
   exact finish_eq h
 
-/-- With no selected splice, both the text and all column maps are
-    the original ordered leaves, even in a file importing blocks. -/
-theorem Trace.ordinary (h : Trace path src deps p ts codes) (plain : Fragment.Ordinary ts) :
+/-- Without a splice or a continued header, both text and column maps
+    are the original ordered leaves, even in a file importing blocks. -/
+theorem Trace.ordinary (h : Trace path src deps p ts codes) (plain : Fragment.Ordinary ts)
+    (done : followed (leaves ts).toArray = false) :
     expandFamilies path src deps codes =
       .ok (if p.expanded || ts.any Tree.changed then some (packed (leaves ts)) else none) := by
   rw [h.run,result,plain.blocks]
-  split <;> simp [place,render,bind,Except.bind,pure,Except.pure]
+  split <;> simp [place,render,done,bind,Except.bind,pure,Except.pure]
+
+/-- When an instantiation supplies the last declaration's body, every
+    authored leaf still appears in order with its original source map. -/
+theorem Trace.unspliced (h : Trace path src deps p ts codes) (plain : Fragment.Ordinary ts)
+    (accepted : expandFamilies path src deps codes = .ok (some out)) :
+    ∃ rows : List ExpandedRow, packed rows = out ∧ rows.Perm (leaves ts) ∧
+      rows.filter (!closes ·) = (leaves ts).filter (!closes ·) := by
+  rw [h.run,result,plain.blocks] at accepted
+  split at accepted
+  · obtain ⟨_,placed,hit⟩ := bind_ok accepted
+    refine ⟨_,Option.some.inj (Except.ok.inj hit),?_⟩
+    simpa using Fragment.unspliced placed
+  · cases accepted
 
 /-- The placed rows use every numbered leaf of the block tree
     with exactly its original multiplicity. -/

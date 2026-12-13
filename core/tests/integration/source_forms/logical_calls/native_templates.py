@@ -419,29 +419,33 @@ fn caller(i:word) -> first second third:word
         assert observe(fn, 1) == (13, 20, 54)
 
     def test_mixed_template_input(self):
-        (self.work / "family.vive").write_text("""family Named name fields
+        (self.work / "family.vive").write_text("""pub family Named name fields
+  arithmetic wrapping
   signature {name}Inputs fields
-  fn name ..{name}Inputs =>
+  fn name(..{name}Inputs):word
 
-fragment Apply worker inputs
+pub fragment Apply syntax worker syntax inputs
   return worker inputs?
 """)
-        source = """import family.vive
+        source = """import family (Named, Apply)
 places: word
 
 instantiate Named offset (base:word, delta:u8)
   return base + word(delta)
 
-fn shifted base =>
+fn shifted(base):word
   expand Apply offset (base, u8(7))
 
-fn caller x -> low high original
-  first = shifted(x)?
-  next = offset(first, u8(1))?
+pub fn caller x -> low high original
+  first := shifted(x)?
+  next := offset(first, u8(1))?
   return first next x
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 12) == (19, 20, 12)
+        last = 2**64 - 1
+        assert observe(fn, last) == (6, 7, last)
+        self.check_framed("sourceProgram")
         site = self.work / "invalid.vive"
         for original, broken, location in [
             ("(base:word, delta:u8)", "(base:word,, delta:u8)", "4:37"),
@@ -450,6 +454,19 @@ fn caller x -> low high original
         ]:
             site.write_text(source.replace(original, broken))
             self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:{location}:")
+
+    def test_family_with_supplied_core_body(self):
+        fn = self.export("""family Steps name
+  places: word
+  pub fn name x -> a b c = core
+instantiate Steps caller
+  add a x 1
+  add b x 2
+  add c x 3
+  return ok
+end
+""", [WORD])
+        assert observe(fn, 13) == (14, 15, 16)
 
     def test_template_forwarding(self):
         source = """places: word

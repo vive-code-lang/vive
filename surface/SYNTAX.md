@@ -3190,10 +3190,12 @@ A forwarded `value` reads the caller’s plain `value`.
 
 Parentheses keep the comma between `base:word` and `delta:u8` inside
 one argument. The indented addition completes the declaration opened
-by `Named`. The fragment passes two values to that procedure.
+by `Named` and uses its wrapping arithmetic. The fragment passes two
+values to that procedure. With `base = word.max`, `shifted` returns 6.
 
 ```vive
 family Named name inputs
+  arithmetic wrapping
   fn name inputs -> result:word
 
 instantiate Named offset (base:word, delta:u8)

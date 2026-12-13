@@ -90,13 +90,87 @@ private theorem arranged (path : String) (n : Nat) :
             exact sh
         · cases hit
 
-open Vive.Surface.Frame.FamilyFragment.Body (place)
+open Vive.Surface.Frame (ExpandedRow)
+open Vive.Surface.Frame.FamilyFragment.Body (closes continues closeAfterBody)
+
+def retained (rs : Array ExpandedRow) (p : Placement rs.size) := !closes rs[p.index]
+
+/-- Scope restoration can move only generated rows. Every placement and
+    its shift is preserved, and all other placements keep their order. -/
+theorem close_preserves (rs : Array ExpandedRow) (order : Array (Placement rs.size)) :
+    (closeAfterBody rs order).toList.Perm order.toList ∧
+    (closeAfterBody rs order).toList.filter (retained rs) = order.toList.filter (retained rs) := by
+  let result (xs : List (Placement rs.size)) (rows ends : Array (Placement rs.size)) :=
+    let (ys,zs) := xs.foldl (closeAfterBody.next rs) (rows,ends)
+    (ys ++ zs).toList
+  have aux (xs : List (Placement rs.size)) (rows ends : Array (Placement rs.size))
+      (hidden : ends.toList.filter (retained rs) = []) :
+      (result xs rows ends).Perm (rows.toList ++ ends.toList ++ xs) ∧
+      (result xs rows ends).filter (retained rs) = (rows.toList ++ xs).filter (retained rs) := by
+    induction xs generalizing rows ends with
+    | nil => simp [result,hidden]
+    | cons p xs ih =>
+      by_cases end_ : closes rs[p.index.val]
+      · have drop : retained rs p = false := by simp [retained,end_]
+        have := ih rows (ends.push p) (by simp [drop,hidden])
+        simpa [result,closeAfterBody.next,end_,drop,List.append_assoc] using this
+      by_cases body : continues rs[p.index.val]
+      · obtain ⟨all,kept⟩ := ih (rows.push p) ends hidden
+        have swap := List.Perm.append_left rows.toList (List.perm_middle (a:=p) (l₁:=ends.toList) (l₂:=xs)).symm
+        constructor
+        · simp only [Array.push_toList,List.append_assoc,List.singleton_append] at all
+          simpa [result,closeAfterBody.next,end_,body,List.append_assoc] using all.trans swap
+        · simpa [result,closeAfterBody.next,end_,body,List.append_assoc] using kept
+      · have := ih ((rows ++ ends).push p) #[] rfl
+        simpa [result,closeAfterBody.next,end_,body,hidden,List.append_assoc] using this
+  have h := aux order.toList #[] #[] rfl
+  simpa [result,Array.foldl_toList,closeAfterBody] using h
+
+open Vive.Surface.Frame.FamilyFragment.Body (place render followed)
+
+/-- No block holes were selected. Generated rows may slide to the end
+    of a supplied body, but every other leaf is physically unchanged. -/
+theorem unspliced (ok : place path rs none = .ok order) :
+    (render rs order).toList.Perm rs.toList ∧
+    (render rs order).toList.filter (!closes ·) = rs.toList.filter (!closes ·) := by
+  cases test : followed rs
+  · simp [place,test,bind,Except.bind,pure,Except.pure] at ok
+    subst order; simp [render]
+  · simp [place,test,bind,Except.bind,pure,Except.pure] at ok
+    subst order
+    let original := Array.ofFn fun i : Fin rs.size => (⟨i,0⟩ : Placement rs.size)
+    have complete : original.toList.map (Placement.read rs) = rs.toList := by
+      rw [←Array.toList_map]
+      apply congrArg Array.toList
+      apply Array.ext (by simp [original])
+      intro i h k
+      simp [original,Placement.read]
+    obtain ⟨all,kept⟩ := close_preserves rs original
+    have filtered (xs : List (Placement rs.size)) (perm : xs.Perm original.toList) :
+        (xs.map (Placement.read rs)).filter (!closes ·) =
+          (xs.filter (retained rs)).map (Placement.read rs) := by
+      rw [List.filter_map]
+      apply congrArg (List.map _)
+      apply List.filter_congr
+      intro p hp
+      obtain ⟨i,rfl⟩ : ∃ i : Fin rs.size, (⟨i,0⟩ : Placement rs.size) = p := by
+        simpa [original,Array.toList_ofFn] using perm.mem_iff.mp hp
+      simp [Placement.read,retained]
+    simp only [render,Array.toList_map]
+    constructor
+    · simpa only [complete] using all.map (Placement.read rs)
+    · rw [←complete,filtered _ all,filtered _ (List.Perm.refl _),kept]
+
 open Vive.Core.Result (bind_ok)
 
 theorem placed (ok : place path rs (some tree) = .ok order) :
     ∃ items, order = some items ∧ (positions items).Perm (ordinals tree.toList) := by
   obtain ⟨items,run,eq⟩ := bind_ok ok
-  refine ⟨items,Except.ok.inj eq.symm,?_⟩
-  simpa [positions,indexes,nest,Function.comp_def] using arranged _ _ _ _ _ run
+  have covered : (positions items).Perm (ordinals tree.toList) := by
+    simpa [positions,indexes,nest,Function.comp_def] using arranged _ _ _ _ _ run
+  refine ⟨_,Except.ok.inj eq.symm,?_⟩
+  split
+  · exact ((close_preserves rs items).1.map _).trans covered
+  · exact covered
 
 end ViveProofs.Parser.Family.Fragment
