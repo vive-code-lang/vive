@@ -23,7 +23,7 @@ def content (check : ∀ hd xs, Decidable (block hd xs)) (xs) : Decidable (Conte
   | hd::xs => check hd xs
 
 def Bound (path hd : String) (lines : List String) :=
-  ∃ pair, Document (Signature false) path hd 1 pair ∧ ∀ raw ∈ lines, Symbolic (pair.2.map (·.key)) raw
+  ∃ pair, Document (Signature false false) path hd 1 pair ∧ ∀ raw ∈ lines, Symbolic (pair.2.map (·.key)) raw
 
 instance : Decidable (Bound path hd lines) := by
   unfold Bound
