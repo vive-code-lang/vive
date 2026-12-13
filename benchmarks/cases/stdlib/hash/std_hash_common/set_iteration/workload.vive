@@ -1,56 +1,43 @@
-import ../../../../../../core/std/owned_hash_set.vive
+import std.set as keys
 
-proc scan_rank in i:word rank:word ok = err =
-  mul rank i 2654435761
-  add rank rank 109
-  return ok
-end
+pub family SetTraversal kind K owned
+  arithmetic wrapping
+  fn {kind}_key i:word -> key:K
+    rank := i * 2654435761 + 109
+    static if owned
+      tail := rank ^ 90
+      owner.from key rank tail?
+    static else
+      return rank
 
-proc scan_init<K> in set?:HashSet<K> n:word mode:word ok = set err =
-  locals reserve:word
-  set reserve n
-  lt mode 2 -> allocate sparse
-sparse:
-  mul reserve n 8
-allocate:
-  call set_init<K> set reserve else refused
-  return ok
-refused:
-  return err
-end
-
-proc scan_finish<K:key> in set:HashSet<K> mode:word sum:word ok mode sum err mode sum
-  locals flag:word pos:word view:ref<HashSet<K>> iter:HashSetIntoIter<K> loan:ref<K> item:K hash:word
-  and flag mode 1
-  eq flag 0 -> shared consume
-shared:
-  set pos 0
-  ref.local view set
-scan:
-  call set_scan_next<K> view pos loan else closed
-  ref.hash hash loan
-  drop loan
-  add sum sum hash
-  jump scan
-closed:
-  drop view
-  drop set
-  return ok
-consume:
-  call set_into_iter<K> set iter else denied
-take:
-  call set_into_next<K> iter item else empty
-  ref.local loan item
-  ref.hash hash loan
-  drop loan
-  drop item
-  add sum sum hash
-  jump take
-empty:
-  call set_into_release_empty<K> iter -> done empty
-done:
-  return ok
-denied:
-  drop set
-  return err
-end
+  pub fn {kind}_run n mode:word -> result:word
+    reserve := n
+    if mode >= 2
+      reserve *= 8
+    using on fail set := keys.init<K>(reserve)?
+    for i in 0..n
+      using on fail key := {kind}_key(i)?
+      keys.insert_if_absent(edit set, move key)?
+    if mode >= 2
+      for i in 0..n
+        if (i & 3) == 0 continue
+        using key := {kind}_key(i)?
+        using _ := keys.take(edit set, &key)?
+    result = 0
+    let hash:word
+    if (mode & 1) == 0
+      view := &set
+      pos := 0
+      while try invoke keys.scan_next(view, edit pos, loan)
+        ref.hash hash loan
+        drop(loan)
+        result += hash
+      drop view, set
+      return
+    iter := keys.into_iter(move set)?
+    while try invoke keys.into_next(edit iter, item)
+      value.hash hash item
+      drop(item)
+      result += hash
+    close:
+    invoke keys.into_release_empty(move iter) else close

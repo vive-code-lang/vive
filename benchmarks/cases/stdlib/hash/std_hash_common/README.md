@@ -25,4 +25,6 @@ The owning fixtures allocate each query key independently. Eight keys share a gr
 
 The shared driver checks the status and expected digest for each argument tuple in a shape, then repeats the final tuple under the timer. For example, the boundary case checks 127, 128 and 129 keys before timing 129. The policy case has its own driver, which computes an expected digest for the sample seed and advances the seed on successive calls. [Shared driver](history.hpp) · [Set inputs](../std_hash_owned_set/workload.cpp) · [Policy driver](../hash_policy_probe/workload.cpp)
 
-Use the [hash evidence registry](../../../../coverage/hash.json) for earlier measurements. The [original clear protocol](../../../../../core/bench/hash-storage/region/README.md) brackets the clear operation alone. The [set iteration sources](set_iteration/) supply inputs for the [traversal counter study](../../../../studies/runtime/traversal_counters.py).
+Run `python3 benchmarks/studies/runtime/run.py hash-traversal-heap` from the repository root to compare allocation counts and digests with C++ and Rust. The [set workload](set_iteration/workload.vive) traverses word or owning keys by borrowing or consuming them. Sparse runs reserve eight times the entry count and remove every key whose insertion index is not a multiple of four.
+
+Use the [hash evidence registry](../../../../coverage/hash.json) for earlier measurements. The [original clear protocol](../../../../../core/bench/hash-storage/region/README.md) brackets the clear operation alone.
