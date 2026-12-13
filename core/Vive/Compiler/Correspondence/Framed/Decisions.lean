@@ -21,6 +21,12 @@ def Input.word (x : Input) : Read String :=
 def Input.wordInput (x : Input) : Read String :=
   x.readAs none (some "word") >>= boolWord x.term.site
 
+def Input.conditionInput (x : Input) : Read String := do
+  if Surface.Frame.booleanSyntax x.term then return ← x.wordInput
+  let src ← x.readAs none (some "bool")
+  unless ← boolPlace src do throw "expected a bool condition"
+  boolWord x.term.site src
+
 def Input.coordinateInput (x : Input) : Read String := do
   let src ← x.wordInput
   unless (← typeOf src).any (← read).source.environment.shapes.canBeNegative do return src
@@ -130,8 +136,8 @@ structure Test where
   lhs : String
   rhs : String
 
-def Test.nonzero (input : Input) : Read Test :=
-  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.wordInput, "0"⟩
+def Test.boolean (input : Input) : Read Test :=
+  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.conditionInput, "0"⟩
 
 abbrev Probe := (String × Bool) × Option Condition.Words
 
@@ -202,7 +208,7 @@ structure Term extends Input where
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 
 def scalarInput (input : Input) : Term :=
-  let test := Test.nonzero input
+  let test := Test.boolean input
   {toInput := input, test, inspect := inspectTest input.term test}
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
@@ -241,7 +247,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
 def negation (e : Expr) (arg : Term) : Term :=
   let inspect := fun ctx => arg.inspect (.negate ctx)
   let eval := predicateValue e inspect fun dst => do
-    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.wordInput) "0"
+    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.conditionInput) "0"
     zero.select dst 1 0
   {scalar e eval with inspect}
 

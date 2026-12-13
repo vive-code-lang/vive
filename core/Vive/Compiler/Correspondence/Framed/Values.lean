@@ -49,11 +49,11 @@ private def comparisonInput (t : Term) : Input :=
       else t.eval out}
   else t.toInput
 
-private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) (test := false)
+private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String)
     (expected : Option String := none) : Read String := do
   let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
     (Surface.Frame.commonArithmetic t.text) (Surface.IntegerOp.shift? t.text).isSome
-  calculate t x y dst test expected
+  calculate t x y dst expected
 
 /-- The mask names select codes, independently of any live places. Read
     each tagged condition with the ordinary literal selection and word OR. -/
@@ -450,7 +450,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       if let some ty ← heldDescriptor? e then return ty.spelling
       let [_,a,b] := inputs | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
-      return (shapes.selectionType? true a.term b.term (← a.typeHint true) (← b.typeHint true)).getD "word"
+      return shapes.choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
@@ -484,16 +484,16 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp (comparisonInput lhs) (comparisonInput rhs)
   else
-    let value := contextualScalar e fun expected dst => do
-      if t.text == "^" && (← dst.mapM boolPlace) == some true then
-        let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
-        let b ← rhs.eval none
+    contextualScalar e fun expected dst => do
+      let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)
+      if t.text == "^" && ((← dst.mapM boolPlace) == some true || (dst.isNone && (← ty) == "bool")) then
+        let out ← result dst "bool"
+        let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" none) rhs.term
+        let b ← rhs.toInput.pass "bool" none
         consumes [a]
-        effect t.toSite "bool-xor" [dst.get!, a.saved, b]
-        return dst.get!
-      calculateTerms t lhs rhs dst false expected
-    let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
-    {value with inspect := test.inspect}
+        effect t.toSite "bool-xor" [out, a.saved, b]
+        return out
+      calculateTerms t lhs rhs dst expected
 
 private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
@@ -556,7 +556,7 @@ def term (e : Expr) : Term :=
       let a := term lhs
       let b := term rhs
       let hint := fun p =>
-        let producing := p || Surface.Frame.commonArithmetic t.text || (Surface.IntegerOp.shift? t.text).isSome
+        let producing := p || t.text == "^" || Surface.Frame.commonArithmetic t.text || (Surface.IntegerOp.shift? t.text).isSome
         binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList

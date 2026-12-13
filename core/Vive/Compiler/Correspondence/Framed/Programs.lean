@@ -108,7 +108,6 @@ structure Environment where
   newlyDeclared : List String := []
   pastLabel : Bool := false
   types : Std.HashMap String String := {}
-  conditionSlot : Option String := none
   labelCount : Nat := 0
   propagated : Bool := false
   lastClose : Nat := 0

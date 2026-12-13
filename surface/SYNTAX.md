@@ -1954,14 +1954,14 @@ can be waiting.
 
 ```vive
 codes Link = Down Ready
-struct Peer state:word waiting:word
+struct Peer state:word waiting:bool
 
 fn ready(a b c:Peer) -> :word
   all [a b c].state == Link::Ready && !any [a b c].waiting
 ```
 
 The test runs from left to right and stops once the answer is known.
-For example, `guard all [rows width] else empty` branches to `empty`
+For example, `guard all [rows width] != 0 else empty` branches to `empty`
 as soon as either [row dimension](../core/std/strided_disjoint.vive) is zero.
 Write at least two cells on one line. Each cell is a name, a field
 or an unsigned integer literal. A field path after the brackets applies
@@ -2017,12 +2017,12 @@ An integer or byte-string statement match can list just the cases it handles.
 When none matches, execution continues after the match. A result used there
 needs a value on this path, just as it does after an `if`.
 
-To test a single bit, write `flags & Event::Stop.mask`. Here `Stop`
+To test a single bit, write `flags & Event::Stop.mask != 0`. Here `Stop`
 has code 7, so its mask is 128. Within a selection of `Event`,
 `::Stop.mask` means the same thing. Codes 0 through 63 have masks.
 
 `maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
-It also sets the Stop bit if `finished` is nonzero. Conditions run once,
+It also sets the Stop bit if `finished` is true. Conditions run once,
 from left to right, even when a member repeats. In `Stop: Stop`,
 the label selects the code and the condition reads a local or field
 called `Stop`.
@@ -2039,8 +2039,8 @@ Use a conditional mask when a flag comes from a narrow field.
 
 ```vive
 codes Notice = Changed=12
-fn observe changed:u8 -> :word
-  return maskof(Notice, Changed: changed)
+pub fn observe(changed:u8):word
+  return maskof(Notice, Changed: changed != 0)
 ```
 
 Any nonzero byte sets bit 12 of the result, giving 4096.
@@ -2776,8 +2776,8 @@ mark a place that already holds the pin.
 
 A successful call can return a nonzero diagnostic. For an editable
 word `issue`, write `issue = read_status(input)?` followed by
-`guard !issue`. The handlers run if the call refuses or returns a
-nonzero code. With `if issue then fail` the nonzero case exits the
+`guard issue == 0`. The handlers run if the call refuses or returns a
+nonzero code. With `if issue != 0 then fail` the nonzero case exits the
 procedure immediately. It closes `using` scopes but skips `on fail`
 and `using on fail` handlers. A handle stored as a plain integer has
 no automatic disposer.
@@ -3004,9 +3004,10 @@ keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
 let one algorithm handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
-A signed integer in a condition tests whether its value differs from zero.
-In `if enabled && advance_step(edit step)?`, a negative `enabled` runs
-the call once and zero skips it. Write `!enabled` to test for zero.
+Conditions require a Boolean. For a signed integer, write
+`if enabled != 0 && advance_step(edit step)? != 0`. A negative
+`enabled` runs the call once and zero skips it. Use `enabled == 0`
+to test for zero.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
 ### Choose arithmetic defaults
@@ -3563,7 +3564,7 @@ places: word
 record Pool values:slots<buffer<u8>>
 fn read(edit rows:Pool, input:bytes, use start id n index) -> :word
   pool := &rows
-  view := if use then input[start,n] else pool.values[id][..n]
+  view := if use != 0 then input[start,n] else pool.values[id][..n]
   view[index]
 ```
 

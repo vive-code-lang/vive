@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.Host
@@ -178,6 +179,7 @@ def extremumOperands (t : Token) (args : Array Expr) : Array Expr :=
     #[left,args.back!]
 
 partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
+  if booleanSyntax e then return "bool"
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
   if let some selected ← fixedPacket? e then return ← bindingType selected
@@ -219,14 +221,17 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     if (IntegerOp.shift? op.text).isSome then return ← bindingHint true x
-    if (comparison? op.text).isNone then
-      let operand := bindingHint (projecting || commonArithmetic op.text)
-      return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
+    let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
+    let left ← operand x
+    let right ← operand y
+    let shapes := (← get).shapes
+    if op.text == "^" && shapes.boolean left && shapes.boolean right then return "bool"
+    return shapes.operandType x y left right (commonArithmetic op.text)
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
     if t.text == "if word" then
       let #[_,a,b] := args | problem t "expected two conditional values"
-      return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
+      return (← get).shapes.choiceType a b (← bindingHint true a) (← bindingHint true b)
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args

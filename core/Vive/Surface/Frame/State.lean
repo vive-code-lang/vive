@@ -129,7 +129,6 @@ structure State where
   file : Option String
   lines : Array Source.Line := #[]
   locals : Array String := #[]
-  conditionSlot : Option String := none
   bindings : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
   labelCleanup : List (String × Source.LabelCleanup) := []

@@ -2,6 +2,7 @@
 import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Scalar
@@ -98,8 +99,8 @@ def computedInput : Expr → Bool
     formal. The value reader applies it only to contextual expressions. -/
 def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
   let declared := f.type.getD "word"
-  let target := hint.getD declared
-  if target == declared || (shapes.floatPrecision? target).isSome then target
+  let target := hint.getD (if booleanSyntax e then "bool" else declared)
+  if target == declared || shapes.boolean target || (shapes.floatPrecision? target).isSome then target
   else if (contextualInteger e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
   else declared
 

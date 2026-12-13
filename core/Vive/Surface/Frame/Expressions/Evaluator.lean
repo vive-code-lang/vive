@@ -21,23 +21,36 @@ inductive Destination where
     be values or calls. These two callbacks tie the recursion in Lower. -/
 structure Evaluator where
   value (e : Expr) (dest : Option String := none) (expected : Option String := none)
-    (checked := false) (test := false) : Compile String
+    (checked := false) : Compile String
   callResults (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none) (test? : Option TestedCall := none) : Compile (Array String)
 
-/-- Keep typed carriers when projecting or forwarding an argument. Convert a
-    bool at the use that needs its zero-or-one word representation. -/
+private def boolWord (site : Site) (src : String) : Compile String := do
+  let dst ← freshWord
+  emit site ["bool-word",dst,src]
+  return dst
+
 def Evaluator.word (eval : Evaluator) (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
   let result ← eval.value e dest expected
   if dest.isSome || !(← isBoolean (some result)) then return result
-  let dst ← freshWord
-  emit e.site ["bool-word",dst,result]
-  return dst
+  boolWord e.site result
 
 /-- Word inputs take the completed value. Keep each operation in
     its operand domain, then widen if every value fits. -/
 def Evaluator.wordInput (eval : Evaluator) (e : Expr) : Compile String :=
   eval.word e none (some "word")
+
+/-- A predicate can produce a word directly. Other inputs must supply a
+    Boolean value, including the result of a specialized call. -/
+def Evaluator.conditionInput (eval : Evaluator) (e : Expr) : Compile String := do
+  if booleanSyntax e then return ← eval.wordInput e
+  let src ← eval.value e none (some "bool")
+  let ty := (← placeType src).getD "word"
+  let shapes := (← get).shapes
+  unless shapes.boolean ty do
+    let hint := if shapes.isInteger ty then " Compare it with zero using != 0 or == 0." else ""
+    syntaxP <| parseError (e.site.token src) "S_TYPE" s!"Expected a bool condition, found {ty}.{hint}"
+  boolWord e.site src
 
 /-- A storage coordinate can be signed. Evaluate the entire index
     before requiring a nonnegative word for the access. -/
@@ -171,10 +184,9 @@ def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
       emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
       return
   | _ => pure ()
-  let x ← if e matches .binary .. then eval.value e (test := true) else eval.wordInput e
-  let (l,r) ← zeroOperands e.site x
+  let x ← eval.conditionInput e
   Observe.condition "!=" x "0" route
-  emit e.site ["eq",l,r,"->",no,yes]
+  emit e.site ["eq",x,"0","->",no,yes]
 
 def Evaluator.materialize (eval : Evaluator) (e : Expr) (dest : Option String) : Compile String := do
   let dst ← resultPlace dest
