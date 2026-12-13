@@ -1,5 +1,15 @@
 places: u8
+signature Input(x)
+places: u16
+signature Increment(..Input) -> value:word
+family Step(name)
+  private fn name:Increment => word(x +% 1)
+instantiate Step(wide_step)
+places: u8
+instantiate Step(small_step)
 signature Offset(?scratch, tally, n k=255) -> value ! code
+
+private fn narrow:Offset => n +% 1
 
 namespace wider
 places: word
@@ -15,6 +25,7 @@ private fn calc:Offset
 
 namespace
 fn main():word
+  guard narrow(0)? == 0, small_step(255)? == 0, wide_step(255)? == 256
   count := 0
   total := wider_calc(edit count)?
   if try invoke wider_calc(temp, edit count, 65535, 255, out, code)

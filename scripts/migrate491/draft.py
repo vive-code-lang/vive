@@ -126,7 +126,7 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
-                if name in ("shared_roles", "column_schemas"):
+                if name in ("shared_roles", "column_schemas", "signature_read"):
                     payload = (filename, line), payload
                 single = name in ("columns", "bare_members", "member_prefixes", "member_shadows")
                 path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)

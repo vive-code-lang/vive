@@ -1,6 +1,7 @@
 """Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from itertools import groupby
 import re
 
@@ -357,20 +358,110 @@ def _family_types(src, declarations):
             labels[pos] = h.tokens[i:i + len(roles)]
             for t, (_, ty, _, _) in zip(labels[pos], roles):
                 observations[t.start].add((*site, ty))
-    selected, requests = {}, {}
-    for key, rows in observations.items():
-        instances = defaultdict(set)
-        for file, line, ty in rows:
-            _, instance = observed_instance(src, file, line)
-            instances[instance].add(ty)
-        if (ty := shared_value(src, instances)) is not None:
-            selected[key] = ty
-        else:
-            requests[key] = key, "T", instances
-    selected.update(instance_arguments(src, requests))
+    selected = _instance_choices(src, observations, "T")
     for end in src.column_types.keys() & selected.keys():
         src.replace(end, end, ":" + selected.pop(end))
     return selected, labels
+
+
+def _instance_choices(src, observations, base):
+    selected, requests = {}, {}
+    for key, rows in observations.items():
+        instances = defaultdict(set)
+        for file, line, value in rows:
+            _, instance = observed_instance(src, file, line)
+            instances[instance].add(value)
+        if (value := shared_value(src, instances)) is not None:
+            selected[key] = value
+        else:
+            requests[key] = key, base, instances
+    selected.update(instance_arguments(src, requests))
+    return selected
+
+
+def _layouts(src, declarations, inferred, shared):
+    """Give each distinct set of roles a name, including nested input groups."""
+    contracts = {h.tokens[0].line: h for h in declarations if h.kind == "signature"}
+    roles = {line: [t.start for t in h.tokens if t.start in shared] for line, h in contracts.items()}
+    conflicts = {p for positions in roles.values() for p in positions if len(shared[p][1]) > 1}
+    if not conflicts:
+        return
+
+    # Expanded rows distinguish callers of the same authored template.
+    callers = defaultdict(set)
+    for pos, ((file, _), (row, mode, default, fields)) in src.trace("shared_roles"):
+        if row:
+            callers[(file, row), pos].add((mode, default, tuple(map(tuple, fields))))
+    reads, targets = defaultdict(set), {}
+    for pos, (caller, (file, name, site)) in src.trace("signature_read"):
+        if site:
+            owner, line, _ = src.authored(file, *site)
+            if (owner == src.path and line in contracts and name == contracts[line].name
+                    and src.text[pos:pos + len(name)] == name):
+                root = src.locate(file), site[0]
+                targets[root] = contracts[line]
+                reads[caller].add((pos, root))
+    baseline = {p: declared if p in conflicts else used for p, (declared, used) in shared.items()}
+    names = {t.text for t in src.tokens}
+    variants, pending = {}, set(callers)
+
+    @cache
+    def select(root, caller):
+        h = targets[root]
+        line = h.tokens[0].line
+        slots = {}
+        for pos in roles[line]:
+            key = caller, pos
+            slots[pos] = callers.get(key, baseline[pos])
+            pending.discard(key)
+        # A signature can itself use a different layout of an earlier group.
+        children = [(pos, child, select(child, caller)) for pos, child in sorted(reads.get(root, ()))]
+        if (all(values == baseline[p] for p, values in slots.items())
+                and all(name == select(child, root) for _, child, name in children)):
+            return h.name
+        alt = src.variant()
+        for pos, child, name in children:
+            if name != targets[child].name:
+                alt.replace(pos, pos + len(targets[child].name), name)
+        _header(alt, h, inferred, {p: ((), values) for p, values in slots.items()})
+        first = next(t for t in h.tokens if t.text == "signature")
+        begin = src.text.index(h.name, first.end) + len(h.name)
+        body = alt.apply((begin, h.end))
+        if (line, body) not in variants:
+            serial = 1
+            while (name := h.name + str(serial)) in names:
+                serial += 1
+            names.add(name)
+            variants[line, body] = name
+            end = src.text.index("\n", h.end)
+            indent = " " * (h.tokens[0].column - 1)
+            src.replace(end, end, f"\n{indent}signature {name}{body}")
+        return variants[line, body]
+
+    # Render every variant against the original references before renaming them.
+    choices, original = defaultdict(set), {}
+    for caller, uses in sorted(reads.items()):
+        for pos, root in sorted(uses):
+            original[pos] = targets[root].name
+            choices[pos].add((*caller, select(root, caller)))
+    changes = {pos: rows for pos, rows in choices.items() if any(name != original[pos] for _, _, name in rows)}
+    for pos, name in _instance_choices(src, changes, "Roles").items():
+        src.replace(pos, pos + len(original[pos]), name)
+    # Leave unmatched observations for the usual ambiguity diagnostic.
+    for pos in conflicts - {p for _, p in pending}:
+        shared[pos] = baseline[pos], baseline[pos]
+
+
+def _header(src, h, inferred, shared, inherited=None):
+    if inferred or shared:
+        _annotations(src, h.tokens, inferred, shared)
+    _visibility(src, h)
+    if h.kind == "map":
+        _map(src, h)
+    elif h.kind not in PHYSICAL:
+        if h.physical:
+            _vacancies(src, h)
+        _result(src, h, inherited)
 
 
 def rewrite(src):
@@ -379,7 +470,8 @@ def rewrite(src):
     declarations = headers(src)
     widths, labels = _family_types(src, declarations)
     observed = defaultdict(lambda: (set(), set()))
-    for pos, ((file, row), (used, mode, default, roles)) in src.trace("shared_roles"):
+    for pos, ((file, row), (caller, mode, default, roles)) in src.trace("shared_roles"):
+        used = caller is not None
         if not used and pos in widths:
             fields = []
             for label, (name, ty, access, opening) in zip(labels[pos], roles):
@@ -390,15 +482,8 @@ def rewrite(src):
             roles = fields
             used = True
         observed[pos][used].add((mode, default, tuple(map(tuple, roles))))
+    _layouts(src, declarations, groups, observed)
     for h in declarations:
         inherited = widths.get(h.start)
         shared = observed if h.kind == "signature" or any(t.start in widths for t in h.tokens) else {}
-        if groups or shared:
-            _annotations(src, h.tokens, groups, shared)
-        _visibility(src, h)
-        if h.kind == "map":
-            _map(src, h)
-        elif h.kind not in PHYSICAL:
-            if h.physical:
-                _vacancies(src, h)
-            _result(src, h, inherited)
+        _header(src, h, groups, shared, inherited)

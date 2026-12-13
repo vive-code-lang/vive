@@ -1,5 +1,6 @@
 """Compose local source changes in the draft compiler's character coordinates."""
 from bisect import bisect_right
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -51,6 +52,12 @@ class Source:
                 order: int = 0):
         """Replace a half-open range. An enclosing edit can render parts of its old text."""
         self._edits[start, end, replacement, order] = None
+
+    def variant(self):
+        """Share decisions and review issues while editing a second spelling."""
+        variant = copy(self)
+        variant._edits = self._edits.copy()
+        return variant
 
     def apply(self, span: tuple[int, int] | None = None) -> str:
         """Render the file, or copy a selected operand with its nested edits."""

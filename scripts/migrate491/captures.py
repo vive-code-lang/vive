@@ -432,7 +432,7 @@ def rewrite(files, sdk=()):
     scopes = owner | families
     _syntax_reads(files, scopes, words)
     for src in files.values():
-        for pos, (path, name, declaration) in src.trace("signature_read"):
+        for pos, (_, (path, name, declaration)) in src.trace("signature_read"):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
             template = scopes.get(site)

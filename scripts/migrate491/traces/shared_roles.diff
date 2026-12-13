@@ -6,9 +6,9 @@
  
 +def draftSharedRoles (c : Cursor) (mode : String) (ps : List Parameter) : Parse Unit := do
 +  let t := c.tokens[c.pos]!
-+  let used := c.tokens[0]!.line != t.line
++  let caller := if c.tokens[0]!.line == t.line then none else some c.tokens[0]!.line
 +  let roles := ps.map fun p => [p.name,p.ty,p.mode,p.opening?.elim "" fun b => b.path]
-+  let payload := Lean.Json.arr #[.bool used,.str mode,Lean.toJson (ps.head?.bind (·.defaultValue?)),Lean.toJson roles]
++  let payload := Lean.Json.arr #[Lean.toJson caller,.str mode,Lean.toJson (ps.head?.bind (·.defaultValue?)),Lean.toJson roles]
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "shared_roles",Lean.toJson (c.path,t.line,t.column),payload]).compress)
 +
  def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do

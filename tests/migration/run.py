@@ -559,8 +559,6 @@ def packed_family(path, draft, vive):
 
 
 def conflicting_signatures(path, draft, vive):
-    widths = (HERE / "shared_roles.vive491").read_text().replace(
-        "namespace wider", "private fn narrow:Offset => n\nnamespace wider")
     read = "(..row:Cell):word = row.inner.n"
     openings = (HERE / "openings.vive491").read_text().replace(
         "fn opened" + read, "family Read f\n  fn f" + read + "\ninstantiate Read opened").replace(
@@ -573,7 +571,7 @@ pub fn main():word
   result := echo<word>(65535)?
   return word(result +% 1)
 """
-    for source, word in ((widths, 66050), (openings, 227), (nominal, 65536)):
+    for source, word in ((openings, 227), (nominal, 65536)):
         path.write_text(source)
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == word
         assert main(["--write", str(path)], draft=draft, vive=vive) == 1
