@@ -34,6 +34,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
     | "FIELD-PATH" => decide (StorageOp.Path text)
     | "FIELD-REF" => decide (StorageOp.Member text)
+    | "LOAN-ROOT" => (Vive.Frontend.Header.lender text).isOk
     | "BYTE-EXTENT" => decide (StorageOp.Extent text)
     | "NEGATIVE-DECIMAL" => decide (StorageOp.Negative text)
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk

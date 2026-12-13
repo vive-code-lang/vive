@@ -1735,7 +1735,7 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
              | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
-slot-origins = "@", NAME, { "|", NAME } | "@", NAME, "&", NAME ;
+slot-origins = "@", LOAN-ROOT, { "|", LOAN-ROOT } | "@", LOAN-ROOT, "&", LOAN-ROOT ;
 storage-nominal = storage-record | storage-resource | storage-variant
                 | storage-host | storage-opaque | storage-vtable ;
 record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
@@ -1946,6 +1946,8 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
 A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
