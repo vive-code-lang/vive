@@ -95,18 +95,14 @@ pub family HashBuckets prefix Cell
       if next_cap != cap
         slots.init next next_cap ?
         next_mask := next_cap -% 1
-        scan_start:
-        i := 0
-        while i < cap
-          slots.borrow bucket cells i else advance
-          dest := home<K>(next_mask bucket.hash)?
-          probe:
-          slots.move cells i next dest -> advance, occupied
-          occupied:
-          dest = dest +% 1 & next_mask
-          goto probe
-          advance:
-          i +%= 1
-        slots.release_empty cells else scan_start
+        repeat
+          i := 0
+          while i < cap
+            if try slots.borrow bucket cells i
+              dest := home<K>(next_mask bucket.hash)?
+              while !try slots.move cells i next dest
+                dest = dest +% 1 & next_mask
+            i +%= 1
+        until try slots.release_empty cells
         move next cells
         mask = next_mask
