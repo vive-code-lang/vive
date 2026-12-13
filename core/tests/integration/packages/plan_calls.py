@@ -13,12 +13,12 @@ def repeated_calls(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="edits"\nversion="1"\n'
                                     '[exports]\napply="vive_apply"\nother="vive_other"\n')
     for count in (2, 4, 1):
-        (work / "lib.vive").write_text(f"""private bump(n:word) -> x:word = n +% 1
-fn apply(n:word) -> x:word
+        (work / "lib.vive").write_text(f"""fn bump(n:word) -> x:word => n +% 1
+pub fn apply(n:word) -> x:word
   x = n
   static for i in ..{count}
     x = bump(x)?
-fn other(n:word) -> x:word = n +% 7
+pub fn other(n:word) -> x:word => n +% 7
 """)
         planned, units = emit(work, "warm")
         assert units == emit(work, f"cold-{count}")[1]
@@ -31,19 +31,19 @@ def copied_definition(work):
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n'
                                     '[native]\nlocal=["vive_first","vive_other"]\n')
     program = """places: word
-fn shift n -> word = n +% 1
-fn scale n -> word = n *% 2
-fn process n -> result
-  total = shift(n)?
+pub fn shift(n):word => n +% 1
+pub fn scale(n):word => n *% 2
+pub fn process(n) -> result
+  total := shift(n)?
   if n == 0 fail
   return total *% 3
-fn first n -> word = process(n)?
-fn other n -> word = process(n)?
+pub fn first(n):word => process(n)?
+pub fn other(n):word => process(n)?
 """
     modified = program.replace("return total *% 3", "twice := total *% 2\n  return twice +% 1")
     # Reintroduce a previously unreachable helper with a different body.
     cases = [(program, 9), (modified, 7), (program, 9),
-             (program.replace("shift(n)", "scale(n)"), 12),
+             (program.replace("shift(n)?", "scale(n)?"), 12),
              (program.replace("n +% 1", "n +% 4"), 18)]
     for idx, (text, answer) in enumerate(cases):
         (work / "lib.vive").write_text(text)
@@ -60,10 +60,10 @@ fn other n -> word = process(n)?
 
     # Two checked imports of the same size trade places in just one reader.
     source = work / "lib.vive"
-    helpers = "fn north n -> word = n + 7\nfn south n -> word = n + 5\n"
+    helpers = "pub fn north(n):word => n + 7\npub fn south(n):word => n + 5\n"
     for idx, call in enumerate(("north(south(n)?)?", "south(north(n)?)?")):
-        source.write_text("places: word\n" + helpers + "fn first n -> word = north(south(n)?)?\n" +
-                          f"fn other n -> word = {call}\n")
+        source.write_text("places: word\n" + helpers + "pub fn first(n):word => north(south(n)?)?\n" +
+                          f"pub fn other(n):word => {call}\n")
         assert emit(work, "moved")[1] == emit(work, f"plain{idx}")[1]
         with closing(sqlite3.connect(next((work / "moved").rglob("*.sqlite")))) as db:
             terms, = db.execute("SELECT count(value) FROM artifacts WHERE kind='plan-term'").fetchone()
@@ -77,18 +77,18 @@ def supplied_branch(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="branch"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\ntotal="vive_total"\n')
     program = """places: word
-fn select_word mode n -> word
-  key = mode
+pub fn select_word(mode n):word
+  key := mode
   if key == 1 return n *% 2
   # Keep the fallback above the loop's import budget.
-  v = n
+  v := n
   static for i in ..32
     v ^= i
   return v +% 3
-fn first n -> word = select_word(1, n)?
-fn other n -> word = select_word(n, n)?
-fn total n -> result
-  sum = 0
+pub fn first(n):word => select_word(1, n)?
+pub fn other(n):word => select_word(n, n)?
+pub fn total(n) -> result
+  sum := 0
   for i in ..n
     sum += first(i)?
   return sum
@@ -97,7 +97,7 @@ fn total n -> result
     # selector, including a second edit that still cannot specialize.
     cases = [("mode", 3), ("n", 3), ("n", 5), ("mode", 5)]
     for i, (slot, addend) in enumerate(cases):
-        source = program.replace("key = mode", "key = " + slot).replace("+% 3", f"+% {addend}")
+        source = program.replace("key := mode", "key := " + slot).replace("+% 3", f"+% {addend}")
         if i == 3:
             source = source.replace("select_word(1, n)", "select_word(2 >> 1, n)")
         (work / "lib.vive").write_text(source)
@@ -107,11 +107,11 @@ fn total n -> result
         assert value(lib, "other", 7) == (True, 7 + addend)
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
         assert value(lib, "total", 2) == (True, 2 if slot == "mode" else 2 + addend)
-        # The copy of first inside total supplies the same literal.
+        # total imports first. Only a fixed mode lets both import select_word.
         imported = info["imported_bodies"]
-        first, = (name for name in imported["vive_total"] if name.endswith("first"))
-        for caller in (first, "vive_total"):
-            assert any("select" in name for name in imported[caller]) == (slot == "mode")
+        copied = imported["vive_total"]
+        assert len(copied) == (2 if slot == "mode" else 1)
+        assert any(imported[name] for name in copied) == (slot == "mode")
         assert not imported["vive_other"]
 
 
@@ -121,51 +121,51 @@ def loop_keys(work):
                                     '[exports]\ncount="vive_count"\n[native]\nmembers="source"\n')
     program = """places: word
 arithmetic wrapping
-fn key x shift mask keep =>
-  rank = {prefix}
+pub fn key(x shift mask keep):word
+  rank := {prefix}
   static for bit in ..4
     rank = (rank << shift) | ((x >> bit) & 1)
   return (rank ^ mask) & keep
-fn less(a b, shift=1, mask=3, keep=255) => key(a ..)? < key(b ..)?
-fn count n -> total
+pub fn less(a b, shift=1, mask=3, keep=255):word => key(a ..)? < key(b ..)?
+pub fn count(n) -> total
   total = 0
   for i in ..n
-    if less(0 i)? && less(i n)? then total += 1
+    if less(0, i)? != 0 && less(i, n)? != 0 then total += 1
 """
     # A literal prefix fits the shared expression budget. Both keys have the same ordinary price.
     for i, (prefix, expected) in enumerate([("x", 8), ("0", 3), ("x", 8)]):
         (work / "lib.vive").write_text(program.format(prefix=prefix))
         plan = build(work, f"order{i}")
-        shared = any(n.endswith("_key") for n in plan["imported_bodies"]["vive_count"])
-        assert shared == (prefix == "0")
+        # count imports less, and the literal prefix lets it also import key.
+        assert len(plan["imported_bodies"]["vive_count"]) == (2 if prefix == "0" else 1)
         assert value(ctypes.CDLL(plan["output"]), "count", 9) == (True, expected)
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 
 
 def traversal_calls(work):
-    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="rows"\nversion="1"\nsources="lib op"\n'
+    (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="rows"\nversion="1"\nsources=["lib.vive","op.vive"]\n'
                                    '[exports]\nscan="vive_scan"\nwalk="vive_walk"\n[native]\nmembers="source"\n')
-    (work / "lib.vive").write_text("""imports op
+    (work / "lib.vive").write_text("""import "op.vive" (transform)
 places: word
 arithmetic wrapping
-fn walk n mode -> total
+pub fn walk(n mode) -> total
   total = 0
   for i in ..n
     total += transform(i)
-    if mode then total ^= i
-fn scan n =>
+    if mode != 0 then total ^= i
+pub fn scan(n):word
   if n < 100 return walk(n 0)?
-  sum = 0
+  sum := 0
   for i in ..n
     sum += i * i
   return sum
 """)
     for stage, costly in enumerate((False, True, False)):
         op = "x ^ (x >> 2) ^ 7" if costly else "x ^ 7"
-        (work / "op.vive").write_text(f"places: word\narithmetic wrapping\nfn transform x => {op}\n")
+        (work / "op.vive").write_text(f"places: word\narithmetic wrapping\npub fn transform(x):word => {op}\n")
         plan = build(work, f"steps{stage}")
-        imported = any(s.endswith("_walk") for s in plan["imported_bodies"]["vive_scan"])
-        assert imported != costly
+        # scan can import walk and its nested transform together.
+        assert len(plan["imported_bodies"]["vive_scan"]) == (0 if costly else 2)
         expected = sum((x ^ 7) ^ ((x >> 2) if costly else 0) for x in range(9))
         assert value(ctypes.CDLL(plan["output"]), "scan", 9) == (True, expected)
 
@@ -177,22 +177,22 @@ def literal_family(work):
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
     (work / "step.vive").write_text("""places: word
 arithmetic wrapping
-fn scaled value width =>
-  result = value * width + 7
+pub fn scaled(value width):word
+  result := value * width + 7
   for i in ..value
     if i >= width
       result += i * width
       result ^= value + i
-  result
-fn choose value width =>
-  width == 4 => scaled(value width)?
-  value + width
+  return result
+pub fn choose(value width):word
+  if width == 4 return scaled(value, width)?
+  return value + width
 """)
-    template = """imports step
+    template = """import "step.vive" (choose, scaled)
 places: word
 arithmetic wrapping
-fn first value => choose(value {width})?
-fn other value => {other}
+pub fn first(value):word => choose(value {width})?
+pub fn other(value):word => {other}
 """
     for i, (width, other, result, second, copies) in enumerate([
         ("4", "value", 19, 3, 2),
@@ -225,15 +225,15 @@ together = ["lib.vive#one two"]
 """)
     source = """places: word
 arithmetic wrapping
-private fn one(edit sum:word, i a b c d e f g h:word)
+fn one(edit sum:word, i a b c d e f g h:word)
   guard i < 12
   sum += i + a + b + c + d + e + f + g + h
   return
-private fn two(edit sum:word, i a b c d e f g h:word)
+fn two(edit sum:word, i a b c d e f g h:word)
   guard i < 9
   sum += 2*(i + a + b + c + d + e + f + g + h)
   return
-fn run n a b c d e f g h -> result
+pub fn run(n a b c d e f g h) -> result
   sum := 0
   for i in 0..n
     one(..)?
@@ -267,11 +267,11 @@ def grouped_workers(work):
               '[[exports]]\nprocedures="first indexed"\n'
               '[native]\nlocal=["lib.vive#first indexed"]\n')
     body = """places: word
-fn first src:bytes i -> n
+pub fn first(src:bytes i) -> n
   n = fetch(src, 0)?
   return i +% n
-fn indexed src:bytes i -> n = fetch(src, i)?
-private fetch src:bytes i -> n = src.u8[i] ^ {mask}
+pub fn indexed(src:bytes i) -> n => fetch(src, i)?
+fn fetch(src:bytes i) -> n => src.u8[i] ^ {mask}
 """
     manifest.write_text(config)
     source.write_text(body.format(mask=0))
