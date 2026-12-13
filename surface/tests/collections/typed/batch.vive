@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module batch
+import std.vector as v
+import std.vector_transfer (vector_append as append)
+pub opaque record Numbers storage:buffer<word>
+
+pub fn open(cap:word) -> result:Numbers
+  storage := v.init<word>(cap)?
+  return Numbers(move storage)
+
+pub fn push(edit list:Numbers, take item:word)
+  v.push(edit list.storage, move item)?
+
+pub fn pop(edit list:Numbers):word
+  return v.pop(edit list.storage)?
+
+pub fn join(edit vec donor:Numbers)
+  append(edit vec.storage, edit donor.storage)?

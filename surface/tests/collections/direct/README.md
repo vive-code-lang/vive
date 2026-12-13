@@ -17,10 +17,18 @@ They also check that a foreign module cannot manufacture, inspect or
 settle a different nominal owner with the same physical storage.
 
 The [append client](../typed/pair.vive) edits two independently owned
-vectors. Run `python3 -m unittest surface.tests.component.test_retained_collection_pair`
-to replay both formal orders against the ten original
-[allocation and sequence histories](../retained-pair/CASES.json).
-The [earlier qualification](../retained-pair/QUALIFIED.md) covers the
+vectors through the [batch module](../typed/batch.vive). The following
+tests replay the ten original [allocation and sequence histories](../retained-pair/CASES.json)
+in both formal orders. They also compare a re-export, a forwarding
+function and a worker that reserves capacity and moves each element.
+
+```sh
+python3 -m unittest surface.tests.component.test_retained_collection_pair \
+  surface.tests.component.test_retained_pair_forwarders
+```
+
+The original [pair](../retained-pair/QUALIFIED.md) and
+[forwarding](../retained-forwarders/QUALIFIED.md) qualifications cover
 draft provider syntax.
 
 ## Draft controls
