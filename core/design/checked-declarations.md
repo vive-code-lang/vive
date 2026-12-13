@@ -1361,10 +1361,11 @@ checks the layout after substituting the caller's type arguments.
 - When a worker’s safety depends on its type arguments, `workerSafe` names
   the visible procedure and the types to check. In the [two-worker example](../tests/integration/requirements/workers.vive),
   the public interface names `inspect` and reports `selectedCall` on `pair`
-  for the private worker. `--within` names both workers. When a local
-  procedure [shadows an imported worker](../tests/integration/requirements/shadow.vive),
-  only the local worker can be named. The imported launch reports
-  `selectedCall` on its own procedure.
+  for the private worker. `--within` names both workers. The
+  [importing file](../tests/integration/requirements/shadow.vive) re-exports
+  only `pair`. Its public row reports `selectedCall` on `pair`.
+  Inside that file, `workers.inspect` names the imported worker and
+  `inspect` names the local one.
 - A `selectedCall` names an application to check once its types are known.
   An exact override can replace a receiver or default and remove its duties.
   For a private choice, the public row names the enclosing public procedure.

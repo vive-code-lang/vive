@@ -66,7 +66,8 @@ def check():
 
     local = declarations(HERE / "shadow.vive", within=True)
     assert calls(local["local_pair"]) == {("workerSafe", "inspect")}
-    assert calls(local["pair"]) == {("selectedCall", "pair")}
+    assert calls(local["pair"]) == {("workerSafe", "workers.inspect"), ("selectedCall", "pair")}
+    assert calls(declarations(HERE / "shadow.vive")["pair"]) == {("selectedCall", "pair")}
 
     # Only the stored parameter needs a C representation. Label is phantom.
     layout = declarations(HERE.parent / "objects/packets.vive", within=True)
@@ -112,22 +113,21 @@ def check():
         assert failure.returncode == 1 and "call 'even': 'Ticket' does not satisfy the key bound" in failure.stderr
 
         # A mutable child lowers to an adapter. Name the operation the caller can edit.
-        bad.write_text("""places child:mutslice<T>
-private fn visit<T,K> edit child
+        bad.write_text("""fn visit<T,K>(edit child:mutslice<T>)
   return
-fn caller<T> edit child
-  visit(..)?
+pub fn caller<T>(edit child:mutslice<T>)
+  visit(edit child)?
 """)
         failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
         assert failure.returncode == 1 and "'visit'" in failure.stderr and "'K'" in failure.stderr
 
         # A fixed signature bound also applies to the concrete fallback body when
         # a different tuple has an override and the call went through an open wrapper.
-        bad.write_text("""resource Ticket id:word
+        bad.write_text("""pub resource Ticket id:word
 proc keep<T:key> in item:ref<T> ok = err =
   return ok
 end
-private proc keep_word in item:ref<word> ok = err =
+proc keep_word in item:ref<word> ok = err =
   return ok
 end
 bind keep<word> keep_word
@@ -135,7 +135,7 @@ proc through<U> in item:ref<U> ok = err =
   call keep item ?
   return ok
 end
-proc entry in item:ref<Ticket> ok = err =
+pub proc entry in item:ref<Ticket> ok = err =
   call through item ?
   return ok
 end
