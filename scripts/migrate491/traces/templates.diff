@@ -1,0 +1,24 @@
+--- a/core/Vive/Surface/Frame/Family/Fragment.lean
++++ b/core/Vive/Surface/Frame/Family/Fragment.lean
+@@ -1,4 +1,5 @@
+ -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Lean.Data.Json
+ import Vive.Surface.Frame.Family.Direct
+ import Vive.Surface.Frame.Family.Collection
+ import Vive.Surface.Frame.Family.Assembly
+@@ -188,7 +189,14 @@
+   | [] => return (out,items)
+   | (r,active)::rest =>
+     let masked := ignore at_
+-    if !masked && calls r active then
++    let selected := if !masked && fs.families.published.rule?.isSome && !invokes r &&
++        Direct.possible fs.families r.text.toSubstring then
++      let col := r.origin.column ((indentation r).length+1)
++      let site := Lean.Json.arr #[Lean.toJson r.origin.number, Lean.toJson col, Lean.toJson (calls r active)]
++      dbgTrace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "templates", Lean.toJson (file path r), site]).compress)
++        (fun _ => calls r active)
++    else calls r active
++    if !masked && selected then
+       let u ← resolve path fs r active
+       let kids ← inserted u r (active.enter r u) []
+       let marker := hole u

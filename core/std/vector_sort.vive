@@ -30,13 +30,13 @@ namespace order
 instantiate VectorPartition
 
 private fn quick<T>(vec, base end limit)
-  IndexedQuick vector_heap_sort_range
+  expand IndexedQuick vector_heap_sort_range
 
 # Finish a monotone vector, reversing a descending run in place.
 private fn single_run<T>(vec, n) -> handled
-  IndexedEqualPrefix vector_compare_at
+  expand IndexedEqualPrefix vector_compare_at
   opposite = 2 - order
-  IndexedRun vector_compare_at scan opposite complete
+  expand IndexedRun vector_compare_at scan opposite complete
   complete:
   if opposite != 2
     invoke vector_reverse vec 0 n ?

@@ -1467,7 +1467,7 @@ in bytes and signed byte pitch.
 
 ```vive
 for i in ..rows
-  ByteWindows rows i
+  expand ByteWindows rows i
     bytes src inputs start width pitch,
     mutbytes dst outputs 0 width width
   for j in ..width
@@ -3339,16 +3339,14 @@ fragment Count(row, size)
   row.bytes_seen += size
 
 fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
-  Count(total, size)
-  Count(rows[i], size)
+  expand Count(total, size)
+  expand Count(rows[i], size)
 ```
 
-In a logical function, write `Count(total, size)` or `Count total size`
-on its own row. Use `Name()` for a fragment without arguments. Omit
-the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure, local function or bare static binding of the same name
-takes precedence. Use `expand` for shared or computed names and in
-reusable templates.
+Write `expand Count(total, size)` on its own row. For a fragment
+without arguments, write `expand Name()`. The inserted statements
+use the caller's refusal path. An ordinary procedure call and an
+expansion can use the same name without changing each other's meaning.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
