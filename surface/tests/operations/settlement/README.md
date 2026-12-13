@@ -43,6 +43,25 @@ each deliberate policy error. The [two-word](observer.c) and
 release and untouched output sentinels after allocation denial. `CC` and
 `CFLAGS` select the native profile. All receipts come from a scripted provider.
 
+## Bind ordered results
+
+The [pair client](nested/source/ordering/pair.vive.in) forwards the
+provider's places by name, then returns two words in its declared order.
+Reversing the provider's output slots while reusing previously emitted Core
+can change the answer from `[7, 11]` to `[11, 7]`. With the edited provider,
+the authored client binds the names again and still returns `[7, 11]`.
+
+The [ordering receiver](nested/source/ordering/check.py) makes that edit in
+place and reuses an actual earlier emission as a wrong-result control.
+It also distinguishes renaming an output from moving it in the declaration.
+The [C observer](nested/source/ordering/observer.c) checks both output words,
+including the two unchanged sentinels after refusal.
+
+```sh
+python3 -m unittest surface.tests.component.test_operation_result_rows
+python3 surface/tests/operations/settlement/nested/source/ordering/check.py --artifacts /tmp/read-order
+```
+
 The [nested experiments](nested/README.md) and
 [earlier recipes](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/operations/settlement)
 describe the pre-1.0 forms and their recorded runs.

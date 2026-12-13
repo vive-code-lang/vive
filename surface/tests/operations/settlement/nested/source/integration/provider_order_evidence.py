@@ -1,10 +1,12 @@
 """Validate actual query, admission and independent provider-order observations."""
 import json
 import re
+from pathlib import Path
 
 from surface.tests.operations.retire.evidence import commands, passed
 from surface.tests.operations.settlement.nested.source.ordering.check import PROFILES, ENVIRONMENT
-from .provider_order import HERE
+
+HERE = Path(__file__).resolve().parent
 
 
 def validate(record):

@@ -1,7 +1,7 @@
 # Append only inside the copied test provider; issuer authority stays private.
-import client.vive
+import "client.vive" (fixture_finish)
 
-proc fixture_observe in first?:word second?:word ok first second err -
+pub proc fixture_observe(first?:word, second?:word) ok first second err -
   locals home:buffer<word> slot:slice<word> ready:Ready@slot generation:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else no_slot
@@ -19,4 +19,10 @@ refused:
 no_slot:
   drop home
   return err
+end
+
+pub proc fixture_pair(slot:slice<word>, left?:word, right?:word) ok slot left right err slot left right
+  set left 7
+  set right 11
+  return ok
 end

@@ -1,0 +1,6 @@
+import "protocol.vive" (Ready, close_ready, fixture_pair)
+fn finish(slot:word[], take ready:Ready@slot) -> first second:word
+  invoke close_ready(..)?
+  invoke fixture_pair(..) else report
+  report:
+  return left, right

@@ -1,5 +1,7 @@
 # Fresh provider contracts and argument order
 
+This record describes pre-1.0 source. See [ordered results and replay](../../../README.md#bind-ordered-results) for current instructions.
+
 Changing an external provider can invalidate generated code even when all slot
 types still match. This holdout changes one provider file in place and swaps two
 word-output formals without changing their semantic names or assigned values.

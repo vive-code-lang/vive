@@ -1,5 +1,7 @@
 # Nested admission compatibility gates
 
+This record describes pre-1.0 source. See [ordered results and replay](../../../README.md#bind-ordered-results) for current instructions.
+
 The normal CLI now admits bounded private nested continuations under D58/C57.
 [Actual qualification and commands](ADMISSION.md) retain source/tools `345647e9`,
 seven public source cases, preserved legacy boundaries, 79 Reference/483 native
@@ -80,5 +82,5 @@ checks pass. Public-tool admission and its paired edition are still pending.
 
 The [admission review](REVIEW.md) records reproduced counterexamples, fixes and
 advice rejected after inspecting the omitted dependencies. The prepared
-[public corpus](public-cases.json) and [receiver](public_check.py) distinguish
+[public corpus](public-cases.json) and [receiver](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/operations/settlement/nested/source/integration/public_check.py) distinguish
 the actual closed-boundary run from the still-unrun positive admission branch.
