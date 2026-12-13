@@ -60,23 +60,12 @@ namespace Vive.Source.Bodies
 
 def ambientWords := ["private","ambient"]
 
-/-- A declaration introducer keeps its existing meaning after `private`.
-    An ordinary function name can follow the visibility modifier directly. -/
-private def introducers := Std.HashSet.ofList (Headers.physicalHeads.flatten ++ Headers.fieldWords ++
-  Surface.Frame.placeKeywords ++ assemblyWords ++ ambientWords)
-
-def implicitName (name : String) := Identifier.valid name && !introducers.contains name
-
 def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 
-def shortHead (s : Substring) :=
-  (RowHead.after? s "private").any fun rest => implicitName (rest.takeWhile namePart).toString
-
-def privateHead (s : Substring) := RowHead.begins s ["private","fn"] || shortHead s
+def privateHead (s : Substring) := RowHead.begins s ["fn"]
 
 def functionHead (s : Substring) :=
-  RowHead.begins s ["fn"] || privateHead s ||
-    RowHead.begins s ["pub","fn"] || RowHead.begins s ["policy","fn"]
+  privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
 
 def logicalHead (s : Substring) :=
   functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)

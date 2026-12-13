@@ -40,12 +40,6 @@ theorem Generic.bound (h : Generic ts i d j) (here : i < ts.size) : j < ts.size 
 
 def word (ts : Array Token) (i : Nat) := ts[i]?.map (·.text)
 
-theorem name_index (ts : Array Token) : nameIndex ts =
-    if (word ts 0 = some "private" ∨ word ts 0 = some "policy" ∨ word ts 0 = some "pub") ∧
-        word ts 1 = some "fn" then 2 else 1 := by
-  unfold nameIndex word
-  cases ts[0]? <;> cases ts[1]? <;> simp
-
 def Start (ts : Array Token) (i : Nat) :=
   let first := nameIndex ts + 1
   ∃ j, (if word ts first = some "<" then Generic ts first 0 j else first = j) ∧
@@ -71,9 +65,14 @@ theorem Start.forward (h : Start ts i) : nameIndex ts + 1 ≤ i := by
     · omega
   split <;> omega
 
+theorem name_positive (ts : Array Token) : 0 < nameIndex ts := by
+  unfold nameIndex
+  dsimp only
+  split <;> split <;> decide
+
 theorem at_least_two (ts : Array Token) : 2 ≤ argumentStart ts := by
   have h := (start_iff.mp (rfl : argumentStart ts = _)).forward
-  unfold nameIndex at h
-  split at h <;> omega
+  have := name_positive ts
+  omega
 
 end ViveProofs.Parser.Headers.Direct

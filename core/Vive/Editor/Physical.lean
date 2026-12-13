@@ -277,7 +277,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
 def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
   let row := doc.row call.origin.number
   let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
-  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else Surface.Frame.Logical.explicitHeader row
+  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else row
   if row[0]?.any (·.text == "extern") then
     let words := Surface.Frame.rowTemplate row
     -- Provider modifiers are optional. Their reader expects a concrete
