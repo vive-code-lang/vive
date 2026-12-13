@@ -29,7 +29,8 @@ theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
          Vive.Surface.Frame.FamilyBody.content line ∧
          (row.takeWhile fun c => !c.isWhitespace).toString ∉
            ["asm", "target", "clobber", "operand", "instructions", "..body"]) := by
-  simp only [Vive.Surface.Frame.FamilyAssembly.instruction,d.literal.property,
+  simp only [Vive.Surface.Frame.FamilyAssembly.instruction,Vive.Surface.Frame.DeclarationFamily.head,
+    Vive.Surface.Frame.AssemblyHead.read,d.literal.property,
     Vive.Source.AssemblyText.literalRows,Vive.Source.AssemblyText.TemplateRows.contains]
   by_cases pipe : d.body[j]!.toSubstring.trimLeft.front = '|'
   · simp [pipe]

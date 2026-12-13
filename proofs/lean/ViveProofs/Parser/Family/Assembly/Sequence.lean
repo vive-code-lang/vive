@@ -49,7 +49,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
     let pad := FamilyBody.padding line
     let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
     let block := opens family i keep
-    let staged := !family.literal.val.operands.contains i && directive line pad indent keep
+    let staged := !family.literal.val.operands.contains i && directive (AssemblyHead.read line) indent keep
     if !block && !staged then
       before [p] (sequence u bindings (i+1) stop indent none keep)
     else if !block && pad != indent then
@@ -88,11 +88,13 @@ private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
     before (out.push x).toList r = before out.toList (before [x] r) := by
   cases r <;> simp [before,Except.map]
 
+private theorem padding (line : String) : (AssemblyHead.read line).padding = FamilyBody.padding line := rfl
+
 theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Margin) :
     (plan u bindings i stop indent out previous keep).map Array.toList = before out.toList (sequence u bindings i stop indent previous keep) := by
   fun_induction plan
   all_goals rw [plan,sequence]
-  all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
+  all_goals simp_all +zetaDelta only [DeclarationFamily.head,padding,dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
   case case1 => exact prependOne ..
   case case2 => rfl
   case case4 => simp [before,Except.map,pure,Except.pure]

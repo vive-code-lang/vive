@@ -10,8 +10,6 @@ namespace Vive.Surface.Frame.FamilyAssembly
 open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)
 
-def header (text : String) := Source.RowHead.begins text.toSubstring.trimLeft ["static"]
-
 /-- Every output line selects one authored row under its local binding. -/
 structure Pick (u : Use) where
   slot : Fin u.family.body.size
@@ -30,19 +28,19 @@ def Margin.enter (keep : Margin) (line : String) (extra : Nat) : Margin :=
 
 def opens (d : DeclarationFamily) (i : Nat) (keep : Margin) : Bool := Id.run do
   if d.literal.val.operands.contains i then return false
-  let row := d.body[i]!.toSubstring
-  let declaration := i == 0 && Source.RowHead.begins row.trimLeft ["asm"]
-  if !(declaration || FamilyDirective.invokes row || (!keep.literal && Source.AssemblyText.header row)) then return false
-  let indent := FamilyBody.padding d.body[i]!
+  let head := d.head i
+  let declaration := i == 0 && Source.RowHead.begins head.text ["asm"]
+  if !(declaration || head.expands || (!keep.literal && head.instructions)) then return false
+  let indent := head.padding
   for j in [i+1:d.body.size] do
     if d.literal.val.operands.contains j then continue
     let line := d.body[j]!.toSubstring
     if !Source.AssemblyText.inside line indent then return false
-    if FamilyDirective.control line.trimLeft then return true
+    if FamilyDirective.control (d.head j).text then return true
   return false
 
-def directive (line : String) (pad indent : Nat) (keep : Margin) :=
-  if !keep.literal then pad == indent && header line else FamilyDirective.control line.toSubstring.trimLeft
+def directive (head : AssemblyHead) (indent : Nat) (keep : Margin) :=
+  if keep.literal then FamilyDirective.control head.text else head.padding == indent && head.selects
 
 /-- At a declaration margin only an assembly declaration can open an
     instruction block. Leave all other declarations on their usual path. -/
@@ -61,8 +59,8 @@ def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes
                 indent, arithmetic := .checked, statements := true, assembly := true } }
 
 def resume (d : DeclarationFamily) (i : Nat) :=
-  match d.selectors.val[i]? with
-  | some (some row) => row.1
+  match d.selectors.val.get[i]? with
+  | some (_,some row) => row.1
   | _ => if d.literal.val.operands.contains (i+1) then FamilyBody.groupEnd d.body i else i+1
 
 theorem resume_gt (d : DeclarationFamily) (live : i < d.body.size) : i < resume d i := by
@@ -81,7 +79,7 @@ theorem resume_gt (d : DeclarationFamily) (live : i < d.body.size) : i < resume 
 def boundary (d : DeclarationFamily) (pad i : Nat) : {j : Nat // i ≤ j} :=
   if live : i < d.body.size then
     let row := d.body[i]
-    if FamilyBody.padding row <= pad && FamilyBody.content row then ⟨i,Nat.le_refl i⟩ else
+    if (d.head i).padding <= pad && FamilyBody.content row then ⟨i,Nat.le_refl i⟩ else
     let stop := boundary d pad (resume d i)
     ⟨stop.val,Nat.le_trans (Nat.le_of_lt (resume_gt d live)) stop.property⟩
   else ⟨i,Nat.le_refl i⟩
@@ -100,10 +98,10 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
     let family := u.family
     let line := family.body[i]!
     let number := family.firstLine+i
-    let pad := FamilyBody.padding line
+    let pad := (family.head i).padding
     let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
     let block := opens family i keep
-    let staged := !family.literal.val.operands.contains i && directive line pad indent keep
+    let staged := !family.literal.val.operands.contains i && directive (family.head i) indent keep
     if !block && !staged then
       plan u bindings (i+1) stop indent (out.push p) none keep
     else if !block && pad != indent then
@@ -131,7 +129,7 @@ decreasing_by
   all_goals
     have earlier := FamilyBody.next_ge family.body FamilyBody.content (resume family i)
     have later := (boundary family pad first).property
-    dsimp only [pad,line,first,family] at earlier later
+    dsimp only [pad,first,family] at earlier later
     first | omega | split <;> omega
 
 def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent #[]
@@ -141,11 +139,11 @@ def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent
     rendering outside an authored block. -/
 def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
   let line := d.body[j]!
-  let row := line.toSubstring.trimLeft
-  if d.literal.val.operands.contains j || FamilyDirective.invokes line.toSubstring || row.front == '|' then false
+  let row := d.head j
+  if d.literal.val.operands.contains j || row.expands || row.text.front == '|' then false
   else if d.literal.val.contains j then true
   else
-    let head := (row.takeWhile fun c => !c.isWhitespace).toString
+    let head := (row.text.takeWhile fun c => !c.isWhitespace).toString
     FamilyBody.content line &&
       !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 

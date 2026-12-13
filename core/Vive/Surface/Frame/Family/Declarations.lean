@@ -35,14 +35,25 @@ def selectorInput (file : String) (first : Nat) (body : Array String) (i : Nat) 
   let (stop,text) := FamilyBody.group body i
   (stop,lex file text (first+i))
 
-/-- Copies share a selector's tokens and extent. Report lexical errors
-    only when expansion visits the row. -/
-@[specialize] def selectorSlots (rows : Array String) (input : Nat → α) : Array (Option α) :=
-  rows.mapIdx fun i row =>
-    if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (input i) else none
+structure AssemblyHead where
+  text : Substring
+  expands : Bool
+  instructions : Bool
+  selects : Bool
 
+def AssemblyHead.read (line : String) : AssemblyHead :=
+  let row := line.toSubstring
+  let text := row.trimLeft
+  ⟨text,FamilyDirective.invokes row,Source.AssemblyText.header row,Source.RowHead.begins text ["static"]⟩
+
+def AssemblyHead.padding (h : AssemblyHead) := h.text.startPos.byteIdx
+
+/-- Each instance shares the row margin and any selector's tokens and
+    extent. Report lexical errors only when expansion visits the row. -/
 def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bool) :=
-  if asm then selectorSlots body (selectorInput file first body) else #[]
+  if !asm then Thunk.pure #[] else Thunk.mk fun _ => body.mapIdx fun i line =>
+    let head := AssemblyHead.read line
+    (head,if FamilyDirective.starts head.text "static" then some (selectorInput file first body i) else none)
 
 inductive CapturedSignature where
   | inputs (group : PublishedInputs)
@@ -67,23 +78,32 @@ structure DeclarationFamily where
   roles : RoleDirectives := #[]
   selectors : {data // data = selectorInputs file firstLine body assembly} := ⟨_,rfl⟩
 
+def DeclarationFamily.head (d : DeclarationFamily) (i : Nat) := AssemblyHead.read d.body[i]!
+
+@[inline] private def savedHead (d : DeclarationFamily) (i : Nat) :=
+  match d.selectors.val.get[i]? with
+  | some row => row.1
+  | none => AssemblyHead.read d.body[i]!
+
+@[csimp] private theorem head_eq : DeclarationFamily.head = savedHead := by
+  funext d i
+  simp only [DeclarationFamily.head,savedHead,d.selectors.property,selectorInputs,
+    Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+  cases d.assembly <;> simp [Thunk.get,Thunk.pure,Array.getElem?_mapIdx]
+  cases d.body[i]? <;> rfl
+
 def DeclarationFamily.selector (d : DeclarationFamily) (i : Nat) :=
-  match d.selectors.val[i]? with
-  | some (some result) => result
+  match d.selectors.val.get[i]? with
+  | some (_,some result) => result
   | _ => selectorInput d.file d.firstLine d.body i
 
 theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
     d.selector i = selectorInput d.file d.firstLine d.body i := by
-  unfold selector
-  rw [d.selectors.property]
-  unfold selectorInputs selectorSlots
-  by_cases h : d.assembly
-  · rw [if_pos h,Array.getElem?_mapIdx]
-    cases d.body[i]? with
-    | none => rfl
-    | some row =>
-      by_cases ok : FamilyDirective.starts row.toSubstring.trimLeft "static" <;> simp [ok]
-  · simp [h]
+  simp only [selector,d.selectors.property,selectorInputs]
+  cases d.assembly <;> simp [Thunk.get,Thunk.pure,Array.getElem?_mapIdx]
+  cases d.body[i]? with
+  | none => rfl
+  | some row => by_cases ok : FamilyDirective.starts (AssemblyHead.read row).text "static" <;> simp [ok]
 
 def DeclarationFamily.inputs? (s : DeclarationFamily) :=
   match s.signature? with
