@@ -21,7 +21,7 @@ theorem NamedResults.span (h : NamedResults stop types s ps t) : Span s t := by
   · exact g.span.trans (Span.advance.trans rest.span)
 
 theorem NamedResults.valid (h : NamedResults stop types s ps t) :
-    ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ x.mode = "" := by
+    ∀ x ∈ ps, RoleName x.name ∧ x.mode = "" := by
   rcases h with ⟨_,_,g,⟨_,rfl,_⟩ | ⟨_,_,rest,rfl⟩⟩
   · exact g.valid
   · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
@@ -51,7 +51,7 @@ theorem Results.span (h : Results ty s ps t) : Span s t := by
   · rw [←h.2]; exact .refl
 
 theorem Results.valid (h : Results ty s ps t) :
-    ∀ x ∈ ps, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "" := by
+    ∀ x ∈ ps, (RoleName x.name ∨ x.name = anonymousResult) ∧ x.mode = "" := by
   unfold Results at h
   split at h
   · obtain ⟨_,_,rfl⟩ := h; simp
@@ -81,7 +81,7 @@ theorem ErrorGroup.span (h : ErrorGroup types outs s ps t) : Span s t := by
   · exact (n.span.trans ty.span).trans .advance
   · exact n.span.trans ty.span
 
-theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, Grammar.Lexical.Name x.1 true := by
+theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, RoleName x.1 := by
   obtain ⟨_,_,ns,_,_,_,rfl,_⟩ := h
   intro x hx
   obtain ⟨n,mem,rfl⟩ := List.mem_map.mp hx
@@ -120,9 +120,9 @@ theorem Failure.span (h : Failure types outs s vals t) : Span s t := by
   | absent => exact .refl
   | listed _ first tail => exact (Span.advance.trans first.span).trans (tail.span (fun p => p.span))
 
-theorem Failure.valid (h : Failure types outs s vals t) : ∀ x ∈ vals, Grammar.Lexical.Name x.1 true := by
+theorem Failure.valid (h : Failure types outs s vals t) : ∀ x ∈ vals, RoleName x.1 := by
   have rest {s xs t} (seq : Series moreError (ErrorGroup types outs) s xs t) :
-      ∀ x ∈ xs.flatten, Grammar.Lexical.Name x.1 true := by
+      ∀ x ∈ xs.flatten, RoleName x.1 := by
     induction seq with
     | stop => simp
     | next _ item _ ih => exact List.forall_mem_append.mpr ⟨item.valid,ih⟩
@@ -185,9 +185,9 @@ theorem Declared.span (h : Declared defaults s p t) : Span s t := by
   exact (((args.span.trans .advance).trans success.span).trans failure.span).trans authority.span
 
 theorem Declared.valid (h : Declared defaults s p t) :
-    (∀ x ∈ p.declared, Grammar.Lexical.Name x.name true ∧ permitted .inputs x.mode) ∧
-    (∀ x ∈ p.outputs, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "") ∧
-    (∀ x ∈ p.failure, Grammar.Lexical.Name x.1 true) := by
+    (∀ x ∈ p.declared, RoleName x.name ∧ permitted .inputs x.mode) ∧
+    (∀ x ∈ p.outputs, (RoleName x.name ∨ x.name = anonymousResult) ∧ x.mode = "") ∧
+    (∀ x ∈ p.failure, RoleName x.1) := by
   obtain ⟨_,args,_,_,_,success,_,failure,_,inferred⟩ := h
   refine ⟨args.valid,?_,failure.valid⟩
   unfold Implied at inferred

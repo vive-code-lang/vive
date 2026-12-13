@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Parameters
-import ViveProofs.Wire.Decimal
 
 /-! Parameter groups form a comma-delimited sequence. At a configured
     terminal the sequence may be empty, including after a final comma. -/
@@ -159,51 +158,53 @@ theorem mode.allowed (h : mode part s m t) :
 
 open Grammar.Lexical (Name Subsequent Initial)
 
-private theorem qualifiedName (path : List String) (good : ∀ n ∈ path, Name n true) :
-    Name (Parameter.slotName path) true := by
-  have join (xs : List String) (s : String) : (xs.foldl (· ++ ·) s).toList = s.toList ++ xs.flatMap String.toList := by
-    induction xs generalizing s <;> simp_all [List.append_assoc]
-  have app (a b : String) : (a ++ b).toList = a.toList ++ b.toList := by simp
-  unfold Name Parameter.slotName
-  dsimp only
-  rw [app,String.join,join]
-  refine ⟨by unfold Initial; decide,List.forall_mem_append.mpr ⟨?_,?_⟩⟩
-  · intro c h
-    change c ∈ ['v','a','r','g'] at h
-    simp at h
-    rcases h with rfl | rfl | rfl | rfl <;> unfold Subsequent Initial <;> decide
-  · intro c h
-    obtain ⟨_,item,hit⟩ := List.mem_flatMap.mp h
-    obtain ⟨n,member,rfl⟩ := List.mem_map.mp item
-    simp only [app,List.mem_append] at hit
-    rcases hit with ((mark | digit) | mark) | field
-    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
-    · have h := (Wire.Numeral.rendered n.length).digits _ digit
-      exact .inr (.inl (by simpa only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] using h))
-    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
-    · exact Classical.byContradiction fun bad => (good n member).excludes bad field
+/-- A grouped slot is outside the namespace of authored labels. -/
+theorem slot_fresh (path : List String) (plain : Name n true) : Parameter.slotName path ≠ n := by
+  intro same
+  apply plain.excludes (by unfold Subsequent Initial; decide : ¬Subsequent '#' true)
+  rw [←same]
+  simp [Parameter.slotName,Vive.Identifier.privatePrefix]
 
-private theorem seriesNames (seq : Declarations.Series more r s ns t)
-    (valid : ∀ {u n v}, r u n v → Name n true) : ∀ n ∈ ns, Name n true := by
+inductive RoleName : String → Prop
+  | written (name : Name n true) : RoleName n
+  | grouped (good : ∀ n ∈ path, Name n true) : RoleName (Parameter.slotName path)
+
+/-- Only exits can refer directly to a member of an input group. -/
+def FieldLabel (part : HeaderPart) (n : String) : Prop :=
+  match part with
+  | .results _ | .suffix _ => RoleName n
+  | _ => Name n true
+
+private theorem seriesNames {P : String → Prop} (seq : Declarations.Series more r s ns t)
+    (valid : ∀ {u n v}, r u n v → P n) : ∀ n ∈ ns, P n := by
   induction seq with
   | stop => simp
   | next _ field _ ih => exact List.forall_mem_cons.mpr ⟨valid field,ih⟩
 
-theorem FieldName.valid (h : FieldName part s n t) : Name n true := by
-  have member {k} (h : ExitName k s n t) : Name n true := by
+theorem FieldName.valid (h : FieldName part s n t) : FieldLabel part n := by
+  have member {k} (h : ExitName k s n t) : RoleName n := by
     unfold ExitName at h
     split at h
     · obtain ⟨_,⟨root,fields⟩,same,_⟩ := h
       rw [same]
-      exact qualifiedName _ (List.forall_mem_cons.mpr ⟨root.2.1,seriesNames fields (fun x => x.2.1)⟩)
-    · exact h.2.1
+      exact .grouped (List.forall_mem_cons.mpr ⟨root.2.1,seriesNames fields (fun x => x.2.1)⟩)
+    · exact .written h.2.1
   cases part <;> first | exact member h | exact h.2.1
 
-theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, Name n true := by
+theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, FieldLabel part n := by
   cases h with | group x rest => exact List.forall_mem_cons.mpr ⟨x.valid,seriesNames rest FieldName.valid⟩
 
 private def Valid (part : HeaderPart) (x : Parameter) :=
-  (Name x.name true ∧ permitted part x.mode) ∧ ∀ n ∈ x.inputPath, Name n true
+  (if x.inputPath.isEmpty then FieldLabel part x.name
+    else x.name = Parameter.slotName x.inputPath ∧ ∀ n ∈ x.inputPath, Name n true) ∧ permitted part x.mode
+
+private theorem Valid.role (h : Valid part x) : RoleName x.name ∧ permitted part x.mode := by
+  obtain ⟨name,mode⟩ := h
+  refine ⟨?_,mode⟩
+  split at name
+  · cases part <;> first | exact name | exact .written name
+  · rw [name.1]
+    exact .grouped name.2
 
 private theorem Typed.unqualified (h : Typed part defaults m ann ns ps) :
     ∀ x ∈ ps, x.inputPath = [] := by
@@ -214,16 +215,19 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
   rcases h with ⟨⟨rfl,_⟩,fields,_,rfl,_⟩ | ⟨_,h⟩
   · intro x mem
     have valid := List.all_eq_true.mp fields.property x mem
-    simpa [Parameter.validInput,Valid,permitted,Grammar.Lexical.name_iff] using valid
+    by_cases empty : x.inputPath.isEmpty <;>
+      simpa [Parameter.validInput,Valid,empty,FieldLabel,permitted,Grammar.Lexical.name_iff] using valid
   rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
-  · exact List.forall_mem_singleton.mpr ⟨⟨name.2.1,by simp [permitted]⟩,by simp⟩
+  · exact List.forall_mem_singleton.mpr ⟨name.2.1,by simp [permitted]⟩
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
-    exact List.forall_mem_singleton.mpr ⟨⟨n.valid,m.allowed⟩,by simp⟩
+    refine List.forall_mem_singleton.mpr ⟨?_,m.allowed⟩
+    cases part <;> first | exact n.valid | exact .written n.valid
   · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
     have valid : ∀ x ∈ xs, Valid part x := by
       intro x mem
-      refine ⟨⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩,by simp [types.unqualified x mem]⟩
+      simp only [Valid,types.unqualified x mem,List.isEmpty_nil,↓reduceIte]
+      refine ⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩
       rw [(types.fields x mem).1]
       exact m.allowed
     rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
@@ -233,20 +237,16 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
       exact valid y inGroup
 
 theorem Group.valid (h : Group stop part defaults s ps t) :
-    ∀ x ∈ ps, Name x.name true ∧ permitted part x.mode := fun x m => (h.fields x m).1
+    ∀ x ∈ ps, RoleName x.name ∧ permitted part x.mode := fun x m => (h.fields x m).role
 
-private theorem qualifyGroup_valid {ps : List Parameter} (name : Name root true) (fields : ∀ p ∈ ps, Valid part p) :
-    ∀ x ∈ ps.map (Parameter.qualified root), Valid part x := by
+private theorem qualifyGroup_valid {ps : List Parameter} (name : Name root true)
+    (fields : ∀ p ∈ ps, Valid .inputs p) :
+    ∀ x ∈ ps.map (Parameter.qualified root), Valid .inputs x := by
   intro x mem
   obtain ⟨p,h,rfl⟩ := List.mem_map.mp mem
-  obtain ⟨⟨base,mode⟩,path⟩ := fields p h
-  have good : ∀ n ∈ (p.qualified root).inputPath, Name n true := by
-    simp only [Parameter.qualified,List.forall_mem_cons]
-    refine ⟨name,?_⟩
-    split
-    · exact List.forall_mem_singleton.mpr base
-    · exact path
-  exact ⟨⟨qualifiedName _ good,mode⟩,good⟩
+  obtain ⟨base,mode⟩ := fields p h
+  refine ⟨⟨rfl,List.forall_mem_cons.mpr ⟨name,?_⟩⟩,mode⟩
+  split at base <;> simp_all [FieldLabel]
 
 private theorem Sequence.valid (h : Sequence part defaults stage stop fields roots s ps t)
     (prev : ∀ x ∈ fields.toList, Valid part x) : ∀ x ∈ ps, Valid part x := by
@@ -256,12 +256,14 @@ private theorem Sequence.valid (h : Sequence part defaults stage stop fields roo
   | plain _ _ group _ _ ih =>
     apply ih
     simpa using List.forall_mem_append.mpr ⟨prev,group.fields⟩
-  | named _ _ name _ _ _ _ _ inside ih =>
+  | named _ marked name _ _ _ _ _ inside ih =>
+    have isInput : part = .inputs := by cases part <;> simp_all [markedGroup]
+    subst part
     apply ih
     simpa using List.forall_mem_append.mpr ⟨prev,qualifyGroup_valid name.2.1 (inside (by simp))⟩
 
 theorem Groups.valid (h : Groups stop part defaults s ps t) :
-    ∀ x ∈ ps, Name x.name true ∧ permitted part x.mode :=
-  fun x m => (Sequence.valid h (by simp) x m).1
+    ∀ x ∈ ps, RoleName x.name ∧ permitted part x.mode :=
+  fun x m => (Sequence.valid h (by simp) x m).role
 
 end ViveProofs.Parser.Headers

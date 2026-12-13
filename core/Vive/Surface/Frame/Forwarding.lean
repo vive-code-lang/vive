@@ -28,18 +28,13 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
-/-- A group member is visible only under its public path. -/
-def State.hasRole (s : State) (name : String) :=
-  s.cursor.hasPlace name && !s.logical.inputGroups.paths.contains name
-
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : String → α) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else if live && !s.hasRole key then problem site (missingPlace key)
+  else if live && !s.cursor.hasPlace key then problem site (missingPlace key)
   else pure (place key)
 
-/-- Physical forwarding can introduce vacant destinations in a logical fn.
-    A live input must be visible even when an internal slot has its name. -/
+/-- Physical forwarding can introduce vacant destinations in a logical fn. -/
 def forwardActuals (site : Token) (args : List String) (fields : List β)
     (key : β → String) (live : β → Bool) : Compile (List String) :=
   expandRangeM site args fields (· == "..") fun _ omitted => do

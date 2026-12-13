@@ -41,7 +41,6 @@ where
   lexical (root : String) (rest : List String) : OperandRange := Id.run do
     if let name :: tail := rest then
       if groups.widths.contains root then return lexical (root ++ "." ++ name) tail
-    if groups.paths.contains root then return .scope
     let some src := place (gap.site.token (groups.members.getD root root)) | return .scope
     return if rest.isEmpty then .fields src else project src (fields src) none rest
 
@@ -52,7 +51,7 @@ def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option Reco
 
 def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
   | .fill e | .fields e => some e
-  | .scope => if s.hasRole label.text then some (s.cursor.placeExpr label) else none
+  | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
 
 def State.inputViews (s : State) : Callables.InputViews :=
   ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩

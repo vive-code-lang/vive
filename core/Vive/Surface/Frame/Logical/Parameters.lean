@@ -13,12 +13,6 @@ def symbol : Parse String := do return (← placeToken).text
 
 abbrev PlaceTable := Std.HashMap String Parameter
 
-def Parameter.slotName (path : List String) : String :=
-  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
-  "vvarg" ++ String.join (path.map part)
-
-/-- A written place with the same spelling as an internal name cannot
-    serve as a group member. Require its declaration to carry the path. -/
 def PlaceTable.member? (known : PlaceTable) (path : List String) : Option String :=
   let name := Parameter.slotName path
   if known[name]?.any (·.inputPath == path) then some name else none

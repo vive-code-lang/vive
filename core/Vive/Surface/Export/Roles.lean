@@ -32,10 +32,11 @@ private def arguments (offset : Nat) (fields : List (List String × String)) : L
 /-- Physical masks omit consumption and the order of returned inputs.
     Reconstruct a role header whose projection has the same slot order. -/
 def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Option (List String × String) := do
-  guard (!d.isPrivate && ["proc","extern"].contains d.words.head!)
+  guard (["proc","extern"].contains d.words.head!)
   let proc ← d.publicLabels.procedure
   let sig := proc.frame
   let roles ← sig.logical
+  guard (!d.isPrivate || roles.inputPaths?.isSome)
   let slots := sig.formals
   let byName := Std.HashMap.ofList (slots.map fun f => (f.name,f))
   let success := Std.HashSet.ofList roles.success
@@ -62,9 +63,9 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
     else exit " -> " roles.success known.contains
   let err := exit " ! " roles.failure fun n => known.contains n || success.contains n
   let spawn := sig.spawn?.elim "" fun allow => if allow then " !{spawn}" else " !{}"
-  let pre := d.header.words.takeWhile (· != "proc")
+  let pre := (if d.isPrivate then d.words else "pub" :: d.header.words).takeWhile (· != "proc")
   let kind := if ordinary then "fn" else "proc"
-  let head := " ".intercalate ("pub" :: pre ++ [kind,proc.name])
+  let head := " ".intercalate (pre ++ [kind,proc.name])
   let flags := (d.words.drop 2).takeWhile (["cold","deadlock_free"].contains ·)
   let hint := if flags.isEmpty then "" else " " ++ " ".intercalate flags ++ " "
   let target ← if d.words.head? == some "extern" then foreignTarget? d

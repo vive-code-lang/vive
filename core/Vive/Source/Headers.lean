@@ -200,14 +200,15 @@ def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Fram
   let some roles := frame.logical | d.header.problem "a Core binding needs a role signature"
   let h := {h with instructions := true}
   let anonymous := roles.success.contains Frame.anonymousResult
-  let some t := b.result? |
-    if anonymous then d.header.problem "name the anonymous result inside the body with '= core(name)'"
-    else return h
-  unless anonymous do d.header.problem "use '= core' for named places"
-  let localName ← SourceSlots.identifier t.text
-  let rename := fun n => if n == Frame.anonymousResult then localName else n
-  let d := d.writeFrame (frame.relabel rename)
-  return {h with declaration := {d with sourceSlots := [(localName,Frame.anonymousResult)]}}
+  if anonymous && b.result?.isNone then
+    d.header.problem "name the anonymous result inside the body with '= core(name)'"
+  if !anonymous && b.result?.isSome then d.header.problem "use '= core' for named places"
+  let localName ← b.result?.mapM fun t => SourceSlots.identifier t.text
+  if localName.isNone && roles.inputPaths?.isNone then return h
+  let labels := inputLabels frame.logical
+  let labels := localName.elim labels (labels.insert Frame.anonymousResult)
+  let d := d.writeFrame (frame.relabel fun n => labels.getD n n)
+  return {h with declaration := {d with sourceSlots := labels.toList.map Prod.swap}}
 
 def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let tokens ← ctx.tokens r

@@ -577,14 +577,15 @@ fn charge(..price:Rate) -> total:word
   return price.base
 """
         fn = self.export(charge + """fn send(vvarg_5_price_4_base:word):word => vvarg_5_price_4_base
-fn relay(..price:Rate):word => send(vvarg_5_price_4_base: charge(..)?)?
+fn relay(..price:Rate, vvarg_5_price_4_base:word=7):word
+  return send(vvarg_5_price_4_base: charge(..)?)? +% vvarg_5_price_4_base
 pub fn caller(seed:word) -> a b c:word
   price := Price(seed, 77)
   a = charge(..)?
   invoke charge(.., b)?
   c = relay(edit price.base, price.fee)?
 """, [WORD])
-        assert observe(fn, 10) == (13, 16, 19)
+        assert observe(fn, 10) == (13, 16, 26)
         self.check_framed()
         self.source.write_text(charge + "pub fn caller(val vvarg_5_price_4_base:word):word => charge(..)?\n")
         self.assert_rejected([VIVE, "check", self.source], "no visible place 'price.base'")

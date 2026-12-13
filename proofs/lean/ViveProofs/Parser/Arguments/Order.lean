@@ -153,7 +153,7 @@ def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callab
   let name := inputLabel (inputLabels c.frame.logical) f.name
   match frameSources site gap c views s f with
   | some input => some input
-  | none => if name == anonymousResult || (f.live && !s.hasRole name) then none else some (.place name)
+  | none => if name == anonymousResult || (f.live && !s.cursor.hasPlace name) then none else some (.place name)
 
 /-- Overrides keep their modes and selectors. Unspecified positions
     use the range's source and preserve declaration order. -/

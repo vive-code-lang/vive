@@ -6,11 +6,7 @@ import Vive.Surface.Frame.Range
 /-! Bind labels, literal defaults and input groups before evaluating operands. -/
 namespace Vive.Surface.Frame
 
-/-- Signature splices publish a qualified path for each independent
-    slot. Call labels and diagnostics use that path. -/
-def inputLabels (target : Option Source.LogicalCall) : Std.HashMap String String :=
-  ((target.bind (·.inputPaths?)).getD []).foldl
-    (fun names (slot,path) => names.insert slot (".".intercalate path)) {}
+export Source (inputLabels)
 
 def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD slot slot
 

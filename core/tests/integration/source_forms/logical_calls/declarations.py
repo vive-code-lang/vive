@@ -84,7 +84,9 @@ pub proc exchange(?total:word, ..job:Job, fee:word=7) -> job.pair.right total jo
   if job.go return job.pair.right, job.pair.left +% fee, job.pair.left
   fail job.pair.left, job.pair.right
 
-pub fn increment(result:word):word => result +% 1
+signature Step value:word amount:word=1
+fn bumped(..step:Step):word => step.value +% step.amount
+pub fn increment(result:word):word => bumped(result)?
 """)
         target = self.work / "saved.vive"
         subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "exchange",

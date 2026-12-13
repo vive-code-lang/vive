@@ -13,14 +13,19 @@ open Vive.SourceSlots (identifier)
 
 abbrev Resolve := List String → String → Result Ty
 
+/-- A grouped lender is a marked lexical slot or its path in Core text. -/
+private def lender (name : String) :=
+  if Identifier.privateName name || (name.contains '.' && (name.splitOn ".").all (Identifier.valid · true))
+  then .ok name else identifier name
+
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=
   match splitFields spelling '@' with
   | [ty] => pure (ty, none)
   | [ty, roots] => match splitFields roots '&' with
     | [names] => do
-      let first :: rest ← (splitFields names '|').mapM identifier | throw "expected a borrow source"
+      let first :: rest ← (splitFields names '|').mapM lender | throw "expected a borrow source"
       pure (ty, some (LoanOrigin.choices first rest ()))
-    | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
+    | [a,b] => do pure (ty, some (.product (← lender a) (← lender b)))
     | _ => throw "a paired position requires two view names"
   | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
 

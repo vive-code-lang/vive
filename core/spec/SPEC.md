@@ -536,7 +536,9 @@ authority, the two exit contexts and any live loans at the call.
 [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls)
 
 To implement the declared roles with Core instructions, append `= core`
-and end the instructions with `end`. For an anonymous success result,
+and end the instructions with `end`. A qualified input keeps its full
+path. For example, `set out price.base` reads the member `base` of
+the input group `price` as one slot. For an anonymous success result,
 use `= core(name)` to name its slot inside the body. In this example,
 callers can pass the input by its label `result`. The success result
 has no label and occupies the second slot.

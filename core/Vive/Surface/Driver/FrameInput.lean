@@ -79,7 +79,8 @@ private def physicalModule (root : Source.Module) (program : Core.Program) (boun
     if p.origin == origin then
       locals := locals.insert p.name p
       if p.interfaceMember.isSome then members := true
-      if p.isPrivate && p.args.any (Identifier.privateName ·.name) then retainSource := true
+      if p.isPrivate && p.args.any (fun a => Identifier.privateName a.name &&
+          !(p.sourceSlots.lookup a.name).any (·.contains '.')) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name
     else if p.peer? == some origin then retainSource := true
   -- A plain method omits the interface identity required by generic

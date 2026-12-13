@@ -72,6 +72,11 @@ def LogicalCall.inputGroups (s : LogicalCall) : InputGroups :=
   | none => {}
   | some paths => .ofPaths paths
 
+/-- Call labels and Core instruction bodies use the same public paths. -/
+def inputLabels (target : Option LogicalCall) : Std.HashMap String String :=
+  ((target.bind (·.inputPaths?)).getD []).foldl
+    (fun names (slot,path) => names.insert slot (".".intercalate path)) {}
+
 structure Signature where
   entry : List Field
   ok : Exit

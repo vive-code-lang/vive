@@ -91,8 +91,10 @@ def Document.declarations (out : Document) (declarations : Array Declaration) (s
       for sig in groups do out := out.line sig
       out := out.line role
     else out := out.row (writeHeader name d)
+    let labels := Source.inputLabels (d.procedure.bind (·.frame.logical))
     for ln in d.body do
-      let words := ln.words
+      let words := if labels.isEmpty then ln.words else ln.words.map fun w =>
+        if w.contains '@' then Frame.mapAnchors w (fun n => labels.getD n n) else labels.getD w w
       let (mark,op) := Source.statement words
       let site := if op.isEmpty || op.head? == some "locals" then none
         else some (Site.atPosition ln.number ln.column)

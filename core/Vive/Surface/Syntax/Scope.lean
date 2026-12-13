@@ -167,11 +167,15 @@ structure Logical.Parameter where
   captured : Bool := false
   deriving Inhabited
 
--- The header reader admits these names and modes for an input. A packed
--- group carries the same invariant when inserted without reading it again.
+/-- A backtick is outside the alphabet of authored names. Dots remain
+    available for selectors within a grouped place. -/
+def Logical.Parameter.slotName (path : List String) : String :=
+  Identifier.privatePrefix ++ "`".intercalate path
+
 def Logical.Parameter.validInput (p : Logical.Parameter) :=
-  (Identifier.valid p.name true && ["","out","edit","take","val"].contains p.mode) &&
-    p.inputPath.all (Identifier.valid · true)
+  let name := if p.inputPath.isEmpty then Identifier.valid p.name true
+    else p.name == Logical.Parameter.slotName p.inputPath && p.inputPath.all (Identifier.valid · true)
+  name && ["","out","edit","take","val"].contains p.mode
 
 abbrev PublishedInputs := {ps : List Logical.Parameter // ps.all Logical.Parameter.validInput}
 

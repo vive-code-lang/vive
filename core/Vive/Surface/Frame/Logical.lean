@@ -202,9 +202,6 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
         -- An unmatched qualifier can name an import in this scope.
         unless prev == ".." || [":","."].contains ts[i+1].text do
           failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
-      if let some p := groups.paths[t.text]? then
-        let name := ".".intercalate p
-        failAt path t.toSite "S_SIGNATURE" s!"input '{name}' needs its qualified spelling"
     return ← write path scopes ts (i+1) (out.push t)
   else return out.push ts.back!
 termination_by ts.size - i
