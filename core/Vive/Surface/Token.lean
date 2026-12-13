@@ -54,6 +54,11 @@ inductive TokenRole where
   | intrinsic
   /-- A qualified input slot carries the path used in the caller's source. -/
   | groupInput (path : String)
+  /-- Retain the issuing family when a signature splices another signature. -/
+  | issuedInput (definition : String × Nat)
+  /-- A whole contract retains its typed splices and declared nominal names. -/
+  | signatureInput (index : Nat)
+  | signatureType (name : String)
   /-- A type visible at a dotted endpoint. A local value still takes precedence. -/
   | endpoint (owner : String)
   /-- A word-valued property of a type selected at specialization. -/

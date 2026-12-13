@@ -32,7 +32,7 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
       else if !forms.isEmpty then pure #[]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
-      else if let some (.error issue) := env.inputs?.bind (·.lookup target) then
+      else if let some (.error issue) := env.inputs?.bind (·.lookup (none,target)) then
         failAt path (Site.atPosition 1 1) "S_SIGNATURE" issue
       else pure #[]
   let report ← signatureReport path (if forms.isEmpty then only else none) infos

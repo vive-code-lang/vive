@@ -42,12 +42,21 @@ def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : 
 /-- Separate the group's namespace from callable declaration families. -/
 def publicKey (name : String) := ".." ++ name
 
-private def captured (name : Token) : Array Token :=
+def captured (name : Token) : Array Token :=
   let t := name.toSite.token
   #[t "(",t "<captured>",name,t ")"]
 
+/-- Literal signatures belong to their definition. A supplied name or
+    the declaration of a sibling in this same copy uses the local table. -/
+def signatureFor? (table : Signatures) (defaults : PlaceTypes) (name : Token) : Option SignatureTemplate := Id.run do
+  let local_ := table[name.text]?
+  if let some issuer := defaults.issuer? then
+    let sibling := local_.bind fun s => s.tokens[0]?.map (·.toSite)
+    if let some origin := issuer.origin? name.toSite sibling then return issuer.lookup? origin name
+  return local_ <|> (defaults.groups.find? (none,name.text)).map fun _ => {tokens := captured name}
+
 def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
-  table[name.text]?.map (·.tokens) <|> (defaults.groups.find? name.text).map fun _ => captured name
+  (signatureFor? table defaults name).map (·.tokens)
 
 def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
 
@@ -167,15 +176,17 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
     Except String (String × Array Token) := do
   checkSignature path (← InputGroup.expand path table defaults ts) defaults
 
+def Header.signature (h : Header) (tokens : Array Token) (defaults : HeaderRoles) : SignatureTemplate :=
+  {tokens,defaults,names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure}
+
 def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do
   if InputGroup.eligible sig then
     let inputs ← PublishedInputs.check h.inputs
-    let own := s.defaults.groups.own.insert (publicKey name.text) inputs
+    let own := s.defaults.groups.own.insert (none,publicKey name.text) inputs
     return {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
                    defaults.groups.own := own}
-  let names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure
-  let stored := {tokens := sig, defaults := s.defaults, names}
+  let stored := h.signature sig s.defaults.toHeaderRoles
   return {s with signatures := s.signatures.insert name.text stored}
 
 def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
@@ -204,7 +215,7 @@ def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolv
   let n := ts[2]!
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
   let signatures := s.signatures.insert n.text {tokens := publicGroup n}
-  let key := publicKey n.text
+  let key : InputKey := (none,publicKey n.text)
   let groups := s.defaults.groups
   if (groups.find? key).isSome then return {s with signatures}
   let written ← InputGroup.expand path s.signatures s.defaults (ts.eraseIdx! 0)
@@ -222,9 +233,9 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
 
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
     Except String (Array Token) := do
-  let index := nameIndex tokens
-  let named ← expandNamed path signatures defaults tokens (argumentStart tokens)
-  return qualify (← InputGroup.expand path signatures defaults named) index qualifier
+  let grouped ← InputGroup.expand path signatures defaults tokens
+  let named ← expandNamed path signatures defaults grouped (argumentStart tokens)
+  return qualify named (nameIndex tokens) qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := h.declaration.header
@@ -263,7 +274,7 @@ def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : He
 /-- Only the places supplied by the contract take its lexical roles.
     Added results and the procedure's locals keep their own scope. -/
 def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
-  sig.names.foldl (init := defaults) fun d name =>
+  let selected := sig.names.foldl (init := defaults) fun d name =>
     match sig.defaults.lookup name with
     | none => d
     | some ty =>
@@ -272,13 +283,13 @@ def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
         | some op => d.inputOpenings.insert name op
         | none => d.inputOpenings.erase name
       {d with named := d.named.insert name ty,editInputs,inputOpenings}
+  {selected with groups.bound := sig.bound}
 
 def headerDefaults (tokens : Array Token) (table : Signatures) (defaults : PlaceTypes) : PlaceTypes := Id.run do
-  if table.isEmpty then return defaults
   let i := argumentStart tokens
   unless tokens[i]?.any (·.text == ":") do return defaults
   let (site,_) := signatureAt tokens (i+1)
-  return (table[site.text]?).elim defaults (·.bind defaults)
+  return (signatureFor? table defaults site).elim defaults (·.bind defaults)
 
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
@@ -316,9 +327,9 @@ def Header.hides (h : Header) (outer : Source.InputGroups) (name : String) : Boo
     (outer.paths.contains name && !h.inputGroups.paths.contains name)
 
 def localHeader (path : String) (file : Option String) (scope : HeaderScope)
-    (fn : Token) (worker : String) (params : Array Token) :=
+    (fn : Token) (worker : String) (params : Array Token) (typeName? : Option TypeLookup := none) :=
   let t := fn.toSite.token
-  parseTokens path file (#[fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
+  parseTokens path file (#[fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults (typeName? := typeName?)
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do

@@ -42,16 +42,31 @@ private def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
     defaults := (← Surface.Pass.finish (read defaults) {path,tokens,typeName?}).1
   return defaults.enter
 
+def signatureOrigin? (sites : Array Surface.Frame.RowOrigin) (family? : Option (String × Nat))
+    (name : Surface.Site) (candidate : Option Surface.Site) : Option (String × Nat) := do
+  let owner ← sites[name.sourceLine-1]?.bind (·.owner? name.sourceColumn)
+  if let some fragment := owner.inputs? then return fragment.definition
+  let origin ← family?
+  guard (owner.file == origin.1)
+  if let some sibling := candidate.bind fun s => sites[s.sourceLine-1]? then
+    guard (sibling.file != some owner.file || sibling.instance? != owner.instance?)
+  return origin
+
+def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat)) :
+    Option Surface.Frame.IssuedSignatures := do
+  guard (!b.sites.isEmpty)
+  let lookup? := (b.inputs?.map InputTemplates.signature?).getD (fun _ _ => none)
+  return ⟨signatureOrigin? b.sites family?,lookup?⟩
+
 /-- The definition owns omitted types and edit permissions. Ordinary
     nested groups inherit them and may shadow each role once. -/
 def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBoundary)
     (outer : Surface.Frame.PlaceTypes) : Except String Surface.Frame.PlaceTypes := do
   let .family _ origin roles := group | return outer.enter
-  if roles.isEmpty then return {groups := outer.groups}
-  let defaults ← match b.roles.get[origin]? with
+  let defaults ← if roles.isEmpty then pure {} else match b.roles.get[origin]? with
     | some saved => saved
     | none => b.declaredRoles origin.1 roles
-  return {defaults with groups := outer.groups}
+  return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin)}
 
 /-- A generated header can refer forward to a type in its own instance. -/
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=

@@ -440,7 +440,7 @@ capture a place.
 
 When `Type` names a record, `..name:Type` opens the direct fields of one live record input. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. An unannotated `..name` in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as `name(..)` does. This form cannot open a vacant parameter or a result. Parameters, results, field aliases and named selections have priority over a header wildcard, regardless of input order. Use `name.field` for a field whose short name is already bound. Two wildcards that supply the same remaining name require an explicit selection. Named selections and local `place` bindings must be fresh in their scope. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
 
-In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Both `..Name` and `:Name` keep the types, edit permissions and field openings declared with the signature. An omitted type uses the defaults at that definition, even after dedenting or expanding the group inside another signature. Results appended by the caller and body locals use the caller’s defaults. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
+In a parenthesized input list, `..Name` inserts the inputs of an earlier local signature or imported group. [Declaration families](#expand-declarations-at-compile-time) use the scope of the name’s author. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Both `..Name` and `:Name` keep the types, edit permissions and field openings declared with the signature. An omitted type uses the defaults at that definition, even after dedenting or expanding the group inside another signature. Results appended by the caller and body locals use the caller’s defaults. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
 ```vive
 signature Sample(edit total:word, value:word)
@@ -2457,6 +2457,16 @@ the whole interface this way, including a private one. The worker in
 `get = read` follows its own spelling's origin. A nested fragment from
 the defining file still uses its own bindings.
 [Interface selection proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
+In `fn read:Whole`, `..Args` and `..left:Args`, a literal name selects an
+earlier signature in the same copy or, failing that, one visible where
+the family was declared. This includes private signatures and imported
+input groups. A generated signature becomes visible at its `instantiate`
+and retains its types, defaults and spliced inputs when another family
+uses it. A closure written as `fn:Whole` or `fn(..Args)` in a fragment
+also uses the signatures visible at its definition. Pass a name as an
+argument to use the caller's binding. Forwarding preserves that origin.
+[Template origin proof](../../proofs/lean/ViveProofs/Parser/Family/Pass/Groups.lean) ·
+[Signature selection proof](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 A generated procedure can refer forward to a sibling type. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.

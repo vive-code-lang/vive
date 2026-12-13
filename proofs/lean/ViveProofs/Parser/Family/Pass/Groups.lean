@@ -112,4 +112,30 @@ theorem restored (ctx : Headers.Context) (before pending : Headers.Scope) (r : R
   · rw [if_neg valid] at ok
     cases ok
 
+open Vive.Surface (Site)
+open Vive.Surface.Frame (RowOrigin)
+
+theorem earlier_signature (s : InputTemplates) (origin : String × Nat) (name : String) :
+    s.before origin name = some site ↔
+      s.imports.definitions[origin.1]?.bind (·[Vive.Surface.Frame.Logical.publicKey name]?) = some site ∧
+      (site.file = origin.1 → site.firstLine < origin.2) := by
+  simp [InputTemplates.before,Option.bind_eq_some,guard,failure,← and_assoc,exists_and_right]
+
+theorem signature_origin (sites : Array RowOrigin) (family? : Option (String × Nat)) (name : Site) (candidate : Option Site) :
+    signatureOrigin? sites family? name candidate = some origin ↔
+    ∃ owner, sites[name.sourceLine-1]?.bind (·.owner? name.sourceColumn) = some owner ∧
+      (owner.inputs?.map (·.definition) = some origin ∨
+       owner.inputs? = none ∧ family? = some origin ∧ owner.file = origin.1 ∧
+       ¬ ∃ sibling, candidate.bind (fun s => sites[s.sourceLine-1]?) = some sibling ∧
+         sibling.file = some owner.file ∧ sibling.instance? = owner.instance?) := by
+  cases known : sites[name.sourceLine-1]?.bind (·.owner? name.sourceColumn) with
+  | none => simp [signatureOrigin?,known]
+  | some owner =>
+    cases inputs : owner.inputs? with
+    | some st => simp [signatureOrigin?,known,inputs]
+    | none =>
+      rcases origin with ⟨file,line⟩
+      cases found : candidate.bind (fun s => sites[s.sourceLine-1]?) <;>
+        simp [signatureOrigin?,known,inputs,found,Option.bind_eq_some,guard,failure,← and_assoc]
+
 end ViveProofs.Parser.Family.Pass

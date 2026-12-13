@@ -183,12 +183,12 @@ theorem ordinaryGroup_iff : Reads (ordinaryGroup stop part defaults) s ps t ↔ 
   cases part <;> simp [OrdinaryGroup,borrowed_iff,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
 
 def Captured (scope : Vive.Surface.Frame.InputScope) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ inputs, scope.find? (token (advance s)).text = some (.ok inputs) ∧ inputs.val = ps ∧ advance (advance s) = t
+  ∃ inputs, scope.at? (token (advance s)) = some (.ok inputs) ∧ inputs.val = ps ∧ advance (advance s) = t
 
 theorem captured_iff : Reads (capturedGroup scope) s ps t ↔ Captured scope s ps t := by
   unfold capturedGroup Captured
   simp [and_assoc,exists_and_left]
-  cases eq : scope.find? (token (advance s)).text with
+  cases eq : scope.at? (token (advance s)) with
   | none => simp [eq]
   | some r =>
     cases r with

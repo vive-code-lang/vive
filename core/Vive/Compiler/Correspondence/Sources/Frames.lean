@@ -104,7 +104,7 @@ def Scope.directive (environment : Source.FrameInterface) (file : String)
       let group := Surface.Frame.GroupBoundary.at sites row.number
       let providers : String → Surface.Frame.TypeNames := fun path => (environment.calls.definitions.getD path {}).nominals
       let books := fun path => (environment.calls.definitions[path]?).elim environment.codes environment.codes.inDefinition
-      let bindings : Source.HeaderBindings := {types := environment.calls.nominals,providers,books}
+      let bindings : Source.HeaderBindings := {types := environment.calls.nominals,providers,books,sites,inputs? := environment.inputs?}
       let defaults ← bindings.enter group s.defaults
       pure {s with qualifier,arithmetic := group.mode s.arithmetic,defaults,parents := (s.qualifier,s.arithmetic,s.defaults) :: s.parents}
     else if Source.Bodies.isNamespaceEnd row.slice then do

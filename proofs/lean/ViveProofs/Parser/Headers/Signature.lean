@@ -99,14 +99,14 @@ open Vive.Surface.Frame.Logical (publicKey publicGroup Parameter)
 def Installed (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) (out : HeaderScope) :=
   if eligible sig then ∃ ps : PublishedInputs, h.inputs = ps.val ∧
     {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
-            defaults.groups.own := s.defaults.groups.own.insert (publicKey name.text) ps} = out
+            defaults.groups.own := s.defaults.groups.own.insert (none,publicKey name.text) ps} = out
   else
     let names := (h.inputs ++ h.outputs).map Parameter.name ++ h.failure
-    {s with signatures := s.signatures.insert name.text {tokens := sig,defaults := s.defaults,names}} = out
+    {s with signatures := s.signatures.insert name.text {tokens := sig,defaults := s.defaults.toHeaderRoles,names}} = out
 
 theorem installed_iff : Vive.Surface.Frame.Logical.HeaderScope.define s n sig h = .ok out ↔ Installed s n sig h out := by
   unfold Vive.Surface.Frame.Logical.HeaderScope.define Installed
-  split <;> simp [except_bind_ok_iff,checkedInputs_iff,pure,Except.pure]
+  split <;> simp [Header.signature,except_bind_ok_iff,checkedInputs_iff,pure,Except.pure]
 
 /-- A named declaration checks its entire contract and retains the
     inputs or the roles supplied under the declaration's defaults. -/
@@ -146,15 +146,15 @@ theorem publishInputs_iff : publishInputs path ts defaults resolve types? = .ok 
 open Vive.Surface.Frame.Logical (SignatureTemplate argumentStart signatureAt headerDefaults)
 open Std (HashMap HashSet)
 
-def role (d : PlaceTypes) (name : String) :=
+def role (d : Vive.Surface.Frame.HeaderRoles) (name : String) :=
   (d.lookup name, d.editInputs.contains name, d.inputOpenings[name]?)
 
 /-- A whole signature supplies exactly the roles of its declared names.
     Any additional result still sees the surrounding declaration group. -/
 theorem signature_role (sig : SignatureTemplate) (caller : PlaceTypes) (n : String) :
-    role (sig.bind caller) n =
-      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role caller n := by
-  unfold SignatureTemplate.bind
+    role (sig.bind caller).toHeaderRoles n =
+      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role caller.toHeaderRoles n := by
+  dsimp only [SignatureTemplate.bind]
   generalize sig.names = names
   induction names generalizing caller with
   | nil => simp
@@ -171,25 +171,57 @@ theorem signature_role (sig : SignatureTemplate) (caller : PlaceTypes) (n : Stri
       | some ty =>
         cases edit : sig.defaults.editInputs.contains n <;>
         cases opening : sig.defaults.inputOpenings[n]? <;>
-          simpa [role,edit,opening,PlaceTypes.lookup,HashMap.getElem?_erase] using selected.symm
+          simpa [role,edit,opening,Vive.Surface.Frame.HeaderRoles.lookup,HashMap.getElem?_erase] using selected.symm
     · simp only [same,false_or,if_neg later]
       cases sig.defaults.lookup name with
       | none => rfl
       | some ty =>
         cases sig.defaults.editInputs.contains name <;>
         cases sig.defaults.inputOpenings[name]? <;>
-          simp [role,PlaceTypes.lookup,HashMap.getElem?_erase,HashMap.getElem?_insert,
+          simp [role,Vive.Surface.Frame.HeaderRoles.lookup,HashMap.getElem?_erase,HashMap.getElem?_insert,
             HashSet.contains_insert,HashSet.contains_erase,Ne.symm same]
 
 /-- Following the procedure’s named contract selects its declaration and keeps the other roles. -/
 theorem selected_role (ts : Array Token) (table : Signatures) (caller : PlaceTypes)
     (sig : SignatureTemplate) (mark : Direct.word ts (argumentStart ts) = some ":")
-    (selected : table[(signatureAt ts (argumentStart ts + 1)).1.text]? = some sig) :
-    role (headerDefaults ts table caller) n =
-      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role caller n := by
-  have present : table.isEmpty = false :=
-    Std.TreeMap.isEmpty_eq_false_of_contains (a := (signatureAt ts (argumentStart ts + 1)).1.text) <| by
-      simp [Std.TreeMap.contains_eq_isSome_getElem?,selected]
-  simp [Id.run,headerDefaults,Direct.word_test,mark,present,selected,signature_role]
+    (selected : Vive.Surface.Frame.Logical.signatureFor? table caller (signatureAt ts (argumentStart ts + 1)).1 = some sig) :
+    role (headerDefaults ts table caller).toHeaderRoles n =
+      if n ∈ sig.names ∧ (sig.defaults.lookup n).isSome then role sig.defaults n else role caller.toHeaderRoles n := by
+  simp [Id.run,headerDefaults,Direct.word_test,mark,selected,signature_role]
+
+open Vive.Surface.Frame (InputScope)
+open Vive.Surface.Frame.Logical (signatureFor?)
+
+def sibling? (table : Signatures) (name : Token) :=
+  table[name.text]?.bind fun s => s.tokens[0]?.map (·.toSite)
+
+theorem local_signature (table : Signatures) (defaults : PlaceTypes) (name : Token)
+    (local_ : table[name.text]? = some sig)
+    (supplied : ∀ issuer ∈ defaults.issuer?, issuer.origin? name.toSite (sibling? table name) = none) :
+    signatureFor? table defaults name = some sig := by
+  cases at_ : defaults.issuer? with
+  | none => simp [signatureFor?,Id.run,at_,local_]
+  | some issuer =>
+    have no := supplied issuer (by simp [at_])
+    simp [sibling?,local_] at no
+    simp [signatureFor?,Id.run,at_,local_,no]
+
+/-- Provider selection includes absence. No caller declaration or
+    imported group can supply a missing literal. -/
+theorem issued_signature (table : Signatures) (defaults : PlaceTypes) (name : Token)
+    (active : defaults.issuer? = some issuer) (owns : issuer.origin? name.toSite (sibling? table name) = some origin) :
+    signatureFor? table defaults name = issuer.lookup? origin name := by
+  unfold sibling? at owns
+  simp [signatureFor?,active,owns,Id.run]
+
+theorem issued_input (id : String × Nat) (name : Token) (a b : InputScope) (issued : name.role = .issuedInput id)
+    (same : a.own[(some id,name.text)]? = b.own[(some id,name.text)]?)
+    (imports : a.inherited? = b.inherited?) : a.at? name = b.at? name := by
+  simp only [InputScope.at?,Vive.Surface.Frame.InputKey.ofToken,InputScope.find?,issued,same,imports]
+
+theorem contract_input (sig : SignatureTemplate) (caller : PlaceTypes) (name : Token)
+    (bound : name.role = .signatureInput i) :
+    (sig.bind caller).groups.at? name = sig.bound[i]?.map Except.ok := by
+  simp only [InputScope.at?,bound,SignatureTemplate.bind]
 
 end ViveProofs.Parser.Headers

@@ -222,7 +222,7 @@ def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceType
 def capturedGroup (scope : InputScope) : Parse (List Parameter) := do
   discard Surface.take
   let name ← Surface.take
-  let some result := scope.find? name.text | Surface.syntaxError name s!"unknown signature '{name.text}'"
+  let some result := scope.at? name | Surface.syntaxError name s!"unknown signature '{name.text}'"
   match result with
   | .error why => Surface.syntaxError name why
   | .ok ps => pure ps.val

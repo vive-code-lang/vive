@@ -186,10 +186,14 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
   let (cs,publicCodes) := select declared.codes false
   let cs := cs.map fun n id => ns.getD n id
   let (ts,publicTables) := select declared.tables true
-  let inputs := Analysis.toMapArray declared.inputs fun n => (".." ++ n,".." ++ key n)
+  let families := files.families.getD file {}
+  let group := Surface.Frame.Logical.publicKey
+  let publicInputs := Analysis.toMapArray (declared.inputs.filter (·.2.1)) fun (n,_,_) => (group n,group (key n))
+  let inputs := if families.isEmpty then publicInputs else declared.inputs.foldl (init := publicInputs) fun acc (n,visible,_) =>
+    if visible then acc else acc.insert (group n) (group (localKey n))
   let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs}
-  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := inputs}
-  for (n,d) in files.families.getD file {} do
+  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := publicInputs}
+  for (n,d) in families do
     let target := if d.exported then key n else localKey n
     own := {own with templates := own.templates.insert n target}
     if d.exported then public_ := {public_ with templates := public_.templates.insert n target}

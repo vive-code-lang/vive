@@ -84,7 +84,7 @@ theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
     exact qualify_at.trans (h j).symm
 
 def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (q : String) (out : Array Token) :=
-  ∃ raw, Replaced table defaults ts (argumentStart ts) raw ∧ ∃ expanded, Grouped table defaults raw expanded ∧ Qualified expanded (nameIndex ts) q out
+  ∃ raw, Grouped table defaults ts raw ∧ ∃ expanded, Replaced table defaults raw (argumentStart ts) expanded ∧ Qualified expanded (nameIndex ts) q out
 
 theorem substituted_iff : substitute path ts table defaults q = .ok out ↔ Substituted ts table defaults q out := by
   simp only [substitute,except_bind_ok_iff,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]

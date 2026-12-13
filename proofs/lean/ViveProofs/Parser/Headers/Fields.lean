@@ -204,7 +204,7 @@ inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option S
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
     ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
-  unfold parameter lookup PlaceTypes.lookup
+  unfold parameter lookup Vive.Surface.Frame.HeaderRoles.lookup
   cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List (String × String)} :

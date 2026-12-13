@@ -37,6 +37,10 @@ def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bo
     if FamilyDirective.starts row.toSubstring.trimLeft "static" then some (lex file row (first+i)) else none
   else #[]
 
+inductive CapturedSignature where
+  | inputs (group : PublishedInputs)
+  | whole (signature : Logical.SignatureTemplate)
+
 structure DeclarationFamily where
   parameters : Array TemplateFormal
   body : Array String
@@ -48,8 +52,8 @@ structure DeclarationFamily where
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals : Array String := #[]
   assembly : Bool := false
-  /-- A public signature carries the inputs resolved in its declaring scope. -/
-  inputs? : Option PublishedInputs := none
+  /-- Private signatures and published inputs keep their declaring scope. -/
+  signature? : Option CapturedSignature := none
   /-- An expansion can publish a declaration authored in a separate file. -/
   sourceSite? : Option (String × Nat × Nat) := none
   exported : Bool := false
@@ -75,6 +79,11 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
       rw [getElem!_pos d.body i live]
       by_cases ok : FamilyDirective.starts d.body[i].toSubstring.trimLeft "static" <;> simp [ok]
   · simp [h]
+
+def DeclarationFamily.inputs? (s : DeclarationFamily) :=
+  match s.signature? with
+  | some (.inputs group) => some group
+  | _ => none
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
   d.sourceSite?.getD (d.file,d.firstLine-1,1)

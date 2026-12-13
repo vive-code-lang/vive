@@ -72,10 +72,11 @@ theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[
   simp [qualifyAt,show i ≠ 0 by omega]
 
 theorem Substituted.first (h : Substituted ts table defaults q out) (orig : ts[0]? = some x) : out[0]? = some x := by
-  obtain ⟨raw,read,_,grouped,qual⟩ := h
+  obtain ⟨raw,grouped,_,read,qual⟩ := h
   rw [qual.first (Direct.name_positive ts)]
+  apply read.first _ (by have := Direct.at_least_two ts; omega)
   obtain ⟨direct,normal,grouped⟩ := grouped
-  have first : direct[0]? = some x := by simpa using normal.first (read.first orig (by have := Direct.at_least_two ts; omega))
+  have first : direct[0]? = some x := by simpa using normal.first orig
   unfold Spliced at grouped
   dsimp only at grouped
   split at grouped

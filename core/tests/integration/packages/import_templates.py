@@ -313,6 +313,47 @@ pub fn run() -> result:word
     invoke(files, error="unknown signature")
 
 
+def family_signatures(work):
+    source = """pub import items (Defaults, Cell as Base)
+instantiate Defaults
+signature Group(n:word=2)
+pub family Build
+  record Cell other:u8 derive copy forget
+  signature Cell(n:word=8)
+  pub fn picked:Whole => word(item) +% n
+pub fragment Read(place out, syntax arg)
+  f := fn:Whole => word(item) +% n
+  out = f(arg)?
+"""
+    lib = package(work, "factory", source)
+    (lib / "items.vive").write_text("""pub record Cell item:u8 derive copy forget
+signature Group(n:word=4)
+pub family Defaults
+  signature Whole(..x:Cell, ..Group) -> result:word
+""")
+    client = """import factory (Build, Base, Read)
+signature Whole(n:word=7) -> result:word
+instantiate Build
+pub fn run() -> direct nested:word
+  cell := Base(5)
+  expand Read(nested, cell)
+  return picked(cell)?, nested
+"""
+    app = package(work, "use_factory", client, "factory")
+    entry = ("run", "--entry", "run")
+    (lib / "lib.vive").write_text(source.replace("instantiate Defaults\n", "") + "instantiate Defaults\n")
+    invoke(app, error="unknown signature 'Whole'")
+    (lib / "lib.vive").write_text(source)
+    assert invoke(app, *entry)["result"] == [9, 9]
+    invoke(lib, "pack", "--no-summaries", "-o", work / "factory.vpkg")
+    shutil.rmtree(lib)
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../factory"', '{artifact="../factory.vpkg"}'))
+    assert invoke(app, *entry, cache="cold")["result"] == [9, 9]
+    (app / "lib.vive").write_text("import factory\npub fn leak:factory.Whole => n\n")
+    invoke(app, error="unknown signature 'factory.Whole'")
+
+
 def generated_dimensions(work):
     # Issued is a private element type and a generated code family.
     source = """codes Lane = First=7 Last=8 Third=9
@@ -408,4 +449,4 @@ fn trim(i:word):word => spare(i)?
 
 if __name__ == "__main__":
     run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
-        generated_dimensions, first_publication, table_dependencies)
+        family_signatures, generated_dimensions, first_publication, table_dependencies)

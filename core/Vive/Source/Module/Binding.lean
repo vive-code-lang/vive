@@ -17,7 +17,7 @@ private def templateKey (files : Files) (file name : String) :=
 def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
     (templates : Surface.Frame.DeclarationFamilies) (issued : Std.HashMap String Issued) (codes : String → Surface.Frame.Codes) :
     Except String HeaderScopes := do
-  let templates := templates.filter fun _ d => d.inputs?.isSome
+  let templates := templates.filter fun _ d => d.signature?.isSome
   let archived := files.templateBindings
   let scopes := files.names
   let names : String → Surface.Frame.TypeNames := fun file =>
@@ -30,19 +30,20 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     let file := input.file
     let e := input.expansion?
     let text := e.elim input.source (·.source)
-    unless Rows.any text InputGroups.publicHead do continue
+    let defines := !(files.families.getD file {}).isEmpty
+    unless (scopes.getD file {}).own.templates.keys.any (·.startsWith "..") do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
-    let some p ← (InputGroups.provider? file text (base file) e).mapError locate | continue
+    let some p ← (InputGroups.provider? file text (base file) e defines).mapError locate | continue
     providers := providers.push p
     available := available.insert file p.names
   if providers.isEmpty && templates.isEmpty then return base
   let select := files.templateScopes available templates
   let key := templateKey files
   let mut plans : Array InputGroups.Plan := #[]
-  for p in providers do plans ← (p.plan (select p.path) plans (key p.path)).mapError p.locate
+  for p in providers do plans ← (p.plan (select p.path) plans key).mapError p.locate
   let results ← InputGroups.resolve plans
   let rows : FamilyMap := available.map fun file defs =>
-    defs.map fun name row => {row with inputs? := results[(file,key file name)]?}
+    defs.map fun name row => {row with signature? := results[(file,key file name)]?}
   let imports := files.templateScopes rows templates
   return fun file => {base file with inputs? := some ⟨rows.getD file {},imports file⟩}
 
@@ -68,7 +69,7 @@ def Files.planHeaders (files : Files) (callers : List String)
     (types : String → Surface.Frame.TypeNames := fun _ => {})
     (symbol : String → String → String := fun _ n => n) :
     Except String HeaderPlan := do
-  let external := if templates.isEmpty then templates else templates.filter fun _ d => d.inputs?.isNone
+  let external := if templates.isEmpty then templates else templates.filter fun _ d => d.signature?.isNone
   let families := files.templateScopes files.families external
   let expanded ← files.expandHeaders families codes symbol
   let files := expanded.files

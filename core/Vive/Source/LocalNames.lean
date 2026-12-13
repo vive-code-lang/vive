@@ -46,15 +46,15 @@ structure Inventory where
   nominal : Members := #[]
   codes : Members := #[]
   tables : Members := #[]
-  inputs : Array String := #[]
+  inputs : Members := #[]
 
 def Inventory.add (found : Inventory) (site : Line) (public_ : Bool) : Inventory := Id.run do
   let words := if site.words.head? == some "pub" then site.words.tail else site.words
   match words with
-  | "signature" :: name :: _ =>
-    if !public_ then return found
+  | "signature" :: name :: rest =>
     let n := name.takeWhile fun c => c.isAlphanum || c == '_'
-    return {found with inputs := found.inputs.push n}
+    if n.isEmpty || name.startsWith "edit:" || name == "edit" && rest.head?.any (·.startsWith ":") then return found
+    return {found with inputs := found.inputs.push (n,public_,site.number)}
   | "codes" :: name :: _ | "static" :: "codes" :: name :: _ =>
     return {found with codes := found.codes.push (name,public_,site.number)}
   | "table" :: name :: _ :: "offsets" :: offsets :: _ =>

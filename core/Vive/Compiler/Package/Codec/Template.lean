@@ -41,6 +41,12 @@ private instance : ToJson Surface.Frame.PublishedInputs where
 private instance : FromJson Surface.Frame.PublishedInputs where
   fromJson? j := do Surface.Frame.PublishedInputs.check (← fromJson? j)
 
-deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
+private instance [ToJson α] : ToJson (Std.HashMap String α) where
+  toJson s := toJson s.toList
+private instance [FromJson α] : FromJson (Std.HashMap String α) where
+  fromJson? j := Std.HashMap.ofList <$> fromJson? j
+
+deriving instance ToJson, FromJson for Surface.Frame.HeaderRoles, Surface.Frame.Logical.SignatureTemplate
+deriving instance ToJson, FromJson for Surface.Frame.CapturedSignature, Surface.Frame.DeclarationFamily
 
 end Vive.Compiler.Package

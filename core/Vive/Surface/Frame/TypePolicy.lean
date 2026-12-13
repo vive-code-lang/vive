@@ -8,7 +8,7 @@ namespace Vive.Surface.Frame
 
 export Source (ArithmeticMode)
 
-def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
+def HeaderRoles.lookup (p : HeaderRoles) (name : String) := p.named[name]? <|> p.defaultType
 
 namespace Logical
 

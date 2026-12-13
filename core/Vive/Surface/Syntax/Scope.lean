@@ -172,28 +172,57 @@ abbrev PublishedInputs := {ps : List Logical.Parameter // ps.all Logical.Paramet
 def PublishedInputs.check (ps : List Logical.Parameter) : Except String PublishedInputs :=
   if h : ps.all Logical.Parameter.validInput then .ok ⟨ps,h⟩ else .error "invalid published signature"
 
-abbrev InputLookup := String → Option (Except String PublishedInputs)
+abbrev InputKey := Option (String × Nat) × String
+abbrev InputLookup := InputKey → Option (Except String PublishedInputs)
+
+def InputKey.ofToken (name : Token) : InputKey :=
+  match name.role with
+  | .issuedInput origin => (some origin,name.text)
+  | _ => (none,name.text)
 
 structure InputScope where
-  own : Std.TreeMap String PublishedInputs := {}
+  own : Std.TreeMap InputKey PublishedInputs := {}
   inherited? : Option InputLookup := none
+  bound : Array PublishedInputs := #[]
   deriving Inhabited
 
-def InputScope.find? (s : InputScope) (name : String) :=
-  (s.own[name]?).map Except.ok <|> s.inherited?.bind (· name)
+def InputScope.find? (s : InputScope) (key : InputKey) :=
+  (s.own[key]?).map Except.ok <|> s.inherited?.bind (· key)
 
-structure PlaceTypes where
-  groups : InputScope := {}
+def InputScope.at? (s : InputScope) (name : Token) :=
+  match name.role with
+  | .signatureInput i => s.bound[i]?.map Except.ok
+  | _ => s.find? (InputKey.ofToken name)
+
+structure HeaderRoles where
   inputOpenings : Std.HashMap String PlaceBinding := {}
   named : Std.HashMap String String := {}
+  defaultType : Option String := none
+  editInputs : Std.HashSet String := {}
+  deriving Inhabited
+
+/-- Complete signatures retain the roles of their declarations. -/
+structure Logical.SignatureTemplate where
+  tokens : Array Token
+  defaults : HeaderRoles := {}
+  names : List String := []
+  bound : Array PublishedInputs := #[]
+
+abbrev Logical.Signatures := Std.TreeMap String Logical.SignatureTemplate
+
+structure IssuedSignatures where
+  origin? : Site → Option Site → Option (String × Nat)
+  lookup? : String × Nat → Token → Option Logical.SignatureTemplate
+
+structure PlaceTypes extends HeaderRoles where
+  groups : InputScope := {}
+  issuer? : Option IssuedSignatures := none
   /-- Names yet to be shadowed in the current declaration group. -/
   inherited : Std.HashMap String String := {}
   /-- A signature or inferred parameter can add a header-only name.
       Until then, the body and header share the same table. -/
   locals? : Option (Std.HashMap String String) := none
-  defaultType : Option String := none
   defaultHere : Bool := false
-  editInputs : Std.HashSet String := {}
   inlineOpen : Bool := false
   deriving Inhabited
 
@@ -202,15 +231,6 @@ def PlaceTypes.forBody (p : PlaceTypes) : PlaceTypes :=
 
 def PlaceTypes.enter (p : PlaceTypes) :=
   {p with inherited := p.named, defaultHere := false}
-
-/-- A complete signature can have a caller-supplied suffix. Its
-    declared places keep their defaults when the enclosing group ends. -/
-structure Logical.SignatureTemplate where
-  tokens : Array Token
-  defaults : PlaceTypes := {}
-  names : List String := []
-
-abbrev Logical.Signatures := Std.TreeMap String Logical.SignatureTemplate
 
 structure HeaderScope where
   signatures : Logical.Signatures := {}

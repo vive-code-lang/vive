@@ -13,14 +13,29 @@ structure InputTemplates where
   own : Surface.Frame.DeclarationFamilies := {}
   imports : Surface.Frame.TemplateScope := {}
 
-def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fun name =>
-  if name.startsWith ".." then ((s.own[name]?).bind (·.inputs?)).map Except.ok else
-  let key := Surface.Frame.Logical.publicKey name
-  match s.imports.lookup? key with
-  | some row => some <| row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
-  | none => none
+def InputTemplates.before (s : InputTemplates) (origin : String × Nat) (name : String) :
+    Option Surface.Frame.DeclarationFamily := do
+  let entries ← s.imports.definitions[origin.1]?
+  let row ← entries[Surface.Frame.Logical.publicKey name]?
+  guard (row.file != origin.1 || row.firstLine < origin.2)
+  return row
+
+def InputTemplates.declaration? (s : InputTemplates) : Surface.Frame.InputKey → Option Surface.Frame.DeclarationFamily
+  | (some id,name) => s.before id name
+  | (none,name) => if name.startsWith ".." then s.own[name]? else s.imports.lookup? (Surface.Frame.Logical.publicKey name)
+
+def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fun (origin,name) => do
+  let row ← s.declaration? (origin,name)
+  return row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
 
 def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
+
+def InputTemplates.signature? (s : InputTemplates) (origin : String × Nat) (name : Surface.Token) :
+    Option Surface.Frame.Logical.SignatureTemplate := do
+  let row ← s.before origin name.text
+  match row.signature? with
+  | some (.whole sig) => return {sig with tokens := sig.tokens.map fun t => {t with toSite := name.toSite}}
+  | _ => return {tokens := Surface.Frame.Logical.captured {name with role := .issuedInput origin}}
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/
@@ -35,14 +50,14 @@ structure FrameInterface where
 
 /-- A published input group and a declaration family can share a name. -/
 def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
-  let name ← if d.inputs?.isSome then
+  let name ← if d.signature?.isSome then
       (key.dropPrefix? (Surface.Frame.Logical.publicKey "")).map Substring.toString
     else some key
   guard (((SourceSlots.spelling name).splitOn ".").all Surface.validName)
   return name
 
 def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.TemplateScope :=
-  env.inputs?.elim {} fun groups => groups.imports.extend groups.own
+  env.inputs?.elim {} fun groups => groups.imports.extend (groups.own.filter fun _ row => row.exported)
 
 def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationFamilies :=
   env.inputs?.elim {} (·.own)

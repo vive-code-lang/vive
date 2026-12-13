@@ -1125,6 +1125,38 @@ pub fn caller(seed) -> small edited wide
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "'Lane' is not in the template's defining scope")
 
+    def test_template_signature_names(self):
+        (self.work / "items.vive").write_text("""pub signature Item(n:word=3)
+pub fragment Probe(place dst, syntax a, syntax b)
+  pick := fn(..left:a, ..right:b):word => left.n *% 10 +% right.n
+  dst = pick()?
+""")
+        (self.work / "firm.vive").write_text("""import items (Item as Base, Probe)
+namespace
+  signature Args ..Base
+  signature Whole(n:word=4) -> result:word
+signature Inside(n:word=1)
+pub family Build supplied
+  pub signature Pair(..left:Args, ..right:supplied)
+  pub fn both(..Pair):word => left.n *% 10 +% right.n
+  pub fn picked:Whole => n
+  signature Inside(n:word=5)
+  pub fn inner(..Inside):word => n
+pub fragment Verify(place dst, syntax name)
+  expand Probe(dst, Args, name)
+""")
+        fn = self.export("""import firm (Build, Verify)
+signature Args(n:word=7)
+signature Whole(n:word=9) -> result:word
+instantiate Build Args
+pub fn caller() -> pair chosen sibling:word
+  let nested:word
+  expand Verify(nested, Args)
+  return both()? *% 100 +% nested, picked()?, inner()?
+""", [])
+        self.assertEqual(observe(fn), (3737, 4, 5))
+        self.check_framed("sourceProgram")
+
     def test_lexical_arithmetic(self):
         (self.work / "family.vive").write_text("""static for (policy, mode) in [(arithmetic,checked), (arithmetic,wrapping)]
   policy mode

@@ -64,7 +64,8 @@ structure State where
   inferred : List Nat := []
   interfaces : Bodies.Interfaces := {}
 
-def Context.initial (ctx : Context) : State := {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {}}}}
+def Context.initial (ctx : Context) : State :=
+  {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {},issuer? := ctx.issuer? none}}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .skip => (s,{})
