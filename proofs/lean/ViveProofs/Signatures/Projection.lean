@@ -59,11 +59,15 @@ theorem display_origin (done : SignatureRequest.display types e line proc = .ok 
     i.name = e.name ∧ i.scope = "package" ∧ i.public_ ∧
       i.file = line.file.getD "<source>" ∧ i.line = line.number ∧ i.column = line.column := by
   obtain ⟨⟨name,c⟩,bound,printed⟩ := Core.Result.bind_ok done
-  obtain ⟨d,_,checked⟩ := Core.Result.bind_ok bound
-  obtain ⟨_,_,declared⟩ := Core.Result.bind_ok checked
-  cases declared
-  cases printed
-  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  unfold Surface.Frame.Callable.ofProcedure at bound
+  dsimp only at bound
+  split at bound
+  all_goals
+    obtain ⟨d,_,checked⟩ := Core.Result.bind_ok bound
+    obtain ⟨_,_,declared⟩ := Core.Result.bind_ok checked
+    cases declared
+    cases printed
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 def Produced (r : SignatureRequest) (ms : List Interface)
     (types : Std.HashMap String Surface.Frame.TypeNames) (i : SignatureInfo) :=

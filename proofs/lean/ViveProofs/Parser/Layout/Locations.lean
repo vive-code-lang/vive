@@ -48,7 +48,7 @@ theorem Body.physical_sites (trace : Body h path source firstLine codes sites to
   have locations := prepared.locations input.marker
   cases input with
   | physical _ ts scan =>
-    exact ⟨ts.toList,scan,fromSites (Marks.locations (sites:=sites) (defer:=true)) locations⟩
+    exact ⟨ts.toList,scan,fromSites (Marks.locations (sites:=sites)) locations⟩
   | inline ne => contradiction
 
 theorem Body.inline_sites (trace : Body h path source firstLine codes sites tokens) (ne : h.expression.isEmpty ≠ true) :
