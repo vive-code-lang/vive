@@ -84,27 +84,31 @@ def callTarget (name : String) : Compile String := do
 
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
-def callAt (t : Token) : Compile String := do
-  let st ← get
-  let s := st.calls
-  let some file := s.module? t.toSite | return ← callTarget t.text
-  let some scope := s.definitions[file]? | return ← callTarget t.text
+def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token) : Except String (Option String) := do
+  let some file := s.module? t.toSite | return none
+  let some scope := s.definitions[file]? | return none
   let name := Source.Targets.name t.text
   -- Members generated together belong to this instantiation. An unrelated
   -- declaration in the caller cannot supply a missing literal helper.
-  let qualifier := st.logical.qualifier
   let member := if name.startsWith qualifier then name else qualifier ++ name
   let member := (s.memberTarget? member).getD member
   if (s.own[member]?).any (·.origin.file == some file) then
-    return s.nominals.call (member ++ t.text.drop name.length)
+    return some (s.nominals.call (member ++ t.text.drop name.length))
   let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
   let target ← match scope.procedures[name]? <|> member? with
     | some key => pure (Source.Targets.bound key)
     | none =>
       if let some id := scope.nominals[name]? then pure id
-      else if s.lexical name then problem t s!"'{name}' is not in the template's defining scope"
+      else if s.lexical name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
-  return s.nominals.call (target ++ t.text.drop name.length)
+  return some (s.nominals.call (target ++ t.text.drop name.length))
+
+def callAt (t : Token) : Compile String := do
+  let st ← get
+  match st.calls.definitionTarget? st.logical.qualifier t with
+  | .ok none => callTarget t.text
+  | .ok (some target) => pure target
+  | .error e => problem t e
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do

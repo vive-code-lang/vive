@@ -54,7 +54,7 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
   if Surface.Frame.contextualConstructor t.text then return none
   let ctx ← read
   if t.indexedMethod?.isSome then return ← member? ctx t first
-  let name := resolveTarget ctx t.text
+  let name ← liftM (ctx.targetAt t)
   let signature ← liftM (ctx.calls.lookup name)
   if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t first

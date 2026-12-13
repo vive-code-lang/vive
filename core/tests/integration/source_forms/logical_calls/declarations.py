@@ -64,6 +64,7 @@ pub fn caller(n:u8) -> a b c:word
   return word(relay(n)?), next(n)?, word(twice(n)?)
 """, [c.c_uint8])
         assert observe(fn, 255) == (2, 256, 254)
+        self.check_framed()
         self.source.write_text("""fn first(n:u8) => second(n)?
 fn second(n:u8) => first(n)?
 """)

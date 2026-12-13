@@ -595,10 +595,12 @@ uses the types of `x` and the captured `n` to recover the result before
 checking the lifted procedure. The
 [call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
 identify the target and operands that a call contributes to the lexical program.
-When an imported fragment calls a private helper, the
-[source reader](../Vive/Compiler/Correspondence/Sources/Readers.lean)
-looks up the worker in the fragment’s defining file. This distinguishes
-same-named helpers in the caller and the provider. In a package, the
+When an imported fragment or declaration family calls a private helper,
+the [framed reader](../Vive/Compiler/Correspondence/Framed/CallInputs.lean)
+looks up the literal name in the template’s defining file. A name supplied
+as an argument keeps the caller’s bindings. The
+[worker reader](../Vive/Compiler/Correspondence/Sources/Readers.lean)
+can then distinguish same-named helpers in the caller and the provider. In a package, the
 reader retains the original lexical scopes and reports locations under
 the package’s file labels.
 

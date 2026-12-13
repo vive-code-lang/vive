@@ -213,7 +213,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if staticFloat ctx token.text then
     let [arg] := args | throw "static expects one decimal expression"
     return ← decimal token.toSite arg.term dst
-  let target := resolveTarget ctx token.text
+  let target ← liftM (ctx.targetAt token)
   if args.isEmpty then
     let name := Source.Targets.name target
     if let some query := Source.LayoutQuery.fromCall? name then
@@ -327,7 +327,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     ordered reader evaluates its operands. Derive generic evidence
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
-  let target := resolveTarget (← read) t.text
+  let target ← liftM ((← read).targetAt t)
   if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
@@ -403,7 +403,7 @@ private theorem extendPath_term (append : Term → Term) : (extendPath t b appen
 private def operandTerms (t : Token) (args : List Term) : Read (List Term) := do
   let a :: b :: c :: rest := args | return args
   let ctx ← read
-  let target := resolveTarget ctx t.text
+  let target ← liftM (ctx.targetAt t)
   unless Surface.Frame.extremum target && intrinsic ctx target do return args
   let pair (lhs rhs : Term) :=
     let e := Expr.call t #[lhs.term,rhs.term]

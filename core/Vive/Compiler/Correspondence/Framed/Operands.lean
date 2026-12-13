@@ -135,8 +135,8 @@ def floatIntrinsic? (ctx : Context) (target : String) : Option Source.FloatIntri
 def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
   | .call t ⟨args⟩ =>
-    let target := resolveTarget ctx t.text
-    let builtin := (floatIntrinsic? ctx target).isSome || (Surface.Frame.extremum target && reflectionAvailable ctx target)
+    let builtin := (ctx.targetAt t).toOption.any fun target =>
+      (floatIntrinsic? ctx target).isSome || (Surface.Frame.extremum target && reflectionAvailable ctx target)
     staticFloat ctx t.text || (builtin && all args)
   | .unary _ x => contextualFloat ctx x
   | .binary _ x y =>
