@@ -1,10 +1,11 @@
-import ../../std/byte_copy.vive
-import word.vive
+pub import std.byte_copy (byte_copy)
+import std.byte_words (word_identity)
+pub import "word.vive" (word_copy)
 
-map scalar_copy u8 u8 word_identity
+pub map scalar_copy u8 u8 word_identity
 
 # Lending adjacent siblings ties the destination start to the source length.
-proc copy_adjacent in data:mutbytes first:word room:word out?:word ok = out err =
+pub proc copy_adjacent in data:mutbytes first:word room:word out?:word ok = out err =
   call byte_copy data[0,first] data[first,room] out ?
   return ok
 end

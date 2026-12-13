@@ -5,7 +5,7 @@
 From `core/`, run `lake build nativeC`. Compare the [copy implementation](../../std/byte_copy.vive) with the Reference model and a native scalar baseline.
 
 ```sh
-lake env lean --run bench/byte-copy/Reference.lean
+VIVE_LIBRARY_ROOT=.. lake env lean --run bench/byte-copy/Reference.lean
 CC=gcc python3 bench/byte-copy/check.py --sanitize
 ```
 

@@ -1,5 +1,5 @@
 # Source control from a2a263a.
-proc word_copy in src:bytes dst:mutbytes count?:word ok = count err =
+pub proc word_copy in src:bytes dst:mutbytes count?:word ok = count err =
   locals size:word room:word pos:word left:word value:word
   bytes.len size src
   bytes.len room dst

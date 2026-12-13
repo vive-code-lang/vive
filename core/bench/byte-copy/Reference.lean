@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.Core.Run
 
 open Vive.Core
@@ -13,7 +14,10 @@ private def expect (p : Checked) (proc : String) (inputs : List HostInput)
     throw (IO.userError s!"{proc}: {repr r}, expected {out}, buffers {mem.map ByteArray.data}")
 
 def main : IO Unit := do
-  let p ← Vive.Compiler.load "bench/byte-copy/copy.vive"
+  let files ← Vive.Source.load "bench/byte-copy/copy.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let root := files.texts.head!.1
+  let copy ← IO.ofExcept (Vive.Compiler.Entries.inFile p root "byte_copy" (Vive.Compiler.Entries.published files root))
   let mut calls := 0
   for n in [0,1,2,3,4,5,6,7,8,9,15,16,17,23,24,31,32,33,63,64,65,388] do
     let src := (List.range n).map (fun i => (i*17+3).toUInt8)
@@ -22,7 +26,7 @@ def main : IO Unit := do
       let accept := decide (n ≤ cap)
       let saved := if accept then src ++ dst.drop n else dst
       let written := if accept then some n.toUInt64 else none
-      for proc in ["byte_copy", "scalar_copy"] do
+      for proc in [copy, "scalar_copy"] do
         expect p proc [.bytes (bytes src), .mutbytes (bytes dst)] [src,saved] written
         calls := calls+1
       expect p "copy_adjacent" [.mutbytes (bytes (src++dst)), .word n.toUInt64, .word cap.toUInt64]
