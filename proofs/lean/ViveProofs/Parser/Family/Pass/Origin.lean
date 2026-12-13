@@ -44,7 +44,7 @@ theorem Document.named {files : Vive.Source.Files}
       Scope.Resolved files path text u.name u.family ∧ ∃ mode, Output.Named u (e.first+1) mode e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   obtain ⟨call,rows⟩ := step.named pick
-  exact ⟨call,(h.elected loaded).mp call.resolves.1,_,rows⟩
+  exact ⟨call,(h.elected loaded).mp call.root,_,rows⟩
 
 theorem Document.repeated {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
@@ -54,13 +54,13 @@ theorem Document.repeated {files : Vive.Source.Files}
   obtain ⟨_,_,_,step⟩ := h.event at_
   cases step <;> cases pick
   rename_i call _ made
-  exact ⟨call,(h.elected loaded).mp call.resolves.1,_,_,made⟩
+  exact ⟨call,(h.elected loaded).mp call.root,_,_,made⟩
 
 theorem Document.provider {files : Vive.Source.Files}
     (h : Document path text deps p lines es last codes)
     (loaded : Scope.Imports files path deps) (stored : (path,text) ∈ files.texts)
     (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
-    ∃ src mode, (u.family.file,src) ∈ files.texts ∧ Origin u.family.file src u.name u.family ∧
+    ∃ src mode, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
       Output.Named u (e.first+1) mode e.rows ∧
       ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[(Output.marks (e.first+1) mode u.family.arithmetic).length+j]? = some r ∧
         NamedRow u "" j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by

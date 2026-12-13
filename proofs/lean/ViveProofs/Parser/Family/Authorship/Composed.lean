@@ -116,10 +116,10 @@ private theorem templateSource (h : Collection.Origin d.file text key d) : Captu
   have found := region body input
   simpa only [Captured,Padded,line,Composed.definition,rows,depth,body.1] using found
 
-theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope texts fs) (found : fs.lookup? u.name = some u.family)
+theorem repeated (h : Composed.Expanded codes u n prior rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
   obtain ⟨body_,_,walk,_,rfl⟩ := h
-  obtain ⟨src,at_,origin⟩ := defs _ _ found
+  obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   have center : All texts path body_ := by
     refine trace walk at_ (templateSource origin) ?_ (fun _ => ⟨_,home,site⟩)
     rintro body env i mode xs capture live ⟨r,copy,rfl⟩ x hit

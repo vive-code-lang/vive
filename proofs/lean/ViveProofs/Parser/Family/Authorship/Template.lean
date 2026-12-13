@@ -21,9 +21,9 @@ theorem provider (input : Origin d.file src key d) (member : (d.file,src) ∈ te
   have hi : 0 < (site d j keys).number := by simp [site]; omega
   exact located made hi rfl member
 
-theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : fs.lookup? u.name = some u.family) (row : NamedRow u pad i r)
+theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : Declared.Present fs u.name u.family) (row : NamedRow u pad i r)
     (live : i < u.family.body.size) : Original texts path r := by
-  obtain ⟨src,at_,origin⟩ := defs _ _ found
+  obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   exact provider origin at_ live (row.located origin live)
 
 theorem marks (src : (path,text) ∈ texts) (at_ : Site text n) (entry final) : All texts path (Output.marks n entry final) := by
@@ -49,7 +49,7 @@ theorem dedent (src : (path,text) ∈ texts) (at_ : Site text n) :
   obtain ⟨raw,field⟩ := at_
   exact ⟨text,raw,src,field,.inr (.inl .dedent)⟩
 
-theorem named (h : Output.Named u n prior rows) (defs : Scope texts fs) (found : fs.lookup? u.name = some u.family)
+theorem named (h : Output.Named u n prior rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (src : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by
   obtain ⟨body_,_,copy,_,rfl⟩ := h
   have center : All texts path body_ := by

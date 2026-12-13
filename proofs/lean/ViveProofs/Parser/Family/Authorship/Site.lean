@@ -40,7 +40,8 @@ def Original (texts : Texts) (file : String) (r : ExpandedRow) :=
 def All (texts : Texts) (file : String) (rows : List ExpandedRow) := ∀ r ∈ rows, Original texts file r
 
 def Scope (texts : Texts) (fs : TemplateScope) :=
-  ∀ (key : String) (d : DeclarationFamily), fs.lookup? key = some d → ∃ src, (d.file,src) ∈ texts ∧ Origin d.file src key d
+  ∀ (key : String) (d : DeclarationFamily), Declared.Present fs key d →
+    ∃ src, (d.file,src) ∈ texts ∧ ∃ original, Origin d.file src original d
 
 theorem All.append (a : All src file xs) (b : All src file ys) : All src file (xs++ys) := List.forall_mem_append.mpr ⟨a,b⟩
 
@@ -62,16 +63,22 @@ theorem located (site : Output.Located src template_ o r) (positive : 0 < o.numb
 theorem layers (h : Parser.Family.Scope.Layers file src deps fs) (home : (file,src) ∈ texts)
     (imports : Scope texts deps) : Scope texts fs := by
   intro k d hit
-  rcases h.lookup.mp hit with own | ⟨_,other⟩
-  · rw [own.parameters.1]; exact ⟨src,home,own⟩
-  · exact imports _ _ other
+  rcases hit with direct_ | inherited
+  · rcases h.lookup.mp direct_ with own | ⟨_,other⟩
+    · rw [own.parameters.1]; exact ⟨src,home,k,own⟩
+    · exact imports _ _ (.inl other)
+  · cases h <;> exact imports _ _ (.inr inherited)
 
-theorem empty : Scope texts {} := by intro k d hit; simp at hit
+theorem empty : Scope texts {} := by intro k d hit; simp [Declared.Present] at hit
 
 theorem imported {files : Files} (load : files.availableFamilies = .ok inventory) (path : String) :
-    Scope files.texts (files.importedFamilies inventory path) := by
+    Scope files.texts (files.templateScopes inventory {} path) := by
   intro k d hit
-  exact ((Parser.Family.Scope.imported_iff load).mp hit).source.2
+  rcases hit with direct_ | ⟨_,_,provider,entry⟩
+  · obtain ⟨src,name,stored,_,where_⟩ := ((Parser.Family.Scope.imported_iff load).mp direct_).source
+    exact ⟨src,stored,name,where_⟩
+  · obtain ⟨src,name,stored,_,where_⟩ := Parser.Family.Scope.defined load provider entry
+    exact ⟨src,stored,name,where_⟩
 
 theorem changes (h : Generated path src r) : r.origin.changes = [] := by
   rcases h with control | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
