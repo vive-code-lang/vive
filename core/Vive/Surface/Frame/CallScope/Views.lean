@@ -388,14 +388,15 @@ where
     | .field base _ | .index base .. => indexed base
     | _ => false
 
-/-- Surface signatures store T[] as slice<T>. Only an alias can hide a
-    shared slice behind another constructor. -/
-private def sliceInput (s : Callables) (ty : String) : Bool := Id.run do
-  if ty.startsWith "slice<" then return true
+/-- Only a type alias can hide the shared or exclusive slice constructor. -/
+private def sliceInput (s : Callables) (edit : Bool) (ty : String) : Bool := Id.run do
+  if ty.startsWith (if edit then "mutslice<" else "slice<") then return true
   if ty == "word" || s.aliases.isEmpty then return false
   let some scope := s.aliasScope.bind (·.get.toOption) | return false
   let head := ty.takeWhile fun c => c != '<' && c != '@'
-  return (scope.alias? head).isSome && (s.storageType? ty matches some (.slice _))
+  if (scope.alias? head).isNone then return false
+  let some kind := s.storageType? ty | return false
+  return if edit then (Core.ExclusiveSlices.element? kind).isSome else kind matches .slice _
 
 /-- The caller's place types govern both record projections and implicit
     whole-buffer windows. The independent source reader supplies its own lookup. -/
@@ -404,14 +405,13 @@ structure InputViews where
   shapes : RecordShapes := {}
   lookup : String → Option String := fun _ => none
 
-def InputViews.slice (v : InputViews) := v.calls.sliceInput
+def InputViews.slice (v : InputViews) := v.calls.sliceInput false
 def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
 
 /-- Open the bounded child before lending a range to the callee. -/
 def InputViews.childWindow? (v : InputViews) (parent : Expr) : Option Expr := do
   let .name n := parent | none
-  let ty ← v.calls.storageType? (← v.lookup n.text)
-  guard (Core.ExclusiveSlices.element? ty).isSome
+  guard (v.calls.sliceInput true (← v.lookup n.text))
   return fullWindow parent
 
 /-- Assigning a window or slice descriptor borrows its full range. -/

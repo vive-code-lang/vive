@@ -546,7 +546,8 @@ pub fn caller(xs:span, mode start i:word) -> value width:word
         fn = self.export("""fn span_count(a b:word[]):word
   return 10 *% a.len +% b.len
 
-fn visit(edit left right:mutslice<word>, lo hi:word):word
+type Part<T> = mutslice<T>
+fn visit(edit left:mutslice<word>, edit right:Part<word>, lo hi:word):word
   let seen:word
   if lo < hi
     seen = span_count(left[..], right[lo..hi])?
