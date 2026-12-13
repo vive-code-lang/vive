@@ -6,7 +6,7 @@ The first word declares how much of the payload to process. The program compacts
 
 The author compared the exported program with an independent group-by oracle on 6,825 inputs and nine named examples. The matched comparison adds unchanged-input and unchanged-error-result checks for each implementation. The Rust control uses `Vec::dedup` and the C++ control uses `std::unique`. Both make one private copy of the input, compact it, and read the compacted words backwards. [Independent ABI checks](check.py) · [Rust control](compact.rs) · [C++ control](compact.cpp)
 
-To check the current compiler, run `./benchmarks/bench check 'compact-*'` from the repository root. The [native case](../../../../benchmarks/cases/core/optimizer/compact/source.py) gives the original instructions a public signature with explicit local slots. The first attempt stays intact for the historical comparison below.
+To check the current compiler, run `./benchmarks/bench check 'compact-*'` from the repository root. The [native case](../../../../benchmarks/cases/core/optimizer/compact/source.py) adds a public signature that preserves the original vacant frame slots. The instructions and the first attempt below stay intact.
 
 ## Measurements
 
