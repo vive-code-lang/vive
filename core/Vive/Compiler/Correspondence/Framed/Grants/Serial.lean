@@ -63,7 +63,7 @@ theorem Body.Properties.serial_grants {f : Machine.Frame} {b : Body s ctx g f.pr
   intro pair member need
   obtain ⟨v⟩ := ((claims.calls prog program _ known).protection here).2.2 pair member need
   have given : Grants.Presented v policy (entrySlots f.proc entry) f.slots events seen :=
-    v.presented eq size use_ call pts
+    v.presented eq size use_ call now.reached pts
   refine ⟨v,given,?_⟩
   exact Grants.Presented.acquired (worker:=⟨f.proc,entry,before,issued⟩) (at_:=⟨f.pc,f.slots,events,current,host⟩) given size now
 

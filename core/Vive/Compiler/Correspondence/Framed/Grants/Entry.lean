@@ -12,26 +12,20 @@ variable {inv : Invocation} {p : Frame.Order.Program} {x : Bound plan inv p q e 
   {actual : List Nat} {slots args returned : Slots} {seen : Windows.Prior}
 
 def Bound.clip? (x : Bound plan inv p q e input) :=
-  match localCut x.method (input.grant?.bind Grant.opened?).isSome with
-  | some _ => none
-  | none => x.window
+  callBounds? input x.method x.window
 
 theorem Bound.position (x : Bound plan inv p q e input) : inv.args[x.pos]? = some x.descriptor := by
   obtain ⟨_,_,_,_,hit⟩ := x.actual
   exact hit
 
 theorem Bound.atPosition (x : Bound plan inv p q e input) :
-    inv.windows.filter (·.position == x.pos) = (x.clip?.map (·.window x.pos)).toList := by
-  have ok := x.form
-  unfold accepts at ok
-  unfold clip?
-  split <;> simp_all
+    inv.windows.filter (·.position == x.pos) = (x.clip?.map (·.window x.pos)).toList := x.form
 
 theorem Bound.clipped (h : x.clip? = some b) : x.window = some b ∧ b.window x.pos ∈ inv.windows := by
   have named := x.atPosition
   rw [h] at named
   constructor
-  · unfold Bound.clip? at h
+  · unfold Bound.clip? callBounds? at h
     split at h <;> first | contradiction | exact h
   · have take_ : b.window x.pos ∈ inv.windows.filter (·.position == x.pos) := by rw [named]; exact List.Mem.head _
     exact (List.mem_filter.mp take_).1

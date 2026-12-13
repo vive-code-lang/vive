@@ -243,13 +243,16 @@ def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀
 
 instance : Decidable (Suitable inv) := by unfold Suitable; infer_instance
 
-def localCut (mode : Option Method) (issued : Bool) : Option (Arg × Arg) :=
-  if !issued && (mode matches some (.bytes ..)) then none else mode.bind Method.bounds?
+/-- A byte descriptor can itself be narrowed by call preparation. An
+    explicit grant, slice, span or object view already holds the interval. -/
+def localCut (x : NamedInput) (mode : Option Method) : Option (Arg × Arg) :=
+  if (mode matches some (.bytes ..)) && (x.grant?.bind Grant.opened?).isNone then none else mode.bind Method.bounds?
 
-def accepts (mode : Option Method) (want : Option Bounds) (pos : Nat) (call : Invocation) (issued : Bool) :=
-  let windows := call.windows.filter (·.position == pos)
-  match localCut mode issued with
-  | some bounds => windows.isEmpty && want.all (fun b => decide (Bounds.args b = bounds))
-  | none => decide (windows = ((want.map (Bounds.window · pos)).toList))
+def callBounds? (x : NamedInput) (mode : Option Method) (want : Option Bounds) :=
+  if (localCut x mode).isSome then none else want
+
+def sameBounds (facts : Frame.Homes.Facts) (actual : Option (Arg × Arg)) (want : Option Bounds) :=
+  actual.all fun (i,n) => want.all fun b =>
+    Frame.Homes.sameWord facts i b.first.saved && Frame.Homes.sameWord facts n b.count.saved
 
 end Vive.Compiler.Correspondence.Framed.Grants

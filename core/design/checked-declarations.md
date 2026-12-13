@@ -630,7 +630,10 @@ selects both fields of the same row in its handler.
 For `head(xs[first..last])?` and `invoke head(xs[first..last], x)?`, a
 `span` parameter receives a range of words. A proved `sourceFramed` report
 ties the [span and its endpoints](../Vive/Compiler/Correspondence/Framed/Grants/Image.lean)
-to the source storage at the successful opening.
+to the source storage at the successful opening. If the compiler
+replaces `i` with `first` after `i := first`, the
+[copy analysis](../Vive/Compiler/Correspondence/Homes.lean) must show
+that the opening uses the captured value on every path to the call.
 
 A call can also edit rows in different stores. In
 [`images`](../tests/integration/objects/packets.vive),

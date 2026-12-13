@@ -94,21 +94,29 @@ structure Presented (x : Bound plan inv p q e input) (policy : RunPolicy) (start
   image : Contains s log x.slot x.path x.supply.full x.supply.method
   projection : Contains s log x.supply.full {} x.descriptor x.supply.projection
   bounds : ∀ b, x.window = some b → Samples p q policy start s log seen b
+  opened : ∀ i n b, localCut input x.method = some (i,n) → x.window = some b →
+    readArg s i = readArg s b.first.saved ∧ readArg s n = readArg s b.count.saved
 
 theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied ctx s name_ ts args ws)
     (size : start.size = q.decl.slots.length) (visit : Actual p.graph q policy start pc s log)
     (call : q.code[pc]? = some (.step (.call name_ ts args ws) y no))
-    (pts : Capture.Record p q policy start s log inv.pc seen) : Presented x policy start s log seen := by
+    (reached : Reached p q inv.pc pc) (pts : Capture.Record p q policy start s log inv.pc seen) : Presented x policy start s log seen := by
   obtain ⟨_,_,_,_,use_⟩ := x.actual
   have here := List.mem_of_getElem? use_
   rw [←applied.2.2.1] at call
-  refine ⟨x.supply.owner.image size visit call here,x.supply.cut.image size visit call here,?_⟩
-  intro bounds eq
-  have ok := x.request
-  rw [eq] at ok
-  cases ok with
-  | same _ request => exact request.read size pts
-  | cells _ request _ _ _ => exact request.read size pts
+  refine ⟨x.supply.owner.image size visit call here,x.supply.cut.image size visit call here,?_,?_⟩
+  · intro bounds eq
+    have ok := x.request
+    rw [eq] at ok
+    cases ok with
+    | same _ request => exact request.read size pts
+    | cells _ request _ _ _ => exact request.read size pts
+  · intro first count b opened requested
+    have same := x.coordinates pc reached
+    change sameBounds _ (localCut input x.method) x.window at same
+    simp only [sameBounds,opened,requested,Option.all_some,Bool.and_eq_true] at same
+    have known := Frame.Homes.knowledge size visit.visit
+    exact ⟨Frame.Homes.same_read same.1 known,Frame.Homes.same_read same.2 known⟩
 
 end Vive.Compiler.Correspondence.Framed.Grants
 
@@ -137,6 +145,6 @@ theorem Body.Properties.grants_at {b : Body src ctx graph q} {pc : Nat} {start :
   refine ⟨applied,?_⟩
   intro pair mem marked
   obtain ⟨x⟩ := ((props.calls prog h _ member).protection hit).2.2 pair mem marked
-  exact ⟨x,x.presented applied size visit call pts⟩
+  exact ⟨x,x.presented applied size visit call reached pts⟩
 
 end Vive.Compiler.Correspondence.Framed

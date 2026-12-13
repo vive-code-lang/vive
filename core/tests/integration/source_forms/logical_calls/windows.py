@@ -14,7 +14,8 @@ fn head(xs:span):word
 
 pub fn caller(xs:span, first last) -> a b size
   on fail goto invalid
-  invoke head(xs[first..last], x)?
+  i := first
+  invoke head(xs[i..last], x)?
   return x, head(xs[first..last])?, xs.len
   invalid:
   return 0, 0, xs.len

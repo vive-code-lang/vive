@@ -136,21 +136,10 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   actual : inv.Argument plan.signature x.formal pos descriptor
   request : Extent p q inv.pc (cutStride q slot descriptor supply.access) (interval? e x) window
   scope : supply.scoped inv pos window
-  form : accepts supply.access window pos inv (x.grant?.bind Grant.opened?).isSome
+  form : inv.windows.filter (·.position == pos) = ((callBounds? x supply.access window).map (·.window pos)).toList
+  coordinates : ∀ pc, Frame.Order.Reached p q inv.pc pc → sameBounds (Frame.Homes.known q pc) (localCut x supply.access) window
 
 abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
-
-/-- A slice or view opening may use the original operand when the copy
-    is redundant. Check that operand's lifetime through the call too. -/
-private def delivered (s : Frame.Script) (method : Option Method) (request : Grant) : Grant :=
-  let actual (c : Windows.Coordinate) (wanted : Arg) :=
-    if c.saved != c.value && (Capture.operand s c.value).toOption == some wanted then
-      {c with saved := c.value, copied := c.ready}
-    else c
-  match method.bind Method.bounds?, request.bounds? with
-  | some (i,n), some (a,b) =>
-    {request with bounds? := some (actual a i,actual b n)}
-  | _, _ => request
 
 def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
@@ -161,10 +150,16 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
   | .ok (pos,dst) =>
     let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
-    let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
+    let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) request
     if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then
-      if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧ accepts method window pos inv (x.grant?.bind Grant.opened?).isSome then
-        return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,req,scope.1,form.2.2⟩
+      if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧
+          inv.windows.filter (·.position == pos) = ((callBounds? x method window).map (·.window pos)).toList then
+        let cut := localCut x method
+        let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
+          if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
+          else .error s!"different opening coordinates for '{x.formal}'"
+        return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,
+          Invocation.position h,req,scope.1,form.2.2,match_.down⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true
