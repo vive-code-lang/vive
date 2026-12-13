@@ -410,7 +410,12 @@ pub fragment Copy(v, place dest)
     assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
     assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
 
-    (work / "policy.vive").write_text("pub interface Worker\n  fn apply(edit self:Self)\n")
+    (work / "policy.vive").write_text("""pub domain Digit = 0..=9
+pub family Reader(name)
+  pub fn name(x:Digit):word => word(x)
+pub interface Worker
+  fn apply(edit self:Self)
+""")
     callbacks = capture("""pub import "policy.vive" (Worker as Action)
 pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp via Action.apply<W>
 """)["procedures"]
@@ -419,6 +424,12 @@ pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp
     assert duty["binding"]["types"] == [{"var": {"name": "W"}}]
 
     (work / "other.vive").write_text((work / "policy.vive").read_text())
+    left = capture("pub import policy (Digit, Reader)\n")
+    right = capture("pub import other (Digit, Reader)\n")
+    assert left["types"]["Digit"] == capture("pub import policy (Digit, Digit as D)\n")["types"]["Digit"]
+    assert left["types"]["Digit"] != right["types"]["Digit"]
+    assert left["templates"]["Reader"] != right["templates"]["Reader"]
+
     pair = capture("""import "policy.vive" (Worker as First)
 import "other.vive" (Worker as Second)
 pub fn visit<W>(edit worker:W)

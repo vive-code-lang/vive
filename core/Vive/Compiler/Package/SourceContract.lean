@@ -114,7 +114,6 @@ private def cells (m : Member) : Option WordTable := do
 def describe (a : Admitted) : Json := Id.run do
   let u := a.product.image
   let visible := exports a.sources.scope
-  let aliases := Surface.Driver.sourceTypeNames {nominals := {bindings := visible.nominals}}
   let mut frames : Std.HashMap String Source.Declaration := {}
   let mut declarations : Std.HashMap String Source.Declaration := {}
   for file in u.headers do
@@ -138,7 +137,6 @@ def describe (a : Admitted) : Json := Id.run do
       (key,view.member view.members[name]! frames[symbol]? (some s.source))
   let records := Analysis.toMap u.records fun r => (r.name,r)
   let declaration := fun symbol => declarations[symbol]?.map fun d =>
-    let d := aliases.declaration d
     Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
   let types := rows visible.nominals fun symbol =>
     match records[symbol]? with
@@ -154,7 +152,7 @@ def describe (a : Admitted) : Json := Id.run do
   let families := Std.HashMap.ofList a.sources.templates
   let templates := rows visible.templates fun symbol => families[symbol]?.map fun f =>
     (Surface.Driver.templateSchema f).mergeObj <| Json.mkObj [
-      ("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
+      ("name",toJson symbol),("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
   return Json.mkObj [
     ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
     ("types",types),("methods",methods),("templates",templates),

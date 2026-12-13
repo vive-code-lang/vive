@@ -4026,8 +4026,10 @@ effects, provider trust, static rows and template parameters. Each line
 identifies a selector, a declaration kind and its public name. A `module`
 line records the selector even when it exports no declarations.
 
-A re-export appears under the name callers import. Its procedure facts
-include the defining owner and name in `definition`. References in
+A re-export appears under the name callers import. Type and template
+facts retain their checked identities. Redirecting an alias to a different
+domain is visible even when its range stays the same. Procedure facts include
+the defining owner and name in `definition`. References in
 requirements and public binding targets use `owner::name`, so two
 files declaring the same method keep distinct obligations. A `methods` entry
 lists the inherent methods of an exported type, including those available
