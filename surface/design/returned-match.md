@@ -1,28 +1,32 @@
-# Explicit returned match statements
+# Return the selected match result
 
-Use `return match` in a brace body when every alternative finishes the function.
-Each arm computes an expression of the function's declared result type. Terminate
-each arm and the whole statement with a semicolon. If computation should
-continue after the match, bind its value instead. [Return rule](../spec/SPEC.md#s-outcome-015) · [Binding a match value](scalar-match-values.md)
+Use `return match` when the selected value is the function's result.
+In the [complete example](../spec/examples/returned-match.vive), `choose`
+succeeds for nonzero `n` and refuses for zero. `match try` calls it once
+and binds the payload of the exit it takes.
 
 ```vive
-pub run(n:N,mode:Mode)->Out {
-  return match choose(n) {
-    Ok(value) => Out(value)+Out(mode);
-    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));
-  };
-}
+pub fn run(n:N, mode:Mode):Out
+  return match try choose(n)
+    ok(value) => Out(value) + Out(mode)
+    err(error) => (Out(10) + Out(error)) / (Out(1) - Out(mode))
 ```
 
-Here `choose(n)` is called once. When `n = 2` and `mode = 1`, `choose`
-returns `Ok(2)` and the function returns 3. With `n = 0` and the same mode it
-selects `Err(0)` and traps in the division. The checker visits both arms for
-types and exhaustiveness, and execution follows just the selected arm.
-[Complete module](../tests/returned-match/candidate.vive) · [Explicit return in each arm](../tests/returned-match/control.vive)
+With `mode = 1`, only the refusal arm divides by zero. The success arm
+can return 3. If `choose` refuses, the division makes `run` refuse too.
+Both arms are checked against `Out`.
 
-The parser creates one return statement at each authored `=>`. Distinct source
-positions let the ownership checker track which resources need cleanup on each
-exit. The outer `return` and `match` retain their own positions for diagnostics
-and edits. [Parser](../../core/Vive/Surface/Syntax.lean) · [Recorded checks](../tests/returned-match/QUALIFIED.md)
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/returned-match.vive run 2 1
+./vive run surface/spec/examples/returned-match.vive run 0 1
+```
+
+```text
+{"status":"ok","result":3}
+{"status":"err","result":null}
+```
+
+[Match control flow](../spec/SPEC.md#s-outcome-015) · [Continue with a local result](scalar-match-values.md)
 
 [Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/returned-match.md)
