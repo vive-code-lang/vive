@@ -1,13 +1,13 @@
 # The adapter grants a live cursor on open. EOF keeps it live.
-private foreign trusted nounwind proc raw_open c vf_open in start:word count:word handle?:word ok start count handle err start count
-private foreign trusted nounwind proc raw_next c vf_next in handle:word item?:word ok handle item err handle
+extern c proc raw_open = vf_open in start:word count:word handle?:word ok start count handle err start count
+extern c proc raw_next = vf_next in handle:word item?:word ok handle item err handle
 # destroy consumes on both exits. try_destroy returns the handle on refusal.
-private foreign trusted nounwind proc raw_destroy c vf_destroy in handle:word ok - err -
-private foreign trusted nounwind proc raw_try_destroy c vf_try_destroy in handle:word ok - err handle
+extern c proc raw_destroy = vf_destroy in handle:word ok - err -
+extern c proc raw_try_destroy = vf_try_destroy in handle:word ok - err handle
 
-resource Cursor handle:word
+pub resource Cursor handle:word
 
-proc cursor_open in start:word count:word cursor?:Cursor ok start count cursor err start count
+pub proc cursor_open in start:word count:word cursor?:Cursor ok start count cursor err start count
   locals handle:word
   call raw_open start count handle else refused
   pack cursor handle
@@ -16,7 +16,7 @@ refused:
   return err
 end
 
-proc cursor_next in cursor:Cursor item?:word ok cursor item err cursor
+pub proc cursor_next in cursor:Cursor item?:word ok cursor item err cursor
   locals handle:word
   unpack cursor handle
   call raw_next handle item -> row eof
@@ -28,7 +28,7 @@ eof:
   return err
 end
 
-proc cursor_destroy in cursor:Cursor ok - err -
+pub proc cursor_destroy in cursor:Cursor ok - err -
   locals handle:word
   unpack cursor handle
   call raw_destroy handle else failed
@@ -37,7 +37,7 @@ failed:
   return err
 end
 
-proc cursor_try_destroy in cursor:Cursor ok - err cursor
+pub proc cursor_try_destroy in cursor:Cursor ok - err cursor
   locals handle:word
   unpack cursor handle
   call raw_try_destroy handle else retain

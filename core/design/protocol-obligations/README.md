@@ -7,7 +7,7 @@ Use a Core `resource` when an operation leaves the caller responsible for a spec
 A read worker can still own a socket after it acknowledges a cancellation request. The [worker library](../../examples/resource/pending-read.vive) expresses this with two types over a single word. Its transition signature is
 
 ```text
-proc read_cancel in reading:Reading cancelling?:Cancelling ok cancelling err reading
+pub proc read_cancel in reading:Reading cancelling?:Cancelling ok cancelling err reading
 ```
 
 | Exit | What the caller holds | How to finish |

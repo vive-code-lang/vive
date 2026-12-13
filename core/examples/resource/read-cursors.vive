@@ -1,7 +1,7 @@
-import cursor.vive
+import cursor (Cursor, cursor_destroy, cursor_next, cursor_open, cursor_try_destroy)
 
 # Poll both cursors. One can reach EOF while the other still has values.
-proc walk_pair in start_a:word count_a:word start_b:word count_b:word out?:word ok start_a count_a start_b count_b out err start_a count_a start_b count_b
+pub proc walk_pair in start_a:word count_a:word start_b:word count_b:word out?:word ok start_a count_a start_b count_b out err start_a count_a start_b count_b
   locals a:Cursor b:Cursor item_a:word item_b:word total:word any:word
   call cursor_open start_a count_a a else refused
   call cursor_open start_b count_b b else release_a
@@ -32,7 +32,7 @@ refused:
   return err
 end
 
-proc retry_close in start:word count:word out?:word ok start count out err start count
+pub proc retry_close in start:word count:word out?:word ok start count out err start count
   locals cursor:Cursor item:word
   call cursor_open start count cursor else refused
   call cursor_try_destroy cursor else retained
