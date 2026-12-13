@@ -124,6 +124,7 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
     | some _ => field j "requirements"
   let requirements <- rawRequirements.mapM readRequirement
   let receivers : Option (List Json) ← opt j "methodReceiverBindings"
+  let effects : List String := (← opt j "effects").getD []
   let family : Option String ← match optionalField j "finiteDomains" with
     | none => pure none
     | some v => do
@@ -144,6 +145,7 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
     interfaceMember? := ← (← opt j "interface").mapM readMember
     defaultOverrides := (← typeTuples j "defaultOverrides").getD []
     deadlockFree := (← opt j "deadlockFree").getD false
+    spawn := effects.contains "spawn"
     floatParam? := family }
 
 private def readAllocator (j : Json) : Except String StorageAllocator := do

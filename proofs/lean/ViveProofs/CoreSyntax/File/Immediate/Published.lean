@@ -9,7 +9,7 @@ open Vive.Surface.Frame (TypeNames)
 
 def Block (d : Declaration) := ∃ k ∈ ["proc","frame","table","asm"], d.words.head? = some k
 
-def External (d : Declaration) := ∃ k ∈ ["method","foreign"], d.words.head? = some k
+def External (d : Declaration) := ∃ k ∈ ["method","extern"], d.words.head? = some k
 
 inductive Published (types : TypeNames) (line : Line) : Declaration → Prop
   | raw (plain : ¬External (types.declaration (File.header line))) :

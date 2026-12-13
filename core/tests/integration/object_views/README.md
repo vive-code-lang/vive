@@ -144,7 +144,7 @@ an earlier copy if the edit can replace the whole record, reach the
 selected storage through another view, or name an unresolved place.
 
 For a fixed `u8` array, [`read_field`](../../../../proofs/lean/checks/ViewC.lean)
-reads `rows[0].data.u16be[change(rows,i)?]`. Even if `change` edits the
+reads `rows[0].data.u16be[@change(rows,i)?]`. Even if `change` edits the
 original, the read decodes two bytes from the earlier copy or refuses
 if the pair does not fit. The [worker proof](../../../Vive/Core/Native/ObjectC/Arrays/Octets.lean)
 covers every packed integer layout when the C worker checks the dynamic
@@ -337,9 +337,9 @@ a byte offset and retains the selected byte order.
 
 From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
 typed parameter. Use `samples.bytes` for the full backing extent, including
-any incomplete trailing field. In `data.u24be[offset]`, the explicit layout
-reads at a byte offset. In `samples[i]`, the declared type selects a field
-by ordinal. C callers pass a byte pointer and byte count.
+any incomplete trailing field. Both `data.u24be[i]` and `samples[i]` read
+at byte `3*i`. Use `[@i]` on either view to start at byte `i`.
+C callers pass a byte pointer and byte count.
 
 From the repository root, build and run the [execution checks](execution.py)
 with the host C compiler.

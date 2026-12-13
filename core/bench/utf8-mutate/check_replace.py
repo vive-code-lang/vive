@@ -60,7 +60,7 @@ def build(issuer, out, mode, flags):
         observed = source.read_text().replace("../../std/utf8_view.vive",os.path.relpath(HERE / "../../std/utf8_view.vive",target))
         assert hook in observed
         source = target / "replace.vive"
-        source.write_text(observed.replace(hook,"private foreign trusted nounwind proc checkpoint c replacement_checkpoint in phase:word tag:word ok = err ="))
+        source.write_text(observed.replace(hook,"extern c proc checkpoint = replacement_checkpoint in phase:word tag:word ok = err ="))
         options = ["--trust-foreign-module",source]
     unit = run([issuer / ".lake/build/bin/nativeC","export",source,"replace_history","vive_replace",*options]).stdout
     (target / "unit.c").write_text(unit)

@@ -116,22 +116,53 @@ fn shared(seed:word) -> result:word = add(seed, 2)?
     assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
 
 
+def grouped_cut(work):
+    path = work / 'cut.vive'
+    source = """frame State data:word held:word
+  expose data
+end
+fn adjust(%State)
+  data +%= held
+fn via(%State)
+  invoke adjust(..)?
+pub fn placed(seed:word):word
+  held := seed
+  data := 11
+  invoke via(%State)?
+  return data
+"""
+    path.write_text(source)
+    run_cases(path, placed=[(13, 24)])
+    check_framed(path, 'placed')
+    for call in ('invoke adjust()', 'adjust()'):
+        path.write_text(source.replace('invoke adjust(..)', call))
+        rejected = subprocess.run([BIN / 'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
+
+
 def scoped_modes(work):
     source = work / 'modes.vive'
-    source.write_text("""private fn pair(n:word) -> first second:word = n,n
-private fn advance(edit dst:word, by:word)
+    source.write_text("""fn pair(n:word) -> first second:word => n,n
+fn advance(edit dst:word, by:word)
   dst +%= by
-fn sum(n:word) -> word
-  total = 3
-  if n
-    invoke pair n edit right ?
+pub fn sum(n:word):word
+  total := 3
+  if n != 0
+    invoke pair(n, edit, right)?
     guard edit == right
   advance dst:edit total by:n ?
   return total
+fn combine(take item:word, n:word):word => item +% n
+pub fn shadowed(edit:word):word
+  move := 1
+  advance(edit move, edit)?
+  advance edit move edit ?
+  return combine(move move, edit)?
 """)
-    run_cases(source, sum=[(0, 3), (4, 7)])
+    run_cases(source, sum=[(0, 3), (4, 7)], shadowed=[(7, 22)])
     check_framed(source, 'sum')
+    check_framed(source, 'shadowed')
 
 
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, typed_inputs, shared_inputs, scoped_modes)
+    run(named_exits, qualified_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes)

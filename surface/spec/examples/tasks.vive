@@ -1,11 +1,10 @@
-module spec.tasks;
-import std.tasks;
-domain Flag = 0..1;
+fn square(x:word):word => x * x
 
-pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
-    scope jobs {
-        left := (spawn jobs { return 1; })?;
-        right := (spawn jobs { return 0; })?;
-        return Ok((await left, await right));
-    }
-}
+pub fn norm3(a b c:word):word !{spawn}
+  scope
+    first := spawn square(a)?
+    second := spawn square(b)?
+    z := foreground square(c)?
+    x := await first
+    y := await second
+    return x + y + z

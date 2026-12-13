@@ -18,12 +18,12 @@ namespace Projection
 inductive Method where
   | create (mode : Mode) | count (set : Bool) | next (mode : Mode) (back : Bool)
   | pairs | recycle | release (set : Bool) | drop (set : Bool)
-  | makeSet | clearSet | reuseSet | lenSet | readSet | empty_ (set : Bool)
+  | makeSet | clearSet | reuseSet | lenSet | empty_ (set : Bool)
   deriving DecidableEq
 
 def methods : List Method := [.create .keys,.create .values,.create .set,.count false,.count true,
   .next .keys false,.next .keys true,.next .values false,.next .values true,.next .set false,.next .set true,
-  .pairs,.recycle,.release false,.release true,.drop false,.drop true,.makeSet,.clearSet,.reuseSet,.lenSet,.readSet,
+  .pairs,.recycle,.release false,.release true,.drop false,.drop true,.makeSet,.clearSet,.reuseSet,.lenSet,
   .empty_ true,.empty_ false]
 
 theorem Method.listed (m : Method) : m ∈ methods := by
@@ -60,7 +60,6 @@ def name : Method → String
   | .clearSet => "btree_set_clear"
   | .reuseSet => "btree_set_clear_reuse"
   | .lenSet => "btree_set_len"
-  | .readSet => "btree_set_read_len"
   | .empty_ set => if set then "btree_set_is_empty" else "btree_is_empty"
 
 def isSet : Method → Bool
@@ -80,7 +79,6 @@ def Impl (p : Checked) (q : CheckedProc) : Method → Type
   | .makeSet => CreateSet.Layout p q
   | .clearSet => ClearSet.Layout p q
   | .reuseSet => ClearSet.Reusable p q
-  | .readSet => Size.Layout p q
   | .empty_ s => IsEmpty.Layout p q s
 
 def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op)
@@ -94,7 +92,6 @@ def read (p : Checked) (q : CheckedProc) : (op : Method) → Option (Impl p q op
   | .makeSet => CreateSet.inspect p q
   | .clearSet => ClearSet.inspect p q
   | .reuseSet => ClearSet.reusable p q
-  | .readSet => Size.inspect p q
   | .empty_ s => IsEmpty.inspect p q s
 
 end Method

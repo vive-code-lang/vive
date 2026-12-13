@@ -181,10 +181,16 @@ structure PlaceTypes where
   groups : InputScope := {}
   inputOpenings : Std.HashMap String PlaceBinding := {}
   named : Std.HashMap String String := {}
+  /-- A signature or inferred parameter can add a header-only name.
+      Until then, the body and header share the same table. -/
+  locals? : Option (Std.HashMap String String) := none
   defaultType : Option String := none
   editInputs : Std.HashSet String := {}
   inlineOpen : Bool := false
   deriving Inhabited
+
+def PlaceTypes.forBody (p : PlaceTypes) : PlaceTypes :=
+  {named := p.locals?.getD p.named, defaultType := p.defaultType}
 
 /-- Every parsed header retains its lexical signatures for local procedures. -/
 abbrev Logical.Signatures := Std.TreeMap String (Array Token)

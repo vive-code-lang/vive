@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Source.LineLexer
 import Vive.Source.RowHead
 
 namespace Vive.Source
@@ -19,7 +20,7 @@ def Bodies.isPlaceDeclaration (s : Substring) :=
 def Bodies.isSignatureDeclaration (s : Substring) :=
   RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
 
-def Bodies.assemblyWords := ["private","asm","fn"]
+def Bodies.assemblyWords := ["asm","fn"]
 
 /-- Source visibility is explicit. Internal declarations carry a marker
     on private members so generated and authored workers link alike. -/
@@ -41,11 +42,26 @@ def sourceHeader (words : List String) :=
 
 def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
 
+/-- A raw instruction header spells its slot clauses with in/ok/err.
+    A structured header carries roles, frame states or parenthesized masks. -/
+def structuredSlots (words : List String) : Bool :=
+  let args := (words.drop (words.idxOf "proc" + 2)).dropWhile (["cold","deadlock_free"].contains ·)
+  match args with
+  | "in" :: _ => false
+  | "(" :: xs =>
+    match xs.dropWhile (· != ")") with
+    | ")" :: "ok" :: t :: _ => t == "("
+    | _ => true
+  | _ => true
+
+def structuredProc (row : Substring) :=
+  procHeads.any (RowHead.begins row) && structuredSlots (lineTokens row)
+
 namespace Headers
 
 def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["foreign"],["private","foreign"],["table"],["private","table"],
+   ["asm","proc"],["ambient","fn"],["table"],["pub","table"],
    ["frame"],["method"],["pub","method"],["import","proc"]]
 
 def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
@@ -78,7 +94,7 @@ end Vive.Surface.Frame
 
 namespace Vive.Source.Bodies
 
-def ambientWords := ["private","ambient"]
+def ambientWords := ["ambient","fn"]
 
 def namePart (ch : Char) := ch.isAlphanum || ch == '_'
 
@@ -88,6 +104,6 @@ def functionHead (s : Substring) :=
   privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
 
 def logicalHead (s : Substring) :=
-  functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
+  functionHead s || structuredProc s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
 
 end Vive.Source.Bodies

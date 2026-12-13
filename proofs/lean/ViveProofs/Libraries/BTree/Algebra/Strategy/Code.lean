@@ -70,7 +70,7 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   length : Target p
   edge : Target p
   body : Body q (code length.name edge.name) 9
-  lengthJob : Into.Projection.Size.Layout p length.proc
+  lengthJob : Into.Projection.Count.Layout p length.proc
   edgeJob : Relations.Extrema.Layout p edge.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
@@ -78,7 +78,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   let edge ← target p q 10
   let body ← body? q (code length.name edge.name) 9
   return ⟨length,edge,body.down,
-    ← Into.Projection.Size.inspect p length.proc,
+    ← Into.Projection.Count.inspect p length.proc,
     ← Relations.Extrema.inspect p edge.proc key⟩
 
 def args (t : Trees) (k : Kind) (m : Option Mode) :=

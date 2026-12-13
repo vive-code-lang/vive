@@ -48,6 +48,12 @@ def refusalDiscard (window : Bool) : String := if window then "clear" else "drop
 
 namespace Callable
 
+/-- A storage group stays intact until Core expands its private members. -/
+def frameOperands (c : Callable) (slot : Source.Formal → String) : List String :=
+  c.frame.entry.map fun
+    | .slot f => slot f
+    | .group marker | .capability marker => marker
+
 /-- Supply a missing suffix after ordinary positional inputs. A complete
     call or a declaration with no defaults has nothing to expand. -/
 def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do

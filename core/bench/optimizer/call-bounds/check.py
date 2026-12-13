@@ -85,8 +85,8 @@ def inputs():
 
 def check_foreign_symbol(compiler, root):
     fixture = (HERE / 'weave.vive').read_text()
-    fixture = fixture.replace('private proc weave', 'private foreign trusted nounwind proc observe '
-                              'c HOST_SYMBOL in x:word ok = err =\nprivate proc weave')
+    fixture = fixture.replace('private proc weave', 'extern c proc observe = '
+                              'HOST_SYMBOL in x:word ok = err =\nprivate proc weave')
     fixture = fixture.replace('  set poison 0', '  set poison 0\n  call observe poison -> next next\nnext:')
     src = root / 'foreign.vive'
 

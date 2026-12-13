@@ -26,7 +26,6 @@ theorem advance (w : Into.Reader.Layout p q b) (x : Position) : (step x b).run p
 abbrev Source : Into.Method → Type
   | .init => Capacity
   | .length => Tree
-  | .readLen => Tree
   | .open_ => Tree
   | .count => Position
   | .front => Position
@@ -40,7 +39,6 @@ abbrev Source : Into.Method → Type
 def model : (op : Into.Method) → Source op → Requirement
   | .init, x => init x false
   | .length, x => count x.toBudget x.v.object x.v.n
-  | .readLen, x => count x.toBudget x.v.object x.v.n
   | .open_, x => originate x false false
   | .count, x => count x.toBudget (x.image_ false) x.x.length
   | .front, x => step x false
@@ -57,7 +55,6 @@ theorem applies (op : Into.Method) (w : op.Impl p q) (x : Source op) : (model op
     obtain ⟨n,_,_,ran,h⟩ := Vacancy.Init.worker (pol:=x.policy) (m:=x.mem) w (UInt64.toNat_lt x.size)
     exact ⟨n,_,_,_,ran,rfl,h⟩
   | length => exact x.toBudget.proved (Length.count w.down x.v)
-  | readLen => exact x.toBudget.proved (Length.worker w x.v)
   | open_ => exact x.toBudget.proved (Into.Open.worker w.down x.v x.fit.path)
   | count => exact x.toBudget.proved (Into.length w.down x.v x.s x.x)
   | front => exact advance w x
@@ -73,7 +70,6 @@ theorem applies (op : Into.Method) (w : op.Impl p q) (x : Source op) : (model op
 def description : Into.Method → Description
   | .init => ⟨"BTree.Vacancy.Init.worker","Word-sized requested reserve",acq,refuse,returned⟩
   | .length => ⟨"BTree.Length.count",fit,lengthInfo,total,keep⟩
-  | .readLen => ⟨"BTree.Length.worker",fit,lengthInfo,total,keep⟩
   | .open_ => ⟨"BTree.Into.Open.worker",fit,opened,total,tracks⟩
   | .count => ⟨"BTree.Into.length",owned,lengthInfo,total,keep⟩
   | .front => ⟨"BTree.Into.Reader.worker",owned,next,exhausted,tracks⟩

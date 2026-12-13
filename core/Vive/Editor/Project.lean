@@ -129,7 +129,7 @@ def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Docume
         if let some (key,sym) := procedureSymbol ids doc d p then symbols := symbols.insert key sym
       else if let some n := Surface.Frame.TypeNames.declared? d then
         let some t := doc.findName n d.header.number d.header.column | continue
-        let sym := doc.symbol t .struct (String.intercalate " " d.header.words)
+        let sym := doc.symbol t .struct (String.intercalate " " d.nominalWords)
         let id := nominal.getD n
         symbols := symbols.insert id sym
   return {symbols,origins := moduleSources r docs}

@@ -77,7 +77,8 @@ private def callPlaces (start : Token) (target : String) (args : List String)
   let skip := if store.isSome then 1 else 0
   let expanded := c.frame.entry.length == c.frame.formals.length
   let formals := c.frame.formals.drop skip
-  if named && !expanded then problem start "forward named places from an expanded frame"
+  if named && !expanded then
+    return ← forwardPlaces start args ((c.frameOperands (·.name)).drop skip) id
   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
   if expanded && logical then
     let layout ← inferOutputStorage c formals actuals store
@@ -104,7 +105,8 @@ private def invocation (start : Token) (target : String) (policy : CallPrefix)
     let kind ← match policy.opcode raw with
       | .ok name => pure name
       | .error why => problem start why
-    resolveOperands (kind :: target :: raw)
+    let places ← raw.mapM resolveArgument
+    return kind :: target :: (if worker then places else "with" :: places)
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do
   if let some (shape,dsts,src) := ResultShape.operands? op args then
@@ -148,7 +150,7 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
 private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
   let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
   let op ← callTarget target
-  if worker || !(policy matches .primitive) then
+  if !(policy matches .primitive) then
     return (start.toSite, ← invocation start op policy worker callArgs)
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"

@@ -34,7 +34,7 @@ run_cmd
     discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path))
   IO.println s!"Checked Surface syntax for {cases.size} sources using {grammar.length} EBNF productions."
 
-  let capture := "extern c noescape walk(src:bytes, edit dst:mutbytes) = scan via visit"
+  let capture := "extern c noescape fn walk(src:bytes, edit dst:mutbytes) = scan via visit"
   for (rule,profile,end_) in [("logical-provider",Grammar.Profile.logical,"\n"), ("braced-provider",.mixed,";")] do
     let parse := fun args => Grammar.recognize grammar rule "callback" (capture ++ args ++ end_) profile
     discard <| IO.ofExcept (parse "(src, dst)")
@@ -120,7 +120,7 @@ run_cmd
     if (Grammar.recognize grammar "logical-inline" "branch" source .logical).isOk then
       throwError "recognized an incomplete inline statement '{source}'"
 
-  let start := "fn choose(p q:word) -> x:word\n  x = 0\n  "
+  let start := "fn choose(p q:bool) -> x:word\n  x = 0\n  "
   discard <| IO.ofExcept (Vive.Source.parse (start ++ "if p then x = if q then 3 else 4"))
   for control in ["if p then while q", "if p then if q then x = 3"] do
     if (Vive.Source.parse (start ++ control)).isOk then

@@ -23,7 +23,7 @@ structure AtRows (text file : String) (d : Declaration) (tokens : Array Vive.Sur
   directive : (all text)[block.number-1]? = some block
   order : head.number < block.number
   location : d.header.number = head.number ∧ d.header.column = 1 ∧ d.header.file = some file
-  declared : ∃ types ws, Unicode.Sentence head.slice.toString.toList ws ∧ Parsed types (File.located (some file) head ws) d
+  declared : ∃ types ws, File.Words none head ws ∧ Parsed types (File.located (some file) head ws) d
   input : Block text file block tokens
 
 theorem atRows (read : embeddedBodies text file env = .ok (module,saved))

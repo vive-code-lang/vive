@@ -59,7 +59,7 @@ def sameLine (ts : Array Token) (i j : Nat) := ts[j]!.line == ts[i]!.line
 
 def reserved := ["let","using","place","if","else","while","for","with","guard","on","return","fail",
   "goto","static","expand","read","write","drop","clear","match","case","retry","repeat","until",
-  "break","continue","yield","unpack!","split","parallel"]
+  "break","continue","yield","unpack!","split","parallel","scope","await","foreground"]
 
 /-- The callee follows any explicit invocation policy. -/
 def callee (ts : Array Token) (start limit : Nat) :=

@@ -120,7 +120,8 @@ theorem Produced.progress (h : Produced g root n) (tags : Typed.WordTags g.recor
     (run : Provider.Prefix g policy oracle q args initial host f saved final state) :
     ∃ t, Typed.Later r t ∧ Typed.Stores t g origin final ∧ Typing.Reached g root n f.proc f.pc ∧
       @Typed.Progress t g policy f saved final :=
-  Typed.progress_stores h.typed h.dispatch h.instantiated h.records tags (h.keys.sequential ordinary h.typed)
+  Typed.progress_stores h.typed h.dispatch h.instantiated h.records tags
+    (Typed.Lowered.sequential ⟨h.concrete,h.methods,h.keys⟩ ordinary h.typed)
     given input found slots run
 
 /-- The release, retention and ancestry obligations of a declaration

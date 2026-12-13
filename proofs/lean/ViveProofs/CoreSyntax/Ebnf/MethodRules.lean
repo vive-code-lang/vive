@@ -10,9 +10,11 @@ local infixr:60 " ⋅ " => Rule.seq
 
 namespace MethodRules
 
+def authority := Rule.optional (Rule.alt (literal "!{spawn}") (literal "!{}"))
+
 def signature := Rule.alt (literal "in" ⋅ token "TYPED-SLOTS")
   (literal "(" ⋅ token "GROUPED-SLOTS" ⋅ literal ")") ⋅ literal "ok" ⋅ token "LIVE-NAMES" ⋅
-  literal "err" ⋅ token "LIVE-NAMES" ⋅ token "NL"
+  literal "err" ⋅ token "LIVE-NAMES" ⋅ authority ⋅ token "NL"
 
 def head := token "GENERIC-NAME" ⋅ Rule.optional (literal "cold") ⋅
   Rule.optional (literal "deadlock_free") ⋅ ref "storage-signature"

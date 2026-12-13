@@ -83,7 +83,7 @@ def qualify(issuer,out):
         if observe:
             target=stage/'history.vive'
             relative=os.path.relpath(HERE/'../../std/utf8_view.vive',stage)
-            target.write_text(source.read_text().replace('../../std/utf8_view.vive',relative).replace(prefix,'private foreign trusted nounwind proc checkpoint c text_checkpoint in phase:word ok = err ='))
+            target.write_text(source.read_text().replace('../../std/utf8_view.vive',relative).replace(prefix,'extern c proc checkpoint = text_checkpoint in phase:word ok = err ='))
             extra=['--trust-foreign-module',target]
         (stage/'unit.c').write_text(run([bins/'nativeC','export',target,'string_history','vive_text_history',*extra]))
         exe=stage/'run'

@@ -45,6 +45,7 @@ def requirement (u : Core.Requirements.Use) : Json :=
 def needs (m : Member) : List Json :=
   let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>
     toJson (Core.Requirements.Predicate.property k (.var n))
+  let bounds := if m.signature.spawn? == some true then toJson "spawn" :: bounds else bounds
   m.requirements.foldl (fun acc u => requirement u :: acc) bounds
 
 def guarantees (m : Member) : List String :=

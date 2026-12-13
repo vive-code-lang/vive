@@ -11,7 +11,7 @@ BIN = CORE / '.lake/build/bin'
 def module(peer, name, value, private):
     visibility = 'private ' if private else ''
     return f"""import {peer}.vive
-private foreign trusted nounwind proc raw c host_{name} in out?:word ok out err -
+extern c proc raw = host_{name} in out?:word ok out err -
 
 private proc worker<T> in n:word token:T out?:word ok = out err =
   locals next:word

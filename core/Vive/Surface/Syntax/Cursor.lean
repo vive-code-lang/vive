@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Scope
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Lexer.ASCII
 import Vive.Surface.Pass.Recursion
 
@@ -161,15 +162,17 @@ abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.field
 
 @[inline] def transferWord (name : String) := name == "edit" || name == "move"
 
-/-- A statement's implicit separator can follow a transfer word. Decide
-    here, where both names have their lexical roles. A written comma, a
-    place named `edit` or `move`, and two fresh outputs stay positional. -/
+@[inline] def accessPrefix (word next : String) :=
+  (word == "&" && next != "(") || (transferWord word && Frame.placeName next)
+
+/-- An inserted separator can join a mode to a place. A written comma
+    always starts a new operand. Neither decision needs name lookup. -/
 def Cursor.separatedMode (c : Cursor) (i : Nat) :=
   let mode := (c.tokens[i]?).getD c.tokens.back!
   transferWord mode.text &&
     let gap := (c.tokens[i+1]?).getD c.tokens.back!
     gap.text == "," && c.tokens[i+2]?.any fun owner =>
-      gap.insertedBefore owner && c.logicalFrame && !c.shadows mode.text && c.shadows owner.text
+      gap.insertedBefore owner && c.logicalFrame && Frame.placeName owner.text
 
 def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
   if c.shadows name then .ok none

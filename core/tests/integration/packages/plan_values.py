@@ -227,7 +227,7 @@ private fn marked x -> value
 fn stamp edit dst:mutbytes src:bytes
   for i, x in src.u16be
     x = marked(x)?
-    dst.u16le[i * 2] = x
+    dst.u16le[@i * 2] = x
 """
     # A same-size edit changes whether the result fits. Earlier stores
     # must survive a refusal, and the original high bits remain live.
@@ -284,7 +284,7 @@ def table_comparisons(work):
 
     # Each selected inline export contributes a table to the same header.
     with source.open("a") as out:
-        out.write("private table other_at u8\n  8 9\nend\n")
+        out.write("table other_at u8\n  8 9\nend\n")
         out.write(body.replace("probe", "second").replace("bytes_at", "other_at"))
     with (work / "vive.toml").open("a") as out:
         out.write('second="vive_second"\n[native]\ninline=["vive_probe","vive_second"]\n')
@@ -342,8 +342,8 @@ arithmetic wrapping
 fn spread src:bytes, edit dst:mutbytes, count
   guard count <= src.len / 8 && count <= dst.len / 8
   for i in ..count
-    x = src.u64le[8 * i]
-    dst.u64le[8 * i] = bits_spread_lanes(x 5)?
+    x = src.u64le[@8 * i]
+    dst.u64le[@8 * i] = bits_spread_lanes(x 5)?
 fn lookup x width => bits_spread_lanes(x width)?
 """)
     info = build(work, "bits")

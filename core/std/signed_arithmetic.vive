@@ -1,55 +1,44 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-places: word
-
 # A sum of different signs always fits. With equal signs, the sum must keep
 # that sign. Leave the output vacant when the mathematical sum overflows i64.
-namespace i64
-
-fn checked_add a b -> out
-  total = a +% b
-  sign = a.msb
+pub fn i64_checked_add a b:word -> out:word
+  total := a +% b
+  sign := a.msb
   if sign == b.msb && sign != total.msb fail
   return total
 
-
-fn saturating_add a b -> out
-  checked_add .. -> done, clamp
-  clamp:
-  out = i64.max +% a.msb
-  done:
+pub fn i64_saturating_add a b:word -> out:word
+  on fail return i64.max +% a.msb
+  return i64_checked_add(a, b)?
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
-namespace
-
-fn word_sign_extend value width -> out
+pub fn word_sign_extend value width:word -> out:word
   guard width <= 64
   if width != 0
-    shift = 64 -% width
-    shifted = value <<% shift
+    shift := 64 -% width
+    shifted := value <<% shift
     sar out shifted shift 64
     return
   out = 0
 
 # Clamp a signed word to inclusive bounds. Reversed bounds return err.
-namespace i64
-
-fn clamp value lower upper -> out
-  low = lower ^ i64.msb_mask
-  high = upper ^ i64.msb_mask
+pub fn i64_clamp value lower upper:word -> out:word
+  low := lower ^ i64.msb_mask
+  high := upper ^ i64.msb_mask
   guard low <= high
-  key = value ^ i64.msb_mask
+  key := value ^ i64.msb_mask
   select.lt out high key upper value
   key = out ^ i64.msb_mask
   select.lt out key low lower out
 
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
-fn saturating_sub a b -> out
-  diff = a -% b
-  if ((a ^ b) & (a ^ diff)).msb return i64.max + a.msb
+pub fn i64_saturating_sub a b:word -> out:word
+  diff := a -% b
+  if ((a ^ b) & (a ^ diff)).msb != 0 return i64.max + a.msb
   return diff
 
 # The unsigned magnitude of the minimum signed word is 2^63.
-fn magnitude value -> out
-  neg = 0 -% value
+pub fn i64_magnitude value:word -> out:word
+  neg := 0 -% value
   select.lt out value i64.msb_mask value neg

@@ -32,6 +32,10 @@ The library's raw handle stays private. Find `cursor_try_destroy` in
 bits are `true`, `false` and `true`. Destruction consumes the handle on
 success and returns it to the caller on refusal.
 
+A public procedure with `"effects":["spawn"]` requires the caller to have
+[worker launch authority](../spec/SPEC.md#worker-launch-authority), even if
+the selected implementation never launches. The bound leaves both exit masks unchanged.
+
 | Invocation | Scope of the JSON reply |
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
@@ -635,7 +639,7 @@ For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
 For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
 byte view. `sourceFramed` follows that view across
 [consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
-For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+For `row.u32(endian)[1] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
 
 In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no

@@ -32,7 +32,7 @@ end
         assert json.loads(run(VIVE, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
 
     # The native provider also names its own formals with these same markers.
-    provider = "private foreign trusted threadsafe nounwind proc inc c increase in with:word else?:word ok with else err with"
+    provider = "extern c threadsafe proc inc = increase in with:word else?:word ok with else err with"
     path.write_text(probe.format(worker=provider, statement="parallel inc %Inputs | keep -> done bad bad bad bad"))
     run(VIVE, "check", path)
 

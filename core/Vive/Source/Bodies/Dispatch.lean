@@ -19,7 +19,8 @@ namespace Bodies
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
 def isHeaderDirective (s : Substring) :=
-  LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
+  isNamespace s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
+    LocalNames.starts s || isCodeSelection s || isSignatureDeclaration s || Surface.Frame.ColumnTypes.starts s
 
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
@@ -27,9 +28,6 @@ abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 inductive Directive where
   | surface (owner : Declaration)
   | instructions (owner : Declaration)
-  | arithmetic
-  | namespace_
-  | places
   | metadata
   | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
@@ -47,12 +45,9 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
   else
     if surfaceNotes then
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
-    if RowHead.begins slice ["arithmetic"] then return some .arithmetic
     if fileGroupDirective slice then return some .fileGroup
     if RowHead.begins slice ["module"] then return some .moduleHeader
     if RowHead.begins slice ["import","proc"] then return some .metadata
-    if isNamespace slice then return some .namespace_
-    if isPlaceDeclaration slice then return some .places
     if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone then

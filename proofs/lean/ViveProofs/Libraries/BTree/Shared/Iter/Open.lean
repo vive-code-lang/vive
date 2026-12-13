@@ -30,20 +30,20 @@ structure Layout (p : Checked) (q : CheckedProc) where
   length : Target p
   both : Target p
   body : Body q (code length.name both.name) 2
-  count : Length.Layout p length.proc
+  count : Body length.proc Length.code 1
   open_ : Range.All.Layout p both.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let a ← target p q 0
   let b ← target p q 1
-  return ⟨a,b,(← body? q (code a.name b.name) 2).down,← Length.inspect p a.proc,← Range.All.inspect p b.proc⟩
+  return ⟨a,b,(← body? q (code a.name b.name) 2).down,(← body? a.proc Length.code 1).down,← Range.All.inspect p b.proc⟩
 
 def args (v : Arena) (t : Option Paths) := #[ref v.object,Iter.result v (All.whole v) t]
 
 theorem worker (g : Layout p q) (tree : Shape v z) :
     ∃ cost s mem, Returns p pol cost (Machine.frame q (args v none)) m s.isSome (args v s) mem ∧
       AcquiredBoth v (All.whole v) pol m (needed v z) s mem := by
-  obtain ⟨_,read_⟩ := Length.worker (m:=m) (pol:=pol) g.count v
+  obtain ⟨_,read_⟩ := Length.count (p:=p) (m:=m) (pol:=pol) g.count v
   obtain ⟨_,s,mem,run_,grant⟩ := Range.All.worker (m:=m) (pol:=pol) g.open_ tree
   let x := All.whole v
   have proof : ∃ n, Returns p pol n (Machine.frame q (args v none)) m s.isSome (args v s) mem := by

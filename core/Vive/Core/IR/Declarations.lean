@@ -22,6 +22,8 @@ structure Line where
   grantCut : Option IR.GrantCut := none
   isolatedCall : Bool := false
   effectLimit : Option (List Effects.Permit) := none
+  /-- A selected implementation can be weaker than the requested callable. -/
+  requiresSpawn : Bool := false
   totalFork : Bool := false
   tailCall : Bool := false
   /-- Preserve the input home of a key snapshot during worker rechecking. -/
@@ -114,6 +116,8 @@ structure Proc where
   cCall? : Option Foreign.CCall := none
   providerEffect : Option Effects.Provider := none
   deadlockFree : Bool := false
+  /-- Public bounds survive private linkage. Only unannotated private bodies infer authority. -/
+  spawn? : Option Bool := none
   /-- The synchronous target of a noescape provider. Its first slot receives the context. -/
   callback : Option (String × List Ty) := none
   /-- Number of explicitly named arguments bound to the synchronous C context. -/

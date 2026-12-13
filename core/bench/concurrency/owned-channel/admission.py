@@ -46,10 +46,10 @@ def main():
     check('declared-mobile', nested)
     check('structural-envelope', nested.replace('mobile record Envelope', 'record Envelope'))
     check('thread-affine-inside-mobile', nested.replace('mobile resource Ticket', 'resource Ticket'), 'is not mobile')
-    threaded = passing('word', 'private foreign trusted threadsafe nounwind proc raw c channel_test_safe in v:word ok = err =\n')
+    threaded = passing('word', 'extern c threadsafe proc raw = channel_test_safe in v:word ok = err =\n')
     threaded = threaded.replace('  return ok\nend\nproc test', '  call raw v ?\n  return ok\nend\nproc test')
     check('nested-safe-provider', threaded)
-    check('nested-unmarked-provider', threaded.replace('trusted threadsafe', 'trusted'), 'without the threadsafe contract')
+    check('nested-unmarked-provider', threaded.replace('extern c threadsafe', 'extern c'), 'without the threadsafe contract')
     check('faulting-worker', owned.replace('  return ok\nend\nproc test', '  fault\nend\nproc test'), 'can fault')
     table = passing('word') + ('proc initializer in n:word ok = err =\n'
                                   '  tabulate u8 4\n  call test n ?\n  return ok\nend\n')

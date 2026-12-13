@@ -22,7 +22,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   let h := Logical.headerAt ctx r
   if h.declaration.isTypedAssembly then
     ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
-  else if h.declaration.words.head? = some "foreign" then
+  else if h.declaration.words.head? = some "extern" then
     ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
   else Logical.Lowered ctx s text r t skip
 
@@ -50,13 +50,6 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
       Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) = .ok ws) ∧
       s.append #[{header := ⟨r.number,ws,ctx.file,1⟩}] = t ∧ skip = {}
   | some .metadata => t = s ∧ skip = {}
-  | some .arithmetic =>
-    ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
-  | some .namespace_ =>
-    ∃ qualifier, namespacePrefix ctx.path r.number r.slice = .ok qualifier ∧ {s with qualifier} = t ∧ skip = {}
-  | some .places =>
-    ∃ defaults, Vive.Surface.Frame.Logical.placeTypes ctx.path r.number r.slice.toString s.defaults = .ok defaults ∧
-      {s with defaults} = t ∧ skip = {}
 
 private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
     PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r = .ok b ∧ {s with blocks := b} = t := by
@@ -116,8 +109,6 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical head =>
       rw [← Logical.header_selected route]
       exact logical_eq auth ctx
-    | arithmetic =>
-      cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
     | quotedImport =>
       cases ctx.requirePlain r.number r.number <;>
         cases Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) <;>
@@ -130,7 +121,7 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
       rw [←Array.toList_map,Array.toArray_toList]
       exact and_congr_right (fun _ => eq_comm)
     | note | metadata => simp [pure,Except.pure,eq_comm]
-    | namespace_ | places | interface =>
+    | interface =>
       simp [bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
       simp [eq_comm]
 

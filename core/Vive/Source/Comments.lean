@@ -16,7 +16,7 @@ def procedureRow (body : Bool) (row : Substring) : Bool :=
     let s := row.trimLeft
     !(Braced.starts s || codeEnd s)
   else
-    row.front == 'p' && procHeads.any (RowHead.begins row)
+    row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
 
 namespace Comments
 open Surface.Frame
