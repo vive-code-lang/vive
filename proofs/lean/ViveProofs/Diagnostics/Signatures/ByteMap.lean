@@ -14,39 +14,21 @@ private def mapOp (ws : List String) := mapOpcodes.contains (ws.headD "")
 
 private abbrev Block := String × List (List String)
 
-private abbrev Acc := MProd (Array Line) (List (String × Nat))
-
 private def valid (items : List Block) := items.all fun blk => blk.2.all mapOp
 
 private def filled (spec : MapSpec) (loc : String) (body : Array Line) :=
   SourceRows.All (fun l => l.location = loc ∧ mapOp l.words ∧ l.issuers = (spec.row loc l.words).issuers) body
 
-private theorem walk {xs : List α} {step : α → β → Id (ForInStep β)} (P : β → Prop) (start : P init)
-    (each : ∀ x ∈ xs, ∀ v, P v → ControlFlow.Yields P (step x v).run) : P (forIn xs init step).run := by
-  induction xs generalizing init with
-  | nil => exact start
-  | cons x xs ih =>
-    have next := each x (by simp) init start
-    rw [List.forIn_cons]
-    cases h : step x init <;> rw [h] at next
-    · contradiction
-    · exact ih next (fun a m => each a (List.mem_cons_of_mem _ m))
-
-private theorem write (spec : MapSpec) (loc : String) (rows : List (List String)) (safe : rows.all mapOp)
-    (before : filled spec loc start) :
-    filled spec loc (forIn (m := Id) rows start fun ws body => pure (.yield (body.push (spec.row loc ws)))).run := by
-  refine walk (filled spec loc) before ?_
-  intro x mem body prior
-  have row := List.all_eq_true.mp safe x mem
-  exact SourceRows.All.push.mpr ⟨prior,rfl,row,rfl⟩
-
-private theorem packed {step : Block → Acc → Id (ForInStep Acc)} {items : List Block}
-    (step_ : ∀ label lines a, lines.all mapOp → filled spec loc a.1 →
-      ControlFlow.Yields (fun v : Acc => filled spec loc v.1) (step (label,lines) a).run)
-    (safe : valid items) : filled spec loc (forIn items ⟨#[],[]⟩ step).run.1 := by
-  exact walk (fun v : Acc => filled spec loc v.1) SourceRows.All.empty (by
-    rintro ⟨label,lines⟩ mem a
-    exact step_ label lines a (List.all_eq_true.mp safe _ mem))
+private theorem packed {blocks : List Block} (ok : valid blocks) :
+    filled spec loc (spec.assemble loc blocks).1 := by
+  unfold MapSpec.assemble
+  refine blocks.foldlRecOn (motive := fun a : Array Line × List (String × Nat) => filled spec loc a.1)
+    _ SourceRows.All.empty ?_
+  rintro ⟨body,labels⟩ before ⟨label,lines⟩ mem
+  have ready := List.all_eq_true.mp ok _ mem
+  refine lines.foldlRecOn (motive := filled spec loc) _ before ?_
+  intro _ prior words member
+  exact SourceRows.All.push.mpr ⟨prior,rfl,List.all_eq_true.mp ready _ member,rfl⟩
 
 @[simp] private theorem is_bytes : (MapCapture.bytes == MapCapture.bytes) = true := rfl
 
@@ -57,15 +39,12 @@ private theorem safe (spec : MapSpec) (name origin loc private_) :
   unfold MapSpec.elaborate MapSpec.procedure
   dsimp only [Id.run,pure,bind,Id.instMonad]
   simp only [if_true]
-  refine packed ?_ ?_
-  · rintro label lines ⟨body,labels⟩ ready before
-    dsimp only [Id.run]
-    by_cases present : !label.isEmpty <;> simp only [present,↓reduceIte] <;> exact write spec loc lines ready before
-  · cases spec.capture
-    case' some c => cases c
-    all_goals
-      cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid]
-    all_goals repeat' first | rfl | constructor
+  apply packed
+  cases spec.capture
+  case' some c => cases c
+  all_goals
+    cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid]
+  all_goals repeat' first | rfl | constructor
 
 theorem map_opcodes (spec : MapSpec) (name origin loc private_) {row : Line} (mem : row ∈ (spec.elaborate name origin loc private_).body) :
     row.words.headD "" ∈ mapOpcodes :=

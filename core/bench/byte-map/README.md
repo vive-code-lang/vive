@@ -23,8 +23,15 @@ A separate-output map may read its input elements in reverse order. For example,
 first and preserves the byte order declared for each element. The destination
 cursor always advances. Captured words follow the ordinary map rule and can be
 used with reverse traversal. Reverse maps require distinct input and output
-views; an in-place reverse is rejected. A checked caller can pass an exact
+views. An in-place reverse is rejected. A checked caller can pass an exact
 window to reverse only the active part of a larger buffer.
+
+After checking both lengths, a reverse map initializes its countdown from
+the source element count. Each step decrements it before reading. The
+[three-byte narrowing example](reverse.vive) can refuse after writing a
+prefix. From the repository root, run
+`./vive coverage core/bench/byte-map/reverse.vive narrow` to inspect
+`renderedViews` for the speed and size profiles.
 
 An incomplete source element or insufficient destination space refuses before any write. A mapper refusal, fault or out-of-range destination value leaves the current element untouched and retains the successfully written prefix. A successful call returns the number of destination bytes written. Both byte views remain with the caller on either normal exit. The C ABI checks mutable aliasing when the program enters the host boundary.
 
