@@ -537,8 +537,8 @@ List exact selections in parentheses to bind short names.
 `import util.steps as s (Cell, next as advance)` binds `s.Cell`,
 `s.next`, `Cell` and `advance`. A missing, private or duplicate
 selection is an error even if the name is unused. A selection cannot
-shadow a local declaration. Adding an unselected export such as
-`min` leaves a short call to the builtin `min` unchanged.
+shadow a local declaration or a built-in numeric conversion. Adding an
+unselected export such as `min` leaves a call to the builtin unchanged.
 
 `pub import util.steps (Cell as Item, next)` also publishes `Item`
 and `next`. The list is required. The two names retain their defining

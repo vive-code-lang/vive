@@ -6,6 +6,7 @@ import Vive.Source.Paths
 import Vive.Source.Syntax
 import Vive.Source.Visibility
 import Vive.Std.Manifest
+import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Syntax.Lists
 
@@ -41,6 +42,8 @@ open Surface hiding Cursor
 private def selection : Parse (String × String) := do
   let key ← identifier
   let local_ ← if ← accept "as" then identifier else pure key
+  if Frame.Callable.primitiveConversion local_.text then
+    syntaxError local_ s!"'{local_.text}' names a primitive numeric conversion. Choose another import name."
   return (key.text,local_.text)
 
 private def item (kind : ImportKind) : Parse FileImport := do

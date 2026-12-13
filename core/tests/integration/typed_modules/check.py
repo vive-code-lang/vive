@@ -78,6 +78,7 @@ pub fn choose(x:word) -> result:word
         ("import low (secret)", "does not export 'secret'"),
         ("import low, high as low", "duplicate import qualifier 'low'"),
         ("import low (make), high (make)", "duplicate import selection 'make'"),
+        ("pub import low (make as u8)", "primitive numeric conversion"),
     ]:
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
