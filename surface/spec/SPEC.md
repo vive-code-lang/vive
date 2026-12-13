@@ -1189,7 +1189,9 @@ names still in scope. Each result gets a fresh place, subject to the
 usual rules for moves, loans and cleanup. Duplicate names in the
 same block are an error. [Example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
-A tuple update uses the same publication rules as a returned tuple.
+A tuple update publishes its operands together. In
+`a b = a, bump(edit a)?`, the first operand copies the old value of
+`a` before the call, even when `a` is a record.
 For example, `a b = move b, move a` exchanges two owners without
 copying either one. Each move vacates its source as it is evaluated.
 

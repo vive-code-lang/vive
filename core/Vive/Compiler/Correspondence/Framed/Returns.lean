@@ -14,10 +14,10 @@ private structure Held where
   saved : String
   readAt : String
 
-private def inspect (dst : String) (e : Expr) (later distinct : Bool) : Read Held := do
+private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held := do
   let ty := (← typeOf dst).getD "word"
   if let .name token := e then
-    if distinct && (← name token.text) == dst then
+    if exit_ && (← name token.text) == dst then
       let tag ← checkpoint e.site
       let held ← hold e dst later
       return ⟨dst, dst, held.saved, tag⟩
@@ -32,10 +32,10 @@ private def inspect (dst : String) (e : Expr) (later distinct : Bool) : Read Hel
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
-private def stage (destinations : List String) (exprs : List Expr) : Read (List Held) := stageOperands do
-  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later distinct ready => do
+private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
+  let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
-    inspect dst e later distinct
+    inspect dst e later exit_
   return checked.val
 
 private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
@@ -46,7 +46,7 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
 def publishTuple (names : List Surface.Token) (places : List String) (es : List Expr) : Read Unit := do
-  for n in names, x in ← stage places es do discard <| x.publish n.toSite
+  for n in names, x in ← stage places es false do discard <| x.publish n.toSite
 
 private def destination (dst : String) (e : Expr) : Read String := do
   let names := (← get).scope.names
@@ -67,7 +67,7 @@ private def single (scope : ExitScope) (dst : String) (e : Expr) : Read Returned
 private def publish (site : Site) (scope : ExitScope) (es : List Expr) (out : List String) : Read (List ReturnedPlace) :=
   match es,out with
   | [e],[dst] => do pure [← single scope dst e]
-  | _,_ => do (← stage out es).mapM (Held.publish site)
+  | _,_ => do (← stage out es true).mapM (Held.publish site)
 
 private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned ok es) := do
   let exits := (← read).source.body.logical

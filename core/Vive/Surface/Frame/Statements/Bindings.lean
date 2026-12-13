@@ -176,15 +176,16 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   | .boolean _ v => return some (if v then "1" else "0")
   | _ => return none
 
-private def stagePlace (dst : String) (e : Expr) (single distinct later : Bool) : Compile String := do
+private def stagePlace (dst : String) (e : Expr) (single exit_ later : Bool) : Compile String := do
   -- A sole result can transfer a taken input in its original slot.
   -- In a tuple, a move must still vacate its source before later reads.
-  let scope ← get
-  let source? := match e with
-    | .name src => some src
-    | _ => if single then movedField? scope.path e else none
-  if let some src := source? then
-    if distinct && (← resolveOperand src) == dst then return ← hold e dst later
+  if exit_ then
+    let scope ← get
+    let source? := match e with
+      | .name src => some src
+      | _ => if single then movedField? scope.path e else none
+    if let some src := source? then
+      if (← resolveOperand src) == dst then return ← hold e dst later
   let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
   let place ← if single || slot.direct then pure dst else freshSlot slot.ty
   expressionTo place e
@@ -195,7 +196,7 @@ private def stagePlace (dst : String) (e : Expr) (single distinct later : Bool) 
     closeOnExit e.site ["drop",dst] false
   return place
 
-private def stageRow (destinations : List String) (values : List Expr) :
+private def stageRow (destinations : List String) (values : List Expr) (exit_ : Bool) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
   let distinct := single || Vive.allDistinct destinations
@@ -209,7 +210,7 @@ private def stageRow (destinations : List String) (values : List Expr) :
       let held ← if !single && distinct then readyWord? dst e later published else pure none
       let src ← match held with
         | some value => pure value
-        | none => stagePlace dst e single distinct later
+        | none => stagePlace dst e single exit_ later
       staged := staged.push (dst,src)
       if src != dst then published := published.insert dst
     return staged
@@ -260,7 +261,7 @@ def logicalExit (t : Token) (local_ := false) : Compile Unit := do
       let args ← resultOperands t first roles
       let values := exits.complete (!failing) args.toList
       unless destinations.length == values.length do problem t s!"expected {destinations.length} return values"
-      for (dst,src) in ← stageRow destinations values do publishOne t.toSite dst src
+      for (dst,src) in ← stageRow destinations values true do publishOne t.toSite dst src
   finishExit t.toSite (!failing) destinations editor?
 
 /-- An arm writes to the outer destinations even if its payload
@@ -283,7 +284,7 @@ def tupleValues (names : Array Token) (declaration : Bool) (places : Array Strin
   if declaration then return ← declareTuple names exprs
   let destinations ← if places.isEmpty then names.mapM (fun n => writablePlace n) else pure places
   if let #[dst] := destinations then return ← expressionTo dst exprs[0]!
-  for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList do
+  for n in names, (dst,src) in ← stageRow destinations.toList exprs.toList false do
     publishOne n.toSite dst src
 
 /-- A chained assignment evaluates its value once. The rightmost place receives

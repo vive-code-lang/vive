@@ -6,6 +6,20 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_tuple_copies_record_before_later_edit(self):
+        fn = self.export("""record Value n:word derive copy forget
+fn bump(edit x:Value):word
+  x.n = x.n +% 1
+  return x.n
+pub fn caller(n:word):word
+  a := Value(n)
+  b := 0
+  a b = a, bump(edit a)?
+  return a.n *% 10 +% b
+""", [WORD])
+        assert observe(fn, 2)[0] == 23
+        self.check_framed()
+
     def test_borrowed_selector(self):
         fn = self.export("""fn suffix(text:bytes) -> view:bytes@text
   return text[1..]
