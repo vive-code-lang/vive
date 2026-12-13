@@ -77,6 +77,21 @@ def projected_task(work, draft, vive):
         assert actual == {"status": "ok", "result": {"tag": ("Ok", "Err")[tag], "payload": payload}}, actual
 
 
+def prefixes(work, draft, vive):
+    owner, reader = work / "owner.vive", work / "reader.vive"
+    owner.write_text("namespace types Lane\nrecord Box x:word derive copy forget\n"
+                     "fn lane_measure(row:Box) -> n:word = row.x\n")
+    reader.write_text("pub imports owner\ntypes Lane: Box\ncalls lane: *\n"
+                      "fn main():word => measure(Box(19))?\n")
+    assert main(["--write", str(reader)], draft=draft, vive=vive) == 0
+    with owner.open("a") as f:
+        f.write("pub fn measure(row:LaneBox):word => 5\n")
+    client = work / "client.vive"
+    client.write_text("import reader (LaneBox, lane_measure)\n"
+                      "pub fn total():word => lane_measure(LaneBox(reader.main()?))?\n")
+    assert run(vive, "run", client, "--entry", "total")["result"] == 19
+
+
 def packed_family(path, draft, vive):
     family = ("family Read name\n"
               "  fn name(src:bytes, i:word):word => src.u16le[i] + src.u16(1)[i]\n")
@@ -94,6 +109,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         projected_task(Path(tmp), draft, vive)
+        prefixes(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         binary = Path(tmp) / "main"

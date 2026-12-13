@@ -152,8 +152,7 @@ def rewrite(src, ts, frames):
         src.replace(start, end, comments(src, ts) + visibility + " ".join(words))
         return
     if op == "import":
-        if not src.imports:
-            src.replace(ts[-1].start, end, "")
+        src.replace(ts[-1].start, end, "")
         return
     if op not in {"fn", "proc", "interface", "impl", "dynamic", "extern", "signature"}:
         src.review(start, f"translate the {op} declaration")

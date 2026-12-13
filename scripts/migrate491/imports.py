@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 
+from . import braced, collections, products
+
 
 def _visible(root, exports, edges):
     names = defaultdict(set)
@@ -22,6 +24,8 @@ def _visible(root, exports, edges):
 
 
 def _provider(src, row):
+    if module := row.get("module"):
+        return module, module.rsplit(".", 1)[-1]
     path = Path(row["path"])
     for layer in ("core", "surface"):
         library = src.draft / layer / "std"
@@ -36,27 +40,103 @@ def _provider(src, row):
 
 
 def _selections(src, lines):
-    """List only suffixes for which the draft chose this prefix."""
-    for tokens in lines.values():
-        kind = tokens[0].text
-        if kind not in ("types", "calls") or tokens[-1].text != "*":
+    """Preserve exact suffix bindings and only names used under a wildcard."""
+    bindings = {}
+    directives = set()
+    for line, tokens in lines.items():
+        words = [t.text for t in tokens]
+        if tokens[0].column != 1:
             continue
-        stem = "".join(t.text for t in tokens[1:-2])
-        lead = stem + ("_" if kind == "calls" else "")
-        names = sorted(n for k, n, target in src.bindings["selected"] if kind == k and target == lead + n)
-        if names:
-            src.replace(tokens[-1].start, tokens[-1].end, " ".join(names))
+        if words[0] in ("types", "calls") and ":" in words:
+            split = words.index(":")
+            kind = words[0]
+            stem = "".join(words[1:split]) + ("_" if kind == "calls" else "")
+            names = words[split + 1:]
+            if names == ["*"]:
+                names = [n for k, n, target in src.bindings["selected"] if kind == k and target == stem + n]
+            for name in names:
+                bindings[name] = kind, stem + name
+        elif words[:2] == ["namespace", "types"]:
+            stem = words[2]
+            for k, name, target in src.bindings["selected"]:
+                if k == "types" and target == stem + name:
+                    bindings[name] = k, target
         else:
-            src.replace(tokens[0].start, tokens[-1].end, "")
+            continue
+        directives.add(line)
+        src.replace(tokens[0].start, tokens[-1].end, "")
+    return bindings, directives
+
+
+def _local(src, lines, directives, local):
+    """Keep short type names as file-local aliases so fields and binders are unchanged."""
+    if not local:
+        return
+    decls = {row[k+1].text: (row[k].text, row[k+1:]) for row, k, _ in products.declarations(src.tokens)}
+    aliases = []
+    for name, (kind, target) in list(local.items()):
+        if kind != "types":
+            continue
+        data, tokens = decls.get(target, decls.get(name, (None, ())))
+        if not data or data == "codes":
+            continue
+        first = tokens[0]
+        if first.text == name:
+            src.replace(first.start, first.end, target)
+        params = src.text[first.end:products.name_end(tokens)]
+        aliases.append(f"type {name}{params} = {target}{params}")
+        del local[name]
+    if aliases:
+        pos = src.offset(min(directives))
+        src.replace(pos, pos, "\n".join(sorted(aliases)) + "\n")
+    for line, tokens in lines.items():
+        if line in directives:
+            continue
+        for i, token in enumerate(tokens):
+            if token.text not in local:
+                continue
+            kind, target = local[token.text]
+            before = tokens[i - 1].text if i else ""
+            after = tokens[i + 1].text if i + 1 < len(tokens) else ""
+            if before == "." or (kind == "calls" and after not in ("(", "<")
+                                   and before not in ("invoke", "call", "tail")):
+                continue
+            src.replace(token.start, token.end, target)
+
+
+def _groups(src, lines):
+    physical = {n: list(rs) for n, rs in groupby(src.imports, key=lambda r: r["line"])}
+    routes = getattr(src, "module_routes", {})
+    declarations = braced.declarations(src.tokens) if src.braced else lines.values()
+    for tokens in declarations:
+        line = tokens[0].line
+        if tokens[0].text == "import" and routes:
+            path = [t.text for t in tokens[1:] if t.text != ";"]
+            split = path.index("as") if "as" in path else len(path)
+            name = "".join(path[:split])
+            if module := routes.get(name):
+                alias = path[-1] if split != len(path) else name.rsplit(".", 1)[-1]
+                yield tokens, [{"kind": "module", "path": module, "module": module, "alias": alias, "line": line}]
+                continue
+        if line not in physical:
+            continue
+        if src.braced:
+            if tokens[0].text == "import" and physical[line]:
+                yield tokens, [physical[line].pop(0)]
+        else:
+            yield tokens, physical[line]
 
 
 def rewrite(src):
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
-    _selections(src, lines)
+    bindings, directives = _selections(src, lines)
     for tokens in lines.values():
         if len(tokens) == 2 and tokens[0].text == "import" and tokens[1].text in ("channel", "publication", "transaction"):
             src.replace(tokens[1].start, tokens[1].end, "std." + tokens[1].text)
-    if not src.imports:
+    groups = list(_groups(src, lines))
+    imports = [r for _, rows in groups for r in rows]
+    if not imports:
+        _local(src, lines, directives, bindings)
         return
     info = src.bindings
     exports = dict(info["exports"])
@@ -64,35 +144,55 @@ def rewrite(src):
     originals = dict(info["origins"])
     own = set(exports.get(str(src.path), ()))
     needed = set(info["used"]) - own
-    available = {row["path"]: _visible(row["path"], exports, edges) for row in src.imports}
+    available = {row["path"]: _visible(row["path"], exports, edges) for row in imports}
     selected = defaultdict(set)
-    # A public file edge exposed the public chain even to future callers.
+    public = defaultdict(set)
     published = set()
-    for row in src.imports:
-        if row["kind"] != "publish":
-            continue
-        path = row["path"]
-        for name in available[path].keys() - own - published:
-            selected[path].add(name)
-            published.add(name)
+    for row in imports:
+        if row["kind"] == "publish":
+            path = row["path"]
+            public[path] = available[path].keys() - own - published
+            published.update(public[path])
+    aliases = {row["alias"]: row["path"] for row in imports if row["alias"]}
     extra = {}
-    for name in sorted(needed - published):
+
+    def provider(name):
         origin = originals.get(name)
-        if origin == str(src.path):
-            continue
+        if name in own or origin == str(src.path):
+            return None
         direct = [p for p, members in available.items()
                   if name in members and (not origin or origin in members[name])]
         if direct:
-            selected[direct[0]].add(name)
-            continue
+            return direct[0]
         candidates = [p for p, names in exports.items() if name in names and (not origin or origin == p)]
         if len(candidates) > 1:
             src.review(0, f"select the defining file of {name}")
         elif candidates:
             path = candidates[0]
-            selected[path].add(name)
             extra[path] = {"path": path, "kind": "plain"}
-    aliases = {row["alias"]: row["path"] for row in src.imports if row["alias"]}
+            return path
+
+    def spelling(path, target, local):
+        member = collections.renamed(src, path, target)
+        return member if member == local else f"{member} as {local}"
+
+    local = {}
+    words = {t.text for t in src.tokens}
+    for name, (kind, target) in bindings.items():
+        qualifier, _, member = target.rpartition(".")
+        path = aliases.get(qualifier) if qualifier else provider(target)
+        if path:
+            selected[path].add(spelling(path, member, name))
+            if target not in words and not src.trace("methods"):
+                needed.discard(target)
+        else:
+            local[name] = kind, target
+    for row in imports:
+        lines.pop(row["line"], None)
+    _local(src, lines, directives, local)
+    for name in sorted(needed - published - bindings.keys()):
+        if path := provider(name):
+            selected[path].add(spelling(path, name, name))
     written = set()
 
     def item(row):
@@ -106,16 +206,25 @@ def rewrite(src):
         aliases[alias] = path
         if alias != default:
             label += " as " + alias
-        names = selected[path] if path not in written else set()
-        written.add(path)
-        if names:
-            label += " (" + ", ".join(sorted(names)) + ")"
-        return ("pub " if row["kind"] == "publish" and names else "") + "import " + label
 
-    for line, rows in groupby(src.imports, key=lambda row: row["line"]):
-        tokens = lines[line]
+        def emit(names, prefix=""):
+            items = " (" + ", ".join(sorted(names)) + ")" if names else ""
+            return prefix + "import " + label + items
+
+        if path in written:
+            return emit(())
+        written.add(path)
+        if not public[path]:
+            return emit(selected[path])
+        result = emit([spelling(path, n, n) for n in public[path]], "pub ")
+        if selected[path]:
+            result += "\n" + emit(selected[path])
+        return result
+
+    for tokens, rows in groups:
         rewritten = [item(row) for row in rows]
         if extra:
             rewritten.extend(map(item, extra.values()))
             extra.clear()
-        src.replace(tokens[0].start, tokens[-1].end, "\n".join(rewritten))
+        end = tokens[-1].start if src.braced else tokens[-1].end
+        src.replace(tokens[0].start, end, "\n".join(rewritten))
