@@ -26,7 +26,7 @@ fn insert edit tree:Tree val key, id
     drop(data)
   btree_try_insert(edit tree, move key, move parcel)?
 
-fn clear take tree:Tree edit h
+fn settle_tree take tree:Tree edit h
   while !try btree_release_empty(move tree)
     if try invoke btree_pop_first(edit tree, pair)
       settle(move pair, edit h)?
@@ -46,7 +46,7 @@ pub fn pending n reverse -> result
   tree:Tree := btree_init(4)?
   let iter:Iter
   scope
-    on fail clear(move tree, edit h)?
+    on fail settle_tree(move tree, edit h)?
     for i in ..n
       key := n - i
       insert(edit tree, key, key + 100)?
@@ -60,11 +60,11 @@ pub fn pending_reuse rank value -> result
   tree:Tree := btree_init(4)?
   let iter:Iter
   scope
-    on fail clear(move tree, edit h)?
+    on fail settle_tree(move tree, edit h)?
     insert(edit tree, rank, value)?
     iter = btree_into_iter(move tree)?
   if try invoke btree_into_reuse_empty(move iter, tree)
-    clear(move tree, edit h)?
+    settle_tree(move tree, edit h)?
     fail
   let held:Pair
   scope
@@ -72,7 +72,7 @@ pub fn pending_reuse rank value -> result
     held = btree_into_next(edit iter)?
     on fail settle(move held, edit h)?
     tree = btree_into_reuse_empty(move iter)?
-  on fail clear(move tree, edit h)?
+  on fail settle_tree(move tree, edit h)?
   scope
     on fail settle(move held, edit h)?
     guard btree_len(&tree)? == 0
