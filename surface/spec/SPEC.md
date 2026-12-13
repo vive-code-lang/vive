@@ -2407,6 +2407,8 @@ redirect a literal call in the fragment. A bare forwarding range selects from
 those bindings. If the caller supplies a range or an expression
 containing one as syntax, that range selects from the caller's scope.
 Passing the syntax on to another fragment preserves this choice.
+When a static loop supplies a place name as syntax, each copy forwards
+the name selected for that row in the scope where it was supplied.
 
 A label declared by the fragment belongs to that invocation, including
 each copy in a static loop. Jumps, refusal handlers and explicit call
@@ -2620,12 +2622,12 @@ All parameters and locals must be distinct after removing braces.
 A statement fragment makes bare names it declares private on each
 invocation. These include plain or typed groups before `:=`, groups
 in `let`, initialized `using` names, `place name = path` aliases,
-`static name := value` and loop binders. Parentheses can continue a
-declaration on another physical line. Both branches of an inline
+`static name := value`, loop binders and control labels. Parentheses
+can continue a declaration on another physical line. Both branches of an inline
 conditional contribute their declarations. The rule excludes `_`,
 parameters and explicit locals in either spelling.
 
-Assignments, label names, member selections, indexed stores, composed
+Assignments, jumps, member selections, indexed stores, composed
 names, call destinations and a caller's `..body` introduce no private
 names. A `set` traversal item updates its existing place. List other
 private names in `local`. Use a parameter for a caller-visible name.

@@ -78,8 +78,7 @@ def copyName (outer : PrivateRoots) (stamp key : String) : String :=
 
 def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) : Token :=
   if t.text == ".." then
-    let earlier := match t.role with | .copiedRange copies => copies | _ => []
-    {t with role := .copiedRange ((line,stamp)::earlier)}
+    {t with role := t.role.recordRange (.copy line stamp)}
   else {t with text := copyName outer stamp t.text}
 
 def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token) :=

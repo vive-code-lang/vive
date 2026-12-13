@@ -200,6 +200,15 @@ def State.fragment? (s : State) (site : Site) :=
 def State.workerInput (s : State) (inputs : StatementInputs) (name : String) :=
   s.workerFormals[name]? == some inputs.definition
 
+/-- Literal names in a statement fragment have no access to the
+    caller's places. Explicit inputs retain their original scopes. -/
+def State.missingInput? (s : State) (t : Token) : Option String := do
+  guard (!privateName t.text && !(t.role matches .forwarded))
+  let inputs ← s.fragment? t.toSite
+  let root := t.text.takeWhile (· != '.')
+  guard (s.cursor.hasPlace root && !s.workerInput inputs root)
+  return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
+
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/

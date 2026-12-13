@@ -3317,6 +3317,8 @@ fn count(n:word):word
 `count(14)` returns 15 because `next` edits `steps`. A caller
 can also pass `next(..)?` to a `syntax` parameter. In that case
 the range selects the caller's `n` each time the expression runs.
+If a static loop supplies a place name for `syntax n`, `next(..)` in the
+fragment uses the place selected for that iteration.
 
 A `syntax` input can supply a list of names through a record or table.
 For example, `expand AcquireEmpty(Selection)` passes the caller's

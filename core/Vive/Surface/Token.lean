@@ -25,6 +25,13 @@ structure ColumnName where
 
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 
+/-- A range chooses its operands after static row expansion. Keep the
+    selections and renamings in the order a written name sees them. -/
+inductive RangeStep where
+  | select (cells : List (String × String × Option Site))
+  | copy (line : Nat) (stamp : String)
+  deriving Repr, DecidableEq
+
 /-- Resolved names retain their authored spelling, the lexical site of
     a qualified selector or the family and field of a declared column. -/
 inductive TokenRole where
@@ -35,8 +42,7 @@ inductive TokenRole where
   | composed (holes : List (Nat × Nat))
   /-- The actual place for an explicitly forwarded template input. -/
   | forwarded
-  /-- Static copies enclosing a bare role range, outermost first. -/
-  | copiedRange (copies : List (Nat × String))
+  | copiedRange (steps : List RangeStep)
   | spelling (name : String)
   | column (name : ColumnName)
   /-- A constructor selected in a template’s defining scope. -/
@@ -54,6 +60,10 @@ inductive TokenRole where
   /-- A typed zero already assigned to one role by range expansion. -/
   | initializer
   deriving Inhabited, Repr, DecidableEq
+
+def TokenRole.recordRange (role : TokenRole) (step : RangeStep) : TokenRole :=
+  let earlier := match role with | .copiedRange steps => steps | _ => []
+  .copiedRange (step::earlier)
 
 structure Token extends Site where
   text : String

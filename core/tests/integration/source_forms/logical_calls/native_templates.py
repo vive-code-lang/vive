@@ -68,11 +68,35 @@ pub fn caller(x:word) -> a b last:word
     expand Visit(item, last)
   return a, b, last
 """
-        for text in (source, source.replace("static expand item", "static for item")):
+        for text in (source, source.replace("static expand item", "static for item"),
+                     source.replace("Visit(place n", "Visit(syntax n")):
             fn = self.export(text, [WORD])
             self.assertEqual(observe(fn, 0), (2, 12, 12))
             self.assertEqual(observe(fn, 7), (8, 12, 12))
             self.check_framed("sourceProgram")
+
+    def test_fragment_selected_physical_roles(self):
+        source = """fn step(edit n:word)
+  n +%= 1
+fragment Inner syntax n
+  invoke step .. ?
+fragment Outer syntax fields
+  static expand item in fields
+    expand Inner item
+pub fn caller() -> cell_a cell_b sum:word
+  cell_a = 7
+  cell_b = 11
+  expand Outer [cell_a cell_b]
+  static for key in [a b]
+    expand Inner cell_{key}
+  return cell_a, cell_b, cell_a +% cell_b
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn), (9, 13, 22))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("in fields", "in [cell_a cell_b]"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "no visible place 'n'")
 
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1

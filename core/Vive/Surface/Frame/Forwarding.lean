@@ -29,23 +29,40 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
+/-- Replay one static selection. Most actuals are single names. A
+    composed actual uses the same interpolation and origin as source. -/
+private def selectedRole (cells : List (String × String × Option Site)) (t : Token) : Token := Id.run do
+  if let some (name,site) := cells.lookup t.text then
+    let some origin := site | return {t with text := name}
+    return {t with text := name, role := .ordinary, sourceLine := origin.sourceLine, sourceColumn := origin.sourceColumn}
+  unless t.text.contains '{' || t.role matches .composed _ do return t
+  let env := Std.HashMap.ofList (cells.map fun (key,value,_) => (key,value))
+  let sites := Std.HashMap.ofList (cells.filterMap fun (key,_,site) => site.map (key,·))
+  let name := RowBinding.token env 0 t
+  let chosen := RowBinding.locate sites env (RowBinding.firstKey t) name
+  if chosen.toSite != name.toSite then return {chosen with role := .ordinary}
+  return chosen
+
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
   let (text,marks) ← inputs.find? label.text
   let t := Logical.markedName {label with text,role:=.forwarded} marks
-  let .copiedRange copies := label.role | return t
+  let .copiedRange steps := label.role | return t
   let scope : Family.Scope := {sites := calls.bodySites}
-  let name := copies.foldr (fun (line,stamp) key =>
-    Logical.Static.copyName (scope.privateRoots line) stamp key) t.text
-  return {t with text := name}
+  return steps.foldr (fun step (t : Token) =>
+    match step with
+    | .select cells => selectedRole cells t
+    | .copy line stamp => {t with text := Logical.Static.copyName (scope.privateRoots line) stamp t.text}) t
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/
 def State.role? (s : State) (label : Token) : Option Token := do
   let some inputs := s.fragment? label.toSite | return label
   if s.workerInput inputs label.text then return label
-  s.calls.inputRole? inputs label
+  let t ← s.calls.inputRole? inputs label
+  guard (s.missingInput? t).isNone
+  return t
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : Token → α) : Compile α := do

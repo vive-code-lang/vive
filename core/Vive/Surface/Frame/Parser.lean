@@ -42,15 +42,6 @@ def unknownPlace (t : Token) : Compile α :=
 def probe := readName false
 def resolve := readName true
 
-/-- Literal names in a statement fragment have no access to the
-    caller's places. Explicit inputs retain their original scopes. -/
-def State.missingInput? (s : State) (t : Token) : Option String := do
-  guard (!privateName t.text && !(t.role matches .forwarded))
-  let inputs ← s.fragment? t.toSite
-  let root := t.text.takeWhile (· != '.')
-  guard (s.cursor.hasPlace root && !s.workerInput inputs root)
-  return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
-
 def resolveOperand (t : Token) (required := true) : Compile String := do
   if let some why := (← get).missingInput? t then
     syntaxP <| Surface.parseError t "S_NAME" why

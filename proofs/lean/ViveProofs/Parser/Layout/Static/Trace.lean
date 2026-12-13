@@ -52,7 +52,11 @@ def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
 private theorem located (sites env key t) : Located t (Frame.RowBinding.locate sites env key t) := by
   unfold Frame.RowBinding.locate
   dsimp only
-  repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  repeat' first
+    | split
+    | exact .refl
+    | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+    | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem composed (env t parts) : (Frame.RowBinding.composed env t parts).constructorName = none := by
   have fresh (pending : List (Nat × Nat)) (text : String) :

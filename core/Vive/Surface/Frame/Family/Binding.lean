@@ -152,6 +152,9 @@ def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token)
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : Token) : Token := Id.run do
   if sites.isEmpty then return t
+  if key == ".." then
+    let cells := env.toList.map fun (name,value) => (name,value,sites[name]?)
+    return {t with role := t.role.recordRange (.select cells)}
   let braced := key.front == '{'
   let key := if braced then
       let stem := (key.drop 1).takeWhile (· != '}')
