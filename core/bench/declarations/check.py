@@ -86,25 +86,26 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp).resolve()
         dep = directory / "library.vive"
-        dep.write_text("""private record Outer<T> secret:T read id:word
-private record Position<T> anchored Outer<T> index:word
-record First later:Later
-record Later k:word
-proc choose in public:word ok public err -
+        dep.write_text("""pub opaque record Outer<T> secret:T read id:word
+pub opaque record Position<T> anchored Outer<T> index:word
+pub record First later:Later
+pub record Later k:word
+pub proc choose in public:word ok public err -
   return ok
 end
-private proc hidden in - ok - err -
+proc hidden in - ok - err -
   return ok
 end
 """)
         client = directory / "client.vive"
         pair = os.path.relpath(CORE / "examples/host_owned/pair.vive", directory)
-        client.write_text(f"""import library.vive
-import {pair}
-private proc choose in local:f64 ok local err -
+        client.write_text(f"""pub import library (choose as read)
+import library (Outer, Position, First, Later)
+import "{pair}" (Pair, pair_first)
+proc choose in local:f64 ok local err -
   return ok
 end
-proc get_id in o:ref<Outer<word>> field?:ref<word>@o ok o field err o
+pub proc get_id in o:ref<Outer<word>> field?:ref<word>@o ok o field err o
   ref.field field o id
   return ok
 end
@@ -118,7 +119,7 @@ end
         texts = dict(sources["sources"])
         assert texts[str(client)] == client.read_text() and texts[str(dep)] == dep.read_text()
         public = by_name(interface["procedures"])
-        assert public["choose"]["formals"][0]["ty"] == {"kind": "word"}
+        assert "choose" not in public and public["read"]["formals"][0]["ty"] == {"kind": "word"}
         data = query(client, "--within")
         names = [p["name"] for p in data["procedures"]]
         assert names.count("choose") == 1 and "hidden" not in names
@@ -150,7 +151,7 @@ end
         # Even failure in an imported private body prevents publishing a public interface.
         with dep.open("a") as stream:
             stream.write("""resource Ticket payload:word
-private proc abandon in t:Ticket ok - err -
+proc abandon in t:Ticket ok - err -
   return ok
 end
 """)
@@ -164,10 +165,10 @@ end
         # A conditional requirement on a private generic must be expressible
         # from the client, even in a library with no method declarations.
         gateway = directory / "gateway.vive"
-        gateway.write_text("""private fn apply<T>(edit item:T)
+        gateway.write_text("""fn apply<T>(edit item:T)
   return
-fn forward<T>(edit item:T)
-  isolated apply<T>(item) ?
+pub fn forward<T>(edit item:T)
+  isolated invoke apply<T>(item)?
 """)
         duty, = by_name(query(gateway)["procedures"])["forward"]["requirements"]
         assert (duty["kind"], duty["procedure"]) == ("selectedCall", "forward")
@@ -178,18 +179,18 @@ fn forward<T>(edit item:T)
         assert refused.returncode == 65 and not refused.stdout and refused.stderr
 
         unavailable = directory / "unavailable.vive"
-        unavailable.write_text("import missing.vive\n")
+        unavailable.write_text("import missing\n")
         failure = run(unavailable)
         assert failure.returncode == 1 and not failure.stdout
         assert "missing.vive" in failure.stderr, failure.stderr
 
         # A diamond shares one module; its back edge reaches the entry again.
-        imports = {"entry": ["left", "right"], "left": ["shared"],
-                   "right": ["shared"], "shared": ["entry"]}
-        for name, deps in imports.items():
-            lines = "".join(f"import order-{dep}.vive\n" for dep in deps)
+        shared = 'pub import "order-shared.vive" (shared)\n'
+        imports = {"entry": 'pub import "order-left.vive" (left, shared)\npub import "order-right.vive" (right)\n',
+                   "left": shared, "right": shared, "shared": 'import "order-entry.vive" (entry)\n'}
+        for name, lines in imports.items():
             (directory / f"order-{name}.vive").write_text(
-                f"{lines}proc {name} in - ok - err -\n  return ok\nend\n")
+                f"{lines}pub proc {name} in - ok - err -\n  return ok\nend\n")
         ordered = query(directory / "order-entry.vive")["procedures"]
         assert [p["name"] for p in ordered] == ["entry", "left", "shared", "right"]
     print("Checked cursor custody, paired errors, borrowed origins, visibility and import refusal.")

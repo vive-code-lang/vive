@@ -525,10 +525,10 @@ client as `/tmp/iter_probe.vive`. It reads the iterator's length while
 the borrow from `deq` is live.
 
 ```vive
-import std.owned_deque (Deque, deque_iter, deque_iter_len)
-pub fn iter(edit deq:&Deque<word>):word
-  using it := deque_iter(edit deq)?
-  return deque_iter_len(deq, edit it)?
+import std.deque
+pub fn iter(edit deq:&deque.Deque<word>):word
+  using it := deque.iter(edit deq)?
+  return deque.iter_len(deq, edit it)?
 ```
 
 ```sh
@@ -1462,7 +1462,7 @@ lake env lean bench/declarations/Visibility.lean
 ```
 
 The [replay](../bench/declarations/check.py) builds the declaration tool and
-checks cursor exits, error payloads, returned loans, shadowing, visible
+checks cursor exits, error payloads, returned loans, selected aliases, visible
 fields, source snapshots and rejection of an invalid imported private body.
 
 The [visibility theorems](../bench/declarations/Visibility.lean) characterize
