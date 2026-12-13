@@ -1,5 +1,16 @@
 # Checked nested host scalar paths
 
+In [reads.vive](../reads.vive), `paths_repeated` follows `row.primary` for
+each read. If the second value falls outside `2..=17`, the function refuses
+before it reads `ready`.
+Use the [current replay commands](../README.md) for fixed inputs and native
+callback traces.
+
+## Original qualification
+
+The following results and language restrictions describe the compiler and
+fixtures at the cited revisions.
+
 S-LIBRARY-007 composes existing checked host reads through exact typed temporary
 handles. `Count(row.primary.value)` guards the selected numeric domain;
 `row.primary.ready` retains exact Bool. Each occurrence follows the complete

@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../../core/bench/defradb-ordering/host.vive" (Order, Condition, Index, IndexField)
+
+pub host Row value:word ready:bool
+pub host Child value:word ready:bool
+pub host Twin value:word ready:bool
+pub host Root primary:Child mirror:Twin
+pub host Envelope root:Root
+pub host Store rows:Row[] mirrors:Twin[]
+
+pub domain Wide = 0..=63
+domain Count = 2..=17
+domain Length = 0..=2
+domain Pos = 0..=3
+
+# Each occurrence evaluates the whole path and narrows that read separately.
+fragment Single syntax node
+  first := Count(node.value)
+  if node.ready return Wide(first) + 1
+  return Wide(first)
+
+fragment Repeated syntax node
+  first := Count(node.value)
+  second := Count(node.value)
+  total := Wide(first) + Wide(second)
+  if node.ready return total + 1
+  return total
+
+pub fn row_run(row:Row, gate:bool):Wide
+  if !gate return 0
+  expand Single row
+
+pub fn row_repeated(row:Row, gate:bool):Wide
+  if !gate return 0
+  expand Repeated row
+
+pub fn paths_run(row:Root, gate:bool):Wide
+  if !gate return 0
+  expand Single row.primary
+
+pub fn paths_repeated(row:Root, gate:bool):Wide
+  if !gate return 0
+  expand Repeated row.primary
+
+pub fn paths_two(row:Root, gate:bool):Wide
+  if !gate return 0
+  first := Count(row.primary.value)
+  second := Count(row.mirror.value)
+  total := Wide(first) + Wide(second) + Wide(second)
+  if row.primary.ready then total += 1
+  if row.mirror.ready then total += 4
+  return total
+
+pub fn paths_deep(outer:Envelope, gate:bool):Wide
+  if !gate return 0
+  expand Single outer.root.primary
+
+fn position(n:Wide):Pos => Pos(n)
+
+pub fn slices_run(order:Order, n:Wide):Wide
+  if n == 63 return 0
+  length := Length(order.conditions[position(n)?].fields.len)
+  if order.conditions[position(n)?].desc return Wide(length) + 4
+  return Wide(length)
+
+pub fn slices_count(order:Order, n:Wide):Wide => Wide(Length(order.conditions.len))
+
+pub fn slices_words(store:Store, n:Wide):Wide
+  expand Single store.rows[position(n)?]
+
+pub fn slices_mirror(store:Store, n:Wide):Wide
+  expand Single store.mirrors[position(n)?]
+
+pub fn slices_repeated(store:Store, n:Wide):Wide
+  expand Repeated store.rows[position(n)?]
+
+pub fn text_run(order:Order, index:Index, i j:Wide):bool
+  if i == 63 return false
+  return order.conditions[position(i)?].fields[0] == index.fields[position(j)?].name
+
+pub fn text_different(order:Order, index:Index, i j:Wide):bool
+  if i == 63 return false
+  return order.conditions[position(i)?].fields[0] != index.fields[position(j)?].name
+
+pub fn text_same(order:Order, index:Index, i j:Wide):bool
+  if i == 63 return false
+  return index.fields[position(j)?].name == index.fields[position(j)?].name

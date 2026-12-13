@@ -1,5 +1,16 @@
 # Checked host slice lengths and indexed scalar reads
 
+In [reads.vive](../reads.vive), `slices_words` evaluates `store.rows`
+before it calls `position(n)?`. A failed conversion or index stops the
+function before it reads a field of the element.
+Use the [current replay commands](../README.md) for fixed inputs and native
+callback traces.
+
+## Original qualification
+
+The following results and language restrictions describe the compiler and
+fixtures at the cited revisions.
+
 S-LIBRARY-008 adds bounded length and indexed scalar paths from explicit incoming
 host roots. `Length(order.conditions.len)` checks the length contract;
 `order.conditions[position(n)].desc` returns exact Bool;
@@ -14,7 +25,7 @@ before terminal domain guards. Existing Core instructions, host ABI and public
 schema authority are unchanged. Plain literal positions use the existing Bytes
 context rule through u64 maximum; other indices need determined numeric domains.
 
-## Independent inputs and actual behavior
+### Independent inputs and actual behavior
 
 [Contract](CONTRACT.md) `7b0f7f2b4`, four [Sources](candidate.vive) `971ff2dba`,
 [manual cases](CASES.json) `f35b059a4`, [diagnostics](DIAGNOSTICS.md) `18ba4e5b2`
@@ -48,7 +59,7 @@ backing, lawful private callback traces and independent resets before safe/raw
 calls. It invokes the same public by-value entry. False has no Source payload;
 its inactive raw word is observed separately. Callback counts are not loads.
 
-## Retained corrections and limits
+### Retained corrections and limits
 
 The first isolated runtime copy flattened a provider with a relative Core import.
 That transport failed before behavior/builds; its report and producer remain

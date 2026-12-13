@@ -1,5 +1,16 @@
 # Direct checked host text comparison
 
+In [reads.vive](../reads.vive), `text_run` compares UTF-8 bytes including
+embedded NUL. The `text_same` entry evaluates both occurrences of a path.
+A Rust getter can return different text each time.
+Use the [current replay commands](../README.md) for fixed inputs and native
+callback traces.
+
+## Original qualification
+
+The following results and language restrictions describe the compiler and
+fixtures at the cited revisions.
+
 S-LIBRARY-009 supports `==`/`!=` between two incoming-root paths ending in
 checked host text. One host-record index plus an optional terminal text-element
 index is allowed per operand. There is no public Text value, Source string
@@ -12,7 +23,7 @@ Both comparison edges choose an internal bit, join and reverse-clear before Bool
 publication. Unequal is ordinary successful false, not a trap. UTF-8 compares
 exactly, including empty strings/NUL; no normalization or case folding is done.
 
-## Independent inputs and full flow
+### Independent inputs and full flow
 
 [Contract](CONTRACT.md) `053acda42`, [Sources](candidate.vive) `922fefd10`,
 [manual cases](CASES.json) `1ba9643bd`, [diagnostics](DIAGNOSTICS.md) `a124fd2e6`
@@ -47,7 +58,7 @@ Observed events are authored Host projections; built-in text_at operations and
 physical machine loads are not counted. Reference checks logical values and
 all input UTF-8 regions, not native callback events.
 
-## Transport correction and retained scope
+### Transport correction and retained scope
 
 The first zero-build Reference baseline caught a real byte mismatch hidden by
 equal/equal results: default JSON surrogate escapes became `[0,0]` in the pinned

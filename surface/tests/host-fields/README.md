@@ -1,28 +1,28 @@
-# Checked one-hop host field projections
+# Checked host field projections
 
-Use this corpus when changing how Surface reads a field of a borrowed host
-record. In [the candidate](candidate.vive), `Count(row.value)` checks the word
-against `2..17` each time the program evaluates the expression. The other
-projection, `row.ready`, already has type `Bool`. The [Core provider](provider.vive)
-supplies the nominal identity and field types. See S-LIBRARY-006 in the
-[host data specification](../../spec/SPEC.md#host-data-and-foreign-calls).
+Use [reads.vive](reads.vive) when changing how Surface reads a borrowed host
+record. Each evaluation of `Count(row.value)` checks the word against
+`2..=17`. The field `row.ready` has type `bool`. The ordering entries import
+their schemas from the [Core provider](../../../core/bench/defradb-ordering/host.vive).
+See the [host data specification](../../spec/SPEC.md#host-data-and-foreign-calls).
 
-The frozen cases predate [numeric read inference](../../spec/SPEC.md#s-library-018).
-Dropping `Count` in the candidate lets the later use select `Wide` and
-loses the `2..17` check. Write `value:Count := row.value;` to keep it.
-
-From the repository root, after `./dev build`, check the candidate against
-its provider and exercise the compiler tests.
+After `./dev build`, run these commands from the repository root.
 
 ```sh
-./surface/vive check surface/tests/host-fields/candidate.vive \
-  --core-library surface/tests/host-fields/provider.vive --core-query compiled
+./vive run surface/tests/host-fields/reads.vive --entry row_repeated \
+  --inputs '[{"value":7,"ready":true},true]'
 python3 -m unittest surface.tests.component.test_host_fields
+python3 surface/tests/host-fields/check.py
 ```
 
-The CLI should report `status: checked` and `core_admission: not-run`. The
-component tests exercise schema selection, source diagnostics and the emitted
-read sites. Use the runtime replay below for callback behavior.
+The example returns 15. The component suite runs 60 fixed input rows against
+the Surface file and exported Core. JSON supplies a snapshot at each root.
+The [native replay](check.py) needs Clang and Rust. It calls the generated
+safe binding for the same rows and eight additional callback histories. The
+[Rust observer](callbacks.rs) checks the order of projected fields, including
+reads that change between calls. A failed cast or out-of-bounds read yields
+`status: "err"` and a null result, or `None` in Rust. The historical tables
+label these refused evaluations `trap`. Successful false remains a value.
 
 | Change | Companion corpus |
 | --- | --- |
@@ -31,7 +31,7 @@ read sites. Use the runtime replay below for callback behavior.
 | Select a field once on entry | [Captures](captures/README.md) and [indexed captures](captures/indexed/README.md) |
 | Combine reads into an ordering decision | [Direction policy](policy/README.md) and [ordering controls](../host-ordering/README.md) |
 
-## Qualified behavior
+## Historical observations
 
 The [contract](CONTRACT.md) and [independent cases](CASES.json) distinguish
 skipped, single and repeated reads. Fourteen static rows have Reference and
@@ -43,7 +43,7 @@ separately from observations and callback events separately from machine
 loads. The [Reference addendum](REFERENCE-SHAPE-ADDENDUM.md) describes the
 static observer and its original failures.
 
-## Existing ABI and test adoption
+## Historical ABI and test adoption
 
 The Rust host entry returns a struct by value. On failure the safe binding
 returns `None`, and the raw carrier contains a false status and an inactive
@@ -52,22 +52,10 @@ result pointer. The [ABI review](ABI-REVIEW.md) and [adoption record](ABI-ADOPTI
 document the adjustment. Consult the [API review](API-REVIEW.md) and
 [diagnostic review](DIAGNOSTICS.md) for compiler-side expectations.
 
-## Replay and retained scope
+## Original qualification
 
-With the compiler tools built, Clang and Rust on `PATH`, set `LAKE` to the
-absolute path of the Lake executable for [Core’s toolchain](../../../core/lean-toolchain).
-The [runner](runtime.py) reads the original fixture revision from Git and
-requires a dedicated directory under `/tmp`. The candidate consumes the
-passing baseline report from that same directory.
-
-```sh
-out=$(mktemp -d /tmp/vive-host-fields.XXXXXX)
-python3 surface/tests/host-fields/runtime.py --phase baseline --output "$out" --lake "$LAKE" &&
-  python3 surface/tests/host-fields/runtime.py --phase candidate --output "$out" --lake "$LAKE"
-```
-
-Inspect `baseline-report.json` and `candidate-report.json` for the source
-revision, tool versions, command statuses and observations. The original
-qualification used an earlier producer. Its [release packet](EVIDENCE-20261112.md)
-preserves the input tapes, observer diffs and failures. The
-[original report guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/host-fields/README.md) records the full counts and exclusions.
+The original [candidate](candidate.vive), [provider](provider.vive) and
+[runner](runtime.py) belong to the revisions in the
+[release packet](EVIDENCE-20261112.md). It preserves the input tapes, raw
+observer diffs and failures. For the earlier results and exclusions, see the
+[original report guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/host-fields/README.md).

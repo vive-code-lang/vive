@@ -2,6 +2,20 @@
 
 The current [DefraDB port](https://github.com/vive-code-lang/defradb) borrows planner inputs through the [ordering worker](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/ordering.vive). This pilot explores what it costs to pack those inputs and copy them across the call boundary. Follow [the interop experiments](INTEROP.md) from prepared tokens to direct host fields. For comparisons involving the query planner, see the [DefraDB study guide](../../../benchmarks/studies/defradb/README.md).
 
+## Try a borrowed order
+
+[host.vive](host.vive) publishes `ordering_host` and its four host schemas.
+From the repository root, supply a snapshot of an order and an index.
+
+```sh
+./vive run core/bench/defradb-ordering/host.vive --entry ordering_host \
+  --inputs '[{"conditions":[{"fields":["sku"],"desc":false}]},{"fields":[{"name":"sku","desc":true}]}]'
+```
+
+The field names match and the sort directions differ, so the result is 2
+(reverse). See the [host field tests](../../../surface/tests/host-fields/README.md)
+for Rust callback histories using these schemas.
+
 ## What crosses the boundary
 
 `ordering.vive` implements the whole `can_be_ordered_by_index` helper from Rust
