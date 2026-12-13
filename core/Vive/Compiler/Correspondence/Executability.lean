@@ -22,9 +22,13 @@ theorem Executable.instantiated (h : Executable p root n) : Typed.Instantiated p
 theorem Specialized.keyless (h : Specialized op) : KeyLower.keyOperand? (.step op y z) = none := by
   cases op <;> first | rfl | contradiction
 
+theorem Specialized.closed_integer (h : Specialized op) : Typed.ClosedInteger op := by
+  cases op <;> first | trivial | contradiction
+
 theorem Executable.sequential (h : Executable p root n) (typed : Typing.WellTyped p root n)
     (ordinary : Typed.Unscheduled p) : Typed.Sequential p root n :=
-  fun visit site => Typed.unscheduled_op ordinary (Typing.reachable_typed typed visit.reached).1 site (h.visit visit site).keyless
+  fun visit site => Typed.unscheduled_op ordinary (Typing.reachable_typed typed visit.reached).1 site
+    (h.visit visit site).keyless (h.visit visit site).closed_integer
 
 theorem Executable.aligned (cert : Alignment.Certificate p q root) (library : ResolvedProgram q)
     (typed : Typing.WellTyped p root n) : Executable p root n := by
@@ -40,6 +44,7 @@ theorem Executable.direct (mono : Typed.Monomorphic p) (clean : Typed.NoKeys p)
   constructor
   intro q pc op y z visited site
   have hold := clean _ (Typing.reachable_typed typed visited.reached).1 _ _ site
+  have closed := mono.closed_integer typed visited.reached site
   cases op <;> first | trivial | contradiction | exact mono.instantiated typed visited site
 
 theorem ResolvedProgram.decline (ready : ResolvedProgram p) : ResolvedProgram p.declineAssembly := by
