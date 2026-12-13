@@ -178,21 +178,59 @@ theorem Value.span (v : Value s word t bare actual) : Span s t ∧ s.pos < t.pos
     exact ⟨Span.advance.trans tail,tail.2⟩
   · rw [←v.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
 
+def Isolated (s : Cursor) (last : Nat) : Prop :=
+  let i := s.pos - 1
+  let left := s.pos = 0 ∨ ¬Layout.Template.Touch s.tokens i ∨ s.tokens[i]!.text ∈ ["[","(",","]
+  let right := ¬Layout.Template.Touch s.tokens (s.pos+last) ∨ (token s (last+1)).text ∈ [",","]",")","<eof>"]
+  left ∧ right
+
+private theorem isolated_iff : Frame.Family.isolated s last ↔ Isolated s last := by
+  simp [Frame.Family.isolated,Isolated,← Layout.Template.adjacent_iff,or_assoc,token,Cursor.tokenAt,Nat.add_assoc]
+
+def NumberFits (s : Cursor) (n : Frame.Family.NumberCell) : Prop :=
+  ∀ i ∈ n.typeAt?, ∃ r, Frame.StaticWord.integer? (token s i).text = some r ∧
+    r.lower ≤ n.number ∧ n.number ≤ r.upper
+
+private theorem admits_iff (s : Cursor) (n : Frame.Family.NumberCell) :
+    n.admits s ↔ NumberFits s n := by
+  unfold Frame.Family.NumberCell.admits NumberFits
+  cases n.typeAt? with
+  | none => simp
+  | some i =>
+    have at_i : s.tokenAt (s.pos+i) = token s i := rfl
+    cases h : Frame.StaticWord.integer? (token s i).text <;>
+      simp [at_i,h,Vive.Core.IntDomain.contains,Vive.Core.IntDomain.full]
+
 def RowValue (s : Cursor) (v : String) (t : Cursor) : Prop :=
-  if Parser.power (token s).text = 0 then Value s v t else
-    let i := s.pos - 1
-    let left := s.pos = 0 ∨ ¬Layout.Template.Touch s.tokens i ∨ s.tokens[i]!.text ∈ ["[","(",","]
-    let right := ¬Layout.Template.Touch s.tokens s.pos ∨ (token s 1).text ∈ [",","]",")","<eof>"]
-    (left ∧ right) ∧
-      (token s).text = v ∧ advance s = t
+  if (token s).text.front.isDigit then (token s).text = v ∧ advance s = t else
+  if let some n := Frame.Family.numberCell? s then
+    n.spelling s = v ∧ {s with pos := s.pos+n.last+1} = t ∧ NumberFits s n ∧ Isolated s n.last
+  else if Parser.power (token s).text = 0 then Value s v t else
+    Isolated s 0 ∧ (token s).text = v ∧ advance s = t
 
 theorem rowValue_iff : Reads Frame.Family.rowValue s v t ↔ RowValue s v t := by
-  by_cases plain : Parser.power (token s).text = 0 <;>
-    simp [Frame.Family.rowValue,RowValue,plain,value_iff,←Layout.Template.adjacent_iff,reads_ite,
-      and_assoc,exists_and_left,and_comm,or_assoc]
+  unfold Frame.Family.rowValue RowValue
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  have here : s.tokenAt = token s := rfl
+  simp only [here]
+  by_cases natural : (token s).text.front.isDigit
+  · simp [natural,and_assoc,exists_eq_left',and_comm]
+  simp only [natural,Bool.false_eq_true,↓reduceIte]
+  cases Frame.Family.numberCell? s with
+  | some c =>
+    simp only [← admits_iff]
+    by_cases valid : c.admits s <;> simp [valid,reads_ite,isolated_iff,and_left_comm,and_assoc,exists_and_left,and_comm]
+  | none =>
+    by_cases plain : Parser.power (token s).text = 0 <;>
+      simp [plain,value_iff,isolated_iff,reads_ite,
+        and_assoc,exists_and_left,and_comm,or_assoc]
 
 theorem RowValue.span (cell : RowValue s w t) : Span s t ∧ s.pos < t.pos := by
   unfold RowValue at cell
+  split at cell
+  · rw [←cell.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
+  split at cell
+  · rw [←cell.2.1]; exact ⟨⟨rfl,by dsimp; omega⟩,by dsimp; omega⟩
   split at cell
   · exact cell.span
   · rw [←cell.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩

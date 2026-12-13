@@ -133,6 +133,29 @@ pub fn caller(n) -> first second hits
             file.write_text(text)
             self.assert_rejected([NATIVE, 'export', file, 'caller', 'vive_caller'], error)
 
+    def test_generated_rows_preserve_signed_values_and_widths(self):
+        fn = self.export("""fragment Bounds
+  static for value in [
+    ..body
+  ]
+    value 1
+static table Additions =
+  static high := u8.max
+  expand Bounds
+    high
+  (i8(-128), -1)
+pub fn caller():word
+  total := 0
+  static for x y in Additions
+    total += word.from_bits(x +% y)
+  return total
+""", [])
+        assert observe(fn)[0] == 127
+        self.check_framed()
+        for cell, message in [("u8(-1)", "outside u8"), ("1-1", "separate integer cells")]:
+            self.source.write_text(f"static table Bad\n  {cell}\npub fn caller():word => 0\n")
+            self.assert_rejected([VIVE, "check", self.source], message)
+
     def test_fragment_inputs(self):
         (self.work / "pair.vive").write_text("""pub fragment Pair(syntax T, place score, saved:T, left, word:word)
   ..body

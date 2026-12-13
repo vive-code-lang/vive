@@ -165,8 +165,16 @@ private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
 private theorem rowValue : Ends Frame.Family.rowValue := by
   intro base term
   have scalar := value false term
+  have move (n : Nat) : After base (modify fun (c : Cursor) => {c with pos := c.pos+n+1}) := by
+    intro s _
+    exact ⟨rfl,by dsimp; omega⟩
   unfold Frame.Family.rowValue
-  resolve scalar
+  apply Total.After.bind _ _ Total.After.get
+  intro s
+  dsimp only
+  split
+  · resolve Total.After.take
+  cases Frame.Family.numberCell? s <;> simp only <;> resolve scalar, move
 
 theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
   intro base term s earlier

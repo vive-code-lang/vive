@@ -37,7 +37,7 @@ theorem Separator.span (h : Separator lines scalar s b t) : Span s t := by
       · rw [←h.2.2]; exact Span.advance.trans .advance
       · rw [←h.2.2]; exact .advance
 
-def tupleRows (s : Cursor) := (token (advance s)).text == "("
+def tupleRows (s : Cursor) := Frame.Family.tupleRow (advance s)
 
 def ItemLiteral (item : Reading α) (arity : Nat) (s : Cursor) (rows : Array (Array α)) (t : Cursor) :=
   (token s).text = "[" ∧

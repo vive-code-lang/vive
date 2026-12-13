@@ -422,13 +422,11 @@ structure Constant where
 def Constant.spelling (v : Constant) (scope : Scope) : String :=
   if v.boolean then toString (v.number != 0)
   else
-    let digits := toString v.number
-    match v.hint with
-    | .fixed t =>
-      let name := if scope.lexical?.isSome then t.name
-        else if t.ty == .word then "word" else t.domain.spelling
-      "(" ++ name ++ "(" ++ digits ++ "))"
-    | _ => if v.number < 0 then "(" ++ digits ++ ")" else digits
+    let ty := match v.hint with
+      | .fixed t => some (if scope.lexical?.isSome then t.name
+          else if t.ty == .word then "word" else t.domain.spelling)
+      | _ => none
+    integerSpelling ty v.number
 
 def expectedBool (path : String) (at_ : Site) : Except String α :=
   failAt path at_ "S_SYNTAX" "Expected a bool condition. Compare an integer with zero using != 0 or == 0."

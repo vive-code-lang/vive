@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Grammar.Shapes
+import ViveProofs.Parser.Family.Grammar.Number
 import ViveProofs.Parser.Path.Syntax
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
@@ -95,6 +95,19 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
 
 theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Syntax g rowCell s t := by
   unfold RowValue at h
+  split at h
+  · rename_i first
+    rw [←h.2]
+    have atom := src.at_ (t:=s) rfl
+    have form : Syntax g cell s (advance s) := by
+      rcases atom.number (.inl (.inl first)) with n | f
+      · exact (Syntax.lexical n).grant (valid.cells _ _ (by simp [values]))
+      · exact (Syntax.lexical f).grant (valid.cells _ _ (by simp [values]))
+    exact form.grant (valid.forms _ _ (by simp [named]))
+  split at h
+  · rename_i c found
+    rw [←h.2.1]
+    exact integerCell valid found h.2.2.1
   split at h
   · exact (value valid src h).grant (valid.forms _ _ (by simp [named]))
   · rename_i active

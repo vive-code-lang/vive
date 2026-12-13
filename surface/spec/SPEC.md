@@ -2645,6 +2645,12 @@ Here `base` and `extra` name the inputs of `score`. A second procedure can selec
 
 In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. For a written expression such as `10 {op} 2 * 3`, braces identify the operator before substitution. The substituted operator has its usual expression precedence. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
 
+Write `-1` as one cell and `- 1` for the subtraction operator and
+a separate integer. A primitive integer cell such as `i8(-128)`
+keeps its type through generated rows and fragment arguments.
+The reader checks its bounds even in an unused table. For
+`static for x in [u8(255)]`, `x +% 1` wraps to zero.
+
 Append `=` to a static table header to generate its rows with the
 selectors and fragments available to `static codes`. Each emitted line
 has the ordinary table row syntax. For example, the following table
@@ -3893,7 +3899,8 @@ family-body-rows = family-range | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] 
                  | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
-static-family-cell = family-constant | infix-op ;
+static-family-cell = family-constant | infix-op | static-family-number | "(", static-family-number, ")" ;
+static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;

@@ -78,8 +78,29 @@ theorem value (v : Value s w t bare) (h : Stream s) : Single w := by
     exact qualified q (dotted fields h.advance h.here) (h.advance.span fields.span)
   · rw [←v.2.1]; exact h.here
 
+theorem integerSpelling (name : Option String) (n : Int) (valid : ∀ k ∈ name, Single k) :
+    Single (Frame.integerSpelling name n) := by
+  have digits := integer n
+  unfold Frame.integerSpelling
+  cases name
+  case some k =>
+    have typed := valid k rfl
+    repeat' first | apply Single.append | exact typed | exact digits | decide
+  case none =>
+    dsimp only
+    split <;> repeat' first | exact digits | apply Single.append | decide
+
 private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := by
   unfold RowValue at h
+  split at h
+  · rw [←h.1]; exact input.here
+  split at h
+  · rw [←h.1]
+    unfold Frame.Family.NumberCell.spelling
+    apply integerSpelling
+    intro k mem
+    obtain ⟨i,_,rfl⟩ := Option.map_eq_some.mp mem
+    exact input.safe (t:={s with pos:=s.pos+i}) rfl
   split at h
   · exact value h input
   · rw [←h.2.1]; exact input.here

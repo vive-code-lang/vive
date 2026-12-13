@@ -3,6 +3,7 @@ import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Family.Template
+import Vive.Surface.Frame.Family.Integer
 
 /-! Read template names, place paths and literal rows. Calls and table
     arguments share this grammar before any collection is resolved. -/
@@ -86,17 +87,64 @@ def value (bare actual := false) : Parse String := do
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
 
+structure NumberCell where
+  last : Nat
+  typeAt? : Option Nat
+  number : Int
+
+def NumberCell.spelling (v : NumberCell) (s : Cursor) :=
+  integerSpelling (v.typeAt?.map fun i => (s.tokenAt (s.pos+i)).text) v.number
+
+def NumberCell.admits (v : NumberCell) (s : Cursor) :=
+  match v.typeAt? with
+  | none => true
+  | some i =>
+    (StaticWord.integer? (s.tokenAt (s.pos+i)).text).any fun r => (Core.IntDomain.full r).contains v.number
+
+/-- Recognize an integer stored as one cell, including its outer
+    parentheses when a table or fragment is read back from source. -/
+def numberCell? (s : Cursor) : Option NumberCell := do
+  let text := fun i => (s.tokenAt (s.pos+i)).text
+  let wrapped := text 0 == "("
+  let first := wrapped.toNat
+  let typed := text first != "-"
+  if typed then guard (text (first+1) == "(")
+  guard (Template.adjacent s.tokens (s.pos+first))
+  let value := if typed then first+2 else first
+  let neg := text value == "-"
+  let digits := value+neg.toNat
+  let n : Int ← number.value? (text digits)
+  let last := digits+typed.toNat+wrapped.toNat
+  if typed then guard (text (digits+1) == ")")
+  if wrapped then guard (text last == ")")
+  return ⟨last,if typed then some first else none,if neg then -n else n⟩
+
+def tupleRow (s : Cursor) := s.tokenAt.text == "(" && (numberCell? s).isNone
+
+def isolated (s : Cursor) (last : Nat) :=
+  let i := s.pos - 1
+  let left := s.pos == 0 || !Template.adjacent s.tokens i || ["[","(",","].contains s.tokens[i]!.text
+  let right := !Template.adjacent s.tokens (s.pos+last) ||
+    [",","]",")","<eof>"].contains (s.tokenAt (s.pos+last+1)).text
+  left && right
+
 /-- Static rows also admit single infix tokens. Call payloads keep the value grammar. -/
 def rowValue : Parse String := do
-  let t ← peek
-  if Parser.power t.text == 0 then value else
-    let s ← get
-    let next ← peekAt 1
-    let i := s.pos - 1
-    let left := s.pos == 0 || !Template.adjacent s.tokens i || ["[","(",","].contains s.tokens[i]!.text
-    let right := !Template.adjacent s.tokens s.pos || [",","]",")","<eof>"].contains next.text
-    if left && right then return (← take).text
-    syntaxError t "expected a standalone infix operator"
+  let s ← get
+  let t := s.tokenAt
+  if t.text.front.isDigit then return (← take).text
+  if let some v := numberCell? s then
+    unless isolated s v.last do syntaxError t "separate integer cells by space or comma"
+    unless v.admits s do
+      let name := s.tokenAt (s.pos+v.typeAt?.getD 0)
+      syntaxError name <| if (StaticWord.integer? name.text).isSome
+        then s!"'{v.number}' is outside {name.text}"
+        else s!"expected a primitive integer type, found '{name.text}'"
+    modify fun c => {c with pos := c.pos+v.last+1}
+    return v.spelling s
+  if Parser.power t.text == 0 then value
+  else if isolated s 0 then return (← take).text
+  else syntaxError t "expected a standalone infix operator"
 
 def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
   let mut out := #[]
@@ -112,7 +160,8 @@ def moreTableCells : Parse Bool := do
   return t.text != "," && t.text != "<eof>"
 
 def tableRow : Parse (Array String) := do
-  if ← accept "(" then
+  if tupleRow (← get) then
+    expect "("
     let fields ← series rowValue (accept ",")
     expect ")"
     return fields
@@ -194,7 +243,7 @@ def readLiteral (cell : Parse α) (arity : Nat) : Parse (Array (Array α)) := do
   expect "["
   if ← accept "]" then return #[]
   let first ← peek
-  let tuple := first.text == "("
+  let tuple := tupleRow (← get)
   series (readRow cell tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
 
 abbrev literal := readLiteral rowValue

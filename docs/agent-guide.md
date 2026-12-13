@@ -1326,7 +1326,7 @@ pub fn rgb(i:word): word
 
 `..Gains:u8` fixes field order. Named table cells are literal. Their names use the selector’s scope. Inline lists see enclosing bindings. In `static for field in Color`, write `p.{field}`, `Code::{field}` or `{field}: value` to substitute a name. Bare fields, members and labels stay literal.
 
-`static for op n in [+% 1, *% 2]` with body `x op= n` adds one then doubles, wrapping both. Infix operators retain their normal precedence.
+`static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 
 `tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op.len` for dense ordinals.
 
@@ -1340,7 +1340,7 @@ fragment Clamp(place dst, input, ceiling:word)
   dst = capped
 
 static table Widths
-  small 4, large 8
+  small 4, large u8(8)
 
 static table Limits =
   static for size bits in Widths
@@ -1357,7 +1357,7 @@ instantiate Caps(Limits)
 pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Fragments require `expand` and share the caller’s refusal path. Literals, defaults, constructors and built-ins resolve where written, even in `static for`. Generated declarations first see siblings from their `instantiate`, including interfaces for `impl` and `dynamic`. Arguments and inline list cells keep their scope. A composed name follows its first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can combine private names with client arguments. In `row.length()?`, the file supplying `length` selects the method.
+Input 40 yields 15 and 40. Cells retain integer widths. Fragments require `expand` and share the caller’s refusal path. Literals, defaults, constructors and built-ins resolve where written, even in `static for`. Generated declarations first see siblings from their `instantiate`, including interfaces for `impl` and `dynamic`. Arguments and inline list cells keep their scope. A composed name follows its first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can combine private names with client arguments. In `row.length()?`, the file supplying `length` selects the method.
 
 - `x`, `x:T` or `x:T[]` saves one value. `place dst` binds one path. Both initialize in argument order. `static n` binds a constant. `syntax term` passes names, groups like `%State` or expressions evaluated zero or more times. Group compound arguments. Defaults see earlier inputs. Pass every caller place. Body `..` sees fragment inputs and locals. Declarations, loop binders and labels are private. Share names with `syntax out`. Declare scratch places like `local high` for `mulhi high a b`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument. If a family ends with a procedure header, indent its body under `instantiate`.

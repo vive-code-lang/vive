@@ -2,6 +2,7 @@
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Parser.Family.Grammar.Input
 import ViveProofs.Parser.ValueShapes
+import ViveProofs.Surface.Intrinsic
 
 /-! EBNF forms needed by the definition and application readers.
     Schema inclusion and the reserved-word table can be established
@@ -59,7 +60,16 @@ def values : Rules := [
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 
-def named : Rules := ValueShapes.operators ++ [
+abbrev rowNumber := ref "static-family-number"
+abbrev primitive := Rule.alt (literal "word") (ref "integer-type")
+def numbers : Rules := [
+  ("static-family-cell", rowNumber), ("static-family-cell", paren rowNumber),
+  ("static-family-number", literal "-" ⋅ Rule.token "INT"),
+  ("static-family-number", primitive ⋅ paren (ref "signed-integer")),
+  ("signed-integer", optional (literal "-") ⋅ Rule.token "INT")] ++
+  ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
+
+def named : Rules := ValueShapes.operators ++ numbers ++ [
   ("family-parameter", ident), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),

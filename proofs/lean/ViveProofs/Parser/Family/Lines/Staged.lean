@@ -23,18 +23,18 @@ private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single (
   unfold Vive.Surface.Frame.StaticWord.Constant.spelling
   split
   · cases v.number != 0 <;> decide
-  · have digits := integer v.number
-    cases v.hint <;> dsimp only
+  · apply integerSpelling
+    cases v.hint <;> simp only [Option.isSome_none,Bool.false_eq_true,↓reduceIte]
     case fixed t =>
-      simp only [Option.isSome_none,Bool.false_eq_true,↓reduceIte]
       have rep : Single t.domain.rep.spelling := by
         unfold Vive.Core.IntRep.spelling
         repeat' first | apply Single.append | exact number _ | decide | split
       have ty : Single t.domain.spelling := by
         unfold Vive.Core.IntDomain.spelling
         repeat' first | exact rep | apply Single.append | exact integer _ | decide | split
-      repeat' first | exact ty | exact digits | apply Single.append | decide | split
-    all_goals split <;> repeat' first | exact digits | apply Single.append | decide
+      split <;> simp [ty]
+      decide
+    all_goals simp
 
 theorem directiveValues (read : Staged.Request path line n env books previous d sources) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨ts,scan,start⟩ := read

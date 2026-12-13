@@ -35,20 +35,24 @@ private theorem cells (h : Series (Reads Frame.Family.rowValue) (Reads (more tup
 theorem row (read : Reads Frame.Family.tableRow s vs t) :
     0 < vs.size ∧ ∃ tuple, Row tuple vs.size s vs t := by
   unfold Frame.Family.tableRow at read
-  obtain ⟨b,u,left,tail⟩ := (reads_bind ..).mp read
-  cases b
-  · obtain ⟨_,rfl⟩ := reads_accept_no.mp left
+  simp only [reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left'] at read
+  by_cases tuple : Frame.Family.tupleRow s
+  case neg =>
+    simp only [tuple,Bool.false_eq_true,↓reduceIte] at read
+    have tail := read
     change Reads (Frame.Family.series Frame.Family.rowValue (more false)) s vs t at tail
     have seq := series_iff.mp tail
     exact ⟨by simpa using List.length_pos_iff.mpr seq.nonempty,
       false,rfl,_,_,rfl,cells seq rfl,rfl⟩
-  · obtain ⟨values,v,body,end_⟩ := (reads_bind ..).mp tail
+  · simp only [tuple,↓reduceIte] at read
+    obtain ⟨_,u,left,tail⟩ := (reads_bind ..).mp read
+    obtain ⟨values,v,body,end_⟩ := (reads_bind ..).mp tail
     obtain ⟨_,w,right,done⟩ := (reads_bind ..).mp end_
     obtain ⟨rfl,rfl⟩ := (reads_pure _).mp done
     change Reads (Frame.Family.series Frame.Family.rowValue (more true)) _ _ _ at body
     have seq := series_iff.mp body
     exact ⟨by simpa using List.length_pos_iff.mpr seq.nonempty,
-      true,rfl,_,_,reads_accept_yes.mp left,cells seq rfl,reads_expect.mp right⟩
+      true,rfl,_,_,reads_expect.mp left,cells seq rfl,reads_expect.mp right⟩
 
 theorem entry (read : Reads Frame.Family.tableLine s line t) (found : (site_,vs) ∈ line.toList) :
     ∃ start stop tuple, site_ = (token start).toSite ∧ 0 < vs.size ∧
