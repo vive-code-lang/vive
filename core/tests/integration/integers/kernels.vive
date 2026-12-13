@@ -136,7 +136,7 @@ pub fn combine(raw:u8, base:i16) -> out:i16
 
 pub fn flagged_step(raw:u8) -> out:word
   present:bool := raw != 0
-  count := present + (raw + true)
+  count := word(present) + (raw + true)
   return count
 
 pub fn combine_scores(x:Score, y:WideScore) -> result:WideScore

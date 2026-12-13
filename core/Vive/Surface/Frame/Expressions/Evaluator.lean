@@ -54,22 +54,39 @@ def Evaluator.coordinateInput (eval : Evaluator) (e : Expr) : Compile String := 
   castInto e.site dst src
   return dst
 
-/-- Read a scalar loan at its own width before choosing the
-    operation. A Boolean still supplies the word zero or one. -/
-def Evaluator.numberInput (eval : Evaluator) (e : Expr) (promoteBool := true)
-    (expected : Option String := none) : Compile String := do
+/-- Read a scalar loan at its own width before promoting a Boolean. -/
+@[inline] private def readNumber (eval : Evaluator) (e : Expr)
+    (expected : Option String) (boolean : String → Compile String) : Compile String := do
   let src ← eval.value e none expected
   let some ty ← placeType src | return src
   if ty == "word" then return src
   let s ← get
   match s.shapes.scalar? ty with
-  | some .boolean => if promoteBool then boolWord e.site src else pure src
+  | some .boolean => boolean src
   | some _ => return src
   | none =>
     let some elem := (s.calls.storageType? ty).bind s.shapes.scalarReferent? | return src
     let out ← freshSlot elem
     emit e.site ["dup",out,src]
-    if promoteBool && s.shapes.boolean elem then boolWord e.site out else pure out
+    if s.shapes.boolean elem then boolean out else pure out
+
+def Evaluator.numberInput (eval : Evaluator) (e : Expr) (promoteBool := true)
+    (expected : Option String := none) : Compile String :=
+  readNumber eval e expected fun src => if promoteBool then boolWord e.site src else pure src
+
+private def booleanError (e : Expr) (dest : Option String) (ty : String) : Compile α := do
+  let arg := if let .boolean _ b := e then toString b else "predicate"
+  conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
+
+private def booleanPeer (e other : Expr) (dest : Option String) : Compile (Option (String × Core.IntDomain)) := do
+  let peer ← if contextualInteger other || booleanSyntax other then pure "bool" else numberType other
+  let target ← if peer == "bool" then pure (← dest.mapM placeType).join else pure (some peer)
+  let some name := target <|> if negativeAtom other then some "i64" else none | return none
+  let some ty := (← get).shapes.scalar? name | return none
+  if ty.intDomain?.isNone then return none
+  let some domain := (scalarFit .boolean ty false).promotion? |
+    booleanError e dest name
+  return some (name,domain)
 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option String := none) : Compile String := do
   -- A place already fixes the common width of a widening literal.
@@ -86,10 +103,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       let place ← resolveOperand {base with text := ".".intercalate (base.text :: fields)} (required := false)
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
-  if e matches .boolean .. then
-    let ty ← if contextualInteger other || (other matches .boolean ..) then pure (← dest.mapM placeType).join
-      else pure (some (← numberType other))
-    return ← eval.word e none ty
+  if booleanSyntax e then return ← eval.word e none ((← booleanPeer e other dest).map Prod.fst)
   let explicit ← contextualFloat e
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
@@ -108,7 +122,9 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       else pure (some (← numberType other))
     if let some t := ty.filter (← get).shapes.fixedInteger then
       return ← eval.value e (some (← freshSlot t))
-  eval.numberInput e
+  readNumber eval e none fun src => do
+    let some (ty,domain) ← booleanPeer e other dest | boolWord e.site src
+    promoteInteger e.site src ty domain
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
     (mixed := false) (shifted := false) : Compile (String × String) := Observe.group do
@@ -242,8 +258,7 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
   let shapes := (← get).shapes
   if !explicit then
     if let some ty := target.filter shapes.needsConstructor then
-      let arg := if let .boolean _ b := e then toString b else "predicate"
-      conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
+      booleanError e dest ty
   if let .boolean s b := e then return ← assignBoolean s dest b
   let some ty := target | eval.selectWord e dest 1 0
   let some form := shapes.predicateForm? ty | eval.selectWord e dest 1 0

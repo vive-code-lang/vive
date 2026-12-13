@@ -133,10 +133,11 @@ def Hint.conflict (x y : String) : Hint :=
 
 def Hint.join (scope : Scope) : Hint → Hint → Hint
   | .literal p, .literal q => .literal (p || q)
+  | .literal signed, .boolean | .boolean, .literal signed => .fixed (.default signed)
   | .literal _, h | h, .literal _ => h
   | .boolean, .boolean => .boolean
   | .boolean, .fixed t | .fixed t, .boolean =>
-    if scope.shapes.needsConstructor t.name then .conflict "bool" t.name else .fixed t
+    if (scalarFit .boolean t.ty false).promotion?.isSome then .fixed t else .conflict "bool" t.name
   | left@(.fixed a), right@(.fixed b) =>
     if a.ty == b.ty || (scope.shapes.widening? b.name a.name).isSome then left
     else if (scope.shapes.widening? a.name b.name).isSome then right
@@ -144,10 +145,18 @@ def Hint.join (scope : Scope) : Hint → Hint → Hint
   | h@(.invalid ..), _ | _, h@(.invalid ..) => h
 
 def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
-  if negativeAtom (.unary op x) then .literal true else if op.text == "!" then .boolean else h
+  if negativeAtom (.unary op x) then .literal true
+  else if op.text == "!" then .boolean
+  else if h matches .boolean then
+    if op.text == "~" then .invalid "bitwise complement requires an integer"
+    else .fixed (.default false)
+  else h
 
 def dataHint (scope : Scope) (kind : Option IntegerOp) (a b : Hint) :=
-  if kind.any IntegerOp.shifts then a else Hint.join scope a b
+  let h := if kind.any IntegerOp.shifts then a else Hint.join scope a b
+  if h matches .boolean then
+    if kind == some .xor then h else .fixed (.default false)
+  else h
 
 def callHint (scope : Scope) (cast? : Option Conversion) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then Hint.join scope (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
@@ -156,7 +165,7 @@ def callHint (scope : Scope) (cast? : Option Conversion) (op : Token) (n : Nat) 
 
 def Hint.resolve (path : String) (op : Token) (context : Option Integer) : Hint → Except String Integer
   | .literal signed => pure (context.getD (.default signed))
-  | .boolean => pure (context.getD (.full ⟨false,.u64⟩))
+  | .boolean => pure (.default false)
   | .fixed t => pure t
   | .invalid msg => failAt path op.toSite "S_SYNTAX" msg
 
@@ -183,11 +192,17 @@ def inputHint (scope : Scope) (cast? : Option Conversion) (op : Token)
     let hints : Array Hint := Array.ofFn arg
     let some name := scope.shapes.intervalPeer? args (hints.map Hint.type)
       | return .fixed (.full ⟨false,.u64⟩)
-    let context := (hints.find? (·.type == name)).getD (.literal false)
-    let subject : Hint := match (hints[0]? : Option Hint) with
-      | some (.fixed t) => .fixed t
-      | _ => context
-    for h in hints.push context do
+    let peer := (hints.find? (·.type == name)).getD (.literal false)
+    -- Resolve the subject inside the predicate, before the enclosing
+    -- operation can constrain the Boolean result.
+    let subject : Hint := match (hints[0]? : Option Hint), peer with
+      | some (.fixed t), _ => .fixed t
+      | _, .literal signed => .fixed (.default signed)
+      | _, other => other
+    if let (.fixed t, some n) := (subject, args[0]?.bind integerAtom?) then
+      if !t.domain.contains n then return .invalid s!"static value is outside {t.name}"
+    let context := if peer matches .literal .. then subject else peer
+    for h in hints do
       if let conflict@(.invalid ..) := Hint.join scope subject h then return conflict
     return context
   return result

@@ -187,7 +187,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
-    if (IntegerOp.shift? op.text).isSome then return ← numberHint (bindingHint true x)
+    if (IntegerOp.shift? op.text).isSome then return arithmeticType (← numberHint (bindingHint true x))
     let operand := bindingHint (projecting || commonArithmetic op.text || op.text == "^")
     let left ← numberHint (operand x)
     let right ← numberHint (operand y)
@@ -235,7 +235,8 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return ← (← resolvePlace op arg).borrowType op
     if negativeAtom e then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
-    if op.text == "~" || op.text == "-" then return ← numberHint (bindingHint true arg)
+    if op.text == "~" then return ← numberHint (bindingHint true arg)
+    if op.text == "-" then return arithmeticType (← numberHint (bindingHint true arg))
     if projecting && op.text == "edit" then return ← bindingType arg
   | _ => pure ()
   return "word"

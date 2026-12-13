@@ -142,7 +142,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 | Need | Expression or rule |
 | --- | --- |
 | Checked conversion | `T(x)`. Numeric type names are reserved for conversions in `fn` and `proc`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
-| Wide arithmetic | Widen first. `word(x + 1)` adds at `x`’s width. |
+| Wide arithmetic | For `x:u8` and `b:bool`, `word(x + b)` adds at byte width. Widen first. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts of any integer type wrap modulo the data width. |
 | Bit patterns | `x.bits` gives a word. `i8.from_bits(0b1111_1111)` keeps the low byte (−1). `u8(256)` refuses. |
 | Limits | `T.min`, `T.max`, e.g. `word.max`. |

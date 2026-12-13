@@ -200,6 +200,31 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         assert observe(fn, 1, 0, False) == (0, 255, 0)
         self.check_framed()
 
+    def test_boolean_values_take_the_integer_peer_width(self):
+        fn = self.export("""type Flag = bool
+fn next(x:&Flag):i8 => i8(127) +% x
+pub fn caller(on:Flag) -> narrow delta first:word
+  static offset := i8(3) *% (-128 + true)
+  n := u8(255) +% (on == true)
+  d := next(&on)? - offset
+  let small:u8
+  small = min(on, 2)
+  return n, word(d), small
+
+""", [c.c_bool])
+        assert observe(fn, False) == (255, 508, 0)
+        assert observe(fn, True) == (0, 253, 1)
+        self.check_framed()
+
+    def test_interval_values_have_their_own_width(self):
+        fn = self.export("""pub fn caller(on:bool):word
+  static start := u8(255) +% (-1 in -2..=1)
+  return start + ((on == true) in -1..=0)
+""", [c.c_bool])
+        assert observe(fn, False)[0] == 1
+        assert observe(fn, True)[0] == 0
+        self.check_framed()
+
     def test_literal_extrema_take_the_peer_width(self):
         fn = self.export("""fn max(a b:word):word => a + b + 256
 pub fn caller(x:u8) -> least low wide:word

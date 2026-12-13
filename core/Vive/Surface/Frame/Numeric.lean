@@ -93,9 +93,19 @@ def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option
   else guard elem.isScalar
   return elem.spelling
 
+/-- A Boolean alias and a shared Boolean have the same numeric role
+    as a direct Boolean. Keep every integer's declared identity. -/
+@[inline] def RecordShapes.resolvedNumberType (shapes : RecordShapes) (resolve : String → Option Core.Ty)
+    (ty : String) : Option Core.Ty → String
+  | some .boolean => "bool"
+  | some _ => ty
+  | none => ((resolve ty).bind shapes.scalarReferent?).getD ty
+
 def RecordShapes.numberType (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
-  if ty == "word" || (shapes.scalar? ty).isSome then ty
-  else ((resolve ty).bind shapes.scalarReferent?).getD ty
+  if ty == "word" then ty else shapes.resolvedNumberType resolve ty (shapes.scalar? ty)
+
+/-- A Boolean used as shift data or in unary arithmetic supplies a word. -/
+def arithmeticType (ty : String) := if ty == "bool" then "word" else ty
 
 structure IntegerRead where
   fit : IntegerFit
@@ -243,7 +253,12 @@ def negatedInteger? : Expr → Option Nat
   | .unary {text := "-", ..} (.literal _ n) => some n
   | _ => none
 
+def integerAtom? : Expr → Option Int
+  | .literal _ n => some n
+  | e => (negatedInteger? e).map fun n => -(n : Int)
+
 def integerAtom (e : Expr) := (e matches .literal ..) || (negatedInteger? e).isSome
+def immediateNumber (e : Expr) := integerAtom e || (e matches .boolean ..)
 def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
 
 /-- Two integer literals need a signed domain if either is negative. -/
@@ -303,15 +318,16 @@ private def untyped : Expr → Bool
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     (left right : String) (widen := true) : String := Id.run do
   if left == "word" && right == "word" then return "word"
-  let b := untyped rhs
+  let b := untyped rhs || right == "bool"
   -- A literal on the right needs no second traversal of a typed prefix.
   if b && shapes.fixedInteger left then return left
-  let a := untyped lhs
+  let a := untyped lhs || left == "bool"
   if widen && !a && !b then
-    let x := if left == "bool" then "word" else left
-    let y := if right == "bool" then "word" else right
-    if (shapes.widening? y x).isSome then return x
-    if (shapes.widening? x y).isSome then return y
+    if (shapes.widening? right left).isSome then return left
+    if (shapes.widening? left right).isSome then return right
+    -- A typed word cannot inherit a narrower width from the other arm.
+    if (left == "word" && shapes.fixedInteger right) ||
+        (right == "word" && shapes.fixedInteger left) then return "word"
   if !a && shapes.fixedInteger left then return left
   if (!b || a) && shapes.fixedInteger right then return right
   return (shapes.floatPair? left right).getD "word"
@@ -348,10 +364,7 @@ def MatchKey.captureType : MatchKey → String
 
 def MatchKey.literal? (key : MatchKey) (e : Expr) : Except String (Option Nat) := do
   let .encoded _ d bias := key | return none
-  let n : Int ← match e with
-    | .literal _ n => pure (Int.ofNat n)
-    | .unary {text := "-", ..} (.literal _ n) => pure (-Int.ofNat n)
-    | _ => return none
+  let some n := integerAtom? e | return none
   unless d.contains n do throw s!"match key {n} is outside {d.lo}..={d.hi}"
   return some (Core.intWord n + bias).toNat
 
@@ -369,7 +382,7 @@ def RecordShapes.intervalPeer? (shapes : RecordShapes) (args : Array Expr) (type
 def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   match peer? with
   | none => "word"
-  | some peer => if untyped e then peer else ty
+  | some peer => if ty == "bool" || untyped e then peer else ty
 
 /-- The receiver supplies precision to decimal literals. Integer
     selections keep the common operand width unless both arms are untyped. -/
@@ -377,7 +390,7 @@ def RecordShapes.selectionType? (shapes : RecordShapes) (a b : Expr)
     (x y : String) (context : Option String := none) : Option String := do
   if let some ty := context.bind shapes.floatName? <|> shapes.floatPair? x y then return ty
   if let some ty := context.filter shapes.fixedInteger then
-    if contextualInteger a && contextualInteger b then return ty
+    if (contextualInteger a || x == "bool") && (contextualInteger b || y == "bool") then return ty
   (some (shapes.operandType a b x y)).filter shapes.fixedInteger
 
 /-- Select a typed operation from the data operands, then the context.

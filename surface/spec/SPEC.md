@@ -4558,6 +4558,14 @@ only literal data takes the type of its peer or, without a typed peer,
 the destination. A shift count has its own type. For `x:u8`,
 `(255 +% 1) + x` yields `x`, even into a word. In `step := 1 << x`,
 the data defaults to a word, so a count of 8 yields 256.
+A Boolean operand takes the type of a structural integer peer that
+admits both 0 and 1. For `x:u8` equal to 255 and `on:bool` true,
+`x +% on` yields 0 and `x +% word(on)` yields 256. A literal, a
+comparison, a call result and a shared Boolean supply the same value.
+Use `T(on)` for a nominal domain or a generic integer `T`.
+Interval membership resolves its subject and bounds together before
+the result takes an integer width. In `u8(255) +% (-1 in -2..=1)`,
+the interval uses signed values and the sum wraps to zero.
 A conversion or procedure call supplies its resolved result type even
 when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
 wraps to 0 and `word(1) +% v` widens `v` and yields 256.

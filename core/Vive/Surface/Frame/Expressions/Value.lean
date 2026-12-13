@@ -96,7 +96,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let context := (← dest.mapM placeType).join <|> expected
     let ty := ((← placeType x) <|> context).getD "word"
     let shapes := (← get).shapes
-    let ty := if arg matches .boolean .. then "bool" else ty
+    let ty := if booleanSyntax arg then "bool" else ty
     let mask ← if shapes.scalar? ty matches some (.var _) then do
         let ones ← freshSlot ty
         emit op.toSite ["int.wrap_sub",ones,"0","1"]
@@ -132,7 +132,7 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
       return ← scalarResult t.toSite ty dest expected (pick inputs[0]! inputs[1]!)
     return ← scalarResult t.toSite ty dest expected fun out => do
       let (x,y) ← eval.pair a b (some out)
-      let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
+      let x ← if immediateNumber a && immediateNumber b then assignSlot a.site (some (← freshSlot ty)) x else pure x
       let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
       pick x y out
   if let some ty := (← dest.mapM integerType?).join then

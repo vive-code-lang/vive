@@ -135,7 +135,7 @@ def numberHint (hint : Read String) : Read String := do
 
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
   if Surface.Frame.predicateSyntax (.binary op a b) then return "bool"
-  if (Surface.IntegerOp.shift? op.text).isSome then return ← numberHint lhs
+  if (Surface.IntegerOp.shift? op.text).isSome then return Surface.Frame.arithmeticType (← numberHint lhs)
   let left ← numberHint lhs
   let right ← numberHint rhs
   let shapes := (← read).source.environment.shapes
@@ -172,7 +172,8 @@ def typeFor : Expr → Read String
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
-    if op.text == "-" || op.text == "~" then return ← numberHint (typeFor arg)
+    if op.text == "-" then return Surface.Frame.arithmeticType (← numberHint (typeFor arg))
+    if op.text == "~" then return ← numberHint (typeFor arg)
     return "word"
   | .name n => do
     if n.isDecimal then return "f64"

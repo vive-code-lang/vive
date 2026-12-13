@@ -42,6 +42,11 @@ answer from a refused comparison.
 {"status":"ok","result":false}
 ```
 
+To increment a byte `x` when a Boolean `on` is true, use `x +% on`
+for a byte result that wraps at 255. Widen first with `word(x) + on`
+to keep 256. The [Boolean operand example](../source_forms/logical_calls/scalars.py)
+also uses a predicate, a shared Boolean and a static signed sum.
+
 ## Choose a bit width
 
 [raw_sum](generic.vive) adds two byte values during expansion.

@@ -94,7 +94,7 @@ private def complement (e : Expr) (t : Token) (input : Term) : Term :=
     let context := (← dst.mapM typeOf).join <|> expected
     let ty := ((← typeOf a) <|> context).getD "word"
     let shapes := (← read).source.environment.shapes
-    let ty := if input.term matches .boolean .. then "bool" else ty
+    let ty := if Surface.Frame.booleanSyntax input.term then "bool" else ty
     let ones ← if shapes.scalar? ty matches some (.var _) then do
         let mask ← temporary ty
         effect t.toSite "int.wrap_sub" [mask,"0","1"]
@@ -469,7 +469,7 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
       return ← receiveNumber s ty dst expected (pick inputs[0]! inputs[1]!)
     return ← receiveNumber s ty dst expected fun out => do
       let (x,y) ← a.pair b (some out)
-      let x ← if Surface.Frame.integerAtom a.term && Surface.Frame.integerAtom b.term then
+      let x ← if Surface.Frame.immediateNumber a.term && Surface.Frame.immediateNumber b.term then
         put a.term.site (some (← temporary ty)) x else pure x
       let (y,x) ← integerOperands s y x
       pick x y out

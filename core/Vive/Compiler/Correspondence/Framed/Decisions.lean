@@ -34,12 +34,24 @@ def Input.coordinateInput (x : Input) : Read String := do
   castInto x.term.site dst src
   return dst
 
+private def booleanPeer (other : Input) (dst : Option String) : Read (Option (String × Core.IntDomain)) := do
+  let peer ← if Surface.Frame.contextualInteger other.term || Surface.Frame.booleanSyntax other.term
+    then pure "bool" else other.numberType
+  let target ← if peer == "bool" then pure (← dst.mapM typeOf).join else pure (some peer)
+  let some name := target <|> if Surface.Frame.negativeAtom other.term then some "i64" else none | return none
+  let some t := (← read).source.environment.shapes.scalar? name | return none
+  if t.intDomain?.isNone then return none
+  let some domain := (Surface.Frame.scalarFit .boolean t false).promotion? | throw "incompatible Boolean peer"
+  return some (name,domain)
+
 def Input.number (x other : Input) (dst : Option String) : Read String := do
   if (x.term matches .field ..) && !mayWrite other.term then
     if let some fields := components x.term then
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
+  if Surface.Frame.booleanSyntax x.term then
+    return ← boolWord x.term.site (← x.readAs none ((← booleanPeer other dst).map Prod.fst))
   let explicit := contextualFloat (← read) x.term
   if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
     let target := (← dst.mapM floatPlace?).join
@@ -57,7 +69,12 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       else pure (some (← other.numberType))
     if let some t := ty.filter (← read).source.environment.shapes.fixedInteger then
       return ← x.eval (some (← temporary t))
-  x.numberInput
+  let src ← x.numberInput false
+  unless ← boolPlace src do return src
+  let some (ty,domain) ← booleanPeer other dst | boolWord x.term.site src
+  let out ← temporary ty
+  integerInto x.term.site (some domain) out src
+  return out
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     (mixed := false) (shifted := false) : Read (String × String) := do

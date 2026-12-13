@@ -20,9 +20,9 @@ def RecordShapes.choiceType (shapes : RecordShapes) (resolve : String → Option
   match shapes.scalar? x, shapes.scalar? y with
   | none, none => x
   | sx, sy =>
-    let x := if sx.isSome then x else shapes.numberType resolve x
-    let y := if sy.isSome then y else shapes.numberType resolve y
-    if shapes.boolean x && shapes.boolean y then "bool"
+    let x := shapes.resolvedNumberType resolve x sx
+    let y := shapes.resolvedNumberType resolve y sy
+    if x == "bool" && y == "bool" then "bool"
     else (shapes.selectionType? a b x y).getD "word"
 
 inductive PredicateForm where

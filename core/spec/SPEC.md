@@ -346,6 +346,12 @@ of `.bits` has type `word`, even when its receiver is a literal.
 Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`
 and copies the selected value before any widening.
+A Boolean paired with a structural integer that admits 0 and 1
+enters the operation at that integer width. Surface reads a shared
+Boolean before conversion. The unrestricted case uses `bool-word`
+and, for smaller or signed widths, `int.bits`.
+An interval with a Boolean subject and a signed integer bound
+compares the subject's 0 or 1 at the signed width.
 
 Byte membership uses the subject’s canonical word encoding.
 Sign extension keeps every negative subject distinct from every byte.
