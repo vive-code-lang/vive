@@ -114,7 +114,7 @@ end"
 /-- A failed extent proof cannot hide a guard added between loops.
     Each store also has its own preceding read as evidence. -/
 private def repeatedBounds : IO Unit := do
-  let body := "  for i in ..count\n    pos = 4 *% i\n    data.u32le[pos] = data.u32le[pos] ^ key\n"
+  let body := "  for i in ..count\n    pos = 4 *% i\n    data.u32le[@pos] = data.u32le[@pos] ^ key\n"
   let g ← IO.ofExcept (Vive.Compiler.fromSource (
     "fn run(edit data:mutbytes, count key:word)\n" ++ body ++ body ++ body ++
     "  guard count <= data.len >> 2\n" ++ body))
@@ -334,8 +334,8 @@ private def independentEdits : IO Unit := do
 private def narrowStores : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource
     "fn narrow(x:u16, edit dst:mutbytes)\n  dst.u16le[0] = word(x)\n\
-     fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key = x & 65535\n  row := table[0]\n  dst.u16le[row.len] = key\n\
-     fn block(x:word, edit dst:mutbytes)\n  base = x & 65532\n  for i in ..4\n    dst.u16le[2*i] = base + (i & 3)")
+     fn offset(x:word, table:bytes[], edit dst:mutbytes)\n  key = x & 65535\n  row := table[0]\n  dst.u16le[@row.len] = key\n\
+     fn block(x:word, edit dst:mutbytes)\n  base = x & 65532\n  for i in ..4\n    dst.u16le[@2*i] = base + (i & 3)")
   for name in ["narrow", "offset", "block"] do
     let p ← IO.ofExcept (g.procedure name)
     let plan := StoredWord.analyze p

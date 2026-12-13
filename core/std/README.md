@@ -664,7 +664,7 @@ imports std/view_fold
 
 fn sums(a b:bytes, n:word) -> left right:f32
   guard n
-  expand RowSums [x a, y b] n 4 src pos (src.f32le[pos])
+  expand RowSums [x a, y b] n 4 src pos (src.f32le[@pos])
   return x y
 ```
 
@@ -708,7 +708,7 @@ over unsigned words.
 
 ```vive
   expand FoldColumns 32 dst src columns rows start pitch base i
-    value = src.u32le[base + 4 * i]
+    value = src.u32le[@base + 4 * i]
     if value > dst.LE32[i] then dst.LE32[i] = value
 ```
 

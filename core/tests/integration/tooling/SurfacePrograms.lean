@@ -566,8 +566,8 @@ fn count val first last -> n
       break
     n +%= i
 fn swap bytes:mutbytes, big i j -> result
-  x = bytes.u16(big)[i]?
-  bytes.u16(big)[j] = x
+  x = bytes.u16(big)[@i]?
+  bytes.u16(big)[@j] = x
   return x
 fn includes val x -> result
   guard x in 0..255
