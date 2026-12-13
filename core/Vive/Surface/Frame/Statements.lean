@@ -289,7 +289,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
-  let values := members.valueNames? shapes calls logical.qualifier
+  let values := members.valueNames? shapes calls logical.qualifier (reserved.contains "min" || reserved.contains "max")
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {
     cursor := {

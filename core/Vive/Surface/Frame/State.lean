@@ -16,16 +16,6 @@ inductive BlockValue where
   | exit (ok : Bool)
   | slot (place? : Option String) (join : String) (keep : Nat)
 
-def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
-    (qualifier : String) : Option ValueNames :=
-  if members matches .none then Option.none
-  else some {
-    find? := members.find?
-    column? := members.column?
-    reflects := fun n => (n == "maskof" || n == "nameof") &&
-      !calls.contains n && (shapes.lookup? (calls.nominals.resolve n)).isNone &&
-      (qualifier.isEmpty || !calls.lexical (qualifier ++ n)) }
-
 /-- Actions for places whose lifetime ends at a structured scope boundary.
     A moved record is restored on refusal alone. -/
 structure Close where

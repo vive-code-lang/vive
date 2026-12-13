@@ -2958,6 +2958,8 @@ A selection keeps the common operand width. For `x:u8`,
 `max(x, 255) +% 1` yields zero. Use `word(max(x, 255)) + 1`
 to get 256. In `if keep then x else 255 +% 1`, the alternative
 wraps at eight bits, even if the receiver is a word.
+In `min(255 +% 1, 2, x)`, the first two operands also take the
+width of `x`. The sum wraps to zero and the minimum is zero.
 For a `u8` field and two words `x` and `y`,
 `set level(value: min(x y))?` checks the **selected** word.
 

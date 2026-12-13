@@ -151,7 +151,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `std.bitmap` has `bitmap_exchange(edit words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
+`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate left to right. Selections keep the common type. A typed operand sets the width of nested literal expressions. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 

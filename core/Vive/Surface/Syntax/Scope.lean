@@ -85,7 +85,7 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
 
 structure ValueNames where
   find? : String → Except String (Option Nat) := fun _ => pure none
-  reflects : String → Bool := fun _ => false
+  intrinsic : Token → Bool := fun _ => false
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
   column? : String → String → Except String (Option (ColumnName × Nat)) := fun _ _ => pure none
 

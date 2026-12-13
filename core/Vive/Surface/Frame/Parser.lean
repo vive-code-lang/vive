@@ -102,6 +102,25 @@ def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token)
       else pure name
   return some (s.nominals.call (target ++ t.text.drop name.length))
 
+/-- Mark intrinsic names in the same lexical scope as ordinary calls.
+    Literal extrema can inherit a width only when no declaration owns the name. -/
+def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
+    (qualifier : String) (extrema : Bool) : Option ValueNames :=
+  if (members matches .none) && !extrema then Option.none
+  else some {
+    find? := members.find?
+    column? := members.column?
+    intrinsic := fun t =>
+      let n := t.text
+      if extremum n then
+        match calls.definitionTarget? qualifier t with
+        | .error _ => false
+        | .ok actual =>
+          let target := actual.getD (calls.resolveTarget qualifier n).1
+          extremum target && !calls.contains target
+      else (n == "maskof" || n == "nameof") && !calls.contains n &&
+        (shapes.lookup? (calls.nominals.resolve n)).isNone && (qualifier.isEmpty || !calls.lexical (qualifier ++ n)) }
+
 def callAt (t : Token) : Compile String := do
   let st ← get
   match st.calls.definitionTarget? st.logical.qualifier t with

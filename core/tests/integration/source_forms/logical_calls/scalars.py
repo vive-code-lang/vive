@@ -141,6 +141,17 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         assert observe(fn, 1, 0, False) == (0, 255, 0)
         self.check_framed()
 
+    def test_literal_extrema_take_the_peer_width(self):
+        fn = self.export("""fn max(a b:word):word => a + b + 256
+pub fn caller(x:u8) -> least low wide:word
+  a := min(255 +% 1, 2, x)
+  y := x +% min(255 +% 1, 2)
+  return a, y +% 255, x +% max(1, 2)
+""", [c.c_uint8])
+        assert observe(fn, 1) == (0, 0, 260)
+        assert observe(fn, 255) == (0, 254, 514)
+        self.check_framed()
+
     def test_independently_typed_shift_count(self):
         source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0

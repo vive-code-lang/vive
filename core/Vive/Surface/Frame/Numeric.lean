@@ -203,7 +203,11 @@ def contextualInteger : Expr → Bool
   | .binary op x y =>
     contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
   | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
+  | .call t args => (t.role matches .numeric) && extremum t.text && args.attach.all fun a => contextualInteger a.val
+  | .propagate _ arg => contextualInteger arg
   | _ => false
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 private def untyped : Expr → Bool
   | .boolean .. => true

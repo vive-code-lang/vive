@@ -1297,6 +1297,9 @@ common integer type of `a` and `b`. A bare literal must fit that type.
 Two literal operands can take the receiver's type. Without a receiver
 they use `i64` if either is negative, otherwise `word`. A typed
 operand fixes the width of a literal expression in the other position.
+This includes nested selections whose values are all literal expressions.
+For `x:u8`, `min(255 +% 1, 2, x)` evaluates the sum at eight bits
+and selects 0. A declared procedure named `min` keeps its result type.
 The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
 always yields 0. A conditional evaluates only the selected arm.
 An extremum evaluates both operands once, in source order.

@@ -51,8 +51,8 @@ private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- after binding. A lexical function has a name but needs no slot.
   if privateName name then {cursor with placeNames := cursor.placeNames.insert name}
   else if let some values := cursor.values? then
-    if values.reflects name then
-      {cursor with values? := some {values with reflects := fun n => n != name && values.reflects n}}
+    if name == "maskof" || name == "nameof" || extremum name then
+      {cursor with values? := some {values with intrinsic := fun t => t.text != name && values.intrinsic t}}
     else cursor
   else cursor
 

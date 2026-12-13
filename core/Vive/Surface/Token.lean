@@ -43,7 +43,7 @@ inductive TokenRole where
   | spelling (name : String)
   | member (key : String)
   | column (name : ColumnName)
-  /-- A resolved numeric type, including a specialized lexical binder. -/
+  /-- A resolved numeric name, including an intrinsic operator. -/
   | numeric
   /-- A qualified input slot carries the path used in the caller's source. -/
   | groupInput (path : String)
