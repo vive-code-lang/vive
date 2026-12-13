@@ -483,16 +483,15 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 
 | Expression | Meaning |
 | --- | --- |
-| `src[first,count]` | Start and **length**. Empty windows may start at the end. |
-| `src[first..stop]` | Start and **exclusive end**. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
-| `edit dst[offset,size]` | Lend an exclusive window. |
+| `src[first,count]` | Start and length. Empty windows may start at the end. `edit` lends exclusively. |
+| `src[first..stop]` | Exclusive end. Either bound can be omitted. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
-| `dst.u16be[@at] = value` | Field and value must fit. |
-| `s:bytes<u24be>` | `s[i]` starts at byte `3*i`, `s[@i]` at byte `i`. `.len` counts whole cells, `.stride` is 3, `.bytes` includes tails. |
-| `for i, v in src.u32le` | Cell index and decoded word. Check tails first. |
+| `dst.u16(order)[@at] += n` | Zero selects little endian, otherwise big endian. Field and result must fit. |
+| `s:bytes<u24be>` | Same indexing. `s.stride` is 3, `s.len` counts whole cells, `s.bytes` includes tails. |
+| `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells, respectively. |
 
-Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Aliases like `type LE32 = bytes<u32le>` keep the same units. `[@a + b]` counts bytes. Read `i16.from_bits(src.u16le[i])`. Store `dst.u16le[i] = u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
+Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Aliases like `type LE32 = bytes<u32le>` keep these units. Read `i16.from_bits(src.u16le[i])`. Store `u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
 
 `layout.vive`
 

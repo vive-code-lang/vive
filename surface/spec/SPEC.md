@@ -2702,7 +2702,7 @@ A visible immutable table admits `table[index]` as an expression. The index is e
 
 [Packed reads](../SYNTAX.md#read-or-edit-packed-fields-in-place) accept byte
 views, octet slices, initialized octet buffers and arrays, shared references
-to them, and typed octet views. An indexed packed read returns a word. Normal
+to them, and typed octet views. An indexed packed integer read returns a word. Normal
 indexing still returns the declared element type. A packed write requires an
 editable array, buffer or view. With no explicit window, an assignment
 evaluates its index and right side before borrowing the destination for writing.
@@ -2729,7 +2729,17 @@ The inferred locals have the precision of the selected field. Array
 fields named `f32le` or `f64be` keep their ordinary indexed access.
 [Packed float example](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
-A packed byte access can select its byte order at runtime with `src.u32(order)[i]` for a cell or `src.u32(order)[@i]` for a byte offset. Zero selects little endian and any other value selects big endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls/packed.py)
+A packed access can select byte order at runtime with `src.u32(order)[i]`
+for a cell or `src.u32(order)[@i]` for a byte offset. Zero selects little
+endian and any other value selects big endian. A compound assignment such
+as `data[start..].u16(order)[i] += delta` opens the window, saves the
+order and index, reads the field, evaluates the right side and writes in
+the saved order. If the field does not fit, the right side does not run.
+[Native caller and correspondence checks](../../core/tests/integration/source_forms/logical_calls/packed.py)
+
+Indexing an owner addresses words. A call can borrow a projected field
+with `&record.field`. A borrowed return follows the caller’s declared
+origin through the projected argument.
 
 For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source order and returns the first unwritten offset. An offset past the end refuses before writing. A short destination retains the prefix that fit and takes the ordinary refusal edge. An empty source succeeds at any offset through the end of the view. Byte literals use their exact decoded bytes, including embedded zeroes.
 
