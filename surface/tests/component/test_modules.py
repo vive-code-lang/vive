@@ -147,7 +147,7 @@ pub fn answer():word !{{spawn}}
         model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
 pub record Pair
   first second:word
-fn via<P>(edit child:mutslice<word>, edit pair:Pair)
+pub fn via<P>(edit child:mutslice<word>, edit pair:Pair)
   invoke flush(pair.first)?
 fn other(edit child:mutslice<word>, edit pair:Pair)
   invoke flush(pair.second)?
@@ -155,9 +155,10 @@ bind via<u32> other
 pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
   permit[sync@pair.first] invoke via<A>(child,pair)?
 """
-        child = request('api', path='model.vive', source=model)
-        scalar = request('api', path='model.vive', source=model.replace('mutslice<word>', 'word'))
+        child = request('api', path='model.vive', entry='visit', source=model)
+        scalar = request('api', path='model.vive', entry='visit', source=model.replace('mutslice<word>', 'word'))
         self.assertEqual(child['bindings'], scalar['bindings'])
+        self.assertEqual(child['functions'][0]['requires'], scalar['functions'][0]['requires'])
 
     def test_method_permissions_follow_repacked_private_fields(self):
         model = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id

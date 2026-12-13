@@ -1582,6 +1582,10 @@ checks the layout after substituting the caller's type arguments.
   For a private choice, the public row names the enclosing public procedure.
   `--within` can name the deciding method and show the originating operation
   or call location for a local duty. Generated slice workers use the authored name.
+- A `permitted` requirement names resources by position in the
+  callee's source frame. For a callee taking an exclusive slice and
+  then a record, `sync@1.fd` grants access to `fd` in the second
+  input. The worker's private slice bounds take no positions here.
 - A static method's `methodBindings` lists concrete type tuples. An empty
   array means the source declares the method without a concrete binding.
   In the [ordering example](../bench/static-methods/order.vive), `compare_by`

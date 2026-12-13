@@ -164,16 +164,18 @@ structure Admission.Snapshot where
     Global method selection and requirement discharge still see the linked declarations. -/
 def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo) : Result Admission.Snapshot :=
   Admission.checkBindings p false (fun unit selected table =>
-    ⟨unit.checked, selected, (unit.project table).2, unit.rows, unit.slices⟩) imports (some memo)
+    ⟨unit.checked, selected, table, unit.rows, unit.slices⟩) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
   Admission.checkBindings p false fun unit _ _ => finish unit.sourceScope unit.sourceMethods unit.checked
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
-def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
+def withRequirements (p : Program)
+    (finish : ProcedureScope → MethodTable → Checked → Std.HashMap String String → Requirements.Table → α) :
     Result α := Admission.checkBindings p false fun unit _ table =>
-      finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table).2
+      let (workers,rows) := unit.project table
+      finish unit.sourceScope unit.sourceMethods unit.checked workers rows
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

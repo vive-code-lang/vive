@@ -88,15 +88,24 @@ structure Published where
   worker : Member
   shape : Option Json
 
+/-- Pin the authored target even if a new declaration renumbers its worker. -/
+def sourceRequirements (children : Std.HashMap String (Core.Proc × Core.ExclusiveSlices.Prefix))
+    (uses : List Core.Requirements.Use) :=
+  if children.isEmpty then uses else
+    let frame := fun n => (children[n]?).map Prod.snd
+    let name := fun n => (children[n]?).elim n fun (d,_) => d.name
+    uses.map fun u => (Core.ExclusiveSlices.frameUse frame u).rename name
+
 def publish (identity : String) (modules : List Surface.Package.Interface)
     (members : List Member) (frames : List Source.Declaration) (slices : List Core.SliceInterface) : List Published :=
   let exposed := sliceMembers slices members ++ members
   let workers := Std.HashMap.ofList (exposed.map fun m => (m.signature.name,m))
   let headers := shapes frames
+  let children := childFrames slices members
   (Surface.Package.exportedNames identity modules).filterMap fun e => do
     let m ← workers[e.symbol]?
     guard (!m.signature.isPrivate)
-    return ⟨e.name,m,headers[e.symbol]?⟩
+    return ⟨e.name,{m with requirements := sourceRequirements children m.requirements},headers[e.symbol]?⟩
 
 def add (wanted : String → Bool) (result : Json) (m : Published) : Result Json := do
   if !wanted m.name then return result

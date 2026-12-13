@@ -185,6 +185,11 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | `tests.reference` | Expected and actual Reference observations. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
 | `tests.native` | Affected manifest tests. Run them separately using the [package test workflow](../core/design/packages.md). |
 
+A body edit can change a generic requirement without changing the header.
+For an exclusive slice, inspect `requirements` under `changed_contracts`.
+If a pair has several generated workers, inspect each entry in `instances`.
+Changing a comparison from `n == 1` to `n == 128` can exclude an `i8` caller.
+
 The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 2 with a diagnostic on stderr. For `E_STALE`, inspect the changed revision fields and reconstruct the affected rows. For `E_ADMISSION`, look at `phase` to locate the diagnostic in the current or proposed source. For `E_REFERENCE`, compare `actual` with `expect`. Editor I/O and process failures exit 3. See [interruption and recovery](#concurrent-work-and-interruption) if a write was in progress.
 
 [Plan implementation](tools/batch_edit.py) · [Compiler session](../core/Vive/Editor/Edits/Session.lean) · [Proof reports](../core/Vive/Editor/Edits.lean) · [Batch integration cases](../core/tests/integration/tooling/edits.py)

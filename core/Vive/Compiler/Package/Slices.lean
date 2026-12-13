@@ -2,12 +2,32 @@
 import Vive.Compiler.Package.Unit
 import Vive.Core.Effects.Identity
 import Vive.Core.ExclusiveSlices.Children
+import Vive.Core.SourceScope
 
 /-! Public contracts for the source procedures replaced by exclusive workers. -/
 namespace Vive.Compiler.Package
 open Core
 
 open ExclusiveSlices (Prefix)
+
+/-- Public adapters carry their source declaration. Private method workers
+    keep the child names and original formals after the coordinate prefix. -/
+def childFrames (slices : List SliceInterface) (members : List Member) :
+    Std.HashMap String (Proc × Prefix) := Id.run do
+  let sources := Std.HashMap.ofList <| slices.flatMap fun s => s.entries.map fun (_,n) => (n,s.source)
+  let mut frames := {}
+  for m in members do
+    let d := m.signature
+    if let some source := sources[d.name]? then
+      frames := frames.insert d.name (source,Prefix.forWorker source d.args.length)
+    else if !d.childWindows.isEmpty then
+      let children := ExclusiveSlices.namedChildren d
+      if children.isEmpty then continue
+      let width := 1 + 2*children.length
+      let source := ProcedureScope.assignName {} .archive
+        {d with name := d.sourceName, args := children ++ d.args.drop width} 0
+      frames := frames.insert d.name (source,⟨children.length,width⟩)
+  return frames
 
 private def sourceFlow (p : Prefix) (f : Effects.Flow) : Effects.Flow :=
   let event := fun e : Effects.Event =>

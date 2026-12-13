@@ -110,6 +110,7 @@ def declaration_query(packages, images, entry, *, contract):
         return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
 
     needed = symbols("core")
+    targets = set()
     if contract:
         request.update(members=[], slices=[])
         templates = set()
@@ -117,7 +118,7 @@ def declaration_query(packages, images, entry, *, contract):
         request.update(templates=[], templateBindings=[])
         templates = symbols("templates")
     for pkg in reversed(packages):
-        if not needed and not templates:
+        if not needed and not templates and not targets:
             break
         image = images.header(pkg)
         if templates:
@@ -128,7 +129,7 @@ def declaration_query(packages, images, entry, *, contract):
             files = {row["file"] for _, row in rows if row["statements"]}
             request["templateBindings"].extend(s for s in image.get("templateBindings", ()) if s[0] in files)
             templates.difference_update(key for key, _ in rows)
-        if not needed:
+        if not needed and not targets:
             continue
         slices = [s for s in image["slices"] if s["source"]["name"] in needed]
         names = needed.intersection(m["signature"]["name"] for m in image["members"])
@@ -137,7 +138,25 @@ def declaration_query(packages, images, entry, *, contract):
             # An exclusive worker has hidden coordinate slots. The compiler
             # projects its grants and effects onto the public slice arguments.
             workers = names | {bounded_worker(s) for s in slices}
-            request["members"].extend(m for m in image["members"] if m["signature"]["name"] in workers)
+            selected = [m for m in image["members"] if m["signature"]["name"] in workers]
+            # A grant or a default condition uses the callee's frame, which
+            # can belong to a private helper or a different package.
+            for m in selected:
+                for use in m["requirements"]:
+                    targets.update(app["name"] for app in use["selectedBodies"])
+                    targets.update(row["call"]["name"] for row in use["goal"].values() if "call" in row)
+            targets.difference_update(workers)
+            if targets:
+                slices.extend(s for s in image["slices"] if s["source"]["name"] not in names
+                              and any(worker in targets for _, worker in s["entries"]))
+                adapters = {worker for s in slices for _, worker in s["entries"]}
+                for m in image["members"]:
+                    d = m["signature"]
+                    if d["name"] in targets:
+                        targets.remove(d["name"])
+                        if d["childWindows"] or d["name"] in adapters:
+                            selected.append(m)
+            request["members"].extend(selected)
             request["slices"].extend(slices)
         request["frames"].extend(d for file in image["headers"] for d in file["declarations"]
                                  if d["procedure"] and declaration_name(d["procedure"]["name"]) in names)

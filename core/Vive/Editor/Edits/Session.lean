@@ -57,7 +57,7 @@ private def contracts (input : Program) (members : Array Member) (names : Option
   let byName := graph.proceduresByName
   let scalars : Core.ScalarInputs.Reader graph := {context := ⟨.indexed graph (Thunk.pure byName),rfl⟩}
   let procs := byName.map fun _ (q : Core.CheckedProc) => q.decl
-  let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none⟩
+  let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none,{}⟩
   let effects ← Compiler.Inspect.Effects.ofChecked graph
   let selected := names.map Std.HashSet.ofArray
   let mut rows := #[]

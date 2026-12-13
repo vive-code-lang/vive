@@ -63,9 +63,11 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
 /-- A re-export can expose a specialization without selecting its worker.
     Keep the obligations of each target, naming only public workers. -/
 private def View.target (v : View) (caller n : String) : Json :=
-  let m := v.members[n]!
-  let name := if m.signature.isPrivate then none else some (reference m.signature)
-  Json.mkObj <| Json.opt "definition" name ++ v.requirements m caller ++ [
+  let worker := v.members[n]!
+  let d := v.declarations.procedures[n]!
+  let m := if v.declarations.frames.contains n then sliceMember d worker else worker
+  let name := if d.isPrivate then none else some (reference d)
+  Json.mkObj <| Json.opt "definition" name ++ v.requirements worker caller (some d) ++ [
     ("ensures",toJson (Promises.guarantees m)),
     ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
     ("readOnly",toJson m.abi.readOnly),("bankWrites",toJson m.abi.byteBankWrites),
@@ -153,12 +155,16 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
         frames := frames.insert (Source.Targets.name p.name) d
       else if let some key := dataName? d then
         declarations := declarations.insert key d
-  let procs := Analysis.toMap u.members fun m => (m.signature.name,m.signature)
+  let inputs := childFrames u.slices u.members
+  let procs := Analysis.toMap u.members fun m =>
+    let d := m.signature
+    (d.name,(inputs[d.name]?).elim d fun (source,_) => {source with name := d.name})
   let workers := Analysis.toMap u.slices fun s => (s.source.name,s)
   let ids := visible.procedures.values ++ visible.inherent.values.flatMap (·.values)
   let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
   let members := Analysis.toMap u.members fun m => (m.signature.name,m)
-  let duties : Declarations.RequirementView := ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩
+  let duties : Declarations.RequirementView :=
+    ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none,inputs.map fun _ => Prod.snd⟩
   let checked := a.product.reviewWorkers
   let selections := duties.checkedSelections {methods := u.methods, records := u.records, procs := checked}
   let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do

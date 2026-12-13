@@ -50,7 +50,8 @@ def ofFile (file : String) (overlay : Source.Texts) (providers : List System.Fil
   let files ← Source.loadEntry file overlay providers
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
-  let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
+  let (checked,requirements) ← IO.ofExcept <| Core.Admission.checkBindings source.program false
+    fun unit _ rows => (unit.checked,rows)
   return ⟨.file checked files,requirements,modules,files.sourcePaths⟩
 
 def ofProject (project : Project) : IO Snapshot := do

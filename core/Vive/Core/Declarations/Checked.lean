@@ -98,13 +98,13 @@ private def requirementView (methods : MethodTable) (rows : Requirements.Table)
     (procs : List Proc) (records : List Record) (caller : Option LocalNames) : RequirementView :=
   let byName := if methods.isEmpty && rows.isEmpty then {} else
     procs.foldl (fun index d => index.insert d.name d) ({} : Std.HashMap String Proc)
-  ⟨.ofList methods, rows, byName, records, caller⟩
+  ⟨.ofList methods, rows, byName, records, caller, {}⟩
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none)
     (labels? : Option (String → List String) := none) : Result Interface :=
-  withRequirements p fun scope methods _ rows =>
+  withRequirements p fun scope methods checked workers rows =>
     let entries := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
@@ -117,6 +117,7 @@ def ofProgram (p : Program) (callerOrigin : Option String := none)
       let names := entries.foldl (fun names (name,d) => names.insertIfNew d.name name) ({} : Std.HashMap String String)
       some {origin := callerOrigin, names : LocalNames}
     let view := requirementView methods rows scope.procs p.records caller
+    let view := if workers.isEmpty then view else view.childFrames checked.procs workers
     let procedures := entries.map fun (name,d) => procedure name d view (callerOrigin == some d.origin)
     -- Checking topologically orders records for layout. Preserve declaration order,
     -- including forward references, from the now-checked program.

@@ -4239,7 +4239,11 @@ To inspect the portable and native CRC32 selections, run
 For an exclusive-slice procedure, effect and permission positions count
 the public slots from zero. If the first parameter is an exclusive child
 and the second is a lock, an effect on the lock names slot 1.
-The worker's private start and count positions are omitted.
+The worker's private start and count positions are omitted. This
+also applies to a method's private implementation and default.
+Each available split or range form carries the generic obligations
+of the checked worker it calls. For example, comparing an integer
+parameter against `128` can rule out an `i8` caller of every form.
 
 Review additions as well as changed or missing entries. A new variant case
 can make an existing match incomplete. A new method binding can select a
@@ -4264,7 +4268,7 @@ In `requires`, the string `"spawn"` means that callers must have worker launch a
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. For a conditional requirement, `when` is an array of method applications. The `goal` applies when each listed application selects its default body. A call through two defaults carries both conditions. One application can guard several goals. For example, `n == 128` in a generic integer default requires both an integer and a carrier wide enough for 128.
 
-Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private.
+Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private. A pinned call to a child worker keeps the same callee identity and grant positions when you add an unrelated procedure.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 

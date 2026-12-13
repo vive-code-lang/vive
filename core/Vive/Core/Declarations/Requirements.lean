@@ -32,6 +32,19 @@ structure RequirementView where
   procedures : Std.HashMap String Proc
   records : List Record
   caller : Option LocalNames
+  frames : Std.HashMap String ExclusiveSlices.Prefix := {}
+
+/-- Duties are indexed by checked worker slots. Keep their authored positions
+    for presentation without changing the grants read by effect inference. -/
+def RequirementView.childFrames (v : RequirementView) (workers : List CheckedProc)
+    (names : Std.HashMap String String := {}) : RequirementView := Id.run do
+  let mut frames := {}
+  for q in workers do
+    let name := names.getD q.decl.name q.decl.name
+    let some d := v.procedures[name]? | continue
+    if !(ExclusiveSlices.children d).isEmpty then
+      frames := frames.insert name (ExclusiveSlices.Prefix.forWorker d q.decl.args.length)
+  return {v with frames}
 
 private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
   let published := (v.caller.bind (·.publicTypes?)).all fun names => (typeReferences [t]).all names.contains
@@ -103,7 +116,8 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
       | .property _ ty | .integerLimit ty _ | .bytePlain ty => v.visibleType ty
       | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
-  if accessible then u else {u with selectedBodies := [root]}
+  if !accessible then {u with selectedBodies := [root]} else
+    ExclusiveSlices.frameUse (fun n => v.frames[n]?) u
 
 private def permissionCall? (u : Use) : Option ProcInstance :=
   match u.selectedBody, u.goal with
@@ -197,23 +211,19 @@ private def projected (ctx : Effects.Context) (source : String → String)
 
 /-- A file reader can compare paths without learning the field names of
     a private record used only between two hidden workers. -/
-private def RequirementView.publicGrant (v : RequirementView) (workers : Std.HashMap String CheckedProc) (app : ProcInstance)
+private def RequirementView.publicGrant (v : RequirementView) (app : ProcInstance)
     (policy : Effects.Policy) : Effects.Policy := Id.run do
+  let policy := ExclusiveSlices.framePolicy v.frames[app.name]? policy
   let .allows limits := policy | return policy
-  if v.caller.isNone then return policy
-  let d := v.procedures[app.name]!
-  let limits := if (ExclusiveSlices.children d).isEmpty then limits else
-    let frame := ExclusiveSlices.Prefix.forWorker d workers[app.name]!.decl.args.length
-    limits.flatMap fun grant => (frame.positions [grant.slot]).map fun i => {grant with slot := i}
-  if limits.all (·.fields.isEmpty) then return .allows limits
-  let args := inputsAt d app.types
+  if v.caller.isNone || limits.all (·.fields.isEmpty) then return policy
+  let args := inputsAt v.procedures[app.name]! app.types
   return .allows (limits.map fun limit =>
     if limit.fields.isEmpty || v.visibleType args[limit.slot]!.ty then limit else
     match Effects.resolve v.records args limit with
     | .ok (_,_,fields) => {limit with fields := fields.map fun i => "#" ++ toString i}
     | .error _ => limit)
 
-private def permissions (v : RequirementView) (workers : Std.HashMap String CheckedProc) (via : ProcInstance → List ProcInstance)
+private def permissions (v : RequirementView) (via : ProcInstance → List ProcInstance)
     (project : ProcInstance → List Effects.Permit → Grants) (name : String) :
     Std.HashMap ProcInstance (List Use) := Id.run do
   let mut out := {}
@@ -227,7 +237,7 @@ private def permissions (v : RequirementView) (workers : Std.HashMap String Chec
         | .restricted _ policy =>
           let limits := if call.name == app.name then [policy] else grants.get.getD app []
           if limits.isEmpty then [{u with goal := .workerSafe app}] else
-            limits.map fun p => {u with goal := .restricted app (v.publicGrant workers app p)}
+            limits.map fun p => {u with goal := .restricted app (v.publicGrant app p)}
         | _ => [u]
       out := out.alter app fun xs => some (uses ++ xs.getD [])
   return out
@@ -267,7 +277,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
   let via := fun (a : ProcInstance) =>
     if (v.methods.lookup a.name).isSome then [a] else
     (choices[a.name]?).elim [] fun calls => calls.get.map (·.subst (v.procedures[a.name]!.params.zip a.types))
-  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v bodies via project,effects⟩
+  ⟨fun name => (sites name).flatMap fun (n,ts) => via ⟨n,ts⟩,permissions v via project,effects⟩
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

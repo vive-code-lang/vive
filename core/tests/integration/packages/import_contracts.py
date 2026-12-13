@@ -757,6 +757,43 @@ pub fn visit<A>(edit pair:Pair)
     changed = capture(source.replace("sync@pair.right", "sync@pair.left"))
     assert before["procedures"]["visit"] != changed["procedures"]["visit"]
 
+    # Calling a private child worker adds coordinate slots on both sides
+    # of the permission. Each supplied method still observes public slot 1.
+    source = """extern c threadsafe fn flush(id:word) = external_flush effect sync@id
+pub record Pair
+  first second:word
+fn via<P>(edit child:mutslice<word>, edit pair:Pair)
+  invoke flush(pair.first)?
+fn other(edit child:mutslice<word>, edit pair:Pair)
+  invoke flush(pair.second)?
+bind via<u32> other
+pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
+  permit[sync@pair.first] invoke via<A>(child,pair)?
+"""
+    inventory = capture(source)
+    call, = inventory["slices"]["visit"][""]["applications"]
+    binding = inventory["referencedBindings"][call["name"]]
+    exact, = binding["targets"]
+    assert call["requires"][0]["permissions"] == ["sync@1.first"]
+    for effects in (exact[1]["effects"], binding["fallback"]["bodyEffects"]):
+        assert effects[0]["resource"]["input"]["slot"] == 1
+
+    lib = package(work, "children", source)
+    promise = invoke(lib, "contract", "--entry", "visit")
+    (lib / "api.json").write_text(json.dumps(promise))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    # Inserting another worker renumbers the method without changing its grant.
+    (lib / "lib.vive").write_text("fn earlier(edit c:mutslice<word>):word => 0\n" + source)
+    invoke(lib)
+    (lib / "lib.vive").write_text(source.replace("sync@pair.first", "sync@pair.second"))
+    invoke(lib, error="visit.requires now needs")
+
+    test = "pub fn test<T:integer>(edit a b:mutslice<word>, n:T):word => if n == 1 then 1 else 0\n"
+    before = capture(test)["slices"]["test"]
+    after = capture(test.replace("== 1 ", "== 128 "))["slices"]["test"]
+    assert all(before[form]["requires"] != after[form]["requires"] for form in before)
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

@@ -95,6 +95,13 @@ def logical_bodies(directory):
         plan['checks'] = [case('go', [3], result)]
         batch.apply(root, plan)
 
+    # A body edit on a generated child worker can exclude an i8 caller.
+    root.write_text('pub fn visit<T:integer>(edit child:mutslice<word>, n:T):word => if n == 1 then 1 else 0\n')
+    plan = batch.inspect(root, ['visit'])
+    plan['edits']['defaults.vive::visit']['body'] = '=> if n == 128 then 1 else 0'
+    result = batch.apply(root, plan, preview=True, coverage=False)
+    assert 'requirements' in result['changed_contracts']['defaults.vive::visit']
+
 
 def callee_permission(directory):
     root = directory/'permission.vive'

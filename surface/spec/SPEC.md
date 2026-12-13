@@ -260,9 +260,10 @@ helper passes `pair.right` and then `pair.left`, a grant on
 `pair.left` applies to slot 1. If a helper packs inputs into a
 private record, indexed fields such as `sync@0.#0` identify the
 first input's first field without exposing its name. Each exclusive
-slice occupies one public slot. Overlapping paths or an unresolved
-origin can leave just `workerSafe` on the
-application. The enclosing call keeps its concrete check.
+slice occupies one public slot both on the function's `requires` and
+on the selected application. Overlapping paths or an unresolved
+origin can leave just `workerSafe` on the application. The enclosing
+call keeps its concrete check.
 
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
@@ -369,10 +370,10 @@ mapping (`call`), count of bound callback inputs (`callbackPrefix`)
 and declared resource `effect`. These are the same checked facts
 used in package source review. They contribute to the fingerprint of
 the procedure, including through a re-export. A wrapper that calls
-a private binding has no `provider` row of its own. Changing that
-binding can affect the wrapper’s eligibility for parallel calls even
-when its file fingerprint stays the same. Package review includes
-the transitive `workerSafe` guarantee.
+a private binding has no `provider` row of its own. Look for
+the wrapper's `bodyExcludes` and `bodyEffects` and the choices
+it can call. Package review includes the transitive `workerSafe`
+guarantee.
 
 The `methods` object maps each exported receiver spelling to its
 inherent procedures, sorted by method name. A row with `entry` names
