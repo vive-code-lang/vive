@@ -54,7 +54,7 @@ pub domain N = 0..=9
 pub variant Reply = Err | Ok value:N derive copy forget
 pub fn choose(value:N):Reply => Reply.Ok(value)
 """)
-            path = str(root/'client.vive')
+            path = root / 'client.vive'
             source = """import "order.vive" as host
 domain Order = 0..=9
 pub fn count(val input:host.Order, scalar:Order):word
@@ -63,11 +63,12 @@ pub fn count(val input:host.Order, scalar:Order):word
   return cond.fields.len +% word(scalar)
 pub fn ordinary(value:host.N):host.Reply => host.choose(value)?
 """
-            signature, = request('signature', path=path, source=source, entry='count')['signatures']
+            path.write_text(source)
+            signature, = request('signature', path=path, entry='count')['signatures']
             self.assertEqual([p['type'] for p in signature['parameters']], ['host.Order', 'Order'])
-            result = request('run', path=path, source=source, entry='ordinary', inputs=[7])
+            result = request('run', path=path, entry='ordinary', inputs=[7])
             self.assertEqual(result['observation']['result'], {'tag': 'Ok', 'payload': [7]})
-            emitted = request('emit-core-export', path=path, source=source, entry='count', outputDir=tmp)
+            emitted = request('emit-core-export', path=path, entry='count', outputDir=tmp)
             request('check', path=str(root/'export.vive'), source=emitted['core'])
             with self.assertRaisesRegex(Diagnostic, r'host\.Condition'):
                 request('check', path=path, source=source + 'fn hidden(value:host.Condition):word => 0\n')
