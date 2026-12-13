@@ -207,7 +207,8 @@ pub fn run():word
             modules = self.invoke(root, "interface", pkg)["modules"]
             modules["other@1/"] = modules["extrema@1/"]
             request = root / "request.json"
-            request.write_text(json.dumps(dict(identity="extrema@1", logical=modules, frames=[], templates=[], entry="choose")))
+            request.write_text(json.dumps(dict(identity="extrema@1", logical=modules, frames=[],
+                                               templates=[], templateBindings=[], entry="choose")))
             run = subprocess.run([ROOT / "core/.lake/build/bin/packageCore", "signature", request, root / "reply.json"],
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 1)
