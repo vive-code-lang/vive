@@ -164,9 +164,10 @@ forms. A selected place must be live and have the appropriate type.
 Core calls and the native interface still use the complete frame.
 Changing a default affects callers that omit it when they rebuild.
 
-In an indented file, `fn` and `pub fn` both export a procedure. In an ordinary braced module, `fn` is local and `pub fn` exports the procedure. [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
-
-A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
+A free function starts with `fn` and is private to its defining file.
+`pub fn` makes it available to importers. An explicit `open in sibling.vive`
+on a private function widens access to that sibling alone.
+[Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
 
 A colon after the parenthesized inputs declares one anonymous result.
 For example, `pub fn identity(n:word):word => n` returns a word.
@@ -455,9 +456,9 @@ exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
 
 A private helper reads the same preceding signatures as a fully typed
 procedure. After `signature edit: saved:word`, a private header
-`remember(value, saved)` declares an edited word for `saved`. A physical
+`fn remember(value, saved)` declares an edited word for `saved`. A physical
 caller can determine the missing type of `value` (VC-004, VC-012).
-The input types of `private fn relay: Bounds` come from `Bounds`.
+The input types of `fn relay:Bounds` come from `Bounds`.
 If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
 is a direct formal place. It can supply type evidence just like a
 separately written input.
@@ -601,10 +602,10 @@ its full name. An array count can use either spelling, as in
 `u8[Phase.len]` or `u8[LanePhase.len]`. Column schemas use the
 declared family name.
 
-A file may declare one `namespace types Lane`. Each subsequent `struct`,
+A file may declare one `namespace types Lane`. Each subsequent
 `record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
 declaration appends its written name to `Lane` to form its public name.
-For example, `struct Packet tag:word` declares `LanePacket`. The
+For example, `record Packet repr C tag:word derive copy forget` declares `LanePacket`. The
 directive binds each of its declarations to
 its written name throughout the file. An explicit selection of the same
 target agrees with that binding. A conflicting selection is an error.
@@ -758,7 +759,7 @@ these forms or nested lists of them can use that same context.
 With `fn first<T>(a b:T) -> value:T = a`,
 `item := first(9, u16(n))?` infers `u16`, and
 `first(1.5, f32(2))?` infers `f32`. The same rule applies to
-named inputs and transparent aliases. With `struct Cell value:word`,
+named inputs and transparent aliases. With `record Cell repr C value:word derive copy forget`,
 `first(.(9), Cell(n))?` infers `Cell`. An integer literal must fit the
 receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
@@ -1354,18 +1355,14 @@ expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
 the next operand. A visible procedure takes its declared arguments.
 
-For integers, `min(a,b)` and `max(a,b)` evaluate both operands
-once, in source order. If either operand has a type that admits
-negative values, use the common domain of an integer comparison.
-Here a bare literal must fit the typed operand’s domain. Two integer
-literals use `i64` if either is negative. The result can
-widen to fit a destination as in an ordinary assignment. If both
-types admit only nonnegative values, select in the word domain.
-A fixed integer destination can receive the result directly when its
-domain contains each operand’s entire domain or the value of a bare
-literal. Without such a destination the result is a word. A checked
-field initializer converts that word and refuses if it does not fit.
-A visible procedure with the same name takes precedence.
+Integer `min(a,b)`, `max(a,b)` and `if test then a else b` use the
+common integer type of `a` and `b`. A bare literal must fit that type.
+Two literal operands can take the receiver's type. Without a receiver
+they use `i64` if either is negative, otherwise `word`. A typed
+operand fixes the width of a literal expression in the other position.
+The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
+always yields 0. A conditional evaluates only the selected arm.
+An extremum evaluates both operands once, in source order.
 
 In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
 
@@ -1470,14 +1467,12 @@ Use `pub` to export a type name. The declaration separately controls access to i
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
-A `struct` declares a public ordinary product with `repr C` and
-`derive copy forget`. It accepts the same field groups, type parameters
-and optional alignment as the corresponding record. Omit an explicit
-`derive` clause. Each field must admit both permissions and the C layout.
-In a braced value module, write `pub struct`. The expanded record
-determines the type, layout, calling convention and archived header.
+Choose a record's permissions independently of its layout. For example,
+`pub record Point repr C x y:word derive copy forget` requests C layout
+and both value permissions. Every field must admit each request. The
+declaration order and optional alignment determine the physical layout.
 
-A `record`, `resource` or `struct` can give a field group a signed
+A `record` or `resource` can give a field group a signed
 integer or an integer-valued built-in scalar member as its default.
 The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic record
@@ -1485,7 +1480,7 @@ must resolve every defaulted field to a known integer domain at the
 declaration. Given `type Narrow<T> = i8`, `delta:Narrow<T> = -1` has
 the signed eight-bit domain. A field of unconstrained type `T` needs a
 caller-supplied value. For example, with
-`struct Span first:word stride:word=1 count:word`, write
+`record Span repr C first:word stride:word=1 count:word derive copy forget`, write
 `Span(start, count: n)` to supply the required fields and use a unit
 stride. A positional prefix can precede named fields in declaration
 order, even when every field is required. Every field left out must
@@ -1510,7 +1505,7 @@ A place record can share an explicit type across consecutive fields. In `record 
 
 In a `record` or `resource`, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
-A typed child in a place record may name projections of its direct fields. In `struct Page bounds(start limit):Span tag:u8`, `page.limit` and `page.bounds.limit` identify the same storage. Write `bounds(*):Span` to select every field stored directly in `Span`. Adding a field to `Span` then adds a selected name to `Page` and can conflict with another name there. Use an explicit list when the parent should expose a fixed set of names. The named child must resolve to a product that declares each listed field. The selected names must be unique across the parent's stored fields and selections, including unused selections. Reads, edits and escaping loans use the full path, including through an indexed parent. Constructing or enumerating a `Page` uses the stored fields `bounds` and `tag` in declaration order. When a call or constructor takes `..page` as its source, a target input named `limit` selects `page.bounds.limit`. A package that imports a public parent sees its selected fields. Changing the selection can require checking the caller again even if the native layout is unchanged. [Package case](../../core/tests/integration/packages/import_types.py) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/members.py)
+A typed child in a place record may name projections of its direct fields. In `record Page repr C bounds(start limit):Span tag:u8 derive copy forget`, `page.limit` and `page.bounds.limit` identify the same storage. Write `bounds(*):Span` to select every field stored directly in `Span`. Adding a field to `Span` then adds a selected name to `Page` and can conflict with another name there. Use an explicit list when the parent should expose a fixed set of names. The named child must resolve to a product that declares each listed field. The selected names must be unique across the parent's stored fields and selections, including unused selections. Reads, edits and escaping loans use the full path, including through an indexed parent. Constructing or enumerating a `Page` uses the stored fields `bounds` and `tag` in declaration order. When a call or constructor takes `..page` as its source, a target input named `limit` selects `page.bounds.limit`. A package that imports a public parent sees its selected fields. Changing the selection can require checking the caller again even if the native layout is unchanged. [Package case](../../core/tests/integration/packages/import_types.py) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/members.py)
 
 A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
 
@@ -1692,7 +1687,7 @@ the case's ordinal. Explicit type arguments follow the case name, as
 in `Offset.Reset<u16>()`.
 
 Named records and qualified cases can infer their type arguments. With
-`struct Pair<T> left right:T` and `n:u16`, `p := Pair(7, n)` creates
+`record Pair<T> repr C left right:T derive copy forget` and `n:u16`, `p := Pair(7, n)` creates
 a `Pair<u16>`. The constructor uses explicit type arguments when
 present. Otherwise a declared destination can determine the type,
 including through a transparent alias. Without that context, Vive
@@ -1716,7 +1711,7 @@ element type and length. Without an expected type, a nonempty bracket
 list infers its length from the number of elements. Declared places
 supply a common element type. Without a declared place, computed
 elements supply that type to numeric literals and `.(...)`, as for
-generic fields. With `struct Cell value:word`, `[Cell(3), .(7)]` has
+generic fields. With `record Cell repr C value:word derive copy forget`, `[Cell(3), .(7)]` has
 type `Cell[2]`. With `n:u16`, `row := [7 n]` creates
 a `u16[2]`. Both `[row, [1 2]]` and `[[7 n], [1 2]]` have type
 `u16[2][2]`. A list of literals still needs the exact element count
@@ -2479,7 +2474,8 @@ Use the same rows as in a static loop. In `expand VisitLabels emit row ["begin" 
 a space separates the label and field, and a comma separates the two
 rows. With one column, `[first last]` supplies two rows. `[]` supplies
 zero rows. Between bare arguments a space before `[` introduces a table.
-An attached `[` indexes the preceding place. The first row determines whether every row uses
+An attached `[` indexes the preceding place. A balanced subscript,
+including an expression such as `rows[i +% 1]`, belongs to that operand. The first row determines whether every row uses
 parentheses. The consuming loop checks each row against its binders. A [package](../../core/design/packages.md#publish-source-templates)
 publishes named templates from each selected file and the files it
 re-exports. A private import does not publish templates. Consumers get
@@ -7953,7 +7949,7 @@ the bound address, as in `vive::borrowed::call(advance, std::move(newer), expect
 
 To supply a fresh loan to a bound worker, list the public name of the flat borrowed input under [`native.reborrow`](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker). Pass it and any by-value inputs in declaration order. The worker checks for the same address and count and uses the pointer from the current call. A matching single-method interface can pass the loan directly. A one-element `slice<T>` or `mutview<T>` can supply one shared or edited object of the same type. The adapter checks the count and the bound address. All adapters run the same checked procedure. [Lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
-Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Byte-prefix scans reserve `vv_byte_mismatch` and `vv_byte_word_mismatch`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
+Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Byte-prefix scans reserve `vv_byte_mismatch` and `vv_byte_word_mismatch`. Raw C providers must avoid `main` and the frame runtime prefix `vv_rt_`. Linking the runtime leaves public names such as `vive_init` available. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
 **Native arithmetic.** A framed declaration such as `private ambient scale f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `private ambient energy f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
 

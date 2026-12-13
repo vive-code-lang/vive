@@ -12,15 +12,15 @@ open Vive.Source
 open Vive.Core.Result
 
 theorem Named.reads (h : Named x y) (raw : Reads x key) : Reads y key :=
-  ⟨h.2.2.2 _ raw.frame,by rw [h.2.2.1];exact raw.braces⟩
+  ⟨h.2.2.2 _ raw.frame⟩
 
 def native (docs : Texts) (key : String) := ∀ t, (key,t) ∈ docs → CoreSyntax.File.direct t
 
 private theorem bound_reads (read : Reads start key) (run : Files.bindFrameImports start focus calls sym ty = .ok out) :
     Reads out key := by
-  obtain ⟨_,install,_,_,frames,surface⟩ := bound_scope run
+  obtain ⟨_,install,_,_,frames,_⟩ := bound_scope run
   have found := (named install).reads read
-  exact ⟨by rw [frames]; exact found.frame,by rw [surface]; exact found.braces⟩
+  exact ⟨by rw [frames]; exact found.frame⟩
 
 theorem binding_preserves {start : Files} {key : String} (direct : native start.texts key) (read : Reads start key)
     (cache : CoreSyntax.File.Original start.preparedFrames[key]?)

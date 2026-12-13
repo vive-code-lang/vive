@@ -46,9 +46,9 @@ int main(void) {
         int prior = states[i];
         assert(!pthread_setcancelstate(prior, NULL));
         result = 93;
-        vive_allocation_policy.fail_all = true;
+        vv_rt_allocation_policy.fail_all = true;
         assert(!vive_masked(&data, 1, &result) && result == 93 && current() == prior);
-        vive_allocation_policy.fail_all = false;
+        vv_rt_allocation_policy.fail_all = false;
         assert(!vive_masked(&data, 0, &result) && result == 93 && current() == prior);
         assert(vive_masked(&data, 1, &result) && result == data && current() == prior);
         struct vive_borrowed_result r = vive_borrowed();
