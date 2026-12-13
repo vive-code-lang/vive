@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.result (Result)
-import typed as base (Byte, Code, Index, Value, Word, Guard, store)
+pub import typed as base (Byte, Code, Index, Value, Word, Guard)
+import typed (store)
 
 domain Small = 0..=7
 pub variant First = Err | Ok value:Byte derive copy forget
