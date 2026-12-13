@@ -888,6 +888,10 @@ and only the label schedule is reported.
 The little-endian LP64 model assumes successful configuration and IEEE
 preflight. The C compiler, runtime helpers and OS are trusted.
 
+For a [guarded service byte read](../Vive/C/Service/Body/Parser/Bytes.lean),
+the guard and load must use the same view and index under C operator
+precedence. For example, `(i & mask) < src.len` guards `src.data[i & mask]`.
+
 The [octet search example](../spec/examples/utf8-octet-search.vive) uses
 `slice.find_byte` and `slice.rfind_byte`. For each lookup the service
 reaches, the [embedded worker reader](../Vive/C/Views/Search/Parser.lean)

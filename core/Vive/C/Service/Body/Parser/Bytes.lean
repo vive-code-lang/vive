@@ -32,18 +32,13 @@ def byteInitializer : Parse (Array UInt8) := fun ts => do
   guard (n == data.size)
   return (data,← consume "};" ts)
 
-private def byteSlot (vs : Vars) : Parse Nat := fun ts => do
-  let operand := ts.takeWhile (· != .symbol ".")
-  let (i,[]) ← slot vs operand | none
-  guard (vs.type? i == some .text)
-  return (i,ts.drop operand.length)
+private def byteView (vs : Vars) (p : Scalar.Place) : Option Nat :=
+  (vs.id? p).filter fun i => vs.type? i == some .text
 
 private def check (vs : Vars) : Parse (Nat × Expr × String) := fun ts => do
-  let ts ← consume "if (!(" ts
-  let operand := ts.takeWhile (· != .symbol "<")
-  let (index,[]) ← expression operand | none
-  let (src,ts) ← byteSlot vs (← consume "<" (ts.drop operand.length))
-  let (no,tail) ← jump (← consume ".len))" ts)
+  let (.binary .lt index (.load (.outer (.field view "len"))),ts) ← expression (← consume "if (!(" ts) | none
+  let src ← byteView vs view
+  let (no,tail) ← jump (← consume "))" ts)
   return ((src,index,no),tail)
 
 def byteAccess (vs : Vars) : Parse Last := fun ts => do
@@ -52,12 +47,14 @@ def byteAccess (vs : Vars) : Parse Last := fun ts => do
     | none => (none,ts)
   let (dst,ts) ← slot vs ts
   guard (vs.type? dst == some .word)
-  let (src,ts) ← byteSlot vs (← consume "=" ts)
-  if let some rest := consume ".len;" ts then
+  let (.field view member,ts) ← Mapped.Body.Parser.place (← consume "=" ts) | none
+  let src ← byteView vs view
+  if member == "len" then
     guard bound.isNone
-    let (next,tail) ← jump rest
+    let (next,tail) ← jump (← consume ";" ts)
     return (.bytes (.length src dst next),tail)
-  let (index,ts) ← expression (← consume ".data[" ts)
+  guard (member == "data")
+  let (index,ts) ← expression (← consume "[" ts)
   let (yes,tail) ← jump (← consume "];" ts)
   let no ← match bound with
     | some (view,i,n) => do

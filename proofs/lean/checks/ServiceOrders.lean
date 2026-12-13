@@ -290,3 +290,17 @@ run_cmd
   let kernel := (Vive.C.Views.Search.Parser.kernels shadowed).find? (·.alias.startsWith "vv_rt_scan_byte_find_")
   if (kernel.bind (·.invoke ⟨data,some 0,90,none⟩)).isSome then
     throwError "accepted a search whose local bound shadows the needle"
+
+-- In C, < binds more tightly than &. With length 3 the bare guard
+-- refuses, while the parenthesized guard admits a read at index zero.
+open Vive.C.Service.Body.Parser in
+run_cmd
+  let vars : Vive.C.Mapped.Body.Vars := [⟨0,"src",.text,false⟩,⟨1,"dst",.word,false⟩]
+  let index := "UINT64_C(2) & UINT64_C(1)"
+  let reads (lhs : String) :=
+    let code := s!"if (!({lhs} < src.len)) goto short_input; dst = src.data[{index}]; goto done;"
+    ((tokens code).bind (byteAccess vars)).any fun
+      | (.bytes (.load 0 1 _ "done" (some "short_input")),[]) => true
+      | _ => false
+  unless reads ("(" ++ index ++ ")") && !reads index do
+    throwError "byte load guard lost C operator precedence"
