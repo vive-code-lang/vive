@@ -19,6 +19,12 @@ record_codec LabelDuties
 variant_codec Field
 record_codec Exit
 attribute [local simp] lookup_optional optional_default List.lookup_append
+instance : Roundtrip Transfers where
+  restored x := by
+    change Transfers.ofList <$> (fromJson? (toJson x.names) : Except String (List String)) = .ok x
+    rw [Roundtrip.restored]
+    obtain ⟨_,_,rfl⟩ := x
+    rfl
 record_codec LogicalCall
 payload_codec LogicalCall
 record_codec Signature
