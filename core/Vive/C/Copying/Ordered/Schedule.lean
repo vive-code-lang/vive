@@ -43,14 +43,21 @@ def small (e : Offsets) (r : Region) (w d : Nat) : Nat → Nat → Option (List 
   | 0,i => if i ≥ r.n then some [] else none
   | k+1,i => if i ≥ r.n then some [] else do
     let at_ ← (context r w d i).get e.current
+    let cell ← if d = w then do
+      let first ← (context r w d 0).get e.first
+      pure (Call.mk ⟨w,r.src+first,r.dst+at_⟩ .disjoint)
+    else pure (Call.mk ⟨w,r.src+at_,r.dst+at_⟩ .temporary)
     let tail ← small e r w d k ((i+w) % (2^64))
-    return ⟨⟨w,r.src+at_,r.dst+at_⟩,.temporary⟩ :: tail
+    return cell :: tail
 
 def displacement (r : Region) :=
   if r.reverse then (r.src.toUInt64-r.dst.toUInt64).toNat else (r.dst.toUInt64-r.src.toUInt64).toNat
 
+-- The checked disjoint library fixes VV_SMALL_COPY_BYTES at 64.
+abbrev doubles (r : Region) (w d : Nat) := d ≥ w ∧ ¬(d = w ∧ r.n ≤ 64 ∧ r.n ≤ (16*w) % (2^64))
+
 def dependent (e : Offsets) (r : Region) (w d : Nat) : Option (List Call) := do
-  if d ≥ w then
+  if doubles r w d then
     let first ← (context r w d 0).get e.first
     let more ← grow e r w d r.n d
     return ⟨⟨d,r.src+first,r.dst+first⟩,.disjoint⟩ :: more

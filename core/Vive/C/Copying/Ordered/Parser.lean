@@ -26,19 +26,20 @@ private def entry (header : String) : Option Scalar.Tokens := do
   let ts ← consume "if (!vv_byte_ranges_overlap(dst,n,src,n)) { vv_copy_disjoint(dst,src,n); return; }" ts
   let ts ← consume "if (reverse == ((uintptr_t)dst > (uintptr_t)src)) { (memmove)(dst,src,n); return; }" ts
   let ts ← consume "size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;" ts
-  let ts ← consume "if (distance >= width) {" ts
   return ts
 
 private def element (ts : Scalar.Tokens) : Option Scalar.Expr := do
   let ts ← consume "for (size_t i = 0; i < n; i += width) {" ts
   let (current,ts) ← assign "at" ts
-  let ts ← consume "uint8_t value[sizeof(uint64_t)];" ts
-  complete "(memcpy)(value,src+at,width); (memcpy)(dst+at,value,width); } }" ts
+  let ts ← consume "if (repeat) vv_copy_disjoint(dst+at,src+first,width); else { uint8_t value[sizeof(uint64_t)];" ts
+  complete "(memcpy)(value,src+at,width); (memcpy)(dst+at,value,width); } } }" ts
   return current
 
 def parse (header : String) : Option Offsets := do
   let ts ← entry header
   let (first,ts) ← assign "first" ts
+  let ts ← consume "bool repeat = distance == width && n <= VV_SMALL_COPY_BYTES && n <= 16*width;" ts
+  let ts ← consume "if (distance >= width && !repeat) {" ts
   let ts ← consume "vv_copy_disjoint(dst+first,src+first,distance);" ts
   let ts ← consume "for (size_t done = distance; done < n; ) {" ts
   let (size,ts) ← assign "count" ts

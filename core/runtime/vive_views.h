@@ -197,11 +197,12 @@ static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
     }
 
     size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;
-    if (distance >= width) {
+    size_t first = reverse ? n - distance : 0;
+    bool repeat = distance == width && n <= VV_SMALL_COPY_BYTES && n <= 16 * width;
+    if (distance >= width && !repeat) {
         /* Every dependent byte reads a completed element. The output repeats
            the first distance bytes in traversal order. Each copy reads only
            the completed prefix (suffix on a backward traversal). */
-        size_t first = reverse ? n - distance : 0;
         vv_copy_disjoint(dst + first, src + first, distance);
         for (size_t done = distance; done < n; ) {
             size_t count = done < n - done ? done : n - done;
@@ -213,12 +214,16 @@ static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
         return;
     }
 
-    /* An overlapping part of this element still holds its original bytes. */
+    /* At one cell of displacement the first source cell supplies every
+       byte. At a smaller displacement each load spans old and new bytes. */
     for (size_t i = 0; i < n; i += width) {
         size_t at = reverse ? n - i - width : i;
-        uint8_t value[sizeof(uint64_t)];
-        (memcpy)(value, src + at, width);
-        (memcpy)(dst + at, value, width);
+        if (repeat) vv_copy_disjoint(dst + at, src + first, width);
+        else {
+            uint8_t value[sizeof(uint64_t)];
+            (memcpy)(value, src + at, width);
+            (memcpy)(dst + at, value, width);
+        }
     }
 }
 

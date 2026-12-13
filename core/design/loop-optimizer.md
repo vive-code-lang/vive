@@ -1692,6 +1692,13 @@ The loop performs its last iteration in source order if it writes the
 value through an argument or if another final value cannot be recovered.
 If a copy returns success immediately, it can discard private word temporaries.
 
+When each store feeds the next read, the first source cell supplies
+the entire run. For a short run the [ordered copy helper](../runtime/vive_views.h)
+reads that cell directly in either direction. For a longer run it
+doubles the completed period. The [header proof](../../proofs/lean/ViveProofs/Renderer/Copying/Ordered.lean)
+equates both schedules with successive whole-cell reads and writes
+on the modeled 64-bit byte heap.
+
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
 successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch

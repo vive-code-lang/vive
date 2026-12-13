@@ -59,10 +59,10 @@ private theorem crossed (bound : r.n < 2^64) (src : r.src < 2^64) (dst : r.dst <
     (close : 0 < r.distance ∧ r.distance < r.n) :
     Corresponds r (dependent positions r w (displacement r)) (original (α := α) r w k) := by
   rw [distance src dst close.1]
-  by_cases sized : r.distance ≥ w
+  by_cases sized : doubles r w r.distance
   · exact doubled bound close.1 (Nat.le_of_lt close.2) sized count
   · rw [dependent,if_neg sized]
-    exact consecutive bound positive width (by simpa using count) (count ▸ Nat.le_mul_of_pos_right _ positive)
+    exact consecutive bound positive width count
 
 theorem algorithm (bound : r.n < 2^64) (src : r.src < 2^64) (dst : r.dst < 2^64)
     (positive : 0 < w) (width : w ≤ 8) (count : k*w = r.n)

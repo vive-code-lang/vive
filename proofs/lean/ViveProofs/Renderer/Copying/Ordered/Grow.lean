@@ -67,7 +67,7 @@ private theorem complete (bound : r.n < 2^64) (positive : 0 < done) (fit : done 
     exact finish _ _ (duplicate dp period fits prev)
 
 theorem doubled (bound : r.n < 2^64) (positive : 0 < r.distance) (fit : r.distance ≤ r.n)
-    (sized : w ≤ r.distance) (n : k*w = r.n) :
+    (sized : doubles r w r.distance) (n : k*w = r.n) :
     Corresponds r (dependent positions r w r.distance) (original (α := α) r w k) := by
   obtain ⟨tail,done,safe,finish⟩ := complete (α := α) (fuel := r.n) (w := w) (d := r.distance)
     bound positive fit (by omega) (.inr (Nat.mod_self _))
@@ -80,6 +80,6 @@ theorem doubled (bound : r.n < 2^64) (positive : 0 < r.distance) (fit : r.distan
     rfl
   · intro heap
     rw [legal.run bound]
-    exact (finish _ _ (seedPrefix fit)).unique (periodic sized n)
+    exact (finish _ _ (seedPrefix fit)).unique (periodic sized.1 n)
 
 end ViveProofs.Renderer.Copying.Ordered
