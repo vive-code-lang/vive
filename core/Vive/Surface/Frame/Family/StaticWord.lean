@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Types
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.Conditions
@@ -17,31 +18,73 @@ import Vive.Surface.IntegerConstant
     integer type when its value passes through another row. -/
 namespace Vive.Surface.Frame.StaticWord
 
+inductive NameUse where
+  | annotation | conversion | intrinsic
+
+abbrev TypeAt := Site → String → NameUse → Option String
+
+/-- Procedure bodies see the names resolved for the current file. Earlier
+    declaration expansion has only built-in types and its code families. -/
+structure Scope where
+  codes : DeclarationFamily.BookSource := .pure (.ok {})
+  shapes : RecordShapes := {}
+  lexical? : Option TypeAt := none
+
+def Scope.typeAt? (s : Scope) (site : Site) (name : String) (role : NameUse) :=
+  s.lexical?.elim (some name) (fun f => f site name role)
+
+def Scope.intrinsic (s : Scope) (op : Token) :=
+  op.isIntrinsic || (!op.isConstructor && (s.typeAt? op.toSite op.text .intrinsic).isSome)
+
 def otherwise (path : String) (site : Site) : Option Bool → Except String Bool
   | some taken => .ok (!taken)
   | none => failAt path site "S_SYNTAX" "static else needs a preceding static if at the same indentation"
 
-def checked (path : String) (site : Site) (v : Int) : Except String Int :=
-  if 0 ≤ v && v < UInt64.size then .ok v
-  else failAt path site "S_SYNTAX" "static value is outside word"
+/-- Each operand may come from the template or from an argument supplied
+    by a different file. Resolve the name at the token that introduced it. -/
+def resolve (names : TypeNames) (owner? : Site → Option Source.FileExports)
+    (callable : String → Bool) : TypeAt := fun site name role =>
+  TypeNames.headAt? name fun head => do
+    let owner := owner? site
+    unless role matches .annotation do
+      let procedure := match owner with | some o => o.procedures.contains head | none => callable head
+      guard (!procedure)
+    if role matches .intrinsic then
+      let nominal := match owner with
+        | some o => o.nominals.contains head
+        | none => (names.lookup? head).isSome
+      guard (!nominal)
+      return head
+    if let some o := owner then return ← (o.nominals : TypeNames).literal? names head
+    return names.getD head head
 
-/-- The logical parser exposes integer endpoints as ordinary literals.
-    Leave a floating endpoint available for a subsequent raw bit selector. -/
-def scalarEndpoint? (_origin : Option Token) (ty : String) (key : NumericMember) :=
-  (scalarMember? Core.TypeExpr.builtinAtom ty key).filter (fun value => value matches .integer ..)
+/-- A template-local place can share its spelling with the type
+    used in its initializer. Recover only the private head. -/
+def Scope.atToken? (s : Scope) (t : Token) (name : String) (use : NameUse) : Option String :=
+  if Identifier.privateName name then TypeNames.headAt? name fun root =>
+    s.typeAt? t.toSite ({t with text := root} : Token).operandName.text use
+  else s.typeAt? t.toSite name use
 
-/-- At expansion time a type can come from an enclosing row. Only
-    built-in scalar names are available before declaration resolution. -/
-def endpoint? (e : Expr) : Option Int := do
+def Scope.scalarAt? (s : Scope) (origin? : Option Token) (name : String) : Option Core.Ty := do
+  let some t := origin? | s.shapes.scalar? name
+  s.shapes.scalar? (← s.atToken? t name .annotation)
+
+def Scope.types? (s : Scope) : Option TypeLookup :=
+  s.lexical?.map fun f => {name? := fun site name => f site name .annotation}
+
+def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :=
+  (scalarMember? (scope.scalarAt? origin?) ty key).filter (· matches .integer ..)
+
+def Scope.endpoint? (scope : Scope) (e : Expr) : Option Int := do
   let .field owner key := e | none
   let (.name root,fields) := fieldPath owner | none
   let ty := ".".intercalate (root.text :: fields)
-  let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty (← NumericMember.named? key.text) | none
+  let .integer n ← scalarMember? (scope.scalarAt? (some root)) ty (← NumericMember.named? key.text) | none
   return n
 
 /-- Literal metadata is constant in both static and runtime expressions. -/
-def constantProperty (e : Expr) : Core.Result Int := do
-  if let some n := endpoint? e then return n
+def constantProperty (scope : Scope) (e : Expr) : Core.Result Int := do
+  if let some n := scope.endpoint? e then return n
   if let .field owner key := e then
     if let some n ← byteLiteralProperty? owner key.text then return .ofNat n
   throw "expected a constant word expression"
@@ -52,79 +95,119 @@ def lengthName? : Expr → Option Token
   | .field base key => if key.text == "len" then catalogName? base else none
   | _ => none
 
-def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
-  let some name := lengthName? e | constantProperty e
-  let codes ← books.get
+def property (scope : Scope) (e : Expr) : Core.Result Int := do
+  let some name := lengthName? e | constantProperty scope e
+  let codes ← scope.codes.get
   let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
   return .ofNat group.members.size
 
-/-- A literal expression can still receive a width from its enclosing
-    operation. A conversion fixes the width at its own boundary. -/
-inductive Hint where
-  | literal (negative : Bool)
-  | fixed (name : String) (rep : Core.IntRep)
-  | conflict (left right : String)
+/-- Keep the spelling for substitution and the resolved type for
+    promotions, width restrictions and result checks. -/
+structure Integer where
+  name : String
+  ty : Core.Ty
+  domain : Core.IntDomain
 
-def Hint.join : Hint → Hint → Hint
-  | .literal p, .literal q => .literal (p || q)
-  | .literal _, h | h, .literal _ => h
-  | left@(.fixed a _), right@(.fixed b _) =>
-    let shapes : RecordShapes := {}
-    if a == b || (shapes.widening? b a).isSome then left
-    else if (shapes.widening? a b).isSome then right
-    else .conflict a b
-  | h@(.conflict ..), _ | _, h@(.conflict ..) => h
-
-def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
-  if negativeAtom (.unary op x) then .literal true else if op.text == "!" then .literal false else h
-
-def dataHint (op : Token) (a b : Hint) :=
-  if (IntegerOp.shift? op.text).isSome then a else a.join b
-
-def callHint (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
-  if h : op.text = "if word" ∧ n = 3 then (arg ⟨1,by omega⟩).join (arg ⟨2,by omega⟩)
-  else (integer? op.text).elim (.literal false) (.fixed op.text)
-
-def Hint.resolve (path : String) (op : Token) (context : Option Core.IntRep) : Hint → Except String Core.IntRep
-  | .literal signed => pure (context.getD ⟨signed,.u64⟩)
-  | .fixed _ r => pure r
-  | .conflict x y => failAt path op.toSite "S_SYNTAX" s!"convert {x} and {y} to a common integer type"
+def Scope.integer? (scope : Scope) (op : Token) : Option Integer := do
+  let name ← if op.role matches .integer _ then some op.text else scope.atToken? op op.text .conversion
+  let ty ← scope.shapes.scalar? name
+  return ⟨name,ty,← ty.intDomain?⟩
 
 def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
 
+def Integer.full (r : Core.IntRep) : Integer :=
+  let d := Core.IntDomain.full r
+  ⟨typeName r, if d == .word then .word else .ofIntDomain d,d⟩
+
+/-- Keep the full bounds of the two literal carriers as constants. -/
+def Integer.default (signed : Bool) : Integer :=
+  if signed then .full ⟨true,.u64⟩ else .full ⟨false,.u64⟩
+
+def Integer.rep (t : Integer) := t.domain.rep
+
+/-- A literal expression can still receive its type from an enclosing
+    operation. A conversion fixes the type at its own boundary. -/
+inductive Hint where
+  | literal (negative : Bool)
+  | boolean
+  | fixed (t : Integer)
+  | conflict (left right : String)
+
+def Hint.join (scope : Scope) : Hint → Hint → Hint
+  | .literal p, .literal q => .literal (p || q)
+  | .literal _, h | h, .literal _ => h
+  | .boolean, .boolean => .boolean
+  | .boolean, .fixed t | .fixed t, .boolean =>
+    if scope.shapes.needsConstructor t.name then .conflict "bool" t.name else .fixed t
+  | left@(.fixed a), right@(.fixed b) =>
+    if a.ty == b.ty || (scope.shapes.widening? b.name a.name).isSome then left
+    else if (scope.shapes.widening? a.name b.name).isSome then right
+    else .conflict a.name b.name
+  | h@(.conflict ..), _ | _, h@(.conflict ..) => h
+
+def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
+  if negativeAtom (.unary op x) then .literal true else if op.text == "!" then .boolean else h
+
+def dataHint (scope : Scope) (kind : Option IntegerOp) (a b : Hint) :=
+  if kind.any IntegerOp.shifts then a else Hint.join scope a b
+
+def callHint (scope : Scope) (cast? : Option Integer) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
+  if h : op.text = "if word" ∧ n = 3 then Hint.join scope (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
+  else if membership op.text then .boolean
+  else cast?.elim (.literal false) .fixed
+
+def Hint.resolve (path : String) (op : Token) (context : Option Integer) : Hint → Except String Integer
+  | .literal signed => pure (context.getD (.default signed))
+  | .boolean => pure (context.getD (.full ⟨false,.u64⟩))
+  | .fixed t => pure t
+  | .conflict x y => failAt path op.toSite "S_SYNTAX" s!"convert {x} and {y} to a common integer type"
+
 def Hint.rep : Hint → Core.IntRep
-  | .fixed _ r => r
+  | .fixed t => t.rep
   | .literal signed => ⟨signed,.u64⟩
-  | .conflict .. => ⟨false,.u64⟩
+  | .boolean | .conflict .. => ⟨false,.u64⟩
 
 def Hint.type : Hint → String
-  | .fixed name _ => name
+  | .fixed t => t.name
   | h => typeName h.rep
 
 /-- An interval supplies a peer to untyped arithmetic. A set checks
     completed values in the subject's signed representation or as words. -/
-def inputHint (op : Token) (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
+def inputHint (scope : Scope) (op : Token) (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
   if h : op.text = "in []" ∧ 0 < args.size then
     let r := (arg ⟨0,h.2⟩).rep
-    return if r.signed then .fixed r.spelling r else .fixed "word" ⟨false,.u64⟩
+    return .fixed (.full (if r.signed then r else ⟨false,.u64⟩))
   if (inclusiveRange? op.text).isSome then
-    let hints := Array.ofFn arg
-    let shapes : RecordShapes := {}
-    let some peer := shapes.intervalPeer? args (hints.map Hint.type)
-      | return .fixed "word" ⟨false,.u64⟩
-    let context := Hint.fixed peer ((integer? peer).getD ⟨false,.u64⟩)
-    let subject := match hints[0]? with
-      | some h@(.fixed ..) => h
+    let hints : Array Hint := Array.ofFn arg
+    let some name := scope.shapes.intervalPeer? args (hints.map Hint.type)
+      | return .fixed (.full ⟨false,.u64⟩)
+    let context := (hints.find? (·.type == name)).getD (.literal false)
+    let subject : Hint := match (hints[0]? : Option Hint) with
+      | some (.fixed t) => .fixed t
       | _ => context
     for h in hints.push context do
-      if let conflict@(.conflict ..) := subject.join h then return conflict
+      if let conflict@(.conflict ..) := Hint.join scope subject h then return conflict
     return context
   return result
 
 def checkRep (path : String) (site : Site) (r : Core.IntRep) (n : Int) : Except String Int :=
-  if r == ⟨false,.u64⟩ then checked path site n
-  else if r.lower ≤ n && n ≤ r.upper then .ok n
+  if (Core.IntDomain.full r).contains n then .ok n
   else failAt path site "S_SYNTAX" s!"static value is outside {typeName r}"
+
+def Integer.check (t : Integer) (path : String) (site : Site) (n : Int) : Except String Int :=
+  if t.domain.contains n then .ok n
+  else failAt path site "S_SYNTAX" s!"static value is outside {t.name}"
+
+def limit? : IntegerOp → Option Core.Requirements.IntegerLimit
+  | .shiftL | .shiftR => some .width
+  | .add | .sub | .mul | .div | .rem => none
+  | _ => some .unrestricted
+
+def Integer.result (t : Integer) (limit : Option Core.Requirements.IntegerLimit)
+    (path : String) (op : Token) (n : Int) : Except String Int := do
+  if let some demand := limit then
+    if let .error msg := demand.check t.ty then failAt path op.toSite "S_SYNTAX" msg
+  t.check path op.toSite n
 
 def includes (op : String) : List Int → Option Bool
   | [] => none
@@ -136,10 +219,10 @@ def includes (op : String) : List Int → Option Bool
 
 /-- A conditional evaluates just one arm. A set or interval checks
     all the supplied words, even if an earlier member already matched. -/
-def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
+def applyWord (cast? : Option Integer) (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
     Except String Int := do
-  if let some r := integer? op.text then
-    if h : n = 1 then checkRep path op.toSite r (← arg ⟨0,by omega⟩)
+  if let some t := cast? then
+    if h : n = 1 then t.check path op.toSite (← arg ⟨0,by omega⟩)
     else failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
   else if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
@@ -147,7 +230,7 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
   else
     let xs ← (List.finRange n).mapM arg
     let some included := includes op.text xs |
-      failAt path op.toSite "S_SYNTAX" (if extremum op.text then "min and max require at least two operands" else "expected a constant word expression")
+      failAt path op.toSite "S_SYNTAX" (if extremum op.text && op.isIntrinsic then "min and max require at least two operands" else "expected a constant integer expression")
     return if included then 1 else 0
 
 /-- Evaluate the value of a conditional member without evaluating the
@@ -172,10 +255,10 @@ def memberMask (path family : String) (op : Token) (group : CodeGroup)
     if (← value ()) == 0 then return 0
   return bit
 
-def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+def applyMask (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int := do
   let some book := args[0]?.bind catalogName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
-  let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
+  let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError (book.toSite,·))
   let some group := codes.groupAt? book | failAt path book.toSite "S_SYNTAX" (Codes.unknownFamily book.text)
   let bits ← if args.size == 1 then
     Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
@@ -190,15 +273,15 @@ def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
   | .error msg => failAt path t.toSite "S_SYNTAX" msg
   | .ok bytes => return if bytes.any (fun b => (b.toNat : Int) == x) then 1 else 0
 
-def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+def applyCall (scope : Scope) (cast? : Option Integer) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int :=
-  if op.text == "maskof" then applyMask books path op args arg
+  if op.text == "maskof" && scope.intrinsic op then applyMask scope path op args arg
   else if h : op.text = "in bytes" ∧ args.size = 2 then do
     byteMember path (← arg ⟨0, by omega⟩) args[1]
-  else applyWord path op args.size arg
+  else applyWord cast? path op args.size arg
 
-def callContext (op : Token) (rep : Core.IntRep) (i : Nat) : Option Core.IntRep :=
-  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some rep else integer? op.text
+def callContext (cast? : Option Integer) (op : Token) (t : Integer) (i : Nat) : Option Integer :=
+  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some t else cast?
 
 def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
   if op.text == "in []" then value >>= checkRep path e.site r else value
@@ -206,7 +289,7 @@ def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value
 /-- Determine operand widths once, then evaluate only selected paths. -/
 structure Plan where
   hint : Hint
-  run : Option Core.IntRep → Except String Int
+  run : Option Integer → Except String Int
 
 def unary (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
   let h := unaryHint op x arg.hint
@@ -214,42 +297,50 @@ def unary (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
     let r ← h.resolve path op ctx
     let n ← arg.run (if op.text == "!" || negativeAtom (.unary op x) then none else some r)
     if op.text == "!" then return if n == 0 then 1 else 0
-    if op.text == "~" then return (if r.signed then -1 else r.upper) - n
-    if op.text == "-" then checkRep path op.toSite r (-n)
+    if op.text == "~" then r.result (some .unrestricted) path op ((if r.rep.signed then -1 else r.rep.upper) - n)
+    else if negativeAtom (.unary op x) then checkRep path op.toSite r.rep (-n)
+    else if op.text == "-" then r.check path op.toSite (-n)
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"⟩
 
-def calculate (path : String) (op : Token) (a b : Plan) (r : Core.IntRep) : Except String Int := do
+def Integer.apply (r : Integer) (kind : Option IntegerOp) (path : String) (op : Token) (x y : Int) : Except String Int := do
+  if extremum op.text && !(r.domain.contains x && r.domain.contains y) then
+    failAt path op.toSite "S_SYNTAX" s!"static value is outside {r.name}"
+  match IntegerConstant.operation kind path op x y r.rep.signed r.rep.width with
+  | .ok n => if kind.isSome then r.result (kind.bind limit?) path op n else pure n
+  | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {r.name} operation: {x} {op.text} {y}"
+
+def calculate (kind : Option IntegerOp) (path : String) (op : Token) (a b : Plan) (r : Integer) : Except String Int := do
   let x ← a.run (some r)
   if op.text == "&&" && x == 0 then return 0
   if op.text == "||" && x != 0 then return 1
-  let y ← b.run (if (IntegerOp.shift? op.text).isSome then none else some r)
-  match IntegerConstant.evaluate path op x y r.signed r.width with
-  | .ok n => checkRep path op.toSite r n
-  | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {typeName r} operation: {x} {op.text} {y}"
+  let y ← b.run (if kind.any IntegerOp.shifts then none else some r)
+  r.apply kind path op x y
 
-def binary (path : String) (op : Token) (a b : Plan) : Plan :=
-  let data := dataHint op a.hint b.hint
-  let numeric := (IntegerOp.parse? op.text).isSome || extremum op.text
-  let result := if numeric then data else Hint.literal false
-  ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate path op a b⟩
+def binary (scope : Scope) (path : String) (op : Token) (a b : Plan) : Plan :=
+  let kind := IntegerOp.parse? op.text
+  let data := dataHint scope kind a.hint b.hint
+  let numeric := kind.isSome || extremum op.text
+  let result := if numeric then data else Hint.boolean
+  ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate kind path op a b⟩
 
-def call (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
   let inputs := Vector.ofFn children
   let hints := fun i => (inputs.get i).hint
-  let h := callHint op args.size hints
+  let cast? := scope.integer? op
+  let h := callHint scope cast? op args.size hints
   ⟨h,fun ctx => do
-    let r ← (inputHint op args hints h).resolve path op ctx
-    applyCall books path op args fun i => memberLimit path op args[i.val] r ((inputs.get i).run (callContext op r i))⟩
+    let r ← (inputHint scope op args hints h).resolve path op ctx
+    applyCall scope cast? path op args fun i => memberLimit path op args[i.val] r.rep ((inputs.get i).run (callContext cast? op r i))⟩
 
-def plan (books : DeclarationFamily.BookSource) (path : String) : Expr → Plan
-  | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite (ctx.getD ⟨false,.u64⟩) n⟩
-  | .boolean _ b => ⟨.literal false, fun _ => pure (if b then 1 else 0)⟩
-  | .unary op x => unary path op x (plan books path x)
-  | .binary op lhs rhs => binary path op (plan books path lhs) (plan books path rhs)
-  | .call op args => call books path op args fun i => plan books path (callOperand op args[i.val])
-  | e => ⟨.literal ((endpoint? e).any (· < 0)), fun ctx => match property books e with
-    | .ok n => checkRep path e.site (ctx.getD ⟨n < 0,.u64⟩) n
+def plan (scope : Scope) (path : String) : Expr → Plan
+  | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n⟩
+  | .boolean _ b => ⟨.boolean, fun _ => pure (if b then 1 else 0)⟩
+  | .unary op x => unary path op x (plan scope path x)
+  | .binary op lhs rhs => binary scope path op (plan scope path lhs) (plan scope path rhs)
+  | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
+  | e => ⟨.literal ((scope.endpoint? e).any (· < 0)), fun ctx => match property scope e with
+    | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨n < 0,.u64⟩) n
     | .error msg => failAt path e.site "S_SYNTAX" msg⟩
 termination_by e => sizeOf e
 decreasing_by
@@ -270,14 +361,15 @@ structure Constant where
   boolean : Bool
   hint : Hint
 
-def Constant.spelling (v : Constant) : String :=
+def Constant.spelling (v : Constant) (scope : Scope) : String :=
   if v.boolean then toString (v.number != 0)
   else
     let digits := toString v.number
     match v.hint with
-    | .fixed name rep =>
-      let ty := if name == "word" then "word" else rep.spelling
-      "(" ++ ty ++ "(" ++ digits ++ "))"
+    | .fixed t =>
+      let name := if scope.lexical?.isSome then t.name
+        else if t.ty == .word then "word" else t.domain.spelling
+      "(" ++ name ++ "(" ++ digits ++ "))"
     | _ => if v.number < 0 then "(" ++ digits ++ ")" else digits
 
 def expectedBool (path : String) (at_ : Site) : Except String α :=
@@ -289,12 +381,12 @@ def Constant.condition (v : Constant) (path : String) (at_ : Site) : Except Stri
 /-- Check both arms without evaluating either. Numeric operations in an
     unselected arm cannot refuse. After lexical resolution a closed
     expression cannot reinterpret a place as a type or family name. -/
-def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
+def isBoolean (e : Expr) (closed : Option Scope := none) : Except Site Bool :=
   match e with
   | .boolean .. => pure true
   | .literal .. => pure false
   | .name t | .field (.name t) _ =>
-    if closed && !Core.ByteLiterals.quoted t.text then throw e.site else pure false
+    if closed.isSome && !Core.ByteLiterals.quoted t.text then throw e.site else pure false
   | .unary op x => do
     let b ← isBoolean x closed
     if op.text == "!" && !b then throw x.site
@@ -313,47 +405,48 @@ def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
       unless types[0]! do throw args[0]!.site
       return types[1]! && types[2]!
     if membership t.text then return true
-    if closed && (integer? t.text).isNone then throw t.toSite
+    if closed.any (fun s => (s.integer? t).isNone) then throw t.toSite
     return false
-  | _ => if closed then throw e.site else pure false
+  | _ => if closed.isSome then throw e.site else pure false
 termination_by sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 /-- The caller has already resolved lexical names. A set element has
     the same value regardless of the subject's width. -/
-def setMember (path : String) (e : Expr) : Except String Int := do
+def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := do
   match e with
   | .literal t n =>
     if n ≥ UInt64.size then failAt path t.toSite "S_SYNTAX" "integer does not fit in a word"
     return n
   | .unary {text := "-", ..} (.literal _ n) => return -(n : Int)
   | _ =>
-    if let .error site := isBoolean e true then
+    if let .error site := isBoolean e (some scope) then
       failAt path site "S_SYNTAX" "expected a literal set member or a constant integer expression"
-    eval path e.site (plan (.pure (.ok {})) path e)
+    eval path e.site (plan scope path e)
 
 /-- Procedures are absent during expansion. Resolve the integer operators
     here. Runtime set members arrive with their lexical bindings intact. -/
-def selections : Expr → Expr
-  | .unary op e => .unary op (selections e)
-  | .binary op x y => .binary op (selections x) (selections y)
+def selections (scope : Scope) : Expr → Expr
+  | .unary op e => .unary op (selections scope e)
+  | .binary op x y => .binary op (selections scope x) (selections scope y)
   | .call t args =>
-    let xs := args.attach.map fun a => selections a.val
-    if extremum t.text then extremumCall t xs else .call t xs
+    let xs := args.attach.map fun a => selections scope a.val
+    if extremum t.text && scope.intrinsic t then extremumCall {t with role := .intrinsic} xs else .call t xs
   | e => e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 /-- Read the same expression grammar used for a logical procedure. -/
-def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
+def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := (arguments tokens).push (eof.token "<eof>"), scalarEndpoint?}
-  let e := selections e
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), typeName? := scope.types?,
+     scalarEndpoint? := scope.scalarEndpoint?}
+  let e := selections scope e
   match isBoolean e with
   | .ok b =>
-    let p := plan books path e
+    let p := plan scope path e
     return ⟨← eval path e.site p,b,p.hint⟩
   | .error at_ => expectedBool path at_
 
@@ -374,13 +467,13 @@ def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Ar
 
 /-- Resolve names with the same reader as a runtime expression.
     Qualified reads and selected family lengths use the enclosing vocabulary. -/
-def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String Constant := do
   let ts ← prepare path (selectOperands ts) site
-  unless ts.any (·.text.contains ':') do return ← value books path ts site
-  let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+  unless ts.any (·.text.contains ':') do return ← value scope path ts site
+  let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
   let words ← codes.resolveWith path ts (some (column codes))
-  value books path words site
+  value scope path words site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
   Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=i+1}
@@ -388,23 +481,23 @@ def binder (path : String) (ts : Array Token) (i : Nat) :=
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
 
-def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Constant × Nat) := do
+def atLine (scope : Scope) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Constant × Nat) := do
   let stop := lineEnd tokens site.line start
-  return (← named books path (tokens.extract start stop) site,stop)
+  return (← named scope path (tokens.extract start stop) site,stop)
 
 /-- A whole `nameof` initializer supplies a code member's spelling. -/
-def nameOf? (ts : Array Token) : Option (Token × Nat) := do
-  guard (ts[0]?.any (·.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
+def nameOf? (scope : Scope) (ts : Array Token) : Option (Token × Nat) := do
+  guard (ts[0]?.any (fun t => t.text == "nameof" && scope.intrinsic t) && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
   let (family,c) ← (Pass.finish reference {path := "",tokens := ts,pos := 2}).toOption
   let comma := ts[c.pos]?.any (·.text == ",")
   guard (comma || !Template.adjacent ts (c.pos-1))
   return (family,if comma then c.pos+1 else c.pos)
 
-def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+def computed (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do
-  let some (family,start) := nameOf? ts | return (← named books path ts site).spelling
-  let n := (← named books path (ts.extract start (ts.size-1)) site).number
-  let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+  let some (family,start) := nameOf? scope ts | return (← named scope path ts site).spelling scope
+  let n := (← named scope path (ts.extract start (ts.size-1)) site).number
+  let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
   let some g := codes.groupAt? family | failAt path family.toSite "S_SYNTAX" (Codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)
     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
@@ -412,18 +505,18 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
 
 /-- Preserve the token spelling, including escapes, at every substituted
     use. An unused binding still checks the literal. -/
-def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+def initializer (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String String :=
   if ts.size == 1 && Core.ByteLiterals.quoted ts[0]!.text then
     match Core.ByteLiterals.decode ts[0]!.text with
     | .ok _ => .ok ts[0]!.text
     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg
-  else computed books path ts site
+  else computed scope path ts site
 
-def read (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
+def read (scope : Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
   let (key,c) ← binder path tokens i
   let stop := lineEnd tokens tokens[i]!.line c.pos
-  let val ← initializer books path (tokens.extract c.pos stop) tokens[i]!.toSite
+  let val ← initializer scope path (tokens.extract c.pos stop) tokens[i]!.toSite
   return (key,val,stop)
 
 end Vive.Surface.Frame.StaticWord

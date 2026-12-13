@@ -46,11 +46,14 @@ theorem words_no_eof (s : String) : "<eof>" ∉ words s := by
 
 private theorem part (ok : t.text ≠ "<eof>") (mem : u ∈ Frame.selectorParts t) : u.text ≠ "<eof>" := by
   unfold Frame.selectorParts at mem
+  dsimp only at mem
   split at mem
   · obtain ⟨i,inside,rfl⟩ := List.mem_mapIdx.mp mem
     intro end_
-    change (words t.text)[i] = "<eof>" at end_
-    exact words_no_eof t.text (end_ ▸ List.getElem_mem inside)
+    have item := List.getElem_mem inside
+    dsimp only at end_
+    rw [end_] at item
+    exact words_no_eof _ item
   · obtain rfl := List.mem_singleton.mp mem
     exact ok
 

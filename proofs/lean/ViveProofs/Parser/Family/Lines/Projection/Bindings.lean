@@ -128,7 +128,7 @@ theorem byName (h : ByName { codes, bindings? } pair n s rows t)
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
   · cases selected : codes.definition? name.toSite <;>
-      simp [Vive.Surface.Frame.Family.Scope.atSite,selected] at absurd
+      simp [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Family.Scope.fields?,selected] at absurd
   have at_ : Books (({codes,bindings?} : Vive.Surface.Frame.Family.Scope).atSite name.toSite).codes := by
     cases selected : codes.definition? name.toSite <;>
       simpa [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Codes.atSite,selected] using books.atSite name.toSite

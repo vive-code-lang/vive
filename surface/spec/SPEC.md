@@ -3115,7 +3115,7 @@ For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
 In `min(255 +% 1, 2, u8(1), word(7))` the first sum wraps at
 eight bits. Only the last pair widens to `word`, and the result is 0.
 Each numeric result must fit its resolved integer type. A binding
-with a fixed primitive type keeps that type in later static and runtime
+with a fixed integer type keeps that type in later static and runtime
 expressions. A literal without a fixed type takes the width of its use.
 After `static top := u8(255)`, `top +% 1` yields 0. Inside a name,
 `wrap{top}` spells `wrap255`. A whole operand `{top}` retains its type.
@@ -3127,11 +3127,19 @@ and `||` short-circuit. An evaluated path cannot read runtime places or
 call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
-of a built-in type after substitution of enclosing static bindings.
-For example, if a row binds `T` to `u16`, `T.bit_width` is 16.
+after substitution of enclosing static bindings. For example, if a row
+binds `T` to `u16`, `T.bit_width` is 16.
 Use `i64.min.bits` or `f32.nan.bits` to read
-the encoding of a negative integer or a floating endpoint. Runtime
-places, type aliases and unbound generic parameters are outside this scope.
+the encoding of a negative integer or a floating endpoint.
+
+Inside a logical procedure, conversions, numeric properties and constant
+list members use the visible type aliases and domains. In an imported
+fragment, literal type names belong to the defining file. A type
+supplied as an argument belongs to the caller, including inside an
+application such as `Alias<T>`. A visible constructor or procedure
+takes precedence over a built-in of the same name. Declaration and
+assembly expansion can use built-in types. Runtime places and unbound
+type parameters cannot supply static values.
 
 After row substitution, a qualified code member such as `Op::Copy`
 supplies its assigned value. Its `.mask` requires a value below 64.

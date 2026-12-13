@@ -315,10 +315,12 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
 
 namespace Logical
 
-/-- Field enumeration uses the same lexical type selection as a constructor. -/
-def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (types : TypeNames) : Family.Scope :=
+/-- Static expressions and field enumeration see the same lexical type names as a constructor. -/
+def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (types : TypeNames)
+    (callable : String → Bool) : Family.Scope :=
   let names := types.shadow h.declaration.procedure.get!.name
-  {codes, fields? := fun name => shapes.product? (names.getD name name)}
+  {codes, record? := fun name => (names.literal? types name).bind shapes.lookup?,
+   typeAt? := StaticWord.resolve names codes.definition? callable}
 
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else {calls with bodySites := sites}
@@ -332,7 +334,7 @@ def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) 
 def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
     (calls : Callables) (tables : Tables) (codes : Codes) : Except String String := do
   let codes := CodeScope.forHeader codes calls.nominals calls h
-  let body ← h.expressionBody path (h.collections codes shapes calls.nominals)
+  let body ← h.expressionBody path (h.collections codes shapes calls.nominals calls.contains)
   let st := initial path h.declaration.header.file h.declaration ⟨body,h.exits⟩
     shapes calls [] h.headers.defaults.forBody tables false codes
   Statements.expressionType st
@@ -345,7 +347,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let sig := procedure.frame
   let localCalls := bodyCalls calls sites
   let codes := CodeScope.forHeader codes calls.nominals localCalls h
-  let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
+  let body ← h.body path source firstLine (h.collections codes shapes calls.nominals calls.contains) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []

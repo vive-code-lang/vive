@@ -16,7 +16,7 @@ theorem lineEnd_iff : lineEnd ts n i = last ↔ Line ts n i last := by
   have run : Line ts n i (lineEnd ts n i) := scannedSpan ts n _ i
   exact ⟨fun eq => eq ▸ run,run.unique⟩
 
-def LineValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site)
+def LineValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site)
     (start : Nat) (n : Frame.StaticWord.Constant) (stop : Nat) :=
   Line ts site.line start stop ∧ NamedValue books path (ts.extract start stop) site n
 
@@ -39,7 +39,7 @@ theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i 
   · rintro ⟨_,t,h,sep,next_,rfl⟩; exact ⟨t,h,sep,next_⟩
   · rintro ⟨t,h,sep,next_⟩; exact ⟨key,t,h,sep,next_,rfl⟩
 
-def Binding (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (i : Nat) (key text : String) (stop : Nat) :=
+def Binding (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (i : Nat) (key text : String) (stop : Nat) :=
   ∃ t, BindingPrefix path ts i key t ∧ Line ts ts[i]!.line t.pos stop ∧
     Initializer books path (ts.extract t.pos stop) ts[i]!.toSite text
 

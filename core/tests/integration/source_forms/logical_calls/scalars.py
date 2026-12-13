@@ -225,6 +225,22 @@ pub fn caller(x:u8) -> combined direct small:word
         assert observe(fn, 255) == (517, 262, 6)
         self.check_framed()
 
+    def test_static_binding_keeps_the_callers_integer_type(self):
+        (self.work / "ops.vive").write_text("""pub domain Ticket = u8
+pub fragment Next(place dst, syntax T)
+  static n := T(255) +% 1
+  dst = word(n)
+""")
+        fn = self.export("""import ops as p
+domain Ticket = u16
+pub fn caller() -> local imported builtin:word
+  expand p.Next(local, Ticket)
+  expand p.Next(imported, p.Ticket)
+  expand p.Next(builtin, u16)
+""", [])
+        assert observe(fn) == (256, 0, 256)
+        self.check_framed()
+
     def test_local_functions_leave_fragment_operations_intact(self):
         fn = self.export("""codes Bit = Busy=3
 fragment Bits(place dst)

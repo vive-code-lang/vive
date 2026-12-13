@@ -49,16 +49,14 @@ theorem mask_iff (x : Nat) (values : List Nat) :
       simp [mask, eq, ne, ih]
 
 inductive Members where
-  | words (values : List Int)
+  | words (values : List Expr)
   | bounds (lo hi : Input) (inclusive : Bool)
   | bytes (values : List Nat)
 
 def members? (kind : String) (args : List Input) : Option (Input × Members) := do
   let x :: rest := args | none
   match kind, rest with
-  | "in []", vals =>
-    let keys ← vals.mapM fun a => (Surface.Frame.StaticWord.setMember "" a.term).toOption
-    return (x, .words keys)
+  | "in []", vals => return (x, .words (vals.map Input.term))
   | kind, [lo, hi] => return (x, .bounds lo hi (← Surface.inclusiveRange? kind))
   | "in bytes", [lit] =>
     let .name t := lit.term | none
@@ -95,8 +93,12 @@ private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) 
 private def record (site : Collection.Site) : Read Unit :=
   modify fun s => {s with program := {s.program with members := s.program.members.push site}}
 
+private def memberScope : Read Surface.Frame.StaticWord.Scope := do
+  let ctx ← read
+  return ctx.calls.memberScope ctx.source.environment.shapes ctx.localCalls.contains
+
 private def query (token : Expr) (subject : String) (style : Collection.Style String String) (yes no : String) : Read Unit := do
-  record ⟨token,subject,style,← checkpoint token.site,yes,no⟩
+  record ⟨token,subject,style,← checkpoint token.site,yes,no,← memberScope⟩
 
 private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (hit : Option String)
     (miss : String) : Read Unit := do
@@ -118,7 +120,7 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
     let payload? := if count = 1 then none else some bitmap
     pure (some (Collection.Bitmap.mk count payload? bit hit.isSome))
   if hit.isNone then mark site yes
-  record ⟨token,x,.bytes layout,first,yes,miss⟩
+  record ⟨token,x,.bytes layout,first,yes,miss,{}⟩
 
 private def canBeNegative (x : Input) : Read Bool :=
   return (← read).source.environment.shapes.canBeNegative (← x.numberType)
@@ -131,9 +133,11 @@ private def memberWord (subject : Input) : Read String := do
     return out
   return x
 
-private def inputs (subject : Input) (list : List Int) : Read (Bool × String × List String) := do
+private def inputs (subject : Input) (terms : List Expr) : Read (Bool × String × List String) := do
   let signed := (← read).source.environment.shapes.signedInteger (← subject.numberType)
   let x ← if signed then subject.numberInput else memberWord subject
+  let scope ← memberScope
+  let list : List Int ← liftM <| terms.mapM (Surface.Frame.StaticWord.setMember scope "")
   if !signed && list.any (· < 0) then throw "expected a signed set subject"
   return (signed,x,list.map toString)
 

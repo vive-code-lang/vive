@@ -24,13 +24,13 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   ambientExits : h.exits (ambient capturedText.text capturedText.sites row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
-    ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes (headerTypes capturedText h)) row h s.body := by
+    ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes (headerTypes capturedText h) s.environment.calls.contains) row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
   obtain ⟨row,key,number,span,parsed⟩ := at_.source
   have body : s.body = owner.body := route.body
   refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,span,?_,?_⟩
-  · have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
-    rw [body,shapes]; exact parsed
+  · have env : s.environment = owner.environment := route.environment
+    rw [body,env]; exact parsed
   · rw [number,body]; exact at_.ambientExits
 
 theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h body)
@@ -45,7 +45,7 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
     (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
   return (s.appendFrame ds,row.after.extent (indented (row.through h.trailing)).2)
 
-theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
+theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals ctx.calls.contains) row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
     ctx.logical row s (headerAt ctx row) = run ctx s row h body := by
   have parsed := (body_iff h).mpr source.parsed
@@ -58,7 +58,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collect
     simp only [Frame.Logical.lower,sites,parsed,run,eq,groups,bind_assoc]
     rfl
 
-theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
+theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals ctx.calls.contains) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head)) :
     ctx.step row s = run ctx s row h body := by
@@ -67,7 +67,7 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collection
 
 /-- When the ambient directives agree, the forward pass consumes
     both the token stream and the exit metadata of the retained body. -/
-theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
+theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals ctx.calls.contains) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.headers ctx.interfaces row s.blocks.current = some (.logical head))
     (mode : h.arithmetic = ambient capturedText.text capturedText.sites row.number)

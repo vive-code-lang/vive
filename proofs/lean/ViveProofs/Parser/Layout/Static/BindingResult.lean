@@ -49,8 +49,8 @@ private theorem Plain.arguments (h : Plain ts) : Plain (Frame.StaticWord.argumen
     rcases mode with rfl | rfl | rfl <;> simp [Site.token]
 
 private theorem termResult (h : Plain ts) (site : Site) :
-    Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
-  let s := input path ts site
+    Result path (Pass.finish (expression <* expect "<eof>") (input books path ts site)) := by
+  let s := input books path ts site
   have source : Total.Input s := ⟨h.arguments.terminal _,by simp [s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
@@ -62,7 +62,7 @@ private theorem valueResult (h : Plain ts) (site) : Result path (value books pat
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   dsimp only
-  cases Frame.StaticWord.isBoolean (Frame.StaticWord.selections e)
+  cases Frame.StaticWord.isBoolean (Frame.StaticWord.selections books e)
   · exact Result.syntaxError _ _
   · exact (evalResult ..).bind (by intros; trivial)
 

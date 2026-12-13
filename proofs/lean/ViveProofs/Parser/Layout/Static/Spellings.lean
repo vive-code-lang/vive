@@ -9,12 +9,12 @@ open Vive.Surface
 open Frame.StaticWord (computed initializer nameOf?)
 open Vive.Core.Result (bind_ok)
 
-def NameOf (ts : Array Token) (family : Token) (start : Nat) :=
-  ts[0]?.any (·.text == "nameof") ∧ ts[1]?.any (·.text == "(") ∧ ts.back?.any (·.text == ")") ∧
+def NameOf (books : Frame.StaticWord.Scope) (ts : Array Token) (family : Token) (start : Nat) :=
+  ts[0]?.any (fun t => t.text == "nameof" && books.intrinsic t) ∧ ts[1]?.any (·.text == "(") ∧ ts.back?.any (·.text == ")") ∧
   ∃ c : Cursor, Path {path := "",tokens := ts,pos := 2} family c ∧
     if ts[c.pos]?.any (·.text == ",") then start = c.pos + 1 else ¬Frame.Template.adjacent ts (c.pos-1) ∧ start = c.pos
 
-theorem nameOf_iff : nameOf? ts = some (family,start) ↔ NameOf ts family start := by
+theorem nameOf_iff : nameOf? books ts = some (family,start) ↔ NameOf books ts family start := by
   unfold nameOf? NameOf
   simp [guard,bind,Option.bind_eq_some,and_assoc,←reference_iff,←finish_iff]
   intro _ _ _
@@ -109,12 +109,12 @@ theorem namedMember (g : Frame.CodeGroup) (n : Int)
     | negSucc x => simp [Frame.CodeGroup.spelling?,negativeTag] at got
   exact spellingMember g parse got
 
-inductive BindingValue (books : Frame.DeclarationFamily.BookSource) (path : String)
+inductive BindingValue (books : Frame.StaticWord.Scope) (path : String)
     (ts : Array Token) (site : Site) : Int → String → Prop
-  | word (plain : nameOf? ts = none) (read : NamedValue books path ts site n) :
-      BindingValue books path ts site n.number n.spelling
-  | name (form : NameOf ts family start) (tag : NamedValue books path (ts.extract start (ts.size-1)) site n)
-      (loaded : books.get = .ok codes) (scope : codes.groupAt? family = some g)
+  | word (plain : nameOf? books ts = none) (read : NamedValue books path ts site n) :
+      BindingValue books path ts site n.number (n.spelling books)
+  | name (form : NameOf books ts family start) (tag : NamedValue books path (ts.extract start (ts.size-1)) site n)
+      (loaded : books.codes.get = .ok codes) (scope : codes.groupAt? family = some g)
       (lookup : g.spelling? (toString n.number) = some text) :
       BindingValue books path ts site n.number text
 
@@ -131,8 +131,8 @@ theorem computed_iff :
     · rename_i family start form
       obtain ⟨n,value,hit⟩ := bind_ok hit
       obtain ⟨codes,loaded,hit⟩ := bind_ok hit
-      have ready : books.get = .ok codes := by
-        cases e : books.get <;> simp [e,Except.mapError,Frame.Logical.CodeScope.atPath,failAt] at loaded ⊢
+      have ready : books.codes.get = .ok codes := by
+        cases e : books.codes.get <;> simp [e,Except.mapError,Frame.Logical.CodeScope.atPath,failAt] at loaded ⊢
         exact loaded
       split at hit <;> try contradiction
       rename_i g scope
@@ -141,8 +141,8 @@ theorem computed_iff :
       cases hit
       exact ⟨_,.name (nameOf_iff.mp form) (named_iff.mp value) ready scope lookup⟩
     · rename_i absent
-      have plain : nameOf? ts = none := by
-        cases e : nameOf? ts with
+      have plain : nameOf? books ts = none := by
+        cases e : nameOf? books ts with
         | none => rfl
         | some a => exact (absent a.1 a.2 e).elim
       obtain ⟨n,value,hit⟩ := bind_ok hit
@@ -156,7 +156,7 @@ theorem computed_iff :
 
 /-- A quoted initializer supplies one checked byte token. Every other
     initializer supplies a scalar or the member named by an integer tag. -/
-def Initializer (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token)
+def Initializer (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token)
     (site : Site) (text : String) :=
   if ts.size == 1 && Vive.Core.ByteLiterals.quoted ts[0]!.text then
     text = ts[0]!.text ∧ ∃ bytes, Grammar.ByteLiterals.Literal text bytes

@@ -58,7 +58,7 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
     literal, word or member and no additional indentation shift. -/
 theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : Frame.FamilyDirective.operation ts i = "let") :
     ∃ key t text, BindingPrefix path ts i key t ∧
-      Initializer (Thunk.pure (.ok codes.codes)) path (ts.extract t.pos first) ts[i]!.toSite text ∧
+      Initializer codes.constants path (ts.extract t.pos first) ts[i]!.toSite text ∧
       f = {names := #[key], rows := #[#[text]]} ∧
       Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0 := by
   have h := s.header

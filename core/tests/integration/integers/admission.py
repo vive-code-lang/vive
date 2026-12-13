@@ -41,6 +41,14 @@ def invalid_inputs(root):
                  'pub fn bad(a:u8, b:i16):i16 => a + b',
                  'pub fn bad(a:word, b:u64):word => a +% b',
                  'pub fn bad(a:u8, b:f32):word => a << b',
+                 'domain Count = 0..=255\npub fn bad():word\n'
+                 '  static n := Count(1) << 2\n  return word(n)',
+                 'domain Octet = u8\npub fn bad():word\n'
+                 '  static n := Octet(1) + u8(1)\n  return word(n)',
+                 'type T = u8\nfn get<T:integer>():word\n'
+                 '  static n := T.max\n  return n\npub fn bad():word => get<u16>()?',
+                 'type max = u8\npub fn bad():word\n'
+                 '  static n := max(1, 2)\n  return word(n)',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
                  'pub fn bad(row:Row, col:Col):bool => row == col',
                  'pub fn bad():i8 => 128', 'pub fn bad(x:range<0,9>):range<0,9> => x +% 1']:

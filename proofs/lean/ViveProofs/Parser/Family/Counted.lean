@@ -12,10 +12,10 @@ def NumericBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
   let text := (scope.map fun env => if Vive.Identifier.valid name then env.collection name else name).getD name
   text.front.isDigit ∧ Grammar.Lexical.Integer text n
 
-def EvaluatedBound (codes : Frame.Codes) (s : Cursor) (size n : Nat) :=
+def EvaluatedBound (codes : Frame.StaticWord.Scope) (s : Cursor) (size n : Nat) :=
   let site := s.tokens[s.pos]!.toSite
   let words := (s.tokens.extract s.pos (s.pos+size)).push (site.token "<eof>")
-  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ 0 ≤ v.number ∧ v.number.toNat = n
+  ∃ v stop, Layout.Static.LineValue codes s.path words site 0 v stop ∧ 0 ≤ v.number ∧ v.number.toNat = n
 
 private theorem evaluated_iff :
     Frame.Family.Range.value codes s size = .ok n ↔ EvaluatedBound codes s size n := by
@@ -30,7 +30,7 @@ def RangeBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
   | some env =>
     match Frame.Family.Range.extra? s.tokens s.pos with
     | none => NumericBound scope s n
-    | some extra => EvaluatedBound env.codes s (extra+1) n
+    | some extra => EvaluatedBound env.constants s (extra+1) n
 
 def afterBound (scope : Option Frame.Family.Scope) (s : Cursor) :=
   {s with pos := s.pos+Frame.Family.rangeWidth scope s}
@@ -81,7 +81,7 @@ private theorem rangeBound_iff :
     · simp [extra,numericBound_iff,advance]
     · rename_i width
       simp only [←evaluated_iff,extra,Option.getD_some]
-      cases result : Frame.Family.Range.value env.codes s (width+1) with
+      cases result : Frame.Family.Range.value env.constants s (width+1) with
       | ok v =>
         change (EStateM.Result.ok v _ = .ok n t) ↔ _
         simp

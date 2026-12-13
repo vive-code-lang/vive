@@ -108,6 +108,7 @@ def integer_bounds():
     yield Probe('wrapped', [u8, u64], u8, [(253, 257, 250), (3, 2**64 - 1, 128)], HERE / 'generic.vive')
     yield Probe('bit_at', [i64], u8, [(-1, None), (7, 128), (8, None)], HERE / 'generic.vive')
     yield Probe('oversized_count', [u8], u8, [(0, None)], HERE / 'generic.vive')
+    yield Probe('selected', [i64], u8, [(-3, 128), (30, 128), (31, None)], HERE / 'generic.vive')
     yield Probe('lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
     yield Probe('upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
     yield Probe('projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])

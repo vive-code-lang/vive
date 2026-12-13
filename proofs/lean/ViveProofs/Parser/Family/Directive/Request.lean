@@ -60,10 +60,10 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
   match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
     ∃ key t text, Layout.Static.BindingPrefix path ts 0 key t ∧
-      Layout.Static.Initializer books path (operands sources env ts t.pos) ts[0]!.toSite text ∧
+      Layout.Static.Initializer {codes := books} path (operands sources env ts t.pos) ts[0]!.toSite text ∧
       Action.binding key text = d
   | "if" =>
-    ∃ n, Layout.Static.NamedValue books path (operands sources env ts 2) ts[0]!.toSite n ∧
+    ∃ n, Layout.Static.NamedValue {codes := books} path (operands sources env ts 2) ts[0]!.toSite n ∧
       n.boolean ∧ Action.rows (whenEnabled (n.number != 0)) (some (n.number != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d

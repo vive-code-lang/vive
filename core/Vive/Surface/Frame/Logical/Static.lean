@@ -20,10 +20,10 @@ def alternative (tokens : Array Token) (i : Nat) :=
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if FamilyDirective.operation tokens i == "let" then
-    let (key,v,next) ← StaticWord.read (Thunk.pure (.ok tables.codes)) path tokens i
+    let (key,v,next) ← StaticWord.read tables.constants path tokens i
     return (.family {names := #[key],rows := #[#[v]]},next)
   if tokens[i+1]!.text == "if" then
-    let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2)
+    let (n,first) ← StaticWord.atLine tables.constants path tokens tokens[i]!.toSite (i+2)
     return (.condition (some (← n.condition path tokens[i+2]!.toSite)),first)
   else if tokens[i+1]!.text == "else" then
     return (.condition none,i+2)

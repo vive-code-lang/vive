@@ -10,11 +10,11 @@ open Core (intWord)
 private def interpret (n : UInt64) (signed : Bool) : Int :=
   if signed && n.toNat >= 2^63 then Int.ofNat n.toNat - 2^64 else Int.ofNat n.toNat
 
-def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Core.IR.WordWidth := .u64) : Except String Int := do
+def operation (kind : Option IntegerOp) (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Core.IR.WordWidth) : Except String Int := do
   let truth := fun v : Bool => if v then (1 : Int) else 0
   let bits := fun (v : UInt64) => interpret v signed
   let wrap := (Core.IntRep.mk signed width).decode
-  let some op := IntegerOp.parse? t.text |
+  let some op := kind |
     match t.text with
     | "min" => return min a b | "max" => return max a b
     | "<" => return truth (a<b) | ">" => return truth (a>b)
@@ -43,5 +43,8 @@ def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Co
       if a > Int.ofNat ((UInt64.size-1) >>> b.toNat) then failAt path t.toSite "S_CONSTANT" "constant left shift loses unsigned word bits"
       return a*2^b.toNat
     return a / 2^b.toNat
+
+def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Core.IR.WordWidth := .u64) :=
+  operation (IntegerOp.parse? t.text) path t a b signed width
 
 end Vive.Surface.IntegerConstant

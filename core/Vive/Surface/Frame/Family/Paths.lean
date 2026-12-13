@@ -27,10 +27,15 @@ def Family.operandCell (s : String) :=
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def selectorParts (t : Token) : List Token :=
-  if Family.operandCell t.text then
-    let words := Selector.words t.text
+  let cell := integerCell? t.text
+  if cell.isSome || Family.pathCell t.text then
+    let (text,role) := match cell with
+      | some (some ty,n) => (if n < 0 then "(" ++ toString n ++ ")" else toString n, TokenRole.integer ty)
+      | _ => (t.text,t.role)
+    let words := Selector.words text
     let count := words.length
-    words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
+    words.mapIdx fun i text =>
+      {t with text, role := if i == 0 then role else t.role, width := if i+1 == count then t.width else 0}
   else [t]
 
 private def selected (ts : Array Token) :=

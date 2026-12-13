@@ -291,7 +291,7 @@ private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part
     | none => exact plain s before
     | some extra =>
       dsimp only
-      cases hit : Frame.Family.Range.value env.codes s (extra+1) with
+      cases hit : Frame.Family.Range.value env.constants s (extra+1) with
       | ok n => exact ⟨rfl,Nat.le_add_right _ _⟩
       | error msg => exact ⟨.refl,(rangeValue ..).failure hit⟩
 

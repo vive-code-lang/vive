@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Selectors
 import Vive.Surface.Frame.Emit
+import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Surface.Frame.Scalar
@@ -141,6 +142,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
   if !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
   else some {
     operation? := fun t => do
+      if t.isConstructor then return t
       if let some owner := calls.owner? t.toSite then
         if let some scope := calls.scopeOf? owner then
           let name := Source.Targets.name t.text
@@ -221,6 +223,10 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
   scalarMember? (fun ty => do
     let some origin := origin? | shapes.scalar? (calls.nominals.annotation ty)
     shapes.scalar? (← calls.appliedAt? origin ty)) name member
+
+/-- Set members are closed expressions in the current lexical environment. -/
+def Callables.memberScope (calls : Callables) (shapes : RecordShapes) (local_ : String → Bool) : StaticWord.Scope :=
+  {shapes, lexical? := some (StaticWord.resolve calls.nominals calls.scopeAt? fun n => local_ n || calls.contains n)}
 
 def name : Compile Token := syntaxP parseName
 

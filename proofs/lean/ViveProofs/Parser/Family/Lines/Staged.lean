@@ -19,17 +19,21 @@ private theorem conditional (b : Bool) (test : Option Bool) :
     DirectiveValues (.rows (Vive.Surface.Frame.FamilyDirective.whenEnabled b) test) := by
   cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyDirective.whenEnabled,Written]
 
-private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single v.spelling := by
+private theorem constant (v : Vive.Surface.Frame.StaticWord.Constant) : Single (v.spelling {codes := books}) := by
   unfold Vive.Surface.Frame.StaticWord.Constant.spelling
   split
   · cases v.number != 0 <;> decide
   · have digits := integer v.number
     cases v.hint <;> dsimp only
-    case fixed r rep =>
-      have ty : Single (if r == "word" then "word" else rep.spelling) := by
+    case fixed t =>
+      simp only [Option.isSome_none,Bool.false_eq_true,↓reduceIte]
+      have rep : Single t.domain.rep.spelling := by
         unfold Vive.Core.IntRep.spelling
         repeat' first | apply Single.append | exact number _ | decide | split
-      repeat' first | exact ty | exact digits | apply Single.append | decide
+      have ty : Single t.domain.spelling := by
+        unfold Vive.Core.IntDomain.spelling
+        repeat' first | exact rep | apply Single.append | exact integer _ | decide | split
+      repeat' first | exact ty | exact digits | apply Single.append | decide | split
     all_goals split <;> repeat' first | exact digits | apply Single.append | decide
 
 theorem directiveValues (read : Staged.Request path line n env books previous d sources) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by

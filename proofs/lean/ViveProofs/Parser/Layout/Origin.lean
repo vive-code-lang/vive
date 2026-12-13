@@ -248,9 +248,15 @@ end Arguments
 
 private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
   unfold Frame.selectorParts at mem
+  dsimp only at mem
   split at mem
   · obtain ⟨i,inside,rfl⟩ := List.mem_mapIdx.mp mem
-    exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+    refine ⟨rfl,rfl,Nat.le_refl _,?_⟩
+    simp only [Token.constructorName]
+    by_cases first : i = 0
+    · rcases cell : Frame.integerCell? t.text with _ | ⟨_ | ty,n⟩ <;>
+        simp [Token.constructorName,first,cell]
+    simp [Token.constructorName,first]
   · obtain rfl := List.mem_singleton.mp mem
     exact .refl
 
@@ -371,7 +377,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places tables codes sites = .ok ds ↔
       let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals (Frame.Logical.bodyCalls calls sites) h
-      ∃ tokens, Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
+      ∃ tokens, Body h path source firstLine (h.collections codes shapes calls.nominals calls.contains) sites tokens ∧
         Frame.lower path file h.declaration ⟨tokens,h.exits⟩ shapes
           (Frame.Logical.bodyCalls calls sites) (groups h places) h.headers.defaults.forBody tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]

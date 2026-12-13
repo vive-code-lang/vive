@@ -27,7 +27,7 @@ structure Reading (site : Site) (script : Frame.Script) where
   first : Nat
   yes : Nat
   no : Nat
-  original : written site.token style = some pattern
+  original : written site.scope site.token style = some pattern
   value : Capture.operand script site.subject = .ok subject
   endpoints : site.style.resolve script = .ok style
   at_ : Capture.lookup script site.first = .ok first
@@ -36,7 +36,7 @@ structure Reading (site : Site) (script : Frame.Script) where
 
 def Site.read (site : Site) (script : Frame.Script) : Result (Reading site script) := do
   let style ← Result.attach (site.style.resolve script)
-  match parse : written site.token style.val with
+  match parse : written site.scope site.token style.val with
   | none => throw "membership syntax"
   | some pat =>
     let x ← Result.attach (Capture.operand script site.subject)

@@ -7,17 +7,23 @@ def StaticWord.integer? (name : String) : Option Core.IntRep :=
   if name == "word" then some ⟨false,.u64⟩ else Core.IntRep.ofName? name
 
 /-- A typed integer occupies one row cell until expression parsing.
-    Its parenthesized spelling also survives a round trip through source. -/
-def integerCell? (s : String) : Option Int := do
-  if s.front == '-' then return ← s.toInt?
+    The type can be a file-qualified declaration identity. -/
+def integerCell? (s : String) : Option (Option String × Int) := do
+  if s.front == '-' then return (none,← s.toInt?)
   guard (s.front == '(' && s.back == ')')
   let content := (s.drop 1).dropRight 1
-  if content.front == '-' then return ← content.toInt?
+  if content.front == '-' then return (none,← content.toInt?)
   let [ty,digits] := content.splitOn "(" | none
-  let rep ← StaticWord.integer? ty
   guard (digits.back == ')')
-  let value ← (digits.dropRight 1).toInt?
-  guard (rep.lower ≤ value && value ≤ rep.upper)
+  return (some ty,← (digits.dropRight 1).toInt?)
+
+/-- Type notation can contain a raw spelling that was never evaluated
+    as a row. Resolve the primitive and its bounds before using a count. -/
+def dimensionCell? (s : String) : Option Int := do
+  let (name,value) ← integerCell? s
+  if let some ty := name then
+    let rep ← StaticWord.integer? ty
+    guard (rep.lower ≤ value && value ≤ rep.upper)
   return value
 
 end Vive.Surface.Frame

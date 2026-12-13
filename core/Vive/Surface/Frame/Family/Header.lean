@@ -24,9 +24,13 @@ namespace Family
     fields once its record declarations have been resolved. -/
 structure Scope where
   codes : Codes := {}
-  fields? : String → Option (List (String × String)) := fun _ => none
+  record? : String → Option RecordShape := fun _ => none
   bindings? : Option Substitution.Bindings := none
   sites : Array RowOrigin := #[]
+  typeAt? : StaticWord.TypeAt := fun _ name _ => some name
+
+def Scope.fields? (s : Scope) (name : String) : Option (List (String × String)) := do
+  return (← (← s.record? name).product).ordered
 
 def Scope.collection (s : Scope) (name : String) :=
   s.bindings?.elim name (·.getD name name)
@@ -102,7 +106,11 @@ def Scope.atSite (s : Scope) (site : Site) :=
   match s.codes.definition? site with
   | none => s
   | some owner => {s with codes := s.codes.inDefinition owner,
-                          fields? := fun n => owner.nominals[n]?.bind s.fields?}
+                          record? := fun n => owner.nominals[n]?.bind s.record?}
+
+def Scope.constants (s : Scope) : StaticWord.Scope :=
+  {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},
+   lexical? := some s.typeAt?}
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
@@ -130,7 +138,7 @@ def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
   if let some env := scope then
     let s ← get
     if let some extra := Range.extra? s.tokens s.pos then
-      let n ← liftM (Range.value env.codes s (extra+1))
+      let n ← liftM (Range.value env.constants s (extra+1))
       set {s with pos := s.pos + (extra+1)}
       return n
   numericBound scope part

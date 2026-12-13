@@ -11,9 +11,9 @@ open Vive.Surface.Frame.Logical.Static (Directive read)
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
   if Frame.FamilyDirective.operation ts i = "let" then
-    ∃ key text, Binding (Thunk.pure (.ok codes.codes)) path ts i key text first ∧ kind = .family {names := #[key], rows := #[#[text]]}
+    ∃ key text, Binding codes.constants path ts i key text first ∧ kind = .family {names := #[key], rows := #[#[text]]}
   else if ts[i+1]!.text = "if" then
-    ∃ n, LineValue (Thunk.pure (.ok codes.codes)) path ts ts[i]!.toSite (i+2) n first ∧
+    ∃ n, LineValue codes.constants path ts ts[i]!.toSite (i+2) n first ∧
       n.boolean ∧ kind = .condition (some (n.number != 0))
   else if ts[i+1]!.text = "else" then
     kind = .condition none ∧ first = i+2

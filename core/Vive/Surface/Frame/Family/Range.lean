@@ -49,10 +49,10 @@ def dots? (ts : Array Token) (i : Nat) : Option Nat := do
 def computed (ts : Array Token) (i : Nat) : Bool :=
   (dots? ts i).any fun j => (j != i && (extra? ts i).isSome) || (extra? ts (j+1)).isSome
 
-def value (codes : Codes) (s : Cursor) (size : Nat) : Except String Nat := do
+def value (scope : StaticWord.Scope) (s : Cursor) (size : Nat) : Except String Nat := do
   let site := s.tokens[s.pos]!.toSite
   let ts := s.tokens.extract s.pos (s.pos + size)
-  let (n,_) ← StaticWord.atLine (.pure (.ok codes)) s.path (ts.push (site.token "<eof>")) site 0
+  let (n,_) ← StaticWord.atLine scope s.path (ts.push (site.token "<eof>")) site 0
   if n.number < 0 then failAt s.path site "S_SYNTAX" "negative static range bound"
   else return n.number.toNat
 

@@ -84,6 +84,34 @@ class PackageNumericSchemes(PackageCase):
                 source.write_text(text)
                 self.assertIn('maximum', self.invoke(root, 'check', client, expected=row['candidate_exit']))
 
+    def test_fragment_constants_keep_provider_and_argument_types(self):
+        with workspace(PACKET, 'library', 'client_byte') as root:
+            (root / 'library/source.vive').write_text("""module extrema
+domain Ticket = i8
+type Id<T> = T
+pub fragment Compute(place dst, syntax T)
+  static chip := max(Ticket(Ticket.min) -% 1, Ticket(0))
+  static count := Id<T>(255) +% 1
+  guard chip in [Ticket(126), Ticket(-128) -% 1]
+  guard Ticket.max == 127
+  guard Id<T>.max == 65535
+  dst = word(chip) + word(count)
+""")
+            client = root / 'client_byte'
+            (client / 'source.vive').write_text("""module client
+import scheme_library.extrema as e
+domain Ticket = u16
+type max = u32
+pub fn run():word
+  let result:word
+  expand e.Compute(result, Ticket)
+  return result
+""")
+            with self.offline(root):
+                row = self.invoke(root, 'run', client, '--entry', 'client.run')
+                self.assertEqual(row, {'status': 'ok', 'result': 383})
+                self.check_native(self.library(root, 'client_byte', 0), 'byte', [], [383])
+
     def test_caller_result_determines_zero_argument_instance(self):
         row = json.loads((PACKET / 'ZERO.json').read_text())
         with workspace(PACKET, 'library', 'client_byte') as root:

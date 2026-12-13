@@ -75,6 +75,13 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .typed name key => .field (.name root) {root with text := key, role := .endpoint name}
   | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
 
+/-- Dimensions use the digits of a computed integer. Expressions apply
+    the already resolved constructor before consuming a postfix. -/
+@[inline] def Token.integerValue (t : Token) (e : Expr) : Expr :=
+  match t.role with
+  | .integer ty => .call {t with text := ty} #[e]
+  | _ => e
+
 structure ValueNames where
   operation? : Token → Option Token := fun _ => none
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none

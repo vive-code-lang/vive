@@ -20,6 +20,7 @@ structure Bound (a b : Frame.Source) : Prop where
   expansion : b.expansion = a.expansion
   params : b.params = a.params
   codes : b.environment.codes = a.environment.codes
+  callable : b.environment.calls.contains = a.environment.calls.contains
   shapes : b.environment.shapes = a.environment.shapes
   types : b.types = a.types
   imports : b.imports = a.imports
@@ -36,11 +37,11 @@ theorem bound (h : bindLayouts schemas file source = .ok parent) : Bound source 
     obtain ⟨decl,_,h⟩ := bind_ok h
     split at h
     · cases h
-      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
+      refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,?_⟩
       intro flat
       cases hasGroups.symm.trans flat
     · cases h
   · cases h
-    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,fun _ => rfl⟩
 
 end ViveProofs.Parser.Layout.Retained

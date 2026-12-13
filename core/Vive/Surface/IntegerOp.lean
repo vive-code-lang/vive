@@ -22,6 +22,8 @@ def parse? : String → Option IntegerOp
   | "&" => some .band | "|" => some .bor | "^" => some .xor
   | op => shift? op
 
+def shifts (op : IntegerOp) := op matches .shiftL | .shiftR | .wrapShiftL | .wrapShiftR
+
 def wraps (op : IntegerOp) := op matches .wrapAdd | .wrapSub | .wrapMul | .wrapShiftL | .wrapShiftR
 
 /-- A wrapping scope leaves division, remainder and bitwise operations unchanged. -/

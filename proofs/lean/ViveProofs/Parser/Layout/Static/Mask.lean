@@ -95,8 +95,8 @@ def Parts (group : CodeGroup) (args : Array Expr) (child : Fin args.size → Int
   if args.size = 1 then Each Assigned group.members.toList parts
   else Each (fun i => Selected group args[i.val] (child i)) (List.finRange args.size).tail parts
 
-def Value (books : DeclarationFamily.BookSource) (args : Array Expr) (child : Fin args.size → Int → Prop) (v : Int) :=
-  ∃ book codes group parts, args[0]?.bind catalogName? = some book ∧ books.get = .ok codes ∧
+def Value (books : StaticWord.Scope) (args : Array Expr) (child : Fin args.size → Int → Prop) (v : Int) :=
+  ∃ book codes group parts, args[0]?.bind catalogName? = some book ∧ books.codes.get = .ok codes ∧
     codes.groupAt? book = some group ∧ Parts group args child parts ∧ Int.ofNat (join parts) = v
 
 theorem value_iff {args : Array Expr} {read : Fin args.size → Except String Int}

@@ -45,7 +45,7 @@ where
   termination_by ty.utf8ByteSize - i
 
 private def arrayType (item width : String) : String :=
-  let count := (integerCell? width).elim (number.decimal width) toString
+  let count := (dimensionCell? width).elim (number.decimal width) toString
   "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension
@@ -174,6 +174,12 @@ def literal? (defining caller : TypeNames) (name : String) : Option String := do
   if let some id := defining.lookup? name then return id
   guard ((caller.lookup? name).isNone)
   return defining.resolve name
+
+/-- Type arguments have already been resolved at their own token sites. -/
+@[inline] def headAt? (name : String) (select : String → Option String) : Option String := do
+  unless name.endsWith ">" do return ← select name
+  let head := Source.Targets.name name
+  return (← select head) ++ name.drop head.length
 
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)

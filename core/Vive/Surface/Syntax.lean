@@ -94,7 +94,7 @@ mutual
       discard take
       return .unary t (← expression 12)
     let first ← Parser.primary t t.text
-    let lhs ← Parser.postfix first
+    let lhs ← Parser.postfix (t.integerValue first)
     Parser.operators minimum lhs
   partial_fixpoint
 

@@ -7,6 +7,7 @@ import Vive.Surface.Frame.Family.StaticWord
     lexical evaluator supplies the names of computed endpoints. -/
 namespace Vive.Compiler.Correspondence.Framed.Collection
 open Surface (Expr)
+open Surface.Frame.StaticWord (Scope)
 
 structure Bitmap (β : Type) where
   count : Nat
@@ -31,15 +32,15 @@ def literal : Expr → Option Nat
   | .unary {text := "-", ..} (.literal _ 0) => some 0
   | _ => none
 
-def constantMember? (e : Expr) : Option Nat := do
-  let .ofNat n ← (Surface.Frame.StaticWord.setMember "" e).toOption | none
+def constantMember? (scope : Scope) (e : Expr) : Option Nat := do
+  let .ofNat n ← (Surface.Frame.StaticWord.setMember scope "" e).toOption | none
   return n
 
-def written (e : Expr) (style : Style α β) : Option (Pattern α β) := do
+def written (scope : Scope) (e : Expr) (style : Style α β) : Option (Pattern α β) := do
   let .call op args := e | none
   let _ :: rest := args.toList | none
   match op.text,rest,style with
-  | "in []",xs,.words jump => return .words (← xs.mapM constantMember?) jump
+  | "in []",xs,.words jump => return .words (← xs.mapM (constantMember? scope)) jump
   | kind,[_,_],.bounds lo hi => return .bounds lo hi (← Surface.inclusiveRange? kind)
   | kind,[a,b],.constants => return .constants (← literal a) (← literal b) (← Surface.inclusiveRange? kind)
   | "in bytes",[.name t],.bytes layout =>
@@ -54,13 +55,14 @@ structure Site where
   first : String
   yes : String
   no : String
+  scope : Scope
 
-private theorem keys_mem (xs : List Expr) (got : xs.mapM constantMember? = some keys) :
-    k ∈ keys ↔ ∃ item ∈ xs, constantMember? item = some k := by
+private theorem keys_mem (xs : List Expr) (got : xs.mapM (constantMember? scope) = some keys) :
+    k ∈ keys ↔ ∃ item ∈ xs, constantMember? scope item = some k := by
   induction xs generalizing keys with
   | nil => cases got; simp
   | cons x xs ih =>
-    cases head : constantMember? x <;> cases tail_ : xs.mapM constantMember? <;> simp [List.mapM_cons,head,tail_] at got
+    cases head : constantMember? scope x <;> cases tail_ : xs.mapM (constantMember? scope) <;> simp [List.mapM_cons,head,tail_] at got
     subst keys
     simp only [List.mem_cons,ih tail_]
     constructor
@@ -71,9 +73,9 @@ private theorem keys_mem (xs : List Expr) (got : xs.mapM constantMember? = some 
       · exact .inl (Option.some.inj (eq.symm.trans head))
       · exact .inr ⟨w,mem,eq⟩
 
-theorem written_keys {e : Expr} {style : Style α β} (got : written e style = some (.words keys tail_)) :
+theorem written_keys {e : Expr} {style : Style α β} (got : written scope e style = some (.words keys tail_)) :
     ∃ op args subject xs, e = .call op args ∧ op.text = "in []" ∧ args.toList = subject :: xs ∧
-      ∀ k, k ∈ keys ↔ ∃ item ∈ xs, constantMember? item = some k := by
+      ∀ k, k ∈ keys ↔ ∃ item ∈ xs, constantMember? scope item = some k := by
   unfold written at got
   split at got
   · rename_i op args
@@ -91,7 +93,7 @@ theorem written_keys {e : Expr} {style : Style α β} (got : written e style = s
     · contradiction
   · contradiction
 
-theorem written_bytes {e : Expr} {style : Style α β} (got : written e style = some (.bytes keys plan)) :
+theorem written_bytes {e : Expr} {style : Style α β} (got : written scope e style = some (.bytes keys plan)) :
     ∃ op args subject t bytes, e = .call op args ∧ op.text = "in bytes" ∧ args.toList = [subject,.name t] ∧
       Core.ByteLiterals.decode t.text = .ok bytes ∧ keys = bytes.toList.map UInt8.toNat := by
   unfold written at got

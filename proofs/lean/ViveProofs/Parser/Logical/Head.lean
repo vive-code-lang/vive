@@ -51,7 +51,7 @@ def Head (child : ExprRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor)
     else Applications.Qualified child s e t
 
 def Atom (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  ∃ base u, Head child (keyword s) s base u ∧ Suffix child base u e t
+  ∃ base u, Head child (keyword s) s base u ∧ Suffix child ((token s).integerValue base) u e t
 
 theorem head_lifts (f : Substitution child other lo hi) (word) :
     Lifts (Head child word) (Head other word) lo hi := by

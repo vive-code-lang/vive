@@ -76,6 +76,8 @@ inductive TokenRole where
   | sumTag (source : String)
   /-- A typed zero already assigned to one role by range expansion. -/
   | initializer
+  /-- A static integer keeps its resolved type when read as an expression. -/
+  | integer (type : String)
   deriving Inhabited, Repr, DecidableEq
 
 def TokenRole.recordRange (role : TokenRole) (step : RangeStep) : TokenRole :=
@@ -94,7 +96,7 @@ structure Token extends Site where
 
 @[inline] def Token.isReceiver (t : Token) := t.role matches .receiver _
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
-@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor
+@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 

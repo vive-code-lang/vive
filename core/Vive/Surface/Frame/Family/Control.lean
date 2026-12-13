@@ -64,10 +64,10 @@ def read (path : String) (input : Except String (Array Token)) (env : Substituti
   match operation tokens 0 with
   | "let" =>
     let (key,c) ← StaticWord.binder path tokens 0
-    let value ← StaticWord.initializer books path (operands sources env tokens c.pos) tokens[0]!.toSite
+    let value ← StaticWord.initializer {codes := books} path (operands sources env tokens c.pos) tokens[0]!.toSite
     return .binding key value
   | "if" =>
-    let n ← StaticWord.named books path (operands sources env tokens 2) tokens[0]!.toSite
+    let n ← StaticWord.named {codes := books} path (operands sources env tokens 2) tokens[0]!.toSite
     let b ← n.condition path tokens[2]!.toSite
     return .rows (whenEnabled b) (some b)
   | "else" =>

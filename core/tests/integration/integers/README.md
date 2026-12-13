@@ -42,6 +42,28 @@ answer from a refused comparison.
 {"status":"ok","result":false}
 ```
 
+## Reuse a named integer during expansion
+
+In [selected](generic.vive), `Distance` runs from −3 through 31.
+`static last := Distance(Distance.max) - 1` binds 30 with type
+`Distance`. The guard accepts −3 or 30. The count in
+`u8(1) <<% Distance(-1)` reduces to 7 at the data width, so the
+selected result is 128. `Distance` itself has no bit width.
+
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/integers/generic.vive --entry selected --inputs '[-3]'
+```
+
+```json
+{"status":"ok","result":128}
+```
+
+An imported fragment resolves its own type names where it was defined.
+A type you supply as an argument resolves where you call it.
+The [static expression proof](../../../../proofs/lean/ViveProofs/Parser/Layout/Static/Expression.lean)
+relates each selected integer operation to its result and width requirements.
+
 ## Observe a refused update
 
 From the repository root, run the same entry twice.

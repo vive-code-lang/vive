@@ -231,6 +231,8 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
     Literal applications use only the definition's bindings. -/
 def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
     (localWorker := false) : Except String (Option String) := do
+  -- A static row carries the type resolved at the initializer.
+  if let .integer ty := t.role then return some ty
   if localWorker && privateName t.text then return some t.text
   let some owner := s.owner? t.toSite | return none
   let some scope := s.scopeOf? owner | return none

@@ -44,7 +44,7 @@ def environment (names values : Array String) : Bindings :=
 /-- A name fragment uses the digits of a constant. An expression
     retains the integer conversion in the original cell. -/
 def spelling (embedded : Bool) (v : String) :=
-  if embedded then (integerCell? v).elim v toString else v
+  if embedded then (integerCell? v).elim v (toString ∘ Prod.snd) else v
 
 def interpolation (env : Bindings) (name : String) (embedded := true) : Option String :=
   (env["{" ++ name ++ "}"]? <|> env[name]?).map (spelling embedded)

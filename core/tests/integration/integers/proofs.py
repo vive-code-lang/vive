@@ -25,6 +25,7 @@ if __name__ == '__main__':
     cover('bucket_signed', 'sourceProgram', generic)
     cover('shifted', 'sourceFramed', generic)
     cover('bit_at', 'sourceProgram', generic)
+    cover('selected', 'sourceFramed', generic)
     client = CORE.parent / 'surface/tests/inference/public-numeric-schemes/client_a.vive'
     cover('run_repeat', 'sourceProgram', client)
     cover('run_adjust', 'sourceProgram', client)

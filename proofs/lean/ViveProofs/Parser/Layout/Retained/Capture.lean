@@ -48,7 +48,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h)) owner.body.tokens
+  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h) owner.environment.calls.contains) owner.body.tokens
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -93,7 +93,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
           by rw [headerCodes,types]; exact k.codes, k.expansion,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
           by
-            rw [headerCodes,types,k.body,k.shapes]
+            rw [headerCodes,types,k.body,k.shapes,k.callable]
             exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
@@ -131,7 +131,7 @@ theorem Route.body (h : Route file proc owner worker) : worker.body = owner.body
   | direct => rfl
   | helper helper => exact helper.body.1
 
-theorem Route.shapes (h : Route file proc owner worker) : worker.environment.shapes = owner.environment.shapes := by
+theorem Route.environment (h : Route file proc owner worker) : worker.environment = owner.environment := by
   cases h with
   | direct => rfl
   | helper helper => cases helper; rfl
@@ -166,14 +166,14 @@ theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header)) s.body.tokens ∧
+      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header) s.environment.calls.contains) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
   have body : s.body = owner.body := route.body
   have names := exit_names header h.ambientExits
-  have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
-  rw [body,shapes]
+  have env : s.environment = owner.environment := route.environment
+  rw [body,env]
   exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :

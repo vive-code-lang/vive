@@ -38,7 +38,7 @@ private def defaultConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBin
           unless name.text.endsWith ".len" do continue
           pure n
       let term := ts.extract j (j+1+extra)
-      let .ok value := Frame.StaticWord.named (.pure (.ok codes)) f.file term first.toSite | continue
+      let .ok value := Frame.StaticWord.named {codes := .pure (.ok codes)} f.file term first.toSite | continue
       items := (String.join (term.toList.map (·.text)),integerJson value.number) :: items
   return items
 
