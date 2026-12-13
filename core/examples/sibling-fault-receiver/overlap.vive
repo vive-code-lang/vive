@@ -1,6 +1,6 @@
-import callback.vive
+import "callback.vive" (Cloner, append_owner, observe_left, slice_clone_from_by)
 
-private proc paired in left:mutslice<owner> right:mutslice<owner> policy:Cloner trace:mutbytes ok = err =
+proc paired(left:mutslice<owner>, right:mutslice<owner>, policy:Cloner, trace:mutbytes) ok = err =
   locals src:slice<owner> status:word
   slice.view src right ?
   call slice_clone_from_by<Cloner,owner> right src policy trace else refused
@@ -21,7 +21,7 @@ lost:
   return err
 end
 
-proc run in mode:word trace:mutbytes answer?:word ok = answer err =
+pub proc run(mode:word, trace:mutbytes, answer?:word) ok = answer err =
   locals data:buffer<owner> policy:Cloner selected:word value:owner last:owner a:word b:word
   buffer.init data 4 ?
   set a 9

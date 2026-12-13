@@ -1,8 +1,8 @@
-import ../../std/slice_disjoint_mut.vive
+import std.slice_disjoint_mut (slice_get_disjoint_mut, visit_disjoint_mut)
 
-record PairTest count:word
+pub record PairTest count:word
 
-private proc reverse_pair in first:mutslice<word> second:mutslice<word> state:PairTest ok = err =
+proc reverse_pair(first:mutslice<word>, second:mutslice<word>, state:PairTest) ok = err =
   locals visits:word
   unpack state visits
   add visits visits 1
@@ -13,12 +13,12 @@ private proc reverse_pair in first:mutslice<word> second:mutslice<word> state:Pa
 end
 bind visit_disjoint_mut<PairTest,word> reverse_pair
 
-private proc nested in guard:mutslice<word> child:mutslice<word> state:PairTest ok = err =
+proc nested(guard:mutslice<word>, child:mutslice<word>, state:PairTest) ok = err =
   call slice_get_disjoint_mut child 2 4 0 1 state ?
   return ok
 end
 
-proc pair_case in nested_mode:word answer?:word ok = answer err =
+pub proc pair_case(nested_mode:word, answer?:word) ok = answer err =
   locals root:buffer<word> i:word item:word count:word state:PairTest
   buffer.init root 5 ?
   set i 0
@@ -54,7 +54,7 @@ release:
   return err
 end
 
-proc main in result?:word ok result err -
+pub proc main(result?:word) ok result err -
   call pair_case 1 result ?
   return ok
 end

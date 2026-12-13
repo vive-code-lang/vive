@@ -1,7 +1,7 @@
-method clone_resident_from<P,T> in policy:P src:ref<T> dst:T trace:mutbytes ok = err =
-record Cloner mode:word
+pub method clone_resident_from<P,T> in policy:P src:ref<T> dst:T trace:mutbytes ok = err =
+pub record Cloner mode:word
 
-private proc clone_owner in policy:Cloner src:ref<owner> dst:owner trace:mutbytes ok = err =
+proc clone_owner(policy:Cloner, src:ref<owner>, dst:owner, trace:mutbytes) ok = err =
   locals view:ref<Cloner> selector:ref<word> mode:word tag:word
   ref.local view policy
   ref.field selector view mode
@@ -23,12 +23,12 @@ broken:
 end
 bind clone_resident_from<Cloner,owner> clone_owner
 
-private proc assign_resident<P,T> in dst:T policy:P src:ref<T> trace:mutbytes ok = err =
+proc assign_resident<P,T>(dst:T, policy:P, src:ref<T>, trace:mutbytes) ok = err =
   call clone_resident_from<P,T> policy src dst trace ?
   return ok
 end
 
-proc slice_clone_from_by<P,T> in child:mutslice<T> src:slice<T> policy:P trace:mutbytes ok = err =
+pub proc slice_clone_from_by<P,T>(child:mutslice<T>, src:slice<T>, policy:P, trace:mutbytes) ok = err =
   locals n:word m:word i:word seed:ref<T>
   slice.len n src
   slice.len m child
@@ -49,7 +49,7 @@ invalid:
   return err
 end
 
-proc observe_left in src:slice<owner> trace:mutbytes status:word ok = err =
+pub proc observe_left(src:slice<owner>, trace:mutbytes, status:word) ok = err =
   locals item:ref<owner> tag:word
   slice.get item src 0 ?
   ref.load tag item 0 else held
@@ -62,7 +62,7 @@ held:
   return err
 end
 
-proc append_owner in data:buffer<owner> tag:word ok = err =
+pub proc append_owner(data:buffer<owner>, tag:word) ok = err =
   locals item:owner
   owner.from item tag ?
   buffer.put data item else retained

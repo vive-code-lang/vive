@@ -1,16 +1,16 @@
-import callback.vive
+import "../sibling-fault-receiver/callback.vive" (Cloner, append_owner, observe_left, slice_clone_from_by)
 
-private proc first_word in input:word out?:word ok = out err =
+proc first_word(input:word, out?:word) ok = out err =
   add out input 1
   return ok
 end
 
-private proc second_word in input:word out?:word ok = out err =
+proc second_word(input:word, out?:word) ok = out err =
   add out input 2
   return ok
 end
 
-private proc read_after_join in src:slice<owner> trace:mutbytes ok = err =
+proc read_after_join(src:slice<owner>, trace:mutbytes) ok = err =
   locals item:ref<owner> tag:word
   slice.get item src 0 ?
   ref.load tag item 0 else held
@@ -22,7 +22,7 @@ held:
   return err
 end
 
-private proc paired in left:mutslice<owner> right:mutslice<owner> policy:Cloner trace:mutbytes ok = err =
+proc paired(left:mutslice<owner>, right:mutslice<owner>, policy:Cloner, trace:mutbytes) ok = err =
   locals src:slice<owner> status:word first:word second:word a:word b:word
   slice.view src left ?
   set first 7
@@ -72,7 +72,7 @@ lost:
   return err
 end
 
-proc run in mode:word trace:mutbytes answer?:word ok = answer err =
+pub proc run(mode:word, trace:mutbytes, answer?:word) ok = answer err = !{spawn}
   locals data:buffer<owner> policy:Cloner selected:word value:owner last:owner a:word b:word
   buffer.init data 4 ?
   set a 9

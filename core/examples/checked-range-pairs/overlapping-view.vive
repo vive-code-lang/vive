@@ -1,4 +1,4 @@
-private proc exchange_from_view in first:mutslice<word> second:mutslice<word> source:slice<word> ok = err =
+proc exchange_from_view(first:mutslice<word>, second:mutslice<word>, source:slice<word>) ok = err =
   locals item:ref<word> value:word
   slice.get item source 0 ?
   ref.word value item
@@ -8,7 +8,7 @@ private proc exchange_from_view in first:mutslice<word> second:mutslice<word> so
   return ok
 end
 
-private proc nested_with_view in left:mutslice<word> right:mutslice<word> ok = err =
+proc nested_with_view(left:mutslice<word>, right:mutslice<word>) ok = err =
   locals source:slice<word>
   slice.view source right ?
   ranges.call exchange_from_view right 0 1 2 3 source else stopped
@@ -19,7 +19,7 @@ stopped:
   return err
 end
 
-proc sibling_ranges in result?:word ok result err -
+pub proc sibling_ranges(result?:word) ok result err -
   locals data:buffer<word> value:word i:word
   buffer.init data 5 ?
   set i 0

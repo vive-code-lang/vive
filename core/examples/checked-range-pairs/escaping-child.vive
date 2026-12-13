@@ -1,8 +1,8 @@
-private proc lose in first:mutslice<word> second:mutslice<word> ok first err first second
+proc lose(first:mutslice<word>, second:mutslice<word>) ok first err first second
   return ok
 end
 
-proc attempt in data:buffer<word> ok = err =
+pub proc attempt(data:buffer<word>) ok = err =
   ranges.call lose data 0 0 0 0 ?
   return ok
 end
