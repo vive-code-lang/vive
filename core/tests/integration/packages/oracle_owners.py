@@ -50,7 +50,7 @@ def borrowed_deque_package(tmp):
     (pair / 'vive.toml').write_text(manifest(pair) + module('api','call.vive','body.vive',interface='api.vive')
                                     + '[dependencies]\ndeque_view={path="../deque_view"}\n')
     api = pair / 'api.vive'
-    contract = '(edit left:&Queue, edit right:&Queue, edit pos:Iter@left):word\n'
+    contract = '(left:&Queue, right:&Queue, edit pos:Iter@left):word\n'
     header = 'import deque_view (Queue, Iter)\n' + 'pub fn step' + contract + 'pub fn via' + contract
     api.write_text(header)
     (pair / 'call.vive').write_text("""implements via in q spare cursor result?
@@ -60,7 +60,7 @@ end
 """)
     (pair / 'body.vive').write_text("""import deque_view (step as item)
 implements step(parent,spare,cursor)
-  return item(edit parent,edit cursor)?
+  return item(parent,edit cursor)?
 """)
     for origin, error in [('parent',"unknown borrow source 'parent'"),('right','different view')]:
         api.write_text(header.replace('@left','@'+origin,1))
@@ -69,8 +69,8 @@ implements step(parent,spare,cursor)
 
     src = (fixtures / 'deque_helpers.vive').read_text()
     src = 'import pair.api (step as paired, via as advance)\n' + src.replace(
-        'step(edit q,edit a)? + step(edit q,edit b)?',
-        'advance(edit q,edit other,edit a)? + paired(edit q,edit other,edit b)?')
+        'step(q,edit a)? + step(q,edit b)?',
+        'advance(q,other,edit a)? + paired(q,other,edit b)?')
     client = app / 'lib.vive'
     client.write_text(src)
     together = tmp / 'together.toml'
@@ -103,7 +103,7 @@ implements step(parent,spare,cursor)
             n = WORD(77)
             actual = (run(x,ctypes.byref(n)), n.value)
             assert actual == ((False,77) if expected is None else (True,expected)), (mode,x,actual)
-        client.write_text(src.replace('paired(edit q,edit other,edit b)', 'paired(edit other,edit q,edit b)'))
+        client.write_text(src.replace('paired(q,other,edit b)', 'paired(other,q,edit b)'))
         invoke(app, work, 'check', error='different view')
         client.write_text(src)
     print('Source and archived deque helpers retain both cursors and reject a substituted parent.')
