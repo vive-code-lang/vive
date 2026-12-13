@@ -781,9 +781,9 @@ Choose one of the named `Int32Map` operations directly or use the selectors abov
 
 When defining a row provider, forward the kernel's workers with
 `instantiate Int32Layout(ambient_integer, true, [int32], ..)`. The
-[native module](native/int32_rows.vive) supplies the signed and unsigned
-conversions, binary64 promotion, rounding and exception-mask query. The
-portable layout uses only the checked conversions.
+[native module](native/int32_rows.vive) supplies the vector shapes, signed and
+unsigned conversions, binary64 promotion, rounding and exception-mask
+query. The portable layout uses only the checked conversions.
 
 The [integer](int32_rows_api.vive) and [half](float16_rows_api.vive)
 conversions share the [`PackedCells` fragment](strided_range.vive).
