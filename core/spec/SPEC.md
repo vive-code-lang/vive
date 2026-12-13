@@ -1293,7 +1293,7 @@ fields and drops them in reverse order on a later propagated refusal.
 Named moves stay in their source slots until `pack` or `inject`.
 The same domain, ownership and borrow rules apply to the expanded operations.
 
-A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+Start top-level declarations in column 1. Blank lines and indented comments are allowed. A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
 `repr C` fixes a record's object layout. Copy and forget are independent
 permissions. To request both for a C product, write

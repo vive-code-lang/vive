@@ -15,7 +15,7 @@ open Vive.Source.Rows (Row Cursor Extent)
 open Header (bind_iff)
 
 def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
-  ∃ ws blocks, Words s.blocks.current r ws ∧
+  ∃ ws blocks, Words s.blocks.current r ws ∧ Margin s.blocks.current r ws ∧
     s.blocks.add ctx.calls.nominals (located ctx.file r ws) = .ok blocks ∧ {s with blocks} = t
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
@@ -54,14 +54,14 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
 private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State) :
     PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r = .ok b ∧ {s with blocks := b} = t := by
   constructor
-  · rintro ⟨ws,b,lex,run,eq⟩
-    have loc := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩
-    rw [←loc] at run
-    exact ⟨b,run,eq⟩
+  · rintro ⟨ws,b,lex,margin,run,eq⟩
+    refine ⟨b,?_,eq⟩
+    rw [readRow_iff,(line_iff (current := s.blocks.current) (file := ctx.file) at_).mpr ⟨_,lex,rfl⟩]
+    exact ⟨margin,run⟩
   · rintro ⟨b,run,eq⟩
     obtain ⟨ws,lex,loc⟩ := (line_iff (current := s.blocks.current) (file := ctx.file) at_).mp rfl
-    simp only [Vive.Source.Blocks.State.read,loc] at run
-    exact ⟨ws,b,lex,run,eq⟩
+    rw [readRow_iff,loc] at run
+    exact ⟨ws,b,lex,run.1,run.2,eq⟩
 
 private theorem logical_eq (auth : Authored text r) (ctx : Context) :
     ctx.logical r s (Logical.headerAt ctx r) = .ok (t,skip) ↔ LogicalStep text ctx r s t skip := by

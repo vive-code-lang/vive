@@ -13,6 +13,16 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_declaration_after_physical_block(self):
+        self.source.write_text("""  # Indented comments leave the next header at top level.
+pub proc answer in result?:word ok = result err =
+  set result 42
+  return ok
+end
+  private record Stray field:word
+""")
+        self.assert_rejected([VIVE, "check", self.source], "caller.vive:6", "column 1")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2

@@ -1,6 +1,6 @@
 # Writing Vive
 
-Start CPU code with an indented `fn`. Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
+Start declarations in column 1. Indent their bodies. Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
 **By task.** Procedures §§2–4 · loans §5 · bytes and sequences §§6–7 · owners and collections §§8–9 · interfaces and templates §§10–11 · I/O and workers §12 · value modules §§13–14 · Core §15 · packages and C/C++ §16 · diagnostics §17.
 

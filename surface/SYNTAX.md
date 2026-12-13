@@ -1,6 +1,6 @@
 # Reading Surface source
 
-Declare a function with `fn` and indent its body. Its signature says what the caller supplies, what the function can change and what it returns on each exit. Use `pub fn` for a function callers can import. A file starts with its imports or declarations. You can run a file directly and use the same declarations in a package.
+Declare a function with `fn` and indent its body. Its signature says what the caller supplies, what the function can change and what it returns on each exit. Use `pub fn` for a function callers can import. Start imports and declarations in column 1. You can run a file directly and use the same declarations in a package.
 
 Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
