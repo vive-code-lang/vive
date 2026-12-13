@@ -16,6 +16,7 @@ class Fragment:
     slots: set = field(default_factory=set)
     syntax: set = field(default_factory=set)
     scratch: set = field(default_factory=set)
+    written: set = field(default_factory=set)
     shared: set = field(default_factory=set)
     labels: dict = field(default_factory=dict)
     declared: dict = field(default_factory=dict)
@@ -167,20 +168,61 @@ def _targets(ws):
 def _owners(files, owner, words, rows):
     locals_, labels, assignments = defaultdict(dict), defaultdict(dict), defaultdict(dict)
     for src in files.values():
+        selected = {(line, name): choice for (line, _), (name, choice) in src.trace("row_names")}
+
+        def binding(pos, name, alias=False):
+            line = src.position(pos)[0]
+            site = f"{src.path}:{line}"
+            home = owner.get(site)
+            if not home:
+                return
+            choice = selected.get((line, name))
+            if choice:
+                root, source = choice
+                if source != "]":
+                    # A table or a literal reference to a name in a supplied row.
+                    key = source or root
+                    if key in home.written and key not in home.bound:
+                        home.share({key})
+                elif root in home.written and root.isidentifier():
+                    home.scratch.add(root)
+                    if name != root:
+                        home.composed[name] = root
+                    if alias:
+                        # A place alias can escape without its own physical slot.
+                        home.shared.add(root)
+            elif name not in words[site]:
+                row = rows[site][1]
+                for root, hole in zip(row, row[1:]):
+                    if (root.text in home.declared and name.startswith(root.text)
+                            and hole.text == "{" and root.end == hole.start):
+                        home.composed[name] = root.text
+                        break
+                else:
+                    # A nested expansion can choose a binding through an input.
+                    home.syntax.add(name)
+
+        for pos, (name, opened) in src.trace("frame_alias"):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            home = owner.get(site)
+            if not home or rows[site][1][0].text != "place":
+                continue
+            if name.isidentifier() and (opened or name in words[site]):
+                home.share({name})
+            binding(pos, name, True)
+        for pos, name in src.trace("frame_scratch"):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            if (home := owner.get(site)) and name in home.written and name not in home.bound:
+                home.scratch.add(name)
+        for pos, (_, (name, _)) in src.trace("worker"):
+            binding(pos, name)
         for event, index in (("frame_local", locals_), ("frame_label", labels)):
             for pos, (path, (proc, name)) in src.trace(event):
                 key = src.locate(path), proc.partition("<")[0]
                 site = f"{src.path}:{src.position(pos)[0]}"
-                home = owner.get(site)
-                index[key][name] = home
-                if home and event == "frame_local" and name not in words[site]:
-                    # The draft reports completed names at their declaration site.
-                    row = rows[site][1]
-                    for root, hole in zip(row, row[1:]):
-                        if (root.text in home.declared and name.startswith(root.text)
-                                and hole.text == "{" and root.end == hole.start):
-                            home.composed[name] = root.text
-                            break
+                index[key][name] = owner.get(site)
+                if event == "frame_local":
+                    binding(pos, name)
         for pos, slot in src.trace("assignments"):
             site = _write_site(src, slot)
             if not slot["lexical"] and "=" not in words.get(site, ()):
@@ -234,7 +276,7 @@ def _locals(files, fragments, owner):
         shared = (f.scratch & (f.slots | f.shared)) | (f.declared.keys() & f.shared)
         f.bound.difference_update(shared)
         f.share(shared)
-        f.scratch.difference_update(shared)
+        f.scratch.difference_update(f.inputs)
         f.bound.update(f.scratch)
     # Physical writes introduce private scratch without a declaration in
     # the caller. Let the assignment rule allocate the remaining slots.
@@ -316,6 +358,7 @@ def rewrite(files, sdk=()):
                     families[site] = active
                     continue
                 owner[site] = active
+                active.written.update(labels)
                 editor = labels[0] == "edit" and "->" in labels
                 if len(labels) == 2 and labels[1] == ":":
                     active.labels[labels[0]] = row[0]
@@ -369,11 +412,17 @@ def rewrite(files, sdk=()):
                 site = op["location"]
                 fragment = owner.get(site)
                 outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
+                called = set()
+                for target in op["targets"]:
+                    if target in workers:
+                        name, declaring, _ = workers[target]
+                        if declaring is not fragment:
+                            called.add(name)
+                            if declaring:
+                                declaring.shared.add(declaring.composed.get(name, name))
                 if fragment:
                     if fragment is home:
                         outer.difference_update(formals)
-                    called = {workers[target][0] for target in op["targets"]
-                              if target in workers and workers[target][1] is not fragment}
                     provider = rows[site][0]
                     if provider is not src:
                         called.update(name for name in op["targets"]

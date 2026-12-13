@@ -18,7 +18,13 @@ private def caseLabels : Compile (List Token) := do
 
 private def fieldLabels (site : Token) (labels : List Token)
     (fields : List (String × String)) : Compile (List Token) := do
-  let labels ← expandRange site labels fields (·.text == "..") (fun gap f => gap.toSite.token f.1)
+  let s ← get
+  let labels ← expandRangeM site labels fields (·.text == "..") fun gap omitted =>
+    omitted.mapM fun (field,_) => do
+      if let some label := s.role? {gap with text := field} then return label
+      if field == anonymousResult then return gap.toSite.token field
+      -- The field still needs a slot, even when the fragment has no name for it.
+      return gap.toSite.token (Identifier.privatePrefix ++ (← freshLabel))
   unless labels.length == fields.length do problem site "expected a binding for each field"
   return labels
 
@@ -52,6 +58,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
     let n ← match binding with
       | some label => do
         let some dst ← visiblePlace? label.text | declare label t
+        syntaxP ((← get).checkDestination label)
         if (← get).types.contains dst then pure dst else declare label t
       | none => freshSlot t
     parts := parts.push n

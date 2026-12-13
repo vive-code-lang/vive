@@ -106,15 +106,15 @@ end Layout
     header opens an entire record. Two implicit names still need a selection. -/
 def Header.bindings (h : Header) : List PlaceBinding := Id.run do
   let openings := h.inputs.filterMap (·.opening?)
-  unless openings.any (fun b => b.names matches .fields []) do return openings
+  unless openings.any (fun b => b.names matches .fields [] _) do return openings
   let formals := h.declaration.procedure.get!.frame.formals.map (·.name)
   let selected := openings.flatMap fun b => match b.names with
     | .alias name => [name.text]
-    | .fields names => names
+    | .fields names _ => names.map Prod.fst
     | .remaining _ => []
   let bound := Std.HashSet.ofList (formals ++ selected)
   return openings.map fun b =>
-    if b.names matches .fields [] then {b with names := .remaining bound} else b
+    if b.names matches .fields [] _ then {b with names := .remaining bound} else b
 
 def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
     (qualifier := h.qualifier) : LogicalExits :=

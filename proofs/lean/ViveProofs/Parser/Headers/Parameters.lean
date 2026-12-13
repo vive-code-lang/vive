@@ -9,7 +9,7 @@ open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode openingTarget op
   borrowedParameter parameterGroup ordinaryGroup capturedGroup receiverTypes namesGroup startsSelector readDefault)
 open Grammar.Lexical (Name)
 
-def Target (s : Cursor) (target : String × List String) (t : Cursor) :=
+def Target (s : Cursor) (target : String × List (String × Token)) (t : Cursor) :=
   ∃ n u, Symbol s n u ∧ (token u).text = "(" ∧
     ∃ fs v, OpeningFields (advance u) fs v ∧ (token v).text = ")" ∧ (n,fs) = target ∧ advance v = t
 
@@ -30,7 +30,7 @@ private theorem openingBefore_eq (sep : Option String) (s : Cursor) :
         match openingTarget s with
         | .ok (name, fields) t =>
           if sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) then
-            .ok (some ((token s).toSite.token name, [⟨(token s).toSite.token name,name,.fields fields,[]⟩])) t
+            .ok (some ((token s).toSite.token name, [⟨(token s).toSite.token name,name,.fields fields none,[]⟩])) t
           else .ok none s
         | .error .. => .ok none s
       else .ok none s := by
@@ -45,7 +45,7 @@ private theorem openingBefore_eq (sep : Option String) (s : Cursor) :
 theorem openingBefore_iff : Reads (openingBefore? sep) s (some out) t ↔
     ((token s 1).text = "(") ∧
     ∃ target, Target s target t ∧ sep.all (fun required => t.tokens[t.pos]?.any (·.text == required)) ∧
-      ((token s).toSite.token target.1, [⟨(token s).toSite.token target.1,target.1,.fields target.2,[]⟩]) = out := by
+      ((token s).toSite.token target.1, [⟨(token s).toSite.token target.1,target.1,.fields target.2 none,[]⟩]) = out := by
   simp only [← target_iff,Reads,openingBefore_eq]
   by_cases h : (token s 1).text = "("
   · simp only [h,if_true,true_and]
@@ -79,7 +79,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup part {defaults with defaultType := none} ann n = some ty ∧
-      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none,false⟩ = p
+      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some (Vive.Surface.Frame.Logical.formalOpening binding),none,false⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
   simp [openedParameter,Opened,Opening,reads_ite,symbol_iff,selection_iff,
@@ -94,7 +94,7 @@ theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Open
 theorem Opened.root (h : Opened stop part m defaults s p t) :
     ∃ b, p.opening? = some b ∧ b.target.text = p.name := by
   obtain ⟨n,b,_,⟨_,_,sel,_⟩,_,_,_,_,rfl⟩ := h
-  exact ⟨b,rfl,congrArg Token.text sel.target⟩
+  exact ⟨_,rfl,congrArg Token.text sel.target⟩
 
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
   let written := (part = .inputs ∨ (part matches .suffix _)) ∧ (token s).text = "="

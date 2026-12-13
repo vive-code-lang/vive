@@ -36,10 +36,12 @@ def expressionType (s : State) : Except String String := do
   return (← Pass.finish read s).1
 
 def nameFields : Compile Unit := do
-  expect "place"
+  let marker ← take
   let mut seen : PlaceIndices := {}
   repeat
-    seen ← declareAlias seen (← syntaxP (Logical.placeBinding valueExpression))
+    let s ← get
+    let leaf := fun (field : Token) => (s.role? {field with role := marker.role}).getD field
+    seen ← declareAlias seen (← syntaxP (Logical.placeBinding valueExpression leaf))
     if !(← accept ",") then break
   expect ";"
 
@@ -79,12 +81,14 @@ def localType (s : State) (raw : String) :=
 
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
-  if ← accept ".." then
+  if (← peek).text == ".." then
+    let gap ← take
     let target ← name
     expect ";"
     let some ty ← nameType target.text | problem target "expected a typed record place"
     for (field,ft) in ← liftM ((← get).shapes.fields ty) do
-      discard <| declare (target.toSite.token field) ft
+      if let some t := (← get).role? {gap with text := field} then
+        discard <| declare t ft
     return
   repeat
     let group ← syntaxP (localGroup compact)

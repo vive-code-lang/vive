@@ -226,7 +226,7 @@ private def State.lexicalEnd (s : State) : Nat × Nat := Id.run do
 /-- Introduce a lexical name after its backing slot has been selected. -/
 def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : Compile Unit := do
   if name.text == "_" then return
-  if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
+  (← get).checkLocal name
   modify fun s => {s with
     newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
     -- An implicit destination need not occur among the reserved source tokens.

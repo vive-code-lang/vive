@@ -7,11 +7,12 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 open Surface.Frame (Close)
 
-private def pattern (labels : Option (List String)) (fields : List String) : Core.Result (List (Option String)) := do
+private def pattern (calls : Surface.Frame.Callables) (labels : Option (List Surface.Token))
+    (fields : List String) : Core.Result (List (Option String)) := do
   let some names := labels | return fields.map fun _ => none
-  let named ← forwarded names fields id
+  let named ← fieldNames calls names fields
   unless named.length == fields.length do throw "field binding count"
-  return named.map some
+  return named
 
 private def binding (slot? : Option String) (ty : String) : Read String := do
   let some key := slot? | temporary ty
@@ -24,7 +25,7 @@ private def openFields (place : String) (pick : Opening) : Read Unit := do
   let some ty := (← get).types[place]? | throw "expected an aggregate place"
   let shapes := (← read).source.environment.shapes
   let fields ← liftM (shapes.fields ty pick.tag)
-  let labels ← liftM (pattern pick.labels (fields.map Prod.fst))
+  let labels ← liftM (pattern (← read).calls pick.labels (fields.map Prod.fst))
   let parts ← (fields.zip labels).mapM fun ((field, fieldTy), label) => do
     let slot ← binding label (if pick.tag.isSome then shapes.caseType ty false fieldTy else fieldTy)
     modify fun s =>

@@ -192,22 +192,23 @@ private def byteCases (site : Site) (subject : String) (arms : List Arm) : Read 
   goto site fallback
   if joins || default_.isNone then mark site done_
 
-private def payload : Parse (String × List String) := do
+private def payload : Parse (String × List Token) := do
   let tag := Surface.Frame.symbolText (← Surface.take)
   if (← Surface.peek).text != "(" then return (tag, [])
-  return (tag, ← Surface.Frame.parseArguments)
+  return (tag, (← Surface.Parser.parens patternLabel).toList)
 
 private def variantArm (site : Site) (v : Surface.Frame.VariantShape) (arm : Arm) (done_ : String) :
     Read (List String × Bool) := nested do
   let (tag, bindings) ← liftM (arm.pattern.read (← syntaxContext) payload)
   let shapes := (← read).source.environment.shapes
   let fields ← liftM (v.fields tag)
-  let bindings ← liftM (forwarded bindings (fields.map Prod.fst) id)
+  let bindings ← liftM (fieldNames (← read).calls bindings (fields.map Prod.fst))
   unless fields.length = bindings.length do throw "wrong variant payload length"
   let target ← label
   mark site target
   let args ← (fields.zip bindings).mapM fun ((_, field), key) => do
     let t := shapes.caseType v.value v.shared field
+    let some key := key | temporary t
     if key != "_" then return ← introduce key t
     let dst ← temporary t
     effect site "drop" [dst]
@@ -242,15 +243,16 @@ private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := non
   if let some edge := edge? then c.directCall c.target.toSite inputs frame edge
   return (c,inputs,frame,next)
 
-private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : List String) : Read Unit := do
+private def bindExit (site : Site) (frame : CallFrame) (tag : String) (keys : List Token) : Read Unit := do
   let fields := if tag == "ok" then frame.signature.successResults else frame.signature.failureResults
-  let names ← liftM (forwarded keys (fields.map (·.name)) id)
+  let names ← liftM (fieldNames (← read).calls keys (fields.map (·.name)))
   unless names.length == fields.length do throw "wrong exit payload length"
   for (key,field) in names.zip fields do
+    let some key := key | continue
     let slot := frame.slot field
     if key == "_" then effect site "drop" [slot] else nameLocal key slot false
 
-private def exitTags : Parse (List (String × List String)) := do
+private def exitTags : Parse (List (String × List Token)) := do
   let left ← payload
   if ← Surface.accept "," then return [left, ← payload]
   return [left]
@@ -287,7 +289,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
   for (arm,(tags,target)) in arms.zip bindings do
     mark site target
     nested do
-      let unstarted := tags == [("unstarted",[])]
+      let unstarted := tags matches [("unstarted",[])]
       releaseInputs captures unstarted
       unless unstarted do
         for (frame,(tag,names)) in frames.zip tags do bindExit site frame tag names

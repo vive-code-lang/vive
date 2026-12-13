@@ -34,9 +34,16 @@ private def letGroup : Parse (List String) := do
   discard localAnnotation
   return (first :: rest).map Token.text
 
-private def letNames (c : Cursor) : Array String := Id.run do
+private def placeGroup : Parse (List String) := do
+  let b ← Logical.placeBinding valueExpression
+  return match b.names with
+    | .alias name => [name.text]
+    | .fields names _ => names.map Prod.fst
+    | .remaining _ => []
+
+private def bindingNames (group : Parse (List String)) (c : Cursor) : Array String := Id.run do
   if c.tokens[c.pos]?.any (·.text == "..") then return #[]
-  let parser := Family.series letGroup (Surface.accept ",")
+  let parser := Family.series group (Surface.accept ",")
   let .ok (groups,_) := Pass.finish parser c | return #[]
   return groups.flatMap List.toArray
 
@@ -87,11 +94,11 @@ def targets (tokens : Array Token) : Array String := Id.run do
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
   if (Logical.viewInitializer? ts start).isSome then return #[second]
   if (Logical.typedInitializer? ts start).isSome then return #[head]
-  if head == "place" then return if word (start+2) == "=" then #[second] else #[]
-  if head == "let" then return letNames c
+  if head == "place" then return bindingNames placeGroup c
+  if head == "let" then return bindingNames letGroup c
   if head == "edit" then
     let some arrow := ts.findIdx? (·.text == "->") | return #[]
-    return letNames {c with pos := arrow+1}
+    return bindingNames letGroup {c with pos := arrow+1}
   if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
     Identifier.valid (word i) || word i == ",") start

@@ -246,17 +246,26 @@ theorem Typed.fields (h : Typed part defaults ann ns ps) (x : Parameter) (mem : 
     · obtain ⟨m,member,field⟩ := ih rest
       exact ⟨m,.tail _ member,field⟩
 
-def OpeningFields (s : Cursor) (fs : List String) (t : Cursor) :=
+def OpeningField (s : Cursor) (entry : String × Token) (t : Cursor) :=
+  ∃ key, Symbol s key t ∧ (key, (token s).unquoted) = entry
+
+theorem openingField_iff : Reads Vive.Surface.Frame.Logical.openingField s entry t ↔ OpeningField s entry t := by
+  simp [Vive.Surface.Frame.Logical.openingField, OpeningField, symbol_iff, and_assoc, exists_and_left]
+
+theorem OpeningField.span (h : OpeningField s entry t) : Span s t :=
+  let ⟨_, name, _⟩ := h; name.span
+
+def OpeningFields (s : Cursor) (fs : List (String × Token)) (t : Cursor) :=
   ((token s).text = ".." ∧ [] = fs ∧ advance s = t) ∨
-  ((token s).text ≠ ".." ∧ Names [")"] .inputs s fs t)
+  ((token s).text ≠ ".." ∧ Entries [")"] OpeningField s fs t)
 
 theorem openingFields_iff : Reads openingFields s fs t ↔ OpeningFields s fs t := by
-  simp [openingFields,OpeningFields,accept_bind,names_iff,and_assoc,exists_and_left]
+  simp [openingFields,OpeningFields,accept_bind,namesWith_iff openingField_iff,and_assoc,exists_and_left]
   simp only [or_comm,and_comm,and_left_comm]
 
 theorem OpeningFields.span (h : OpeningFields s fs t) : Span s t := by
   rcases h with ⟨_,_,rfl⟩ | ⟨_,ns⟩
   · exact Span.advance
-  · exact ns.span
+  · cases ns with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
 end ViveProofs.Parser.Headers

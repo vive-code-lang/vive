@@ -90,9 +90,13 @@ def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : 
   let opening? := inheritedOpening part defaults mode ty n
   return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
 
-def openingFields : Parse (List String) := do
+def openingField : Parse (String × Token) := do
+  let t ← Surface.peek
+  return (← symbol, t.unquoted)
+
+def openingFields : Parse (List (String × Token)) := do
   if ← Surface.accept ".." then return []
-  parameterNames [")"] .inputs
+  parameterNamesWith [")"] openingField
 
 def directFields : Parse (Array Token) :=
   manyWhile (·.text == ".") (Surface.take *> parseName)
@@ -120,9 +124,10 @@ def indexedFields (index : Parse Expr := placeIndex) : Parse (Expr × Array Toke
 def placeNames (target : Token) (rename last : Option Token) : Parse PlaceNames := do
   if let some name := rename then return .alias name
   if ← Surface.accept "(" then
+    let site ← Surface.peek
     let fields ← openingFields
     Surface.expect ")"
-    return .fields fields
+    return .fields fields (some site)
   if let some name := last then return .alias name
   Surface.syntaxError target "expected a record field"
 
@@ -137,12 +142,14 @@ def selection (target : Token) (rename : Option Token)
   let path := ".".intercalate (target.text :: fields.toList.map Token.text)
   return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
 
-def placeBinding (index : Parse Expr) : Parse PlaceBinding := do
+def placeBinding (index : Parse Expr) (leaf : Token → Token := id) : Parse PlaceBinding := do
   let first ← parseName
   if ← Surface.accept "=" then return ← selection (← parseName) first index
-  selection first none index
+  let b ← selection first none index
+  if let .alias last := b.names then return {b with names := .alias (leaf last)}
+  return b
 
-def openingTarget : Parse (String × List String) := do
+def openingTarget : Parse (String × List (String × Token)) := do
   let root ← symbol
   Surface.expect "("
   let fields ← openingFields
@@ -157,7 +164,11 @@ def openingBefore? (separator : Option String) : Parse (Option (Token × List Pl
   let .ok (root,fields) cursor := openingTarget (← get) | return none
   unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
   set cursor
-  return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields,[]⟩])
+  return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields none,[]⟩])
+
+/-- A signature introduces its selected fields as formal names. -/
+def formalOpening (b : PlaceBinding) : PlaceBinding :=
+  {b with names := if let .fields keys _ := b.names then .fields keys none else b.names}
 
 /-- A selection inherits the named input's type when its annotation is
     absent. Named signatures have already been spliced. -/
@@ -168,7 +179,7 @@ def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (de
   let suffix ← Surface.peek
   if suffix.text == "?" then Surface.syntaxError suffix s!"cannot open fields of vacant parameter '{n}'"
   let p ← parameter part {defaults with defaultType := none} mode (← annotation stop) n
-  return {p with opening? := some binding}
+  return {p with opening? := some (formalOpening binding)}
 
 def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val"
 

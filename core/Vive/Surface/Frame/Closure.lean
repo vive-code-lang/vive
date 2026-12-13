@@ -21,17 +21,14 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
-  let workerFormals := match s.fragment? at_ with
-    | some inputs => sig.formals.foldl (fun m f => m.insert f.name inputs.definition) s.workerFormals
-    | none => s.workerFormals.filter (fun name _ => !shadow name)
   let child : State := {
-    workerFormals
+    calls := s.calls.inWorker at_ sig.formals shadow
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
     editor?, blockValue? := editor?.map fun _ => .resident
-    reserved := s.reserved.union outer, logical, calls := s.calls
+    reserved := s.reserved.union outer, logical
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {s.cursor with tokens, pos := 0, placeNames := scope.union lexical, fieldNames := {}}
   }
@@ -112,7 +109,7 @@ def read (run : Compile Unit) : Compile Token := do
     if t.text == "=>" then problem t "expected an expression after '=>'"
   let t := b.key
   let parent ← get
-  if b.selection?.isNone && parent.scope.contains t.text then problem t s!"duplicate local '{t.text}'"
+  if b.selection?.isNone then parent.checkLocal t
   let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
   if b.selection?.isNone then liftM <| Callable.checkName site t.text
@@ -162,7 +159,7 @@ def read (run : Compile Unit) : Compile Token := do
     let fs := original.frame.formals.drop 1
     let actual := editorPlace aliases
     let names := fs.map actual
-    declareCallOutputs t original fs names
+    declareCallOutputs t original fs names b.params
     let names ← match result? with
       | none => pure names
       | some r => do

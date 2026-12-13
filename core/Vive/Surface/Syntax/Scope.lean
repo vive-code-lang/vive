@@ -145,7 +145,9 @@ namespace Frame
 
 inductive PlaceNames where
   | alias (name : Token)
-  | fields (names : List String) -- empty opens the whole record
+  /-- Named fields retain both their record key and their expanded place.
+      A selector belongs to a statement. A signature introduces formals. -/
+  | fields (names : List (String × Token)) (selector? : Option Token)
   | remaining (bound : Std.HashSet String)
 
 structure PlaceBinding where

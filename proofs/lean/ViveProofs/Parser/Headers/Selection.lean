@@ -83,7 +83,8 @@ def SelectedNames (rename last : Option Token) (s : Cursor) (names : PlaceNames)
   | some n => PlaceNames.alias n = names ∧ s = t
   | none =>
     if (token s).text = "(" then
-      ∃ fs u, OpeningFields (advance s) fs u ∧ (token u).text = ")" ∧ advance u = t ∧ PlaceNames.fields fs = names
+      ∃ fs u, OpeningFields (advance s) fs u ∧ (token u).text = ")" ∧ advance u = t ∧
+        PlaceNames.fields fs (some (token (advance s))) = names
     else ∃ n, last = some n ∧ PlaceNames.alias n = names ∧ s = t
 
 private theorem selected_iff : Reads (placeNames root rename last) s names t ↔ SelectedNames rename last s names t := by

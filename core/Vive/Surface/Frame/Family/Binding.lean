@@ -156,7 +156,7 @@ def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token)
     that is the selected cell, in `read_{kind}` it is the template. -/
 def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : Token) : Token := Id.run do
   if sites.isEmpty then return t
-  if key == ".." then
+  if roleMarker key && key == t.text then
     let cells := env.toList.map fun (name,value) => (name,value,sites[name]?)
     return {t with role := t.role.recordRange (.select cells)}
   let braced := key.front == '{'
@@ -173,7 +173,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : 
 /-- An ordinary token with no binding cannot acquire a cell site.
     Ranges and interpolated names can still refer to other keys. -/
 @[inline] def unbound (env : Substitution.Bindings) (t : Token) :=
-  t.role == .ordinary && t.text != ".." && !hasBrace t.text && !env.contains t.text
+  t.role == .ordinary && !roleMarker t.text && !hasBrace t.text && !env.contains t.text
 
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)

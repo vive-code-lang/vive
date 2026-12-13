@@ -96,7 +96,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     path ← selectFields calls shapes {path with ty := elem,items := path.items ++ [(idx,[])]} fields
   match b.names with
   | .alias name => return [(name,path)]
-  | .fields [] | .remaining _ =>
+  | .fields [] _ | .remaining _ =>
     if let some ("cell",elem) := shapes.indexed? path.ty then
       if (shapes.fields elem).isOk then path := cellPayload path elem
     let spelling (ty : Core.Ty) :=
@@ -105,10 +105,10 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     let record := ((calls.storageType? path.ty).map spelling).getD path.ty
     let bound := if let .remaining names := b.names then names else {}
     return (← shapes.fields record).filterMap fun (field,ty) =>
-      if bound.contains field then none else some (b.target.toSite.token field,path.append [field] ty)
-  | .fields fields =>
-    fields.mapM fun field => do
+      if bound.contains field then none else some (b.target.toSite.forwarded field,path.append [field] ty)
+  | .fields fields selector? =>
+    fields.mapM fun (field,label) => do
       let .ok selected := selectFields calls shapes path [field] | throw s!"unknown field '{b.spelling}.{field}'"
-      return (b.target.toSite.token field,selected)
+      return (if selector?.isSome then label else label.toSite.forwarded field,selected)
 
 end Vive.Surface.Frame

@@ -127,7 +127,6 @@ structure State.Workers where
   editor? : Option EditTarget := none
   captures : Std.HashMap String CallMode := {}
   outer : Std.HashSet String := {}
-  workerFormals : Std.HashMap String (String × Nat) := {}
   generated : WorkerNames := {}
   helpers : Array Source.Declaration := #[]
   observations : Std.HashMap String Observation := {}
@@ -207,23 +206,28 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
 def State.fragment? (s : State) (site : Site) :=
   (s.calls.owner? site).bind (·.inputs?)
 
-/-- A local function written in the fragment introduces its own formals. -/
-def State.workerInput (s : State) (inputs : StatementInputs) (name : String) :=
-  s.workerFormals[name]? == some inputs.definition
-
 /-- Literal names in a statement fragment have no access to the
     caller's places. Explicit inputs retain their original scopes. -/
 def State.missingInput? (s : State) (t : Token) (destination := false) : Option String := do
   guard (!privateName t.text && !(t.role matches .forwarded))
   let inputs ← s.fragment? t.toSite
   let root := t.text.takeWhile (· != '.')
-  guard (!s.workerInput inputs root)
+  guard (!s.calls.workerInput inputs root)
   if root.startsWith "%" then
     return s!"pass the frame '{t.text}' to expand as a syntax argument"
   if s.cursor.hasPlace root then
     return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
   guard (destination && Identifier.valid t.text && t.text != "_")
   return s!"list '{root}' after local or pass its name as a syntax input"
+
+def State.checkDestination (s : State) (t : Token) : Parse Unit := do
+  if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
+
+/-- Only an explicit input may introduce a name into the caller's scope. -/
+def State.checkLocal (s : State) (t : Token) : Compile Unit := do
+  if s.scope.contains t.text then problem t s!"duplicate local '{t.text}'"
+  unless s.calls.bodySites.isEmpty || t.role matches .forwarded do
+    syntaxP (s.checkDestination t)
 
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 

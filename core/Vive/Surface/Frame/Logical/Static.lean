@@ -77,7 +77,7 @@ def copyName (outer : PrivateRoots) (stamp key : String) : String :=
   else Identifier.privatePrefix ++ stamp ++ key.drop Identifier.privatePrefix.length
 
 def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) : Token :=
-  if t.text == ".." then
+  if roleMarker t.text then
     {t with role := t.role.recordRange (.copy line stamp)}
   else
     let text := copyName outer stamp t.text

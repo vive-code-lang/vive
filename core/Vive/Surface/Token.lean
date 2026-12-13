@@ -52,7 +52,7 @@ inductive TokenRole where
   | receiver (selector : Site)
   /-- Private roots and their offsets in a spelling awaiting static substitution. -/
   | composed (holes : Frame.LocalMarks)
-  /-- The actual place for an explicitly forwarded template input. -/
+  /-- A place selected by a checked operand or an explicit template input. -/
   | forwarded
   | copiedRange (steps : List RangeStep)
   | spelling (name : String)
@@ -82,6 +82,9 @@ inductive TokenRole where
   | integer (type : String)
   deriving Inhabited, Repr, DecidableEq
 
+/-- Both `..` and the shorthand `place row.x` can select a role by name. -/
+@[inline] def roleMarker (text : String) := text == ".." || text == "place"
+
 def TokenRole.recordRange (role : TokenRole) (step : RangeStep) : TokenRole :=
   let earlier := match role with | .copiedRange steps => steps | _ => []
   .copiedRange (step::earlier)
@@ -101,6 +104,8 @@ structure Token extends Site where
 @[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
+
+def Site.forwarded (s : Site) (text : String) : Token := {s with text, role := .forwarded}
 
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
   {site.token (SourceSlots.spelling col.family) with role := .column col}

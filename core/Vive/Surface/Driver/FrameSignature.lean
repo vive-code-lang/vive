@@ -200,7 +200,7 @@ def reportOpening (facts : Json) (selection : Option PlaceBinding) : Json :=
     let path := op.spelling
     let row := if path == op.target.text then facts else facts.setObjVal! "path" path
     match op.names with
-    | .fields xs => row.setObjVal! "opens" (toJson xs)
+    | .fields xs _ => row.setObjVal! "opens" (toJson (xs.map Prod.fst))
     | .alias name => row.setObjVal! "binds" name.text
     | .remaining _ => row
 

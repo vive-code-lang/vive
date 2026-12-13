@@ -273,6 +273,47 @@ pub fn caller() -> acc existing chosen:word
         self.assertEqual(observe(fn), (524, 16, 246))
         self.check_framed("sourceProgram")
 
+    def test_fragment_field_ranges_use_inputs_and_locals(self):
+        fn = self.export("""record Pair x y:word derive copy forget
+fragment Read(place row, place dst) local x
+  with edit row as ..
+    dst +%= x
+  place row.x, part = row.y
+  dst +%= x +% part
+fragment Expose(place row, syntax y)
+  place row(..)
+fragment Add(place row, place dst) local x
+  let .. row
+  x = row.x +% 3
+  dst +%= x
+pub fn caller() -> a b c:word
+  x := 99
+  y := 93
+  item := Pair(2,4)
+  total := 0
+  static expand round in [0 1]
+    expand Read(item,total)
+  expand Expose(item,last)
+  expand Add(item,total)
+  return x, y, total +% last
+""", [])
+        self.assertEqual(observe(fn), (99, 93, 25))
+        self.check_framed("sourceProgram")
+
+    def test_fragment_selected_names_need_a_binding(self):
+        source = """fragment Choose syntax names
+  static expand name in names
+    {name}:word := 17
+pub fn caller() -> a b c:word
+  expand Choose [first last]
+  return first, last, first +% last
+"""
+        self.assertEqual(observe(self.export(source, [])), (17, 17, 34))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("in names", "in [first last]"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "list 'first' after local")
+
     def test_fragment_private_places_preserve_literal_callees(self):
         (self.work / "provider.vive").write_text("""type Lane<T> = T
 type Next = u16
@@ -339,6 +380,24 @@ pub fn caller() -> a b c:word
         self.source.write_text(source.replace("  x := 3\n", "").replace("return a, x, base", "return a, y, base"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "no visible place 'x' to forward")
+
+    def test_fragment_worker_opens_its_own_result_place(self):
+        fn = self.export("""record Cell item other:word derive copy forget
+signature Bump(edit row:Cell) -> item:word
+fragment Read(place out, syntax arg)
+  f := fn:Bump
+    with edit row as ..
+      item +%= 1
+    return row.item
+  out = f(edit arg)?
+pub fn caller() -> a b c:word
+  item := 99
+  input := Cell(2,1)
+  expand Read(a,input)
+  return a, input.item, item
+""", [])
+        self.assertEqual(observe(fn), (3, 3, 99))
+        self.check_framed("sourceProgram")
 
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1

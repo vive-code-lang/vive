@@ -69,13 +69,13 @@ theorem Exits.clear_failure (h : Exits source m q out) :
 
 private def written (h : Header) := h.inputs.filterMap (·.opening?)
 
-private def wildcard (b : PlaceBinding) : Bool := b.names matches .fields []
+private def wildcard (b : PlaceBinding) : Bool := b.names matches .fields [] _
 
 def reservedNames (h : Header) : Std.HashSet String :=
   let formals := h.declaration.procedure.get!.frame.formals.map (·.name)
   let selected := (written h).flatMap fun b => match b.names with
     | .alias name => [name.text]
-    | .fields names => names
+    | .fields names _ => names.map Prod.fst
     | .remaining _ => []
   Std.HashSet.ofList (formals ++ selected)
 

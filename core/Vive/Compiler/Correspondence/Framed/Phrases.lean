@@ -42,6 +42,18 @@ def rangeFields (scope? : Option RangeScope) (fields : List String) : List Strin
     let label := {r.marker with text := key}
     ((r.calls.inputRole? r.inputs label).getD label).text
 
+/-- An omitted field can name only a role in the marker's lexical scope. -/
+def fieldName? (calls : Frame.Callables) (site : Token) (key : String) : Option String :=
+  if let some inputs := (calls.owner? site.toSite).bind (·.inputs?) then
+    (calls.inputRole? inputs {site with text := key}).map (·.text)
+  else some key
+
+def fieldNames (calls : Frame.Callables) (labels : List Token) (fields : List String) :
+    Core.Result (List (Option String)) :=
+  let marker := labels.find? (·.text == "..")
+  let keys := fields.map fun key => marker.elim (some key) fun gap => fieldName? calls gap key
+  forwarded (labels.map fun t => some t.text) keys (·.getD "")
+
 structure Operation where
   policy : Frame.CallPrefix
   callee : Token
@@ -74,7 +86,7 @@ inductive Field where
 inductive Statement where
   | fields (base : Token) (start : Expr) (items : List (Token × Field))
   | locals (items : List Frame.LocalGroup)
-  | fieldLocals (target : Token)
+  | fieldLocals (selector target : Token)
   | tuple (names : List Token) (introduced : Bool) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
   | write (to_ : Expr) (value : Expr) (update : Option Token)
@@ -91,7 +103,7 @@ inductive Statement where
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
   | usingPlace (item : Frame.LocalGroup) (failureOnly fresh : Bool)
-  | aliases (spans : List (Nat × Nat))
+  | aliases (marker : Token) (spans : List (Nat × Nat))
 
 structure SyntaxContext where
   values? : Option ValueNames := none
@@ -138,7 +150,10 @@ structure Opening where
   consume : Bool
   path : String
   tag : Option String := none
-  labels : Option (List String) := none
+  labels : Option (List Token) := none
+
+def patternLabel : Parse Token := do
+  if (← peek).text == ".." then take else named
 
 def Opening.parse : Parse Opening := do
   let consume ← accept "move"
@@ -149,16 +164,13 @@ def Opening.parse : Parse Opening := do
   path := Frame.selectedPath (← get).values? path
   let base : Opening := {site := first.toSite,consume,path}
   unless ← accept "as" do return base
-  let label := do
-    if ← accept ".." then return ".."
-    return (← named).text
   if (← peekAt 1).text == "(" then
     let tag ← named
-    let args ← Parser.parens label
+    let args ← Parser.parens patternLabel
     expect "?"
     return {base with tag := some tag.text, labels := some args.toList}
   let mut names := #[]
-  while (← peek).text != "<eof>" do names := names.push (← label)
+  while (← peek).text != "<eof>" do names := names.push (← patternLabel)
   return {base with labels := some names.toList}
 
 private def commaList (p : Parse α) : Parse (List α) := do
@@ -168,7 +180,7 @@ private def commaList (p : Parse α) : Parse (List α) := do
 
 private def locals (compact : Bool) : Parse Statement := do
   unless compact do expect "let"
-  if ← accept ".." then return .fieldLocals (← named)
+  if (← peek).text == ".." then return .fieldLocals (← take) (← named)
   if compact then return .locals [← Frame.localGroup true]
   return .locals (← commaList (Frame.localGroup false))
 
@@ -324,14 +336,14 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let keys := targets.toList
     return .tuple keys fresh (← tupleOperands keys)
   if first == "place" && (next == ".." || Frame.placeName next) then
-    discard take
+    let marker ← take
     -- Each sibling sees the places introduced so far. Locate its
     -- syntax here and resolve its coordinates in that lexical scope.
     let span := do
       let start := (← get).pos
       discard <| Frame.Logical.placeBinding Surface.expression
       return (start,(← get).pos - start)
-    return .aliases (← commaList span)
+    return .aliases marker (← commaList span)
   if (binding matches .store) || Frame.Logical.Updates.writesPlace (← get) first next then
     return ← placeWrite
   if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then

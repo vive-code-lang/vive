@@ -41,7 +41,7 @@ private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.Hash
 
 /-- Use the instantiated layout for a named result on either edge. -/
 def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.Formal)
-    (actuals : List String) : Compile Unit := do
+    (actuals : List String) (declared : Array Token := #[]) : Compile Unit := do
   let row := formals.zip actuals
   let operands := originIndex row
   for (f,n) in row do
@@ -60,11 +60,11 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
         match receiver? <|> operands.get[root]? with
         | some arg => Id.run (mapArgument (pure ∘ s.path) arg)
         | none => root
-      let dst ← declare (start.toSite.token n) place.ty
+      -- The call reader checked its actuals before selecting these slots.
+      -- An indexed edit introduces its names at the written result roles.
+      let token := (declared.find? (·.text == n)).getD (start.toSite.forwarded n)
+      let dst ← declare token place.ty
       beginResult start.toSite dst place.ty
-
-def State.checkDestination (s : State) (t : Token) : Parse Unit := do
-  if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
 
 private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (fields : List Source.Formal) :
     Compile (List String) := do
@@ -105,10 +105,10 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
     if ← dsts.anyM needsPlace then
       if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
-          if ← needsPlace dst then discard <| declare (site.token dst) (((← get).placeTypes.named? dst).getD ty)
+          if ← needsPlace dst then discard <| declare (site.forwarded dst) (((← get).placeTypes.named? dst).getD ty)
   for dst in args.take (wordResults op) do
     if simpleDestination dst && !(← get).cursor.hasPlace dst then
-      discard <| declare (site.token dst) "word"
+      discard <| declare (site.forwarded dst) "word"
 
 private def recordOperands (start : Token) (args : List String) (unpack : Bool) : Compile (List String) := do
   unless unpack || args.contains ".." do return args
@@ -126,7 +126,7 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
   unless unpack && names.length == fields.length do return record :: names
   let places ← (names.zip fields).mapM fun (n,(_,ty)) => do
     if n == "_" then return ← freshSlot ty
-    if ← needsPlace n then discard <| declare (start.toSite.token n) ty
+    if ← needsPlace n then discard <| declare (start.toSite.forwarded n) ty
     return n
   return record :: places
 

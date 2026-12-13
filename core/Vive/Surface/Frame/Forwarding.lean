@@ -46,6 +46,7 @@ private def selectedRole (cells : List (String × String × Option Site)) (t : T
 /-- A private input selected by name follows the same sequence of
     static copies as a written operand. -/
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option Token := do
+  if calls.workerInput inputs label.text then return label
   let (text,marks) ← inputs.find? label.text
   let t := Logical.markedName {label with text,role:=.forwarded} marks
   let .copiedRange steps := label.role | return t
@@ -59,7 +60,6 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
     as a nested template. A bare role never sees a caller by accident. -/
 def State.role? (s : State) (label : Token) : Option Token := do
   let some inputs := s.fragment? label.toSite | return label
-  if s.workerInput inputs label.text then return label
   let t ← s.calls.inputRole? inputs label
   guard (s.missingInput? t true).isNone
   return t

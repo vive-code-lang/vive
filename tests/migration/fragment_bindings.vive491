@@ -43,7 +43,19 @@ fragment Cells out
     scratch_{i}:word := 17
   out = scratch_a +% scratch_b
 
+fragment Select
+  static expand name in [first last]
+    {name}:word := 17
+
+record Pair left right:word derive copy forget
+fragment Expose row
+  place row(..)
+
 fn main():word
+  expand Select
+  pair := Pair(first,last)
+  expand Expose pair
+  guard left == 17, right == 17
   let joined:word
   expand Cells joined
   guard joined == 34, cell_a +% cell_b == 246

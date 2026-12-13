@@ -520,7 +520,9 @@ def bindPlaceNames (b : Surface.Frame.PlaceBinding) (indices : List Surface.Plac
   let base := s.scope.names.place (Surface.Frame.selectedPath cursor.values? b.path)
   let names ← liftM (b.resolve ctx.calls ctx.source.environment.shapes s.types s.scope.fieldNames base indices)
   for (alias,path) in names do
-    modify fun st => {st with scope := st.scope.bindPlace alias.text path}
+    let key := if let .fields [] (some site) := b.names then fieldName? ctx.calls site alias.text
+      else some alias.text
+    if let some key := key then modify fun st => {st with scope := st.scope.bindPlace key path}
 
 def Environment.singleVisit (env : Environment) : Bool :=
   !env.pastLabel && env.scope.loop.isNone && env.scope.retry.isNone

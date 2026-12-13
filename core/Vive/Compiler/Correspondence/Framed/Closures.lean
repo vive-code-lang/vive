@@ -25,7 +25,7 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Context × Envi
     {state with types := Source.operandTypes state.types
                 scope.names.bindings := state.scope.names.bindings.insert "else" SourceSlots.quotedElse}
   else state
-  ({ctx_ with calls := ctx.calls, localCalls := r.calls}, state)
+  ({ctx_ with calls := r.targets, localCalls := r.calls}, state)
 
 private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
   let locals := r.outputs.map fun f => (f.name,f.type.getD "word")
@@ -70,7 +70,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
   let (h,aliases) ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let (h,r) := inherited (← get) ctx h storage aliases
+  let (h,r) := inherited (← get) ctx b.fn.toSite h storage aliases
   let h ← if h.needsResultType then do
       let (inner,start) := child ctx h r
       let (ty,_) ← liftM ((expressionType.run inner).run start)

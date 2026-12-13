@@ -112,7 +112,11 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
     | .ok names => pure names
     | .error why => problem b.target why
   for (alias,path) in names do
-    if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
+    let s ← get
+    let selected := if let .fields [] (some gap) := b.names then s.role? {gap with text := alias.text}
+      else some alias
+    let some alias := selected | continue
+    s.checkLocal alias
     modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
 
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)

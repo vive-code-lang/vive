@@ -278,17 +278,20 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) (resume : Read Unit) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
-  | .aliases spans =>
+  | .aliases marker spans =>
+    let calls := (← read).calls
+    let leaf := fun (t : Surface.Token) =>
+      {t with text := (fieldName? calls {t with role := marker.role} t.text).getD t.text}
     let mut seen : Surface.Frame.PlaceIndices := {}
     let parts := words.toArray
     for (start,n) in spans do
       let item := (parts.extract start (start+n)).toList
-      let b ← liftM (Phrase.read (← syntaxContext) item (Surface.Frame.Logical.placeBinding Surface.Frame.valueExpression))
+      let b ← liftM (Phrase.read (← syntaxContext) item (Surface.Frame.Logical.placeBinding Surface.Frame.valueExpression leaf))
       seen ← declareAlias seen b
-  | .fieldLocals target =>
+  | .fieldLocals selector target =>
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
-      discard <| introduce field ft
+      if let some key := fieldName? (← read).calls selector field then discard <| introduce key ft
   | .tuple names fresh es => discard <| Framed.tuple names fresh es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩

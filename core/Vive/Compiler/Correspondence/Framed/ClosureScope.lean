@@ -14,8 +14,9 @@ structure Inherited where
   outer : Std.HashSet String := {}
   calls : Std.HashMap String LocalCall := {}
   scope : Scope := {}
+  targets : Surface.Frame.Callables := {}
 
-def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Header) (storage : List String := [])
+def inherited (s : Environment) (ctx : Context) (site : Surface.Site) (h : Surface.Frame.Logical.Header) (storage : List String := [])
     (aliases : List (String × Surface.NamedPlace) := []) : Surface.Frame.Logical.Header × Inherited :=
   let formals := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.inputGroups key
@@ -27,7 +28,9 @@ def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Heade
   let projections := inputs.projections.insertMany h.inputGroups.members
   let scope : Scope := {declared := formals.union inputs.visible, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
-  (Surface.Frame.Closure.capturedLoans h inputs.fields,⟨inputs.captures,inputs.outer,inputs.calls,scope⟩)
+  let h := Surface.Frame.Closure.capturedLoans h inputs.fields
+  let targets := ctx.calls.inWorker site h.declaration.procedure.get!.frame.formals shadow
+  (h,⟨inputs.captures,inputs.outer,inputs.calls,scope,targets⟩)
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=
   let types := Surface.Frame.Closure.captureTypes child.types r.candidates

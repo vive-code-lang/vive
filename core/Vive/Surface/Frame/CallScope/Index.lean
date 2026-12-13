@@ -59,6 +59,7 @@ structure Callables where
   definitions : Source.ExportIndex := {}
   instances : Std.HashMap Nat Source.FileExports := {}
   bodySites : Array RowOrigin := #[]
+  workerFormals : Std.HashMap String (String × Nat) := {}
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : Option (String → String → Option String) := none
@@ -156,6 +157,17 @@ def scopeOf? (s : Callables) (owner : ModuleSite) : Option Source.FileExports :=
 
 def owner? (s : Callables) (t : Site) :=
   s.bodySites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)
+
+/-- The fragment that wrote the worker also owns its formal names. -/
+def inWorker (s : Callables) (site : Site) (formals : List Source.Formal)
+    (shadow : String → Bool) : Callables :=
+  let workerFormals := match (s.owner? site).bind (·.inputs?) with
+    | some inputs => formals.foldl (fun m f => m.insert f.name inputs.definition) s.workerFormals
+    | none => s.workerFormals.filter (fun name _ => !shadow name)
+  {s with workerFormals}
+
+def workerInput (s : Callables) (inputs : StatementInputs) (name : String) :=
+  s.workerFormals[name]? == some inputs.definition
 
 def scopeAt? (s : Callables) (site : Site) := (s.owner? site).bind s.scopeOf?
 

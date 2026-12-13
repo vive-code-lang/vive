@@ -3042,6 +3042,20 @@ A composed declaration such as `cell_{i}:word := i` makes
 its literal prefix `cell_` private. With `i = 0`, `{cell_}0` refers
 to that place. To expose names under a caller-chosen prefix, declare
 `syntax cell_` and supply the prefix at each expansion.
+If a selector supplies the beginning of a declaration name, it must
+select a private binding or receive the name through an input.
+For example, `static expand k in names` can declare `{k}:word := 0`
+when the caller supplies `syntax names`. A fragment that uses its own
+literal list `[a b]` can declare `local a b`.
+
+A `place` declaration can name several private aliases. For example,
+`place row.x, part = row.y` introduces `x` and `part`.
+A field range in `place row(..)`, `let .. row`, a match arm or
+`with edit row as ..` names only the fragment's inputs and locals.
+Inside a local function, its formals take precedence in that range.
+An opening keeps the other fields accessible through the record.
+An explicit opening label must also have a binding before it can
+reuse a caller place.
 
 Assignments, jumps, member selections, indexed stores, call
 destinations and a caller's `..body` introduce no private names.
