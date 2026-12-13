@@ -948,6 +948,11 @@ after the range override them. For example,
 `if try invoke byte_limits(.., code: status)` binds the refusal output
 `code` to `status`.
 A bare range forwards required places and uses declared defaults for optional inputs.
+A record or literal range supplies live inputs by the same rules as in
+a logical call, including nested projections, borrows and fresh typed
+zeros. Supply the vacant destinations explicitly. For example,
+`if try invoke read(..packet, value: n, code: reason)` selects inputs
+from `packet` and binds each exit to its named destination.
 
 Without a range, labels can name a suffix of the frame. Supply all
 destinations and required inputs. Only a declared input default can

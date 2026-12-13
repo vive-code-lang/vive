@@ -400,6 +400,12 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
   return (ctx.calls.resolveTarget qualifier spelling).1
 
+def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
+  ⟨ctx.calls,p.shapes,fun n => p.shapes.placeType? p.types (p.names.place n)⟩
+
+def inputViews (ctx : Context) (s : Environment) :=
+  PlaceScope.inputViews ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
@@ -408,9 +414,7 @@ def syntaxContext : Read SyntaxContext := do
   return ⟨values,c.origin, c.source.body.logical.isSome, s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     c.source.environment.codes.isTable c.source.environment.tables,
-    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
-    c.calls.bufferWindows c.source.environment.shapes
-      (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩
+    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s⟩
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

@@ -310,6 +310,9 @@ owner or an opened field. An existing reference passes through unchanged.
 [selected nested fields](#declare-a-record-layout). Write
 `count(..packet, limit: limit)?` to use the local `limit`. A missing
 required field needs an explicit argument.
+To bind the physical output of the same call, write
+`invoke count(..packet, result)?`. A record or literal range supplies
+live inputs. Pass a destination after the range or name it as an override.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
