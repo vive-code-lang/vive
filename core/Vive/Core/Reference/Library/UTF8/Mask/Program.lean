@@ -3,57 +3,54 @@ import Vive.Core.Reference.Library.UTF8.Mask.Complete
 import Vive.Core.Reference.Library.Adapter.Formula.Reader
 
 /-! A decision diagram for the selected packed classifier. Its
-    arithmetic includes the two nested octet-comparison helpers.
-    The recorded branch outcomes imply the proved mask predicate. -/
+    two-byte shortcut and nibble test decide the proved mask predicate. -/
 namespace Vive.Core.Reference.Library.UTF8.Mask
 
 open Adapter
 abbrev Term := Formula Unit
 abbrev Branch := Formula.Tree Unit Bool
 private def data : Term := .var ()
-private def greater (x : Term) (b : UInt8) :=
-  let y := Formula.lit (Bytes.Lanes.fill b)
-  let cmp := (x ||| Formula.lit Bytes.Lanes.high)-(y &&& Formula.lit Bytes.Lanes.low)
-  let diff := x ^^^ y
-  ((cmp &&& (diff ^^^ Formula.lit Endian.maxWord)) ||| (x &&& diff)) &&& Formula.lit Bytes.Lanes.high
-private def special (x : Term) (b : UInt8) :=
-  let bits := x ^^^ Formula.lit (Bytes.Lanes.fill b)
-  let low := Formula.lit Bytes.Lanes.low
-  (((((bits &&& low)+low) ||| bits) ||| low) ^^^ Formula.lit Endian.maxWord) >>> 8
 private def test (x y : Term) (a b : Branch) := Diagram.branch (Formula.Test.mk .eq x y) a b
 private def accepted : Branch := .leaf true
 private def denied : Branch := .leaf false
 
 def program : Branch :=
   let x := data
+  let low := Formula.lit Bytes.Lanes.low
   let high := x &&& Formula.lit Bytes.Lanes.high
   let lead := high &&& (x <<< 1)
-  let wide := lead &&& (x <<< 2)
-  let longest := wide &&& (x <<< 3)
+  let bit5 := x <<< 2
+  let bit4 := x <<< 3
+  let wide := lead &&& bit5
+  let longest := wide &&& bit4
+  let bits := x &&& low
+  let legal := (bits + Formula.lit (Bytes.Lanes.fill 62)) ^^^ (bits + Formula.lit (Bytes.Lanes.fill 11))
+  let cont := high ^^^ lead
   let required := ((lead >>> 8) ||| (wide >>> 16)) ||| (longest >>> 24)
   let tail := ((lead &&& 128) ||| (wide &&& 0x8080)) ||| (longest &&& 0x808080)
-  let a := x <<< 2
-  let b := (x <<< 3) ||| a
-  let e0 := special x 224
-  let ed := special x 237
-  let f0 := special x 240
-  let f4 := special x 244
-  let bad := ((((e0 &&& a) ^^^ e0) ||| (ed &&& a)) ||| ((f0 &&& b) ^^^ f0)) ||| (f4 &&& b)
-  let exceptional := test (greater x 245) 0 (test bad 0 accepted denied) denied
-  let valid := test (greater x 194 &&& lead) lead (test wide 0 accepted exceptional) denied
-  test high 0 accepted (test required (high ^^^ lead) (test tail 0 valid denied) denied)
+  let upper := wide &&& ((bit5 <<< 8) ||| ((bit4 <<< 8) &&& longest))
+  let third := upper &&& (longest ^^^ Formula.lit Endian.maxWord)
+  let excluded := ((upper >>> 5) ||| (third >>> 4)) ||| (third >>> 7)
+  let diff := (x &&& Formula.lit (Bytes.Lanes.fill 15)) ^^^ excluded
+  let narrow := test (lead &&& 128) 0 (test (lead >>> 8) cont accepted denied) denied
+  let second := test ((diff + low) &&& wide) wide accepted denied
+  let full := test required cont (test tail 0 second denied) denied
+  test high 0 accepted (test (legal &&& lead) lead (test wide 0 narrow full) denied)
 
 theorem agrees (w : UInt64) : program.eval (Formula.Test.run (fun _ => w)) = decide (accepts w) := by
   change (if highs w == 0 then true else
-    if need w == actual w then
-      if overhang w == 0 then
-        if allowed w == two w then
-          if three w == 0 then true else
-            if exceptional w == 0 then (if bad w == 0 then true else false) else false
+    if allowed w == two w then
+      if three w == 0 then
+        if two w &&& 128 == 0 then (if two w >>> 8 == actual w then true else false) else false
+      else
+        if need w == actual w then
+          if overhang w == 0 then (if eligible w == three w then true else false) else false
         else false
-      else false
     else false) = _
-  apply Bool.eq_iff_iff.mpr; simp [accepts]
+  apply Bool.eq_iff_iff.mpr
+  by_cases h : three w = 0
+  · simp [accepts,h,need,overhang,four,and_comm]
+  · simp [accepts,h]
 
 structure Input where
   w : UInt64

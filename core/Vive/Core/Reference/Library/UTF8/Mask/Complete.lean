@@ -24,13 +24,13 @@ private theorem plain (h : highs w = 0) : Shape w := by
   all_goals intro i _ a; have := le i; unfold starts at a; omega
 
 theorem shape (h : accepts w) : Shape w := by
-  rcases h with simple | ⟨agree,tail,lo,hi⟩
+  rcases h with simple | ⟨leads,agree,tail,hi⟩
   · exact plain simple
   constructor
   · intro i _
     rw [←continuation_,←agree,required]
   · intro i lt active
-    exact .inr ⟨lower lo lt active,upper hi lt⟩
+    exact .inr (bounds leads lt active)
   · intro i lt active
     exact room tail lt active
   · intro i lt active cont
