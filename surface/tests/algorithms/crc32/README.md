@@ -2,7 +2,23 @@
 
 The [paired PNG chunk client](paired-chunks/README.md) checks file-order error selection over two independent scalar CRC computations.
 
-[The program](candidate.vive) computes a reflected IEEE CRC-32 using existing
+Use the [typed library](../../libraries/borrowed-bytes/modules/checksum.vive)
+for the whole input or a half-open byte window. Run this from the repository root.
+
+```sh
+./vive run surface/tests/libraries/borrowed-bytes/modules/checksum.vive whole hex:313233343536373839
+python3 -m unittest surface.tests.component.test_crc32
+```
+
+The first call returns `Ok(3421780262)` for the ASCII bytes of `123456789`.
+A successful empty window returns `Ok(0)`. A reader refusal returns `Err()`.
+An invalid window or an invalid reader payload refuses the outer call.
+The [component test](../../component/test_crc32.py) compares the typed
+worker with the original observations and Python's zlib.
+
+## Original CRC qualification
+
+[The original program](candidate.vive) computes a reflected IEEE CRC-32 using existing
 borrowed byte views, helper windows, count loops and checked bit operations.
 One private helper owns the algorithm; `whole` and `window` expose tagged
 `Reply { Err, Ok(Crc) }` results. No compiler, Core, grammar or provider API change
@@ -14,7 +30,7 @@ implementation. [Oracle records](ORACLE.json) retain Python 3.12.7 and zlib 1.3.
 outputs independently of Vive. The algorithm author did not read those values,
 Core controls or test harness.
 
-## Try the normal tools
+## Historical tools
 
 Set `LAKE` to Core's pinned Lake executable, following [Core setup](../../../../core/README.md).
 These commands were exercised with the compiled declaration engine:
