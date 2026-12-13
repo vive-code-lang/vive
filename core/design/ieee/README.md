@@ -15,14 +15,14 @@ absent from source lookup, even in the declaring file.
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.
 
-A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
+A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `x:f32 := 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
 In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. A visible declaration named `static`, `sqrt` or `fma` takes precedence.
 
 ```text
-fn third() -> value:f64 = static(1 / 3)
-fn diagonal() -> value:f32 = static(sqrt(2))
-fn rounded() -> value:f32 = static((16777216 + 1) - 16777216)
+pub fn third():f64 => static(1 / 3)
+pub fn diagonal():f32 => static(sqrt(2))
+pub fn rounded():f32 => static((16777216 + 1) - 16777216)
 ```
 
 As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.
@@ -34,8 +34,8 @@ or computed constant from a concrete caller. Here `x` fixes `T` to
 `f32`, so the compiler rounds the square root to binary32 before the call.
 
 ```text
-private fn square_add<T:float>(x k:T) -> value:T = fma(x, x, k)
-fn shifted(x:f32) -> value:f32 = square_add(x, static(sqrt(2)))
+fn square_add<T:float>(x k:T):T => fma(x, x, k)
+pub fn shifted(x:f32):f32 => square_add(x, static(sqrt(2)))?
 ```
 
 ## Call a floating procedure
@@ -47,7 +47,7 @@ bit pattern. Here the first input is 1.5 and the result is 4.0.
 <!-- vive:run -->
 ```sh
 d=$(mktemp -d)
-echo 'fn affine(a b c:f32): f32 = a * b + c' > "$d/float.vive"
+echo 'pub fn affine(a b c:f32):f32 => a * b + c' > "$d/float.vive"
 ./vive run "$d/float.vive" affine bits:0x3fc00000 2 1
 ```
 

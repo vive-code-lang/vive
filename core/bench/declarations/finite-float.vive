@@ -1,29 +1,9 @@
-private proc biquad_mix<T:float> in sample:T wet:T dry:T history:T output?:T ok = output err =
-  locals term:T
-  fp.mul output history wet
-  fp.mul term sample dry
-  fp.add output output term
-  return ok
-end
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn biquad_mix<T:float>(sample wet dry history:T) -> output:T
+  return history * wet + sample * dry
 
-proc biquad_f32_mix in a:word w:word d:word h:word result?:word ok = result err =
-  locals sample:f32 wet:f32 dry:f32 history:f32 out:f32
-  fp.from_bits sample a ?
-  fp.from_bits wet w ?
-  fp.from_bits dry d ?
-  fp.from_bits history h ?
-  call biquad_mix<f32> sample wet dry history out ?
-  fp.bits result out
-  return ok
-end
-
-proc biquad_f64_mix in a:word w:word d:word h:word result?:word ok = result err =
-  locals sample:f64 wet:f64 dry:f64 history:f64 out:f64
-  fp.from_bits sample a
-  fp.from_bits wet w
-  fp.from_bits dry d
-  fp.from_bits history h
-  call biquad_mix<f64> sample wet dry history out ?
-  fp.bits result out
-  return ok
-end
+static for F in [f32, f64]
+  pub fn biquad_{F}_mix(a w d h:word) -> result:word
+    sample wet dry history := F.from_bits(each [a w d h])?
+    mixed := biquad_mix(..)?
+    return mixed.bits
