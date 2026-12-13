@@ -700,6 +700,25 @@ addition and leaves it at 12. The guard in arm 2 refuses a zero count.
 An unmatched integer falls through to the addition.
 [Complete example](../core/tests/integration/source_forms/match_calls.vive)
 
+### Get a value from a match
+
+```vive
+pub fn price(kind:bytes, units:word):word
+  rate := match kind
+    "local" => 2
+    "bulk" =>
+      if units < 10 yield fail
+      yield 1
+    _ => return 0
+  return rate * units
+```
+
+Only the selected arm runs. The bulk arm supplies 1 to `rate` or
+refuses the block. Unknown kinds return 0 without multiplying.
+Use `rate = match kind` to update an existing place. Write
+`return match kind` to return the selected value directly.
+[Coverage and transfer rules](spec/SPEC.md#match-values)
+
 ### Assign the first matching value
 
 ```vive

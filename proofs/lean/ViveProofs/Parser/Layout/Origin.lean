@@ -261,7 +261,7 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.Co
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths expanded) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path bound.1 grouped = .ok resolved ∧
-    WrittenBody path (markedInputs resolved) codes tokens ∧
+    WrittenBody path (Frame.Logical.Layout.valueArms (markedInputs resolved)) codes tokens ∧
     (⟨tokens,Frame.Logical.CodeScope.symbols bound.1 tokens⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ Prepared path codes names raw result inputs := by
@@ -286,6 +286,43 @@ theorem marked (ts : Array Token) :
     · exact ⟨t,original,.refl⟩
     · exact ⟨source,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
   · simpa using h.last
+
+private theorem inserted (ts : Array Token) (i : Nat) (out : Array Token) (nonempty : 0 < ts.size)
+    (prior : Traced ts.toList out.toList) :
+    let result := Frame.Logical.Layout.insertYields ts sites i out
+    Traced ts.toList result.toList ∧ result.back? = ts.back? := by
+  rw [Frame.Logical.Layout.insertYields]
+  split
+  · rename_i live
+    have here : ts[i] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem (by omega))
+    have keep : Origin ts.toList ts[i] := ⟨_,here,.refl⟩
+    have word : Origin ts.toList (ts[i].toSite.token "yield") := ⟨_,here,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    apply inserted ts (i+1) _ nonempty
+    rw [Array.push_toList]
+    refine Traced.append ?_ (by simpa [Traced] using keep)
+    split
+    · rw [Array.push_toList]
+      exact prior.append (by simpa [Traced] using word)
+    · exact prior
+  · exact Traced.finish nonempty prior
+termination_by ts.size-i
+
+theorem yields (ts : Array Token) :
+    let marked := Frame.Logical.Layout.valueArms ts
+    Traced ts.toList marked.toList ∧ marked.back? = ts.back? := by
+  unfold Frame.Logical.Layout.valueArms
+  split
+  · rename_i any
+    have nonempty : 0 < ts.size := by
+      by_cases empty_ : ts.size = 0
+      · have : ts = #[] := Array.size_eq_zero_iff.mp empty_
+        simp [this] at any
+      · omega
+    dsimp only
+    split
+    · exact ⟨.refl,rfl⟩
+    · exact inserted ts 0 _ nonempty (by simp [Traced,Array.mkEmpty])
+  · exact ⟨.refl,rfl⟩
 
 end Arguments
 
@@ -329,7 +366,10 @@ theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
   obtain ⟨selected,suffix⟩ := selection_sites ts
   obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
-  obtain ⟨sites,last⟩ := Arguments.marked words
+  obtain ⟨marks,prior⟩ := Arguments.marked words
+  obtain ⟨yields,end_⟩ := Arguments.yields (markedInputs words)
+  have sites := marks.trans yields
+  have last := end_.trans prior
   exact ⟨_,((((origins.trans (Calls.locations body.2)).trans sel.all).trans (selected.trans members)).trans matched).trans sites,
     ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 

@@ -118,7 +118,7 @@ def resultOperand : Parse Expr := do
 def terminalRow? (c : Cursor) : Option (List Nat) :=
   let inspect : Parse (Option (List Nat)) := do
     let wrapped ← Surface.accept "{"
-    discard <| Surface.accept "return"
+    unless ← Surface.accept "return" do Surface.expect "yield"
     let mut row := []
     repeat
       let .literal _ n ← resultOperand | return none

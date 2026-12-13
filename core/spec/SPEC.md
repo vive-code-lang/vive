@@ -550,7 +550,7 @@ result supplies no type evidence. In the [`classified` example](../tests/integra
 `"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
 refuses the call before either payload arm runs.
 
-A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
+A logical value match evaluates its selector once. Each yielding arm writes the same destination and closes the scopes it leaves before jumping to the join. In `return match` and `fail match`, the arm publishes the declared exit directly. Core checks the live duties and loans on each exit and at the join. [Surface match rules](../../surface/spec/SPEC.md#match-values)
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
 exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of

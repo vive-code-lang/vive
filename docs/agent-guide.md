@@ -280,10 +280,10 @@ Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)
 ```vive
 places: word
 
-fn mode(name:bytes) =>
-  match name
-    "r" | "read" => return 1
-    "w" | "write" => return 2
+pub fn mode(name:bytes):word
+  return match name
+    "r" | "read" => 1
+    "w" | "write" => 2
     _ => fail
 
 pub fn width(n:word):word
@@ -309,28 +309,28 @@ fn odds(start, stop) =>
     count += 1
   return count
 
-private fn clear(edit n)
+fn clear(edit n)
   n = 0
 
-private fn tick(edit n, k)
+fn tick(edit n, k)
   match k
     0 => clear(edit n)?
     1 => return clear(edit n)?
   n++
 
-fn ticks(k) =>
+pub fn ticks(k:word):word
   n := 8
   tick(edit n, k)?
   return n
 ```
 
-- Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
-- `if test then x else y` selects a value. Write `if test return a, b` for an early exit. Write `return` on the last line too. `return f(x)?` drops partial results on refusal.
-- `if active then dst[i] |= mask` skips both index and value when false. Use `else if` to select the first matching update.
-- An inline arm and its indented spelling behave alike. In `tick`, arm 0 continues to the increment. Arm 1 returns after clearing. So `ticks(0)` gives 1 and `ticks(1)` gives 0. Unmatched integers and bytes fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
-- `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
-- `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
-- After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
+- Align `else` with `if`. Inline, use `if active then dst[i] |= mask`. A false test skips index and value. Omit `then` before transfers like `if test return a, b`.
+- `if test then x else y` selects one value. Write `return` even on the last line. `return f(x)?` drops partial results on refusal.
+- A statement match runs the first matching arm. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched integers and bytes fall through. `|` groups literals. Quoted patterns test whole byte strings, including zeroes.
+- `x := match tag`, `x = match tag` and `return match tag` require coverage. End integer or byte matches with `_`. Write an inline value or indent statements ending in `yield value`. `yield fail` refuses the block. `return` leaves the function.
+- `x in a..b` excludes b, `a..=b` includes it. `x in [2 5 9]` tests a set. `x in "ABC"` tests a single byte. `guard a, b` checks predicates in order.
+- `for i in ..n` starts at 0. `..=n` includes n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
+- After `while true` with all successes inside, end with `fail` to avoid implicit success with vacant results.
 
 ## 5. Represent data and lend it to a caller
 

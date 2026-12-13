@@ -1259,6 +1259,12 @@ A selector can be a call, as in `match choose(edit count, key)?`. The declared r
 
 In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)
 
+<a id="match-values"></a>
+
+A **value match** supplies a new local (`x := match tag`), a typed local (`x:T := match tag`), an existing place (`x = match tag`) or an exit (`return match tag`, `fail match tag`). Its selector and matching rules are the same as for a statement. An integer or byte match must end with `_`. A Boolean match covers `true` and `false`, with `_` allowed for the remainder. Cover every variant case or call exit.
+
+A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match and takes its type from the annotation or the first yielded value. Every yielding path must satisfy the same destination type and custody obligations. [Example](../SYNTAX.md#get-a-value-from-a-match)
+
 A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => return 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => return 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A numeric destination that admits both 0 and 1 can receive a predicate as 0 for false or 1 for true. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.

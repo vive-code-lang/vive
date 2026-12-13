@@ -38,6 +38,51 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
         self.check_framed()
 
+    def test_match_values(self):
+        source = """fn check(edit n:word) -> value:word ! rejected:word
+  n +%= 1
+  if n >= 4 fail n
+  return n
+pub fn caller(key:word):word
+  n := key
+  value := match try check(edit n)
+    err(x) => x
+    ok(v) =>
+      if v == 1 yield fail
+      if v == 2 return n
+      yield v +% 7
+  n = match n
+    0 | 3 => 20
+    3 | 4 => 30
+    _ => n
+  return value +% n
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, k)[0] for k in (1, 2, 3, 4)] == [2, 30, 34, 10]
+        out = WORD(99)
+        assert not fn(0, c.byref(out), None, None)
+        assert out.value == 99
+        self.check_framed()
+        for missing, reason in (("    _ => n", "final '_' arm"),
+                                ("      yield v +% 7", "must yield")):
+            self.source.write_text(source.replace(missing, ""))
+            self.assert_rejected([VIVE, "check", self.source], reason)
+
+    def test_nested_yield(self):
+        fn = self.export("""pub fn caller(key:word):word
+  return match key < 5
+    true =>
+      match (key + 1)
+        1 => yield 3
+        _ =>
+          yield match key
+            2 | 4 => 7
+            _ => 1
+    false => key - 5
+""", [WORD])
+        assert [observe(fn, k)[0] for k in range(6)] == [3, 1, 7, 1, 7, 0]
+        self.check_framed()
+
     def test_match_contextual_names(self):
         fn = self.export("""fn try(n:word):word => n
 fn parallel(n:word):word => n
