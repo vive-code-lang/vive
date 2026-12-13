@@ -45,7 +45,7 @@ struct fixture *state_make(uint64_t n, uint64_t mode) {
 
 bool state_query(const struct fixture *s, uint64_t mode, uint64_t *result) {
     vv_slice data = s->data, pat = s->pattern;
-    return QUERY(&data,&pat,&mode,result);
+    return QUERY(&data,&pat,mode,result);
 }
 
 static void drop_cells(vv_slice view) {
