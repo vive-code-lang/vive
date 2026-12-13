@@ -1,11 +1,8 @@
 """Exercise mandatory disposal and a live borrow through the checked public drain API."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
-
-from client import CORE
 
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
@@ -35,8 +32,8 @@ end'''),
 observations = {}
 for label, (reason, body) in clients.items():
     source = out / (label + '.vive')
-    library = os.path.relpath(CORE / 'std/owned_deque.vive', out)
-    source.write_text(f'import {library}\n{body}\n')
+    source.write_text('import std.owned_deque (Deque, DequeDrain, deque_drain_close, deque_drain_next_back)\n'
+                      + body + '\n')
     for command, argv in [('check', [bins / 'vive', 'check', source]),
                           ('export', [bins / 'nativeC', 'export', source, 'bad', 'bad'])]:
         result = subprocess.run(argv, capture_output=True, text=True)

@@ -1,6 +1,5 @@
 """Instantiate the double-ended drain with the same word and owner representation as retain."""
 from collections import deque
-import os
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
@@ -22,7 +21,7 @@ done:
     source=(HERE/'trace.vive.in').read_text().replace('@HELPERS@',helpers)
     source=source.replace('@T@','word' if kind=='word' else 'Resident').replace('@CLOSE@',close)
     output=directory/'trace.vive'
-    output.write_text(source.replace('@LIB@',os.path.relpath(CORE/'std/owned_deque.vive',directory)))
+    output.write_text(source)
     return output
 
 

@@ -7,6 +7,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.bench.host_oracle import worker_declaration
+
 cc = os.environ.get("CC", "/usr/bin/clang-18")
 cxx = os.environ.get("CXX", "/usr/bin/clang++-18")
 flags = ["-O3", "-march=x86-64-v3"]
@@ -59,20 +62,16 @@ def native(role, path, here, issuer, previous):
              if len(m.group(2).split(",")) == 4]
     assert len(calls)==1,(root,calls,definition[1])
     symbol,_ = calls[0]
-    # Target clones optionally force inlining. Remove the worker's attribute
-    # along with its inline qualifier to keep the same measured call boundary.
-    declaration = re.search(r"^static inline\s+(?:(?:#|__attribute__)[^\n]*\n)*bool "+symbol+r"\(([^\n]*)\);$",body,re.M)
-    assert declaration, symbol
-    args = declaration[1]
+    declaration, result, args = worker_declaration(body, symbol)
     wrapper = ("extern void list_start(void), list_stop(void);\n"
-               f"__attribute__((noinline)) bool extract_work({args});\n"
-               f"static inline bool clock_walk({args}) {{ list_start(); bool ok=extract_work(a0,a1,a2,a3); list_stop(); return ok; }}")
+               f"__attribute__((noinline)) {result} extract_work({args});\n"
+               f"static inline {result} clock_walk({args}) {{ list_start(); {result} ok=extract_work(a0,a1,a2,a3); list_stop(); return ok; }}")
     left,right = definition.span(1)
     body = body[:left]+body[left:right].replace(symbol+"(","clock_walk(")+body[right:]
-    body = body.replace(declaration[0],wrapper,1)
-    head = declaration[0][:-1] + " {"
+    body = body.replace(declaration+";",wrapper,1)
+    head = declaration + " {"
     assert body.count(head)==1
-    body = body.replace(head,f"__attribute__((noinline)) bool extract_work({args}) {{",1)
+    body = body.replace(head,f"__attribute__((noinline)) {result} extract_work({args}) {{",1)
     profiled = path/"profiled.c"
     profiled.write_text(body)
     run([cc,*flags,"-std=c11","-I",issuer/"runtime","-c",profiled,"-o",path/"body.o"])

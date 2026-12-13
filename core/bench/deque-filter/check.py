@@ -7,11 +7,12 @@ import re
 import subprocess as sp
 import sys
 from client import CORE, HERE, make
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import worker_symbol
 
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 bins=issuer/'.lake/build/bin'
-worker=CORE/'bench/slice-match/query-only/Worker.lean'
 def run(argv,data=None):
     p=sp.run(argv,input=data,text=True,capture_output=True)
     if p.returncode: raise RuntimeError((list(map(str,argv)),p.returncode,p.stderr[-1800:]))
@@ -76,7 +77,7 @@ def model(case,owned,denied):
 
 def observe(unit,source):
     for callee in ('filter_trace','read_tag'):
-        symbol=run(['lean','--run',worker,source,'retained',callee]).strip()
+        symbol = worker_symbol(issuer, source, 'retained', callee)
         pattern=rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}'
         body,=re.findall(pattern,unit,re.M|re.S)
         if callee=='read_tag':
@@ -187,7 +188,8 @@ end"""),
 diagnostics={}
 for label,(reason,body) in failures.items():
     src=out/(label+'.vive')
-    src.write_text('import '+os.path.relpath(CORE/'std/owned_deque.vive',out)+'\n'+body+'\n')
+    src.write_text('import std.owned_deque (DequeFilter, DequeFilterVisit, deque_filter_keep_current, deque_filter_probe)\n'
+                   + body + '\n')
     for name,argv in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','bad'])]:
         result=sp.run(argv,text=True,capture_output=True)
         assert result.returncode==1 and reason in result.stderr.lower(),(label,name,result.stderr)

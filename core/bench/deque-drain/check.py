@@ -8,6 +8,8 @@ import re
 import subprocess as sp
 import sys
 from client import HERE,CORE,make
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import worker_symbol
 
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 bins=issuer/'.lake/build/bin'
@@ -52,7 +54,7 @@ def setup(cap,n,front,owned,denied):
 
 def observe(unit,source,kind):
     for name in ('drain_range','fold_item','deque_drain_finish_empty'):
-        symbol=run(['lean','--run',CORE/'bench/slice-match/query-only/Worker.lean',source,'drained',name]).strip()
+        symbol = worker_symbol(issuer, source, 'drained', name)
         body,=re.findall(rf'\b{symbol}\([^()\n]+\) \{{\n.*?^\}}',unit,re.M|re.S)
         args=body.splitlines()[0].split('(',1)[1].split(')',1)[0].split(',')
         val=lambda i:('*' if '*' in args[i] else '')+f'a{i}'

@@ -1,7 +1,7 @@
-import @LIB@
+import std.owned_deque (Deque, DequeDrain, deque_drain, deque_drain_close, deque_drain_finish_empty, deque_drain_len, deque_drain_next, deque_drain_next_back, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
 @HELPERS@
 
-private proc drain_range in q:Deque<@T@> first:word stop:word style:word limit:word h:word ok = err =
+proc drain_range in q:Deque<@T@> first:word stop:word style:word limit:word h:word ok = err =
   locals drain:DequeDrain<@T@> item:@T@ view:ref<DequeDrain<@T@>> size:word seen:word next:word ignored:word
   call deque_drain<@T@> q first stop drain else invalid
   set h 11
@@ -47,7 +47,7 @@ invalid:
   return ok
 end
 
-proc drained in cap:word n:word front:word first:word stop:word style:word limit:word result?:word ok = result err =
+pub proc drained in cap:word n:word front:word first:word stop:word style:word limit:word result?:word ok = result err =
   locals q:Deque<@T@> item:@T@ i:word h:word size:word
   call deque_init<@T@> q cap else refused
   set i 0

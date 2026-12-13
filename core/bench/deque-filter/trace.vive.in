@@ -1,9 +1,9 @@
-import @LIB@
+import std.owned_deque (Deque, DequeFilter, DequeFilterVisit, deque_filter, deque_filter_close, deque_filter_keep_current, deque_filter_next, deque_filter_omit, deque_filter_probe, deque_filter_put, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty)
 
 @CLIENT@
 
 # A zero limit closes before the first call. Unvisited residents are kept.
-private proc filter_trace in q:Deque<@T@> limit:word predicate:word mode:word h:word ok = err =
+proc filter_trace in q:Deque<@T@> limit:word predicate:word mode:word h:word ok = err =
   locals scan:DequeFilter<@T@> visit:DequeFilterVisit<@T@> item:@T@ anchor:ref<DequeFilter<@T@>> view:ref<@T@> seen:word tag:word keep:word
   call deque_filter<@T@> q scan else refused
   set seen 0
@@ -59,7 +59,7 @@ refused:
   return err
 end
 
-private proc decide in tag:word predicate:word keep:word ok = err =
+proc decide in tag:word predicate:word keep:word ok = err =
   eq predicate 0 -> yes some
 some:
   eq predicate 1 -> no parity
@@ -79,7 +79,7 @@ no:
   return ok
 end
 
-proc retained in cap:word n:word front:word limit:word predicate:word mode:word result?:word ok = result err =
+pub proc retained in cap:word n:word front:word limit:word predicate:word mode:word result?:word ok = result err =
   locals q:Deque<@T@> item:@T@ i:word h:word size:word
   call deque_init<@T@> q cap else refused
   set i 0

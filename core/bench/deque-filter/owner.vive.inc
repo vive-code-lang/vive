@@ -1,6 +1,6 @@
 resource Resident id:word payload:owner
 
-private proc create_item in id:word item?:Resident ok = item err =
+proc create_item in id:word item?:Resident ok = item err =
   locals box:owner tag:word tail:word identity:word
   set identity id
   and tag id 3
@@ -12,7 +12,7 @@ refused:
   return err
 end
 
-private proc read_tag in item:ref<Resident> tag:word ok = err =
+proc read_tag in item:ref<Resident> tag:word ok = err =
   locals box:ref<owner>
   ref.field box item payload
   ref.load tag box 0 else failed
@@ -23,7 +23,7 @@ failed:
   return err
 end
 
-private proc revise in item:Resident mode:word tag:word ok = err =
+proc revise in item:Resident mode:word tag:word ok = err =
   locals id:word box:owner replacement:owner tail:word
   unpack item id box
   xor tag tag 1
@@ -44,14 +44,14 @@ restore:
   return err
 end
 
-private proc dispose_item in item:Resident ok - err -
+proc dispose_item in item:Resident ok - err -
   locals id:word box:owner
   unpack item id box
   drop box
   return ok
 end
 
-private proc fold_item in item:Resident h:word ok h err h
+proc fold_item in item:Resident h:word ok h err h
   locals id:word box:owner tag:word
   unpack item id box
   owner.load tag box 0 else failed

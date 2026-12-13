@@ -45,6 +45,21 @@ def worker_symbol(issuer, source, entry, callee):
     return worker
 
 
+def worker_declaration(unit, symbol):
+    """Find a generated declaration including any conditional inline attributes."""
+    prefix = r"^static inline\s+(?:(?:#|__attribute__)[^\n]*\n)*(bool|int) "
+    decl, = re.finditer(prefix + symbol + r"\(([^\n]*)\);$", unit, re.M)
+    return decl[0][:-1], decl[1], decl[2]
+
+
+def outline_worker(unit, symbol, region):
+    """Give one worker an out-of-line symbol for an instruction measurement."""
+    declaration, result, args = worker_declaration(unit, symbol)
+    assert unit.count(declaration) == 2, symbol
+    body = unit.replace(declaration, f"__attribute__((noinline)) {result} {region}({args})")
+    return body.replace(symbol + "(", region + "(")
+
+
 def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0", resolver=None):
     """Return pristine C and a copy that observes the original arguments at callee entry."""
     native = issuer / ".lake/build/bin/nativeC"
