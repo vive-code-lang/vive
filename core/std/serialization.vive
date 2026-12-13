@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.byte_copy (byte_copy, byte_copy_into)
+import std.byte_copy (byte_copy)
 import std.leb128 (uleb64_read, uleb64_write)
 
 places: word
 
 namespace frame
-  # One canonical unsigned LEB128 length followed by that many payload bytes.
-  pub fn write src:bytes edit dst:mutbytes at -> next
+  # Check room for the entire length and payload before writing either.
+  pub fn write src:bytes dst:mutbytes at -> next
     size := src.len
-    let prefix remaining:word
-    prefix, remaining = 1, size
+    prefix := 1
+    remaining := size
     while remaining >= 128
       prefix +%= 1
       remaining >>= 7
     stop := at + prefix + size
     guard stop <= dst.len
-    invoke uleb64_write dst at size first ?
-    invoke byte_copy_into src dst[first,size] ?
+    first := uleb64_write(dst, at, size)?
+    byte_copy(src, edit dst[first,size])?
     return stop
 
-  # Return a validated range in the original input, without allocation or copy.
+  # Return coordinates in the original input without allocating a copy.
   pub fn read src:bytes at -> first count next
-    invoke uleb64_read src at start size ?
+    start size := uleb64_read(src, at)?
     guard size <= src.len -% start
     return start, size, start +% size

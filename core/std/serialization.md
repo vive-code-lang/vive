@@ -81,7 +81,7 @@ A frame contains the payload length as canonical unsigned LEB128 followed by exa
 
 | Operation | Result |
 | --- | --- |
-| `frame_write src dst at → next` | Checks space for the length and the entire payload before writing. Returns the first byte position after the frame. |
+| `next := frame_write(src, dst, at)?` | Borrows `dst:mutbytes` and checks space for the length and entire payload before writing. Returns the first byte position after the frame. |
 | `frame_read src at → first count next` | Validates the length and presence of all payload bytes. Borrow the original payload as `src[first,count]`, then resume at `next`. |
 | `uleb64_prefix(src, at, bounded=1, minimal=1) → next value ! issue` | Reads an unsigned prefix with optional bounds and precise refusal codes. |
 | `uleb64_read src at → next value` | Reads one canonical unsigned word. Truncated, redundant and overflowing encodings refuse. |

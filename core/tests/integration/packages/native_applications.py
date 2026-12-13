@@ -179,6 +179,11 @@ def codecs(work):
         assert native.vive_read(buf, end.value, 1, first, size, end)
         assert size.value == len(payload) and buf.raw[first.value:end.value] == payload
         assert not native.vive_read(buf, end.value-1, 1, first, size, end)
+    before = buf.raw
+    assert not native.vive_write(b"a" * 128, 128, buf, 129, 0, end)
+    assert buf.raw == before
+    assert not native.vive_uleb_write(buf, 1, 0, 128, end)
+    assert buf.raw == b"\x80" + before[1:]
     assert native.vive_uleb_write(buf, 10, 0, 2**64-1, end) and end.value == 10
     assert native.vive_uleb_read(buf, 10, 0, end, size) and size.value == 2**64-1
     for malformed in (b"\x80\0", b"\x80"*9+b"\2"):
