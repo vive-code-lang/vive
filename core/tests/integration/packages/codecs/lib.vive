@@ -1,7 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-fn number signed value:word edit dst:mutbytes -> size:word
+pub import std.ascii_digits (ascii_decimal_suffix, ascii_hex_suffix)
+import std.byte_copy (byte_copy)
+import std.format (format_decimal, format_signed)
+import std.format_numbers (FormatNumbers)
+import std.leb128_read (uleb64_prefix)
+import std.native.crc32 (crc32_ieee_update)
+pub import std.byte_scans (byte_common_prefix)
+pub import std.native.byte_translate (byte_translate)
+pub import std.json (json_quote, json_unquote)
+pub import std.serialization (frame_read, frame_write)
+pub import std.leb128 (uleb64_read, uleb64_write)
+
+pub fn number signed value:word edit dst:mutbytes -> size:word
   let data:buffer<u8>
-  if signed
+  if signed != 0
     invoke format_signed value data ?
   else
     invoke format_decimal value data ?
@@ -9,31 +21,30 @@ fn number signed value:word edit dst:mutbytes -> size:word
   invoke byte_copy data dst size ?
   drop data
 
-fn digest(src:bytes, seed:word) -> result:word
-  crc = seed ^ 0xffffffff
+pub fn digest(src:bytes, seed:word) -> result:word
+  crc := seed ^ 0xffffffff
   crc32_ieee_update(src, edit crc)?
   return crc ^ 0xffffffff
 
 # Host callers receive zero on success or the one-based refusal code.
-fn read_prefix src:bytes offset bounded minimal:word -> code next value:word
-  if try uleb64_prefix src offset bounded minimal end bits issue then return 0 end bits
+pub fn read_prefix src:bytes offset bounded minimal:word -> code next value:word
+  if try invoke uleb64_prefix src offset bounded minimal end bits issue then return 0 end bits
   return issue +% 1, 0, 0
 
-struct Label octets:u8[8] used:word
+pub record Label repr C octets:u8[8] used:word derive copy forget
+
 namespace Label
+  pub fn append edit label:Label part:bytes
+    for x in part
+      label.octets[label.used] = u8(x)
+      label.used++
 
-fn append edit label:Label part:bytes
-  for x in part
-    label.octets[label.used] = u8(x)
-    label.used++
+  instantiate FormatNumbers Label
 
-instantiate FormatNumbers Label
-namespace
-
-fn preview id:word value:i64 -> fits bits:word
-  let label:Label = ..0
+pub fn preview id:word value:i64 -> fits bits:word
+  label:Label := ..0
   label.hex(id)?
   label.append(":")?
   if try label.signed(value)
-    return 1, label.octets.u64le[0]
-  return 0, label.octets.u64le[0]
+    return 1, label.octets.u64le[@0]
+  return 0, label.octets.u64le[@0]

@@ -62,7 +62,7 @@ only `format_numbers`.
 
 ## JSON strings
 
-Positions and lengths count bytes. Use `json_quoted_len` when allocating a destination, and pass `at` to `json_quote` to append a token to an existing message. [JSON implementation](json.vive)
+Positions and lengths count bytes. Use `json_quoted_len` when allocating a destination, and pass `at` by value to `json_quote` to append a token to an existing message. [JSON implementation](json.vive)
 
 | Operation | Success | Refusal |
 | --- | --- | --- |

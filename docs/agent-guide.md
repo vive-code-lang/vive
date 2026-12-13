@@ -594,8 +594,7 @@ import std.byte_buffer (byte_buffer_zeroed)
 fn quoted(src:bytes):buffer<u8>
   n := json_quoted_len(src)?
   using on fail buf := byte_buffer_zeroed(n)?
-  at := 0
-  end := json_quote(src, edit buf[..], edit at)?
+  end := json_quote(src, edit buf[..], 0)?
   return move buf
 
 pub fn check_quote(src expected:bytes): word

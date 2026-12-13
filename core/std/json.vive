@@ -25,7 +25,7 @@ namespace json
     if value < 10 return value +% 48
     return value +% 87
 
-  pub fn quote src edit dst at -> next
+  pub fn quote src edit dst val at -> next
     length := quoted_len(src)?
     end := at + length
     guard end <= dst.len
