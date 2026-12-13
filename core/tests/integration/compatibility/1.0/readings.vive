@@ -1,0 +1,14 @@
+record Meter count:word derive copy forget
+record Station meter:Meter derive copy forget
+
+fn reset(edit station:Station):word
+  previous := station.meter.count
+  station.meter.count = 2
+  return previous
+
+fn summarize(val initial:Meter, meter again:Meter, previous:word):word
+  return initial.count * 100 + meter.count * 10 + again.count + previous
+
+pub fn readings(seed:word):word
+  station := Station(Meter(seed))
+  return summarize(station.meter, ..station, again:station.meter, previous:reset(edit station)?)?

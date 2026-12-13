@@ -33,6 +33,8 @@ if __name__ == "__main__":
     check_probes(HERE / "quote.vive", [
         # The first fee defaults to 7. The order supplies the caller's fee.
         Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
+        # The saved meter precedes the reset. Both ordinary reads see 2 at entry.
+        Probe("readings", [Word], Word, [(0, 22), (7, 729), (2**64 - 1, None)], HERE / "readings.vive"),
         Probe("rejoin", [Word], Word, [(0, 7), (37, 37)], HERE / "slots.vive"),
         Probe("answer", [Word], Word, [(0, None), (1, 103), (5, 5)], HERE / "reply.vive"),
         # Mutually importing workers exchange a value whose type is private to parity.
