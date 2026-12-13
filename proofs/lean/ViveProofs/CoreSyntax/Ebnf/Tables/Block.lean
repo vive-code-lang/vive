@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Ebnf.Tables.Rows
 import ViveProofs.CoreSyntax.Physical.Tables.Offsets.Published
 
 /-! The header and each nonempty physical row in a typed payload
-    derive the original storage-table production with its terminator. -/
+    derive the storage-table production. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Tables
 open Grammar.Rule (ref)
 open Physical.Tables (Typed)
@@ -39,8 +39,10 @@ private theorem payload (h : Payload wd d xs) : ∀ ws ∈ present d, Row ws := 
   obtain ⟨_,entry⟩ := row.member included
   exact value entry
 
-theorem Rules.typed (r : Rules g) (t : Typed path d p) : Block g (Vive.Source.sourceHeader d.header.words) (present d) := by
+theorem Rules.typed (r : Rules g) (t : Typed path d p) (literal : d.isColumn = false) :
+    Block g (Vive.Source.sourceHeader d.header.words) (present d) := by
   obtain ⟨n,wd,form,_,read,_⟩ := t
+  rw [literal] at form
   obtain ⟨_,contents,_⟩ := Physical.Tables.Offsets.payload_iff.mp read
   exact ⟨r.header_iff.mpr (simple form),payload contents⟩
 

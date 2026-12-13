@@ -32,6 +32,7 @@ OUTCOMES = {
     "loans": 10,
     "maps": 258,
     "numbers": 260,
+    "numeric_tables": 403,
     "packed": 3082,
     "patterns": 18,
     "policies": 256,

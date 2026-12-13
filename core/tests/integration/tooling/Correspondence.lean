@@ -228,11 +228,10 @@ pub fn run(x:word) -> out:word
     write. Both indexed names belong to this file's lexical environment. -/
 private def testPacket : IO Unit := do
   let dir ← IO.currentDir
-  let tables := "pub table sizes u8\n  3 4\nend\n"
+  let tables := "pub table sizes u8\n  3 4\n"
   let body := "import \"tables.vive\" (sizes)
 table widths u8
   1 2
-end
 places: word
 pub fn encode edit msg:mutbytes start -> tail
   at := start

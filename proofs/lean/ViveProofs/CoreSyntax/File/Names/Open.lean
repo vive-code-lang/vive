@@ -87,7 +87,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     intro _ hit _
     cases Option.some.inj hit
     exact .inr ⟨frame,same⟩
-  case h_6 =>
+  case h_5 =>
     rename_i args words
     obtain ⟨p,_,done⟩ := Vive.Core.Result.bind_ok step
     cases done
@@ -98,16 +98,9 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     have tag := proc.head
     rw [key] at tag
     simp at tag
-  case h_5 =>
+  case h_6 =>
     cases step
-    refine ⟨?_,fun _ mem _ => mem⟩
-    intro _ hit proc
-    cases Option.some.inj hit
-    have := proc.head
-    simp_all
-  case h_7 =>
-    cases step
-    rename_i foreign method proc_ layout table_ asm_
+    rename_i foreign method proc_ layout asm_
     have other : ¬NamedBlock base := by
       rintro (proc | ⟨_,_,eq⟩)
       · obtain ⟨_,h⟩ := List.head?_eq_some_iff.mp proc

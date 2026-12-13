@@ -16,7 +16,7 @@ open Vive.Core (WordTable)
 open Vive.Frontend (locatedLine)
 
 theorem Sound.header (ok : Sound c) : Physical.Tables.HeaderForm (Vive.Source.tokens c.header) c.name c.table.width :=
-  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
+  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,.inl (c.named ok.name)⟩
 
 theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [] := by
   have := List.length_pos_iff.mp ok.nonempty
@@ -24,7 +24,7 @@ theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [
 
 theorem Sound.grammar (ok : Sound c) (r : Ebnf.Tables.Rules g) :
     Ebnf.Accepts g (.ref "storage-table")
-      (Vive.Source.tokens c.header ++ ["\n"] ++ Vive.Source.tokens (text c.ns) ++ ["\n","end","\n"]) := by
+      (Vive.Source.tokens c.header ++ ["\n"] ++ Vive.Source.tokens (text c.ns) ++ ["\n"]) := by
   have row : Ebnf.Tables.Row (Vive.Source.tokens (text c.ns)) :=
     ⟨ok.nonempty_row,fun _ m => let ⟨_,entry⟩ := ok.series.member m; Ebnf.Tables.value entry⟩
   have block : Ebnf.Tables.Block g (Vive.Source.tokens c.header) [Vive.Source.tokens (text c.ns)] :=
@@ -39,8 +39,8 @@ theorem Sound.head (h : Sound c) (src : Source c d) :
   rw [src.1,c.header_tokens h.name]; rfl
 
 theorem Sound.headerForm (h : Sound c) (src : Source c d) :
-    Physical.Tables.HeaderForm d.header.words c.name c.table.width :=
-  ⟨_,.inr (h.head src),.inl rfl,c.named h.name⟩
+    Physical.Tables.HeaderForm d.header.words c.name c.table.width d.isColumn :=
+  ⟨_,.inr (h.head src),.inl rfl,.inl (c.named h.name)⟩
 
 theorem Sound.private_ (h : Sound c) (src : Source c d) : d.isPrivate = true := by
   rw [Declaration.isPrivate,h.head src]; rfl

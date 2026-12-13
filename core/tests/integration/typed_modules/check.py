@@ -446,7 +446,6 @@ pub table Price
   columns unit:f32 group:u16
   1.25 9
   3.0 17
-end
 pub static table Steps =
   static for name tag in Public
     (name, tag)

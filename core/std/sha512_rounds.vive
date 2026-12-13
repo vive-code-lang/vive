@@ -23,11 +23,9 @@ table sha512_constant u64
   0x06f067aa72176fba 0x0a637dc5a2c898a6 0x113f9804bef90dae 0x1b710b35131c471b
   0x28db77f523047d84 0x32caab7b40c72493 0x3c9ebe0a15c9bebc 0x431d67c49c100d4c
   0x4cc5d4becb3e42b6 0x597f299cfc657e2a 0x5fcb6fab3ad6faec 0x6c44198c4a475817
-end
 
 table sha512_rotations u8
   28 34 39  14 18 41  1 8 7  19 61 6
-end
 
 places: word
 instantiate Sha2Compression(sha512, true, 64, 3, word.max, 80, sha512_constant, sha512_rotations)

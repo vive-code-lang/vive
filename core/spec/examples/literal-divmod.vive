@@ -1,6 +1,5 @@
 table widths u16
   7 8 0x0100
-end
 
 pub map translate u8 u16le widths
 

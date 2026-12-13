@@ -9,6 +9,7 @@ namespace Vive.Core.Syntax
 open Vive.SourceSlots (identifier)
 
 def expectedDeclaration : List String → String
+  | ["end"] => "unexpected 'end'. Remove this line. A dedent closes an indented declaration."
   | "private" :: "host" :: _ =>
     "A borrowed host schema must be public. Write 'pub host' in a module or 'host' in an indented file."
   | _ => "expected an import, type, record, resource, procedure, method, binding, table or map declaration"

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Blocks
 import Vive.Source.Headers.Rows
 import Vive.Surface.Frame.CodeColumns.Cells
 
@@ -17,19 +18,18 @@ def starts : List String → Bool
   | ["table",_] | ["table",_,"f32"] | ["table",_,"f64"] => true
   | _ => false
 
-/-- A header retains at most the schema. The second pass reads the cells
-    from their original source locations and checks the terminating row. -/
+/-- Keep just the schema until the body pass reads the original cells. -/
 def header (row : Rows.Row) (line : Line) : Except String Declaration := do
   let decl : Declaration := {header := line}
-  if decl.words.length == 3 then return decl
-  let some schema := (Rows.seek row.slice.str (fun s => !(lineTokens s).isEmpty) row.after).2
-    | line.problem "expected table columns"
+  if decl.words.length != 2 then return decl
+  let next := (Rows.seek row.slice.str (fun s => !(lineTokens s).isEmpty) row.after).2
+  let some schema := next.filter (fun r => !Rows.topLevel r.slice)
+    | line.problem "expected indented table columns"
   return {decl with body := #[⟨schema.number,lineTokens schema.slice,line.file,1⟩]}
 
-/-- Stop after the first marker, scanning data rows without tokenizing cells. -/
+/-- Leave the next declaration for the header pass. -/
 def stop (text : String) (start : Rows.Cursor) :=
-  (Rows.seekBy text (fun current done_ =>
-    if done_ then none else some (codeEnd current.slice)) start false).1
+  (Rows.seek text Rows.topLevel start).1
 
 private def columns (decl : Declaration) : Except String (Array Column) := do
   let ["table",name] := decl.words | do
@@ -73,12 +73,14 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
   return result
 
 def authored (row : Rows.Row) (decl : Declaration) : Except String Declaration := do
-  let (_,raw) ← Headers.codeBody row.slice.str row.after {header := decl.header}
+  let (_,raw) ← Headers.codeBody row.slice.str row.after {header := decl.header} true
   -- Keep type annotations from the lexical column defaults in the header.
   let rows := if let some schema := decl.body[0]? then raw.body.set! 0 schema else raw.body
   return {raw with body := rows}
 
 def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
-  expand (← authored row decl)
+  let d ← authored row decl
+  if starts d.words then expand d
+  else return (← Blocks.finishBlock {file := d.header.file} d).declarations
 
 end Vive.Source.NumericTables

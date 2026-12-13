@@ -83,6 +83,7 @@ derive `copy` or `forget`.
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
 | [Named wire layouts](../tests/migration/schemas.vive491) | `pub packed Name` retains the original field names, byte offsets and encodings. Draft `private packed` layouts were visible to importers. Remove `pub` to make a layout local. |
 | [Named instruction operands](../core/spec/examples/named-byte-fields.vive) | The draft shared `bytefields` across loaded files. Migration publishes the layout and selects it in callers that use its fields or `.extent`, including package dependencies. |
+| [Literal tables](../tests/migration/numeric_tables.vive491) | Indent the schema and data rows under the header and remove the closing `end`. Keep each row intact because an `offsets` table records its endpoint. |
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
 | A framed input was named `true` or `false` | Backticks distinguish the input from a Boolean literal. Ambiguous uses need review. |
 | A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |

@@ -5,11 +5,11 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 VIVE = Path(__file__).resolve().parents[2] / ".lake/build/bin/vive"
-PROGRAM = """private proc identity<T> in x:word ok = err =
+PROGRAM = """proc identity<T> in x:word ok = err =
   locals spare:T
   return ok
 end
-private proc recursive in x:word ok = err =
+proc recursive in x:word ok = err =
   eq x 0 -> base step
 step:
   sub x x 1

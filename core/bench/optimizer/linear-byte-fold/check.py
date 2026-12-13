@@ -1,15 +1,15 @@
 """Compare complete scalar and native frames across block edges, tails and short views."""
 import argparse
-import os
 from pathlib import Path
 import random
-import runpy
 import subprocess
+import sys
 import tempfile
 import zlib
 
 HERE = Path(__file__).resolve().parent
-check = runpy.run_path(str(HERE.parent / "fixed-byte-bounds/check.py"))["check"]
+sys.path.insert(0, str(HERE.parents[3]))
+from core.tests.integration.reference_cases import check_accesses
 
 def frames(transform, post_test=False):
     rng = random.Random(84710)
@@ -30,10 +30,10 @@ def frames(transform, post_test=False):
 
 def check_foreign_names(core, cc, work):
     source = work/"providers.vive"
-    source.write_text(f"""import {os.path.relpath(core/"std/crc32.vive", work)}
+    source.write_text("""import std.crc32 (crc32_ieee_update)
 extern c proc keep = vv_fold_products in n:word ok n err n
 extern c proc echo = vv_fold_lane in n:word ok n err n
-proc observe in data:bytes n:word ok = err =
+pub proc observe in data:bytes n:word ok = err =
   call crc32_ieee_update data n ?
   call keep n ?
   call echo n ?
@@ -71,7 +71,7 @@ def main():
         def run(source, transform, post_test=False):
             build = work / source.stem
             build.mkdir()
-            check(core, args.cc, build, source, list(frames(transform, post_test)))
+            check_accesses(core, args.cc, build, source, frames(transform, post_test))
 
         run(HERE/"fold.vive", linear)
         post = work/"post.vive"
@@ -79,16 +79,17 @@ def main():
                         .replace("jump scan", "lt at stop -> scan done"))
         run(post, linear, post_test=True)
         literal = work/"literal.vive"
-        literal.write_text("private table transform u32\n  " +
-            " ".join(str(linear(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
+        fold = source[source.index("pub proc fold"):]
+        literal.write_text("table transform u32\n  " +
+            " ".join(str(linear(x)) for x in range(256)) + "\n\n" + fold)
         run(literal, linear)
         def feedback(x):
             for _ in range(8):
                 x = (x >> 1) ^ (0xA997F4D1 if x & 1 else 0)
             return x
         reflected = work/"reflected.vive"
-        reflected.write_text("private table transform u32\n  " +
-            " ".join(str(feedback(x)) for x in range(256)) + "\nend\n\nproc fold" + source.split("\nproc fold",1)[1])
+        reflected.write_text("table transform u32\n  " +
+            " ".join(str(feedback(x)) for x in range(256)) + "\n\n" + fold)
         run(reflected, feedback)
         nonlinear = work/"nonlinear.vive"
         nonlinear.write_text(source.replace("xor value value high", "add value value high\n  add value value 17"))

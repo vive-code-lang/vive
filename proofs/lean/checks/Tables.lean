@@ -22,7 +22,7 @@ run_cmd
   if (check wider.entry.source original.entry.proc).isOk then
     throwError "accepted a worker at a different declared width"
 
-  let data := "table values u64\n  18446744073709551614 1 4\nend\n"
+  let data := "table values u64\n  18446744073709551614 1 4\n"
   let files ← Vive.Source.load path [(path.toString,data)]
   let table ← IO.ofExcept (ViveProofs.Tables.certify files "values")
   let image := (← IO.ofExcept table.emit).worker.image

@@ -1,0 +1,16 @@
+table weights u16
+357
+end
+private table samples u8 offsets starts u8
+  "abc"
+5 4
+end # The offsets include the three bytes of text.
+
+static for (name, bits, cell) in [
+  (small, 8, "a b"), (wide, 16, 4)
+]
+  table labels_{name} u{bits}
+    cell
+  end
+
+fn main():word => weights[0] + starts[2] + samples[3] + labels_small[1] + labels_wide[0]

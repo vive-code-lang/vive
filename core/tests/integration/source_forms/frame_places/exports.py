@@ -14,7 +14,6 @@ table Prices
   columns value:f32 id:u8
   1/2 0
   -0.0 1
-end
 static table Steps
   0
   1

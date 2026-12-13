@@ -80,7 +80,7 @@ pub fn second() -> out:word
     edits = [(16, rows), (16, [9, 7]), (16, rows), (64, larger),
              (64, [*larger, 12]), (64, larger[:1]), (16, rows)]
     for step, (width, values) in enumerate(edits):
-        source.write_text(f'pub table prices u{width}\n  {" ".join(map(str, values))}\nend\n')
+        source.write_text(f'pub table prices u{width}\n  {" ".join(map(str, values))}\n')
         changed = observe(step, values)
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
@@ -98,7 +98,7 @@ pub fn second() -> out:word
         f'[exports]\nprices="vive_prices"\n{exports}'
         '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     (consumer/"lib.vive").write_text("pub import readers (read, bump, second)\npub import literal (prices)\n")
-    source.write_text(f"pub table prices u64\n  {larger[0]}\nend\n")
+    source.write_text(f"pub table prices u64\n  {larger[0]}\n")
     observe("replacement", larger[:1], consumer)
 
 

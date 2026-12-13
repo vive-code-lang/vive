@@ -2,6 +2,10 @@
 from itertools import groupby
 
 
+def literal_table(row, k):
+    return row[k].text == "table" and all(t.text != "static" for t in row[:k])
+
+
 def declarations(tokens):
     """Visit declaration scopes, skipping bodies such as interface members."""
     rows = [list(row) for _, row in groupby(tokens, key=lambda t: t.line)]
@@ -20,11 +24,18 @@ def declarations(tokens):
             kind = row[k].text
             if kind in {"for", "expand"}:
                 continue
-        if kind == "family" or (k + 1 < len(row) and row[k + 1].text == ":"):
+        # A closing bracket of a static-for header still introduces its body.
+        if kind in {"family", "]"} or (k + 1 < len(row) and row[k + 1].text == ":"):
             continue
         first = i
-        while i < len(rows) and rows[i][0].column > row[0].column:
+        if literal_table(row, k):
+            # Draft literal rows could begin at the left margin.
+            while i < len(rows) and rows[i][0].text != "end":
+                i += 1
             i += 1
+        else:
+            while i < len(rows) and rows[i][0].column > row[0].column:
+                i += 1
         if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "bytefields", "codes", "table", "layouts"}:
             yield row, k, rows[first:i]
 
@@ -41,6 +52,21 @@ def name_end(tokens):
     return end
 
 
+def indent_rows(src, head, body):
+    """Indent draft data rows and remove their closing marker, keeping any comment."""
+    for cells in body[:-1]:
+        cell = cells[0]
+        if cell.column <= head.column:
+            src.replace(cell.start, cell.start, " " * (head.column + 2 - cell.column))
+    end, = body[-1]
+    start = src.offset(end.line)
+    stop = src.text.find("\n", end.end) + 1 or len(src.text)
+    if src.text[start:stop].strip() == "end":
+        src.replace(start, stop, "")
+    else:
+        src.replace(end.start, stop, src.text[end.end:stop].lstrip(" \t"))
+
+
 def rewrite(src):
     # In a compact call, 'edit field' is an argument mode. The draft
     # also used it for a record named edit followed by its first field.
@@ -54,6 +80,8 @@ def rewrite(src):
             src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src.tokens):
         head, kind = row[0], row[k]
+        if literal_table(row, k):
+            indent_rows(src, head, body)
         if kind.text == "layouts":
             _, name, *pairs = src.text[head.start:row[-1].end].split()
             indent = " " * (head.column + 1)

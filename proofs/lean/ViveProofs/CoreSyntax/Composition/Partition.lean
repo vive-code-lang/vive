@@ -55,7 +55,8 @@ def width (kind : Kind) (rest : List String) :=
     let rows := rest.takeWhile fun s => decide (classify s = Kind.logical)
     min rows.length (throughEnd rows)
   | .immediate => 0
-  | .assembly | .table | .frame | .procedure => throughEnd rest
+  | .assembly | .frame | .procedure => throughEnd rest
+  | .table => (rest.takeWhile (fun s : String => !Vive.Source.Rows.topLevel s.toSubstring)).length
   | .fragment | .family | .static_ => (rest.takeWhile interior).length
   | .namespace_ =>
     if let some i := rest.findIdx? (· == "end namespace") then i+1 else (rest.takeWhile interior).length

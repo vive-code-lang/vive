@@ -28,15 +28,15 @@ theorem Rules.row_iff (r : Rules g) (ws) : Accepts g (ref "table-row") ws ↔ �
     · obtain ⟨lit,ok⟩ := List.forall_mem_cons.mp words
       exact ⟨[s],_,rfl,⟨s,lit,rfl⟩,xs,_,rfl,ok,rfl⟩
 
-def content (rows : List (List String)) := "\n" :: (rows.flatMap printed ++ ["end","\n"])
+def content (rows : List (List String)) := "\n" :: rows.flatMap printed
 
 theorem Rules.body_iff (r : Rules g) : Accepts g body ws ↔ ∃ rows, (∀ line ∈ rows, Row line) ∧ ws = content rows := by
   have lines {xs} := series (ws := xs) r.row_iff
-  simp only [body,sequence,newline_iff,literal_iff,lines]
+  simp only [body,sequence,newline_iff,lines]
   constructor
-  · rintro ⟨_,_,rfl,rfl,_,_,rfl,⟨rs,ok,rfl⟩,_,_,rfl,rfl,rfl⟩
+  · rintro ⟨_,_,rfl,rfl,rs,ok,rfl⟩
     exact ⟨rs,ok,rfl⟩
   · rintro ⟨rs,ok,rfl⟩
-    exact ⟨["\n"],_,rfl,rfl,rs.flatMap printed,_,rfl,⟨rs,ok,rfl⟩,["end"],_,rfl,rfl,rfl⟩
+    exact ⟨["\n"],rs.flatMap printed,rfl,rfl,rs,ok,rfl⟩
 
 end ViveProofs.CoreSyntax.Ebnf.Tables

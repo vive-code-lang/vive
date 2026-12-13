@@ -27,7 +27,6 @@ end
 
 TABLE = """table weave_lookup u8
   0 3 1 5
-end
 
 """
 

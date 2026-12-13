@@ -786,12 +786,13 @@ maintained grammar. `Reference.readMap` certifies an individual header
 and `readMaps` links the graph. Static row selections use the ordinary
 family expansion rules.
 
-`Ebnf.Tables.Rules.table_iff` identifies the literal table header,
-optional offsets clause, rows and closing marker in the linked
-grammar. `Rules.typed` and `Rules.offsets` derive the grammar from
-the primary and companion workers. `Reference.readTable` checks the
-header and every nontrivial row. `Composition.TableBlock.original`
-preserves their boundaries in a source interval.
+`Ebnf.Tables.Rules.table_iff` identifies the literal header, optional
+offsets clause and rows. `Headers.literal_workers` traces the original
+indented rows through a dedent or EOF to the offset builder and proves
+that the source declaration has no generated column name. `Rules.typed`
+and `Rules.offsets` derive the grammar for those literal workers.
+`Reference.readTable` checks the header and each nonempty row.
+`Composition.TableBlock.original` preserves their boundaries in a source interval.
 
 `Physical.Tables.procedure_iff` characterizes the literal table
 reader by the ordered contribution of every word on every source
@@ -805,7 +806,7 @@ with no procedure signature. `Declared.lookup` identifies its two
 exits and its three instructions.
 
 `Physical.Tables.Offsets.finished` gives the exact two declarations
-published at the closing row of an `offsets` table. `rendered`
+published for an `offsets` table. `rendered`
 identifies the initial zero and cumulative decoded lengths, and
 `positions` identifies the corresponding source rows. `contents_iff`
 proves that the index table fits precisely when its row count including

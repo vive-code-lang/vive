@@ -42,10 +42,8 @@ pub table Calibration
   columns value:f32 offset group:u16
   -0.0 22 33
   1.000000059604644775390625000000000001 32000 65535
-end
 pub table adjustment f64
   -0.0 1/4
-end
 pub codes Sample c VIVE_CODES_SAMPLE columns gain:f32 delay:f64=0 note:bytes=""
   Zero -0.0 -5e-324 ""
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"

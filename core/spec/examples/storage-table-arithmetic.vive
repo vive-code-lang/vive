@@ -1,6 +1,5 @@
 table denominators u8
   0x02 0 5
-end
 
 proc coefficient in x:word ok = err =
   tabulate u8 2

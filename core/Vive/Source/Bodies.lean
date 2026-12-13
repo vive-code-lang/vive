@@ -85,7 +85,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
-    else if NumericTables.starts d.words then NumericTables.read row d
+    else if d.words.head? == some "table" then NumericTables.read row d
     else
       let calls := if d.words matches "impl" :: _ | ["record",_,"dynamic",_] then
         Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls

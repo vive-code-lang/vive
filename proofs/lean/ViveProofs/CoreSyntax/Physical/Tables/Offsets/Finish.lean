@@ -2,7 +2,7 @@
 import Vive.Source.Blocks
 import ViveProofs.CoreSyntax.Physical.Tables.Offsets.Build
 
-/-! The closing marker replaces an offset declaration by its
+/-! Reading a complete offset declaration produces its
     payload and companion. Their headers retain the same visibility
     and source metadata. -/
 namespace ViveProofs.CoreSyntax.Physical.Tables.Offsets

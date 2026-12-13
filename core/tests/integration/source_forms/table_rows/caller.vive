@@ -4,7 +4,6 @@ table letters u8 offsets boundaries u8
   "x"
   ""
   "ab"
-end
 fn visit(index:word, edit seen total:word)
   for value in values.rows[index]
     seen +%= 1

@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as scratch:
 
     path = temp / "writes.vive"
     source = SOURCE.read_text()
-    consumed = source.replace("table weights u8\n  2 4 8\nend",
+    consumed = source.replace("table weights u8\n  2 4 8",
                               "proc weights(arg:word) ok - err =\n  drop arg\n  return ok\nend")
     for invalid, entry, reason in (
         (source.replace("parallel bump_worker a |", "parallel bump_worker bias |"),

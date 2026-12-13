@@ -42,7 +42,6 @@ end
 
 table octet u8
   3 8 13 21 34
-end
 
 proc match_range in data:bytes pos:word i:word stop:word actual:word expected:word ok = err =
 again:

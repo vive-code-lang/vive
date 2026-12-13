@@ -265,10 +265,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with arithmetic, arithmeticHere := true}
   if LocalNames.starts slice then
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
-  if starts ["pub","table"] || (starts ["table"] && !ctx.exportedOnly) then
-    let d : Declaration := {header := ctx.line r}
-    return if d.isPrivate then {s with privateTables := addTable s.privateTables d.words}
-           else {s with tables := addTable s.tables d.words}
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
@@ -315,12 +311,14 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   return ({s with calls},#[{d with procedure := some ⟨p.name,frame,false⟩}])
 
 def numericTableHead (row : Substring) : Bool :=
-  RowHead.begins (catalogHead row) ["table"] && NumericTables.starts (catalogWords row)
+  RowHead.begins (catalogHead row) ["table"]
 
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let d := {d with body := s.columnTypes.annotate d.body}
-  let tables ← NumericTables.declare (if d.isPrivate then s.privateTables else s.tables) d
+  let tables := if d.isPrivate then s.privateTables else s.tables
+  let tables ← if NumericTables.starts d.words then NumericTables.declare tables d
+    else pure (addTable tables d.words)
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 

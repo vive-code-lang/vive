@@ -13,7 +13,7 @@ MAX = (1 << 64) - 1
 
 
 def wrapper(target, name="lookup", recovery=False):
-    return f"""proc {name} in x:word out?:word ok = out err =
+    return f"""pub proc {name} in x:word out?:word ok = out err =
   call {target} x else outside
   set out x
   return ok
@@ -59,12 +59,12 @@ def computed_record(bins, source, build):
     source.write_text("""codes Grade = Bronze Silver Gold
 record Offer enabled:bool credits:u8 derive copy forget
 
-fn offer rank:u8 -> :Offer
+pub fn offer(rank:u8):Offer
   tabulate Grade.len
   return Offer(rank != 0, rank * 21)
 
-fn credits i:word -> :word
-  let value = offer(u8(i))?
+pub fn credits(i:word):word
+  value := offer(u8(i))?
   guard value.enabled
   return word(value.credits)
 """)
@@ -76,7 +76,7 @@ fn credits i:word -> :word
         assert result == observe(bins, source, "credits", i) and result["result"] == expected
     invalid(bins, source, source.read_text().replace("Grade.len", "257"), 5, "cannot represent all 257")
     # A lookup writing only the fresh result would lose this edit.
-    source.write_text("fn bump edit n:u8 -> :u8\n  tabulate 3\n  n += 1\n  return n\n")
+    source.write_text("pub fn bump(edit n:u8):u8\n  tabulate 3\n  n += 1\n  return n\n")
     p = subprocess.run([bins / "nativeC", "tables", source], text=True, capture_output=True)
     assert p.returncode and not p.stdout and "changes its retained index" in p.stderr
 
@@ -86,11 +86,11 @@ def check(bins):
         d = Path(temp).resolve()
         src, lib = d / "client.vive", d / "data.vive"
         computed_record(bins, src, d)
-        lib.write_text("private table hidden u8\n  7\nend\n")
+        lib.write_text("table hidden u8\n  7\n")
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
-        invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 3, "is private")
-        invalid(bins, lib, "policy table data u8 offsets ends u8\n  12 34\nend\n", 1, "expected an import")
-        lib.write_text('table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  b"\\xFF\\0"\nend\n')
+        invalid(bins, src, "import data (hidden)\n" + wrapper("hidden"), 1, "does not export")
+        invalid(bins, lib, "policy table data u8 offsets ends u8\n", 1, "expected an import")
+        lib.write_text('pub table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  b"\\xFF\\0"\n')
         rows = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).splitlines()
         assert rows[0].split() == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]
         assert rows[1].split() == ["ends", "16", "0", "6", "6", "8"]
@@ -101,11 +101,11 @@ def check(bins):
             (64, r'be"ID\x00#tag "', 0x4944002374616720),
         ]:
             high = (1 << width) - 1
-            lib.write_text(f"table values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\nend\n")
+            lib.write_text(f"pub table values u{width}\n  7 0x0  # a valid zero\n  0X{high:X} {spelling}\n")
             row = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).split()
             assert row == ["values", str(width), "7", "0", str(high), str(packed)]
             lookup, recover = f"lookup{width}", f"recover{width}"
-            src.write_text("import data.vive\n" + wrapper("values", lookup) +
+            src.write_text("import data (values)\n" + wrapper("values", lookup) +
                            wrapper("values", recover, True))
             for name in (lookup, recover):
                 run = native(bins, src, name, d)
@@ -117,9 +117,9 @@ def check(bins):
 
         # Only the cached prefix must fit u8. The ordinary fallback at index 2
         # still returns the full u64 from the public literal declaration.
-        lib.write_text(f"table values word\n  7 0 {MAX}\nend\n")
-        src.write_text("import data.vive\n" + """
-private proc mixed in x:word ok = err =
+        lib.write_text(f"pub table values word\n  7 0 {MAX}\n")
+        src.write_text("import data (values)\n" + """
+proc mixed in x:word ok = err =
   tabulate u8 2
   call values x else outside
   return ok
@@ -132,23 +132,25 @@ end
             expected = {"status": "ok" if word is not None else "err", "result": word}
             assert observe(bins, src, "composed", x) == expected == run(x)
 
-        invalid(bins, src, "table bad u24\n  1\nend", 1, "unsupported table width")
-        invalid(bins, src, "table bad u8\nend", 1, "at least one entry")
+        invalid(bins, src, "table bad u24\n  1\n", 1, "unsupported table width")
+        invalid(bins, src, "table bad u8\n", 1, "at least one entry")
+        invalid(bins, src, "table old u8\n  1\nend\n", 3, "dedent")
+        invalid(bins, src, "table prices\ncolumns unit:u16\n  1\n", 1, "indented table columns")
         for token, reason in [("256", "does not fit in u8"), ("0xGG", "malformed hexadecimal"),
                               ("word", "expected a word literal"), ("0x10000000000000000", "out of range"),
                               ('be""', "0 bytes, expected 1"), ('be"é"', "2 bytes, expected 1"),
                               (r'be"\xGG"', "expected two hex digits"),
                               (r'"\xff"', 'use b"..."'), (r'"\u{d800}"', "invalid Unicode scalar"),
                               (r'"\u{110000}"', "invalid Unicode scalar")]:
-            invalid(bins, src, f"private table bad u8\n  1 2\n  3 {token}\nend", 3, reason)
+            invalid(bins, src, f"table bad u8\n  1 2\n  3 {token}\n", 3, reason)
 
         size = 65536
         words = [((i * 257) ^ (i >> 8) ^ 0xA5A5) & 65535 for i in range(size)]
-        rows = "\n".join(" ".join(map(str, words[i:i + 64])) for i in range(0, size, 64))
-        head = "private table data u16\n" + rows
-        invalid(bins, src, head + "\n0\nend\n", 2 + size // 64, "more than 65536 entries")
-        src.write_text(head + "\nend\n" + wrapper("data") + """
-proc digest in count:word out?:word ok = out err =
+        rows = "\n".join("  " + " ".join(map(str, words[i:i + 64])) for i in range(0, size, 64))
+        head = "table data u16\n" + rows
+        invalid(bins, src, head + "\n  0\n", 2 + size // 64, "more than 65536 entries")
+        src.write_text(head + "\n" + wrapper("data") + """
+pub proc digest in count:word out?:word ok = out err =
   locals i:word v:word
   set i 0
   set out 0

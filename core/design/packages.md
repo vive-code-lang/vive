@@ -1121,7 +1121,9 @@ Indexing returns a floating value of that precision. The package keeps
 its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 For data addressed by its row number, a numeric `table` can group related
-columns. The first row has index zero. The following table declares
+columns. Indent the schema and data rows under the header. A dedent
+or end of file closes the table. The first data row has index zero.
+The following table declares
 two columns with two entries each. `Price.unit[i]`
 returns an `f32` rounded at the declared precision, and `Price.group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
@@ -1132,7 +1134,6 @@ pub table Price
   columns unit:f32 group:u16
   -0.0 33
   1.25 65535
-end
 ```
 
 A single floating table can place several values on each line. For example,
@@ -1142,7 +1143,6 @@ A single floating table can place several values on each line. For example,
 ```vive
 table adjustment f64
   -0.0 0.25
-end
 ```
 
 Use `pub table` to expose the values and any offset table to importers.

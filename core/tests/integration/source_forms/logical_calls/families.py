@@ -594,7 +594,6 @@ pub codes DeviceBook_code columns text:bytes cost:u16
   Blue "" 20
 pub table DeviceBook_code_cost u16
   100 200
-end
 """)
         fn = self.export("""import books (DeviceBook as Book, DeviceBook_code, DeviceBook_code_cost)
 codes: Book::*

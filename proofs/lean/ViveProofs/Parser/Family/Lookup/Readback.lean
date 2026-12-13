@@ -140,14 +140,13 @@ private theorem kept (cs : List Render.Column) :
   obtain ⟨col,_,hit⟩ := List.mem_flatMap.mp member
   apply unchanged
   simp only [Render.Column.lines,List.mem_cons,List.not_mem_nil,or_false] at hit
-  rcases hit with rfl | rfl | rfl
+  rcases hit with rfl | rfl
   · simp [Render.Column.header]
     decide
   · simp [Render.text]
-  · decide
 
 theorem Readback.prefix (r : Readback t o (.indexed indexed)) :
-    r.output.take 12 = Render.renderedRows (Render.columns (groupName o.doc) r.labels) := by
+    r.output.take 8 = Render.renderedRows (Render.columns (groupName o.doc) r.labels) := by
   have selected : strategy r.labels = .indexed := match r.installed with | .indexed h _ => h
   have len := Render.emitted_size r.labels (groupName o.doc)
   unfold output emitted rendered

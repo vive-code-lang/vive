@@ -38,18 +38,58 @@ theorem numeric_header_size (h : Vive.Source.NumericTables.header r line = .ok d
   · split at h <;> cases h
     simp
 
+/-- Without a column schema, the body is precisely the sequence of
+    original lexical rows ending at a dedent or the end of the file. -/
+theorem numeric_rows (r : Row) (cursor : CursorAt r.slice.str r.after) :
+    Vive.Source.NumericTables.authored r {header := line} = .ok d ↔
+      ∃ stop, CodeRows true r.after (remaining r.slice.str r.after) {header := line} stop d := by
+  simp only [Vive.Source.NumericTables.authored,bind_iff,pure,Except.pure,Except.ok.injEq]
+  constructor
+  · rintro ⟨⟨stop,raw⟩,read,rfl⟩
+    exact ⟨stop,(codeBody_iff cursor).mp read⟩
+  · rintro ⟨stop,read⟩
+    exact ⟨(stop,d),(codeBody_iff cursor).mpr read,rfl⟩
+
+private theorem retained (rows : CodeRows layout start lines first stop last) :
+    last.header = first.header ∧ last.isColumn = first.isColumn := by
+  induction rows with
+  | eof | end_ => exact ⟨rfl,rfl⟩
+  | next _ _ _ ih => rw [ih.1,ih.2]; unfold codeLine; split <;> exact ⟨rfl,rfl⟩
+
+/-- The offset builder receives exactly the authored integer or byte
+    rows. Its cumulative endpoints count decoded elements in row order. -/
+theorem literal_workers (r : Row) (cursor : CursorAt r.slice.str r.after)
+    (plain : Vive.Source.NumericTables.starts ({header := line} : Declaration).words = false)
+    (read : Vive.Source.NumericTables.read r {header := line} = .ok ds) :
+    ∃ stop d unit, CodeRows true r.after (remaining r.slice.str r.after) {header := line} stop d ∧ d.isColumn = false ∧
+      Vive.Source.Blocks.finishBlock {file := line.file} d = .ok unit ∧ unit.declarations = ds := by
+  simp only [Vive.Source.NumericTables.read,bind_iff] at read
+  obtain ⟨d,authored,step⟩ := read
+  obtain ⟨stop,rows⟩ := (numeric_rows r cursor).mp authored
+  have same : d.header = line := (retained rows).1
+  have raw : Vive.Source.NumericTables.starts d.words = false := by
+    rw [Declaration.words,same]
+    exact plain
+  simp only [raw,same,Bool.false_eq_true,↓reduceIte,bind_iff,pure,Except.pure,Except.ok.injEq] at step
+  obtain ⟨unit,expanded,eq⟩ := step
+  exact ⟨stop,d,unit,rows,(retained rows).2,expanded,eq⟩
+
 /-- A table's retained declaration contains at most one schema row, and
     its names enter only the selected visibility scope. -/
 theorem numeric_scope (ok : (ctx : Context).numeric s r = .ok (t,ds)) :
     ∃ d : Declaration, ds = #[d] ∧ d.body.size ≤ 1 ∧
       (if d.isPrivate then t.tables = s.tables else t.privateTables = s.privateTables) := by
   simp only [Context.numeric,bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at ok
-  obtain ⟨d,read,ts,_,rfl,rfl⟩ := ok
-  refine ⟨_,rfl,?_,?_⟩
-  · have size := numeric_header_size read
-    unfold Vive.Surface.Frame.ColumnTypes.annotate
-    split <;> simpa using size
-  · split <;> rfl
+  obtain ⟨d,read,step⟩ := ok
+  split at step
+  all_goals
+    simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at step
+    obtain ⟨ts,_,rfl,rfl⟩ := step
+    refine ⟨_,rfl,?_,?_⟩
+    · have size := numeric_header_size read
+      unfold Vive.Surface.Frame.ColumnTypes.annotate
+      split <;> simpa using size
+    · split <;> rfl
 
 def CodeGroup (text : String) (ctx : Context) (r : Row) (s t : Scope) (stop : Cursor) (ds : Array Declaration) :=
   ∃ d, CodeForm text r.after ⟨r.number,Vive.Source.catalogWords r.slice,ctx.file,1⟩ stop d ∧

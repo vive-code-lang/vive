@@ -490,7 +490,7 @@ pub fn visit<W>(edit worker:W)
     made = capture('import "maker.vive" (Maker)\ninstantiate Maker(answer)\n')
     assert list(made["procedures"]) == ["answer"]
 
-    table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\nend\n"
+    table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\n"
     before = capture(table)["tables"]
     after = capture(table.replace("257 3\n  5", "257\n  3 5"))["tables"]
     assert before["values"] == after["values"] and before["starts"] != after["starts"]

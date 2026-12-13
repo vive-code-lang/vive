@@ -50,7 +50,7 @@ def Column.name (c : Column) := c.group ++ "_" ++ c.field.suffix
 
 def Column.header (c : Column) := s!"table {c.group}_{c.field.suffix} {Packing.width c.limit}"
 
-def Column.lines (c : Column) := [c.header,text c.ns,"end"]
+def Column.lines (c : Column) := [c.header,text c.ns]
 
 def Column.table (c : Column) : Vive.Core.WordTable :=
   ⟨width c.limit,(c.ns.map Nat.toUInt64).toArray⟩
@@ -71,9 +71,6 @@ theorem rendered (xs : Array Item) (group : String) :
 private instance named (s : String) : Decidable (Header.Name s) := by
   unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   split <;> infer_instance
-
-theorem end_tokens : Vive.Source.tokens "end" = ["end"] :=
-  tokens ["end"] (by simp; exact plain (by decide))
 
 theorem suffix_name (f : Field) : Header.Name f.suffix := by cases f <;> decide
 theorem width_name (w : WordWidth) : Header.Name (Tables.spelling w) := by cases w <;> decide

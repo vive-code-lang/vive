@@ -138,7 +138,6 @@ run_cmd do
     "places: word",
     "table value u32",
     "  0 1065353216 2147483648",
-    "end",
     "ambient fn add = f32.add",
     "pub fn indexed val i -> result",
     "  let x z:f32",

@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Header.Dispatch
 
 /-! Starting a physical declaration. An ordinary procedure opens a
     block. Methods and provider signatures are published immediately.
-    Frames, tables and assembly open separate kinds of blocks. -/
+    Frames and assembly open separate kinds of blocks. -/
 namespace ViveProofs.CoreSyntax.File
 open Vive.Source
 open Header (bind_iff)
@@ -34,7 +34,6 @@ def Open (line : Line) (s z : Draft) : Prop :=
   | "extern" :: _ | "method" :: _ => ∃ p, Header.Declared line.words p ∧ s.pushed (annotated line p) = z
   | "proc" :: _ => ∃ p, Header.Declared line.words p ∧ s.opened (annotated line p) = z
   | "frame" :: _ :: fields => Places fields ∧ s.opened d = z
-  | "table" :: _ => s.opened d = z
   | "asm" :: _ => ∃ p, Header.Assembly d.words p ∧ s.opened (annotated line p) = z
   | _ => s.pushed d = z
 

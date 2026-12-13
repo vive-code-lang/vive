@@ -51,7 +51,6 @@ def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : E
   | "frame" :: name :: fields =>
     let places ← fields.mapM framePlace
     return {s with framePlaces := s.framePlaces.insert name places, current := some d}
-  | "table" :: _ => return {s with current := some d}
   | "asm" :: _ =>
     let d := {d with procedure := some (← d.parseAssembly)}
     return {s with current := some (types.declaration d)}

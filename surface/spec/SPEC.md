@@ -2936,7 +2936,7 @@ the same field boundary. If the second count edits `cut`, both
 windows still use the earlier boundary. Later arguments see the
 edit. [Worked call](../../core/tests/integration/object_views/access.vive)
 
-A literal table can derive row boundaries for a logical caller. For example, `table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
+Indent the schema, if any, and each data row under the table header. A dedent or end of file closes the table. A literal table can derive row boundaries for a logical caller. For example, `table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)
 uses the zero-based row index as its key. With `table Price` and
@@ -3190,8 +3190,8 @@ code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) 
             | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "pub" ], "table", code-name,
-                ( ( "f32" | "f64" ), NEWLINE | NEWLINE, "columns", code-column, { code-column }, NEWLINE ),
-                numeric-row, { numeric-row }, "end", NEWLINE ;
+                ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", code-column, { code-column }, NEWLINE ),
+                numeric-row, { numeric-row }, DEDENT ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining "/" and the denominator is positive. *)

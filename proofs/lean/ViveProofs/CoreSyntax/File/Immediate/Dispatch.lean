@@ -45,7 +45,7 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
     have kind : External base := ⟨_,by simp,congrArg List.head? words⟩
     have next := emit clear (indexed env start kind read)
     exact ⟨next.current,next.added⟩
-  case h_3 | h_6 =>
+  case h_3 | h_5 =>
     rename_i args words
     obtain ⟨p,_,done⟩ := bind_ok step
     cases done
@@ -62,16 +62,9 @@ theorem dispatch (clear : s.current = none) (step : State.header s env line = .o
     intro _ hit
     cases Option.some.inj hit
     exact ⟨"frame",by simp,congrArg List.head? words⟩
-  case h_5 =>
-    rename_i args words
+  case h_6 =>
     cases step
-    refine ⟨?_,fun _ mem => .inl mem⟩
-    intro _ hit
-    cases Option.some.inj hit
-    exact ⟨_,by simp,congrArg List.head? words⟩
-  case h_7 =>
-    cases step
-    rename_i foreign method proc_ frame table_ asm_
+    rename_i foreign method proc_ frame asm_
     have no : ¬External base := by
       rintro ⟨k,m,tag⟩
       obtain ⟨_,eq⟩ := List.head?_eq_some_iff.mp tag

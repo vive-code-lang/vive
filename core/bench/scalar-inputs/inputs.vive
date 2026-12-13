@@ -38,7 +38,6 @@ end
 
 table weights u8
   2 4 8
-end
 
 pub proc weight_sum(count:word, out?:word) ok = out err =
   locals cursor:word total:word weight:word

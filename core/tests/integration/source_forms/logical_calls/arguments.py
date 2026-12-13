@@ -423,7 +423,6 @@ pub fn caller(word:word):word
         fn = self.export("""codes Width = First Last
 table cutoff word
   9
-end
 record Sample repr C value:word derive copy forget
 fn keep<T,Tag>(value:T, tag:Tag) -> out:T => value
 fragment Check(a:bool, b:bool)

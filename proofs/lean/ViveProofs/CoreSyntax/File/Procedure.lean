@@ -54,15 +54,11 @@ theorem Open.owner (h : Open line s z) (clear : s.owner = none)
     obtain ⟨_,rfl⟩ := h
     cases Option.some.inj active
     simp_all [ProcedureBlock,Draft.opened]
-  case h_6 =>
+  case h_5 =>
     obtain ⟨_,_,rfl⟩ := h
     cases Option.some.inj active
     simp_all [ProcedureBlock,Draft.opened,same]
-  case h_5 =>
-    cases h
-    cases Option.some.inj active
-    simp_all [ProcedureBlock,Draft.opened]
-  case h_7 => cases h; simp [Draft.pushed,clear] at active
+  case h_6 => cases h; simp [Draft.pushed,clear] at active
 
 theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toList) (proc : ProcedureBlock d) :
     d ∈ s.module_.declarations.toList := by
@@ -74,10 +70,9 @@ theorem Open.members (h : Open line s z) (mem : d ∈ z.module_.declarations.toL
     rcases mem with m | rfl
     · exact m
     · simp_all [ProcedureBlock,same]
-  case h_3 | h_6 => obtain ⟨_,_,rfl⟩ := h; exact mem
+  case h_3 | h_5 => obtain ⟨_,_,rfl⟩ := h; exact mem
   case h_4 => obtain ⟨_,rfl⟩ := h; exact mem
-  case h_5 => cases h; exact mem
-  case h_7 =>
+  case h_6 =>
     cases h
     simp only [Draft.pushed,Array.push, List.concat_eq_append,List.mem_append,List.mem_singleton] at mem
     rcases mem with m | rfl

@@ -269,7 +269,7 @@ def table_comparisons(work):
     source.write_text('import "values.vive" (bytes_at)\narithmetic wrapping\nplaces: word\n' + body)
     word = ctypes.c_uint64
     for i, (width, byte) in enumerate([("u8", 4), ("u16", 260), ("u8", 5)]):
-        (work / "values.vive").write_text(f"pub table bytes_at {width}\n  1 2 3 {byte}\nend\n")
+        (work / "values.vive").write_text(f"pub table bytes_at {width}\n  1 2 3 {byte}\n")
         build(work, str(i))
         probe = ctypes.CDLL(str(work / f"{i}.so")).vive_probe
         probe.argtypes = (ctypes.c_char_p, ctypes.c_size_t, word, word, word, ctypes.POINTER(word))
@@ -286,7 +286,7 @@ def table_comparisons(work):
 
     # Each selected inline export contributes a table to the same header.
     with source.open("a") as out:
-        out.write("table other_at u8\n  8 9\nend\n")
+        out.write("table other_at u8\n  8 9\n")
         out.write(body.replace("probe", "second").replace("bytes_at", "other_at"))
     with (work / "vive.toml").open("a") as out:
         out.write('second="vive_second"\n[native]\ninline=["vive_probe","vive_second"]\n')

@@ -12,11 +12,9 @@ def literal_rows(work):
     book = package(work, "book", """pub table cells u16 offsets starts u8
   3
   7 256
-end
 table values u8 offsets cuts u8
   1
   1 1
-end
 pub fragment Accumulate syntax source key place dst
   for x y in source.rows[key] values.rows[key]
     dst += x * y
@@ -24,7 +22,6 @@ pub fragment Accumulate syntax source key place dst
     app = package(work, "reader", """import book (cells as values, Accumulate)
 table starts u8
   0 0 0
-end
 pub fn total(key:word):word
   sum := 0
   expand Accumulate values key sum

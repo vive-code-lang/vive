@@ -3,7 +3,7 @@
 A pure in-place word procedure can ask the native compiler to precompute the successful results for a finite input range. The compiler executes the checked body at each index and stores the results at the declared width.
 
 ```vive
-private proc square in x:word ok = err =
+proc square in x:word ok = err =
   tabulate u16 256
   mul x x x
   return ok
@@ -16,13 +16,12 @@ For a procedure that returns a fresh value, omit the width. The compiler uses th
 
 The compiler accepts 1 through 65,536 entries. It reports the source procedure and row if evaluation refuses, faults, exceeds the per-row fuel budget or produces a value too wide for the table. Each reachable helper can work with integral values and borrow them locally. No table input or result can reference external storage. The interpreter always runs the original procedure.
 
-When the values are already known, declare them directly:
+When the values are already known, indent the rows under the table header.
 
 ```vive
-private table steps u16
+table steps u16
   7 8 9 10
   0x0100 0xffff
-end
 ```
 
 `call steps index else outside` replaces index `4` with `256`. An index of `6` or larger takes `outside` and leaves the index unchanged. Rows accept whitespace-separated decimal or hexadecimal words and `#` comments. Each value must fit the declared width; the same 1–65,536 entry limit applies. The native compiler emits a single read-only array and a bounds check. Omit `private` to make the table callable from another file.

@@ -132,15 +132,15 @@ static for bank isa in Banks
     if (pair.read "banks" wrong).isOk || (pair.prepare "banks" wrong).isOk then
       throw <| IO.userError "accepted an unbound worker name or invalid clobber range"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
-  discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
-  let tables ← source tableFile
+  let literal ← IO.FS.readFile tableFile
+  discard <| IO.ofExcept (pair.read tableFile literal)
+  let tables ← IO.ofExcept (Vive.Source.parse literal (some tableFile))
   for d in tables.declarations do discard <| IO.ofExcept (pair.storage.readTable d)
   let sourceTemplate := "static for (name, bits, cell) in [
   (small, 8, \"a b\"), (wide, 16, 4)
 ]
   table labels_{name} u{bits}
     cell
-  end
   fn mask_{name}(edit sample:word)
     sample &= 7
   map apply_{name} u8 u16le mask_{name}"

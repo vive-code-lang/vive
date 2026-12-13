@@ -1,4 +1,4 @@
-private proc transform in value:word ok = err =
+proc transform in value:word ok = err =
   tabulate u32 256
   locals high:word
   shl high value 13
@@ -6,7 +6,7 @@ private proc transform in value:word ok = err =
   return ok
 end
 
-proc fold in data:mutbytes stop:word state:word out?:word ok = out err =
+pub proc fold in data:mutbytes stop:word state:word out?:word ok = out err =
   locals at:word octet:word key:word
   set at 0
   set octet 0

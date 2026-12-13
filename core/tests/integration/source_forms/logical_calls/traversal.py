@@ -13,12 +13,11 @@ class Traversal(Caller):
     total += x
   tag = source[key]
 """
-        bank.write_text("table values u8 offsets starts u8\n  3 4\n  5\nend\n" + fragment)
+        bank.write_text("table values u8 offsets starts u8\n  3 4\n  5\n" + fragment)
         fn = self.export("""import bank (Read)
 table values u8 offsets starts u8
   80
   90
-end
 pub fn caller(key:word) -> total tag done:word
   total tag done = ..0
   on fail goto finish
@@ -36,12 +35,11 @@ pub fn caller(key:word) -> total tag done:word
     def test_table_row_imports(self):
         for name, rows in [("left", "1\n  2 3"), ("right", "4 5\n  6")]:
             (self.work / f"{name}.vive").write_text(
-                f"pub table digits u8 offsets starts u8\n  {rows}\nend\n")
+                f"pub table digits u8 offsets starts u8\n  {rows}\n")
         (self.work / "relay.vive").write_text("pub import left (digits as rows)\n")
         fn = self.export("""import relay (rows as a), right
 table starts u8
   0 0 0
-end
 pub fn caller(key:word) -> x y done:word
   x y done = ..0
   on fail goto finish
@@ -62,7 +60,6 @@ pub fn caller(key:word) -> x y done:word
   "xy"
   ""
   "abc"
-end
 pub fn caller(key:word) -> last total complete:word
   last, total, complete = 11, 0, 0
   on fail goto done
@@ -83,7 +80,6 @@ pub fn caller(key:word) -> last total complete:word
   2 4
   7
   8 3
-end
 pub fn caller(a b count:word) -> total last done:word
   total last done = 0, 9, 0
   on fail goto exit

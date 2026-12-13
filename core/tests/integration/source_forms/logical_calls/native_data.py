@@ -150,11 +150,9 @@ pub fn caller(rows:mutview<Cell>) -> first second cursor
         (self.work / "bank.vive").write_text("""pub table A
   columns B_x:u8
   3
-end
 pub table A_B
   columns x tag:u16
   7 512
-end
 """)
         fn = self.export("""import bank (A as first, A_B as second)
 pub fn caller(i:word) -> a b tag:word => first.B_x[i], second.x[i], second.tag[i]

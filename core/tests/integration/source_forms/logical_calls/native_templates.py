@@ -974,10 +974,8 @@ pub fn caller(x select_check) -> low high rest
         fn = self.export("""places: word
 table wrapped u64
   18446744073709551612 18446744073709551615 2 5 8 11 14 17
-end
 table varying u8
   3 5 7 9 11 14 15 17
-end
 fn reverse(i:word): word
   if i == 0 return 8
   if i == 1 return 7

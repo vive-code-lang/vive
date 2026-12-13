@@ -130,7 +130,7 @@ def edit_banked_worker(tmp):
 
 def edit_layout_and_table(tmp):
     source, saved = tmp/'lookup.vive', tmp/'lookup.vir'
-    source.write_text('table values u8\n  4 7\nend\nrecord Pair x:word y:word\n'
+    source.write_text('table values u8\n  4 7\nrecord Pair x:word y:word\n'
                       'pub proc main in n:word out?:word ok = out err =\n'
                       '  call values n ?\n  type.size out Pair\n  add out out n\n  return ok\nend\n')
     opt('repro', source, 'main', '--out', saved)

@@ -6,8 +6,8 @@ import ViveProofs.CoreSyntax.File.Group
 /-! Character-level grammar of a standalone physical Core module. The
     view of each row is a contiguous piece of the authored source, with
     its ordinal, words and owning declaration. Initial procedure
-    signatures use Header.Declared. Offset tables delegate their closing
-    expansion to the production table builder. -/
+    signatures use Header.Declared. The grouped numeric reader handles
+    tables and their offsets. -/
 namespace ViveProofs.CoreSyntax.File
 open Vive.Source
 

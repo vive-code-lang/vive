@@ -31,7 +31,6 @@ end
 
 table delta u8
   {value}
-end
 
 pub proc {name} in n:word token:word out?:word ok = out err =
   locals first:word second:word index:word
