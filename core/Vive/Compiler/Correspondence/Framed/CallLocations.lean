@@ -72,12 +72,18 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
     for i in [start:call.pc] do
       if let some (.effect (.borrow dst src _) _) := s.forms[i]? then
         if call.args.contains dst then loans := ⟨src,dst,i,call.pc⟩ :: loans
-    -- A field must stay open between its write and the rest of the
-    -- result copies. It may close again at the publication boundary.
-    unless s.products.products.isEmpty do
-      for reply in site.success :: site.failure?.toList do
-        let lo ← Capture.lookup s reply.first
-        let last ← Capture.lookup s reply.last
+    for reply in site.success :: site.failure?.toList do
+      let lo ← Capture.lookup s reply.first
+      let last ← Capture.lookup s reply.last
+      if lo == last then continue
+      -- A directly bound loan is live from the call edge through the
+      -- publication of its siblings. A field is live once written.
+      for r in reply.places do
+        if r.held != r.destination then continue
+        let .reg dst ← Capture.operand s r.held | continue
+        if s.frame.slots[dst]?.any (·.ty.isLoan) && call.args.contains dst then
+          loans := ⟨dst,dst,lo-1,last-1⟩ :: loans
+      unless s.products.products.isEmpty do
         for i in [lo:last-1] do
           let some (.effect op _) := s.forms[i]? | continue
           match op with

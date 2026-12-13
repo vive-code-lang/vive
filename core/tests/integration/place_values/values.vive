@@ -315,3 +315,13 @@ pub fn query_bin(i:word):word
   value:word := 17
   slots.put b.entries 1 value ?
   return read_bin(&b, i)?
+
+fn segment(data:word[], pos:word) -> next:word, part:word[]@data
+  n := data[pos]
+  start := pos + 1
+  return start + n, data[start,n]
+
+pub fn advance_segment(data:word[], edit pos:word) -> n:word
+  let part:word[]
+  pos, part = segment(data, pos)?
+  return part.len

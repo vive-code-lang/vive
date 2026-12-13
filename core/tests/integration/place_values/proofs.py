@@ -15,6 +15,7 @@ def prove(source, name, *extra):
 
 
 if __name__ == '__main__':
+    prove(SOURCE, 'advance_segment')
     prove(SOURCE, 'read_row')
     prove(SOURCE, 'read_selected', 'byteOrigins', 'byteAuthority', 'nativeBounds')
     prove(CORE.parent / 'surface/spec/examples/observations.vive', 'skip', 'byteOrigins', 'byteAuthority', 'nativeBounds')

@@ -672,6 +672,12 @@ callback selection and both replies in the Reference machine. A window
 adapter that drops taken inputs on early refusal is outside this profile.
 Consult the separate `sourceOwnership` result for slot ownership.
 
+For a [tuple assignment](../tests/integration/place_values/values.vive)
+such as `pos, part = segment(data, pos)?`, the call can place the borrowed
+`part` directly in its destination while staging the new `pos` elsewhere.
+`sourceFramed` checks that the loan stays open until the caller finishes
+publishing the other results. The loan can then end at its last use.
+
 For `value := right[i]`, `sourceFramed` checks that the [cell loan](../Vive/Compiler/Correspondence/Framed/Indexed/Cells/Layout.lean)
 uses the view opened with `right`’s bounds after evaluating `i`.
 For `right[i].count += n` it follows the same bounds, saved index and replacement through the
