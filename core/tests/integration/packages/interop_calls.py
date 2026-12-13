@@ -33,7 +33,14 @@ miss:
   return err
 end
 ''')
-    invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so', error="edit input 'pos'")
+    invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so')
+    step = ctypes.CDLL(str(tmp/'cursor.so')).vive_step
+    word = ctypes.c_uint64
+    step.argtypes, step.restype = [word, word, ctypes.POINTER(word), ctypes.POINTER(word)], ctypes.c_bool
+    pos, old = word(9), word(77)
+    assert not step(3, 2, pos, pos) and pos.value == 9
+    assert not step(3, 2, pos, old) and (pos.value, old.value) == (10, 77)
+    assert step(2, 2, pos, old) and (pos.value, old.value) == (10, 10)
 
     # An internal caller can observe the edited word. Link the archived
     # worker using its published slots and object code.
@@ -54,7 +61,6 @@ fn observe(n:word): word
     lib = tmp/'caller.so'
     invoke(caller, tmp/'cache', 'build', '-o', lib)
     observe = ctypes.CDLL(str(lib)).vive_observe
-    word = ctypes.c_uint64
     observe.argtypes, observe.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
     for n, expected in [(2, 18), (3, 10)]:
         result = word()

@@ -274,7 +274,8 @@ followed by the argument types in `packet.h`. Bind once and reuse the returned
 The binding preserves integer widths, including floating-point bit patterns
 carried as integers. Raw pointers use `c_void_p`. Supply correctly sized and
 aligned storage, keep it alive and respect the borrow and ownership rules
-in the header. Use the exact C spelling to specify a stricter pointer
+in the header. For `edit pos:word`, pass `C.byref(pos)` with `pos = C.c_uint64(0)`.
+Read `pos.value` on either exit. Use the exact C spelling to specify a stricter pointer
 type or the layout of a by-value record.
 
 ```python

@@ -154,12 +154,18 @@ fn observe(n) -> first second count
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
         config = manifest + 'update={' + dependency + '}\n'
         (app/"vive.toml").write_text(config.replace('observe="vive_observe"', 'step="vive_step"'))
-        invoke(app, cache, "build", "-o", work/"step.so", error="edit input")
+        library = work / (mode + "-step.so")
+        invoke(app, cache, "build", "-o", library)
+        advance = ctypes.CDLL(str(library)).vive_step
+        word = ctypes.c_uint64
+        advance.argtypes, advance.restype = [ctypes.POINTER(word)] * 3, ctypes.c_bool
+        count, right, left = word(8), word(), word()
+        assert advance(count, right, left) and (count.value, right.value, left.value) == (9, 7, 9)
+        assert not advance(count, right, left) and (count.value, right.value, left.value) == (10, 7, 9)
         (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
         fn = ctypes.CDLL(str(out)).vive_observe
-        word = ctypes.c_uint64
         fn.restype = ctypes.c_bool
         for n, expected in [(1, (2, 7, 2)), (9, (10, 5, 10))]:
             fields = [word() for _ in expected]
