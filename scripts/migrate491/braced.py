@@ -5,6 +5,35 @@ from itertools import groupby
 from . import interfaces
 
 
+def indented(src):
+    """Drop a redundant pair around an observed indented statement group."""
+    ends = {pos for pos, _ in src.trace("block_end")}
+    if not ends:
+        return
+    ts = src.tokens
+    stack = []
+    for i, t in enumerate(ts):
+        if t.text == "{":
+            stack.append(i)
+        elif t.text == "}" and stack:
+            j = stack.pop()
+            if t.start not in ends:
+                continue
+            opening = ts[j]
+            if not j or ts[j - 1].line != opening.line or ts[j + 1].line == opening.line:
+                continue
+            start = ts[j - 1].end
+            if src.text[start:opening.start].strip():
+                start = opening.start
+            src.replace(start, opening.end, "")
+            start = src.offset(t.line)
+            end = src.text.find("\n", t.end) + 1 or len(src.text)
+            if src.text[start:end].strip() == "}":
+                src.replace(start, end, "")
+            else:
+                src.replace(t.start, t.end, "")
+
+
 def statements(tokens):
     for boundary, row in groupby(tokens, lambda t: t.text in (";", "{", "}")):
         if not boundary:

@@ -1,5 +1,7 @@
 fragment Credit total enabled
-  if enabled then total += 10
+  if enabled {
+    total += 10
+  }
 
 fn probe(n:word):word
   static length := 3

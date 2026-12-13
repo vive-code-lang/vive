@@ -10,7 +10,7 @@ import sys
 import tempfile
 import tomllib
 
-from . import (assignments, builtins, byte_index, call_order, calls, captures, conditions, forwarding, imports,
+from . import (assignments, braced, builtins, byte_index, call_order, calls, captures, conditions, forwarding, imports,
                interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
                products, returns, sdk_fragments, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
@@ -29,6 +29,7 @@ def rewrite(src):
         rule.rewrite(src)
     if src.braced:
         return values.rewrite(src)
+    braced.indented(src)
     for rule in LINE_RULES:
         rule.rewrite(src)
     return ()

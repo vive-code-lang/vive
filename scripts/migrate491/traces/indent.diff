@@ -1,6 +1,15 @@
 --- a/core/Vive/Surface/Frame/Logical.lean
 +++ b/core/Vive/Surface/Frame/Logical.lean
-@@ -237,4 +237,14 @@
+@@ -92,4 +92,8 @@
+     let (out,parents) ← align path head level parents out
+     if head.text == "{" || head.text == "}" || head.text == "\n" then
++      if head.text == "}" then
++        let site := Lean.toJson (path,head.line,head.column)
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "block_end",site,.null]).compress)
++        pure ()
+       walk path tokens codes hasCodes (pos+1) head.column parents (boundary head out)
+     else
+@@ -237,4 +241,14 @@
    let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
    let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
 +  if scopedBody.any (·.text == "static") then
