@@ -1,4 +1,4 @@
-import std.binary_heap (BinaryHeap, heap_as_slice, heap_clear, heap_drop, heap_init, heap_len_ref, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
+import std.binary_heap (BinaryHeap, heap_as_slice, heap_clear, heap_drop, heap_init, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
 proc dimensions(n:word, mode:word, cap?:word, first?:word) ok = cap first err =
   set cap n
@@ -116,7 +116,7 @@ scan:
 apply:
   call change<word> heap n first mode extra else bad_heap
   ref.local root heap
-  call heap_len_ref<word> root held_len else bad_root
+  call heap_len<word> root held_len else bad_root
   drop root
   mul h h 33
   add h h held_len
@@ -205,7 +205,7 @@ scan:
 apply:
   call change<owner> heap n first mode extra else bad_heap
   ref.local root heap
-  call heap_len_ref<owner> root held_len else bad_root
+  call heap_len<owner> root held_len else bad_root
   drop root
   mul h h 33
   add h h held_len

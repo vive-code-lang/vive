@@ -61,9 +61,8 @@ namespace heap
     pack heap cells
 
   pub fn len:View -> n => heap.cells.len
-  pub fn len_ref:View -> n => heap.cells.len
   pub fn is_empty:View -> empty => heap.cells.len == 0
-  pub fn capacity_ref:View -> count => heap.cells.capacity
+  pub fn capacity:View -> count => heap.cells.capacity
 
   # Iteration borrows the backing vector in heap order.
   pub fn as_slice:Reader -> view:T[] => heap.cells[..]

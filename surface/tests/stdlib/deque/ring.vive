@@ -10,7 +10,7 @@ pub fn size(q:Ring):word
   return d.deque_len(&q)?
 
 pub fn room(q:Ring):word
-  return d.deque_capacity_ref(&q)?
+  return d.deque_capacity(&q)?
 
 pub fn push(edit q:Ring, val item:word)
   d.deque_push_back(edit q, move item)?

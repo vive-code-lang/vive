@@ -1,4 +1,4 @@
-import std.binary_heap (BinaryHeap, HeapDrain, heap_as_slice, heap_capacity_ref, heap_drain, heap_drain_close, heap_drain_finish_empty, heap_drain_len, heap_drain_next, heap_drain_next_back, heap_init, heap_pop, heap_push)
+import std.binary_heap (BinaryHeap, HeapDrain, heap_as_slice, heap_capacity, heap_drain, heap_drain_close, heap_drain_finish_empty, heap_drain_len, heap_drain_next, heap_drain_next_back, heap_init, heap_pop, heap_push)
 
 proc insert(heap:BinaryHeap<owner>, id:word) ok = err =
   locals x:owner tail:word
@@ -13,7 +13,7 @@ end
 
 proc snapshot(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals view:slice<owner> size:word cap:word
-  call heap_capacity_ref<owner> heap cap ?
+  call heap_capacity<owner> heap cap ?
   call heap_as_slice<owner> heap view ?
   slice.len size view
   drop view

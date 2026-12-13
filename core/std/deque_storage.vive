@@ -192,7 +192,7 @@ namespace deque
 
   pub fn is_empty<T> ..Reader -> empty => len(..)? == 0
 
-  pub fn capacity_ref<T> ..Reader -> cap => deq.cells.capacity
+  pub fn capacity<T> ..Reader -> cap => deq.cells.capacity
 
   pub fn get<T> ..Reader index -> item:&T
     cells := &deq.cells

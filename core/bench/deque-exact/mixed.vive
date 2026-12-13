@@ -1,5 +1,5 @@
 import std.deque_search (deque_binary_search)
-import std.deque_storage (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_reserve_exact)
+import std.deque_storage (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_reserve_exact)
 import std.owned_deque (deque_resize_words)
 import std.deque_shrink (deque_shrink_to_fit)
 
@@ -70,7 +70,7 @@ pub proc exact_trace in out:mutbytes n:word cap:word pivot:word extra:word mode:
   call seed q n pivot else discard
   call deque_reserve_exact<word> q extra else discard
   ref.local view q
-  call deque_capacity_ref<word> view actual else bad_view
+  call deque_capacity<word> view actual else bad_view
   drop view
   shr key n 1
   call extend q actual n mode else discard

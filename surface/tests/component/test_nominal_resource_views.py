@@ -8,7 +8,7 @@ import unittest
 from surface.tests.native import Diagnostic, request
 
 VIVE = Path(__file__).resolve().parents[3] / 'vive'
-QUEUE = '''import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back)
+QUEUE = '''import std.owned_deque (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back)
 pub domain Count = 0..=4
 pub domain Item = 0..=63
 pub opaque record Queue items:Deque<word>
@@ -23,7 +23,7 @@ pub fn push(edit q:Queue, item:Item)
 pub fn pop(edit q:Queue):Item => Item(deque_pop_front(edit q.items)?)
 pub fn borrow(r:&Queue):&Deque<word> => &r.items
 pub fn length(renamed:&Queue):Count => Count(deque_len(borrow(renamed)?)?)
-pub fn capacity(renamed:&Queue):Count => Count(deque_capacity_ref(&renamed.items)?)
+pub fn capacity(renamed:&Queue):Count => Count(deque_capacity(&renamed.items)?)
 pub fn length_twin(renamed:&Twin):Count => Count(deque_len(&renamed.items)?)
 '''
 CLIENT = '''import queue as q

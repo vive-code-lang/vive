@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, DequeRun, deque_capacity_ref, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_run_len, deque_runs)
+import std.owned_deque (Deque, DequeRun, deque_capacity, deque_init, deque_make_contiguous, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_run_len, deque_runs)
 
 pub resource Ticket box:owner
 
@@ -12,7 +12,7 @@ end
 
 proc geometry in deq:ref<Deque<Ticket>> out:mutbytes pos:word ok = err =
   locals first:DequeRun<Ticket>@deq second:DequeRun<Ticket>@deq cap:word a:word b:word
-  call deque_capacity_ref<Ticket> deq cap ?
+  call deque_capacity<Ticket> deq cap ?
   call deque_runs<Ticket> deq first second ?
   call deque_run_len<Ticket> deq first a else failed_runs
   call deque_run_len<Ticket> deq second b else failed_runs

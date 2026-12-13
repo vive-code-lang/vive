@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap)
+import std.owned_deque (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap)
 
 pub resource Resident id:word box:owner
 
@@ -46,7 +46,7 @@ invalid:
   set h 13
 digest:
   ref.local borrowed q
-  call deque_capacity_ref<Resident> borrowed size else bad_view
+  call deque_capacity<Resident> borrowed size else bad_view
   drop borrowed
   mul h h 33
   add h h size

@@ -7,7 +7,12 @@ from .calls import after_type_args
 
 _NAMES = {
     "linked_list.vive": {"list_len_ref": "list_len"},
-    **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {"deque_len_ref": "deque_len"}),
+    **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {
+        "deque_len_ref": "deque_len", "deque_capacity_ref": "deque_capacity",
+    }),
+    **dict.fromkeys(("heap_storage.vive", "binary_heap.vive"), {
+        "heap_len_ref": "heap_len", "heap_capacity_ref": "heap_capacity",
+    }),
     "btree.vive": {
         "btree_read_len": "btree_len",
         "btree_get_word": "btree_copy",

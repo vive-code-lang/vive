@@ -1,5 +1,5 @@
 import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_len, deque_into_next, deque_into_next_back, deque_into_release_empty, deque_into_remaining)
-import std.deque_storage (Deque, deque_capacity_ref, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
+import std.deque_storage (Deque, deque_capacity, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
 
 pub resource Pending id:word payload:owner
 
@@ -120,7 +120,7 @@ recover:
   call deque_into_remaining<Pending> iter q -> recovered recovered
 recovered:
   ref.local view q
-  call deque_capacity_ref<Pending> view cap else bad_view
+  call deque_capacity<Pending> view cap else bad_view
   drop view
   mul h h 33
   add h h cap

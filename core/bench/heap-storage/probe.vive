@@ -1,4 +1,4 @@
-import std.binary_heap (BinaryHeap, HeapIter, heap_as_slice, heap_capacity_ref, heap_clear, heap_drop, heap_init, heap_is_empty, heap_iter, heap_iter_clone, heap_iter_len, heap_iter_next, heap_iter_next_back, heap_len_ref, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
+import std.binary_heap (BinaryHeap, HeapIter, heap_as_slice, heap_capacity, heap_clear, heap_drop, heap_init, heap_is_empty, heap_iter, heap_iter_clone, heap_iter_len, heap_iter_next, heap_iter_next_back, heap_len, heap_pop, heap_push, heap_reserve, heap_reserve_exact)
 
 proc insert(heap:BinaryHeap<owner>, id:word) ok = err =
   locals x:owner tail:word
@@ -15,8 +15,8 @@ end
 # parent dominates its children and fold an order-independent sum of IDs.
 proc observe(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals view:slice<owner> count:word cap:word size:word i:word j:word id:word sum:word first:word item:ref<owner> parent:ref<owner> cmp:word
-  call heap_len_ref<owner> heap count ?
-  call heap_capacity_ref<owner> heap cap ?
+  call heap_len<owner> heap count ?
+  call heap_capacity<owner> heap cap ?
   le count cap else invalid
   call heap_as_slice<owner> heap view else invalid
   slice.len size view

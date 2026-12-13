@@ -50,8 +50,8 @@ def lookup (name : String) (arity : Nat) : Option Rule :=
     let suffix := id++"_"
     if n != arity || !(name.startsWith suffix) then none
     match name.drop suffix.length with
-    | "len" | "len_ref" | "read_len" => some (count h shared)
-    | "capacity" | "capacity_ref" => some (capacity h)
+    | "len" => some (count h shared)
+    | "capacity" => some (capacity h)
     | "is_empty" => some (empty h)
     | "release_empty" => if h.source.kind=.compact then none else some (finish h)
     | "drop" => if id.endsWith "_into" || id.endsWith "_projection" then none else some (dispose h)

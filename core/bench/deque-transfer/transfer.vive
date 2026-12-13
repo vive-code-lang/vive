@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_append, deque_capacity_ref, deque_init, deque_len, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_reserve_exact, deque_split_off)
+import std.owned_deque (Deque, deque_append, deque_capacity, deque_init, deque_len, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_reserve_exact, deque_split_off)
 
 pub resource Held tag:word box:owner
 
@@ -93,7 +93,7 @@ geometric:
 check_capacity:
   add need n arg
   ref.local view a
-  call deque_capacity_ref<Held> view actual else bad_capacity
+  call deque_capacity<Held> view actual else bad_capacity
   drop view
   le need actual -> success clean_b
 bad_capacity:

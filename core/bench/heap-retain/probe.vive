@@ -1,11 +1,11 @@
-import std.binary_heap (BinaryHeap, HeapRetain, heap_as_slice, heap_capacity_ref, heap_init, heap_pop, heap_push, heap_retain, heap_retain_close, heap_retain_discard, heap_retain_item, heap_retain_keep, heap_retain_remove)
+import std.binary_heap (BinaryHeap, HeapRetain, heap_as_slice, heap_capacity, heap_init, heap_pop, heap_push, heap_retain, heap_retain_close, heap_retain_discard, heap_retain_item, heap_retain_keep, heap_retain_remove)
 
 proc snapshot(heap:ref<BinaryHeap<owner>>, h:word) ok = err =
   locals view:slice<owner> len:word cap:word
   call heap_as_slice<owner> heap view ?
   slice.len len view
   drop view
-  call heap_capacity_ref<owner> heap cap ?
+  call heap_capacity<owner> heap cap ?
   mul h h 33
   add h h len
   mul h h 33

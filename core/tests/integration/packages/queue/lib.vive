@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back)
+import std.owned_deque (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back)
 import std.owned_vector (vector_filled)
 import std.scratch (WithScratch)
 import std.slot_state (EnsureState, state_install)
@@ -30,7 +30,7 @@ pub fn pop(edit state:slots<Queue>) -> out:word => queue(edit state, 0, 0)?
 pub fn queue_capacity(state:&slots<Queue>) -> room:word
   let row:&Queue
   slots.borrow row state 0 ?
-  return deque_capacity_ref(&row.items)?
+  return deque_capacity(&row.items)?
 
 fn queue_length(edit state:slots<Queue>) -> out:word
   let row:&Queue

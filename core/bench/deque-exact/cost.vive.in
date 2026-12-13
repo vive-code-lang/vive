@@ -1,4 +1,4 @@
-import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, @RESERVE@)
+import std.owned_deque (Deque, deque_capacity, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, @RESERVE@)
 
 proc reserve_work in seq:Deque<@T@> extra:word turns:word ok = err =
   locals item:@T@ i:word
@@ -46,7 +46,7 @@ placed:
 measure:
   call reserve_work seq extra turns else discard
   ref.local view seq
-  call deque_capacity_ref<@T@> view actual else bad_view
+  call deque_capacity<@T@> view actual else bad_view
   drop view
   set i n
 drain:

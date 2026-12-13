@@ -2,7 +2,7 @@
 
 pub import std.owned_deque (
   Deque, deque_init as init, deque_len as len, deque_is_empty as is_empty,
-  deque_capacity_ref as capacity, deque_reserve as reserve, deque_reserve_exact as reserve_exact,
+  deque_capacity as capacity, deque_reserve as reserve, deque_reserve_exact as reserve_exact,
   deque_push_front as push_front, deque_push_back as push_back,
   deque_pop_front as pop_front, deque_pop_back as pop_back,
   deque_get as get, deque_front as front, deque_back as back, deque_contains as contains,

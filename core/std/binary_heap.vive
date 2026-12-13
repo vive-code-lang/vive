@@ -1,4 +1,4 @@
-pub import std.heap_storage (BinaryHeap, HeapOperations, heap_as_slice, heap_capacity_ref, heap_clear, heap_drop, heap_init, heap_is_empty, heap_len, heap_len_ref, heap_peek, heap_pop, heap_push, heap_reserve, heap_reserve_exact, heap_shrink_to, heap_shrink_to_fit, vector_heap_sort_range)
+pub import std.heap_storage (BinaryHeap, HeapOperations, heap_as_slice, heap_capacity, heap_clear, heap_drop, heap_init, heap_is_empty, heap_len, heap_peek, heap_pop, heap_push, heap_reserve, heap_reserve_exact, heap_shrink_to, heap_shrink_to_fit, vector_heap_sort_range)
 import std.iter_steps (IterSteps)
 import std.owned_vector (Vector, vector_compare_at)
 import std.indexed_heap
