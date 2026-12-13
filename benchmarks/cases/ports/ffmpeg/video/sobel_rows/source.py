@@ -1,13 +1,10 @@
+from benchmarks.source_builder import physical_workers
 from benchmarks.studies.ffmpeg.sobel_frames.fixture import WIDTH, hd_inputs
 
 
 def write_source(root, work):
     original = root / "benchmarks/studies/ffmpeg/sobel_frames/rows.vive"
-    source = work / "rows.vive"
-    # The historical Sobel graph patches use the original worker headers.
-    text = original.read_text().replace("import storage\n", "")
-    source.write_text(text.replace("\nproc ", "\npub proc ").replace("\nprivate proc ", "\nproc "))
-    return source
+    return physical_workers(original, work / "rows.vive")
 
 
 def write_fixtures(root, work, prepared):

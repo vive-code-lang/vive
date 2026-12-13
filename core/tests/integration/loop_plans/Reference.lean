@@ -224,7 +224,9 @@ end
   require ((planAt graph p r).isNone) "speculated a divergent nested mapper"
 
 def LoopPlanCases.reference (path : String) : IO Unit := do
-  let source ← IO.FS.readFile path
+  -- The archived input also runs on the original byte-lane compilers.
+  let text ← IO.FS.readFile path
+  let source := ((text.replace "import storage\n" "").replace "\nproc " "\npub proc ").replace "private proc " "proc "
   let program ← IO.ofExcept (Vive.Compiler.fromSource source)
   let p ← IO.ofExcept (program.entry "combine")
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing sum loop")
