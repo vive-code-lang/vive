@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.ScalarEntry
 import Vive.Core.KeyLower.Provenance
 import Vive.Core.Check.Capabilities
+import Vive.Core.Typing.Anchors
 
 /-! Resolve the static instruction-set conditions of the ordinary
     interpreter. Source reuse retains concrete headers and excludes
@@ -75,8 +76,31 @@ theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root
 theorem Lowered.dispatch (h : Lowered p) (typed : WellTyped p root n) :
     Dispatch p root n := h.methods.dispatch typed (h.mono.instantiated typed)
 
+private theorem closed_slot (sig : Signature g) (plain : g.caller.params = []) (i : Nat) :
+    (g.ty i matches .var _) = false := by
+  by_cases bound : i < g.slots.size
+  · have valid := (sig.declared bound).1
+    cases t : g.ty i <;> try rfl
+    rw [t, plain] at valid
+    cases valid; contradiction
+  simp only [Env.ty, Env.slot, getElem?_neg g.slots i bound, Option.getD_none]
+
+def ClosedInteger : Op → Prop
+  | .openInteger .. => False
+  | _ => True
+
+theorem Monomorphic.closed_integer (mono : Monomorphic p) (typed : WellTyped p root n)
+    (atPC : Reached p root n q pc) (site : q.code[pc]? = some (.step op y z)) :
+    ClosedInteger op := by
+  cases op <;> try trivial
+  have member := (Typing.reachable_typed typed atPC).1
+  have closed := closed_slot (typed.atProc _ member).1.1 (mono q member)
+  have opened := (local_operands typed atPC site).1.1.1
+  rcases opened with h | h <;> cases (closed _).symm.trans h
+
 theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.procs)
-    (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none) :
+    (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none)
+    (closed : ClosedInteger op) :
     machineOp op := by
   have unscheduled := List.any_eq_false.mp ordinary q member
   have none_ := Bool.eq_false_iff.mpr unscheduled
@@ -86,12 +110,12 @@ theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.p
   rw [eq] at direct_
   cases op <;> first | rfl | contradiction
 
-theorem NoKeys.sequential (keys : NoKeys p) (ordinary : Unscheduled p) (typed : WellTyped p root n) :
+theorem Lowered.sequential (code : Lowered p) (ordinary : Unscheduled p) (typed : WellTyped p root n) :
     Sequential p root n := by
   intro q pc op y z reach site
   have member := (Typing.reachable_typed typed reach.reached).1
-  have prepared := keys q member pc _ site
-  exact unscheduled_op ordinary member site prepared
+  exact unscheduled_op ordinary member site (code.keys q member pc _ site)
+    (code.mono.closed_integer typed reach.reached site)
 
 private theorem fallback {p : Checked} (member : q ∈ p.declineAssembly.procs) :
     ∃ a ∈ p.procs, q = a ∨ (q.decl.params = a.decl.params ∧ q.code = #[.ret false]) := by
