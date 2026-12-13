@@ -18,15 +18,13 @@ extern bool vive_convert_pair(uint64_t, uint64_t, uint64_t *, uint64_t *);
 static uint64_t abi_unsigned(double input) { return (uint64_t)input; }
 static uint64_t (*volatile abi_cast)(double) = abi_unsigned;
 #define COMPARE_ABI_UNSIGNED 1
-#if !defined(__arm__) || defined(__ARM_FP)
 static long long (*volatile abi_rintf)(float) = llrintf;
 static long long (*volatile abi_rint)(double) = llrint;
 #define COMPARE_ABI_ROUNDING 1
 #endif
-#endif
 
 #if !defined(VIVE_DISABLE_ASM) && ( \
-    (defined(__riscv) && defined(__LP64__) && defined(__riscv_flen)) || \
+    (defined(__riscv) && defined(__riscv_flen)) || \
     (defined(__arm__) && defined(__ARM_FP) && defined(__ARM_EABI__)) || \
     (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
     (defined(__mips64) && defined(__mips_hard_float) && defined(__mips_isa_rev)) || \
@@ -57,7 +55,8 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     }
 #endif
 #ifdef COMPARE_ABI_ROUNDING
-#ifdef VIVE_DISABLE_ASM
+/* Arm soft-float libm can retain nearest rounding even after fesetround. */
+#if defined(VIVE_DISABLE_ASM) || (defined(__arm__) && !defined(__ARM_FP))
     const bool machine_round = false;
 #else
     const bool machine_round = true;
@@ -129,6 +128,8 @@ static void adjacent_unsigned_words(void)
     assert(vive_convert(64, 5, high, &x) && x == UINT32_C(0x80000000));
 #if defined(__x86_64__) && defined(__clang__) && !defined(__AVX512F__) && !defined(VIVE_DISABLE_ASM)
     assert(!fetestexcept(FE_INVALID));
+#elif defined(__i386__) && defined(__SSE2__) && defined(__clang__) && !defined(VIVE_DISABLE_ASM)
+    assert(fetestexcept(FE_INVALID));
 #endif
     feclearexcept(FE_ALL_EXCEPT);
     assert(vive_convert_pair(high, one, &x, &y) && x == UINT32_C(0x80000000) && y == 1);

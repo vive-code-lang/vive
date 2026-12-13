@@ -507,6 +507,20 @@ This keeps unused registers available to the host compiler.
 
 Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 
+The [floating-point conversion provider](../std/native/float_to_int.vive)
+requires both `--trust-asm-module` and `--trust-foreign-module`. Its public
+functions return integer bits in words. A signed 32-bit result is sign
+extended. Selected machine instructions determine the result and status
+flags for overflow and NaN. For example, the Clang conversion on i386
+can raise invalid on a representable unsigned word. Rounded conversions
+use the host floating-point environment. Some Arm soft-float libraries
+retain nearest rounding after a change of mode. With assembly disabled,
+the checked fallback refuses an out-of-range result.
+The [conversion example](../tests/integration/native_assembly/conversions.vive)
+calls `native_f64_trunc_u64` and `native_f64_rint_i64`. Use these functions
+in place of the draft `I386Unsigned` and `X87Rint` fragments. Each i386
+worker restores its stack and returns both halves of the result.
+
 In the [byte reversal example](../tests/integration/native_assembly/main.vive), the entry and its assembly helper share one file. Grant it when exporting the C worker.
 
 <!-- vive:run -->

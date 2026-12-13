@@ -1,33 +1,49 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # The host instructions publish their own result and floating exception flags.
-# C leaves an out-of-range float-to-integer cast undefined. These conversions
-# instead expose the CPU behavior for NaN, infinities and range overflow.
-# x86 signed overflow yields its signed minimum, while AArch64 saturates
+# Out-of-range casts in C are undefined. The machine paths expose
+# the CPU result for NaN, infinities and overflow.
+# x86 signed overflow yields its signed minimum. AArch64 saturates
 # infinities and finite overflow and maps NaN to zero. i32 outputs are sign
-# extended. RV64 floating-point conversion saturates overflow and maps NaN
-# to the signed maximum. Rounded conversions use the current FP environment;
-# the 32-bit software ABI determines which status flags it can observe.
+# extended. RISC-V floating-point conversion saturates overflow and maps NaN
+# to the signed maximum. Rounded conversions use the current FP environment.
+# The 32-bit software ABI determines which status flags are observable.
 # x86 floor uses SSE4.1.
 # Grant this module assembly and foreign authority when exporting a caller.
 places: word
 signature ConvertBits bits -> result
-signature X87Part low high -> part
+signature X87Bits low high:u32 -> part upper:u32
 
-asm fn machine_f32_trunc_i32:ConvertBits
+asm fn machine_f32_trunc_i32 bits:u32 -> result:i32
   target aarch64
   clobber v16
   | fmov s16, %w[bits]
   | fcvtzs %w[result], s16
-  | sxtw %[result], %w[result]
-  target x86_64
+  target __SSE2__
   clobber xmm0
-  | movd %k[bits], %%xmm0
-  | cvttss2si %%xmm0, %k[result]
-  | movslq %k[result], %[result]
-  target __riscv __LP64__ __riscv_flen
+  | movd %[bits], %%xmm0
+  | cvttss2si %%xmm0, %[result]
+  target __riscv __riscv_flen
   clobber ft0
   | fmv.w.x ft0, %[bits]
   | fcvt.w.s %[result], ft0, rtz
+  target __arm__ __ARM_FP __ARM_EABI__
+  clobber s0
+  | vmov s0, %[bits]
+  | vcvt.s32.f32 s0, s0
+  | vmov %[result], s0
+  target __powerpc64__ __POWER8_VECTOR__
+  clobber fr0
+  instructions
+    mtvsrd 0, %[bits]
+    xxsldwi 0, 0, 0, 1
+    xscvspdpn 0, 0
+    fctiwz 0, 0
+    mfvsrwz %[result], 0
+  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
+  clobber $f0
+  | mtc1 %[bits], $f0
+  | trunc.w.s $f0, $f0
+  | mfc1 %[result], $f0
 end
 
 asm fn machine_f32_trunc_i64:ConvertBits
@@ -77,37 +93,51 @@ asm fn machine_f64_trunc_i64:ConvertBits
   | cvttsd2si %%xmm0, %[result]
 end
 
-# MIPS subtracts 2^31 or 2^63 in the upper half of the unsigned range,
-# then sets that bit in the result of the signed conversion.
+# MIPS splits the unsigned range at 2^31 or 2^63. Clang computes both
+# signed conversions. GCC takes the branch selected by the comparison.
 asm fragment MipsUnsigned threshold size read insert sign
-  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
-  clobber f0 f2 fcc0
-  instructions
-    .set push
-    .set noreorder
-    dmtc1 %[bits], $f0
-    ori %[result], $zero, {threshold}
-    dsll32 %[result], %[result], 16
-    dmtc1 %[result], $f2
-    c.le.d $fcc0, $f2, $f0
-    bc1t $fcc0, 1f
-    nop
-    trunc.{size}.d $f2, $f0
-    b 2f
-    {read} %[result], $f2
-    1: sub.d $f0, $f0, $f2
-    trunc.{size}.d $f2, $f0
-    {read} %[result], $f2
-    nor %[result], %[result], $zero
-    {insert} %[result], $zero, {sign}, 1
-    nor %[result], %[result], $zero
-    2:
-    .set pop
+  static for eager in [true false]
+    static if eager
+      target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float __clang__
+      operand scratch bits
+      clobber $f4
+    static else
+      target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
+    instructions .. input:!$f0 limit:!$f2 flag:!$fcc0 tmp:$f4
+      .set push
+      .set noreorder
+      dmtc1 %[bits], input
+      ori %[result], $zero, {threshold}
+      dsll32 %[result], %[result], 16
+      dmtc1 %[result], limit
+      static if eager
+        sub.d tmp, input, limit
+        trunc.{size}.d tmp, tmp
+        {read} %[result], tmp
+        ori %[bits], $zero, 1
+        dsll %[bits], %[bits], {sign}
+        xor %[result], %[result], %[bits]
+        trunc.{size}.d tmp, input
+        {read} %[bits], tmp
+        c.olt.d flag, input, limit
+        movt %[result], %[bits], flag
+      static else
+        c.le.d flag, limit, input
+        bc1t flag, 1f
+        nop
+        trunc.{size}.d limit, input
+        b 2f
+        {read} %[result], limit
+        1: sub.d input, input, limit
+        trunc.{size}.d limit, input
+        {read} %[result], limit
+        nor %[result], %[result], $zero
+        {insert} %[result], $zero, {sign}, 1
+        nor %[result], %[result], $zero
+        2:
+      .set pop
 
-# The baseline SSE2 conversion of two adjacent unsigned words executes
-# both signed conversions around 2^31. Its exceptional result and flags
-# can differ from truncating two scalar 64-bit results to a word.
-asm fn machine_f64_trunc_u32:ConvertBits
+asm fn machine_f64_trunc_u32 bits:word -> result:u32
   target aarch64
   clobber v16
   | fmov d16, %[bits]
@@ -119,7 +149,7 @@ asm fn machine_f64_trunc_u32:ConvertBits
   target x86_64
   clobber xmm0
   | movq %[bits], %%xmm0
-  | cvttsd2si %%xmm0, %[result]
+  | cvttsd2si %%xmm0, %q[result]
   target __riscv __LP64__ __riscv_d
   clobber ft0
   | fmv.d.x ft0, %[bits]
@@ -133,66 +163,86 @@ asm fn machine_f64_trunc_u32:ConvertBits
   clobber d0
   | vmov d0, %Q[bits], %R[bits]
   | vcvt.u32.f64 s0, d0
-  | vmov %Q[result], s0
-  | mov %R[result], #0
+  | vmov %[result], s0
   expand MipsUnsigned 0x41e0 w mfc1 dins 31
 end
-asm fn narrow_f64_trunc_u32 low high -> result
+
+# Clang converts both the original and biased inputs. Supply the
+# negative 2^31 constant in the lanes that hold values.
+asm fragment BiasedWords()
+  cvttpd2dq lane, raw
+  movdqa raw, mask
+  psrad $31, mask
+  ..body
+  addpd bias, lane
+  cvttpd2dq lane, bias
+  pand mask, bias
+  por raw, bias
+
+asm fn narrow_f64_trunc_u32 low high:u32 -> result:u32
   target __riscv __ILP32__ __riscv_d
   clobber ft0
-  | addi sp, sp, -16
-  | sw %[low], 0(sp)
-  | sw %[high], 4(sp)
-  | fld ft0, 0(sp)
-  | addi sp, sp, 16
-  | fcvt.wu.d %[result], ft0, rtz
-  target __i386__ __SSE2__
-  clobber xmm0 xmm1 xmm2
-  | subl $16, %%esp
-  | movl %k[low], (%%esp)
-  | movl %k[high], 4(%%esp)
-  | movl $0, 8(%%esp)
-  | movl $0x41e00000, 12(%%esp)
-  | movq (%%esp), %%xmm0
-  | movq 8(%%esp), %%xmm1
-  | addl $16, %%esp
-  | movapd %%xmm1, %%xmm2
-  | cmplepd %%xmm0, %%xmm1
-  | andpd %%xmm1, %%xmm2
-  | pslld $31, %%xmm1
-  | subpd %%xmm2, %%xmm0
-  | cvttpd2dq %%xmm0, %%xmm0
-  | pxor %%xmm1, %%xmm0
-  | movd %%xmm0, %k[result]
+  instructions
+    addi sp, sp, -16
+    sw %[low], 0(sp)
+    sw %[high], 4(sp)
+    fld ft0, 0(sp)
+    addi sp, sp, 16
+    fcvt.wu.d %[result], ft0, rtz
+  static for eager in [true false]
+    static if eager
+      target __i386__ __SSE2__ __clang__
+      clobber xmm3
+    static else
+      target __i386__ __SSE2__
+    instructions .. lane raw mask:!%xmm[0..3] bias:%xmm3
+      movd %[low], lane
+      movd %[high], raw
+      punpckldq raw, lane
+      static if eager
+        expand BiasedWords()
+          movl $0xc1e00000, %[result]
+          movd %[result], bias
+          psllq $32, bias
+        movd bias, %[result]
+      static else
+        movl $0x41e00000, %[result]
+        movd %[result], raw
+        psllq $32, raw
+        movapd raw, mask
+        cmplepd lane, raw
+        andpd raw, mask
+        pslld $31, raw
+        subpd mask, lane
+        cvttpd2dq lane, lane
+        pxor raw, lane
+        movd lane, %[result]
 end
+
 asm fn packed_f64x2_trunc_u32 a b -> pair
   target x86_64 __AVX512F__
   clobber xmm0 xmm1
-  | vmovq %[a], %%xmm0
-  | vmovq %[b], %%xmm1
-  | vunpcklpd %%xmm1, %%xmm0, %%xmm0
-  | vcvttpd2udq %%zmm0, %%ymm0
-  | vmovq %%xmm0, %[pair]
+  instructions
+    vmovq %[a], %xmm0
+    vmovq %[b], %xmm1
+    vunpcklpd %xmm1, %xmm0, %xmm0
+    vcvttpd2udq %zmm0, %ymm0
+    vmovq %xmm0, %[pair]
   target x86_64 __clang__
-  clobber xmm0 xmm1 xmm2 xmm3 r11
-  | movq %[a], %%xmm0
-  | movq %[b], %%xmm1
-  | unpcklpd %%xmm1, %%xmm0
-  | cvttpd2dq %%xmm0, %%xmm1
-  | movdqa %%xmm1, %%xmm2
-  | psrad $31, %%xmm2
-  | movabsq $0xc1e0000000000000, %%r11
-  | movq %%r11, %%xmm3
-  | unpcklpd %%xmm3, %%xmm3
-  | addpd %%xmm3, %%xmm0
-  | cvttpd2dq %%xmm0, %%xmm3
-  | pand %%xmm2, %%xmm3
-  | por %%xmm1, %%xmm3
-  | movq %%xmm3, %[pair]
+  clobber xmm[0..4] r11
+  instructions .. lane raw mask bias:%xmm[0..4]
+    movq %[a], lane
+    movq %[b], raw
+    unpcklpd raw, lane
+    expand BiasedWords()
+      movabsq $0xc1e0000000000000, %r11
+      movq %r11, bias
+      unpcklpd bias, bias
+    movq bias, %[pair]
 end
 
 # Unsigned truncation follows the target ABI, including intermediate arithmetic.
-# VFP converts two unsigned 32-bit halves; MIPS partitions at 2^63. RV64 and
+# VFP converts two unsigned 32-bit halves. MIPS partitions at 2^63. RV64 and
 # Power8 have an unsigned 64-bit instruction.
 # Unsigned conversion follows FCVTZU on AArch64. Baseline x86 performs
 # both signed conversions around 2^63, including their sticky flags. A
@@ -208,16 +258,17 @@ asm fn machine_f64_trunc_u64:ConvertBits
   | vcvttsd2usi %%xmm0, %[result]
   target x86_64
   clobber r10 r11 xmm0 xmm1
-  | movq %[bits], %%xmm0
-  | cvttsd2si %%xmm0, %%r10
-  | movabsq $0x43e0000000000000, %%r11
-  | movq %%r11, %%xmm1
-  | subsd %%xmm1, %%xmm0
-  | cvttsd2si %%xmm0, %[result]
-  | movq %%r10, %%r11
-  | sarq $63, %%r11
-  | andq %%r11, %[result]
-  | orq %%r10, %[result]
+  instructions
+    movq %[bits], %xmm0
+    cvttsd2si %xmm0, %r10
+    movabsq $0x43e0000000000000, %r11
+    movq %r11, %xmm1
+    subsd %xmm1, %xmm0
+    cvttsd2si %xmm0, %[result]
+    movq %r10, %r11
+    sarq $63, %r11
+    andq %r11, %[result]
+    orq %r10, %[result]
   target __riscv __LP64__ __riscv_d
   clobber ft0
   | fmv.d.x ft0, %[bits]
@@ -230,71 +281,76 @@ asm fn machine_f64_trunc_u64:ConvertBits
   expand MipsUnsigned 0x43e0 l dmfc1 dinsu 63
   target __arm__ __ARM_PCS_VFP
   clobber d4 d5 d6 d7
-  | vmov d7, %Q[bits], %R[bits]
-  | vldr d4, 1f
-  | vldr d5, 2f
-  | vmul.f64 d6, d7, d4
-  | vcvt.u32.f64 s12, d6
-  | vcvt.f64.u32 d4, s12
-  | vmov %R[result], s12
-  | vmls.f64 d7, d4, d5
-  | vcvt.u32.f64 s14, d7
-  | vmov %Q[result], s14
-  | b 3f
-  | .p2align 3
-  | 1: .quad 0x3df0000000000000
-  | 2: .quad 0x41f0000000000000
-  | 3:
+  instructions
+    vmov d7, %Q[bits], %R[bits]
+    vldr d4, 1f
+    vldr d5, 2f
+    vmul.f64 d6, d7, d4
+    vcvt.u32.f64 s12, d6
+    vcvt.f64.u32 d4, s12
+    vmov %R[result], s12
+    vmls.f64 d7, d4, d5
+    vcvt.u32.f64 s14, d7
+    vmov %Q[result], s14
+    b 3f
+    .p2align 3
+    1: .quad 0x3df0000000000000
+    2: .quad 0x41f0000000000000
+    3:
 end
 
-# i386 converts through the x87 control word. The two word outputs use
-# separate register pairs on this 32-bit ABI.
-pub fragment I386Unsigned()
-  | subl $24, %%esp
-  | movl %k[low], (%%esp)
-  | movl %k[high], 4(%%esp)
-  | movl $0, 8(%%esp)
-  | movl $0x43e00000, 12(%%esp)
-  | movl $0, 20(%%esp)
-  | movsd (%%esp), %%xmm0
-  | comisd 8(%%esp), %%xmm0
-  | jb 1f
-  | subsd 8(%%esp), %%xmm0
-  | movl $0x80000000, 20(%%esp)
-  | 1: movsd %%xmm0, (%%esp)
-  | fnstcw 18(%%esp)
-  | movzwl 18(%%esp), %k[part]
-  | orl $0xc00, %k[part]
-  | movw %w[part], 16(%%esp)
-  | fldl (%%esp)
-  | fldcw 16(%%esp)
-  | fistpll (%%esp)
-  | fldcw 18(%%esp)
-  | movl 20(%%esp), %k[part]
-  | xorl %k[part], 4(%%esp)
+# Read both halves of the x87 result after one conversion. Keep
+# the temporary stack frame inside the assembly worker.
+asm fragment X87Frame size
+  instructions
+    subl ${size}, %esp
+    movl %[low], (%esp)
+    movl %[high], 4(%esp)
+    ..body
+    movl (%esp), %[part]
+    movl 4(%esp), %[upper]
+    addl ${size}, %esp
 
-asm fn unsigned_x87_low:X87Part
-  target __i386__ __SSE2__
-  clobber st xmm0
-  expand I386Unsigned()
-  | movl (%%esp), %k[part]
-  | addl $24, %%esp
-end
-
-asm fn unsigned_x87_high:X87Part
-  target __i386__ __SSE2__
-  clobber st xmm0
-  expand I386Unsigned()
-  | movl 4(%%esp), %k[part]
-  | addl $24, %%esp
+asm fn unsigned_x87:X87Bits
+  static for reversed in [true false]
+    static if reversed
+      target __i386__ __SSE2__ __clang__
+      clobber xmm1
+    static else
+      target __i386__ __SSE2__
+    clobber st xmm0
+    expand X87Frame 24
+      movl $0, 8(%esp)
+      movl $0x43e00000, 12(%esp)
+      movl $0, 20(%esp)
+      movsd (%esp), %xmm0
+      static if reversed
+        movsd 8(%esp), %xmm1
+        ucomisd %xmm0, %xmm1
+        ja 1f
+      static else
+        comisd 8(%esp), %xmm0
+        jb 1f
+      subsd 8(%esp), %xmm0
+      movl $0x80000000, 20(%esp)
+      1: movsd %xmm0, (%esp)
+      fnstcw 18(%esp)
+      movzwl 18(%esp), %k[part]
+      orl $0xc00, %k[part]
+      movw %w[part], 16(%esp)
+      fldl (%esp)
+      fldcw 16(%esp)
+      fistpll (%esp)
+      fldcw 18(%esp)
+      movl 20(%esp), %k[part]
+      xorl %k[part], 4(%esp)
 end
 
 # The Arm soft-float ABI maps NaN to zero. RV32 compiler-rt saturates
 # positive NaNs to the maximum and negative NaNs to zero.
-asm fn software_unsigned_nan() -> upper
+asm fn software_unsigned_nan() -> upper:u32
   target __arm__ __ARM_EABI__
-  | mov %Q[upper], #0
-  | mov %R[upper], #0
+  | mov %[upper], #0
   target __riscv __ILP32__
   | li %[upper], 1
 end
@@ -319,50 +375,23 @@ asm fn machine_f64_rint_i64:ConvertBits
   | fctid 0, 0
   | mfvsrd %[result], 0
   target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
-  clobber f0
+  clobber $f0
   | dmtc1 %[bits], $f0
   | cvt.l.d $f0, $f0
   | dmfc1 %[result], $f0
 end
 
-pub fragment X87Rint()
-  | subl $8, %%esp
-  | movl %k[low], (%%esp)
-  | movl %k[high], 4(%%esp)
-  | fldl (%%esp)
-  | fistpll (%%esp)
-
-asm fn rint_x87_low:X87Part
+asm fn rint_x87:X87Bits
   target __i386__ __SSE2__
   clobber st
-  expand X87Rint()
-  | movl (%%esp), %k[part]
-  | addl $8, %%esp
+  expand X87Frame 8
+    fldl (%esp)
+    fistpll (%esp)
 end
 
-asm fn rint_x87_high:X87Part
-  target __i386__ __SSE2__
-  clobber st
-  expand X87Rint()
-  | movl 4(%%esp), %k[part]
-  | addl $8, %%esp
-end
-
-# The hard- and soft-float Arm ABIs raise invalid when llrint overflows.
-# The RV32 soft integer conversion saturates without changing floating flags.
-asm fn software_round_flags() -> invalid
+asm fn abi_rounding()
   target __arm__ __ARM_FP __ARM_EABI__
-  | mov %Q[invalid], #1
-  | mov %R[invalid], #0
   target __riscv __ILP32__
-  | li %[invalid], 0
-end
-
-asm fn arm_signal_invalid zero
-  target __arm__ __ARM_FP __ARM_EABI__
-  clobber s0
-  | vmov s0, %Q[zero]
-  | vdiv.f32 s0, s0, s0
 end
 
 asm fn machine_f64_floor_i64:ConvertBits
@@ -380,38 +409,9 @@ end
 static for F in [f32, f64]
   ambient fn checked_{F}_i32 = F.trunc_i32
   ambient fn checked_{F}_i64 = F.trunc_i64
-  ambient fn rounded_{F} = F.rint
+  ambient fn whole_{F} = F.llrint
 
-  # Decode the integer part of a finite nonnegative IEEE magnitude known to fit.
-  fn integral_magnitude_{F} mag -> whole
-    static unit := 1 << F.fraction_bits
-    static integral := F.exponent_bias + F.fraction_bits
-    exponent := mag >> F.fraction_bits
-    if exponent < F.exponent_bias return 0
-    significand := (mag & (unit - 1)) | unit
-    if exponent < integral return significand >> (integral - exponent)
-    return significand << (exponent - integral)
-
-  # Round in the original precision. The remaining significand is an exact
-  # integer, so reconstruct it directly without a second floating conversion.
-  fn software_rint_{F} value:F bits invalid -> result
-    static mask := F.msb_mask - 1
-    sign := bits >> (F.bit_width - 1)
-    mag := bits & mask
-    limit := (F.exponent_bias + 63) << F.fraction_bits
-    if mag >= limit
-      if mag == limit && sign != 0 return i64.min.bits
-      if invalid & 1 != 0
-        invoke arm_signal_invalid 0 ?
-      if sign != 0 return i64.min.bits
-      return i64.max
-    if mag < ((F.exponent_bias + F.fraction_bits) << F.fraction_bits)
-      rounded := rounded_{F}(value)?
-      mag = rounded.bits & mask
-    whole := integral_magnitude_{F}(mag)?
-    if sign != 0 return 0 -% whole
-    return whole
-
+ambient fn rounded_f64 = f64.rint
 ambient fn widen_rint = f64.from_f32
 ambient fn checked_f64_u32 = f64.trunc_u32
 ambient fn checked_f64_u64 = f64.trunc_u64
@@ -419,17 +419,21 @@ ambient fn from_integer = f64.from_i64
 ambient fn below_integer = f64.lt
 
 # Targets without a machine variant can still convert representable values.
-static for precision width in [f32 i32, f32 i64, f64 i32, f64 i64]
+pub fn native_f32_trunc_i32 value:f32 -> result
+  let raw:i32
+  if try invoke machine_f32_trunc_i32(u32(value.bits), raw) return i64(raw).bits
+  return checked_f32_i32(value)?
+
+static for precision width in [f32 i64, f64 i32, f64 i64]
   pub fn native_{precision}_trunc_{width} value:precision -> result
     if try invoke machine_{precision}_trunc_{width} value.bits result return
     return checked_{precision}_{width}(value)?
 
 pub fn native_f64_trunc_u32 value:f64 -> result
   bits := value.bits
-  let raw:word
-  if try invoke machine_f64_trunc_u32 bits raw return raw.low
-  low high := ..bits
-  if try invoke narrow_f64_trunc_u32 low high raw return raw.low
+  let small:u32
+  if try invoke machine_f64_trunc_u32 bits small return small.bits
+  if try invoke narrow_f64_trunc_u32(u32(bits.low), u32(bits.high), small) return small.bits
   return checked_f64_u32(value)?
 
 pub fn native_f64x2_trunc_u32 a b:f64 -> x y
@@ -440,37 +444,36 @@ pub fn native_f64x2_trunc_u32 a b:f64 -> x y
 pub fn native_f64_trunc_u64 value:f64 -> result
   raw := value.bits
   if try invoke machine_f64_trunc_u64 raw result return
-  let lo hi nan_upper:word
-  low high := ..raw
-  if try invoke unsigned_x87_low low high lo
-    invoke unsigned_x87_high low high hi ?
-    return (hi.low << 32) | lo.low
+  let lo hi:u32
+  if try invoke unsigned_x87(u32(raw.low), u32(raw.high), lo, hi)
+    return (hi.bits << 32) | lo.bits
+  let nan_upper:u32
   # These soft conversions truncate the encoded magnitude without touching FP state.
   if try invoke software_unsigned_nan nan_upper
     if raw.msb != 0 return 0
     exponent, fraction := raw.bits[f64.fraction_bits,f64.exponent_bits], raw.bits[..f64.fraction_bits]
     if exponent < f64.exponent_bias return 0
-    if exponent == 2047 && fraction != 0 && (nan_upper & 1) == 0 return 0
-    if exponent >= 1087 return word.max
-    return integral_magnitude_f64(raw)?
+    if exponent == 2047 && fraction != 0 && nan_upper == 0 return 0
+    if exponent >= f64.exponent_bias + 64 return word.max
+    static integral := f64.exponent_bias + f64.fraction_bits
+    significand := fraction | (1 << f64.fraction_bits)
+    if exponent < integral return significand >> (integral - exponent)
+    return significand << (exponent - integral)
   return checked_f64_u64(value)?
 
 pub fn native_f64_rint_i64 value:f64 -> result
   bits := value.bits
   if try invoke machine_f64_rint_i64 bits result return
-  let lo hi invalid:word
-  low high := ..bits
-  if try invoke rint_x87_low low high lo
-    invoke rint_x87_high low high hi ?
-    return (hi.low << 32) | lo.low
-  if try invoke software_round_flags invalid return software_rint_f64(value, bits, invalid)?
+  let lo hi:u32
+  if try invoke rint_x87(u32(bits.low), u32(bits.high), lo, hi)
+    return (hi.bits << 32) | lo.bits
+  if try invoke abi_rounding() return whole_f64(value)?
   return checked_f64_i64(rounded_f64(value)?)?
 
 pub fn native_f32_rint_i64 value:f32 -> result
   bits := value.bits
   if try invoke machine_f32_rint_i64 bits result return
-  let invalid:word
-  if try invoke software_round_flags invalid return software_rint_f32(value, bits, invalid)?
+  if try invoke abi_rounding() return whole_f32(value)?
   return native_f64_rint_i64(widen_rint(value)?)?
 
 pub fn native_f64_floor_i64 value:f64 -> result
