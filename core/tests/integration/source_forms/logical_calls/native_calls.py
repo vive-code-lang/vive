@@ -80,23 +80,23 @@ pub fn caller(mode x) -> key, note width=13
 
     def test_protected_forwarding(self):
         source = """places: word
-fragment Plain place left value
-  left = value
+fragment Plain place left raw
+  left = raw
 fragment Protected place right {value}
   right = {value}
-fragment Echo v
+fragment Echo v place seen
   seen = word(v)
-fragment Pair place left place right local {value}
+fragment Pair place left raw place right local {value}
   {value} := 17
   expand Plain ..
   expand Protected(..)
-pub fn caller(value) -> first second third
+pub fn caller(raw) -> first second third
   let seen:word
   expand Pair(first, .., second)
-  expand Echo (value in 0..5)
+  expand Echo((raw in 0..5), seen)
   return first, second, seen
 """
-        explicit = source.replace("expand Plain ..", "expand Plain left value").replace(
+        explicit = source.replace("expand Plain ..", "expand Plain left raw").replace(
             "expand Protected(..)", "expand Protected(right, {value})")
         for text in (source, explicit):
             fn = self.export(text, [WORD])

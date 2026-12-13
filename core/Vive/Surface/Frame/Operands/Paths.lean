@@ -141,8 +141,11 @@ structure FrameActual where
   mode? : Option Token
   value : CallOperand
   label? : Option Token := none
+  origin? : Option Token := none
   deriving Inhabited
 
-def FrameActual.place (name : String) : FrameActual := ⟨none,.place name,none⟩
+def FrameActual.atName (t : Token) : FrameActual := {mode?:=none,value:=.place t.text,origin?:=some t}
+
+def FrameActual.place (name : String) : FrameActual := {mode?:=none,value:=.place name}
 
 end Vive.Surface.Frame

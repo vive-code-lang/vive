@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.State
 import Vive.Surface.Frame.Range
+import Vive.Surface.Frame.Logical
 
 /-! Align written operands and forwarded names with a declaration.
     The editor and both call readers use the same position and override rules. -/
@@ -28,11 +29,20 @@ def forwardPlaces (args fields : List α) (spelling : α → String) : Except St
   | .invalid => .error invalidRange
   | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
+/-- A fragment forwards its own inputs and locals, in the same way
+    as a nested template. A bare role never sees a caller by accident. -/
+def State.role? (s : State) (label : Token) : Option Token := do
+  let some inputs := s.fragment? label.toSite | return label
+  if s.workerInput inputs label.text then return label
+  let (text,marks) ← inputs.find? label.text
+  return Logical.markedName {label with text,role:=.forwarded} marks false
+
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
-def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : String → α) : Compile α :=
+def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : Token → α) : Compile α := do
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else if live && !s.cursor.hasPlace key then problem site (missingPlace key)
-  else pure (place key)
+  let some t := s.role? (site.toSite.token key) | problem site (missingPlace key)
+  if live && !s.cursor.hasPlace t.text then problem site (missingPlace key)
+  return place t
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn. -/
 def forwardActuals (site : Token) (args : List String) (fields : List β)
@@ -40,7 +50,7 @@ def forwardActuals (site : Token) (args : List String) (fields : List β)
   expandRangeM site args fields (· == "..") fun _ omitted => do
     let s ← get
     omitted.mapM fun field =>
-      s.forwardRole site (key field) (live field) id
+      s.forwardRole site (key field) (live field) (·.text)
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

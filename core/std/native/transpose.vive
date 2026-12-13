@@ -228,7 +228,8 @@ static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
 # Visit complete strips from left to right within each row block.
 # Slide the last block back to cover either edge. A refused strip
 # leaves the preceding strips visible to the caller.
-pub fragment VisitStrips syntax width syntax span syntax worker
+pub fragment VisitStrips syntax width syntax span syntax worker place dst place src rows columns sp dp side height
+  let blocks col d dst_bytes n row s src_bytes stride:word
   stride = 8 *% sp
   row = 0
   while row < rows
@@ -248,7 +249,7 @@ pub fragment VisitStrips syntax width syntax span syntax worker
     row += n
 
 pub fn transpose_strips:Matrix
-  let blocks col d dst_bytes n row s src_bytes stride side height:word
+  let side height:word
   static for width in [2, 4, 8]
     if size == width
       side = 16 / width
@@ -256,7 +257,7 @@ pub fn transpose_strips:Matrix
       height = rows
       # Split long strips when many source rows map to the same cache sets.
       if (sp & 511) == 0 && rows >= 512 / width then height = 256 / width
-      expand VisitStrips width 8 copy_{width}
+      expand VisitStrips width 8 copy_{width} ..
       return
   fail
 
@@ -518,14 +519,14 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
 
 # complete_matrix checks the packed extent n * parts and the planar
 # extent (parts - 1) * pitch + n, so neither offset can wrap.
-pub fragment BytePlanes syntax n syntax parts syntax pitch
+pub fragment BytePlanes syntax n syntax parts syntax pitch place pixel place plane
   for i in ..n
     static for p in ..parts
       pixel = i *% parts +% p
       plane = p *% pitch +% i
       ..body
 
-pub fragment FittedMatrix
+pub fragment FittedMatrix place dst place src rows columns sp dp size place stride place total
   total = rows * size
   stride = columns * size
   guard dp >= total
@@ -541,7 +542,7 @@ end
 pub fn transpose_bands:Matrix
   let stride total:word
   if !try invoke has_neon() fail
-  expand FittedMatrix
+  expand FittedMatrix ..
   if size > 1 && sp == stride && (columns == 2 || columns == 4)
     if try invoke packed_columns(..) return
   band_columns(..)?
@@ -562,8 +563,8 @@ fn band_columns:Matrix
   fail
 
 fn complete_matrix:Matrix
-  let blocks col d dst_bytes n pixel plane row s src_bytes stride total:word
-  expand FittedMatrix
+  let pixel plane stride total:word
+  expand FittedMatrix ..
   # One packed row or column is a contiguous copy.
   if (rows == 1 && dp == size) || (columns == 1 && sp == size)
     for i in ..max(total, stride)
@@ -576,14 +577,14 @@ fn complete_matrix:Matrix
     if dp == rows
       static for parts in [2, 3, 4, 8]
         if rows == parts
-          expand BytePlanes columns parts sp
+          expand BytePlanes columns parts sp ..
             dst[pixel] = src[plane]
           return
     # Below four columns the strip kernels cannot separate byte fields.
     if sp == columns
       static for parts in [2, 3]
         if columns == parts
-          expand BytePlanes rows parts dp
+          expand BytePlanes rows parts dp ..
             dst[plane] = src[pixel]
           return
     guard rows >= 16
@@ -591,28 +592,28 @@ fn complete_matrix:Matrix
     height = 256
     static for span in [16, 8, 4]
       if columns >= span
-        expand VisitStrips 1 span byte_strip_{span}
+        expand VisitStrips 1 span byte_strip_{span} ..
         return
     fail
   if try invoke band_columns(..) return
   transpose_strips(..)?
 
-pub fragment TryPackedPanel
-  regular = word(group_pitch == group_rows * input_pitch || (group_rows == 8 && cell <= 4))
+pub fragment TryPackedPanel place dst place src first syntax layout cell columns rows used
+  regular := word(layout.group_pitch == layout.group_rows * layout.input_pitch || (layout.group_rows == 8 && cell <= 4))
   if rows != 0 && columns == 8 && regular != 0
     if try invoke has_neon()
-      if used < output_pitch
+      if used < layout.output_pitch
         for i in ..dst.len
           dst[i] = 0
-    start = first * cell
+    start := first * cell
     static for item side _ in PanelShapes
-      if item == item_bytes && side == tile_side
+      if item == layout.item_bytes && side == layout.tile_side
         static for variant width in [wide 64, small 32]
-          if ((output_pitch | used) & (width - 1)) == 0
+          if ((layout.output_pitch | used) & (width - 1)) == 0
             static height := width / (item * side * side)
-            stride = if group_rows == 8 && height >= 8 then group_pitch else min(height, 8) * input_pitch
-            if try invoke panel_{variant}_{item}_{side}(dst, src[start..], output_pitch input_pitch rows stride) return
-  expand CopyPanel
+            stride := if layout.group_rows == 8 && height >= 8 then layout.group_pitch else min(height, 8) * layout.input_pitch
+            if try invoke panel_{variant}_{item}_{side}(dst, src[start..], layout.output_pitch layout.input_pitch rows stride) return
+  expand CopyPanel ..
 
 instantiate MatrixTranspose(transpose_matrix, [1, 2, 4, 8], [complete_matrix])
 instantiate TransposedPanels TryPackedPanel

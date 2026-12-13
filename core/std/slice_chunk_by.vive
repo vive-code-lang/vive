@@ -67,10 +67,10 @@ namespace slice_chunk_by
     pack scan ..
 
   pub fn finish<T> edit data take scan -> groups, part:T[]@data ! scan
-    let len next_end next_first start stop:word
+    let next_end next_first:word
     with move scan as ..
       if stopped != 1
         select.nz edge back first end
         guard cut == edge
-      expand PublishCut()
+      expand PublishCut ..
       pack groups next_first next_end

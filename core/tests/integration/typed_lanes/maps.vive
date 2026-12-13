@@ -3,7 +3,7 @@ import std.view_fold (ColumnSums, PairwiseColumnSums, PairwiseSum, RowSums)
 import std.byte_views (byte_split_mut)
 import "../../fixtures/media/planar.vive" (sws_planar_rgb)
 
-fragment AddRows syntax output syntax start local i offset x y
+fragment AddRows output start place bank first second
   for i in start..16
     offset := 4 * i
     x := bank.u32le[@first +% offset]
@@ -13,7 +13,7 @@ fragment AddRows syntax output syntax start local i offset x y
 # Two rows of one mutable view can coincide or overlap in either direction.
 pub fn add_rows(edit bank:mutbytes, dest source pitch start:word)
   first second := dest *% pitch, source *% pitch
-  expand AddRows first start
+  expand AddRows first start ..
 
 # Multiplication can wrap and move two rows closer together. At index
 # word.max / 68 the product fits, but adding the tag offset wraps.
@@ -22,7 +22,7 @@ static for (name, mask) in [(tagged_rows,255), (wrapped_rows,0xffffffffffffffff)
     first := (dest & mask) *% 68
     second := (source & mask) *% 68
     guard bank[first +% 64] != 0, bank[second +% 64] != 0
-    expand AddRows first 0
+    expand AddRows first 0 ..
 
 # The last input can have its own checked row tag or a raw byte offset.
 static for (name, tagged) in [(tagged_sum,true), (offset_sum,false)]
@@ -33,7 +33,7 @@ static for (name, tagged) in [(tagged_sum,true), (offset_sum,false)]
     static if tagged
       second = (right & 255) *% 68
       guard bank[second +% 64] != 0
-    expand AddRows output 0
+    expand AddRows output 0 ..
 
 # A final short group also works for big-endian comparisons.
 pub fn brighten(edit bank:mutbytes, first second:word)
@@ -170,16 +170,16 @@ pub fn shared_product(src:bytes, edit dst:mutbytes, n:word)
     select.lt value u32.max wide adjusted 23
     dst.u32le[@4 * i] = value.low
 
-fragment WriteSums syntax rows
+fragment WriteSums syntax rows place dst n local pos src
   expand RowSums rows n 4 src pos (src.f32le[@pos])
   static for j, value row in rows
     dst.f32le[@4 * j] = value
 
 pub fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
-  expand WriteSums [aa a, bb b, cc c, dd d, ee e]
+  expand WriteSums [aa a, bb b, cc c, dd d, ee e] ..
 
 pub fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
-  expand WriteSums [aa a, bb b, cc c, dd d]
+  expand WriteSums [aa a, bb b, cc c, dd d] ..
 
 static for bits in [32 64]
   pub fn pairwise_sum{bits}(edit dst:mutbytes, leaves:word)

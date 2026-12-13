@@ -110,6 +110,6 @@ static for name floor op in [
             expand RoundIntegralBits 32 23 true true bits IntegerRounding::Downward value
           static if floor == 0
             width signed direction := 32, 1, IntegerRounding::NearestEven
-            expand SaturateIntegerBits f32 u32 true false 0
+            expand SaturateIntegerBits .. f32 u32 true false 0
           dst.u32le[@4*i] = value
         return

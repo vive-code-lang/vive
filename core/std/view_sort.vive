@@ -18,10 +18,10 @@ pub family ViewHeapSort ties=HeapTies::KeepEqual
       order = order == 2
 
   fn sift<T:ord> edit child val base start stop
-    expand IndexedSift child compare_at view_swap_at
+    expand IndexedSift child compare_at view_swap_at ..
 
   fn heap<T:ord> edit child val base end
-    expand IndexedHeap view_swap_at sift
+    expand IndexedHeap view_swap_at sift ..
 
 places: word
 places child:mutview<T>
@@ -75,23 +75,20 @@ namespace view
 
   # Select the middle of three keys. Ties follow the given position order.
   pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
-    let order smaller larger:word
-    expand IndexedPivot view_compare_at
+    expand IndexedPivot view_compare_at ..
 
   fn partition<T:ord> edit child val base end -> low high
     let pivot
     last := end - 1
     mid := base + ((end - base) >> 1)
     invoke median_index child base .. ?
-    let left i order step equal:word
-    expand Partition child view_compare_at view_swap_at
+    expand Partition child view_compare_at view_swap_at ..
 
   fn quick<T:ord> edit child val base end limit
-    expand IndexedQuick ..
+    expand IndexedQuick child ..
 
   fn direction<T:ord> edit child val n -> direction
-    let i prior order:word
-    expand IndexedDirection view_compare_at
+    expand IndexedDirection child view_compare_at ..
 
   pub fn sort_unstable<T:ord> edit child
     n := child.len
@@ -107,6 +104,5 @@ namespace view
         j := last - i
         swap_at child i j ?
       return
-    let complete width limit:word
-    expand IndexedFinish view_insertion view_quick
+    expand IndexedFinish view_insertion view_quick ..
     done:

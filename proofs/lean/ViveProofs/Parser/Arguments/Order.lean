@@ -153,7 +153,10 @@ def framePlace (site : Token) (gap : FrameActual) (c : Callable) (views : Callab
   let name := inputLabel (inputLabels c.frame.logical) f.name
   match frameSources site gap c views s f with
   | some input => some input
-  | none => if name == anonymousResult || (f.live && !s.cursor.hasPlace name) then none else some (.place name)
+  | none =>
+    match s.role? ((gap.operand site.toSite).site.token name) with
+    | none => none
+    | some t => if name == anonymousResult || (f.live && !s.cursor.hasPlace t.text) then none else some (.atName t)
 
 /-- Overrides keep their modes and selectors. Unspecified positions
     use the range's source and preserve declaration order. -/
@@ -177,9 +180,17 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     cases value with
     | some n => cases h; exact ⟨rfl,rfl⟩
     | none =>
-      simp [State.forwardRole,reads_ite,refused,reads_pure] at h
-      obtain ⟨named,live,rfl,rfl⟩ := h
-      simpa [named] using live)
+      have changeName (here : Site) (name : String) :
+          (here.token "..").toSite.token name = here.token name := rfl
+      simp only [State.forwardRole,reads_ite,refused,changeName] at h
+      generalize s.role? ((gap.operand site.toSite).site.token
+        (inputLabel (inputLabels c.frame.logical) f.name)) = role at h ⊢
+      cases role with
+      | none => simp [refused] at h
+      | some t =>
+        simp [reads_ite,refused,reads_pure] at h
+        obtain ⟨named,live,rfl,rfl⟩ := h
+        simpa [named] using live)
   refine ⟨rfl,?_,ys,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

@@ -30,13 +30,20 @@ structure LocalMark where
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
+structure StatementInputs where
+  definition : String × Nat
+  find? : String → Option (String × LocalMarks)
+
 /-- An instantiation can introduce declarations under an existing
     provider name. Only operands from that instantiation see them. -/
 structure ModuleSite where
   file : String
   instance? : Option Nat := none
+  /-- Authored statement tokens can only forward names in their own
+      invocation. This lookup travels with a deferred operand. -/
+  inputs? : Option StatementInputs := none
 
-/-- A forwarded expression carries its marks. Only a fresh local can
+/-- A forwarded expression carries its marks. Only a fresh place can
     introduce a literal member with its own name. -/
 structure LocalKey where
   marks : LocalMarks := []
@@ -73,6 +80,7 @@ structure RowOrigin where
   scopeMarker : Bool := false
   file : Option String := none
   instance? : Option Nat := none
+  statement? : Option (String × Nat) := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
   caller : Substitution.Bindings := {}
@@ -139,7 +147,14 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
     (scope.keys.find? key).bind fun entry =>
       (entry.marks.lookup offset).map (scope.annotate suffix key entry.declared)
 
-def RowOrigin.literal? (o : RowOrigin) := o.file.map (ModuleSite.mk · o.instance?)
+def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMarks) := do
+  let text ← o.caller[key]?
+  let role := (o.fragment.bind (·.keys[key]?)).getD {}
+  guard (!(role.modules.lookup 0).any (·.inputs?.isSome))
+  return (text,role.marks.reverse)
+
+def RowOrigin.literal? (o : RowOrigin) :=
+  o.file.map fun file => {file,instance? := o.instance?,inputs? := o.statement?.map (⟨·,o.input?⟩) : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal
     uses its provider. An argument retains the module that supplied

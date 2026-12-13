@@ -3255,6 +3255,28 @@ For `x = 255`, this returns 510. With `expand Twice(word, n, x + 1)`,
 the addition in the argument uses bytes and refuses at 255. Write
 `word(x) + 1` to widen before adding.
 
+Pass every caller place that the body uses. In this example the
+`..` in `next(..)` selects the fragment input named `n`.
+
+```vive
+fn next(edit n:word):word
+  n += 1
+  return n
+
+fragment Advance(place n, place dst)
+  dst = next(..)?
+
+fn count(n:word):word
+  steps := 0
+  let total:word
+  expand Advance(steps, total)
+  return n + total
+```
+
+`count(14)` returns 15 because `next` edits `steps`. A caller
+can also pass `next(..)?` to a `syntax` parameter. In that case
+the range selects the caller's `n` each time the expression runs.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)

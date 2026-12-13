@@ -6,6 +6,51 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_fragment_forwarding_scope(self):
+        source = """fn update(edit n:word):word
+  n +%= 1
+  return n
+fragment Deferred(place dst, syntax run)
+  dst = run
+fragment Add(place n, place dst)
+  expand Deferred(dst, update(..)?)
+pub fn caller(val n:word) -> changed original result:word
+  changed = 0
+  expand Add changed result
+  expand Deferred(original, update(..)?)
+  return changed, n, result
+"""
+        fn = self.export(source, [WORD])
+        self.assertEqual(observe(fn, 14), (1, 15, 1))
+        for body in ("dst = n", "n += 1"):
+            self.source.write_text(source.replace("dst = run", body))
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                                 "needs an input for 'n'")
+
+    def test_fragment_worker_roles(self):
+        fn = self.export("""fn next(x:word):word => x +% 1
+fragment Compute(place dst)
+  f := fn(x:word) => next(..)?
+  dst = f(7)?
+pub fn caller(x:word) -> a b c:word
+  expand Compute a
+  return a, x, a +% x
+""", [WORD])
+        self.assertEqual(observe(fn, 50), (8, 50, 58))
+
+    def test_fragment_physical_forwarding(self):
+        fn = self.export("""fn shift(by:word, edit n:word) -> value:word
+  n +%= by
+  return n
+fragment Shift(syntax n, syntax value)
+  invoke shift(2 +% 3, ..) ?
+pub fn caller(val n:word) -> changed original result:word
+  changed = 0
+  expand Shift changed result
+  return changed, n, result
+""", [WORD])
+        self.assertEqual(observe(fn, 14), (5, 14, 5))
+
     def test_declaration_catalog_origins(self):
         (self.work / "book.vive").write_text("""static table Rows
   A 9, B 3

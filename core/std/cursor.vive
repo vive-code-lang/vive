@@ -43,17 +43,16 @@ fn cursor_offset<Unit> data, cursor, width back -> at
   guard width <= (cursor.stop - cursor.first)
   return if back != 0 then cursor.stop - width else cursor.first
 
-pub fragment advance_cursor(syntax reverse)
-  with edit cursor as ..
-    if reverse != 0
-      stop -= width
-    else
-      first += width
+pub fragment advance_cursor(syntax reverse, place cursor, width)
+  if reverse != 0
+    cursor.stop -= width
+  else
+    cursor.first += width
 
 static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back, read_back, consume_back, 1)]
   pub fn cursor_{consume}<Unit> data edit cursor, width
     guard width <= (cursor.stop - cursor.first)
-    expand advance_cursor(back)
+    expand advance_cursor(back, ..)
 
   pub fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes
     invoke cursor_offset data cursor width back at ?
@@ -61,7 +60,7 @@ static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back,
 
   pub fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes
     invoke byte_cursor_{peek} data cursor width part ?
-    expand advance_cursor(back)
+    expand advance_cursor(back, ..)
 
   pub fn bit_cursor_{peek}<Unit> data, cursor val width -> value
     invoke cursor_offset data cursor width back at ?
@@ -69,4 +68,4 @@ static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back,
 
   pub fn bit_cursor_{read}<Unit> data edit cursor val width -> value
     invoke bit_cursor_{peek} data cursor width value ?
-    expand advance_cursor(back)
+    expand advance_cursor(back, ..)

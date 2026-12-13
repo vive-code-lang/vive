@@ -7,7 +7,7 @@ pub codes IntegerRounding = NearestEven TowardZero Upward Downward
 # Integral floats also accept ties away. Host modes use code 4.
 pub codes IntegralRounding = NearestAway=5
 
-pub fragment BinaryFloatLimits syntax precision syntax exponent_bits syntax sign=sign syntax normal=normal syntax inf=inf syntax nan=nan
+pub fragment BinaryFloatLimits syntax precision syntax exponent_bits syntax sign syntax normal syntax inf syntax nan
   sign = 1 << (precision - 1)
   normal = 1 << (precision - exponent_bits - 1)
   inf = ((1 << exponent_bits) - 1) * normal
@@ -21,7 +21,7 @@ pub fragment BinaryFloatParts syntax precision syntax fraction syntax carrier sy
   neg := (encoded >> carrier(word(precision - 1))) & 1
   mag := encoded & carrier(sign - 1)
 
-pub fragment OutwardDirection syntax negative syntax away=away
+pub fragment OutwardDirection syntax negative place away
   away = if negative != 0 then IntegerRounding::Downward else IntegerRounding::Upward
 
 # Form a binary32 result from a normalized magnitude. The body sets
@@ -161,7 +161,7 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
     guard (bits ^ f64.msb_mask) < one
     return 0
 
-pub fragment SaturateIntegerBits syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
+pub fragment SaturateIntegerBits bits width signed direction place value syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
   let away bias inf nan normal one sign fraction:word
   fraction = format.fraction_bits
   let capacity:word
@@ -221,5 +221,5 @@ pub family SaturatingCast convert F I
     bits := x.bits
     width, signed := I.bit_width, I.is_signed
     let value:word
-    expand SaturateIntegerBits F word false false 0
+    expand SaturateIntegerBits .. F word false false 0
     return I.from_bits(value)

@@ -182,8 +182,9 @@ def frameActual (operand : List String → Parse String) : Parse FrameActual := 
       let (key,_) ← Parser.operandLabel
       pure (some key)
     else pure none
+  let start ← get
   let (mode,value) ← parseMarkedOperand operand
-  return ⟨mode,value,label⟩
+  return ⟨mode,value,label,start.tokens[start.pos+mode.isSome.toNat]?⟩
 
 abbrev readCallOperands (operand : List String → Parse String) :=
   parseOperands FrameActual.place (frameActual operand)

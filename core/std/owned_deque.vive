@@ -73,15 +73,15 @@ namespace deque
       guard left <= right else shift_right
       shift_left:
       guard left != 0 else done
-      expand RingPosition dst head len
+      expand RingPosition dst head len cap
       slots.move cells head cells dst ?
-      expand RingAdvance head
+      expand RingAdvance head cap
       left -= 1
       goto shift_left
       shift_right:
       guard right != 0 else done
-      expand RingPrevious dst head
-      expand RingPosition src dst len
+      expand RingPrevious dst head cap
+      expand RingPosition src dst len cap
       slots.move cells src cells dst ?
       head = dst
       right -= 1
@@ -148,8 +148,8 @@ namespace
   # Select a physical run once. The binary-search loop holds a shared view of
   # the indexed storage and probes physical indices directly.
   fn deque_bound<T> data, key:&T limit -> pos
-    let base cap first half len mid offset size zero:word, cells:&slots<T>
-    expand OrderedScan true slots.borrow cells
+    let cells:&slots<T>
+    expand OrderedScan true slots.borrow cells ..
 
   static for kind value in [lower 1, upper 2]
     pub fn deque_{kind}_bound<T> data, key:&T -> pos
@@ -190,7 +190,7 @@ namespace deque
     slots.borrow item cells index ?
     left -= 1
     if reverse == 0
-      expand RingAdvance front
+      expand RingAdvance front cap
 
   static for step reverse in IterSteps
     pub fn iter_{step}<T> ..Reader edit iter -> item:&T
@@ -229,14 +229,14 @@ namespace deque
       len := cells.len
       guard length < len else done
       cap := cells.capacity
-      expand RingPosition pos head length
+      expand RingPosition pos head length cap
       left := len - length
       remove:
       slots.take cells pos item ?
       drop item
       left--
       guard left != 0 else done
-      expand RingAdvance pos
+      expand RingAdvance pos cap
       goto remove
       done:
 
@@ -252,13 +252,13 @@ namespace deque
       invoke reserve deq need else refused
       unpack deq ..
       cap = cells.capacity
-      expand RingPosition pos head len
+      expand RingPosition pos head len cap
       write:
       item = value
       slots.put cells pos item else no_slot
       need--
       guard need != 0 else pack
-      expand RingAdvance pos
+      expand RingAdvance pos cap
       goto write
       pack:
       pack deq ..
@@ -282,12 +282,12 @@ namespace deque
     len := cells.len
     guard index < len
     cap := cells.capacity
-    expand RingPosition target head index
+    expand RingPosition target head index cap
     let edge next_head:word
     if front != 0
       edge = head
       next_head = head
-      expand RingAdvance next_head
+      expand RingAdvance next_head cap
     else
       edge = head + (len - 1)
       invoke wrap edge cap either
@@ -311,8 +311,8 @@ namespace deque
     guard left < len, right < len
     if left == right return
     cap := cells.capacity
-    expand RingPosition first head left
-    expand RingPosition second head right
+    expand RingPosition first head left cap
+    expand RingPosition second head right cap
     slots.take cells first held ?
     slots.move cells second cells first else restore
     refill:
@@ -353,7 +353,7 @@ namespace deque_filter
     if read != write
       slots.move cells read cells write ?
     static for field in [read, write]
-      expand RingAdvance field
+      expand RingAdvance field cap
     left--
 
   pub fn next<T> take scan -> visit, item ! scan
@@ -361,7 +361,7 @@ namespace deque_filter
       cap := mask + 1
       guard left != 0
       slots.take cells read item ?
-      expand RingAdvance read
+      expand RingAdvance read cap
       left--
     pack visit scan
 
@@ -371,7 +371,7 @@ namespace deque_filter
       with edit scan as ..
         cap := mask + 1
         slots.put cells write item ?
-        expand RingAdvance write
+        expand RingAdvance write cap
 
   # The caller keeps the removed value and settles it independently.
   pub fn omit<T> take visit -> scan ! visit
@@ -384,8 +384,8 @@ namespace deque_filter
       if read != write
         while left != 0
           slots.move cells read cells write ?
-          expand RingAdvance read
-          expand RingAdvance write
+          expand RingAdvance read cap
+          expand RingAdvance write cap
           left--
       pack deq ..
 

@@ -18,7 +18,7 @@ inductive ViewAccess where
   | load | store
 
 def viewAccess (t : Token) (access : ViewAccess) : Compile (String × String) := do
-  let root ← resolve t.text
+  let root ← resolveOperand t
   let carrier := (← placeType root).bind (← get).calls.wordView?
   let op ← match access, carrier with
     | .load, some kind => pure (kind ++ ".load")
@@ -48,10 +48,10 @@ structure Place where
 
 def placeToken (t : Token) (arg : Expr) : Compile Token := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
-  return {t with text := ".".intercalate (base.text :: fields)}
+  return {base with text := ".".intercalate (base.text :: fields)}
 
 def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
-  let path ← resolve (← placeToken t arg).text
+  let path ← resolveOperand (← placeToken t arg)
   let parts := path.splitOn "."
   return ⟨parts.head!,parts.tail!⟩
 
@@ -80,7 +80,7 @@ def Place.borrow (p : Place) (t : Token) (dest : Option String) : Compile String
 def transfer (op : Token) (arg : Expr) : Compile (String × String × String) := do
   match arg with
   | .name n =>
-    let src ← resolve n.text
+    let src ← resolveOperand n
     return ("move",src,(← placeType src).getD "word")
   | .field _ field =>
     let ⟨src,path⟩ ← resolvePlace op arg

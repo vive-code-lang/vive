@@ -249,17 +249,17 @@ namespace vector
     drop vec
 
 # Compare live elements without opening a hole or releasing either owner.
-pub fragment CompareVectorAt
+pub fragment CompareVectorAt place vec a b place order local left right
   buffer.borrow left vec a ?
   buffer.borrow right vec b ?
   ref.cmp order left right
 
 namespace vector
   pub fn compare_at<T>(vec, a b) -> order
-    expand CompareVectorAt
+    expand CompareVectorAt ..
 
   pub fn order_at<T> vec, a b edit order
-    expand CompareVectorAt
+    expand CompareVectorAt ..
 
   # A successful element loan keeps the caller's vector view alive.
   pub fn get<T> edit vec:&Vector<T> index -> item:&T

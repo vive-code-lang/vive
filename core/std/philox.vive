@@ -11,10 +11,10 @@ fn philox_counter low high index -> first second
 
 # Each run keeps the high half of the counter constant across the loop.
 fn philox_run(dst, low high key)
-  let a b c d k0 k1 x y counter_high counter_low:word
+  let a b c d counter_high counter_low:word
   for block in ..(dst.len >> 4)
     counter_low counter_high = low + block, high
-    expand Philox4x32Permutation
+    expand Philox4x32Permutation ..
     write dst[16 * block] u32le(a, b, c, d)
 
 pub fn philox4x32_10_blocks(dst, low high key)

@@ -7,9 +7,9 @@ pub import std.radix_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy,
 pub fragment RadixRows place rows syntax columns local change pos scratch
   let pos:word
   change := 0
-  expand RadixProbe rows.len pos rows[pos] columns change
+  expand RadixProbe rows.len pos rows[pos] columns change `..`
   using scratch := vector_filled(rows.len, rows[0])?
-  expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change
+  expand RadixPasses rows.len pos rows[pos] scratch[pos] columns change `..`
 
 pub family StableRadixRows name rows columns
   places: word

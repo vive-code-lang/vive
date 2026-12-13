@@ -5,37 +5,35 @@ import std.strided_range (SplitWordPairs)
 
 # A word provider consumes a positive multiple of its group size in
 # bytes. Both entry points take a prepared fill or shift in 'control'.
-pub fragment BfloatGroup syntax Providers syntax mode
+pub fragment BfloatGroup syntax Providers syntax mode place dst syntax src control
   static for leaf group in Providers
     if dst.len != 0 && dst.len % group == 0
       if try invoke {leaf}_{mode}(..) return
 
-pub fragment BoxBfloat syntax source syntax Providers syntax mode
+pub fragment BoxBfloat syntax src syntax Providers syntax mode place dst upper
   guard (dst.len & 3) == 0, upper <= 65535
-  control = upper << 16
+  control := upper << 16
   expand BfloatGroup ..
   for i in ..(dst.len >> 2)
-    bits = f32_bits_to_bf16_flush_bits(source.LE32[i])?
+    bits := f32_bits_to_bf16_flush_bits(src.LE32[i])?
     dst.LE32[i] = (bits | control) & u32.max
 
-pub fragment SelectBfloat syntax source syntax Providers syntax mode
+pub fragment SelectBfloat syntax src syntax Providers syntax mode place dst half
   guard (dst.len & 3) == 0, half <= 1
-  right = half << 4
-  control = 16 - right
+  right := half << 4
+  control := 16 - right
   expand BfloatGroup ..
-  for i, x in source.LE32
+  for i, x in src.LE32
     dst.LE32[i] = bf16_bits_to_f32_flush_bits(x >> right)?
 
 pub family BfloatLayouts Boxes Selectors Joins Splits
   static for op arg kernel providers in [f32_to_bf16_flush_words upper BoxBfloat Boxes, bf16_to_f32_flush_words half SelectBfloat Selectors]
     pub fn op edit dst:mutbytes src:bytes {arg}:word
-      let bits control right:word
       guard dst.len == src.len
-      expand kernel src providers read
+      expand kernel src providers read ..
 
     pub fn {op}_inplace edit dst:mutbytes {arg}:word
-      let bits control right:word
-      expand kernel dst providers edit
+      expand kernel dst providers edit ..
 
   fn join_row edit dst:mutbytes low high:bytes
     for i, x in low.LE32
@@ -64,7 +62,7 @@ pub family BfloatLayouts Boxes Selectors Joins Splits
 
   # Each row of pairs expands to adjacent rows of low and high values.
   pub fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
-    expand SplitWordPairs Splits line at out
+    expand SplitWordPairs Splits line at out ..
       next := out +% line
       invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?
       invoke bf16_to_f32_flush_words dst[next,line] src[at,line] 1 ?

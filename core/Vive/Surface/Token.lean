@@ -40,6 +40,8 @@ inductive TokenRole where
   | qualified (selector : Site)
   /-- Offsets and widths of private names inside a generated spelling. -/
   | composed (holes : List (Nat × Nat))
+  /-- The actual place for an explicitly forwarded template input. -/
+  | forwarded
   | spelling (name : String)
   | member (key : String)
   | column (name : ColumnName)

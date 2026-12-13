@@ -15,7 +15,7 @@ pub family HeapOperations
       buffer.swap cells pos parent ?
 
   fn heap_sift<T> edit vec, base start stop
-    expand IndexedSift vec vector_compare_at buffer.swap
+    expand IndexedSift vec vector_compare_at buffer.swap ..
 
   fn heap_build_range<T> edit vec, first size
     parent := size >> 1

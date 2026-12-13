@@ -15,13 +15,13 @@ pub codes Float16Map =
   f16_bits_to_f32_bits bf16_bits_to_f32_bits
   boxed_f16 f16_bits_to_quiet_f32_bits=10
 
-pub fragment Float16Native syntax Providers syntax input syntax value syntax advance syntax start syntax columns syntax total syntax pitch syntax fill syntax Wideners=[]
+pub fragment Float16Native syntax Providers syntax input syntax value syntax advance syntax start syntax columns syntax total syntax pitch syntax fill place dst count available syntax Wideners=[]
   if count == 0 return
   static for provider in Providers
     # A gather needs a readable dword. A broadcast reads one cell and
     # can fill an entire group even from a single halfword.
     if i64_magnitude(advance)? <= i32.max / 15 && (available >= 4 || (advance == 0 && columns >= 16))
-      delta = advance <<% 4
+      delta := advance <<% 4
       if try invoke {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
 
   static if (value & 3) == 2
@@ -29,12 +29,12 @@ pub fragment Float16Native syntax Providers syntax input syntax value syntax adv
       if columns >= lanes && advance == 2
         if try invoke {provider}_{value}(edit dst, input, start, columns, total, pitch) return
 
-pub fragment Float16Line syntax cells syntax Providers syntax input syntax mode syntax step syntax fill syntax Wideners=[]
+pub fragment Float16Line syntax cells syntax Providers syntax input syntax mode syntax step syntax fill place dst count available syntax Wideners=[]
   static id := mode
-  expand Float16Native Providers input {id} step 0 count count 0 fill Wideners
+  expand Float16Native Providers input {id} step 0 count count 0 fill .. Wideners
   {cells}_{(id)}(edit dst, input, count, 0, step, fill)?
 
-pub fragment Float16Words syntax input
+pub fragment Float16Words syntax input place dst place available place count
   guard (dst.len & 3) == 0
   available count = input.len, dst.len >> 2
   if count == 0 return
@@ -65,7 +65,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       let raw low bits:word
       static for source in [src dst]
         if source.len != 0
-          expand PackedCells u{write}le unit
+          expand PackedCells u{write}le unit ..
             raw = source.u{read}le[@at]
             static if boxed
               low = f32_bits_to_f16_bits(raw)?
@@ -74,7 +74,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
               bits = cast(raw)?
 
     fn float16_rows_{mode} edit dst, src rows count pitch step
-      let advance columns delta first length needed offset origin span total:word
+      let advance columns first length needed offset origin span total:word
       static unit := read / 8
       static size := write / 8
       available := src.len
@@ -85,7 +85,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
         static for provider lanes minimum in Narrowers
           if total >= minimum && columns >= lanes && advance == unit
             if try invoke {provider}(edit dst, src, first, columns, total, pitch) return
-      expand PackedLines float16_cells_{mode}
+      expand PackedLines float16_cells_{mode} ..
 
   pub fn float16_map(bfloat widen retain):word
     return (bfloat != 0) | ((widen != 0) << 1) | ((retain != 0) << 2)
@@ -101,25 +101,25 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
   # Widen the low halfword of every word. Narrowing packs halfwords
   # at the start of the input, preserving the bytes after that prefix.
   pub fn convert_float16_inplace edit dst, policy
-    let available count delta:word
-    expand Float16Words dst
+    let available count:word
+    expand Float16Words dst ..
     static for _ mode in Float16Map
       if policy == mode
-        expand Float16Line float16_cells Providers "" mode 4 0
+        expand Float16Line float16_cells Providers "" mode 4 0 ..
         return
     fail
 
   pub fn f16_to_f32_words edit dst
-    let available count delta:word
-    expand Float16Words dst
-    expand Float16Line float16_cells Providers "" Float16Map::f16_bits_to_f32_bits 4 0
+    let available count:word
+    expand Float16Words dst ..
+    expand Float16Line float16_cells Providers "" Float16Map::f16_bits_to_f32_bits 4 0 ..
 
   static for kind in [f32 canonical_f32 quiet_f32]
     pub fn f16_to_{kind}_row edit dst, src stride
-      let available count delta:word
-      expand Float16Words src
+      let available count:word
+      expand Float16Words src ..
       guard available >= (count - 1) * stride + 2
-      expand Float16Line float16_cells Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 Wideners
+      expand Float16Line float16_cells Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 .. Wideners
 
   pub fn f16_bits_to_signed_nan_bf16_bits bits -> narrow
     expand EncodeHalfBfloat ..
@@ -143,25 +143,23 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       guard invalid == 0
 
   pub fn f32_to_f16_row edit dst, src
-    let delta:word
     guard (src.len & 3) == 0, dst.len == src.len >> 1
     let available count:word
     available count = src.len, src.len >> 2
-    expand Float16Line float16_cells Providers src Float16Map::f32_bits_to_f16_bits 4 0
+    expand Float16Line float16_cells Providers src Float16Map::f32_bits_to_f16_bits 4 0 ..
 
   pub fn f32_to_f16_words edit dst, src upper
-    let delta:word
     guard (src.len & 3) == 0, src.len == dst.len, upper <= 65535
     let available count high:word
     available count high = src.len, src.len >> 2, upper <<% 16
-    expand Float16Line float16_cells Providers src Float16Map::boxed_f16 4 high
+    expand Float16Line float16_cells Providers src Float16Map::boxed_f16 4 high ..
 
   pub fn f32_to_f16_words_inplace edit dst, upper
-    let available count delta:word
+    let available count:word
     guard upper <= 65535
     high := upper <<% 16
-    expand Float16Words dst
-    expand Float16Line float16_cells Providers "" Float16Map::boxed_f16 4 high
+    expand Float16Words dst ..
+    expand Float16Line float16_cells Providers "" Float16Map::boxed_f16 4 high ..
 
   pub fn f16_pairs_to_canonical_f32_rows edit dst, src
     count := max(1, src.len >> 2)
@@ -181,6 +179,6 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       dst.u32le[@width +% at] = high
 
   pub fn f16_pairs_to_canonical_f32_blocks edit dst, src columns
-    expand SplitWordPairs Splits line at out
+    expand SplitWordPairs Splits line at out ..
       bytes := line *% 2
       invoke paired_values dst[out,bytes] src[at,line] ?

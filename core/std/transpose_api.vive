@@ -23,26 +23,25 @@ pub family MatrixTranspose name Sizes Providers
         return
     fail
 
-pub fragment CopyPanel
+pub fragment CopyPanel place dst place src first syntax layout cell columns rows used
   for col in ..columns
-    base := col * output_pitch
+    base := col * layout.output_pitch
     for row in ..rows
-      s := (row / group_rows) * group_pitch + (row % group_rows) * input_pitch + (first + col) * cell
+      s := (row / layout.group_rows) * layout.group_pitch + (row % layout.group_rows) * layout.input_pitch + (first + col) * cell
       d := base + row * cell
-      for y in ..tile_side
-        for x in ..tile_side
-          from := s + (x * tile_side + y) * item_bytes
-          to := d + (y * tile_side + x) * item_bytes
+      for y in ..layout.tile_side
+        for x in ..layout.tile_side
+          from := s + (x * layout.tile_side + y) * layout.item_bytes
+          to := d + (y * layout.tile_side + x) * layout.item_bytes
           static for field width _ in LECells
-            if item_bytes == width then dst.{field}[@to] = src.{field}[@from]
-    for i in (base + used)..(base + output_pitch)
+            if layout.item_bytes == width then dst.{field}[@to] = src.{field}[@from]
+    for i in (base + used)..(base + layout.output_pitch)
       dst[i] = 0
 
 pub family TransposedPanels Transfer
   # Load selected columns from complete groups of source rows. Each
   # destination row holds one column up to its capacity, followed by zeros.
   pub fn load_transposed_panel(edit dst:mutbytes, src:bytes, first:word, ..layout:&ColumnPanelLayout)
-    let regular start stride:word
     guard item_bytes in [1, 2, 4, 8], tile_side in [1, 2, 4]
     guard input_pitch != 0 && output_pitch != 0 && group_rows != 0 && group_pitch >= group_rows * input_pitch
     cell := item_bytes * tile_side * tile_side
@@ -51,4 +50,4 @@ pub family TransposedPanels Transfer
     guard first <= input_pitch / cell, columns <= input_pitch / cell - first
     rows := min((src.len / group_pitch) * group_rows, output_pitch / cell)
     used := rows * cell
-    expand Transfer
+    expand Transfer ..

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub import std.insertion_sort (InsertSorted, InsertionSort, OpenInsertion, SortBy)
 
-pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change local item prior
+pub fragment RadixProbe syntax length syntax index syntax left syntax columns syntax change syntax context local item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -13,7 +13,7 @@ pub fragment RadixProbe syntax length syntax index syntax left syntax columns sy
     expand InsertionSort 0 length index left item prior
       less := 0
       static for column in columns
-        a b = column(.., each [item prior])?
+        a b = column(context, each [item prior])?
         if a != b then less = a < b
       if less == 0 break
       if small == 0 goto radix
@@ -21,7 +21,7 @@ pub fragment RadixProbe syntax length syntax index syntax left syntax columns sy
 
   radix:
 
-pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change local bit distance shift
+pub fragment RadixPasses syntax length syntax index syntax left syntax right syntax columns syntax change syntax context local bit distance shift
   side := 0
   let polarity boundaries ordered previous next diff runs bit tail distance shift mask prefix digit:word
   static for column in columns
@@ -31,7 +31,7 @@ pub fragment RadixPasses syntax length syntax index syntax left syntax right syn
       static for direction, src in [left right]
         if side == direction
           for index in ..length
-            next = column(.., src)?
+            next = column(context, src)?
             ordered &= previous <= next
             if index != 0
               diff = previous ^ next
@@ -66,7 +66,7 @@ pub fragment RadixPasses syntax length syntax index syntax left syntax right syn
             for i in ..length
               index = i
               item := src
-              digit = ((column(.., item)? ^ polarity) >> shift) & mask
+              digit = ((column(context, item)? ^ polarity) >> shift) & mask
               index = bins[digit]
               bins[digit] = index + 1
               if scatter != 0 then dst = item
@@ -76,9 +76,9 @@ pub fragment RadixPasses syntax length syntax index syntax left syntax right syn
     for index in ..length
       left = right
 
-pub fragment RadixOrder syntax length syntax index syntax left syntax right syntax columns syntax change
-  expand RadixProbe length index left columns change
-  expand RadixPasses length index left right columns change
+pub fragment RadixOrder syntax length syntax index syntax left syntax right syntax columns syntax change syntax context
+  expand RadixProbe length index left columns change context
+  expand RadixPasses length index left right columns change context
 
 # Stable order by unsigned key projections, least significant first.
 # The mask covers every varying bit of the first projection.
@@ -88,7 +88,7 @@ pub family StableRadixSort name Inputs length index left right columns
 
   fn {name}_with_mask ..Inputs val {name}_varying
     let i:word
-    expand RadixOrder length index left right columns {name}_varying
+    expand RadixOrder length index left right columns {name}_varying `..`
 
   fn name ..Inputs
     {name}_with_mask(.., 0)?

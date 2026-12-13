@@ -61,10 +61,10 @@ namespace slice_split_inclusive
     pack scan ..
 
   pub fn finish<T> edit data take scan -> it, part:T[]@data ! scan
-    let len next_end next_first start stop:word
+    let next_end next_first:word
     with move scan as ..
       if stopped == 0
         select.nz limit back first end
         guard cut == limit
-      expand PublishCut()
+      expand PublishCut ..
       pack it next_first next_end

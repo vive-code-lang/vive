@@ -30,7 +30,7 @@ pub fn positions src:bytes edit dst:mutbytes first:word
   let at count offset step:word
   count step offset = src.len 1 0
   let bits:word
-  expand PackedCells u32le 1
+  expand PackedCells u32le 1 ..
     bits = first + word(src[at])
 
 pub fn cursors data:mutbytes

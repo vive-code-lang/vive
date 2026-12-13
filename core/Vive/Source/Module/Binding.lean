@@ -220,7 +220,7 @@ def FrameSource.generatedBindings (input : FrameSource) (own : FileExports) (def
       sites := sites.insert name h.number
   let mut result : Std.HashMap Nat FileExports := {}
   for (name,line) in sites do
-    let some ⟨file,some at_⟩ := e.sites[line-1]?.bind (·.owner? 1) | continue
+    let some ⟨file,some at_,_⟩ := e.sites[line-1]?.bind (·.owner? 1) | continue
     let some owner := result[at_]? <|> defs[file]? | continue
     result := result.insert at_ (owner.select siblings name name)
   return result

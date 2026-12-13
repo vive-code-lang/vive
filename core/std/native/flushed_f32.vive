@@ -10,9 +10,9 @@ pub interface F32RowWorker
 pub extern c noescape ambient fn flushed_input_rows<W>(edit worker:W, edit dst:mutbytes, x:bytes, y:bytes) -> worked:word = vv_try_flush_subnormal_inputs via F32RowWorker.visit<W>(worker, dst, x, y)
 
 # Resume in software only when the provider declines to enter the worker.
-pub fragment TryFlushed syntax driver
+pub fragment TryFlushed syntax driver place worker syntax inputs
   let worked
-  if try invoke driver(.., worked)
+  if try invoke driver(worker, inputs, worked)
     drop(worker)
     guard worked != 0
     return
@@ -38,7 +38,7 @@ pub family FlushedProductRows(name, Kernel)
   pub fn name edit dst:mutbytes x y:bytes
     worker:F32RowWorker := fn
       return {name}_native(edit output, left right)?
-    expand TryFlushed flushed_input_rows
+    expand TryFlushed flushed_input_rows worker `..`
     expand Kernel dst x y f32_bits_mul_then_add_flush
 
 pub interface F32InputWorker
@@ -55,5 +55,5 @@ pub family FlushedAddRows(name, Kernel, Shape)
   pub fn name edit dst:mutbytes src:bytes
     worker:F32InputWorker := fn
       return {name}_native(edit output, input)?
-    expand TryFlushed flushed_input_row
+    expand TryFlushed flushed_input_row worker `..`
     expand Kernel Shape dst src f32_add_flushed_inputs

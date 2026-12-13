@@ -166,7 +166,7 @@ namespace
 
 # The caller supplies the next byte window. On refusal, valid is the byte
 # offset and error is the invalid sequence length, or zero for truncation.
-pub fragment ScanUtf8()
+pub fragment ScanUtf8 place n place valid place room place window place used place error
   scan:
   if valid != n
     room = n - valid
@@ -189,7 +189,7 @@ namespace utf8
     n := src.len
     let room:word
     valid = 0
-    expand ScanUtf8()
+    expand ScanUtf8 ..
       invoke borrowed_prefix src valid n .. else truncated
 
 # Only validated byte vectors enter this private representation.
@@ -261,7 +261,7 @@ namespace
     let n window used
     valid = 0
     invoke byte_vector_len vec n else truncated
-    expand ScanUtf8()
+    expand ScanUtf8 ..
       invoke byte_vector_prefix_word vec valid window else truncated
 
 namespace utf8_string

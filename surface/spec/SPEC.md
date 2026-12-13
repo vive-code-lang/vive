@@ -2296,10 +2296,17 @@ belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.
 
-For example, [`IndexedQuick`](../../core/std/indexed_sort.vive) takes
-`heap`, `insertion`, `partition` and `quick` as syntax parameters.
-`expand IndexedQuick ..` supplies those names from the caller.
-The fragment imports `order_small_partition` in its own file.
+A statement fragment names each place it uses through an input or a
+private binding. A bare forwarding range in its body selects from
+those bindings. If the caller supplies a range or an expression
+containing one as syntax, that range selects from the caller's scope.
+Passing the syntax on to another fragment preserves this choice.
+
+For example, [`expand IndexedQuick child ..`](../../core/std/slice_unstable_by.vive)
+passes the child, the sorting procedures, the bounds and the policy to
+[`IndexedQuick`](../../core/std/indexed_sort.vive). Inside the fragment
+`invoke heap child .. lo hi ?` forwards the policy if the worker
+requires it. The fragment imports `order_small_partition` in its own file.
 Declaration families can use the same forwarding. For instance,
 [`instantiate ByteLookups(false, ..)`](../../core/std/byte_translate.vive)
 supplies the caller’s `byte_translate` and `translate_row_blocks` procedures.

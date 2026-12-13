@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 pub codes UlebFault = Short Invalid Noncanonical
 
-pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose local byte
+pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose syntax issue=_ syntax bounded=1 syntax minimal=1
   static if diagnose != 0
     issue = UlebFault::Short
   byte := src[at]?
@@ -30,7 +30,7 @@ pub fn uleb64_prefix(src:bytes offset:word bounded minimal:word=1) -> next value
   at acc = offset 0
   for i in ..10
     shift := 7 *% i
-    expand UlebGroup src at acc shift 1
+    expand UlebGroup src at acc shift 1 issue bounded minimal
       drop issue
       return at acc
   issue = UlebFault::Invalid

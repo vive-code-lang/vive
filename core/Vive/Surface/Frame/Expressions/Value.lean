@@ -301,7 +301,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
   | .literal t n =>
     if n > wordMax then problem t "integer does not fit in a word"
     assignSlot t.toSite dest (toString n)
-  | .name t => assignSlot t.toSite dest (← resolve t.text)
+  | .name t => assignSlot t.toSite dest (← resolveOperand t)
   | .unary op arg => eval.unary op arg dest expected
   | .binary op lhs rhs => eval.binary e op lhs rhs dest expected
   | .field base field =>

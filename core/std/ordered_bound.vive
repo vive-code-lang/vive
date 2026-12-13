@@ -1,16 +1,17 @@
 # Lower and upper bounds use the same comparison limit on one contiguous run.
-pub fragment OrderedScan syntax ring syntax read syntax storage
+pub fragment OrderedScan syntax ring syntax read syntax storage place data place key place limit place pos
+  let order:word, item:&T, size half mid:word
   static if ring
-    let head order, item:&T
-    cells = &data.cells
-    len = cells.len
-    cap = cells.capacity
+    let base cap first len offset zero head:word
+    storage = &data.cells
+    len = storage.len
+    cap = storage.capacity
     head = data.head
     first = cap -% head
     first = min(len, first)
     guard first != len else left
     zero = 0
-    slots.borrow item cells zero ?
+    slots.borrow item storage zero ?
     ref.cmp order item key
     drop(item)
     guard order < limit else left
@@ -22,7 +23,6 @@ pub fragment OrderedScan syntax ring syntax read syntax storage
     start:
     pos = base
   static else
-    let order, item:&T
     size = data.len
     pos = 0
   if size != 0
@@ -48,5 +48,4 @@ pub fragment OrderedScan syntax ring syntax read syntax storage
 
 pub family OrderedBound operation ring read storage
   fn operation<T> edit data edit key:&T limit -> pos
-    let half mid size:word
-    expand OrderedScan ring read storage
+    expand OrderedScan ring read storage ..

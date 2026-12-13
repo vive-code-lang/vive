@@ -42,7 +42,7 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
   let name := site.token "["
   let root? ← (placePath src).mapM fun (n,fields) => do
     let place := {n with text := ".".intercalate (n.text :: fields)}
-    if editing then writablePlace place else resolve place.text
+    if editing then writablePlace place else resolveOperand place
   let some ty ← declaredByteType? src | problem name "unknown packed field source"
   let held := (base matches .window ..) || (← readsByteColumn indexedTable? src)
   unless root?.isSome || (ty matches .array _ .octet) || held && ty == .bytes do

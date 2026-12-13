@@ -12,8 +12,7 @@ arithmetic wrapping
 # The two providers bind the same range operations to private workers.
 pub family VectorPartition
   fn insertion<T>(vec, base end probing) -> complete
-    let before i j moved:word
-    expand IndexedInsertion vec vector_compare_at buffer.swap
+    expand IndexedInsertion vec vector_compare_at buffer.swap ..
 
   # Sort the three sampled positions before partitioning around the midpoint.
   fn partition<T>(vec, base end) -> low high
@@ -28,21 +27,21 @@ pub family VectorPartition
     invoke partition_at .. ?
 
   fn partition_at<T>(vec, base end pivot) -> low high
-    let last left i order step equal:word
-    expand Partition vec vector_compare_at buffer.swap
+    let last:word
+    expand Partition vec vector_compare_at buffer.swap ..
 
 namespace order
   instantiate VectorPartition
 
   fn quick<T>(vec, base end limit)
-    expand IndexedQuick vector_heap_sort_range ..
+    expand IndexedQuick vec vector_heap_sort_range ..
 
   # Finish a monotone vector, reversing a descending run in place.
   fn single_run<T>(vec, n) -> handled
-    let i prior:word
-    expand IndexedEqualPrefix vector_compare_at
+    let i prior order:word
+    expand IndexedEqualPrefix vec vector_compare_at ..
     opposite := 2 - order
-    expand IndexedRun vector_compare_at scan opposite complete
+    expand IndexedRun vec vector_compare_at scan opposite complete ..
     complete:
     if opposite != 2
       invoke vector_reverse vec 0 n ?
@@ -56,5 +55,5 @@ namespace vector
     n := vec.len
     if order_single_run(edit vec, n)? != 0 return
     let width limit:word
-    expand IndexedDepth
+    expand IndexedDepth ..
     invoke order_quick vec 0 n limit ?

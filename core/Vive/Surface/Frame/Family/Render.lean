@@ -96,7 +96,7 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     family.body[j]! family.indent bindings indentation
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
-  {number := family.firstLine+j, file := some family.file,
+  {number := family.firstLine+j, file := some family.file, statement? := family.statement?,
    fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys⟩}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)

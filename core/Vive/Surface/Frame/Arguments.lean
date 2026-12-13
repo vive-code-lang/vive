@@ -44,14 +44,18 @@ where
     let some src := place (gap.site.token (groups.members.getD root root)) | return .scope
     return if rest.isEmpty then .fields src else project src (fields src) none rest
 
+private def State.roleExpr? (s : State) (label : Token) : Option Expr := do
+  let t ← s.role? label
+  guard (s.cursor.hasPlace t.text)
+  return s.cursor.placeExpr t
+
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=
-  Frame.operandSources gap fields target s.logical.inputGroups
-    (fun t => if s.cursor.hasPlace t.text then some (s.cursor.placeExpr t) else none)
+  Frame.operandSources gap fields target s.logical.inputGroups s.roleExpr?
 
 def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
   | .fill e | .fields e => some e
-  | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
+  | .scope => s.roleExpr? label
 
 def State.inputViews (s : State) : Callables.InputViews :=
   ⟨s.calls,s.shapes,fun n => s.shapes.placeType? s.types (s.path n)⟩
@@ -67,11 +71,14 @@ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
     if byValue || mode == "move" then .unary {t with role := .initializer} atom else atom
   | _ => value
 
-private def CallOperand.term (x : CallOperand) (site : Site) (parent? : Option Expr := none) : Expr :=
-  let base := fun n => parent?.getD (.name (site.token n))
-  match x with
+/-- Reconstruct names with the original token's scope, including the
+    declaration role chosen by a forwarding range. -/
+def FrameActual.operand (arg : FrameActual) (fallback : Site) (parent? : Option Expr := none) : Expr :=
+  let origin := arg.origin?.getD (fallback.token "")
+  let base := fun n => parent?.getD (.name {origin with text := n})
+  match arg.value with
   | .place n => base n
-  | .window n i count => .window (base n) site i count
+  | .window n i count => .window (base n) origin.toSite i count
   | .resident e => e
 
 def FrameActual.sourceRange (arg : FrameActual) := match arg.value with
@@ -80,13 +87,13 @@ def FrameActual.sourceRange (arg : FrameActual) := match arg.value with
 def FrameActual.range (arg : FrameActual) := (arg.value matches .place "..") || arg.sourceRange
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
-def FrameActual.input (e : Expr) : FrameActual := ⟨none,.resident e,none⟩
+def FrameActual.input (e : Expr) : FrameActual := {mode?:=none,value:=.resident e}
 
 /-- A physical frame shares logical projection and literal selection.
     Its bare roles can also name vacant destinations. -/
 def frameSources (site : Token) (gap : FrameActual) (c : Callable)
     (views : Callables.InputViews) (s : State) : Source.Formal → Option FrameActual :=
-  let select := s.operandSources (gap.value.term site.toSite) views.fields c.frame.logical
+  let select := s.operandSources (gap.operand site.toSite) views.fields c.frame.logical
   fun f => match select f.name with
     | .scope => none
     | .fill e => some (.input (filledValue e f.byValue (c.mode f).argument))
@@ -105,7 +112,9 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views 
     placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
       match select field with
       | some input => pure input
-      | none => s.forwardRole site (inputLabel names field.name) field.live FrameActual.place
+      | none =>
+        let at_ := (gap.operand site.toSite).site.token ".."
+        s.forwardRole at_ (inputLabel names field.name) field.live FrameActual.atName
 
 /-- A label fixes a frame position. Only a declared input default can
     fill a skipped position, never a vacant destination. -/
@@ -123,7 +132,7 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (v
 
 /-- A scalar field is read in place, just like a selected range
     member. Its enclosing record need not be taken apart. -/
-private def inputAtom? (cursor : Cursor) (site : Site) (views : Callables.InputViews)
+private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.InputViews)
     (f : Source.Formal) (ty name : String) : Option Expr := do
   if !name.front.isDigit then
     guard (name.contains '.' && (f.mode == .read || f.byValue))
@@ -131,9 +140,9 @@ private def inputAtom? (cursor : Cursor) (site : Site) (views : Callables.InputV
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
     guard ((views.calls.storageType? actual).any Core.Ty.isScalar)
-    return keys.foldl (fun e k => .field e (site.token k)) (cursor.placeExpr (site.token root))
+    return keys.foldl (fun e k => .field e (origin.toSite.token k)) (cursor.placeExpr {origin with text := root})
   guard (ty != "word" && (cursor.scalarEndpoint? ty (.query .width)).isSome)
-  let t := site.token name
+  let t := origin.toSite.token name
   if t.isDecimal then return .name t
   return .literal t (← number.value? name)
 
@@ -142,13 +151,13 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
   let some ty := f.type | return arg
   unless f.live do return arg
   if let .place src := arg.value then
-    if let some e := inputAtom? cursor site windows f ty src then
+    if let some e := inputAtom? cursor (arg.origin?.getD (site.token src)) windows f ty src then
       return {arg with value := .resident e}
   if ty == "word" then return arg
   let e ← match arg.value with
     | .window .. => return arg
     | .resident e => pure e
-    | .place src => pure (.name (site.token src))
+    | .place _ => pure (arg.operand site)
   let some cut@(.window base _ i n) := windows.cut? f.type e | return arg
   let value : CallOperand := match fieldPath base with
     | (.name k,fields) => .window (".".intercalate (k.text::fields)) i n
@@ -163,15 +172,15 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
 
 /-- A full frame inherits each live role's mode. A written loan
     already carries its own marker. -/
-def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : CallOperand)
+def Callable.frameInput (c : Callable) (site : Site) (f : Source.Formal) (arg : FrameActual)
     (parent? : Option Expr := none) : Expr :=
-  let e := arg.term site parent?
+  let e := arg.operand site parent?
   let marker := (c.mode f).argument
   if marker.isEmpty || (marker == "move" && computedInput e) || (e matches .unary {text := "&", ..} _) then e
   else .unary (site.token marker) e
 
 private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
-  let value := a.value.term site
+  let value := a.operand site
   match a.label? with
   | some label => .binary (label.toSite.token ":") (.name label) value
   | none => value
@@ -183,7 +192,7 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
   let st ← get
   let scope := st.logical.inputGroups
   let place : Expr → String → FrameActual := fun e _ => match e with
-    | .name t => .place t.text
+    | .name t => .atName t
     | _ => .input e
   match groupArguments scope c.frame.logical args c.frame.formals (FrameActual.groupTerm site.toSite)
       (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") (completeFrame := true) with
@@ -214,8 +223,9 @@ def frameResidents (site : Token) (args : List FrameActual) (slots : List Source
     let root :: fields := name.splitOn "." | return arg
     let some path := cursor.fieldNames[root]? | return arg
     if path.items.isEmpty then return arg
-    let expr := path.expression (site.toSite.token root)
-    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (site.toSite.token f)) expr
+    let here := arg.origin?.getD site
+    let expr := path.expression {here with text := root}
+    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (here.toSite.token f)) expr
     return {arg with value := .resident place}
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)

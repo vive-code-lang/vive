@@ -90,7 +90,7 @@ def construct (evalField : Expr → String → Bool → Compile String) (hint : 
       unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
       pure (ty,none, args.toList.map (·, elem))
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
-    if let some src := movedField? ctx.path arg then return ← resolve src.text
+    if let some src := movedField? ctx.path arg then return ← resolveOperand src
     let field ← freshSlot fieldType
     discard <| evalField arg field checked
     retainField arg.site fieldType field

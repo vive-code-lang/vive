@@ -36,15 +36,15 @@ namespace deque
     slots.init cells size ?
     pack deq ..
 
-pub fragment RingAdvance syntax pos
+pub fragment RingAdvance syntax pos cap
   pos += 1
   select.eq pos pos cap 0 pos
 
-pub fragment RingPrevious syntax pos syntax head
+pub fragment RingPrevious syntax pos syntax head cap
   select.eq pos head 0 cap head
   pos -= 1
 
-pub fragment RingPosition syntax pos syntax base syntax offset
+pub fragment RingPosition syntax pos syntax base syntax offset cap
   pos = base + offset
   invoke deque_wrap pos cap either
 
@@ -93,11 +93,11 @@ namespace deque
       cap := cells.capacity
       if len >= cap then grow .. ?
       if front != 0
-        expand RingPrevious pos head
+        expand RingPrevious pos head cap
         slots.put cells pos item ?
         head = pos
       else
-        expand RingPosition pos head len
+        expand RingPosition pos head len cap
         slots.put cells pos item ?
 
   proc pop_end<T>(deq, ?item, front) -> item
@@ -109,10 +109,10 @@ namespace deque
     cap := cells.capacity
     if front != 0
       slots.take cells head item else empty
-      expand RingAdvance head
+      expand RingAdvance head cap
       goto done
     len -= 1
-    expand RingPosition pos head len
+    expand RingPosition pos head len cap
     slots.take cells pos item else empty
     done:
     pack deq ..
@@ -162,7 +162,7 @@ namespace deque
     unpack deq ..
     guard index < cells.len else missing
     cap := cells.capacity
-    expand RingPosition bucket head index
+    expand RingPosition bucket head index cap
     slots.take cells bucket item else missing
     pack deq ..
     pack entry ..
@@ -205,7 +205,7 @@ namespace deque
   fn shift_hole<T> edit cells hole, step edit count, cap
     let source:word
     while count != 0
-      expand RingPosition source hole step
+      expand RingPosition source hole step cap
       slots.move cells source cells hole either
       hole = source
       count -= 1
@@ -218,14 +218,14 @@ namespace deque
       len := cells.len
       guard index < len
       cap := cells.capacity
-      expand RingPosition hole head index
+      expand RingPosition hole head index cap
       slots.take cells hole item ?
       left := len - index - 1
       if left < index then step = 1
       else
         left = index
         step = cap - 1
-        expand RingAdvance head
+        expand RingAdvance head cap
       invoke shift_hole .. left cap either
 
   # Refuse an index beyond the end before growing or moving any resident.
@@ -238,10 +238,10 @@ namespace deque
     count := len - index
     let step:word
     if count < index
-      expand RingPosition hole head len
+      expand RingPosition hole head len cap
       step = cap - 1
     else
-      expand RingPrevious head head
+      expand RingPrevious head head cap
       hole, count, step = head, index, 1
     invoke shift_hole .. either
     slots.put cells hole item ?

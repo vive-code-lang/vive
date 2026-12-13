@@ -18,6 +18,20 @@ def resolve (name : String) : Compile String := do
   unless s.outer.isEmpty do captureUse ((n.splitOn ".").head!) .read
   return n
 
+/-- Literal names in a statement fragment have no access to the
+    caller's places. Explicit inputs retain their original scopes. -/
+def State.missingInput? (s : State) (t : Token) : Option String := do
+  guard (!privateName t.text && !(t.role matches .forwarded))
+  let inputs ← s.fragment? t.toSite
+  let root := t.text.takeWhile (· != '.')
+  guard (s.cursor.hasPlace root && !s.workerInput inputs root)
+  return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
+
+def resolveOperand (t : Token) : Compile String := do
+  if let some why := (← get).missingInput? t then
+    syntaxP <| Surface.parseError t "S_NAME" why
+  resolve t.text
+
 def declarationSite (d : Source.Line) : Compile String := do
   let path := d.file.getD (← get).cursor.path
   return s!"{path}:{d.number}:{d.column}"
@@ -30,7 +44,7 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
   return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
-  let place ← resolve n.text
+  let place ← resolveOperand n
   let s ← get
   unless s.cursor.hasPlace n.text || s.types.contains (place.takeWhile (· != '.')) do
     syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'. Bind a new local with ':=' or declare it with 'let'."
@@ -159,8 +173,12 @@ def resolveOperands (words : List String) : Compile (List String) :=
   words.zipIdx.mapM fun (w, i) =>
     if i == 0 || targets.contains i || Source.operandRole words i != .place then pure w else resolveArgument w
 
-def State.operand (st : State) :=
-  readOperand st.calls st.cursor fun root => st.types.contains root || st.bindings.contains root
+def State.operand (st : State) (stops : List String) : Parse String := do
+  let t ← Surface.peek
+  let word ← readOperand st.calls st.cursor (fun root => st.types.contains root || st.bindings.contains root) stops
+  if let some why := st.missingInput? {t with text := word} then
+    Surface.parseError t "S_NAME" why
+  return word
 
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     (name : String) (member : NumericMember) : Option ScalarEndpoint :=

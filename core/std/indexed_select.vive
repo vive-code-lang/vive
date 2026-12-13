@@ -2,14 +2,15 @@ import std.order_policy (order_small_partition)
 
 # Gather one median from each group of five at the front of this range.
 # Every exchange stays within the original range.
-pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion
+pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion base end place prefix_end syntax policy
+  let middle pos prefix stop width:word
   let complete
   prefix = pos = base
   while pos < end
     width = end -% pos
     width .= min(5)
     stop = pos +% width
-    invoke insertion .. pos stop 0 complete ?
+    invoke insertion store .. pos stop 0 complete ?
     drop(complete)
     middle = pos +% (width >> 1)
     swap store prefix middle ?
@@ -19,7 +20,8 @@ pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-pub fragment IndexedSelect syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at
+pub fragment IndexedSelect syntax store syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at base end rank credit syntax policy
+  let budget hi lo middle width zero:word
   let left right prefix complete
   lo, hi, budget, zero = base, end, credit, 0
   next:
@@ -28,13 +30,13 @@ pub fragment IndexedSelect syntax insertion syntax partition syntax group_median
   choose:
   if width <= budget
     budget -%= width
-    invoke partition .. lo hi left right ?
+    invoke partition store .. lo hi left right ?
     goto narrow
   budget = 0
-  invoke group_medians .. lo hi prefix ?
+  invoke group_medians store .. lo hi prefix ?
   middle = (prefix -% lo >> 1) +% lo
-  select_range .. lo prefix middle zero ?
-  invoke partition_at .. lo hi middle left right ?
+  select_range(edit store, .., lo prefix middle zero)?
+  invoke partition_at store .. lo hi middle left right ?
   drop(prefix)
   narrow:
   if rank >= left
@@ -47,5 +49,5 @@ pub fragment IndexedSelect syntax insertion syntax partition syntax group_median
   drop left, right
   goto next
   small:
-  invoke insertion .. lo hi 0 complete ?
+  invoke insertion store .. lo hi 0 complete ?
   done:

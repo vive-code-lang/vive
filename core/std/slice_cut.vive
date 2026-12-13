@@ -1,4 +1,5 @@
-pub fragment PublishCut()
+pub fragment PublishCut back cut first end place data place part place next_first place next_end
+  let start stop len:word
   select.nz start back cut first
   select.nz stop back end cut
   len = stop - start

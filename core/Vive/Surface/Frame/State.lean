@@ -96,6 +96,7 @@ structure State where
   helpers : Array Source.Declaration := #[]
   generated : WorkerNames := {}
   outer : Std.HashSet String := {}
+  workerFormals : Std.HashMap String (String × Nat) := {}
   captures : Std.HashMap String CallMode := {}
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
@@ -196,6 +197,13 @@ def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : 
     cursor := {s.cursor with
       placeNames := s.cursor.placeNames.insert name
       fieldNames := s.cursor.fieldNames.insert name target}}
+
+def State.fragment? (s : State) (site : Site) :=
+  (s.calls.owner? site).bind (·.inputs?)
+
+/-- A local function written in the fragment introduces its own formals. -/
+def State.workerInput (s : State) (inputs : StatementInputs) (name : String) :=
+  s.workerFormals[name]? == some inputs.definition
 
 def State.binding? (s : State) (key : String) := s.bindings[key]?
 

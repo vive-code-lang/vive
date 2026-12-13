@@ -148,9 +148,11 @@ theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :
   marked_using operand_iff
 
 def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
+  let located := fun (u : Cursor) =>
+    x.origin? = u.tokens[u.pos+x.mode?.isSome.toNat]? ∧ Marked rule u (x.mode?,x.value) t
   if s.hasOperandLabel then
-    ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ Marked rule u (x.mode?,x.value) t
-  else x.label? = none ∧ Marked rule s (x.mode?,x.value) t
+    ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ located u
+  else x.label? = none ∧ located s
 
 theorem actual_using (root : ReadsRoot read rule) :
     Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
@@ -159,12 +161,12 @@ theorem actual_using (root : ReadsRoot read rule) :
   by_cases label : s.hasOperandLabel = true <;>
     simp [label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
   · constructor
-    · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_⟩; exact ⟨_,_,_,key,at_.symm,arg⟩
-    · rintro ⟨_,_,_,key,at_,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm⟩
+    · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_,src⟩; exact ⟨_,_,_,key,at_.symm,src.symm,arg⟩
+    · rintro ⟨_,_,_,key,at_,src,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm,src.symm⟩
   all_goals
     constructor
-    · rintro ⟨_,_,arg,rfl,rfl,at_⟩; exact ⟨at_.symm,arg⟩
-    · rintro ⟨at_,arg⟩; exact ⟨_,_,arg,rfl,rfl,at_.symm⟩
+    · rintro ⟨_,_,arg,rfl,rfl,at_,src⟩; exact ⟨at_.symm,src.symm,arg⟩
+    · rintro ⟨at_,src,arg⟩; exact ⟨_,_,arg,rfl,rfl,at_.symm,src.symm⟩
 
 /-- Group delimiters carry neither a mode nor an override. A label
     precedes the marked operand at its own source site. -/

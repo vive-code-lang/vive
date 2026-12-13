@@ -17,8 +17,8 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
 
 /-- Expand a default under the preceding parameters' final bindings, retaining
     the same private-name marks as an explicitly forwarded operand. -/
-def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some file, fragment := some {source:=src,keys}}⟩
+def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :=
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, file := some family.file, statement? := family.statement?, fragment := some {source:=src,keys}}⟩
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin k row.origin t (t.column-1)) {}
   (row.text,roles)
@@ -30,7 +30,7 @@ def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name :
 def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
   u.omitted.foldl (fun (bindings,keys) (name,src) =>
     let env := preceding u.family bindings name
-    let (value,roles) := markedDefault src env keys u.family.file
+    let (value,roles) := markedDefault src env keys u.family
     (bindings.insert name value,keys.insert name roles)) (u.bindings,u.keys)
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
@@ -76,10 +76,9 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   if names.isEmpty then {u with privateRoots := active.privateRoots} else
     let address := (active.address first).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
-    let locals := u.family.locals.size
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
-      let entry := { marks := [(0,{width:=value.length})], declared := i < locals : LocalKey }
+      let entry := { marks := [(0,{width:=value.length})], declared := true : LocalKey }
       (bindings.insert key value, keys.insert key entry)
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>

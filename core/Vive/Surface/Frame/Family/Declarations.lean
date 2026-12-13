@@ -51,6 +51,9 @@ def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat ×
     modules can designate different templates on the same call path. -/
 def DeclarationFamily.definitionId (f : DeclarationFamily) := (f.file,f.firstLine)
 
+def DeclarationFamily.statement? (f : DeclarationFamily) :=
+  if f.statements && !f.assembly then some f.definitionId else none
+
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily

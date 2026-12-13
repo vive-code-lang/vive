@@ -9,8 +9,8 @@ arithmetic wrapping
 # On overflow, consume every digit and saturate. No digits returns zero with
 # the original cursor, including when whitespace or a sign was examined.
 pub fn ascii_signed src:bytes start radix -> next value overflow
-  let after c cap digit first high large low marker n neg pos:word
-  expand AsciiMagnitude radix i64.max i64.min.bits
+  let pos n neg large:word
+  expand AsciiMagnitude radix i64.max i64.min.bits ..
   if neg != 0
     n = 0 - n
   return pos, n, large

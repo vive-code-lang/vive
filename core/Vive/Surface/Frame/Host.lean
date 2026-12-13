@@ -27,7 +27,7 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
   | _ => return none
 
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
-  let mut source ← resolve path.root.text
+  let mut source ← resolveOperand path.root
   let target := (← dest.mapM placeType).join.bind (← get).calls.hostType?
   for h : i in [:path.steps.size] do
     let step := path.steps[i]

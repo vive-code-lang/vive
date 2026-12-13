@@ -13,28 +13,26 @@ places child:mutslice<T> policy:&P
 
 namespace child
   fn sift<P,T> edit child policy val base start stop
-    expand IndexedSift child slice_order_code_at slice.swap
+    expand IndexedSift child slice_order_code_at slice.swap ..
 
   fn heap<P,T> edit child policy val base end
-    expand IndexedHeap slice.swap sift
+    expand IndexedHeap slice.swap sift ..
 
 namespace child
   arithmetic wrapping
   # Full insertion finishes the range. The adaptive probe stops when observed
   # exchanges exceed the allowance earned by scanning the range.
   fn insertion<P,T> edit child policy val base end probing -> complete
-    let before i j moved:word
-    expand IndexedInsertion child slice_order_code_at slice.swap
+    expand IndexedInsertion child slice_order_code_at slice.swap ..
 
   fn pivot<P,T> edit child policy val first mid last -> pivot
-    let order smaller larger:word
-    expand IndexedPivot slice_order_code_at
+    expand IndexedPivot slice_order_code_at ..
 
   # Keep the chosen pivot in the last slot. Neither remaining range contains
   # a member of the equal band.
   fn partition_at<P,T> edit child policy val base end pivot -> low high
-    let last left i order step equal:word
-    expand Partition child slice_order_code_at slice.swap
+    let last:word
+    expand Partition child slice_order_code_at slice.swap ..
 
 namespace child
   fn partition<P,T> edit child policy val base end -> low high
@@ -48,11 +46,10 @@ namespace child
 namespace child
   arithmetic wrapping
   fn quick<P,T> edit child policy val base end limit
-    expand IndexedQuick ..
+    expand IndexedQuick child ..
 
   fn direction<P,T> edit data:T[] edit policy val n -> direction
-    let i prior order:word
-    expand IndexedDirection slice_view_order_code_at
+    expand IndexedDirection data slice_view_order_code_at ..
 
 namespace child
   # A nearly reversed range can be repaired just as cheaply as a nearly
@@ -95,8 +92,7 @@ pub fn slice_sort_unstable_by<P,T> edit child policy
   if reverse_first != 0
     slice.reverse child ?
   zero := 0
-  let width limit:word
-  expand IndexedFinish child_insertion child_quick
+  expand IndexedFinish child_insertion child_quick ..
   done:
   return
   failed:
@@ -105,12 +101,10 @@ pub fn slice_sort_unstable_by<P,T> edit child policy
 
 namespace child
   fn group_medians<P,T> edit child policy val base end -> prefix_end
-    let middle pos prefix stop width:word
-    expand IndexedGroupMedians child slice.swap insertion
+    expand IndexedGroupMedians child slice.swap insertion ..
 
   fn select_range<P,T> edit child policy val base end rank credit
-    let budget hi lo middle width zero:word
-    expand IndexedSelect ..
+    expand IndexedSelect child ..
 
   # Selecting an endpoint needs one read-only scan and at most one swap.
   fn extreme<P,T> edit data:T[] edit policy val n wanted -> position

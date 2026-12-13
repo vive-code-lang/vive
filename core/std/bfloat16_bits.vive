@@ -20,7 +20,7 @@ pub fn bf16_bits_to_f32_flush_bits bits -> wide
   select.lt clean mag 0x800000 sign raw
   select.lt wide f32.inf.bits mag f32.nan.bits clean
 
-pub fragment RoundBfloat syntax bits syntax rounded
+pub fragment RoundBfloat syntax bits place odd place rounded
   odd = (bits & 65536) >> 16
   rounded = (bits + 32767 + odd) & u32.max
 
@@ -43,14 +43,14 @@ pub fn f32_bits_to_bf16_flush_bits bits -> narrow
   return f32_bits_to_bf16_bits(bits)?
 
 # Complete rows have one dword for every halfword.
-pub fragment BfloatExtent syntax wide syntax narrow
+pub fragment BfloatExtent syntax wide syntax narrow place count
   count = wide.len >> 2
   guard wide.len & 3 == 0, narrow.len == count << 1
 
 pub family BfloatWiden operation convert
   pub fn operation edit dst:mutbytes src:bytes
     let count:word
-    expand BfloatExtent dst src
+    expand BfloatExtent dst src count
     for i in ..count
       bits := src.u16le[@i << 1]
       dst.u32le[@i << 2] = convert(bits)?
@@ -58,7 +58,7 @@ pub family BfloatWiden operation convert
 pub family BfloatNarrow operation convert
   pub fn operation edit dst:mutbytes src:bytes
     let count:word
-    expand BfloatExtent src dst
+    expand BfloatExtent src dst count
     for i in ..count
       bits := src.u32le[@i << 2]
       dst.u16le[@i << 1] = convert(bits)?
@@ -72,7 +72,7 @@ static for kind in [bf16 bf16_flush]
 # The same magnitude test excludes either infinity and every NaN.
 pub fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
   let count:word
-  expand BfloatExtent src dst
+  expand BfloatExtent src dst count
   largest:i32 := 0
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)

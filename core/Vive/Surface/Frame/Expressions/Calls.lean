@@ -30,7 +30,7 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let reason ← match place with
     | some (n,_) =>
       if marker.isEmpty || marker == "&" then pure none
-      else readOnlyReason? (← resolve n.text) (marker == "move")
+      else readOnlyReason? (← resolveOperand n) (marker == "move")
     | none => pure none
   if mode == marker && reason.isNone && place.isSome then return place
   let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
@@ -197,7 +197,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
       let refType := f.type.filter (·.startsWith "ref<")
       let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
-    return ← resolve (".".intercalate (n.text :: fields))
+    return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
   eval.input a (callee.inputType? (← get).shapes a f hint) hint
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
@@ -300,7 +300,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     -- An unspecified physical input lends storage, including writeback.
     if complete && callee.mode f == .frame then
       if let .name n := a then
-        names := names.insert f.name (← resolve n.text)
+        names := names.insert f.name (← resolveOperand n)
         continue
     let bits := (← bitField? bindingType a).isSome
     let range := if bits then none else some arg
@@ -607,7 +607,8 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
   let mut saved : WindowCaptures := {}
   let mut actuals := #[]
-  for ⟨_,arg,_⟩ in args do
+  for actual in args do
+    let arg := actual.value
     edits := edits - arg.edits
     match arg with
     | .place n => actuals := actuals.push n
@@ -649,12 +650,13 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   unless capture do return ← Observe.group (eval.opaqueFrame target args)
   let mut inputs := #[]
   let mut outputs := #[]
-  for ⟨_,arg,_⟩ in args, f in formals do
+  for actual in args, f in formals do
+    let arg := actual.value
     if f.live then
       let parent? := match arg with
         | .place n | .window n .. => projections.lookup n
         | .resident .. => none
-      inputs := inputs.push (c.frameInput target.toSite f arg parent?)
+      inputs := inputs.push (c.frameInput target.toSite f actual parent?)
     else
       let .place n := arg | problem target s!"{f.name} requires a vacant place"
       outputs := outputs.push (f.name,n)

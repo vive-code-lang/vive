@@ -38,7 +38,7 @@ private def readCleanup (t : Token) : Compile Unit := do
   discard take
   let mut places := #[]
   repeat
-    places := places.push (← resolve (← name).text)
+    places := places.push (← resolveOperand (← name))
     if !(← accept ",") then break
   cleanupPlaces t.toSite t.text places.toList
 
@@ -90,7 +90,7 @@ private def usingPlace (t : Token) (closure : Compile Token) : Compile Unit := d
   let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
   if failureOnly then discard take; discard take
   let place ← if Closure.stored (← get).cursor then closure else scopedPlace
-  let action := ["drop",← resolve place.text]
+  let action := ["drop",← resolveOperand place]
   if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
   else closeOnExit place.toSite action
 

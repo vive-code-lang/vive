@@ -175,15 +175,15 @@ pub fn ambient_int32_rows edit dst, src rows count pitch step width policy
   int32_ambient_integer_layout(.., 0 0)?
 
 pub fn ambient_int32_inplace edit dst, width policy
-  let count load:word
-  expand Int32Pack
+  let count:word
+  expand Int32Pack ..
   int32_ambient_integer_layout(edit dst, "", 1 count 0 4, .., 0 1)?
 
 # The next group reads from the edited view after each group of up to
 # 16 reads and stores. Refuse before editing if the provider cannot load it.
 pub fn native_int32_load_inplace edit dst, count step width policy
   let load:word
-  expand Int32Load
+  expand Int32Load ..
   guard count != 0, width in [8 16 32], load != 0
   guard width == 32 || step == (width >> 3)
   int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?

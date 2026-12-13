@@ -19,9 +19,9 @@ instantiate HashBuckets hm HmBucket
 
 
 pub proc map_init<K,V>(?map:HashMap<K,V>, reserve) -> map
-  let cap mask:word
+  let mask:word
   let cells:slots<HmBucket<K,V>>
-  expand AllocateBuckets hm_buckets
+  expand AllocateBuckets hm_buckets ..
   pack map ..
 
 places map:HashMap<K,V> cells:slots<HmBucket<K,V>> key stored:K entry:MapEntry<K,V>
@@ -59,7 +59,7 @@ namespace hm
 
   fn probe<K,V> cells:&slots<HmBucket<K,V>>, mask, key:&K -> hash pos, bucket:&HmBucket<K,V>@cells ! hash pos
     invoke hm_digest<K> key hash either
-    expand ScanBuckets held hm_home
+    expand ScanBuckets held hm_home same ..
       invoke hm_equal held key same either
     fail
 
@@ -137,7 +137,7 @@ namespace map
       return 1
 
 # On refusal the map retains the edited resident and discards a fresh value.
-pub fragment UpdateMapValue syntax table syntax key syntax initial syntax update
+pub fragment UpdateMapValue syntax table syntax key syntax initial syntax update local item entry inserted
   query := key
   if try invoke map_open table query entry item
     drop(query)
@@ -151,7 +151,7 @@ pub fragment UpdateMapValue syntax table syntax key syntax initial syntax update
     update(edit fresh, ..)?
     invoke map_insert_if_absent table query fresh inserted ?
 
-pub fragment ProbeBucket syntax offered
+pub fragment ProbeBucket syntax offered place map place key place selected syntax cells syntax mask syntax bucket syntax hash syntax pos
   with edit map as ..
     if try invoke hm_probe(..)
       selected = bucket.value
@@ -163,7 +163,7 @@ pub fragment ProbeBucket syntax offered
 namespace map
   # A hit returns the resident value. A miss reuses the probe for insertion.
   pub fn copy_or_insert<K,V> edit map take key val value -> selected:V ! key
-    expand ProbeBucket [key value]
+    expand ProbeBucket [key value] ..
       using on fail selected = value
       using on fail value
       invoke hm_insert_at .. ?
@@ -173,8 +173,8 @@ namespace map
     value := map.cells.len
     invoke map_copy_or_insert .. ?
 
-pub fragment ClaimRow syntax offered
-  expand ProbeBucket offered
+pub fragment ClaimRow syntax offered place map place key place selected syntax cells syntax mask syntax bucket syntax hash syntax pos place rows place position place value
+  expand ProbeBucket offered ..
     position = value = cells.len
     # A prefilled row already has its storage.
     if position == rows.len then hm_room(edit rows)?
@@ -186,7 +186,7 @@ namespace map
   # prefilled row (dropping initial) or appends initial. Refusal returns both.
   pub fn intern_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> take initial:T -> selected ! key initial
     let position value:word
-    expand ClaimRow [key initial]
+    expand ClaimRow [key initial] ..
       invoke hm_insert_at .. ?
     if position == rows.len
       if !try buffer.put rows initial then fault()
@@ -196,7 +196,7 @@ namespace map
   # Reserve both slots before constructing the row or publishing its key.
   pub fn intern_empty_row<K,T> edit map:HashMap<K,word> take key edit rows:buffer<T> -> selected ! key
     let position value:word
-    expand ClaimRow [key]
+    expand ClaimRow [key] ..
       hm_reserve_at .. ?
       if position == rows.len
         initial := EmptyValue<T>()?
@@ -286,7 +286,7 @@ namespace hm
   fn position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
     cells := &map.cells
     mask := map.mask
-    expand ScanQuery hm_home
+    expand ScanQuery hm_home ..
     fail
 
 namespace map

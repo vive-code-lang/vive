@@ -12,7 +12,8 @@ namespace ascii
       remaining /= 10
     until remaining == 0
 
-pub fragment AsciiDigits syntax radix syntax hex
+pub fragment AsciiDigits syntax radix syntax hex place dst place pos place remaining
+  let digit byte:word
   repeat
     divmod remaining digit remaining radix ?
     pos -= 1
@@ -27,7 +28,7 @@ namespace ascii
   # Write digits from right to left. A failed store can leave the suffix
   # already written by earlier iterations in the destination.
   pub fn write_decimal dst:mutbytes at value -> end
-    let digit remaining stop:word
+    let remaining stop:word
     stop, remaining = at, value
     repeat
       stop++
@@ -35,7 +36,7 @@ namespace ascii
     until remaining == 0
     let pos:word
     pos, remaining = stop, value
-    expand AsciiDigits 10 false
+    expand AsciiDigits 10 false ..
     return stop
 
 namespace ascii
@@ -43,7 +44,7 @@ namespace ascii
   # A short suffix keeps the least significant digits written before refusal.
   static for (name, radix, hex) in [(decimal_suffix,10,false),(hex_suffix,16,true)]
     pub fn name dst:mutbytes value -> first
-      let byte digit pos remaining:word
+      let pos remaining:word
       pos, remaining = dst.len, value
       expand AsciiDigits ..
       return pos

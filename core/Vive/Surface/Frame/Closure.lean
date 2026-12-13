@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Statements.Bindings
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
 
-private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) (storage : List String)
+private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens : Array Token) (storage : List String)
     (editor? : Option EditTarget) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let sig := h.declaration.procedure.get!.frame
@@ -20,7 +20,11 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
+  let workerFormals := match s.fragment? at_ with
+    | some inputs => sig.formals.foldl (fun m f => m.insert f.name inputs.definition) s.workerFormals
+    | none => s.workerFormals.filter (fun name _ => !shadow name)
   let child : State := {
+    workerFormals
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
@@ -120,7 +124,7 @@ def read (run : Compile Unit) : Compile Token := do
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
-  let (h,compiled,captures) ← body run h tokens storage editor?
+  let (h,compiled,captures) ← body run b.fn.toSite h tokens storage editor?
   let decl := h.declaration
   let proc := decl.procedure.get!
   let (_,original) ← liftM <| Callable.ofProcedure decl.header proc

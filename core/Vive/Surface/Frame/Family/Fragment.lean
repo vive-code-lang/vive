@@ -105,7 +105,7 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
 def withDefault (u : Use) (v : DeclarationFamily.Capture) :=
   if v.start != v.stop then v else
     let env := DeclarationFamily.preceding u.family u.bindings v.formal
-    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family.file}
+    {v with supplied? := v.supplied?.map fun x => DeclarationFamily.markedDefault x.1 env u.keys u.family}
 
 def initializers (u : Use) (site : ExpandedRow) :=
   let textual : Thunk (Std.HashSet String) := Thunk.mk fun _ =>

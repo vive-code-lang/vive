@@ -47,7 +47,7 @@ structure InstanceScope where
   source? : Option (ModuleSite × Array String) := none
 
 def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope :=
-  ⟨u.bindings,u.keys,some (⟨u.family.file,some line⟩,u.family.body)⟩
+  ⟨u.bindings,u.keys,some ({file := u.family.file,instance? := some line},u.family.body)⟩
 
 def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}

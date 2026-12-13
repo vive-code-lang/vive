@@ -135,7 +135,7 @@ def returns (site : Site) : Compile Unit := do
       if duplicate then problem t s!"duplicate return destination '{dst}'"
       written := next
       let (tmp,consume) ← if let some source ← syntaxP movedOutput? then do
-        let src ← resolve source.text
+        let src ← resolveOperand source
         let ty := ((← placeType src) <|> sig.resultType dst).getD ""
         let tmp ← freshSlot ty
         emit t.toSite ["move",src,tmp]
@@ -162,7 +162,7 @@ private def readyWord? (dst : String) (e : Expr) (later : Bool)
   if (← placeType dst).any (· != "word") then return none
   match e with
   | .name t =>
-    let src ← resolve t.text
+    let src ← resolveOperand t
     if later || published.contains src || (← get).types[src]? != some "word" then return none
     return some src
   | .literal t n =>
@@ -200,7 +200,7 @@ private def stageReturn (destinations : List String) (values : List Expr) :
       | .name src => some src
       | _ => if single then movedField? scope.path e else none
     if let some src := source? then
-      if (← resolve src.text) == dst then return ← hold e dst later
+      if (← resolveOperand src) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
     let place ← if single || slot.direct then pure dst else freshSlot slot.ty
     expressionTo place e

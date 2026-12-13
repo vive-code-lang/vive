@@ -15,8 +15,8 @@ theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   dsimp only
   split <;> exact h
 
-theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (file : String) :
-    (DeclarationFamily.markedDefault src env keys file).1 = Substitution.text src env := by
+theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (family : DeclarationFamily) :
+    (DeclarationFamily.markedDefault src env keys family).1 = Substitution.text src env := by
   simp only [DeclarationFamily.markedDefault,Substitution.text,Diagnostics.Substitution.scan_eq]
   apply String.ext
   simp only [Diagnostics.Substitution.fold_text]

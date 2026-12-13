@@ -30,7 +30,7 @@ pub fn integer_to_f32_bits(raw signed direction):word
   value = if negative != 0 then 0 -% raw else raw
   let carry:word
   expand EncodeIntegerF32 ..
-    expand OutwardDirection negative
+    expand OutwardDirection ..
     if direction == IntegerRounding::NearestEven
       carry = word(rest > midpoint || (rest == midpoint && significand.bits[0] != 0))
     else
@@ -48,7 +48,7 @@ pub fn clamp_integer_bits(raw source_signed width signed):word
   lower := 0 -% (1 << (width -% 1))
   return max(raw, lower) & mask
 
-pub fragment Int32Load
+pub fragment Int32Load place load policy
   load = 0
   static for key, _ read _ _ in Int32Rules
     if read != 0 && policy == key then load = 1
@@ -64,7 +64,7 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
         if size == n
           width = 8 * n
           static if read != 0
-            expand PackedCells u32le n
+            expand PackedCells u32le n ..
               raw = src.{cell}[@at]
               if signed != 0 then raw = word_sign_extend(raw, width)?
               static if fp != 0
@@ -75,7 +75,7 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
                   else raw = (wide_unsigned(raw)?).bits
               bits = raw.low
           static else
-            expand PackedCells cell 4
+            expand PackedCells cell 4 ..
               raw = if src.len != 0 then src.u32le[@at] else dst.u32le[@at]
               static if fp != 0
                 static if !ambient
@@ -97,14 +97,14 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
     if rows == 0 || count == 0 return
     guard width in [8 16 32 64]
     size := width >> 3
-    expand Int32Load
+    expand Int32Load ..
     let unit:word
     unit = if load != 0 then size else 4
     let output:word
     output = if load != 0 then 4 else size
     let available:word
     available = if inplace != 0 then dst.len else src.len
-    expand PackedTraversal unit output
+    expand PackedTraversal unit output ..
     let early mask delta:word
     static for key, _ read fp _ in Int32Rules
       if policy == key
@@ -127,18 +127,19 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
         if inplace != 0
           guard read == 0
           return int32_{name}_{key}(..)?
-        expand PackedLines int32_{name}_{key}
+        expand PackedLines int32_{name}_{key} ..
         return
     fail
 
-pub fragment Int32Pack
-  expand Int32Load
+pub fragment Int32Pack place dst width policy place count
+  let load:word
+  expand Int32Load ..
   guard width in [8 16 32], load == 0, (dst.len & 3) == 0
   count = dst.len >> 2
 
-pub fragment Int32Select syntax want_load syntax input_signed
-  precision = if floating != 0 then 32 else 0
-  signed_input = word(floating == 0 && input_signed != 0)
+pub fragment Int32Select syntax want_load syntax input_signed floating signed
+  precision := if floating != 0 then 32 else 0
+  signed_input := word(floating == 0 && input_signed != 0)
   static for key, _ read fp clamp in Int32Rules
     if read == want_load && fp == precision && clamp == signed_input
       return key | (signed != 0)
@@ -146,12 +147,10 @@ pub fragment Int32Select syntax want_load syntax input_signed
 
 pub family Int32Rows Providers int32_integer_layout
   pub fn int32_read_map(signed floating):word
-    let precision signed_input:word
-    expand Int32Select 1 0
+    expand Int32Select 1 0 ..
 
   pub fn int32_write_map(floating input_signed signed):word
-    let precision signed_input:word
-    expand Int32Select 0 input_signed
+    expand Int32Select 0 input_signed ..
 
   fn int32_convert edit dst, src rows count pitch step width policy direction inplace
     if rows == 0 || count == 0 return
@@ -168,6 +167,6 @@ pub family Int32Rows Providers int32_integer_layout
 
   # The input has one dword per cell. Narrowing writes the packed prefix.
   pub fn convert_int32_inplace edit dst, width policy direction
-    let count load:word
-    expand Int32Pack
+    let count:word
+    expand Int32Pack ..
     int32_convert(edit dst, "", 1 count 0 4, .., 1)?

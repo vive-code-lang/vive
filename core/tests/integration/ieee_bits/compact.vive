@@ -16,7 +16,7 @@ pub fn compact_pair edit output:mutbytes left right:bytes n e b ext:word
 pub fn compact_limited mag -> value
   fraction offset := 2 3
   shift need := 6 1
-  expand AlignCompactMagnitude shift need
+  expand AlignCompactMagnitude shift need ..
 
 pub fn compact_signed_byte code -> bits
   layout := CompactFloatDecoder(8, 256, 134, 256, 256, 255, 128)

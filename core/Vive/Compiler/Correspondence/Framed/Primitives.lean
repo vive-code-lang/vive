@@ -112,7 +112,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
-  (term (c.signature.frameInput site f arg parent?)).toInput
+  (term (c.signature.frameInput site f {value:=arg,mode?:=none} parent?)).toInput
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
