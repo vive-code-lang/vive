@@ -7,6 +7,7 @@ import Vive.Identifier.Qualified
 import Vive.Model.Encoding
 import Vive.Source.Syntax
 import Vive.Surface.Spelling
+import Vive.Surface.Intrinsic.Values
 
 /-! Local completions use the checked places and exit obligations
     at the marker. They do not need to load or inspect other workers. -/
@@ -181,9 +182,9 @@ private def Frame.construct? (f : Frame) (dst : Nat)
   let live ← frame.write? dst op
   guard (f.finish live f.exits).isOk
   if forward > 1 then written := (written.extract 0 (written.size - forward)).push ".."
-  return tag.elim "." (Surface.spellName ∘ Prod.fst) ++ "(" ++ String.intercalate ", " written.toList ++ ")"
+  return tag.elim "." Prod.fst ++ "(" ++ String.intercalate ", " written.toList ++ ")"
 
-private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) : Array String := Id.run do
+private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) (family : String → String) : Array String := Id.run do
   let .named name args := ty | return #[]
   let some record := f.src.records.find? (·.name == name) | return #[]
   unless record.canOpenAt f.body.layoutSite do return #[]
@@ -191,8 +192,9 @@ private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) : Array String 
     return (f.construct? dst none (record.fieldsAt args)).toArray
   let mut results := #[]
   for ((tag,arm),i) in (record.casesAt args).zipIdx do
-    let fields := arm.map Prod.fst
-    if let some text := f.construct? dst (some (tag,i)) fields then
+    let target := if Surface.validName tag && !Surface.valueIntrinsic tag then tag else
+      Surface.spellPlace (family name) ++ "." ++ Surface.spellName tag
+    if let some text := f.construct? dst (some (target,i)) (arm.map Prod.fst) then
       results := results.push text
   return results
 
@@ -248,7 +250,7 @@ private def Frame.fieldProperties (f : Frame) (dst src : Nat) (field : Member) :
     if (f.finish live.pop f.exits).isOk then results := results.push (field.name ++ "." ++ name)
   return results
 
-def Frame.simple (f : Frame) : Array String := Id.run do
+def Frame.simple (f : Frame) (family : String → String) : Array String := Id.run do
   let awaits := (f.awaits false).toArray
   let [dst] := f.destinations | return awaits ++ (literalTuple? f).toArray
   let target := f.slots[dst]!
@@ -291,6 +293,6 @@ def Frame.simple (f : Frame) : Array String := Id.run do
         if target.ty == .word then propertiesOfFields := propertiesOfFields ++ f.fieldProperties dst i field
   for (text,op) in scalarLiterals dst target.ty do
     options := options.push (text,some op)
-  return awaits ++ f.accept dst (options ++ members) ++ propertiesOfFields ++ f.constructors dst target.ty
+  return awaits ++ f.accept dst (options ++ members) ++ propertiesOfFields ++ f.constructors dst target.ty family
 
 end Vive.Editor.Holes

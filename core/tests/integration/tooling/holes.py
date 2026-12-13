@@ -274,7 +274,7 @@ fn update(edit row:Row, x:word)
 
 def quoted_places(path):
     path.write_text("""record Box a-b:word derive copy forget
-variant Choice = some-id n:word | true derive copy forget
+variant Choice = some-id n:word | true | clz n:word derive copy forget
 fn `copy-id`(n:word):word => n
 pub fn run(`my-id`:word):word => ??read
 fn box(`my-id`:word):Box => ??wrap
@@ -283,8 +283,10 @@ fn choice(x:word):Choice => ??tag
 """)
     read, wrap, field, tag = query(path)
     assert "`my-id`" in options(read)
-    fills = dict(read="`copy-id`(`my-id`)?", wrap=".(`my-id`)", field="`true`.`a-b`", tag="`some-id`(x)")
-    assert "`true`()" in options(tag)
+    fills = dict(read="`copy-id`(`my-id`)?", wrap=".(`my-id`)", field="`true`.`a-b`", tag="Choice.`some-id`(x)")
+    for qualified in ("Choice.`true`()", "Choice.clz(x)"):
+        assert qualified in options(tag)
+        assert not query(path, **dict(fills, tag=qualified))
     for hole in (read, wrap, field, tag):
         assert fills[hole["name"]] in options(hole)
     assert not query(path, **fills)

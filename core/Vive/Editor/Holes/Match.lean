@@ -136,7 +136,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   return {text,details}
 
 private def payloads (ctx : Context) (f : Frame) : List Suggestion :=
-  f.simple.foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f))
+  (f.simple ctx.types.resolve).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f))
 
 /-- Resolve each inverse once, using the same slot and layout checks as an
     emitted scope action. Taken scalar clears follow lexical cleanup. -/
