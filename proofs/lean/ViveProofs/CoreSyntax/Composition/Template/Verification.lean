@@ -27,7 +27,7 @@ def matched (c : Closed sg) (cg path src i) : Decidable (Matched sg cg path src 
     infer_instance
 
 def Trigger (src : Array String) (hidden : Std.HashSet Nat) (i : Nat) :=
-  Vive.Surface.Frame.FamilyPass.classify (hidden.contains (i+1)) src[i]! = .selection
+  Vive.Surface.Frame.FamilyPass.classify (hidden.contains (i+1)) src i = .selection
 
 instance : Decidable (Trigger src hidden i) := by unfold Trigger; infer_instance
 
