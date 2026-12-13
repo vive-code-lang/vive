@@ -2347,17 +2347,22 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
 
-An indented logical procedure introduced by `fn` or `pub fn` publishes the same Core declaration. In an ordinary braced module, `pub fn` publishes that declaration and `fn` keeps it local.
+A file publishes a logical procedure with `pub fn` and a physical procedure with `pub proc`. An unmarked declaration is private to its file. A declaration in a module interface is also visible to that module’s implementations.
 
 A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
 
 #### Package contracts
 
-In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. An import MUST select one provider at that priority. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. In a value body, a local record or view can share an import alias. Qualified calls use the import and field expressions use the local value. A public nominal in a manifest value module can use a registered module name in signatures and local annotations without importing calls. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
+Name a local manifest module directly. Name a dependency by its manifest
+key and append the module name for a named unit. An import can select
+only public members of that provider. Two imports that bind different
+providers to the same qualifier in one file MUST be rejected. Re-exported
+types preserve the defining provider’s public inherent methods. A packed
+template MUST retain the bindings of its defining file, including private
+nested templates. These bindings grant no additional names to the caller.
+[Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
-
-Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness, bounds and fixed-width requirements for specialization. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 

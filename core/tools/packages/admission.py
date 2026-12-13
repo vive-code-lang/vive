@@ -101,6 +101,7 @@ def source_request(p, deps, project, *, full):
     images = project.images
     return dict(p.source_request(),
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
+                templateBindings=[s for d in deps for s in images.header(d).get("templateBindings", ())],
                 logicalImports=list(images.logical_interfaces(deps).values()),
                 imports=[images.admission_path(d, full) for d in deps])
 
@@ -184,7 +185,7 @@ class CheckedPackages:
 
 def attach_metadata(image, source):
     """Carry public names and table reads through both admission and refresh."""
-    for key in ("dataReads", "logical", "clientSignatures", "templates"):
+    for key in ("dataReads", "logical", "clientSignatures", "templates", "templateBindings"):
         if value := source.get(key):
             image[key] = value
 

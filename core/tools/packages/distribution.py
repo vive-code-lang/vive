@@ -66,8 +66,9 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         for field in unit:
             if field != "members":
                 unit[field].extend(image[field])
-    if templates := [t for image in images for t in (image.get("templates") or ())]:
-        unit["templates"] = templates
+    for key in ("templates", "templateBindings"):
+        if rows := [row for image in images for row in image.get(key, ())]:
+            unit[key] = rows
     if data.versions:
         unit["dataReads"] = {n: refs for image in images for n, refs in image.get("dataReads", {}).items()}
     logical = project.images.logical_interfaces(project.packages)

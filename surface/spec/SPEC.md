@@ -101,6 +101,11 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
+Re-exporting a nominal type preserves the defining provider’s public
+inherent methods. A packed template retains the bindings of its defining
+file for nested invocations. Its private helpers stay outside the client’s
+import scope.
+
 A package module can supply bodyless `fn` declarations in its `interface` file.
 Each has exactly one implementation among that module's `sources`.
 `implements f(x, y)` binds the live inputs in declaration order.

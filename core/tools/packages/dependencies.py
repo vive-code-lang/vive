@@ -41,8 +41,11 @@ def import_edges(product):
     edges = {"type/" + n for n in product["interfaceTypes"]}
     # A reexport may be the only reference to its defining package.
     own = {m["signature"]["name"] for m in image["members"]}
-    for module in product["logical"].values():
+    scopes = [scope for _, scope in product.get("templateBindings", ())]
+    for module in [*product["logical"].values(), *scopes]:
         edges.update("proc/" + n for n in module["core"].values() if n not in own)
+        edges.update("proc/" + n for methods in module.get("inherent", {}).values()
+                     for n in methods.values() if n not in own)
         edges.update("type/" + n for n in module.get("nominals", {}).values())
         edges.update("template/" + n for n in module.get("templates", {}).values())
     for name, row in image["methods"]:
