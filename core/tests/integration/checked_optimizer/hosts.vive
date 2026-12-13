@@ -5,6 +5,10 @@ pub fn exchange(take left right:word, go:bool) -> right left ! left right
   guard go
   return
 
+pub fn checked_code(code:range<4,9>, ready:bool) -> answer:word ! reason:range<4,9>
+  if !ready fail code
+  return 42
+
 pub proc scan_status in data:bytes stop:word cursor?:word value?:word ok = cursor value err = cursor value
   set cursor 0
   set value 999
