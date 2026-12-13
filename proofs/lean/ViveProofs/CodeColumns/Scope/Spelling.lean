@@ -76,7 +76,7 @@ theorem normalized (col : Name k) (family : Name f) (mask := false) :
     (Text.splitOn_two _ ':').mpr ⟨by simp [named],Codes.plain col,by simp [spec]; exact ⟨noColon w,plain⟩⟩
   exact ⟨k,spec w f mask,split_,by simp [ordinary,annotated w family mask]⟩
 
-theorem read (w : WordWidth) (col : Name k) : CodeColumns.Field name (ordinary k w) ⟨name ++ "_" ++ k,.unsigned w⟩ := by
+theorem read (w : WordWidth) (col : Name k) : CodeColumns.Field name (ordinary k w) ⟨name ++ "_" ++ k,k,.unsigned w⟩ := by
   refine ⟨k,type_ w,(Text.splitOn_two _ ':').mpr ⟨by simp [ordinary],Codes.plain col,noColon w⟩,?_,col,rfl⟩
   rw [basic]; rfl
 

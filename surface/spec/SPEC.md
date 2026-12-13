@@ -385,8 +385,8 @@ names sharing its type. A comma between typed groups is optional.
 Use `signature: row:ref<Row> left right:word` for named types
 that apply only to later procedure headers and named signatures in
 the file. A local named `row` in another body keeps its own type.
-Physical instruction labels such as `signature:` and `columns:` inside a
-`proc` leave these file settings unchanged. An explicit annotation
+Instruction labels such as `signature:` and `columns:` inside a function
+with an `= core` body leave these file settings unchanged. An explicit annotation
 wins. Each name may be declared only once
 across `signature:` and named `places` declarations.
 
@@ -2175,7 +2175,8 @@ Each unsigned column generates a `Family_column` table in source row order. The 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
 A left-margin `columns: mode:u8<Mode> count:u16` supplies types for
-subsequent code tables in this file. For example, `columns count mode=Slow`
+subsequent code tables and their lookup workers in this file, including
+`pub codes`. For example, `columns count mode=Slow`
 keeps that order, takes `count` from the row and uses `Mode::Slow`
 for every member. A type written on a table column overrides its
 default. Adjacent names can share the next written type in a code or

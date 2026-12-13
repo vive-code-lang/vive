@@ -5,6 +5,7 @@ import Vive.Core.Syntax.Map
 import Vive.Source.FrameSource
 import Vive.Source.Signature.Labels
 import Vive.Source.Ambient
+import Vive.Source.Headers.CoreBody
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CodeColumns
@@ -89,7 +90,8 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let resolve := fun n => ctx.types.getD n n
-  let d := {d with header := LocalNames.nameCodes resolve d.header}
+  let d := {d with header := LocalNames.nameCodes resolve d.header,
+                   sourceName? := d.header.words[1]?}
   let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.types.bindings
   let mut tables := if d.exported then s.tables else s.privateTables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
@@ -180,24 +182,6 @@ def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit 
   if (Frame.Logical.bodyMarker? tokens).any (· < i) then return ()
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
-
-/-- The optional local name gives Core instructions access to an
-    anonymous result. It never becomes a label at a call site. -/
-structure CoreBody where
-  first : Nat
-  result? : Option Token
-  afterKeyword : 2 ≤ first
-
-def coreBody? (ts : Array Token) : Option CoreBody :=
-  let named := ts[ts.size-2]?.any (·.text == ")")
-  let i := ts.size - (if named then 6 else 3)
-  if h : 2 ≤ i then do
-    guard (ts[i]?.any (·.text == "=") && ts[i+1]?.any (·.text == "core"))
-    let kind := if ts[0]!.text == "pub" then ts[1]! else ts[0]!
-    guard (!["extern","asm"].contains kind.text && !Frame.Logical.hasBodyMarker ts)
-    guard (!named || ts[i+2]?.any (·.text == "("))
-    return ⟨i, if named then ts[i+3]? else none, h⟩
-  else none
 
 def CoreBody.header (b : CoreBody) (ts : Array Token) :=
   (ts.extract 0 b.first).push ts.back!

@@ -93,7 +93,7 @@ theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.F
 
 /-- A family cell encodes its selected member at the declared width. -/
 theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
-    cell codes site ⟨name,.unsigned w⟩ tagged = .ok out ↔
+    cell codes site ⟨name,label,.unsigned w⟩ tagged = .ok out ↔
       ∃ n, MemberValue codes f mask raw n ∧ n < 2^w.bits ∧ out = toString n := by
   rw [number_iff]
   simp only [x.meaning family]

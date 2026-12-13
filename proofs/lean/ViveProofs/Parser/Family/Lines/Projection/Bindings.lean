@@ -29,14 +29,14 @@ private theorem raw (h : Items d) (j : Nat) : Written d.body[j+1]!.words := by
 private theorem operand (ok : Single v) (c : Column)
     (hit : (match c.encoding with | .bytes => pure v | _ => cell codes at_ c v) = .ok result) : Single result := by
   cases c with
-  | mk n k =>
+  | mk n field k =>
     cases k with
     | bytes => cases hit; exact ok
     | unsigned w =>
-      obtain ⟨_,_,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.unsigned w⟩).mp hit
+      obtain ⟨_,_,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,field,.unsigned w⟩).mp hit
       exact number _
     | floating p =>
-      obtain ⟨_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.floating p⟩).mp hit
+      obtain ⟨_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,field,.floating p⟩).mp hit
       exact number _
 
 theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
@@ -106,18 +106,18 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   simp only [Nat.zero_add] at value
   have valid := data x (List.mem_of_mem_tail (List.mem_of_getElem? value))
   cases field with
-  | mk name_ enc =>
+  | mk name_ field enc =>
     cases enc with
     | bytes =>
       dsimp only at got
       split at got
       · obtain ⟨payload,read,issued⟩ := bind_ok got
         cases issued
-        obtain ⟨bytes,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨name_,.bytes⟩).mp read
+        obtain ⟨bytes,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨name_,field,.bytes⟩).mp read
         exact token_line (encoded bytes)
       · cases got; exact valid
-    | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
-    | floating p => exact operand valid ⟨name_,.floating p⟩ got
+    | unsigned w => exact operand valid ⟨name_,field,.unsigned w⟩ got
+    | floating p => exact operand valid ⟨name_,field,.floating p⟩ got
 
 theorem byName (h : ByName { codes, collection } pair n s rows t)
     (books : Books codes) (positive : 0 < n) :

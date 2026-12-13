@@ -32,7 +32,7 @@ private theorem some_of_ok {x : Except α β} : x.toOption = some v ↔ x = .ok 
 
 theorem attribute_iff : attribute? codes site c raw = some arg ↔ Attribute codes c raw arg := by
   simp only [attribute?,Option.bind_eq_some,some_of_ok,cell_iff]
-  rcases c with ⟨name,enc⟩
+  rcases c with ⟨name,field,enc⟩
   simp only [CodeColumns.Meaning,Attribute]
   cases enc with
   | bytes =>

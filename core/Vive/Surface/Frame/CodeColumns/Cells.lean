@@ -37,7 +37,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   | none => throw "expected a code, word literal or integer-valued scalar member"
 
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
-  let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
+  let atRow := fun msg => site.location ++ ": column '" ++ col.field ++ "': " ++ msg
   if let .floating p := col.encoding then
     let some bits := floatingBits? p raw |
       throw (atRow s!"expected a decimal {p.spelling} literal or an integer ratio with a positive denominator, got '{raw}'")

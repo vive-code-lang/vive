@@ -52,11 +52,11 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
 
 def Field (family raw : String) (col : Column) : Prop :=
   ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ (storage spelling).1 = typeName col.encoding ∧
-    Grammar.Lexical.Name k ∧ col.name = family ++ "_" ++ k
+    Grammar.Lexical.Name k ∧ (col.name,col.field) = (family ++ "_" ++ k,k)
 
 theorem field_iff (family : String) (site : Line) (raw : String) :
     Column.read family site raw = .ok col ↔ Field family raw col := by
-  rcases col with ⟨name,ty⟩
+  rcases col with ⟨owner,name,ty⟩
   unfold Field Column.read
   dsimp only
   split
@@ -77,12 +77,12 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
       simp only [empty,↓reduceIte,pure_bind]
       change (do
         let w ← Column.parseEncoding site (storage spelling).1
-        return (⟨family ++ "_" ++ key,w⟩ : Column)) = .ok _ ↔ _
+        return (⟨family ++ "_" ++ key,key,w⟩ : Column)) = .ok _ ↔ _
       have keyOK := (Grammar.Lexical.name_iff key).mp valid
       simp only [shape,List.cons.injEq,and_true,← encoding_iff (site := site)]
       cases read : Column.parseEncoding site (storage spelling).1 <;>
         simp [read,keyOK,bind,Except.bind,pure,Except.pure,and_assoc]
-      exact ⟨fun h => ⟨h.2,h.1.symm⟩,fun h => ⟨h.2.symm,h.1⟩⟩
+      exact ⟨fun h => ⟨h.2.2,h.1.symm,h.2.1.symm⟩,fun h => ⟨h.2.1.symm,h.2.2.symm,h.1⟩⟩
     · simp [shape,valid,Line.problem,bind,Except.bind,← Grammar.Lexical.name_iff,and_assoc]
   · rename_i invalid
     simp only [Line.problem]
@@ -141,7 +141,7 @@ theorem Field.bytes_iff (h : Field fam raw col) :
   obtain ⟨k,spelling,split,enc,_,key⟩ := h
   obtain ⟨text,_,clean⟩ := (Text.splitOn_two raw ':').mp split
   have named : col.name = fam ++ "_" ++ field ↔ k = field := by
-    rw [key]
+    rw [(Prod.mk.inj key).1]
     change String.mk (_ ++ k.toList) = String.mk (_ ++ field.toList) ↔ _
     cases k; cases field; simp
   rw [named, ←spelled_bytes, ←enc, bytes_storage]

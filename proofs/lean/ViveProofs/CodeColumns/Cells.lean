@@ -52,7 +52,7 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
         | some val => cases val <;> simp [empty,read,bind,Except.bind,pure,Except.pure,throw]; omega
 
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
-    cell codes site ⟨name,.unsigned w⟩ raw = .ok text ↔
+    cell codes site ⟨name,label,.unsigned w⟩ raw = .ok text ↔
       ∃ n, Value codes raw n ∧ n < 2^w.bits ∧ text = toString n := by
   simp only [← resolve_iff]
   unfold cell
@@ -62,7 +62,7 @@ theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w :
   | ok value => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
 
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
-    cell codes site ⟨name,.bytes⟩ raw = .ok text ↔
+    cell codes site ⟨name,label,.bytes⟩ raw = .ok text ↔
       ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
   unfold cell
   dsimp only
@@ -86,7 +86,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
 
 /-- Decoding an admitted header cell recovers every byte of its physical
     source literal, including zero and unpaired non-UTF-8 bytes. -/
-theorem bytes_roundtrip (ok : cell codes site ⟨name,.bytes⟩ raw = .ok text) :
+theorem bytes_roundtrip (ok : cell codes site ⟨name,label,.bytes⟩ raw = .ok text) :
     Text.Hex.decode text.toList = (Vive.Surface.Frame.CodeColumns.readBytes raw).toOption.map Array.toList := by
   obtain ⟨data,literal,rfl⟩ := (bytes_iff ..).mp ok
   rw [(Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr literal,Text.Hex.roundtrip]
@@ -235,7 +235,7 @@ theorem encoded_iff : floatingBits? p raw = some bits ↔ Literal raw ∧ bits =
       simp [r,lit,ok.encoding p,eq_comm]
 
 theorem floating_iff (codes : Codes) (col : String) :
-    cell codes site ⟨col,.floating p⟩ raw = .ok text ↔
+    cell codes site ⟨col,label,.floating p⟩ raw = .ok text ↔
       Literal raw ∧ text = toString (encoded p raw).toNat := by
   unfold cell
   dsimp only

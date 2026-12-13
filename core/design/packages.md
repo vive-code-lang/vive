@@ -866,6 +866,8 @@ To project every C-visible family in a package header, define
 families calls this macro after defining their row macros. Each expansion of `tables(F)`
 calls `F(name, rows, count, columns)` with the source family name, its
 row macro, the number of members and the number of attribute columns.
+The name comes from the declaration even when the package imports the
+family under another name or uses an archived provider.
 For example, one callback can collect all the original spellings.
 
 ```c

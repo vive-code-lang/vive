@@ -114,9 +114,9 @@ using {package} = _functions_{package}<>;
 """).encode()
 
 
-def code_enum(header, rows):
+def code_enum(header, family, rows):
     """Expose exactly the C projection when every C++ identifier is available."""
-    _, family, _, macro = header["words"]
+    macro = header["words"][3]
     names = [family] + [row[0] for row in rows]
     if not all(map(cpp_name, names)):
         return
@@ -153,8 +153,9 @@ def code_macros(codes):
         if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
             yield b"#include <math.h>\n"
         yield row_macro(words[3], rows)
-        tables.append((words[1], words[3], str(len(rows)), str(len(rows[0]) - 2)))
-        if enum := code_enum(declaration["header"], rows):
+        family = declaration["sourceName"].rpartition(".")[2]
+        tables.append((family, words[3], str(len(rows)), str(len(rows[0]) - 2)))
+        if enum := code_enum(declaration["header"], family, rows):
             enums.append(enum)
     macros = {table[1] for table in tables}
     if tables and "VIVE_CODE_TABLES" not in macros:

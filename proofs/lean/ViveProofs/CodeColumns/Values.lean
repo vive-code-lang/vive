@@ -17,7 +17,7 @@ def Meaning (codes : Codes) (col : Column) (raw text : String) : Prop :=
 
 theorem cell_iff (codes : Codes) (col : Column) :
     cell codes site col raw = .ok text ↔ Meaning codes col raw text := by
-  rcases col with ⟨name, _ | w | p⟩
+  rcases col with ⟨name,field, _ | w | p⟩
   · exact bytes_iff ..
   · exact number_iff ..
   · exact floating_iff ..

@@ -83,7 +83,7 @@ theorem columnRows {fields : List Field} {j : Nat}
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨cols,read_,_⟩ := bind_ok ok
   let u := result.header.words[1]!
-  have entry_ : cols[j]? = some ⟨u ++ "_" ++ k,.unsigned w⟩ := by
+  have entry_ : cols[j]? = some ⟨u ++ "_" ++ k,k,.unsigned w⟩ := by
     have hit : (fields.map Prod.fst)[j]? = some (ordinary k w) := by simp [present]
     simpa [u] using shape_at ((columns_iff schema).mp read_).1 hit (read w col)
   obtain ⟨t,member,head_,size,cells⟩ := numeric_table schema read_ ok entry_ rfl

@@ -12,46 +12,41 @@ def package_codes(tmp):
     (tags/'vive.toml').write_text('[package]\nlanguage="1"\nname="tags"\nversion="1"\n')
     # The two mutually importing readers both depend on an earlier projection.
     palette = tags/'palette.vive'
-    colors = """static codes ColorDark c
-  columns
-    key:bytes
+    colors = """pub static codes ColorDark c columns key:bytes
   static for (shade, key) in [(Blue, "sky"), (Black, "ink")]
     shade key
-end
 """
     palette.write_text(colors)
-    (tags/'codes.vive').write_text('imports palette getter\n'
-                                  'record EntrySize Large:u8 derive copy forget\n'
-                                  'record Sizes<T> Small:T Large:T derive copy forget\n'
-                                  'private record Hidden Large:word derive copy forget\n'
-                                  'codes Limit c lookup read_limit\n  columns id:u8 = 0 a:f32 b:f64\n  (Low Floor) id: 7 -0.0 0.5\nend\n'
-                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode = '
-                                  'Other ITEM Small=0x21 Large Sqall '
-                                  'FirstTag MultiwordTestCase=65535 MultiwordTestCode\n')
-    (tags/'getter.vive').write_text("""import codes.vive
+    (tags/'codes.vive').write_text("""pub import palette (ColorDark)
+import getter as reader
+pub record EntrySize Large:u8 derive copy forget
+pub record Sizes<T> Small:T Large:T derive copy forget
+record Hidden Large:word derive copy forget
+pub codes Limit c lookup read_limit columns id:u8 = 0 a:f32 b:f64
+  (Low Floor) id: 7 -0.0 0.5
+pub codes Kind c VIVE_CODES_KIND lookup kind_decode = Other ITEM Small=0x21 Large Sqall FirstTag MultiwordTestCase=65535 MultiwordTestCode
+""")
+    (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, kind_decode, read_limit)
 columns: kind fallback:u8<Kind> label:bytes
-private proc advance in n:word ok = err =
+fn advance(edit n:word) = core
 columns:
   add n n 1
 signature: return ok
 end
-codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
+pub codes Channel c VIVE_CODES_CHANNEL lookup channel by label columns kind = Large fallback label = one
   First Small Other
   Second Other label: (b"\\xff" "A\\0" "7")
-codes ChannelKey lookup io_key by spelling
-  columns spelling:bytes
+pub codes ChannelKey lookup io_key by spelling columns spelling:bytes
   (input output) ("io/" .. "\\0")
-end
-table Calibration
+pub table Calibration
   columns value:f32 offset group:u16
   -0.0 22 33
   1.000000059604644775390625000000000001 32000 65535
 end
-table adjustment f64
+pub table adjustment f64
   -0.0 1/4
 end
-codes Sample c VIVE_CODES_SAMPLE
-  columns gain:f32 delay:f64=0 note:bytes=""
+pub codes Sample c VIVE_CODES_SAMPLE columns gain:f32 delay:f64=0 note:bytes=""
   Zero -0.0 -5e-324 ""
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"
   Far 1e999 -0.0 note: "x"
@@ -59,18 +54,15 @@ codes Sample c VIVE_CODES_SAMPLE
   TieDown 16_777_217/16_777_216 9007199254740993/9007199254740992 "x"
   TieUp -16777219/16777216 -9007199254740995/9007199254740992 "x"
   Third -0/7 1/3 "x"
-end
 codes BaseGroups = Light=17
-static codes Groups =
+pub static codes Groups =
   static for group wire in BaseGroups
     group=wire
   Dark=3
 columns: key:bytes group:u8<Groups> id:u8 label:bytes
-codes ColorLight
-  columns key=bright
+pub codes ColorLight columns key=bright
   Yellow
-end
-static codes Index c lookup index_key by label columns group id:u16 label
+pub static codes Index c lookup index_key by label columns group id:u16 label
   order by name
   /* Hidden directives
   static for member in Unknown
@@ -82,99 +74,88 @@ static codes Index c lookup index_key by label columns group id:u16 label
   ]
     static for (member,text) in {book}
       member kind {book}::{member} text
-static codes Tokens lookup token_key
-  columns row:u16
+pub static codes Tokens lookup token_key columns row:u16
   order by name
   static for member in Index
     (alias_{member} member) Index::{member}
-end
 arithmetic wrapping
 static for (member,n) in Tokens
   arithmetic checked
-  private fn token_{member}() -> value:word = n
-fn next_token tag:word -> value:word
-  next = tag + 1
+  fn token_{member}() -> value:word => n
+pub fn next_token(tag:word) -> value:word
+  next := tag + 1
   static for member in Tokens
     if next == Tokens::{member}
       return token_{member}()?
   fail
 arithmetic checked
-record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy forget
-fn mark(edit slot:word)
+pub record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy forget
+pub fn mark(edit slot:word)
   slot = 1
 type Size = EntrySize
-family Select operation
-  fn operation() -> result:word
-    let tag:u8
-    tag = Kind::Small
-    let Kind:Size
-    pack Kind tag
+pub family Select(operation)
+  pub fn operation() -> result:word
+    tag:u8 := Kind::Small
+    Kind := Size(tag)
     return word(Kind.Large)
 """)
-    (tags/'labels.vive').write_text('''frame module labels;
-codes(Pieces) {
-  columns(value:bytes);
-  Initial(b"\\xffA");
-  Ending(b"\\x007");
-}
-codes(Labels) {
-  columns(label:bytes,ordinal:u16<Labels> = First);
-  First("one", ordinal: First);
-}
-codes(Variant) {
-  columns(current = First,kind:u8<Labels> = First);
-  (Start Resume)(kind: First);
-}
-''')
-    # Both declaration syntaxes must also work from an archived header.
+    (tags/'labels.vive').write_text("""pub codes Pieces columns value:bytes
+  Initial b"\\xffA"
+  Ending b"\\x007"
+pub codes Labels columns label:bytes ordinal:u16<Labels> = First
+  First "one" ordinal: First
+pub codes Variant columns current = First kind:u8<Labels> = First
+  (Start Resume) kind: First
+""")
+    # Run identical column lookups in the source provider and its archive consumer.
     reporting = """codes: Groups, Limit
 static codes ReportedKey lookup key_reported by text columns text:bytes
   static for (part,tag) in [(Pieces,Ending)]
     (first second) (.. "/" ..Labels.label ..{part}.value {part}::tag.value)
 static for (member,wire,_,_) in Channel
-  private fn reported_{member}() -> n:word = wire
-private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
-private fn reported_channel(row:ref<array<word,Channel.len>>) -> value:word = row[1]?
-private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
-private fn keys<T>(row:ref<Sizes<T>>) -> result:word
-  n = 0
+  fn reported_{member}() -> n:word => wire
+fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]?
+fn reported_channel(row:ref<array<word,Channel.len>>) -> value:word => row[1]?
+fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word => rows[2].cells[7]?
+fn keys<T>(row:ref<Sizes<T>>) -> result:word
+  n := 0
   static for f in [Large Small]
-    label = nameof(row.f)
+    label := nameof(row.f)
     n = 100 * n + kind_decode(label)?
   return n
-fn reported() -> value:word
+pub fn reported() -> value:word
   gain := Calibration.value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
-  guard Calibration_group[1] == 65535 && Calibration_offset[1] == 32000
-  sizes = Sizes<word>(0,0)
+  guard Calibration.group[1] == 65535 && Calibration.offset[1] == 32000
+  sizes := Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
-  low = Limit_a[::Low]
-  high = Limit_b[::Floor]
-  guard read_limit("Floor")? == 1 && Limit_id[1] == 7
-  guard Variant_current[0] == Labels::First
-  guard Variant::Resume == 1 && Variant_kind[1] == Labels::First
-  guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
+  low := Limit.a[::Low]
+  high := Limit.b[::Floor]
+  guard read_limit("Floor")? == 1 && Limit.id[1] == 7
+  guard Variant.current[0] == Labels::First
+  guard Variant::Resume == 1 && Variant.kind[1] == Labels::First
+  guard Limit.id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard next_token(18446744073709551615)? == 0
   guard next_token(1)? == 2
-  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens_row[4] == 1
+  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens.row[4] == 1
   guard index_key("ink")? == 0
-  guard Index_group[0] == 3 && Index_id[0] == 1
-  guard index_key(Index_label[2])? == 2
+  guard Index.group[0] == 3 && Index.id[0] == 1
+  guard index_key(Index.label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
   guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
-  guard Index_group[2] == 17 && Tokens_row[2] == 2
+  guard Index.group[2] == 17 && Tokens.row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
       if left < right
         guard left == ::Dark
-  sum = 0
+  sum := 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
   empty := Sample::Zero.note
-  guard !empty.len
+  guard empty.len == 0
   guard index_key(ColorLight::Yellow.key)? == 2
   static for (member,wire,fallback,text) in Channel
     guard fallback == Kind::Other
@@ -186,7 +167,7 @@ fn reported() -> value:word
   let counts:array<Counts,3>, cells:array<word,Kind.len>, marks:array<word,Limit.len>
   array.fill cells sum
   array.fill marks sum
-  item = Counts(move cells, move marks)
+  item := Counts(move cells, move marks)
   mark(edit item.marks[::Floor])?
   guard item.marks[1] == 1
   array.fill counts item
@@ -195,52 +176,54 @@ fn reported() -> value:word
   array.fill row sum
   return reported_at_end(row)?
 """
-    (tags/'lib.vive').write_text("""imports getter palette
-import labels.vive
-instantiate Select selected
+    catalogs = ("Calibration, adjustment, Channel, ChannelKey, ColorDark, ColorLight, Counts, Groups, "
+                "Index, Kind, Limit, Sample, Sizes, Tokens, mark, next_token, kind_decode, read_limit, channel, io_key, index_key, token_key")
+    (tags/'lib.vive').write_text(f"""pub import getter ({catalogs}, Select)
+pub import labels (Labels, Pieces, Variant)
+instantiate Select(selected)
 """ + reporting)
     assert invoke(tags, cache, 'run', '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert invoke(tags, cache, 'run', '--entry', 'selected') == {'status': 'ok', 'result': 33}
     (app/'vive.toml').write_text('[package]\nlanguage="1"\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
         'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nspell="vive_spell"\nreplay="vive_replay"\nroute="vive_route"\ncolor_id="vive_color"\nsample="vive_sample"\n')
-    (app/'lib.vive').write_text("""family Choose(big)
-  fn size tag:word -> value:word
+    (app/'lib.vive').write_text(f"import tags as book ({catalogs}, Labels, Pieces, Variant)\n" + """family Choose(big)
+  pub fn size(tag:word) -> value:word
     match tag
-      Kind::ITEM | Kind::Small => 4
-      big => 8
+      Kind::ITEM | Kind::Small => return 4
+      big => return 8
       _ => fail
 instantiate Choose(Kind::Large)
-fn read_kind name:bytes -> tag:word = kind_decode(name)?
-fn known tag:word -> yes:word = tag in Kind::*
-fn subset tag:word -> yes:word
+pub fn read_kind(name:bytes) -> tag:word => kind_decode(name)?
+pub fn known(tag:word) -> yes:word => word(tag in Kind::*)
+pub fn subset(tag:word) -> yes:word
   codes: Kind
   if tag in Kind::[] || tag in ::[Large, ITEM, Large]
     return 1
   return 0
-fn spell tag:word -> value:word
-  text = nameof(Kind, tag)
+pub fn spell(tag:word) -> value:word
+  text := nameof(Kind, tag)
   return kind_decode(text)?
-fn rank tag:word -> position:word
+pub fn rank(tag:word) -> position:word
   codes: Kind
-  i = 0
+  i := 0
   static for member in Kind
     if tag == ::{member}
       return i
     i = i +% 1
   fail
-fn color_id name:bytes -> id:word = index_key(name)?
-fn route name:bytes -> kind:word
-  id = channel(name)?
-  Channel = nameof(Channel, id)
+pub fn color_id(name:bytes) -> id:word => index_key(name)?
+pub fn route(name:bytes) -> kind:word
+  id := channel(name)?
+  Channel := nameof(Channel, id)
   guard Channel.len == 5 + id
-  guard channel(Channel_label[id])? == id
-  return Channel_kind[id]
-fn sample(id:word) -> gain:word, delay:word
-  note = Sample.note[id]
-  guard note.len == (id != 0)
-  x = Sample.gain[id]
-  y = Sample_delay[id]
+  guard channel(book.Channel.label[id])? == id
+  return book.Channel.kind[id]
+pub fn sample(id:word) -> gain:word, delay:word
+  note := Sample.note[id]
+  guard note.len == word(id != 0)
+  x := Sample.gain[id]
+  y := Sample.delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
     # The cached provider, derived labels and header-only consumer
@@ -274,16 +257,16 @@ fn sample(id:word) -> gain:word, delay:word
         invoke(app, cache, 'check', error=error)
     source.write_text(valid.replace('nameof(row.f)', 'nameof(row.Missing)'))
     invoke(app, cache, 'check', error="unknown field 'Missing'")
-    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word = kind_decode(nameof(r.Large))?\n')
+    source.write_text(valid + 'fn hidden(r:ref<Hidden>) -> n:word => kind_decode(nameof(r.Large))?\n')
     invoke(app, cache, 'check', error="unknown record 'Hidden'")
     source.write_text(valid)
 
     codes = tags/'codes.vive'
     original = codes.read_text()
-    palette.write_text("import codes.vive\n" + colors)
+    palette.write_text("import codes as issue\n" + colors)
     invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
     palette.write_text(colors)
-    codes.write_text(original.replace('imports palette getter', 'import getter.vive'))
+    codes.write_text(original.replace('pub import palette (ColorDark)', ''))
     invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
     row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
     codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
@@ -298,7 +281,7 @@ fn sample(id:word) -> gain:word, delay:word
     getter.write_text(original.replace('columns key', 'columns kind'))
     invoke(tags, cache, 'check', error="missing type for code column 'kind'")
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
-    invoke(tags, cache, 'check', error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+    invoke(tags, cache, 'check', error="column 'kind': 'Kind::MultiwordTestCode' does not fit u8")
     for value, error in (('ky', "fragment 'ky': expected a text or byte literal"),
                          (r'b"\x4" "1"', 'expected two hex digits')):
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
@@ -308,14 +291,14 @@ fn sample(id:word) -> gain:word, delay:word
         invoke(tags, cache, 'check', error=error + " lookup key")
     for invalid in ('1e-', '0x80000000', '1/0', '-2/-3', '1.5/3'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
-        invoke(tags, cache, 'check', error="Sample_gain: expected a decimal f32 literal")
+        invoke(tags, cache, 'check', error="column 'gain': expected a decimal f32 literal")
     for cells, label in (('missing: Small Other', 'missing'), ('fallback: Other', 'fallback'),
                          ('kind: Small kind: Large Other', 'kind'), ('Other label:', 'label'),
                          ('Other label: "one" kind: Small', 'kind')):
         getter.write_text(original.replace('First Small Other', 'First ' + cells))
         invoke(tags, cache, 'check', error=f"'{label}:'")
     row = original.splitlines().index('  First Small Other') + 1
-    for value, error in (("MultiwordTestCode", f"{getter.name}:{row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
+    for value, error in (("MultiwordTestCode", f"{getter.name}:{row}: column 'kind': 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
         getter.write_text(original.replace('First Small', 'First ' + value))

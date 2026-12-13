@@ -67,7 +67,7 @@ def index (lines : Array String) : Thunk (Std.HashMap Nat ColumnTypes) :=
       if !header then continue
       if starts row then
         types := (read ⟨i+1,Source.lineTokens row,none,1⟩).toOption.getD {}
-      else if !types.isEmpty && Source.RowHead.begins row ["codes"] then sites := sites.insert i types
+      else if !types.isEmpty && Source.codesHead row then sites := sites.insert i types
     return sites
 
 def preceding (lines : Array String) (pos : Nat) (sites := index lines) : ColumnTypes :=

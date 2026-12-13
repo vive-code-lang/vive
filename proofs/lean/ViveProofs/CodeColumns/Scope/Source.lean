@@ -50,7 +50,8 @@ theorem selected_rows (types : ColumnTypes) (body : Array Line) :
 
 def bound (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) :=
   let resolve := fun n => ctx.types.getD n n
-  {d with header := Vive.Source.LocalNames.nameCodes resolve d.header}
+  {d with header := Vive.Source.LocalNames.nameCodes resolve d.header,
+          sourceName? := d.header.words[1]?}
 
 def visible (s : Vive.Source.Headers.Scope) (d : Vive.Source.Declaration) :=
   if d.exported then s.codes else s.privateCases

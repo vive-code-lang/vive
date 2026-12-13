@@ -275,10 +275,10 @@ def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : 
   let d ← CodeColumns.readRow attrs table index
   let row := d.body[1]!
   let fields ← CodeColumns.columns d id
-  let some (⟨field,.unsigned width⟩,j) := fields.zipIdx.find? (·.1.name == table)
+  let some (⟨field,token,.unsigned width⟩,j) := fields.zipIdx.find? (·.1.name == table)
     | throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
-  CodeColumns.cell (attrs.scope codes) row ⟨field,.unsigned width⟩ raw
+  CodeColumns.cell (attrs.scope codes) row ⟨field,token,.unsigned width⟩ raw
 
 def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Array Token) :=
   if ts.any (·.text == "in") then

@@ -14,7 +14,10 @@ inductive Encoding where
   deriving Inhabited
 
 structure Column where
+  /-- The linked numeric table or byte pool. -/
   name : String
+  /-- The column label in the authored schema. -/
+  field : String
   encoding : Encoding
   deriving Inhabited
 
@@ -54,7 +57,7 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
   unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
   if ty == "" then site.problem s!"missing type for code column '{name}'"
   let encoding ← Column.parseEncoding site (storage ty).1
-  return ⟨family ++ "_" ++ name,encoding⟩
+  return ⟨family ++ "_" ++ name,name,encoding⟩
 
 def constants : List String → List (String × Option String)
   | [] => []

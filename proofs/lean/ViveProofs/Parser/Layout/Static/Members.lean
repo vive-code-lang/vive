@@ -20,10 +20,10 @@ private def prepared (attrs : CodeGroup.Attributes) (row : Vive.Source.Line) :=
 /-- The selected cell has the declared unsigned width and belongs to
     the row denoted by the member's assigned ordinal. -/
 def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n : Nat) :=
-  ∃ attrs row d fields field width j raw,
+  ∃ attrs row d fields field token width j raw,
     group.attributes = some attrs ∧ attrs.declaration.body[index+1]? = some row ∧
     prepared attrs row = .ok d ∧ Frame.CodeColumns.columns d id = .ok fields ∧
-    fields.zipIdx.find? (·.1.name == table) = some (⟨field,.unsigned width⟩,j) ∧
+    fields.zipIdx.find? (·.1.name == table) = some (⟨field,token,.unsigned width⟩,j) ∧
     d.body[1]!.words[j+1]? = some raw ∧ CodeColumns.Value (attrs.scope codes) raw n ∧ n < 2^width.bits
 
 theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
@@ -38,12 +38,12 @@ theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g
     obtain ⟨d,prep,h⟩ := bind_ok h
     obtain ⟨fields,cols,h⟩ := bind_ok h
     split at h <;> try contradiction
-    rename_i name width j field
+    rename_i name token width j field
     split at h <;> try contradiction
     rename_i raw read
     obtain ⟨n,value,fit,eq⟩ := (CodeColumns.number_iff ..).mp h
-    exact ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
-  · rintro ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
+    exact ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
+  · rintro ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
     unfold column Frame.CodeColumns.readRow
     simp only [found,hit]
     refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,cols,?_⟩⟩

@@ -22,7 +22,7 @@ private theorem value (a : CodeGroup.Attributes) (j : Nat) (row : Vive.Source.Li
     (bytes : col.encoding = .bytes)
     (h : Vive.Surface.Frame.CodeColumns.byteValue a col j row = .ok hex) : Payload a j row hex := by
   cases col with
-  | mk name enc =>
+  | mk name field enc =>
     cases bytes
     unfold Vive.Surface.Frame.CodeColumns.byteValue at h
     split at h <;> try contradiction

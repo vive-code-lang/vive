@@ -34,7 +34,7 @@ def stop (text : String) (start : Rows.Cursor) :=
 private def columns (decl : Declaration) : Except String (Array Column) := do
   let ["table",name] := decl.words | do
     let ["table",name,ty] := decl.words | decl.header.problem "expected a table name and type"
-    return #[⟨name,← Column.parseEncoding decl.header ty⟩]
+    return #[⟨name,name,← Column.parseEncoding decl.header ty⟩]
   let some schema := decl.body[0]? | decl.header.problem "expected table columns"
   let "columns" :: fields := schema.words | schema.problem "expected table columns"
   if fields.isEmpty then schema.problem "expected a named table column"

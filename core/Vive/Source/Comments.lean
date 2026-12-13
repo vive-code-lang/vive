@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Catalog
+import Vive.Source.Headers.CoreBody
 import Vive.Surface.Frame.Family.Directive
 import Vive.Source.AssemblyText
 
@@ -13,6 +14,10 @@ namespace Vive.Source
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     !codeEnd row.trimLeft
+  else if Bodies.functionHead row then
+    let tail := row.dropWhile (· != '=')
+    !tail.isEmpty && (tail.drop 1).front != '>' &&
+      (Surface.lexFrame "" row.toString 1).toOption.any fun ts => (Headers.coreBody? ts).isSome
   else
     row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
 
