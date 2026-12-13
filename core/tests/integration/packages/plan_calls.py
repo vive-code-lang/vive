@@ -126,11 +126,11 @@ pub fn key(x shift mask keep):word
   static for bit in ..4
     rank = (rank << shift) | ((x >> bit) & 1)
   return (rank ^ mask) & keep
-pub fn less(a b, shift=1, mask=3, keep=255):word => key(a ..)? < key(b ..)?
+pub fn less(a b, shift=1, mask=3, keep=255):bool => key(a ..)? < key(b ..)?
 pub fn count(n) -> total
   total = 0
   for i in ..n
-    if less(0, i)? != 0 && less(i, n)? != 0 then total += 1
+    if less(0, i)? && less(i, n)? then total += 1
 """
     # A literal prefix fits the shared expression budget. Both keys have the same ordinary price.
     for i, (prefix, expected) in enumerate([("x", 8), ("0", 3), ("x", 8)]):

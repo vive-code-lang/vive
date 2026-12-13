@@ -40,6 +40,7 @@ private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Op
   let dst ← match op with
     | .divmod q r .. => if allowRefusal && !(args[r]?).any (·.live) then some q else none
     | .len d _ | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
+    | .scalar d (.boolSet _) | .scalar d (.boolXor ..) | .scalar d (.wordOfBool _)
     | .scalar d (.integer ..) | .scalar d (.octetOfWord _)
     | .scalar d (.copy _) | .scalar d (.project ..) => some d
     | _ => none
@@ -54,7 +55,7 @@ private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Op
     return Loops.Work.units {arithmetic := 1, branches := 1}
   -- A literal in a fresh slot is available directly to the later
   -- comparison or result. Its placement adds no arithmetic.
-  if op matches .scalar _ (.project ..) | .set _ (.lit _) then return 0
+  if op matches .scalar _ (.project ..) | .scalar _ (.boolSet _) | .set _ (.lit _) then return 0
   if formal.isSome && (op matches .set _ (.reg _) | .scalar _ (.copy _)) then return 0
   return 1
 

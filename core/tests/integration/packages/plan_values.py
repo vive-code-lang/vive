@@ -77,10 +77,10 @@ def length_expressions(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="shapes"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nzero="vive_zero"\n')
     body = """places: word
-pub fn zero(data:view<word>):word => {value} == 0
+pub fn zero(data:view<word>):bool => {value} == 0
 pub fn first(n):word
   row:word[4] := ..0
-  guard zero(row[..n])? != 0
+  guard zero(row[..n])?
   return n
 """
     for i, access in enumerate(("data.len", "data[0]", "data.len")):

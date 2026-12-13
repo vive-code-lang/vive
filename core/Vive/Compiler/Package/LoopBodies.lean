@@ -405,7 +405,7 @@ private def scalarImports (policy : ImportPolicy) (direct : Std.HashMap String N
     -- A loop can use this same helper through each call to its wrapper.
     if let n :: t :: rest := callees then
       if n == t && rest.all (· == n) && policy.boundary n && !copies.contains n &&
-          p.decl.slots.all (·.ty == .word) then
+          p.decl.slots.all (·.ty.isScalar) then
         let sites := direct.getD caller 0 * (rest.length + 2)
         if sites > 1 then
           modify fun r => {r with bodies := r.bodies.insert n}
