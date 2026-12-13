@@ -24,29 +24,21 @@ namespace buffer
     pack rx other
 
   pub fn send<T> edit tx take data:buffer<T> wait ! data
-    let id
     with edit tx as ..
-      if try invoke channel_send_raw(id, data, wait) return
-      fail
+      invoke channel_send_raw .. ?
 
   pub proc receive<T>(edit rx:BufferReceiver<T>, ?data:buffer<T>, wait) -> data
-    let id
     with edit rx as ..
-      if try invoke channel_receive_raw(id, data, wait) return
-      fail
+      invoke channel_receive_raw .. ?
 
   pub fn sender_close<T> take tx ! tx
-    let id
     with move tx as ..
-      if try invoke channel_end_send_raw(id) return
-      fail
+      invoke channel_end_send_raw .. ?
 
   # A queued buffer must be received before the receiver can be retired.
   pub fn receiver_close<T>(take rx:BufferReceiver<T>) ! rx
-    let id
     with move rx as ..
-      if try invoke channel_end_receive_raw(id) return
-      fail
+      invoke channel_end_receive_raw .. ?
 
 # A peer can advance past a message only by transferring the element type
 # named at its current step. The one-slot provider never inspects an element.
@@ -65,31 +57,23 @@ pub fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
   pack rx other
 
 pub fn wire_send<Tag,Element,Tail> take tx:WireSender<WireStep<Tag,Element,Tail>> take data:buffer<Element> wait -> next:WireSender<Tail> ! tx data
-  let id
   with move tx as ..
     invoke channel_send_raw .. ?
     pack next id
 
 pub fn wire_receive<Tag,Element,Tail> take rx:WireReceiver<WireStep<Tag,Element,Tail>> wait -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
-  let id
   with move rx as ..
     invoke channel_receive_raw .. ?
     pack next id
 
 static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
   pub fn operation<L,R> take tx:WireSender<WireChoice<L,R>> wait -> next:WireSender<Kind> ! tx
-    let id
-    unpack tx id
-    right := value
-    if try invoke channel_select_raw(id, right, wait)
+    with move tx as ..
+      invoke channel_select_raw id value wait ?
       pack next id
-      return
-    pack tx id
-    fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
 pub fn wire_offer<L,R> take rx:WireReceiver<WireChoice<L,R>> wait -> offered:WireOffered<L,R> ! rx
-  let id right
   with move rx as ..
     invoke channel_offer_raw .. ?
     pack offered ..
@@ -104,13 +88,9 @@ pub fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! 
   fail
 
 pub fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx
-  let id
   with move tx as ..
-    if try invoke channel_end_send_raw(id) return
-    fail
+    invoke channel_end_send_raw .. ?
 
 pub fn wire_abort_receiver<P>(take rx:WireReceiver<P>) ! rx
-  let id
   with move rx as ..
-    if try invoke channel_end_receive_raw(id) return
-    fail
+    invoke channel_end_receive_raw .. ?

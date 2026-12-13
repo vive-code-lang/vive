@@ -25,9 +25,8 @@ namespace dialog
     pack(plan)
 
   pub fn open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
-    let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
-    invoke session_open .. ?
-    invoke session_open back_tx back_rx else close_first_sender
+    invoke session_open<Out> tx rx ?
+    invoke session_open<In> back_tx back_rx else close_first_sender
     drop(plan)
     pack left tx back_rx
     pack right back_tx rx
@@ -40,20 +39,17 @@ namespace dialog
     fail
 
   pub fn send<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> take message, wait:word -> next:DialogPeer<Tail,Out,In> ! peer message
-    let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
     with move peer as tx rx
       invoke session_send .. advanced ?
       pack next advanced rx
 
   pub fn receive<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word -> next:DialogPeer<Tail,Out,In>, message ! peer
-    let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
     with move peer as tx rx
       invoke session_receive .. advanced message ?
       pack next tx advanced
 
   # Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.
   pub fn stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
-    let tx:SessionSender<Out>, rx:SessionReceiver<In>
     with move peer as tx rx
       invoke session_abort_sender tx ?
       pack drain rx
@@ -62,16 +58,10 @@ namespace dialog
     invoke stop .. ?
 
   pub fn drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message ! drain
-    let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
     with move drain as rx
-      wait := 0
-      if try invoke session_receive(.., advanced, message)
-        pack next advanced
-        return
-      fail
+      invoke session_receive rx 0 advanced message ?
+      pack next advanced
 
   pub fn close<In>(take drain:DialogDrain<In>) ! drain
-    let rx:SessionReceiver<In>
     with move drain as rx
-      if try invoke session_abort_receiver(rx) return
-      fail
+      invoke session_abort_receiver rx ?
