@@ -212,6 +212,12 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
   let frame := i.files.preparedFrames[path]!
   let scope := frame.localScope
   let rows := Thunk.mk fun _ => Source.Rows.all (frame.expansion.elim text (·.source))
+  let columns := Thunk.mk fun _ =>
+    frame.interfaces.fold (init := ({} : Std.HashMap String (Nat × Source.Declaration))) fun m n (_,_,decls) =>
+      decls.foldl (init := m) fun m d =>
+        match d.words with
+        | ["table",family] => m.insert family (n,d)
+        | _ => m
   let mut emitted : Std.HashSet String := {}
   let mut written := #[]
   for d in ds do
@@ -224,8 +230,7 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
     else if d.isColumn then
       let (family,_) := (Identifier.qualified d.words[1]!).get!
       if emitted.contains family then continue
-      let n := scope.calls.tables.sites[family]!
-      let decl := frame.interfaces[n]!.2.2[0]!
+      let (n,decl) := columns.get[family]!
       written := written.push (← Source.NumericTables.authored rows.get[n-1]! decl)
       emitted := emitted.insert family
     else written := written.push d
