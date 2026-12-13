@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Object
+import Vive.Core.Native.BorrowedValues
 import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.IR.CaseFields
 
@@ -64,7 +64,8 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List Object.Declaration × List String) := do
   if roots.isEmpty then return ← Object.declarations p l args
-  if byValue then throw "an opaque value uses the status ABI"
+  if byValue && (!owned.isEmpty || args.any fun (s,_) => s.live && (type? l s).isSome) then
+    throw "an opaque input or owner uses the status ABI"
   for (s,i) in args do
     if let some t := type? l s then
       if hasValueInput s then
@@ -77,9 +78,15 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
         throw s!"'{s.name}' needs a mobile owner for a projected reference"
       else if owned.contains t && !d.isFreshSuccessResult s then
         throw s!"'{s.name}' must produce its owner only on success"
-  let snapshots ← declarations p l owned roots
   let (cs,rs) ← Object.declarations p l (args.filter fun (s,_) => (type? l s).isNone)
-  return (cs ++ snapshots,rs)
+  if byValue then
+    let v ← BorrowedABI.Values.prepare p l [] roots id
+    let wrappers := roots.map fun t =>
+      "#[allow(non_camel_case_types)] #[repr(C)] pub struct " ++ carrier t false ++
+        " { pub value: " ++ v.outer t ++ ", pub ready: u8 }"
+    let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
+    return (cs ++ v.c ++ handles,rs ++ v.rust ++ wrappers)
+  return (cs ++ (← declarations p l owned roots),rs)
 
 /-- At the C boundary, check only the active arm. Public products use
     their ordinary scalar checks. Inactive union members are unreadable. -/

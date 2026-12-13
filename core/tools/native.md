@@ -141,6 +141,11 @@ Include `vive_lookup_at.h` and link the matching C worker. Read
 If both flags are clear, there is no payload. Keep the selected lender
 alive and unchanged while using the result. [C caller](../tests/integration/checked_optimizer/host_driver.c)
 
+The [`lookup` worker](../tests/integration/host_text/results.vive)
+returns a variant for each exit. Only the active snapshot is ready.
+On refusal, pass `&item.out_reason` to `vive_denied`, which takes the
+value and leaves that snapshot vacant.
+
 ## C and Rust exports
 
 The [point reader](../spec/examples/host.vive) borrows a host object and reads its `value` field. The generated Rust trait lets the caller choose the concrete type and how to read that field. This example implements the trait, links the native archive and calls the worker with a value of 42.

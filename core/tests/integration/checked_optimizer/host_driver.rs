@@ -10,6 +10,7 @@ mod guarded { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/guarded.rs")); }
 mod dynamic { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/dynamic.rs")); }
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_value.rs"));
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_lookup_at.rs"));
+include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_lookup.rs"));
 
 struct Binding;
 impl guarded::Host for Binding {
@@ -90,6 +91,14 @@ fn main() {
     assert!(r.ok && r.out_body.data == data[2..].as_ptr() && r.out_body.len == 1);
     let r = vive_lookup_at::call(&data, &pair, 4);
     assert!(r.refused && core::ptr::eq(r.out_reason, &pair.field_observed));
+
+    #[repr(C)]
+    struct Source { ready: bool, count: u64 }
+    let read = |ready| unsafe { vive_lookup::call((&Source { ready, count: 9 } as *const Source).cast()) };
+    use vive_lookup::values::{Missing, Reply};
+    assert!(matches!(read(false).out_reason.value, Missing::Denied));
+    let Reply::Count(item) = read(true).out_value.value else { panic!("expected count") };
+    assert_eq!((item.count, item.codes.data), (9, [2, 5, 7]));
 
     check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];

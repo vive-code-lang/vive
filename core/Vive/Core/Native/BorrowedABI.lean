@@ -140,11 +140,7 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   HostABI.checkEdits m proc
   let vacant ← decl.hostEntryResults (borrowOwner := true) (objects := true)
-  let inlineTypes := decl.args.filterMap fun s => do
-    guard (s.live && !s.ty.isHostBorrow && !s.ty.isMemoryView && s.ty != .owner)
-    let ty := inlineType s.ty
-    guard (!ty.isScalar && ty != .bytes)
-    return ty
+  let inputs := decl.args.filterMap fun s => if s.live then inlineValue? s.ty else none
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
@@ -158,7 +154,8 @@ private def checkedOutputs (m : Module) (proc : CheckedProc) (request : Projecti
       if let .view true e := s.ty then
         unless (← ObjectShape.byteLayoutOf m.graph.records e).2 do
           throw "a mutable Rust result requires elements without padding"
-  return ⟨outputs, ← Values.prepare m.graph m.layout inlineTypes outputs request.label, lenders⟩
+  let roots := outputs.fields.filterMap fun (s,_) => inlineValue? s.ty
+  return ⟨outputs, ← Values.prepare m.graph m.layout inputs roots request.label, lenders⟩
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projection := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
@@ -229,7 +226,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Projec
   let publicLayout := {m.layout with namePrefix := "vv_", separate := true}
   let declaration := signature publicLayout symbol ++ ";"
   let publicTypes := if values.c.isEmpty then resultType else
-    String.join (values.c.map (· ++ "\n")) ++
+    String.join (values.c.map (·.text ++ "\n")) ++
       HostABI.resultType symbol (fields publicLayout)
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
     (if rows || !plan.lenders.isEmpty then HostABI.hostInclude ++ "\n" else "") ++

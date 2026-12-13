@@ -11,6 +11,8 @@
 #include "vive_stored.h"
 #include "vive_observe_status.h"
 #include "vive_lookup_at.h"
+#include "vive_lookup.h"
+#include "vive_denied.h"
 #include "vive_inspect.h"
 #include "vive_after_edit.h"
 #include "vive_cached.h"
@@ -150,6 +152,17 @@ int main(void) {
     assert(!r.out_body.len);
     r = vive_lookup_at(NULL, 3, &pair, 4);
     assert(!r.ok && !r.refused && !r.out_reason);
+
+    struct vv_host_Source source = {.field_ready = false, .field_count = 9};
+    struct vive_lookup_result item = vive_lookup(&source);
+    uint64_t denied = 0;
+    assert(item.refused && !item.ok && !item.out_value.ready);
+    assert(vive_denied(&item.out_reason, &denied) && denied == 1);
+    assert(!item.out_reason.ready);
+    source.field_ready = true;
+    item = vive_lookup(&source);
+    assert(item.ok && !item.refused && item.out_value.ready);
+    assert(!vive_denied(&item.out_reason, &denied));
 
     check_field_reuse();
     check_cell_stores();

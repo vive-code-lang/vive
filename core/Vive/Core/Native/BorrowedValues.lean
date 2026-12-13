@@ -9,25 +9,30 @@ open HostView
 
 structure Values where
   names : Std.HashMap Ty String := {}
-  c : List String := []
+  c : List Object.Declaration := []
   rust : List String := []
 
 /-- Both the private FFI frame and the public product declarations sit
     one module below the shared array wrapper. -/
-private def valueType (names : Std.HashMap Ty String) (scope : String) : Ty → String
-  | .array n elem => "super::Array<" ++ valueType names scope elem ++ s!", {n}>"
+private def valueType (names : Std.HashMap Ty String) (scope array : String) : Ty → String
+  | .array n elem => array ++ "<" ++ valueType names scope array elem ++ s!", {n}>"
   | t@(.named ..) => scope ++ names[t]!
   | t => Object.rustType t
 
-def Values.ty (v : Values) := valueType v.names "values::"
+def Values.ty (v : Values) := valueType v.names "values::" "super::Array"
+def Values.outer (v : Values) := valueType v.names "values::" "Array"
 
 def inlineType : Ty → Ty
   | .slice e | .view _ e | .ref e => e
   | t => if t.isByteView then .octet else t
 
+def inlineValue? (ty : Ty) : Option Ty :=
+  let t := inlineType ty
+  if t.isScalar || t == .bytes || ty.isHostBorrow || ty.isMemoryView || ty == .owner then none else some t
+
 private def declaration (names : Std.HashMap Ty String) (r : Record) (args : List Ty) : String := Id.run do
   let name := names[Ty.named r.name args]!
-  let member := valueType names ""
+  let member := valueType names "" "super::Array"
   if !r.cases.isEmpty then
     let tag := (variantTagTypes r.cases.length).2
     let repr := (if r.fields.isEmpty then "" else "C, ") ++ tag
@@ -42,10 +47,7 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
   if fields.isEmpty then return "#[derive(Default)] " ++ product ++ " { _unused: u8 }"
   return product ++ " { " ++ String.intercalate ", " fields ++ " }"
 
-def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : HostResults) (label : String → String) : Result Values := do
-  let roots := outputs.fields.filterMap fun (s,_) =>
-    let t := inlineType s.ty
-    if t.isScalar || t == .bytes then none else some t
+def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) (label : String → String) : Result Values := do
   if roots.isEmpty && inputs.isEmpty then return {}
   unless inputs.isEmpty do
     let publicInputs := Foreign.snapshotRecords p.records (input := true)
@@ -53,7 +55,7 @@ def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : Host
       unless Foreign.admitsSnapshot publicInputs t do throw "a safe Rust input needs constructible, copyable fields"
   let public_ := Foreign.snapshotRecords p.records (input := false)
   for t in roots do
-    unless Foreign.admitsSnapshot public_ t do throw "a safe Rust result needs public, copyable fields"
+    unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"
   let types := (← headerTypes p (inputs ++ roots)).filter (!·.isScalar)
   let c ← Object.hostDeclarations p l types false
   let array := if types.any (· matches .array ..) then
@@ -79,7 +81,7 @@ def Values.prepare (p : Checked) (l : Layout) (inputs : List Ty) (outputs : Host
   let rs := Record.byName p.records
   let declarations := nominals.map fun (id,args) =>
     "#[derive(Clone, Copy, Debug)] " ++ declaration names rs[id]! args
-  return {names, c := c.map (·.text), rust := array ++
+  return {names, c, rust := array ++
     ["#[allow(non_camel_case_types, non_snake_case)] pub mod values {"] ++ declarations ++ ["}"]}
 
 end Vive.Core.Native.BorrowedABI

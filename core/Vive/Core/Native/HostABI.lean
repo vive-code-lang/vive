@@ -297,7 +297,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let members := if byValue then publication.members (resultCarrier layout) else []
+  let member := fun (format : Ty → String) t =>
+    if host.snapshots.contains t then Snapshot.carrier t false else format t
+  let members := if byValue then publication.members (member (resultCarrier layout)) else []
   let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else []⟩
   let signature := api.declare embedded
   let typeDecl := if byValue then
@@ -367,7 +369,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := host.snapshots, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
-             let fields := publication.members (HostView.Rust.rawResult Object.rustType)
+             let fields := publication.members (member (HostView.Rust.rawResult Object.rustType))
              let views := outputs.fields.any fun (s,_) => s.ty.isView || s.ty matches .slice _
              let objects := if views then HostView.Rust.rawSlice true :: host.rustObjects else host.rustObjects
              some ⟨host.inputs, fields, objects⟩ else none }

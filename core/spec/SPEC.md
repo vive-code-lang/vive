@@ -3001,6 +3001,11 @@ field. Keep each lender live and respect its read or edit permission
 through the last use of the corresponding field. The
 [lookup example](../tests/integration/checked_optimizer/host_driver.c)
 borrows bytes on success and a field of a different input on refusal.
+An exposed, copyable product, variant or array with a private layout
+can be a fresh result on either exit. Its field has the same
+`vv_snapshot_T` type as an ordinary status result. A selected snapshot
+is ready to pass to a worker. The other snapshots are vacant. Every
+constituent needs public fields or readable cases.
 Owning handles require their own interfaces. `export-many` writes a matching header
 and removes its generated value header when the symbol returns to pointer
 mode. `export-local` embeds the type in its generated unit.
@@ -3023,6 +3028,8 @@ Returned loans are raw pointers or `RawSlice` descriptors. The
 `data` pointer addresses the first element and `len` counts elements.
 The safe [`bind-rust` interface](#borrowing-application-records-from-rust)
 ties each result to its lender's lifetime.
+For a snapshot the companion exposes `ready` and the typed `value`.
+Read the payload selected by `ok` or `refused`.
 
 Two conditions make `call` unsafe. For a reachable foreign provider, the
 caller upholds its preconditions and emission requires a grant for its

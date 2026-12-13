@@ -14,3 +14,8 @@ pub fn lookup(input:Source) -> value:Reply ! reason:Missing
 pub opaque record Secret value:word derive copy forget
 pub record Wrapper secret:Secret derive copy forget
 pub fn conceal(n:word):Wrapper => Wrapper(Secret(n))
+
+pub fn denied(take reason:Missing):bool
+  match reason
+    Closed => return false
+    Denied => return true
