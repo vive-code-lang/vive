@@ -337,6 +337,31 @@ Larger tables call `view_sort_unstable` once if an axis arrives out of order.
 | `ascii_uint_exact`, `ascii_decimal` | The first refuses at the first overflowing digit or an empty digit sequence, leaving outputs vacant. The second also requires the digits to occupy the entire view. [Source](ascii.vive) |
 | `hex_decode` | Accepts either letter case and returns the decoded byte count. Odd length or insufficient space refuses before writing. An invalid digit leaves earlier decoded bytes in the destination. [Source](hex.vive) |
 
+### Encode Base64 or decode a prefix
+
+The [Base64 routines](base64.vive) borrow `dst:mutbytes` and write into
+its prefix. Pass the descriptor without `edit`.
+
+```vive
+import std.base64 (base64_encode, base64_decode_prefix)
+
+pub fn encode(src:bytes, dst:mutbytes): word
+  return base64_encode(src, dst, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")?
+
+pub fn decode(src:bytes, dst:mutbytes, table:bytes) -> consumed written:word
+  return base64_decode_prefix(src, dst, table)?
+```
+
+Encoding uses the first 64 alphabet bytes and pads the last group with
+`=`. A short alphabet or insufficient room refuses before writing.
+Decoding needs a table of at least 256 bytes. For each alphabet byte,
+store its zero-based index at that byte's position in the table. Map
+all other bytes, including `=`, to 255. Any entry above 63 stops the
+scan. `consumed` counts valid symbols even after `dst` fills.
+`written` counts complete bytes stored. For `"YWJjZA=="` and a
+two-byte destination, the result is `6, 2` and the destination holds
+`"ab"`. The caller decides whether the remaining suffix is valid padding.
+
 ### Scan an integer prefix
 
 Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or

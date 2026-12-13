@@ -103,7 +103,7 @@ def check(encode, decode, quad):
         for stop in range(32):
             damaged = encoded[:stop] + b"!" + encoded[stop + 1:]
             prefix = blocks[:stop * 6 // 8]
-            for size in (11, 12, 13, 23, 24):
+            for size in (0, 1, 11, 12, 13, 23, 24):
                 decode_case(decode, damaged, table, prefix, size)
                 cases += 1
         for size in (0, 63):
