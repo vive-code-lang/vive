@@ -11,7 +11,10 @@ end
 fn suffix(xs:slice.word) -> slice.word
   return xs[1..]
 fn first(r:slice.Row, n:word, xs:slice.word):word
-  return r.n + n + xs[0] + sizeof<slice.word>()
+  let size:word
+  type.size size slice.word
+  guard size == sizeof<slice.word>()
+  return r.n + n + xs[0] + size
 fn main():word
   xs:array<word,2> := [40 41]
   row:slice.Row := slice.Row(count(xs[..])?)

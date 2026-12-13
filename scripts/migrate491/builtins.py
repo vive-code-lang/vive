@@ -33,12 +33,24 @@ def spell(kind, start, comma, end):
     return short
 
 
-def dotted_slice(src, row, i, kind, sites):
+def layout_operand(row):
+    """A raw layout query takes a destination and then a Core type."""
+    op = 2 if len(row) > 1 and row[1].text == ":" else 0
+    head = "".join(t.text for t in row[op:op+3])
+    if (head in ("type.size", "type.align", "type.all_bits_valid")
+            and len(row) > op + 4 and row[op+2].end < row[op+3].start):
+        i = op + 4
+        while i < len(row) and row[i-1].end == row[i].start:
+            i += 1
+        return i
+
+
+def dotted_slice(src, row, i, kind, sites, operand):
     """A draft host field always binds the element after the dot.
     Other slots can instead name a record from a module aliased as slice.
     """
     previous, name, dot = row[i-1:i+2]
-    if not (previous.text in (":", "->", "anchored") and (kind or name.start in sites)
+    if not (i == operand or previous.text in (":", "->", "anchored") and (kind or name.start in sites)
             or previous.text == "=" and any(t.text == "type" for t in row[:i])
             or previous.text == "<" and row[i-2].start in sites):
         return
@@ -96,12 +108,13 @@ def rewrite_types(src):
             kind = "proc" if assembly or line in physical else (
                 intro[0] if intro and intro[0] in ("host", "record", "struct", "variant", "places") else None)
             column = row[0].column if kind else None
-        context = "proc" if row[0].text == "locals" else kind
+        operand = layout_operand(row)
+        context = "proc" if operand or row[0].text == "locals" else kind
         element = None
         for i in range(1, len(row) - 1):
             previous, name, opening = row[i-1:i+2]
             if name.text == "slice" and opening.text == ".":
-                element = dotted_slice(src, row, i, context, sites)
+                element = dotted_slice(src, row, i, context, sites, operand)
             if context == "proc" or name.text not in kinds or opening.text != "<":
                 continue
             if i != element and previous.text not in {":", "&", "<", ",", "->", "anchored"}:
