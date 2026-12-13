@@ -38,7 +38,6 @@ structure DeclarationFamily where
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array FragmentLocal) := none
   assembly : Bool := false
-  modeUse? : Option (Nat × String) := none
   /-- A public signature carries the inputs resolved in its declaring scope. -/
   inputs? : Option PublishedInputs := none
   /-- An expansion can publish a declaration authored in a separate file. -/
@@ -56,7 +55,6 @@ abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 structure PublishedTemplates where
   candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
   visible : String → Bool := fun _ => false
-  definitionMode? : DeclarationFamily → Option Source.ArithmeticMode := fun _ => none
 
 instance : Inhabited PublishedTemplates := ⟨{}⟩
 
@@ -106,9 +104,7 @@ structure Use where
   keys : LocalKeys := {}
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
-  after? : Option Source.ArithmeticMode := none
   omitted : List (String × String) := []
-  scope : TemplateScope := {}
   privateRoots : PrivateRoots := .pure {}
 
 def Use.privateKeys (u : Use) :=

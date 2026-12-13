@@ -159,7 +159,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 By default `+ - *`, unary minus and shifts check their results. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Remainder succeeds with zero. Parenthesize masks and comparisons. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 
-`arithmetic wrapping` or `arithmetic checked` applies to subsequent logical bodies in this file. `defaults word checked` sets both defaults. Override with `fn name [wrapping] ...` or `[checked]`. Wrapping still checks bounds and divisors. Keep sizes checked.
+Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 
 `sizes.vive`
 
@@ -1366,7 +1366,7 @@ Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a templa
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. A symbolic cell supplies a member name. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps distinct generated locals in one scope.
-- Iterate rows, tables or codes. Use `static if`, `static else`, `static x := expr`. `instantiate Family(word)` emits declarations. `defaults ..Family word checked` imports defaults and sets arithmetic. Omit `checked` to inherit the policy.
+- Iterate rows, tables or codes. Use `static if`, `static else`, `static x := expr`. `instantiate Family(word)` emits declarations and preserves the caller’s arithmetic policy.
 - `namespace wire` publishes `fn read` as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
 
 ## 12. Write a native command and join work

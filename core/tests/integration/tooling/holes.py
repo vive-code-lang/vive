@@ -142,7 +142,8 @@ fn wrap<T>(x:&T) -> n:word = pick(x)?
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
     query(path, keep="return err", reject="grants")
 
-    path.write_text("""defaults word wrapping
+    path.write_text("""places: word
+arithmetic wrapping
 signature Row data:bytes offset:word
 fn size ..left:Row ..right:Row => left.data.len + right.offset
 fn choose ..left:Row ..right:Row => ??n

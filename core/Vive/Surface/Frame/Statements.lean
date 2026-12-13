@@ -205,6 +205,9 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
       mark start st.failureLabel
       for n in l.clearFailure do emit start ["clear",n]
       emit start ["return","err"]
+    for (site,label) in (← get).faults do
+      mark site label
+      emit site ["fault"]
   return ⟨returned,returned && continues⟩
 
 private inductive StoreForm where

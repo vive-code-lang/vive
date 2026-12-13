@@ -1337,29 +1337,13 @@ A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s
 
 ### Select word arithmetic and floating precision
 
-The declaration `defaults Type mode` has the same effect as `places: Type`
-followed by `arithmetic mode`. For example, `defaults Count wrapping` uses
-the type `Count` for unannotated places and wrapping word arithmetic in
-subsequent logical bodies. The mode may include `ambient`. Each setting
-has the same scope and precedence as its separate declaration, including
-within a declaration family.
+Declare the default type for unannotated places with `places: Type`.
+Use `arithmetic mode` to select the arithmetic policy independently.
 
-The declaration `defaults ..Name args mode` instantiates the named family
-with its ordinary arguments and selects `mode` for the following declarations.
-For example, `defaults ..Counters word wrapping` applies `instantiate Counters word`
-followed by `arithmetic wrapping`. Procedures in the family use the modes
-at their definition sites. The final mode may include `ambient`.
-
-When the first declaration in a family is `defaults T mode`, its caller can
-omit the mode. For example, a family `Counters T` beginning with `defaults T
-wrapping` gives `defaults ..Counters word` the same effect as `defaults
-..Counters word wrapping`. The family supplies this default from its leading
-declaration after substituting the arguments. An explicit suffix selects the
-caller's mode. In a bare argument list, a complete trailing mode takes
-precedence over optional operands. To pass an optional argument named
-`wrapping`, write `defaults ..Name(wrapping)`. An attached member such as
-`Method::wrapping` is one operand. Plain `instantiate` restores the mode
-in effect before the instance. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
+`instantiate Name args` emits the declarations of a family. Its functions
+use the mode in effect at their definition sites. Instantiation leaves the
+caller's arithmetic policy unchanged. An operand called `wrapping` is an
+ordinary argument. [Source examples](../../core/tests/integration/source_forms/logical_calls/families.py)
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
@@ -1371,7 +1355,9 @@ Each statement evaluates the place once and uses the current arithmetic mode.
 
 A call assignment such as `slots[i] .= advance(step)?` saves the indices and supplies the selected value as the first argument of the direct call. It assigns the result back to that place on success. Edits made while evaluating later arguments survive a refusal. [Source locations for saved indices and operands](../../proofs/lean/ViveProofs/Parser/Layout/Updates.lean)
 
-A header can pin the body to `[checked]` or `[wrapping]` immediately after its name, type parameters and optional `cold`. For example, `fn next [wrapping] (n:word) -> r:word = n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.
+A header can pin the body to `[checked]`, `[wrapping]` or `[trap]` immediately after its name, type parameters and optional `cold`. For example, `pub fn next [wrapping] (n:word):word => n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.
+
+`arithmetic trap` and `[trap]` use the same integer widths and checks as checked arithmetic. Overflow, a zero divisor, an invalid shift or a failed integer conversion causes a [Core fault](../../core/spec/SPEC.md#vc-001). Explicit wrapping operators still wrap. The policy applies to the operation after its operands are evaluated. Calls use their own policies. Bounds checks, guards and ordinary callee refusals still follow the enclosing refusal handler. A fault bypasses that handler and unwinds the call stack. Earlier writes to borrowed storage remain visible.
 
 A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32` or `f64`. Both binary operands have the same precision. Each operation evaluates at that precision, including intermediate results. Write `sqrt(x)` for the square root and `fma(a, b, c)` to compute the exact product of `a` and `b` plus `c` with one rounding. Each argument is evaluated once from left to right. The inputs and result have one floating precision. Decimal operands take that precision, or default to `f64` if no operand or receiving place specifies it. A visible procedure or constructor takes precedence. Assignment between floating places copies the bit pattern, including the sign of zero. The `.bits` property on a floating place returns its representation as a word. For an unsigned word, the numeric constructor invokes the conversion for its lexical arithmetic policy. A floating value may be returned directly, including from a single-expression body. A tuple assigned to declared floating places snapshots its right-hand operands before publishing. In a private `<T:float>` family, arithmetic on `T`-typed places is checked at both binary32 and binary64 precision. At a generic call, another argument or the destination can fix a parameter to a concrete floating type. A closed floating expression supplied for that parameter takes the inferred precision.
 

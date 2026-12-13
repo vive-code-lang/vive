@@ -148,6 +148,7 @@ structure State where
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
+  faults : Array (Site × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
 

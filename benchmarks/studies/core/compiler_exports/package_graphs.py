@@ -145,7 +145,7 @@ def native_source(shape, size):
         else:
             header, call = f"fn entry0 {' '.join(names)}", ""
         body = ''.join(f'  result += {name}\n' for name in names)
-        return ['entry0'], f"defaults word wrapping\n{header} -> result\n  result = 7\n{body}{call}"
+        return ['entry0'], f"places: word\narithmetic wrapping\n{header} -> result\n  result = 7\n{body}{call}"
     entries = [f'entry{i}' for i in range(size)]
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
