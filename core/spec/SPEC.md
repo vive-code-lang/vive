@@ -4038,7 +4038,7 @@ A private assembly procedure with no parameters or results can serve as a capabi
 
 In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. An `ARM-FEATURE` is an `ASM-NAME` or three dot-separated names `MACRO.FLAG.EXTENSION`. `FLAG` starts with `HWCAP_` or `HWCAP2_` followed by a nonempty suffix. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
-A Core source module may declare a private instruction leaf with `asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
+A Core source module may declare a private instruction leaf with `asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live integers, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh integer results. Each integer operand uses its declared signed or unsigned C representation, which must admit every bit pattern. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
 A typed header derives these exits from the named inputs and fresh results.
 For example, `asm fn load src:bytes -> value:word` retains `src`
@@ -4153,21 +4153,21 @@ requirement explicitly. For VEX-encoded FMA, use `cpu.avx cpu.fma` so the
 worker checks AVX availability as well as FMA.
 [Selector tests](../tests/integration/native_assembly/check.py)
 
-A line beginning with `|` contains a GNU assembler template line. Named operands bind a word or view pointer as `%[name]` and its length in bytes or slice elements as `%[name_len]`. The target may qualify the register, as in `%w[name]` on Arm. Inputs use read-only register operands by default. Fresh words occupy distinct early-clobber output registers. A `clobber REGISTER...` line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.
+A line beginning with `|` contains a GNU assembler template line. Named operands bind an integer or view pointer as `%[name]` and its length in bytes or slice elements as `%[name_len]`. The target may qualify the register, as in `%w[name]` on Arm. Inputs use read-only register operands by default. Fresh integers occupy distinct early-clobber output registers. A `clobber REGISTER...` line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.
 
 Each named operand must close with `]` on the same template line. A literal percent is spelled `%%`. An unfinished `%[out` or `%w[out` fails with `unterminated named assembly operand` at the declaring procedure. The checker requires every fresh output to occur in every selected target’s instructions. [Assembly operand proof](../../proofs/lean/ViveProofs/CoreSyntax/Physical/Assembly/Checked.lean)
 
 On a target whose instructions accept either a register or a memory
 source, `operand rm a b` lets the C compiler choose the location of
-each named input independently. Each name must denote a live `word`
-parameter. The emitter takes a private snapshot of each referenced word
+each named input independently. Each name must denote a live integer
+parameter. The emitter takes a private snapshot at the declared width
 before the instruction block. Every use of the selected operand must
 accept both forms, including its access width. For example, on x86-64,
 `addq %[delta], %[sum]` accepts a register or an eight-byte memory
 source for `delta`.
 
 `operand scratch dst count` initializes private read/write registers
-from the address of `dst` and the value of `count`. A live word, view
+from the address of `dst` and the value of `count`. A live integer, view
 address, and view length can each have this mode. Within the template
 the author can advance `%[dst]` independently of `%[dst_len]`. The C
 emitter binds each scratch value with an early-clobber `+&r` constraint,

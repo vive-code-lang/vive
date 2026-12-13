@@ -22,7 +22,7 @@ def Names (d : Proc) :=
   (∀ n ∈ assemblyNames d.args, Name n) ∧ (assemblyNames d.args).Nodup
 
 def NamedInput (s : Slot) (name : String) (mode : InputMode) :=
-  s.live = true ∧ ((s.ty = .word ∧ name = s.name) ∨
+  s.live = true ∧ ((Vive.Core.Foreign.assemblyInteger s.ty = true ∧ name = s.name) ∨
     (mode = .scratch ∧ Vive.Core.Foreign.assemblyView s.ty = true ∧ (name = s.name ∨ name = s.name ++ "_len")))
 
 def InputModes (args : List Slot) (v : Variant) :=

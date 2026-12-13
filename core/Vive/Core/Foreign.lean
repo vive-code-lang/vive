@@ -20,7 +20,7 @@ def checkOperands (args : List Slot) (names : List String) (v : Assembly.Variant
 
 /-- A scratch register starts with one live scalar from the declared operands. -/
 def assemblyInput (s : Slot) (name : String) (mode : Assembly.InputMode) : Bool :=
-  s.live && ((s.ty == .word && name == s.name) ||
+  s.live && ((assemblyInteger s.ty && name == s.name) ||
     (mode == .scratch && assemblyView s.ty && (name == s.name || name == s.name ++ "_len")))
 
 def checkInputModes (args : List Slot) (v : Assembly.Variant) : Result Unit := do
@@ -28,8 +28,8 @@ def checkInputModes (args : List Slot) (v : Assembly.Variant) : Result Unit := d
     unless v.inputMode? name == some mode do throw s!"conflicting operand modes for '{name}'"
     unless args.any (assemblyInput · name mode) do
       throw (match mode with
-        | .rm => s!"operand rm '{name}' requires a live word input"
-        | .scratch => s!"operand scratch '{name}' requires a live word, address or length")
+        | .rm => s!"operand rm '{name}' requires a live integer input"
+        | .scratch => s!"operand scratch '{name}' requires a live integer, address or length")
 
 /-- Plain objects admit either loan. Byte descriptors require a shared owner. -/
 def regionLoan (records : List Record) (owner view : Slot) : Bool :=
@@ -123,7 +123,7 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
       unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do
         throw "empty assembly implementation"
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
-      throw "assembly refusal must preserve inputs and success must publish each fresh word"
+      throw "assembly refusal must preserve inputs and success must publish each fresh integer"
     let names := assemblyNames d.args
     unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
       throw "assembly operand names must be distinct register identifiers"

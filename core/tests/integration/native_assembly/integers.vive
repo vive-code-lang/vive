@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+asm fn delta offset:u32 base:i16 -> value:i32
+  target x86_64
+  operand rm base
+  operand scratch offset
+  instructions
+    negl %[offset]
+    movswl %[base], %[value]
+    addl %[offset], %[value]
+  target aarch64
+  operand scratch offset
+  instructions
+    neg %w[offset], %w[offset]
+    sxth %w[value], %w[base]
+    add %w[value], %w[value], %w[offset]
+end
+
+pub fn main():word
+  offset:u32 := 5
+  base:i16 := -7
+  let value:i32
+  if try invoke delta(..)
+    guard offset == 5
+    return i64(value).bits
+  return 99

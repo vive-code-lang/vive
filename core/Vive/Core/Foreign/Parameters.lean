@@ -12,6 +12,9 @@ def sharedInterface (records : List Record) : Ty → Bool
   | .ref t | .slice t => isInterface records t
   | _ => false
 
+/-- Every register bit pattern must represent a value of the declared type. -/
+def assemblyInteger (ty : Ty) := ty.intDomain?.any IntDomain.unrestricted
+
 /-- Assembly receives a checked pointer and element count for these operands. -/
 def assemblyView (ty : Ty) := ty.isByteView || (ty matches .slice _)
 

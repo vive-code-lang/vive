@@ -144,10 +144,11 @@ def check():
         check_table(tmp)
         check_headers(tmp)
         check_memory_inputs(tmp)
-        generated = subprocess.check_output([ISSUER, SOURCE, "--trust-asm-module", SOURCE])
-        for flags, answer in (([], 0x0807060504030201 if platform.machine().lower() in
-                               {"arm64", "aarch64", "amd64", "x86_64"} else 99), (["-DVIVE_DISABLE_ASM"], 99)):
-            assert run_main(tmp / "reverse", generated, *flags) == answer
+        supported = platform.machine().lower() in {"arm64", "aarch64", "amd64", "x86_64"}
+        for source, answer in ((SOURCE, 0x0807060504030201), (HERE / "integers.vive", (1 << 64) - 12)):
+            generated = subprocess.check_output([ISSUER, source, "--trust-asm-module", source])
+            assert run_main(tmp / "scalar", generated) == (answer if supported else 99)
+            assert run_main(tmp / "scalar", generated, "-DVIVE_DISABLE_ASM") == 99
         lanes = HERE / "lanes.vive"
         generated = subprocess.check_output([ISSUER, lanes, "--trust-asm-module", lanes])
         assert b'%%r8 /* width */' in generated

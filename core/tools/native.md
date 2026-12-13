@@ -291,8 +291,11 @@ Pass deployment CPU and optimization flags to Clang. The [optimizer report](opti
 
 Write `asm fn swap x:word -> y:word` for a leaf that reads
 one word and returns another. Each target supplies instructions for
-the same signature. If several leaves take the same inputs, give
-the signature a name.
+the same signature. You can choose any unrestricted integer type.
+For example, an [integer difference](../tests/integration/native_assembly/integers.vive)
+reads a signed two-byte input and returns an `i32`. The assembler
+operands have their declared widths. If several leaves take the same
+inputs, give the signature a name.
 
 ```text
 signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:word)
@@ -381,7 +384,7 @@ advance its private cursor by eight and reduce the remaining count.
 
 The host compiler chooses separate registers for those copies. Changes
 to them end with the instruction block. The caller keeps its original
-view, including its access rights and length. For a read-only word,
+view, including its access rights and length. For a read-only integer,
 use `operand rm delta` if every instruction that reads `%[delta]`
 accepts either a register or a memory operand. Both choices apply
 only to the current target. The [worked example](../tests/integration/native_assembly/memory_inputs.vive)

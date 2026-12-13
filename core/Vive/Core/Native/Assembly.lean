@@ -87,30 +87,32 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
   let mut publish := []
   for (s,i) in e.proc.decl.args.zipIdx do
     let arg := "a" ++ toString i
+    let borrowed := Foreign.assemblyView s.ty
+    let scalar := if borrowed then "uint64_t" else e.layout.ctype s.ty
     let value := if e.valueInputs.contains i then arg else "*" ++ arg
     if !s.live then
       let localName := "out" ++ toString i
-      declarations := s!"  uint64_t {localName};" :: declarations
+      declarations := s!"  {scalar} {localName};" :: declarations
       outputs := s!"[{s.name}] \"=&r\" ({localName})" :: outputs
       publish := s!"  *{arg} = {localName};" :: publish
     else
-      let bindings := if Foreign.assemblyView s.ty then
+      let bindings := if borrowed then
         let view := arg ++ (if e.valueInputs.contains i then "." else "->")
         [(s.name,view ++ "data"), (s.name ++ "_len",view ++ "len")]
         else [(s.name,value)]
       for ((name,expr),j) in bindings.zipIdx do
         if used.contains name then
-          let address := Foreign.assemblyView s.ty && name == s.name
+          let address := borrowed && name == s.name
           if address then addresses := s!"\"r\" ({expr})" :: addresses
           match v.inputMode? name with
           | none => inputs := s!"[{name}] \"r\" ({expr})" :: inputs
           | some .rm =>
             let snapshot := "in" ++ toString i
-            declarations := s!"  const uint64_t {snapshot} = {expr};" :: declarations
+            declarations := s!"  const {scalar} {snapshot} = {expr};" :: declarations
             inputs := s!"[{name}] \"rm\" ({snapshot})" :: inputs
           | some .scratch =>
             let cursor := s!"scratch{i}_{j}"
-            let init := if address then s!"uintptr_t {cursor} = (uintptr_t){expr}" else s!"uint64_t {cursor} = {expr}"
+            let init := if address then s!"uintptr_t {cursor} = (uintptr_t){expr}" else s!"{scalar} {cursor} = {expr}"
             declarations := s!"  {init};" :: declarations
             outputs := s!"[{name}] \"+&r\" ({cursor})" :: outputs
   let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers)
