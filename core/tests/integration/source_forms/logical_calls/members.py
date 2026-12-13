@@ -20,6 +20,75 @@ pub fn caller(n:word) -> range ends last:word
             assert observe(fn, n) == (n >= last - 2, n in (0, last), n % 128 == 127)
         self.check_framed("sourceProgram")
 
+    def test_qualified_operations_survive_new_exports(self):
+        exports = {"lane": "avg(a b bits:word):word => a",
+                   "f32": "from_bits(n:word):word => 91",
+                   "u8": "from_bits(n:word):word => 93",
+                   "T": "from_bits(n:word):word => 92"}
+        source = """import "lane.vive", "f32.vive", "u8.vive", "T.vive"
+fn cast<T:float>(n:word):T => T.from_bits(n)?
+pub fn caller(n:word) -> packed bits generic:word
+  a := f32.from_bits(n)?
+  b := cast<f32>(n)?
+  static high := u8.from_bits(-1)
+  return lane.avg(n, 3, 8), a.bits, b.bits +% word(high)
+"""
+        for new in (False, True):
+            for module, declaration in exports.items():
+                extra = f"pub fn {declaration}\n" if new else ""
+                (self.work / f"{module}.vive").write_text("pub fn marker(n:word):word => n\n" + extra)
+            assert observe(self.export(source, [WORD]), 17) == (10, 17, 272)
+        self.check_framed("sourceEvaluation")
+
+        def binding(target):
+            report = subprocess.check_output([SURFACE, "signature", self.source, "--entry", target])
+            return json.loads(report)["signatures"][0]["calls"][0]["text"]
+
+        quoted = source.replace("a := f32.from_bits(n)?", binding("f32.from_bits")).replace("a.bits", "result")
+        cast = f"\n  {binding('T.from_bits')}\n  return T.from_bits(result)?"
+        quoted = quoted.replace(" => T.from_bits(n)?", cast)
+        assert observe(self.export(quoted.replace("lane.avg", "lane.`avg`"), [WORD]), 17) == (17, 91, 347)
+        self.check_framed("sourceEvaluation")
+
+    def test_fragment_types_and_supplied_receiver_share_spellings(self):
+        (self.work / "recipe.vive").write_text("""type Unit = f32
+variant Choice = Empty | Some n:word derive copy forget
+pub fragment Fill(place value, item, n)
+  a := Unit.from_bits(n)?
+  b := Choice.Some(n)
+  lane := n
+  packed := lane.avg(n, 3, 8)
+  value = a.bits +% b.tag +% item.from_bits(n)? +% packed
+""")
+        fn = self.export("""import "recipe.vive" (Fill)
+type Unit = f32
+record Row n:word derive copy forget
+fn Row_from_bits(x:Row, n:word):word => x.n +% n
+pub fn caller(n:word) -> value:word
+  Unit := Row(9)
+  Choice := 1
+  expand Fill(value, Unit, n)
+  return value +% Choice
+""", [WORD])
+        assert observe(fn, 17)[0] == 55
+        self.check_framed("sourceEvaluation")
+
+    def test_receivers_named_like_instruction_prefixes(self):
+        fn = self.export("""record Row n:word derive copy forget
+fn Row_avg(row:Row, a b bits:word):word => row.n
+fn Row_nz(edit x:Row, by:word)
+  x.n +%= by
+pub fn caller(n:word) -> direct nested changed:word
+  select := Row(n)
+  select.`nz`(2)?
+  lane := Row(91)
+  a := lane.avg(n, 3, 8)
+  b := lane.avg(n, 3, 8) +% lane.`avg`(n, 3, 8)?
+  return a, b, select.n
+""", [WORD])
+        assert observe(fn, 17) == (10, 101, 19)
+        self.check_framed("sourceEvaluation")
+
     def test_physical_file_entries(self):
         self.source.write_text("""pub proc answer in out?:word ok out err -
   call hidden out ?

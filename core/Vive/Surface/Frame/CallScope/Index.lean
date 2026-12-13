@@ -178,14 +178,17 @@ def freshWorker (s : Callables) (stem : String) := Id.run do
   while s.reservedWorkers.get.contains name || s.contains name || s.hidden.contains name do name := name.push '_'
   return name
 
-def wordBuiltin (name : String) :=
-  ["min","max","clz","ctz","sext","sar","mulhi"].contains name || (Core.IR.LaneOp.parse? name).isSome
+private def scalarBuiltin (name : String) :=
+  ["min","max","clz","ctz","sext","sar","mulhi"].contains name
+
+def wordBuiltin (t : Token) :=
+  scalarBuiltin t.text || (t.isIntrinsic && (Core.IR.LaneOp.parse? t.text).isSome)
 
 def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
 
 /-- Builtin operations that produce a value. -/
 def reservedValue (name : String) :=
-  wordBuiltin name || reflectionBuiltin name || name == "static" ||
+  scalarBuiltin name || reflectionBuiltin name || name == "static" ||
     (Source.FloatIntrinsic.ofName? name).isSome || (Source.LayoutQuery.fromCall? name).isSome
 
 def get! (s : Callables) (name : String) := (s.find? name).get!

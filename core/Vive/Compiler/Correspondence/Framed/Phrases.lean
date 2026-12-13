@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.LocalSyntax
+import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
@@ -107,6 +108,7 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places,
+   encoding? := ctx.views.shapes.encoding? ctx.views.calls,
    typeName? := ctx.views.calls.typeName?, fieldNames := ctx.fieldNames,
    scalarEndpoint? := ctx.scalarEndpoint?}
 

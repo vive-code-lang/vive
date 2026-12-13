@@ -129,7 +129,8 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
       if ← accept "(" then
-        return .call (callName root xs) (← Parser.arguments Parser.argument)
+        let name := (← get).expressionTarget tok root xs
+        return .call name (← Parser.arguments Parser.argument)
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field
@@ -170,7 +171,7 @@ inductive Qualified (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
       Qualified child s (s.fieldExpr n xs) t
   | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
       (args : Arguments (CallActual child) (advance v) vals t) :
-      Qualified child s (.call (callName n xs) vals) t
+      Qualified child s (.call ((advance v).expressionTarget (token s) n xs) vals) t
 
 theorem members_span (h : Steps Member xs s ys t) : Span s t := by
   induction h with

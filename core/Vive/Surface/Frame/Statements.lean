@@ -287,6 +287,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
     cursor := {
       path,tokens,placeNames := scope
       values?
+      encoding? := shapes.encoding? calls
       typeName? := calls.typeName?
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }

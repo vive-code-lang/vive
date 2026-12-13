@@ -187,7 +187,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let #[offset,source] := args | problem t "write expects an offset and a byte view"
         let (pos,src) ← eval.pair offset source
         return ← writeBytes t root pos src dest
-  if let some (ty,repr) ← bitsConstructor? t then
+  if let some (ty,repr) := (← get).shapes.bitConstructor? t then
     let #[arg] := args | problem t "from_bits expects one word"
     let x ← if ← isFloatType ty then eval.wordInput arg else eval.word arg
     return ← fromRawBits t.toSite ty repr x dest expected
@@ -214,7 +214,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if Callables.wordBuiltin t.text && (← intrinsicAvailable t) then
+  if Callables.wordBuiltin t && (← intrinsicAvailable t) then
     if extremum t.text then problem t "min and max require at least two operands"
     let args ← eval.operands args
     let r ← resultPlace dest

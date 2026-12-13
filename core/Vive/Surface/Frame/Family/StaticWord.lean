@@ -66,6 +66,9 @@ def Scope.atToken? (s : Scope) (t : Token) (name : String) (use : NameUse) : Opt
     s.typeAt? t.toSite ({t with text := root} : Token).operandName.text use
   else s.typeAt? t.toSite name use
 
+def Scope.encoding? (s : Scope) (token : Token) (owner : String) (_ : Bool) :=
+  (s.atToken? token owner .annotation).filter s.shapes.acceptsBits
+
 def Scope.scalarAt? (s : Scope) (origin? : Option Token) (name : String) : Option Core.Ty := do
   let some t := origin? | s.shapes.scalar? name
   s.shapes.scalar? (← s.atToken? t name .annotation)
@@ -99,8 +102,7 @@ structure Conversion where
   raw : Bool
 
 def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
-  if let some (_,name,ty) := scope.shapes.bitTarget? op (fun n => scope.atToken? op n .annotation) then
-    guard (scope.intrinsic op)
+  if let some (name,ty) := scope.shapes.bitConstructor? op then
     return ⟨⟨name,ty,← ty.intDomain?⟩,true⟩
   let name ← if op.role matches .integer _ then some op.text else scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
@@ -476,7 +478,7 @@ def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) :
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := (arguments tokens).push (eof.token "<eof>"), typeName? := scope.types?,
-     scalarEndpoint? := scope.scalarEndpoint?}
+     encoding? := scope.encoding?, scalarEndpoint? := scope.scalarEndpoint?}
   let e := selections scope e
   match isBoolean e with
   | .ok b =>

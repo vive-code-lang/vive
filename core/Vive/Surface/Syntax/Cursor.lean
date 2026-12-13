@@ -15,6 +15,7 @@ structure Cursor where
   pos : Nat := 0
   placeNames : Std.HashSet String := {}
   fieldNames : NamedPlaces := {}
+  encoding? : Token → String → Bool → Option String := fun _ _ _ => none
   scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
   typeParams : List String := []

@@ -11,7 +11,7 @@ open Frame.StaticWord (value eval Constant isBoolean expectedBool)
 
 def input (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) : Cursor :=
   {path, tokens := (Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),
-   typeName? := books.types?, scalarEndpoint? := books.scalarEndpoint?}
+   typeName? := books.types?, encoding? := books.encoding?, scalarEndpoint? := books.scalarEndpoint?}
 
 def Term (s : Cursor) (e : Expr) :=
   ∃ t, Phrase 1 s e t ∧ (token t).text = "<eof>"

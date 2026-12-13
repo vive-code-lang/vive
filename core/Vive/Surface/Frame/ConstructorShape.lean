@@ -5,17 +5,22 @@ import Vive.Surface.Frame.Numeric
 /-! Resolve constructor and destination types for lowering and source correspondence. -/
 namespace Vive.Surface.Frame
 
-/-- Resolve the written type through the same file scope as an annotation.
-    Keep its lexical name available for value receiver lookup. -/
-@[inline] def RecordShapes.bitTarget? (shapes : RecordShapes) (token : Token)
-    (at_ : String → Option String) : Option (String × String × Core.Ty) := do
-  let target := token.text
-  guard (target.endsWith ".from_bits")
-  let spelling := target.dropRight ".from_bits".length
-  let name ← at_ spelling
-  let ty ← shapes.bitType? name
-  if let .integer domain := ty then guard domain.storage.unrestricted
-  return (spelling,name,ty)
+def RecordShapes.acceptsBits (shapes : RecordShapes) (name : String) :=
+  match shapes.bitType? name with
+  | some (.integer domain) => domain.storage.unrestricted
+  | some _ => true
+  | none => false
+
+/-- A local receiver shadows a type. A statement fragment's literal
+    uses its defining scope even when the caller has a namesake place. -/
+def RecordShapes.encoding? (shapes : RecordShapes) (calls : Callables)
+    (token : Token) (owner : String) (place : Bool) : Option String := do
+  guard (!place || (calls.owner? token.toSite).any (·.inputs?.isSome))
+  (calls.appliedAt? token owner).filter shapes.acceptsBits
+
+def RecordShapes.bitConstructor? (shapes : RecordShapes) (token : Token) : Option (String × Core.Ty) := do
+  let .fromBits name := token.role | none
+  return (name,← shapes.bitType? name)
 
 structure NamedConstructor where
   family : String
@@ -91,6 +96,7 @@ def contextualConstructor (name : String) := name == "." || name == "[]"
 /-- A concrete array supplies the element type even through a local alias. -/
 def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
+  guard !(token.role matches .fromBits _)
   let name := token.text
   if let some (ty,record) := contextualCase? shapes name expected then return (ty,.named record)
   if name != "[]" then

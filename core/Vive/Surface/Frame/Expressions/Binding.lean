@@ -141,12 +141,6 @@ def numericConstructor? (t : Token) : Compile (Option String) := do
   let bound := if t.isConstructor then fun _ => pure false else hasCall
   s.shapes.numericConstructor? s.calls.nominals bound t.text
 
-def bitsConstructor? (target : Token) : Compile (Option (String × Core.Ty)) := do
-  let s ← get
-  let some (spelling,name,ty) := s.shapes.bitTarget? target (s.calls.appliedAt? target) | return none
-  if (← nameType spelling).isSome || (← hasCall (← callAt target)) then return none
-  return some (name,ty)
-
 def encodingType? (ty : String) : Compile (Option Core.Ty) := do
   return (← get).shapes.bitType? ty
 
@@ -245,7 +239,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if (← floatIntrinsic? resolved).isSome then return ← floatInputType (bindingHint true) args
     if ← intrinsicReflection resolved then return if target == "nameof" then "bytes" else "word"
     if t.isIntrinsic then return "word"
-    if let some (ty,_) ← bitsConstructor? t then return ty
+    if let .fromBits ty := t.role then return ty
     if let some ty ← numericConstructor? resolved then return ty
     if projecting then
       if let some call ← resolveCall? t args then
@@ -255,7 +249,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
         if call.callee.successResults.any (·.type == some "") then
           syntaxP <| Surface.parseError t "S_INFERENCE" s!"declare the result type of '{t.text}' to resolve this call"
     let calls := (← get).calls
-    if let .ok (some call) := if t.isReceiver then .ok none else calls.lookup target then
+    if let .ok (some call) := if t.isConstructor || t.isReceiver then .ok none else calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty

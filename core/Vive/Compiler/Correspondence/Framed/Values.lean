@@ -247,11 +247,11 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
       return ← codeName token.toSite book (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
-  if let some (ty,kind) ← bitsConstructor? token then
+  if let some (ty,kind) := ctx.source.environment.shapes.bitConstructor? token then
     let [arg] := args | throw "expected one bit payload"
     let bits ← if ← floating ty then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected
-  if Surface.Frame.Callables.wordBuiltin target && intrinsicAvailable ctx resolved then
+  if Surface.Frame.Callables.wordBuiltin resolved && intrinsicAvailable ctx resolved then
     return ← builtin token.toSite target (← inputValues args) dst
   if let some ty := ctx.numericConstructor? resolved then
     let [arg] := args | throw "expected one numeric conversion input"

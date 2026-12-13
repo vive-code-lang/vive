@@ -1191,10 +1191,23 @@ Adding a procedure called `set` or exporting `nz` from `select`
 cannot change `set(x, 2)` or `select.nz(x, flag, 9, 4)`. Quote a
 conflicting procedure or one component of its path to select a logical
 call, as in `` `set`(x, 2)? `` or `` select.`nz`(x, flag, 9, 4)? ``.
-The quoted procedure must be visible. Value expressions, type applications
-and explicit `invoke` keep their usual procedure lookup. Vive 1.x preserves
-this choice for existing programs when adding instructions.
+The quoted procedure must be visible. Explicit `invoke` selects a physical
+procedure. A type application such as `set<T>(x)` still names a generic procedure.
+Vive 1.x preserves this choice for existing programs when adding instructions.
 [Colliding names](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+
+In an expression, `lane.avg(n, 3, 8)` and the other packed operations
+keep their meaning when a module or local receiver has the same name.
+A scalar's eligible `T.from_bits(n)` constructor also takes precedence
+over a module export, including in a static integer expression or
+when `T` is a scalar type parameter. A
+local place shadows a type. In a fragment, literal constructors use
+the definition's scope and supplied operands use the caller's scope.
+Quote the whole procedure or either component to select it, as in
+`` `f32.from_bits`(n)? `` or `` lane.`avg`(n, 3, 8)? ``.
+For a method whose spelling matches an instruction, use a quoted
+selector in a statement or outcome test, as in `` select.`nz`(n)? ``.
+[Qualified calls](../../core/tests/integration/source_forms/logical_calls/members.py)
 
 A primitive takes bare operands. A prefix such as `move q` requires a
 visible procedure signature. It cannot select a place named `moveq`.
@@ -1695,7 +1708,7 @@ additional operands expands from the left. For example, `min(a b c d)`
 expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
 the next operand. A visible procedure or constructor takes precedence
-over a built-in word operation and uses its own declared arguments.
+over an unqualified built-in word operation and uses its own declared arguments.
 A template resolves constructors and built-in operations in its defining scope,
 including word, floating-point and type or label queries.
 An argument supplied by the caller uses the caller's scope. In one

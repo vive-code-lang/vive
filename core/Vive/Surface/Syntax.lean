@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Surface.IntegerOp
 import Vive.Surface.Syntax.Lists
 
@@ -7,6 +8,21 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface
 
 open scoped Pass.Recursion
+
+/-- After reading the opening parenthesis, the previous component still
+    has its written spelling. An explicit type application ends in `>`. -/
+def Cursor.expressionTarget (c : Cursor) (first root : Token) (members : Array Token) : Token := Id.run do
+  let t := callName root members
+  if members.isEmpty || first.text.front == '`' then return t
+  let selector := (c.tokenAt (c.pos-2)).text
+  if (first.text == "lane" || (t.role matches .qualified _ (some "lane"))) && selector.front != '`' then
+    let name := (t.privateSpelling? t.text).getD t.text
+    if (Core.IR.LaneOp.parse? name).isSome then return {t with text := name, role := .intrinsic}
+  if selector == "from_bits" then
+    let owner := t.text.dropRight ".from_bits".length
+    if let some name := c.encoding? t owner (c.hasPlace owner) then
+      return {t with role := .fromBits name}
+  return t
 
 /-- A plain replacement or a numeric update of a binding or single field. -/
 def Parser.assignmentOp : Parse (Option Token) := do
@@ -133,7 +149,8 @@ mutual
         let mut fields := #[]
         while ← accept "." do fields := fields.push (← Parser.applicationName (← identifier))
         if ← accept "(" then
-          return .call (callName root fields) (← Parser.arguments Parser.argument)
+          let name := (← get).expressionTarget t root fields
+          return .call name (← Parser.arguments Parser.argument)
         else pure ((← get).fieldExpr root fields)
   partial_fixpoint
 

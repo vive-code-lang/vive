@@ -234,6 +234,13 @@ If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
 
+Quote a procedure whose name matches an instruction in a statement
+or test, as in `` `set`(dst, n)? ``. In expressions, `lane.avg(n, 3, 8)`
+computes a packed average. To call `avg` through a module or receiver
+named `lane`, write `` lane.`avg`(n, 3, 8)? ``. The same rule keeps
+`T.from_bits(n)` available for scalar types.
+[Examples](../core/tests/integration/source_forms/logical_calls/members.py)
+
 A signature can give read or `val` integer inputs a default.
 In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`

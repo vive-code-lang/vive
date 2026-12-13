@@ -59,7 +59,9 @@ inductive TokenRole where
   | column (name : ColumnName)
   /-- A constructor selected in a template’s defining scope. -/
   | constructor
-  /-- A built-in operation selected in a template's defining scope. -/
+  /-- A scalar's bit constructor keeps the type resolved at its use site. -/
+  | fromBits (name : String)
+  /-- A built-in operation chosen before procedure lookup. -/
   | intrinsic
   /-- A qualified input slot carries the path used in the caller's source. -/
   | groupInput (path : String)
@@ -96,7 +98,7 @@ structure Token extends Site where
 
 @[inline] def Token.isReceiver (t : Token) := t.role matches .receiver _
 @[inline] def Token.isIntrinsic (t : Token) := t.role matches .intrinsic
-@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _
+@[inline] def Token.isConstructor (t : Token) := t.role matches .constructor | .integer _ | .fromBits _
 
 def Site.token (s : Site) (text : String) : Token := {s with text}
 

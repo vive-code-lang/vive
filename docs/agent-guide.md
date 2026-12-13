@@ -242,7 +242,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
 | `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Logical calls pass live inputs. `invoke` adds vacant slots in order, then fresh `->` and `!` places. `..` matches names and groups. `()` passes none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Defaults fill omitted inputs. In statements and tests, quote procedures named like Core instructions, as in `` `set`(x,y)? ``.
+Logical calls pass live inputs. `invoke` adds vacant slots then fresh `->` and `!` places. `()` passes none. `..` matches names or groups as in `if try invoke read(..g, value:n, code:why)`. Defaults fill omissions. In statements and tests, quote procedures matching instructions, like `` `set`(x,y)? ``. In expressions, quote procedures matching `lane.avg` or `T.from_bits`.
 
 `bounds.vive`
 

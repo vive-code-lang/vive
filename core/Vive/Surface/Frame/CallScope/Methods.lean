@@ -1,6 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.StorageOps
-import Vive.Std.Manifest
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax.Cursor
@@ -34,12 +32,6 @@ def receiverMode (s : Callables) (c : Callable) (ty : String) : String := Id.run
 
 def receiverInput (s : Callables) (c : Callable) (r : Receiver) : Expr × String :=
   (r.place,s.receiverMode c r.ty)
-
-private def physicalName (root name : String) : Bool :=
-  Vive.Std.Library.all.any (·.name == root) ||
-    ["call","edit","lock","ranges","split","table","type"].contains root ||
-    ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
-      Source.StorageOp.isVerb (Source.Targets.name name))
 
 /-- A nominal declaration and its inherent procedure belong to the same owner.
     Package symbols can differ from the qualified names in the caller. -/
@@ -103,10 +95,10 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (indexedType : Expr → m (Option String)) : m (Option (Receiver × String)) := do
   let some (key,member,args) := qualifiedMember? t.text | return none
   let root :: fields := key.splitOn "." | return none
-  let qualified := match s.scopeAt? t.toSite with
+  let qualified : Bool := match s.scopeAt? t.toSite with
     | some scope => scope.imports.contains root
     | none => s.fileScope.any (·.qualifiers.contains root)
-  if qualified || physicalName root t.text then return none
+  if qualified then return none
   let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>

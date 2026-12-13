@@ -142,11 +142,13 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
   if !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
   else some {
     operation? := fun t => do
-      if t.isConstructor then return t
+      if t.isIntrinsic || t.isConstructor then return t
       if let some owner := calls.owner? t.toSite then
         if let some scope := calls.scopeOf? owner then
           let name := Source.Targets.name t.text
-          let constructor := scope.nominals.contains name
+          let constructor := scope.nominals.contains name || (owner.inputs?.isSome &&
+            (qualifiedMember? name).any fun (root,tag,_) =>
+              (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
           let receiver := name.contains '.' && Id.run do
             let root := name.takeWhile (· != '.')
             return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
@@ -165,6 +167,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
 
 def callAt (t : Token) : Compile String := do
   let st ← get
+  if t.isConstructor && t.text.contains '.' then return t.text
   if t.isIntrinsic || t.isReceiver then return st.calls.nominals.call t.text
   match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
   | .ok none => callTarget t.text
