@@ -192,20 +192,12 @@ private structure NameQueries where
 
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls : Std.HashSet String := {}
-  let mut types : Std.HashSet String := {}
-  -- An explicit selection must resolve without a collision, even when unused.
-  for a in prepared.localAliases do
-    if a.kind != .method then types := types.insert a.name
-    match a.kind with
-    | .nominal => types := types.insert a.target
-    | .procedure => calls := (calls.insert a.name).insert a.target
-    | .method => calls := calls.insert a.target
+  let mut calls := Std.HashSet.ofArray prepared.methods
   for m in result.modules do
     for d in m.declarations do
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-  return ⟨calls.toList,types.toList⟩
+  return ⟨calls.toList,[]⟩
 
 def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json :=
   let queries := admitted.nameQueries

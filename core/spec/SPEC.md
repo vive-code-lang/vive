@@ -148,11 +148,6 @@ access = "read" | "write" ;
 
 Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `PUBSTATE`, `TXNSTATE` and `CUT-CAPABILITY` come from the [selected protocol library](#vc-010). Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the [signature parser](../Vive/Source/Signature.lean) for the entry and exit forms.
 
-For a file-local abbreviation, list each suffix in `types Lane: Header Packet`
-or `calls lane: read write`. Each name binds one exact type, code family
-or procedure. The Core declaration uses the resolved name.
-[Surface selections](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
-
 Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub:root` denote their respective states even in a module importing types named `fresh` and `root`. Value slots can use the imported types. [Nominal substitution](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean)
 
 ### Importing files, modules and procedures
@@ -173,6 +168,12 @@ one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+Use the same selection or re-export for a code family or table.
+For example, `import sensor (Field as Channel)` gives `Channel`
+the original member order and column values. Names used to define
+the columns resolve in `sensor` even when a caller has its own
+code family with the same name.
+
 Selection and re-export also apply to published templates. If a
 declaration family and input group share a name, both retain that
 name through each binding. Group inputs are typed in the defining

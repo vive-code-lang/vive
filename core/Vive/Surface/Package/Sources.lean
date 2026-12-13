@@ -51,12 +51,12 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       throw s!"{h.declaration.header.location}: {owner}.{n}: missing implementation"
   return ({files with preparedFrames := frames, names, frameImports},{published with signatures,origins,hidden})
 
-def fileAliases (files : Source.Files) (file : String) (src : Source.FrameSource) :=
-  src.localNames.aliases.map fun a =>
-    if a.kind != .method then a else
-      let imports := (files.frameImports.getD file {}).calls
-      let name := (imports.memberTarget? a.target).getD a.target
-      {a with target := (files.names.getD file {}).symbol name}
+def fileMethods (files : Source.Files) (file : String) (src : Source.FrameSource) : Source.Symbols :=
+  let own := src.scope.calls
+  if own.methods.isEmpty then {} else
+  let calls := (files.frameImports.getD file {}).calls.withLocals own
+  own.methods.map fun _ (target,_) =>
+    (files.names.getD file {}).symbol ((calls.memberTarget? target).getD target)
 
 /-- Only source exports enter the client API. A reexport retains the
     identity of its definition, including across dependency diamonds. -/
@@ -76,8 +76,8 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
     for dep in deps do
       let some key := scope.names[dep]? | continue
       if scope.modules[key]!.package != i.identity then used := used.insert ("module/" ++ key)
-  let localAliases := files.preparedFrames.fold (init := #[]) fun out file f =>
-    out ++ fileAliases files file f
-  return {scope,origins,logical := Lean.Json.mkObj logical,uses := used.toList,localAliases}
+  let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
+    (fileMethods files file f).fold (fun acc _ target => acc.push target) out
+  return {scope,origins,logical := Lean.Json.mkObj logical,uses := used.toList,methods}
 
 end Vive.Surface.Package

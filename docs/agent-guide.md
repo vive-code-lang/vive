@@ -633,8 +633,7 @@ fn check_quote(src expected:bytes): word
 `rows.vive`
 
 ```vive
-namespace types Cloud
-record Point repr C x y:i16 derive copy forget
+pub record Point repr C x y:i16 derive copy forget
 
 fn distance(rows:Point[]): word
   sum := 0
@@ -654,7 +653,7 @@ fn shifted(dx:i16): word
   return distance(ps)?
 ```
 
-`shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
+`shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `rows.Point` (§11).
 
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
 - Name the slice `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. In `table.rows[key]`, indices start at zero within that row.
@@ -1365,7 +1364,7 @@ Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and sha
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
 - Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. Static integers use operand widths and yield words, e.g. `static x := u8(255) +% 1` gives 0. `instantiate Family(word)` emits declarations under the caller’s arithmetic policy.
-- Indent `pub fn read` under `namespace wire` to publish `wire_read`. Dedenting restores the enclosing namespace, place types and arithmetic. An unnamed `namespace` groups defaults without changing names. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
+- Indent `pub fn read` under `namespace wire` to publish `wire_read`. Dedenting restores the enclosing namespace, place types and arithmetic. An unnamed `namespace` groups defaults without changing names. A caller can write `import io (wire_read as read)`.
 
 ## 12. Write a native command and join work
 

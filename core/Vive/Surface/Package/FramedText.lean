@@ -20,8 +20,7 @@ def FramedText.sites (s : FramedText) : Array Frame.RowOrigin :=
 def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
     (scope : Source.FileNames) (imports : Frame.Tables) : FramedText :=
   let tables := imports.insertMany prepared.scope.tables.toList
-  let types := scope.types.insertMany prepared.localNames.types
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope,
     tables.insertMany prepared.privateTables.toList,prepared.expansion,none⟩
 
 end Vive.Surface.Package

@@ -24,8 +24,6 @@ def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
 def provider? (file source : String) (types : Frame.TypeNames) (expansion : Option Frame.Expansion) :
     Except String (Option Provider) := do
   let hidden := Comments.hidden source
-  let localNames ← LocalNames.read (some file) source hidden types
-  let types := types.insertMany localNames.types
   let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
   let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice

@@ -155,7 +155,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
   if op == "call" || op.startsWith "call." then
     problem start "use 'invoke' for a physical call"
   let raw ← primitiveOperands start op (← arguments)
-  let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
+  let hasScope := (← get).logical.any (!·.qualifier.isEmpty)
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
   return (start.toSite, ← resolveOperands words)
 

@@ -4,13 +4,8 @@ import Vive.Source.Line
 
 namespace Vive.Source.Targets
 
-/-- One file's explicit procedure bindings. -/
-structure Local where
-  methods : Std.HashMap String String := {}
-  selected : Std.HashMap String String := {}
-  deriving Inhabited
-
-def Local.isEmpty (scope : Local) := scope.selected.isEmpty
+/-- An explicit receiver selection carries the site for diagnostics. -/
+abbrev Methods := Std.HashMap String (String × Line)
 
 /-- A resolved receiver call carries the worker directly through lowering.
     The marker cannot be written as a source identifier. -/

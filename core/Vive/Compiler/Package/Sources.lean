@@ -68,14 +68,12 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨shapes,codes,tables⟩ := inputs
   let files ← captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes
-  if codes.staticTables.isEmpty && codes.direct.isEmpty && shapes.direct.isEmpty && tables.isEmpty then return files
-  let frameImports := files.frameImports.map fun _ env =>
+  if shapes.direct.isEmpty && tables.isEmpty then return files
+  let frameImports := files.frameImports.map fun file env =>
     {env with
-      codes := if codes.direct.isEmpty then env.codes.includeTables codes else
-        {env.codes.includeTables codes with direct := codes.direct.insertMany env.codes.direct.toList}
       shapes := if shapes.direct.isEmpty then env.shapes else
         {shapes.includeDirect env.shapes with indirect := env.shapes.indirect}
-      tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
+      tables := if tables.isEmpty then env.tables else env.tables.insertMany ((files.names.getD file {}).selectTables tables)}
   return {files with frameImports}
 
 /-- A nested literal resolves at its definition even after packing. Keep its
@@ -91,14 +89,9 @@ private def collectTemplates (files : Source.Files) (origin : String → String)
     let sourceSite? := d.sourceSite?.map fun (p,col) => (origin p,col)
     (names.own.templates[name]!,{d with file,sourceSite?}) :: rows
   if defs.isEmpty then return {out with templates}
-  let aliases := Surface.Package.fileAliases files path (files.preparedFrames.getD path {})
+  let methods := Surface.Package.fileMethods files path (files.preparedFrames.getD path {})
   let own := {names.own with inherent := names.inherent}.indexMethods
-  let scope := {names.toFileExports with inherent := own.inherent}
-  let scope := aliases.foldl (init := scope) fun scope a =>
-    match a.kind with
-    | .nominal => {scope with nominals := scope.nominals.insert a.name a.target}
-    | .procedure => {scope with procedures := scope.procedures.insert a.name (names.symbol a.target)}
-    | .method => {scope with methods := scope.methods.insert a.name a.target}
+  let scope := {names.toFileExports with inherent := own.inherent, methods}
   return {out with templates,templateBindings := (file,scope) :: out.templateBindings}
 
 /-- An editor replays the exact expanded headers and lexical scope used

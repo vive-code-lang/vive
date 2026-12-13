@@ -71,6 +71,10 @@ def select (dest src : FileExports) (name local_ : String) : FileExports :=
       {dest with inherent := dest.inherent.insert id methods}
   let add := copy name local_
   let out := dest.update src add (fun out members => copy (".." ++ name) (".." ++ local_) (add out members) members)
+  let out := if !src.tables.contains name then out else
+    let tables := src.tables.fold (fun acc column id =>
+      if column.startsWith (name ++ ".") then acc.insert (local_ ++ column.drop name.length) id else acc) out.tables
+    {out with tables}
   match src.protocols[name]? with
   | none => out
   | some members =>
