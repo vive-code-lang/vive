@@ -1284,7 +1284,7 @@ This braced closure captures n. Inputs 2 and 3 give 5 then 10. Moving a capture 
 
 ### Codes and lookup tables
 
-Use `pub codes`, `pub static codes` or `pub static table` to export rows and any lookup.
+Prefix `codes`, `table` and their `static` forms with `pub` to export rows and any lookup.
 
 `operations.vive`
 

@@ -61,7 +61,7 @@ namespace Headers
 
 def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["asm","proc"],["ambient","fn"],["table"],["private","table"],
+   ["asm","proc"],["ambient","fn"],["table"],["pub","table"],
    ["frame"],["method"],["pub","method"],["import","proc"]]
 
 def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]

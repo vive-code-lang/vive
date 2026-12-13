@@ -1672,7 +1672,7 @@ storage-directive = "locals", TYPED-SLOTS, NL
 table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
-table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
+table-header = [ "pub" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
 storage-table = table-header, NL, { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
@@ -4312,7 +4312,7 @@ valid. Its failure must lead back to the corresponding checked execution.
 
 #### Literal tables and row offsets
 
-`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
+`[pub] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
 
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 
