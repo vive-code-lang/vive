@@ -1,22 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Module.Files
+import Vive.Source.Module.TypeNames
 import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Surface.Driver
 open Frame
 
-/-- Prefer the caller's alias. A type reached only through an imported
-    field or signature keeps its declaring module's name. -/
-def fileTypeNames (files : Source.Files) (scope : Callables) (published : TypeNames := {}) : TypeNames := Id.run do
-  let mut names := sourceTypeNames scope
-  for (file,local_) in files.names do
-    let header := files.preambles[file]?.bind (·.owner?)
-    let owner := header.getD ((System.FilePath.mk file).fileStem.getD file)
-    for (name,id) in local_.types.bindings do
-      if names.bindings.contains id || (header.isNone && published.bindings.contains id) then continue
-      if (scope.typeOrigins.getD id []).any (·.file == some file) then
-        names := names.insert id (owner ++ "." ++ name)
-  return published.insertMany names
+/-- A lexical alias takes precedence over a published or hidden name. -/
+def fileTypeNames (files : Source.Files) (scope : Callables) (published : TypeNames := {}) : TypeNames :=
+  let hidden : TypeNames := files.hiddenTypeNames ((files.texts.head?.map Prod.fst).getD "")
+  hidden.insertMany (published.insertMany (sourceTypeNames scope))
 
 /-- A module can export one procedure under several source qualifiers.
     Its linker symbol is not an additional authored spelling. -/

@@ -3234,6 +3234,8 @@ For a reexport, Rust resolves a projection or type missing from this
 scope in the file that declares the selected procedure. If that type's
 name is already bound to another type in the exporting file, the binding
 prepends `::` before applying the Rust escaping rules.
+Nested types outside both scopes use the declaration's
+[import qualifiers](../../surface/BUILDING.md#inspect-a-call).
 
 ```text
 include members.h

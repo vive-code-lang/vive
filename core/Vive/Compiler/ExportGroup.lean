@@ -4,6 +4,7 @@ import Vive.Compiler.CommandSource
 import Vive.Compiler.Entries
 import Vive.Compiler.Native
 import Vive.Compiler.Options
+import Vive.Source.Module.TypeNames
 
 namespace Vive.Compiler
 
@@ -70,13 +71,14 @@ private def rustRequest (files : Source.Files) (names : Source.Symbols) (req : C
     -- types in the file that declared it.
     let declared := if origin == root then {} else (files.names.getD origin {}).nominals
     let localNames := rustLabels declared
+    let hidden := Thunk.mk fun _ => files.hiddenTypeNames origin
     let members := req.members.map fun m =>
       {m with record := names.getD m.record (declared.getD m.record m.record)}
     let label key :=
       match labels[key]?, localNames[key]? with
       | some name, _ => name
       | none, some name => if names.contains name then "::" ++ name else name
-      | none, none => key
+      | none, none => hidden.get.getD key key
     {req with members, label}
 
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)

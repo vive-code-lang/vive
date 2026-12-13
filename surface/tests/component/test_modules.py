@@ -112,6 +112,18 @@ pub fn copy(x:word) -> y:word => x
         local = request('run', path='entry.vive', source=quoted, entry='run', **fields)
         self.assertEqual(local['observation']['result'], 30)
 
+    def test_reexported_signatures_distinguish_same_named_hidden_types(self):
+        files = {}
+        for alias, ty in [('a', 'word'), ('b', 'u8')]:
+            files[f'{alias}/types.vive'] = (
+                f'module types\npub record Item key:{ty} derive copy forget\n'
+                f'pub fn make(key:{ty}):Item => Item(key)')
+            files[f'{alias}.vive'] = f'pub import "{alias}/types.vive" as model (make)'
+        source = 'import a\nimport b'
+        rows = request('signature', path='root.vive', files=files, source=source)['signatures']
+        self.assertEqual({row['name']: row['success'][0]['type'] for row in rows},
+                         {'a.make': 'a.model.Item', 'b.make': 'b.model.Item'})
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'

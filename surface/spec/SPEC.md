@@ -6704,6 +6704,12 @@ An out-of-domain integer input reports its inclusive bounds and the nominal name
 
 The [integer codec](../../proofs/lean/ViveProofs/Wire/Integer.lean) characterizes exact input and output and the [binary64 theorem](../../proofs/lean/ViveProofs/Wire/Binary64.lean) covers recovery by a binary64 reader. The [scalar call theorem](../../proofs/lean/ViveProofs/Wire.lean) relates the [typed caller’s](../../core/Vive/Compiler/HostCall/Typed.lean) input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A [standalone executable](#s-build-001) and the [native ABI](../../core/spec/SPEC.md#vc-013) expose their physical carriers. The [positional CLI](../../core/spec/SPEC.md#reference-execution-options) reports scalar slots numerically and aggregates in the same typed JSON as `--inputs`.
 
+In a standalone file, [`signature`](../BUILDING.md#inspect-a-call)
+prefers the caller's visible type names. A constituent without a
+visible name displays its shortest chain of import qualifiers followed
+by its local name. Equal-length chains use lexical order. Displaying
+that path grants no additional source visibility.
+
 #### Inspect a package's public callables
 
 <a id="s-tool-002"></a>

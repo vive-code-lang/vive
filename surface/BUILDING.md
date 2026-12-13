@@ -398,6 +398,12 @@ file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
 [File query example](README.md#find-how-to-call-a-procedure)
 
+If an imported function returns a type your file cannot name, the
+signature shows the chain of import qualifiers leading to it. For
+example, `a.model.Item` and `b.model.Item` can come from different
+files both named `types.vive`. To name either type in a declaration,
+import it explicitly.
+
 For `fn`, the `parameters`, `success` and `failure` lists show
 `&T`, `T[]` and `T[N]` as you would write them. The `frame` shows the
 Core slot types and live places on each exit. To see how an imported
