@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Binding
 import ViveProofs.Parser.Layout.Template.Reader
 import ViveProofs.Diagnostics.Substitution.Columns
+import ViveProofs.Text.Scan
 
 /-! Each bound static row is a copy of the token template under its
     own parameter environment. Interpolations use the existing
@@ -22,9 +23,13 @@ def substitution (env : Std.HashMap String String) (name : String) :=
     base ++ String.mk ((parts env (name.drop base.length).toList).flatMap Segment.output)
   else String.mk ((parts env name.toList).flatMap Segment.output)
 
+@[local simp] private theorem brace_eq (name : String) : Frame.hasBrace name = name.contains '{' :=
+  ViveProofs.Text.scan_contains name '{'
+
 theorem bind_name (bindings : Std.HashMap String String) (name : String) :
     bindName bindings name = substitution bindings name := by
   unfold bindName substitution
+  rw [brace_eq]
   split
   · rfl
   · split <;> simp only [Diagnostics.Substitution.text_eq,Diagnostics.Substitution.rendered]
@@ -84,6 +89,25 @@ theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.ro
   rcases keyword with fn | proc <;>
     simp_all [Frame.RowBinding.literal,Frame.memberSite,Frame.Substitution.procedureHead]
 
+private theorem bare_front (s : String) (no : s.contains '{' = false) : s.front ≠ '{' := by
+  rcases s with ⟨_ | ⟨c,cs⟩⟩
+  · decide
+  have char : (String.mk (c::cs)).front = c := (ViveProofs.Text.Suffix.start _).char
+  rw [char]
+  intro eq
+  have yes := (ViveProofs.Text.contains_iff (String.mk (c::cs)) '{').mpr (by simp [eq])
+  simp [yes] at no
+
+open Frame.RowBinding in
+theorem unbound_copy (sites removed) (plain : unbound env t = true) :
+    locate sites env (firstKey t) (token env removed t) = translate t removed t.text := by
+  simp only [unbound,brace_eq,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,Bool.not_eq_true'] at plain
+  obtain ⟨⟨⟨role,range⟩,no⟩,miss⟩ := plain
+  have none := Std.HashMap.getElem?_eq_none_of_contains_eq_false miss
+  have front := bare_front t.text no
+  simp only [firstKey,token,role,bindName,brace_eq,no,Bool.not_false,↓reduceIte,Std.HashMap.getD_eq_getD_getElem?,none]
+  cases site : sites[t.text]? <;> simp [locate,range,front,none,site,Id.run]
+
 private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
     (Frame.RowBinding.walk ts env removed i (scopes env ts i) out sites sources).toList =
       out.toList ++ (ts.toList.mapIdx (locatedCopy sources sites env ts removed)).drop i := by
@@ -97,7 +121,11 @@ private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSite
       simp only [Frame.RowBinding.token,bind_name,translate_eq]
       rfl
     rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (locatedCopy sources sites env ts removed)).length by simpa)]
-    simp [locatedCopy,translate_eq]
+    by_cases skip : Frame.RowBinding.unbound (envAt env ts i) ts[i]
+    · have same := unbound_copy sites removed skip
+      rw [here] at same
+      simp [locatedCopy,skip,same,translate_eq]
+    · simp [locatedCopy,skip,translate_eq]
   · rename_i end_
     rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]
 termination_by ts.size-i

@@ -2,13 +2,17 @@
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
+import Vive.Text.Scan
 
 /-! Substitute one static row into a token sequence. A nested binder can
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
+@[inline] def hasBrace (name : String) :=
+  Vive.Text.scan name (· != '{') != name.utf8ByteSize
+
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if !name.contains '{' then bindings.getD name name
+  if !hasBrace name then bindings.getD name name
   else if privateName name then
     -- Keep the private prefix out of the source scanner, which reads backticks as quotes.
     let base := name.takeWhile (· != '{')
@@ -123,7 +127,7 @@ def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
   return {t with role,text := text ++ plain (t.text.drop pos)}
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
-  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
+  compose t holes (fun part => if hasBrace part then Substitution.text part env else part)
     (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
 
 def firstKey (t : Token) :=
@@ -135,7 +139,7 @@ def firstKey (t : Token) :=
     name of a surrounding binder. Preserve that substitution across
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token) :=
-  memberSite ts i && !t.text.contains '{' && match t.role with
+  memberSite ts i && !hasBrace t.text && match t.role with
   | .spelling _ => !sources[t.sourceLine-1]?.any fun row =>
       Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
         row.fragment.any fun origin => (origin.source.drop first).front == '{'
@@ -166,13 +170,18 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : 
   if !braced && name != t.text then return t
   return {t with sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
 
+/-- An ordinary token with no binding cannot acquire a cell site.
+    Ranges and interpolated names can still refer to other keys. -/
+@[inline] def unbound (env : Substitution.Bindings) (t : Token) :=
+  t.role == .ordinary && t.text != ".." && !hasBrace t.text && !env.contains t.text
+
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
     (stack : List Scope) (out : Array Token) (sites : RowSites := {}) (sources : Array RowOrigin := #[]) : Array Token :=
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
-    let emitted := if literal sources ts i t then translate t removed t.text
+    let emitted := if unbound next.1 t || literal sources ts i t then translate t removed t.text
       else locate sites next.1 (firstKey t) (token next.1 removed t)
     walk ts outer removed (i+1) next.2 (out.push emitted) sites sources
   else out
