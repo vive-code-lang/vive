@@ -86,7 +86,9 @@ guarded_read = "vive_guarded_read"
 - **Sources.** List entry files in `sources`. The loader follows file imports
   recursively, relative to each importing file. If an earlier entry already
   imports a file, you can omit its later listing. Keep it as an entry if
-  you want to include it even after other files stop importing it.
+  you want to include it even after other files stop importing it. Selecting
+  or re-exporting a sibling's public member under its original name still
+  refers to that one declaration when both entries belong to the same module.
   In a whitespace-separated string, `sources = "reader codec/frame"` selects
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.

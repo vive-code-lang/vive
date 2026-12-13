@@ -29,6 +29,17 @@ def hints(row):
 
 
 class PackageSignatures(PackageCase):
+    def test_entry_can_reexport_a_sibling_listed_in_the_same_unit(self):
+        with workspace() as root:
+            demo = root / "combined"
+            demo.mkdir()
+            (demo / "vive.toml").write_text('[package]\nname="combined"\nversion="1"\nlanguage="1"\n'
+                                            'sources=["client.vive", "api.vive"]\n')
+            (demo / "api.vive").write_text("pub fn twice(x:word):word => x * 2\n")
+            (demo / "client.vive").write_text('pub import "api.vive" (twice)\n'
+                                              'pub fn main():word => twice(37)?\n')
+            self.assertEqual(self.invoke(root, "run", demo, "--entry", "main")["result"], 74)
+
     def test_physical_and_logical_entries_survive_without_bodies(self):
         with workspace() as root:
             source = shutil.copytree(ROOT / "core/tests/integration/packages/mixed", root / "packet")
