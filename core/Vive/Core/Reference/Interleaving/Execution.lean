@@ -88,12 +88,8 @@ theorem execute {c : Certificate p name} (ready : Prepared c args m)
       cfg policy fuel m = .ok out) :
     ∃ tag slots, out.stop = .returned tag slots ∧ out.held = noGrants ∧
       Arrived p policy c.proc args slots tag ∧ Confined (writes (inputs p c.proc) args) m out.memory := by
-  have observed := Schedule.executed ran
-  let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.proc args g m
-  change ∃ ticks last w, Schedule.run p cfg policy (start c.proc args boot.1) boot.2 ticks =
-    .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
-  obtain ⟨ticks,last,w,done,same⟩ := observed
+  let boot := Scheduler.rootBanks c.proc args (.ofEntry c.proc.decl.capabilities.entry.model) m
+  obtain ⟨ticks,last,w,done,same⟩ := Schedule.executed ran
   obtain ⟨_,_,seen,live⟩ := prefixes (cfg := cfg) (policy := policy) (w := boot.2) (banks := boot.1) ready ticks
   cases seen.symm.trans done
   obtain ⟨tag,slots,exit,auth,frame⟩ := live.returned

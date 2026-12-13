@@ -30,10 +30,9 @@ theorem rooted {scope : Hosted.Certificate source p name} {w : World}
     (grants : Hosted.permissions p scope.frame.names) (init : valid w.memory v) :
     Preserved p cfg policy v (Execution.start scope.proc args banks) w := by
   intro ticks last mem run
-  have answers : Hosted.Respondent p scope.frame.names Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
   have replay := Hosted.ordinarySchedule (driver := Hosted.closed) (host := ()) run
-  have live := (Hosted.prefixes (c := scope) typed answers replay).1.visits scope.control
-  exact ⟨activeTree live,(Hosted.protectedBytes (c := scope) typed grants answers replay v init).1⟩
+  have live := (Hosted.prefixes (c := scope) typed Hosted.closed.noReplies replay).1.visits scope.control
+  exact ⟨activeTree live,(Hosted.protectedBytes (c := scope) typed grants Hosted.closed.noReplies replay v init).1⟩
 
 variable {loop : Loop q head}
 

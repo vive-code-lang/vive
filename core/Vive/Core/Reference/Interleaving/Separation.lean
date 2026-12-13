@@ -379,7 +379,6 @@ theorem stockSeparated {c : Certificate source p name} (typed : Composition.Inpu
     (grants : permissions p c.frame.names) (plan : Partitions p c.frame.names) (given : ExclusiveArgs p.records c.proc args)
     (ran : Schedule.run p cfg policy (Execution.start c.proc args banks) w ticks = .ok (t,v)) :
     Workers p w.memory (Isolated p.records) t := by
-  have absent : Respondent p c.frame.names closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
-  exact (separated typed grants plan given absent (ordinarySchedule (host := ()) ran)).2.2
+  exact (separated typed grants plan given closed.noReplies (ordinarySchedule (host := ()) ran)).2.2
 
 end Vive.Core.Reference.Interleaving.Hosted

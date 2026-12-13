@@ -249,14 +249,10 @@ private theorem scopedSchedule {c : Ownership.Arena.Certificate src p entry} (la
       cfg policy fuel m = .ok out) : Post .scopedPool p.records c.root.decl args m (outcome out.stop) out.memory := by
   apply scopedExit _ (law.execute inputs world.2 world.1 ran)
   obtain ⟨ticks,banks,w,run,same⟩ := Schedule.executed ran
-  have replies : Hosted.Respondent p c.names Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
-  have transfers : Hosted.Accounted Hosted.closed p (fun _ _ => 0) :=
-    ⟨fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ h => by cases h.reply⟩
   rw [← same]
   have schedule := Hosted.ordinarySchedule (driver := Hosted.closed) (host := ()) run
-  let g := Vive.Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.root args g m
-  exact (law.parallel (w := boot.2) inputs world.2 replies transfers world.1 schedule).2.1.receipts
+  let boot := Scheduler.rootBanks c.root args (.ofEntry c.root.decl.capabilities.entry.model) m
+  exact (law.parallel (w := boot.2) inputs world.2 Hosted.closed.noReplies Hosted.closed.accounted world.1 schedule).2.1.receipts
 
 theorem Covered.callable {c : EntryChecks graph name} {s : Storage} (claim : s.Covered c)
     (resolved : graph.findProc? name = some proc) (inputs : Inputs graph.records proc.decl args)

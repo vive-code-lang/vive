@@ -178,7 +178,7 @@ theorem separated (c : Unwind source p name) (typed : Composition.Inputs p.recor
 theorem stock (c : Unwind source p name) (typed : Composition.Inputs p.records c.proc.decl args)
     (ran : Schedule.run p cfg policy (Execution.start c.proc args banks) w ticks = .ok (t,v)) :
     Prefix c args closed cfg policy (Execution.start c.proc args banks) w () t v () :=
-  c.prefixes typed (fun _ _ _ _ _ _ _ _ _ _ h => by cases h) (ordinarySchedule ran)
+  c.prefixes typed closed.noReplies (ordinarySchedule ran)
 
 theorem execute (c : Unwind source p name) (typed : Composition.Inputs p.records c.proc.decl args)
     (funds : Asset.capacity.frame args ≤ m.held)
@@ -188,16 +188,10 @@ theorem execute (c : Unwind source p name) (typed : Composition.Inputs p.records
       ∃ a before banks v, Visits source p c.frame.names policy c.proc args (.active a) ∧
         Terminal p policy a before (.returned out.stop out.held banks) v ∧ v.memory = out.memory) ∧
       Balance (fun a => a.frame args) m (Ownership.remaining (.stop out.stop out.memory)) out.memory := by
-  have observed := Schedule.executed ran
-  let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.proc args g m
-  change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
-    .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
-  obtain ⟨_,_,_,done,equal⟩ := observed
-  have visited := c.stock typed done
-  have accounted : Accounted closed p (fun _ _ => 0) :=
-    ⟨fun _ _ _ _ _ _ => rfl,fun _ _ _ _ _ _ r => by cases r.reply⟩
-  have spent := visited.balance accounted (by change Asset.capacity.frame (entrySlots _ _) ≤ _; rwa [Asset.entry])
+  let boot := Scheduler.rootBanks c.proc args (.ofEntry c.proc.decl.capabilities.entry.model) m
+  obtain ⟨_,_,_,done,equal⟩ := Schedule.executed ran
+  have visited := c.stock (banks := boot.1) typed done
+  have spent := visited.balance closed.accounted (by change Asset.capacity.frame (entrySlots _ _) ≤ _; rwa [Asset.entry])
   constructor
   · rcases visited.outcome with ⟨live,_⟩ | ⟨_,_,_,live,stop⟩
     · exact .inl live.returned

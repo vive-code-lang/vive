@@ -123,16 +123,10 @@ theorem Certificate.execute (law : Certificate c) (typed : Inputs p.records c.ro
       cfg policy fuel m = .ok out) :
     Closed out.memory ∧ ∃ ok slots, out.stop = .returned ok slots ∧ Outputs p.records c.root.decl args ok slots ∧
       Ownership.Balance (fun a => a.frame args) m (fun a => a.frame slots) out.memory := by
-  have observed := Schedule.executed ran
-  let g := Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.root args g m
-  change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.root args boot.1) boot.2 ticks =
-    .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
-  obtain ⟨_,_,_,done,equal⟩ := observed
-  have responses : Hosted.Respondent p c.names Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
-  have noAssets : Hosted.Accounted Hosted.closed p (fun _ _ => 0) :=
-    ⟨fun _ _ _ _ _ _ => rfl,fun _ _ _ _ _ _ h => by cases h.reply⟩
+  let boot := Scheduler.rootBanks c.root args (.ofEntry c.root.decl.capabilities.entry.model) m
+  obtain ⟨_,_,_,done,equal⟩ := Schedule.executed ran
   rw [←equal]
-  exact law.returned (w := boot.2) typed empty_ responses noAssets funds (Hosted.ordinarySchedule (host := ()) done)
+  exact law.returned (w := boot.2) typed empty_ Hosted.closed.noReplies Hosted.closed.accounted funds
+    (Hosted.ordinarySchedule (host := ()) done)
 
 end Vive.Core.Reference.Ownership.Arena.Linear

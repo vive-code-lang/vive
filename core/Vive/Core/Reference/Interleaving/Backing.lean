@@ -80,7 +80,6 @@ theorem stockBytes {c : Certificate source p name} (typed : Composition.Inputs p
     (grants : permissions p c.frame.names)
     (ran : Schedule.run p cfg policy (Execution.start c.proc args banks) w ticks = .ok (t,v)) :
     Protected p.records c.proc args w.memory v.memory := by
-  have noReply : Respondent p c.frame.names closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
-  exact protectedBytes typed grants noReply (ordinarySchedule (host := ()) ran)
+  exact protectedBytes typed grants closed.noReplies (ordinarySchedule (host := ()) ran)
 
 end Vive.Core.Reference.Interleaving.Hosted

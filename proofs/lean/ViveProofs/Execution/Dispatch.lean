@@ -22,12 +22,6 @@ private theorem returned
   cases eq
   exact exit
 
-private theorem noReplies : Hosted.Respondent graph names Hosted.closed :=
-  fun _ _ _ _ _ _ _ _ _ _ h => by cases h
-
-private theorem noTransfers : Hosted.Accounted Hosted.closed graph (fun _ _ => 0) :=
-  ⟨fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ h => by cases h.reply⟩
-
 /-- Any finite, successful schedule preserves the account across all workers
     and extends both release logs. If the root has taken an ordinary exit,
     its actual result frame meets the specification for the exit taken. -/
@@ -42,12 +36,12 @@ theorem scheduledPrefix {world : Scheduler.World} (cert : Workers graph name) (r
   cases cert with
   | ordinary c =>
     cases Option.some.inj (c.resolved.symm.trans resolved)
-    obtain ⟨live, trace⟩ := Hosted.prefixes (c := c) inputs noReplies run
-    exact ⟨Hosted.balanced (c := c) inputs noReplies noTransfers funds run, trace.receipts,
+    obtain ⟨live, trace⟩ := Hosted.prefixes (c := c) inputs Hosted.closed.noReplies run
+    exact ⟨Hosted.balanced (c := c) inputs Hosted.closed.noReplies Hosted.closed.accounted funds run, trace.receipts,
       fun _ _ _ _ eq => returned live eq⟩
   | unwind c =>
     cases Option.some.inj (c.resolved.symm.trans resolved)
-    refine ⟨c.balanced inputs noReplies noTransfers funds run, ?_⟩
+    refine ⟨c.balanced inputs Hosted.closed.noReplies Hosted.closed.accounted funds run, ?_⟩
     rcases (c.stock inputs ran).outcome with ⟨live, trace⟩ | ⟨_, _, trace, _, terminal⟩
     · exact ⟨trace.receipts, fun _ _ _ _ eq => returned live eq⟩
     · cases terminal

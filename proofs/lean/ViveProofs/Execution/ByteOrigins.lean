@@ -11,9 +11,6 @@ open ByteOrigin (Plan Backing Snapshot Summary)
 open OctetLifetime (store stock Outcome)
 open Vive.Compiler.ProofReport (Workers)
 
-private theorem noReplies : Hosted.Respondent graph names Hosted.closed :=
-  fun _ _ _ _ _ _ _ _ _ _ reply => by cases reply
-
 /-- The descriptor and temporary region inventory at every closed
     schedule prefix, including a task suspended inside a call. -/
 theorem byteSchedule [ByteOrigin.Measure] {w : Scheduler.World} (cert : Workers g name) (plan : Plan g)
@@ -25,10 +22,10 @@ theorem byteSchedule [ByteOrigin.Measure] {w : Scheduler.World} (cert : Workers 
   cases cert with
   | ordinary cert =>
     cases Option.some.inj (cert.resolved.symm.trans found)
-    exact plan.ordinary cert input init packed noReplies run
+    exact plan.ordinary cert input init packed Hosted.closed.noReplies run
   | unwind cert =>
     cases Option.some.inj (cert.resolved.symm.trans found)
-    exact plan.unwind cert input init packed noReplies run
+    exact plan.unwind cert input init packed Hosted.closed.noReplies run
 
 private def frame : Workers graph name → FrameOccupancy.Composition.Certificate graph.declarations graph name true
   | .ordinary c => c.frame

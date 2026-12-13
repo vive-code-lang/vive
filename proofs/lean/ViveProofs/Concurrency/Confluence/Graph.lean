@@ -31,9 +31,8 @@ theorem accepts.mono (here : accepts a mode) (ok : ∀ d i, mode d i = true → 
 theorem visits {scope : Hosted.Certificate src p name} (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
     (ran : Schedule.run p cfg policy (Runnable.boot scope.proc args m).1 (Runnable.boot scope.proc args m).2 ticks = .ok (t,v)) :
     Hosted.Visits src p scope.frame.names policy scope.proc args t := by
-  have answers : Hosted.Respondent p scope.frame.names Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
   have run := Hosted.ordinarySchedule (driver := Hosted.closed) (host := ()) ran
-  exact (Hosted.prefixes (c := scope) typed answers run).1.visits scope.control
+  exact (Hosted.prefixes (c := scope) typed Hosted.closed.noReplies run).1.visits scope.control
 
 def covers (p : Checked) := inventory p (fun _ => instruction)
 

@@ -36,9 +36,9 @@ theorem ordinarySchedule (ran : Schedule.run p cfg policy task w ticks = .ok (af
     rw [run,ordinaryVisit one]
     exact ih rest
 
-private theorem absent : Respondent p names closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
+theorem closed.noReplies : Respondent p names closed := fun _ _ _ _ _ _ _ _ _ _ h => by cases h
 
-private theorem unused : Accounted closed p (fun _ _ => 0) :=
+theorem closed.accounted : Accounted closed p (fun _ _ => 0) :=
   ⟨fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ h => by cases h.reply⟩
 
 /-- An actual closed run needs no assumptions about providers. -/
@@ -48,7 +48,7 @@ theorem stock {c : Certificate source p name} {w : World} (typed : Composition.I
     Forest source p c.frame.names policy c.proc args t ∧
       Balance (fun a => a.frame args) w.memory (held t) v.memory := by
   have hosted := ordinarySchedule (driver := closed) (host := ()) ran
-  exact ⟨(prefixes typed absent hosted).1,balanced typed absent unused funds hosted⟩
+  exact ⟨(prefixes typed closed.noReplies hosted).1,balanced typed closed.noReplies closed.accounted funds hosted⟩
 
 theorem execute {c : Certificate source p name} (typed : Composition.Inputs p.records c.proc.decl args)
     (funds : Asset.capacity.frame args ≤ m.held)
@@ -56,13 +56,8 @@ theorem execute {c : Certificate source p name} (typed : Composition.Inputs p.re
       cfg policy fuel m = .ok out) :
     ∃ tag slots, out.stop = .returned tag slots ∧ Composition.Outputs p.records c.proc.decl args tag slots ∧
       Balance (fun a => a.frame args) m (fun a => a.frame slots) out.memory := by
-  have observed := Schedule.executed ran
-  let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.proc args g m
-  change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
-    .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
-  obtain ⟨_,_,_,done,equal⟩ := observed
-  obtain ⟨live,kept⟩ := stock (w := boot.2) typed funds done
+  obtain ⟨_,_,_,done,equal⟩ := Schedule.executed ran
+  obtain ⟨live,kept⟩ := stock typed funds done
   obtain ⟨ok,slots,ret,final⟩ := live.returned
   rw [ret,equal] at kept
   exact ⟨ok,slots,ret,final,kept⟩

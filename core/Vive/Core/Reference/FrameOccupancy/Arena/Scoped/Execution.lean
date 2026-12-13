@@ -99,18 +99,11 @@ theorem Certificate.execute (law : Certificate c) (typed : Inputs p.records c.ro
     (funds : Asset.capacity.frame args + pending .capacity m ≤ m.held)
     (ran : Scheduler.execute p c.root args (Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model)
       cfg policy fuel m = .ok out) : Completed p c.root args outside tags m out.stop out.memory := by
-  have observed := Schedule.executed ran
-  let g := Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  let boot := Scheduler.rootBanks c.root args g m
-  change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.root args boot.1) boot.2 ticks =
-    .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
-  obtain ⟨_,_,_,done,equal⟩ := observed
-  have replies : Hosted.Respondent p c.names Hosted.closed := fun _ _ _ _ _ _ _ _ _ _ bad => by cases bad
-  have empty : Hosted.Accounted Hosted.closed p (fun _ _ => 0) :=
-    ⟨fun _ _ _ _ _ _ => rfl,fun _ _ _ _ _ _ h => by cases h.reply⟩
+  let boot := Scheduler.rootBanks c.root args (.ofEntry c.root.decl.capabilities.entry.model) m
+  obtain ⟨_,_,_,done,equal⟩ := Schedule.executed ran
   rw [←equal]
-  obtain ⟨returned,balance,receipts⟩ := law.returned (w := boot.2) typed initial store replies empty funds
-    (Hosted.ordinarySchedule (host := ()) done)
+  obtain ⟨returned,balance,receipts⟩ := law.returned (w := boot.2) typed initial store
+    Hosted.closed.noReplies Hosted.closed.accounted funds (Hosted.ordinarySchedule (host := ()) done)
   exact ⟨returned,balance,receipts⟩
 
 /-- Both dispatch paths used by the public reference interpreter preserve
