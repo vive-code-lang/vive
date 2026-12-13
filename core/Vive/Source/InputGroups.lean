@@ -110,19 +110,12 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
 
 /-- Store the selected roles and typed dependencies. A caller can reuse the
     contract without resolving those names again in its own instance. -/
-private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Logical.Header) :
-    Except String Frame.Logical.SignatureTemplate := do
+private def Plan.contract (p : Plan) (h : Frame.Logical.Header) : Frame.Logical.SignatureTemplate := Id.run do
+  let defaults := h.headers.defaults
   let sig := h.signature (p.tokens.extract 2 (p.tokens.size-1)) defaults.toHeaderRoles
   let roles := (sig.bind {}).toHeaderRoles
-  let params := h.headers.defaults.parameters
+  let params := defaults.parameters
   let types := params.foldl (fun env n => env.insert n n) p.bindings.types
-  -- A qualified type must resolve here, before the caller supplies any
-  -- names. A dotted slice can still contain an ordinary type parameter.
-  for field in h.declaration.procedure.get!.frame.formals do
-    if let some ty := field.type then
-      if ty.contains '.' then
-        if let .error reason := Core.TypeExpr.read (types.resolve (ty.takeWhile (· != '@'))) then
-          failAt p.key.1 p.tokens[1]!.toSite "S_TYPE" reason
   let named := roles.named.map fun _ ty => p.bindings.types.capture ty
   let resolve := Frame.Logical.shadowTypes h.binders (p.bindings.typeName?.map Frame.deferred)
   let mut tokens := #[]
@@ -147,10 +140,10 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
       failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"cyclic signature '{key.2.drop 2}' from '{key.1}'"
     let .inputs inputs := value | failAt p.key.1 name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
     groups := {groups with own := groups.own.insert (Frame.InputKey.ofToken name) inputs}
-  let defaults := {p.defaults with groups}
+  let defaults := {p.defaults with groups,nominals := p.bindings.types.bindings}
   if p.whole then
     let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.typeName?
-    return .whole (← p.contract defaults h)
+    return .whole (p.contract h)
   return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.typeName?)
 
 def resolve (plans : Array Plan) : Except String Captures := do

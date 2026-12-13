@@ -554,7 +554,8 @@ of the consuming declaration. For example, `pub signature Item(x:T)`
 works in `fn copy<T:integer>(..Item):T => x`. A client alias named
 `T` cannot supply that parameter. Unused places require no binding.
 A qualified type such as `q.Index` must resolve where the signature
-is declared, including on either exit and inside `q.Index[]`.
+is declared, including on either exit and inside `q.Index[]`. This
+also applies to unused input groups and private signatures.
 
 If `T` is already a declared type, the shared role keeps that type
 in the defining file as well as its importers. With `type T = u16`

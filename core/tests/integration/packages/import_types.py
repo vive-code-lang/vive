@@ -236,6 +236,7 @@ pub fn next(n:N):N => n
 """, module="digits")
     source = """module reader
 import numbers.digits as d (N)
+pub signature Items(xs:d.N[])
 domain Flag = 0..=1
 fn yes(x:Flag):bool => x == 1
 pub fn read(n:N):N
@@ -256,6 +257,8 @@ pub fn read(n:N):N
     invoke(client, error="unknown procedure 'next'")
     unit.write_text(source.replace("copy:d.N", "copy:d.Hidden"))
     invoke(client, error="unexpected qualified name 'd.Hidden'")
+    unit.write_text(source.replace("xs:d.N", "xs:d.Hidden"))
+    invoke(client, "pack", "--no-summaries", "-o", work / "items.vpkg", error="unexpected qualified name 'd.Hidden'")
 
 
 def selected_families(work):

@@ -7,6 +7,16 @@ namespace Vive.Surface.Frame.Logical
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
+/-- A qualified type must resolve before any consumer supplies names. -/
+def Header.qualificationError? (h : Header) : Option String :=
+  h.declaration.procedure.get!.frame.entry.findSome? fun field => do
+    let .slot f := field | none
+    let ty ← f.type
+    guard (ty.contains '.')
+    let names : TypeNames := h.headers.defaults.nominals
+    let .error reason := Core.TypeExpr.read (names.resolve (ty.takeWhile (· != '@'))) | none
+    return reason
+
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
 def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
@@ -14,6 +24,7 @@ def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
   let (h,c) ← Pass.finish (parseHeader none {defaults} id) {path,tokens,typeName? := typeName?.map deferred}
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
+  if let some why := h.qualificationError? then failAt path tokens[1]!.toSite "S_TYPE" why
   return h
 
 /-- Separate the group's namespace from callable declaration families. -/
