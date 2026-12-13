@@ -4426,8 +4426,9 @@ An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' decl
 including a worker first called by a later client. For example, two
 libraries can import the same type alias. An application can use the
 alias and call a method provided by either library, even if neither
-library calls it internally. Application builds link only the workers
-they reach.
+library calls it internally. Packing both libraries shares identical
+declarations and selected bodies from their common dependencies.
+Application builds link only the workers they reach.
 
 When the compiler [merges imports](../Vive/Compiler/Package/Imports.lean),
 archives and source modules must agree on

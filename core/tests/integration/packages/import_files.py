@@ -1,4 +1,7 @@
 """Check sibling files, shared layouts and public imports."""
+import json
+from zipfile import ZipFile
+
 from check import run
 from scoped_imports import invoke, package
 
@@ -209,6 +212,16 @@ def packed_reexport(work):
     invoke(app, *args, error="Repack relay@1 with --body 'Amount'")
     manifest.write_text(alone + supplier)
     assert invoke(app, *args)["result"] == 10
+    joint = work / "reader.vpkg"
+    invoke(app, "pack", "--body", "*", "-o", joint)
+    with ZipFile(joint) as packed:
+        image = json.loads(packed.read("interface.json"))
+        assert len({m["signature"]["name"] for m in image["members"]}) == len(image["members"])
+        assert len({h["file"] for h in image["headers"]}) == len(image["headers"])
+    outer = package(work, "outer", "import reader (run as fee)\npub fn run(x:word):word => fee(x)\n")
+    with (outer / "vive.toml").open("a") as out:
+        out.write('reader={artifact="../reader.vpkg"}\n')
+    assert invoke(outer, *args)["result"] == 10
     manifest.write_text(alone)
     invoke(relay, "pack", "--body", "Amount", "-o", archive)
     assert invoke(app, *args)["result"] == 10

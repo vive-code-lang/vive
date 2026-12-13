@@ -1,9 +1,10 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 import json
+from operator import itemgetter
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
@@ -58,6 +59,57 @@ def read(path):
         return info, image
 
 
+def shared_rows(rows, name):
+    """Keep differing declarations for Core to compare or combine."""
+    seen = {}
+    for row in rows:
+        key = name(row)
+        if seen.get(key) != row:
+            seen[key] = row
+            yield row
+
+
+def shared_methods(rows):
+    """Core adds targets in first-seen order and lists methods by last update."""
+    ordered, last = OrderedDict(), {}
+    for row in rows:
+        name = row[0]
+        key = json.dumps(row, sort_keys=True)
+        if key in ordered:
+            # Move the final distinct contribution, keeping target order intact.
+            ordered.move_to_end(last[name])
+        else:
+            last[name] = key
+            ordered[key] = row
+    return list(ordered.values())
+
+
+def share_imports(unit, body_keys, encoded_body):
+    """Compact shared declarations and remap the ZIP body indices."""
+    for field, label in (("headers", itemgetter("file")), ("records", itemgetter("name")),
+                         ("slices", lambda s: s["source"]["name"]), ("residents", itemgetter(0)),
+                         ("templates", itemgetter(0)), ("templateBindings", itemgetter(0))):
+        if unit.get(field):
+            unit[field] = list(shared_rows(unit[field], label))
+    unit["methods"] = shared_methods(unit["methods"])
+
+    positions, bodies = {}, {}
+    members = []
+    for i, member in enumerate(unit["members"]):
+        name = member["signature"]["name"]
+        j = positions.get(name)
+        key, old = body_keys.get(i), bodies.get(j)
+        # Either path can supply the checked body for a shared worker.
+        if (j is None or members[j] != member or
+                (key and old and key != old and encoded_body(key) != encoded_body(old))):
+            j = positions[name] = len(members)
+            members.append(member)
+        if key:
+            bodies[j] = key
+    unit["members"] = members
+    return bodies
+
+
 def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
@@ -103,6 +155,8 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         raise ValueError(f"No checked body for {names}. Use --body MODULE.MEMBER for a module export. "
                          "List public names with 'vive package signature ROOT'. "
                          "An archive dependency must already include the body.")
+    if any(p.binary for p in project.packages):
+        body_keys = share_imports(unit, body_keys, project.images.encoded_body)
     info = dict(format=FORMAT, name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
