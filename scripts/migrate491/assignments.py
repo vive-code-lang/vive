@@ -74,7 +74,15 @@ def _assignments(src, rows):
         yield header, line, name, slot["type"], slot["shared"]
 
 
-def _group_types(src, names, types, end, pad):
+def _group_types(src, tokens, types, end, pad):
+    names = []
+    for t in tokens:
+        # A name can contain a fragment substitution or end in a vacant marker.
+        if names and (names[-1].end == t.start or t.text == "?"):
+            n = names[-1]
+            names[-1] = n._replace(text=n.text + t.text.rstrip("?"), end=t.end)
+        else:
+            names.append(t)
     first = names[0]
     split = len(set(types)) > 1 or first.text == "view" and len(names) > 1
     if not split:
@@ -95,6 +103,9 @@ def _group_types(src, names, types, end, pad):
 
 def initializers(src, statements):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
+    for pos, _ in src.trace("vacancy"):
+        if src.text[pos:pos+1] == "?":
+            src.replace(pos, pos+1, "")
     for offset, groups in src.trace("initializers"):
         head = indices.get(offset)
         if head is None or src.tokens[head].text != "let":
@@ -127,8 +138,6 @@ def initializers(src, statements):
         words = [t.text for t in ts]
         if words[0] not in ("let", "using"):
             continue
-        if words[0] == "let" and words[2:3] == ["?"]:
-            src.replace(ts[2].start, ts[2].end, "")
         if "=" not in words:
             continue
         eq = words.index("=")

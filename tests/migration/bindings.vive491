@@ -7,7 +7,7 @@ fn probe(n:word):word
     extra = 7
   else
     extra = n
-  let row:Row = Row(255), small wide = 255
+  let row:Row = Row(255), small? wide = 255
   count = ..row
   wide++
   count += wide - 255

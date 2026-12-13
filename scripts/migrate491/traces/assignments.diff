@@ -75,3 +75,18 @@
          expect ";"
          return
      exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
+--- a/core/Vive/Surface/Frame/LocalSyntax.lean
++++ b/core/Vive/Surface/Frame/LocalSyntax.lean
+@@ -46,7 +46,11 @@
+ open scoped Vive.Surface.Pass.Recursion in
+ def localNames (key : Parse Token) : Parse (Token × List Token) := do
+   let first ← key
+-  discard <| Surface.accept "?"
++  if ← Surface.accept "?" then
++    let c ← get
++    let t := c.tokens[c.pos-1]!
++    let site := Lean.toJson (c.path,t.line,t.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "vacancy",site,.null]).compress)
+   let mut rest := []
+   while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
+   return (first,rest.reverse)
