@@ -334,6 +334,15 @@ pub fragment Copy v:expr dest
     assert old["types"]["Schema"]["fieldDefaults"] != changed["types"]["Schema"]["fieldDefaults"]
     assert not old["templates"]["Copy"]["requires_body"] and changed["templates"]["Copy"]["requires_body"]
 
+    # Split and range workers carry different numbers of private bounds.
+    forms = capture("""private foreign trusted threadsafe nounwind proc tick c custom nowait bump@key in key:word ok = err =
+pub fn stamp(edit left right:mutslice<word>, edit key:word)
+  invoke tick key ?
+""")["slices"]["stamp"]
+    for effect in forms.values():
+        assert effect["readOnly"] == [2]
+        assert effect["effects"][0]["resource"]["input"]["slot"] == 2
+
 
 if __name__ == "__main__":
     run(scope, forwarded_role, exclusive_defaults, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
