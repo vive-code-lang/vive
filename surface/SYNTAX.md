@@ -551,7 +551,8 @@ Arguments evaluate from left to right. In
 `digits(clock, advance(edit clock)?.value, clock)?`, the first and
 last inputs see the clock before and after the edit. This also applies
 if you name its type with `type Tick = word`, pass it through a generic
-procedure, or change a slice boundary in a later argument.
+procedure, or change a slice boundary in a later argument. A record
+passed by `val` also keeps its earlier field values.
 When an edit requires saving a generic value, Vive infers that its type
 must support copying. If it owns storage and you want to pass its
 updated contents, finish the edit first. Other inputs can still borrow
@@ -1324,9 +1325,8 @@ If both inputs accept windows, use `[..]` to pass one whole field
 alongside a window of its sibling. Keep dynamic cuts together so
 Vive can prove the two windows disjoint. With a logical call like
 `stamp(i, edit rows[i][step(edit i)?..])?`, the first argument
-captures the old value of `i`. With `invoke stamp`, the first
-argument names a place. Its value at dispatch includes the edit.
-Both forms select the row before evaluating the cut.
+captures the old value of `i`. An explicit `invoke stamp` reads the
+same value. Both forms select the row before evaluating the cut.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 
@@ -3180,9 +3180,8 @@ The sum is still checked at 16 bits. On success it widens to a
 `word`. On overflow, `amount` still holds the fallback.
 
 In `if try total(q.base, q.fee, due)`, the fee also widens to `u16`.
-A frame call reads a named input after evaluating its computed operands.
-If one of them edits `q.fee`, `total` receives the updated fee. The
-output `due` uses the declared type `u16`.
+A later argument can edit `q.fee` without changing the input already
+read. The output `due` uses the declared type `u16`.
 
 When `enabled(x)` returns a boolean on success, write
 `let count:word = enabled(x)?` to receive zero or one. Aliases of

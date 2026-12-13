@@ -20,8 +20,7 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   if c.typeParams.isEmpty then f.type
   else f.type.filter fun ty => !needsTypeArgument c.typeParams (unanchored ty)
 
-/-- A positional call reads named inputs once computed operands have
-    finished. A wider slot can receive every value of the input type.
+/-- A wider slot can receive every value of the input type.
     Edits, transfers and both exits keep their original places. -/
 @[inline] def Callable.widenInput {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
     (f : Source.Formal) (x : String) (typeOf : String → m (Option String))

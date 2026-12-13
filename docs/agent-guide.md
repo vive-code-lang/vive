@@ -274,7 +274,7 @@ In `following`, overflow propagates. A bad window or read yields 256. **Window f
 
 ### Evaluate once, publish deliberately
 
-Result calls save scalars left to right. Frame calls pass live places after evaluating arguments. Save earlier values before edits.
+Calls read scalars and `val` inputs left to right, including in `invoke`. To pass an updated value, finish the edit first.
 
 Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 
