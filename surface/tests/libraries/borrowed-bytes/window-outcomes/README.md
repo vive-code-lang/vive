@@ -1,5 +1,17 @@
 # Call-window refusal and ordinary provider outcomes
 
+The [current client](../../../component/test_byte_window_outcomes.py) lends a
+checked window to a helper before calling the private provider. An invalid
+window refuses without producing a payload. Once entered, the provider can
+return a size on either exit. Even a caller that discards the reply checks
+that size against its declared range.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_window_outcomes
+```
+
+## Original window-outcome regression
+
 This regression is frozen before the Surface lowering fix and normal byte
 admission. [Source](source.vive) combines a call-local read-only window, reordered
 scalar formals, consumed scalar copies and an ordinary error carrying a word.

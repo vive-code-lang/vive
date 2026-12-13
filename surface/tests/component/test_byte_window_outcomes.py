@@ -1,89 +1,82 @@
-"""Lower frozen byte-window error payloads without confusing preflight refusal."""
+"""Window preflight and ordinary provider refusal have different payloads."""
+import json
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
+from surface.tests.native import Diagnostic, check, export, request
+
+HERE = Path(__file__).resolve().parents[1] / 'libraries/borrowed-bytes/window-outcomes'
+
+# Append the original private Core provider, including its destructive input edits.
+CLIENT = """
+pub domain N = 0..=9
+pub variant Answer = Err size:N | Ok size first last:N derive copy forget
+
+fn observe(last:N, input:bytes, first:N):Answer
+  lo, hi := word(first), word(last)
+  if try invoke probe(input, lo, hi, value)
+    return Ok(N(value)?, first, last)
+  return Err(N(value)?)
+
+pub fn run(input:bytes, first last:N):Answer
+  return observe(last, input[first..last], first)?
+
+pub fn ignore(input:bytes, first last:N):bool
+  _ := run(..)?
+  return true
+
+pub fn repeated(input:bytes, first last:N):Answer
+  _ := run(..)?
+  return observe(..)?
+"""
 
 
-HERE = Path(__file__).parents[1] / 'libraries/borrowed-bytes/window-outcomes'
+def emit(entry, provider='provider.vive', name=None):
+    program = check(CLIENT + (HERE / provider).read_text())
+    return export(program, entry, export_name=name)
 
 
-def checked(source=None, *, occupied_name=False):
-    def formal(name, kind, entry, ok, err):
-        return dict(name=name, ty={'kind': kind}, entry=entry, ok=ok, err=err)
-    proc = dict(name='probe', params=[], keyParams=[], orderParams=[], formals=[
-        formal('input', 'bytes', True, True, True),
-        formal('first', 'word', True, False, False),
-        formal('last', 'word', True, False, False),
-        formal('value', 'word', False, True, True)])
-    procedures = [proc]
-    if occupied_name:
-        procedures.append({**proc, 'name': 'surface_byte_outcome_1'})
-    library = Provider(HERE / 'provider.vive', dict(nominals=[], procedures=procedures),
-                          experimental_word_outcomes=True, experimental_byte_views=True)
-    return check(source if source is not None else (HERE / 'source.vive').read_text(), library,
-                 source_profile='scalar-0/internal-byte-views')
+def observe(text, entry, row):
+    return request('run', source=text, path='<source>', entry=entry,
+                   inputs=['hex:' + row['hex'], *row['inputs']])['observation']
 
 
 class ByteWindowOutcomes(unittest.TestCase):
-    def test_frozen_entries_keep_window_refusal_separate_from_provider_outcomes(self):
-        source = checked()
+    def test_err_carries_a_checked_size_only_after_window_admission(self):
+        rows = json.loads((HERE / 'cases.json').read_text())['cases']
         for entry in ('run', 'ignore'):
-            for shared in (False, True):
-                with self.subTest(entry=entry, shared=shared):
-                    text, mapping = export(source, entry, calls='shared' if shared else 'inline')
-                    lines = [line.split() for line in text.splitlines()]
-                    window, = [row for row in lines if row and row[0] == 'bytes.window']
-                    call, = [row for row in lines if row[:2] == ['call', 'probe']]
-                    child, parent = window[1:3]
-                    self.assertEqual(call[2], child)
-                    self.assertNotEqual(child, parent)
-                    self.assertLess(lines.index(window), lines.index(call))
-                    self.assertNotIn(window[-1], call[-2:])
-                    self.assertEqual(lines.count(['drop', child]), 2)
-                    self.assertNotIn(['drop', parent], lines)
-                    self.assertTrue(mapping)
-                    self.assertTrue(all(1 <= row['core_line'] <= len(text.splitlines()) for row in mapping))
-                    self.assertEqual(source.api()['profile'], 'scalar-0-internal-byte-views')
+            text, mappings = emit(entry)
+            self.assertTrue(mappings)
+            self.assertTrue(all(1 <= m['core_line'] <= len(text.splitlines()) for m in mappings))
+            for row in rows:
+                with self.subTest(entry=entry, case=row['id']):
+                    if row['id'].startswith('bad-domain-'):
+                        with self.assertRaises(Diagnostic) as err:
+                            observe(text, entry, row)
+                        self.assertEqual(err.exception.code, 'S_INPUT')
+                        continue
+                    actual = observe(text, entry, row)
+                    if not row['ok']:
+                        self.assertEqual(actual, {'status': 'err', 'result': None})
+                        continue
+                    tag, *payload = row['words']
+                    value = {'tag': ['Err', 'Ok'][tag], 'payload': payload if tag else payload[:1]}
+                    self.assertEqual(actual, {'status': 'ok', 'result': value if entry == 'run' else True})
 
-    def test_window_refusal_does_not_read_an_uninitialized_provider_payload(self):
-        program = checked()
-        vive = HERE.parents[4] / 'core/.lake/build/bin/vive'
-        with tempfile.TemporaryDirectory() as directory:
-            generated = Path(directory).resolve() / 'generated.vive'
-            for entry in ('run', 'ignore'):
-                with self.subTest(entry=entry):
-                    core, _ = program.generate('emit-core-export', entry=entry, outputDir=generated.parent)
-                    generated.write_text(core)
-                    admission = subprocess.run([vive, 'check', generated], text=True, capture_output=True)
-                    self.assertEqual(admission.returncode, 0, admission.stderr)
+    def test_invalid_provider_payload_refuses_even_when_discarded(self):
+        for entry in ('run', 'ignore'):
+            text, _ = emit(entry, 'invalid-payload.vive')
+            for first in (0, 1):
+                with self.subTest(entry=entry, first=first):
+                    actual = observe(text, entry, {'hex': '01020304', 'inputs': [first, 3]})
+                    self.assertEqual(actual, {'status': 'err', 'result': None})
 
-    def test_whole_root_keeps_its_existing_direct_call(self):
-        source = checked((HERE / 'source.vive').read_text().replace('input[first..last]', 'input'))
-        for calls in ('inline', 'shared'):
-            text, _ = export(source, 'run', calls=calls)
-            self.assertNotIn('bytes.window ', text)
-            self.assertIn('call probe ', text)
+    def test_repeated_call_observes_the_whole_parent_and_original_inputs(self):
+        name = 'surface_byte_outcome_2'
+        text, _ = emit('repeated', name=name)
+        actual = observe(text, name, {'hex': '01020304', 'inputs': [1, 3]})
+        self.assertEqual(actual, {'status': 'ok', 'result': {'tag': 'Ok', 'payload': [4, 1, 3]}})
 
-    def test_shared_helpers_keep_distinct_provider_and_export_bindings(self):
-        source = (HERE / 'source.vive').read_text() + '''
-one(view input:Bytes,first:N,last:N)->Probe{return probe(last,input[first..last],first);}
-two(view input:Bytes,first:N,last:N)->Probe{return probe(last,input[first..last],first);}
-pub repeated(view input:Bytes,first:N,last:N)->Bool{
-  x:=one(input,first,last);y:=two(input,first,last);return true;
-}
-'''
-        text, _ = export(checked(source, occupied_name=True), 'repeated', calls='shared', export_name='surface_byte_outcome_2')
-        declarations = [line.split('proc ', 1)[1].split()[0] for line in text.splitlines()
-                        if line.startswith(('proc ', 'private proc '))]
-        self.assertEqual(len(set(declarations)), len(declarations))
-        self.assertIn('surface_byte_outcome_2', declarations)
-        self.assertNotIn('surface_byte_outcome_1', declarations)
-        calls = [line.split() for line in text.splitlines() if line.strip().startswith('call ')]
-        self.assertEqual(sum(c[1] == 'probe' for c in calls), 2)
-        self.assertTrue(all(c[1] in {*declarations, 'probe'} for c in calls))
 
 if __name__ == '__main__':
     unittest.main()
