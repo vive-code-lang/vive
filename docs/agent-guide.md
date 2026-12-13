@@ -1106,7 +1106,7 @@ fn compare(start count stride) -> a b high
   return history[0].reads history[0].writes history[0].peak
 ```
 
-Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. After a gap name fields in order.
+Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors use the same forwarding rules as calls.
 
 Groups flatten in order. `source.origin` selects one place, `..source` three. `blocks(..)?` forwards names, defaults width to 8 and binds both results by name. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
 
@@ -1114,16 +1114,16 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 
 | Context | Meaning of the range |
 | --- | --- |
-| `f(..)?` | Match local inputs by the callee's names and modes. In a frame invocation fill matching slots too. |
+| `f(..)?` | Forward required names. Optional inputs use defaults. Write `item: move item` for a transfer. |
 | `f(a, .., z)?` | Fill the middle gap. Use the comma after bare `..` before a positional value. |
-| `f(..row .., n: limit)?` | Prefer matching fields, fall back to caller names, override n explicitly. |
+| `f(..row, n: limit)?` | Use matching fields and defaults for absent optional fields. Override n explicitly. |
 | `f(..0)?`, `return ..0` | Repeat a checked literal for the missing inputs or results. Different from defaults. |
 | `signature Pair(edit a b:word)` | Splice `..Pair` into another input list. |
 | `signature Read(x:word): word` | Reuse with `fn peek: Read = x`. |
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(x, b: 9)?` uses the default 1 for a. `f(x, .., b: 9)?` prefers the caller’s a. Keep named arguments in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(.., b: 9)?` uses 1 for a even if a is visible. Write `a: a` to use that local. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 

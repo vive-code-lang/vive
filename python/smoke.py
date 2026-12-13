@@ -292,7 +292,7 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     def shorten():
         return json.loads(subprocess.check_output(
             [sys.executable, "-I", "-m", "vive", "inspect", draft, "decode", "line:5", "--shorten"]))
-    line = "byte_lookup_rows(..shape .., edit dst)?"
+    line = "byte_lookup_rows(src, table, ..shape, edit dst)?"
     assert shorten()["shorter"]["trial"]["line"].strip() == line
     # The same edit would typecheck but read the wrong pitch.
     draft.write_text(draft.read_text().replace("&Grid edit", "&Grid pitch edit")
