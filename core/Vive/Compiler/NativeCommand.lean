@@ -135,7 +135,7 @@ def Vive.Compiler.nativeCommand : List String → IO UInt32
         out.putStr "\n"
       return 0
     catch e => IO.eprintln (toString e); return 1
-  | "reference" :: path :: flags => Compiler.CommandSource.query path fun p resolve => Compiler.reference p flags resolve
+  | "reference" :: path :: flags => Compiler.CommandSource.query path fun p input => Compiler.reference p flags (input.resolve p)
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path (.pairs [(proc,symbol)]) flags fun group => do
       IO.println (← IO.ofExcept <| group.emit proc symbol .external).code

@@ -25,11 +25,11 @@ def CommandSource.resolve (input : CommandSource) (graph : Core.Checked) (name :
   Entries.inFile graph file name (Entries.published input.files file)
 
 def CommandSource.query (path : String)
-    (render : Core.Checked → (String → Core.Result String) → Core.Result String) : IO UInt32 := do
+    (render : Core.Checked → CommandSource → Core.Result String) : IO UInt32 := do
   try
     let input ← CommandSource.capture path
     let graph ← checkFiles input.files
-    IO.println (← IO.ofExcept (render graph (input.resolve graph)))
+    IO.println (← IO.ofExcept (render graph input))
     return 0
   catch err => IO.eprintln (toString err); return 1
 

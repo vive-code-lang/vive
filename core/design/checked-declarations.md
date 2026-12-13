@@ -46,7 +46,8 @@ the selected implementation never launches. The bound leaves both exit masks unc
 To run or inspect a re-export, use the name published by the entry file.
 For `pub import "step.vive" (increment as next)`, select `next` with
 `nativeC reference`, `vive run`, `vive ssa` or `vive coverage`. The SSA
-listing uses the original worker's identity.
+listing uses the original worker's identity. For a procedure taking exclusive
+slices, `ssa` and `coverage` select the bounded worker behind the declaration.
 
 Declarations use the selected names throughout the procedure, method and
 requirement rows. If several names denote the same type, references use the

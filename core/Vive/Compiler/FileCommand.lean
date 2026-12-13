@@ -23,13 +23,13 @@ def run (other : List String → IO UInt32) : List String → IO UInt32
   | "coverage" :: path :: flags => Coverage.launch (path :: flags)
   | ["coverage"] => usage [Coverage.usage]
   | ["check", path] => CommandSource.query path fun p _ => pure s!"checked {p.procs.length} procedures"
-  | ["check-exe", path] => CommandSource.query path fun p resolve => do
-    checkExecutable p (← resolve "main")
+  | ["check-exe", path] => CommandSource.query path fun p input => do
+    checkExecutable p (← input.resolve p "main")
     return "checked executable entry and exits"
-  | ["ssa", path, name] => CommandSource.query path fun p resolve => do
-    let proc ← p.entry (← resolve name)
+  | ["ssa", path, name] => CommandSource.query path fun p input => do
+    let proc ← p.entry (← Entries.inspectFile p input.files input.files.texts.head!.1 name)
     return proc.graph.format proc.decl
-  | "run" :: path :: flags => CommandSource.query path fun p resolve => reference p flags resolve
+  | "run" :: path :: flags => CommandSource.query path fun p input => reference p flags (input.resolve p)
   | "check" :: _ | "check-exe" :: _ | "ssa" :: _ | ["run"] => usage []
   | args => other args
 
