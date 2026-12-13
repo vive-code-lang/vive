@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet
+import Vive.Text.Scan
 
 /-- Find a repeated name. Compare short lists directly. Larger scopes
     need only one hash-table operation per name. -/
@@ -37,8 +38,9 @@ def privateName (text : String) :=
 /-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
 @[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=
   let first := name.front
-  !name.isEmpty && (first.isAlpha || first == '_') && (name.toSubstring.drop 1).all (fun c =>
-    c.isAlphanum || c == '_' || (allowHyphen && c == '-'))
+  let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
+  !name.isEmpty && (first.isAlpha || first == '_') &&
+    Text.scan name rest (inline first.utf8Size) == name.utf8ByteSize
 
 private def escape (n : Nat) := "_" ++ String.mk (Nat.toDigits 16 n) ++ "_"
 

@@ -138,7 +138,7 @@ private theorem slice_read (h : source.trim.toList = "slice.".toList ++ tail) :
 
 private theorem atom_iff (h : Plain source.trim.toList) (clean : '<' ∉ source.trim.toList) :
     typeApplication.read source = .ok (name,args) ↔ Constructor source.trim.toList name ∧ args = [] := by
-  simp [typeApplication.read,not_slice h,takeAtom clean,Header.bind_iff,name_iff clean,pure,Except.pure,←and_assoc]
+  simp [typeApplication.read,Text.before_eq,not_slice h,takeAtom clean,Header.bind_iff,name_iff clean,pure,Except.pure,←and_assoc]
 
 private theorem app_iff (h : Plain source.trim.toList) (clean : '<' ∉ head)
     (spelling : source.trim.toList = head ++ '<' :: (body ++ ['>'])) :
@@ -146,7 +146,7 @@ private theorem app_iff (h : Plain source.trim.toList) (clean : '<' ∉ head)
   have last := (closed spelling).mpr ⟨_,rfl⟩
   have id_ (n : String) : identifier (String.mk head).trim = .ok n ↔ Constructor head n :=
     name_iff (s := String.mk head) clean
-  simp only [typeApplication.read,TypeExpr.applicationArgs,not_slice h,takeHead spelling clean,
+  simp only [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,not_slice h,takeHead spelling clean,
     smaller spelling,last,beq_iff_eq,Bool.and_false,Bool.false_eq_true,if_false,if_true,pure_bind]
   simp [Header.bind_iff,id_,body_iff spelling,pure,Except.pure]
 
@@ -162,7 +162,7 @@ private theorem parsed_iff : typeApplication.read source = .ok (name,args) ↔ A
       · have end_ : (source.trim.back == '>') := by
           apply Classical.byContradiction
           intro none
-          simp [typeApplication.read,TypeExpr.applicationArgs,not_slice plain,takeHead spell clean,
+          simp [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,not_slice plain,takeHead spell clean,
             smaller spell,none,Header.bind_iff,throw] at h
         obtain ⟨body,rfl⟩ := (closed spell).mp end_
         obtain ⟨id_,list⟩ := (app_iff plain clean spell).mp h

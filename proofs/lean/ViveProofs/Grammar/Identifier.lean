@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
-import ViveProofs.Text.Cursor
+import ViveProofs.Text.Scan
 
 namespace ViveProofs.Grammar.Lexical
 
@@ -54,9 +54,9 @@ theorem name_iff (text : String) (allowHyphen := false) :
     have suffix : Text.Suffix s 0 (c :: cs) := Text.Suffix.start s
     change Vive.Identifier.valid s allowHyphen = true ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
     have first : s.front = c := suffix.char
-    have tail : Text.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
+    have tail : Text.Suffix s c.utf8Size cs := by simpa using suffix.tail
     have full : (!s.isEmpty) = true := by simp [String.isEmpty, suffix.not_end.symm]
-    simp only [Vive.Identifier.valid, first, suffix.drop_one, full, Bool.true_and, Bool.and_eq_true, initial_iff,
-      Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent_iff]
+    simp only [Vive.Identifier.valid, inline, first, full, Bool.true_and, Bool.and_eq_true, initial_iff,
+      beq_iff_eq, tail.scan_all, subsequent_iff]
 
 end ViveProofs.Grammar.Lexical

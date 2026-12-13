@@ -5,12 +5,12 @@ import Vive.Core.TypeSyntax
     Specialization changes the type, forwarding changes the origin. -/
 namespace Vive.Surface.Frame
 
-def unanchored (ty : String) := ty.takeWhile (· != '@')
+def unanchored (ty : String) := Text.before ty '@'
 
 /-- A method or interface name may be qualified by a package alias. Only
     the type arguments follow Core's nominal application grammar. -/
 def qualifiedApplication (target : String) : Except String (String × List String) := do
-  let name := target.takeWhile (· != '<')
+  let name := Text.before target '<'
   if name == target then return (name, [])
   return (name, ← Core.TypeExpr.applicationArgs target.trimRight name)
 
@@ -18,7 +18,7 @@ def qualifiedApplication (target : String) : Except String (String × List Strin
     qualifier. Keep any package name and type arguments intact. -/
 @[inline] def qualifiedMember? (target : String) : Option (String × String × String) := do
   guard (target.contains '.')
-  let stem := target.takeWhile (· != '<')
+  let stem := Text.before target '<'
   let member := (stem.toSubstring.takeRightWhile (· != '.')).toString
   guard (member != stem && !member.isEmpty)
   return (stem.dropRight (member.length + 1),member,target.drop stem.length)

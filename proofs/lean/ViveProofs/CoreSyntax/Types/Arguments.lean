@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeSyntax
-import ViveProofs.Text.Trim
+import ViveProofs.Text.Scan
 
 /-! In a list of type arguments, a comma at depth zero separates
     arguments. A comma inside angle brackets is part of its argument.
@@ -98,8 +98,7 @@ private theorem Parts.noClose : ¬ Parts 0 before ('>' :: cs) names := by
 private theorem Shift.advance (k : Shift d c e) (h : Text.Suffix s i (c :: tail)) (lt : i < stop) :
     arguments.scan s ⟨stop⟩ first ⟨i⟩ d args =
       arguments.scan s ⟨stop⟩ first ⟨i + c.utf8Size⟩ e args := by
-  have n : s.next ⟨i⟩ = ⟨i + c.utf8Size⟩ := String.Pos.ext h.next
-  rw [arguments.scan.eq_1,dif_pos lt,h.char,n]
+  rw [arguments.scan.eq_1,dif_pos lt,h.scalarAt]
   cases k <;> simp_all
 
 private theorem Shift.exists_next (cut : ¬(c = ',' ∧ d = 0)) (bad : ¬(c = '>' ∧ d = 0)) :
@@ -139,8 +138,7 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
     by_cases cut : c = ',' ∧ d = 0
     · obtain ⟨rfl,rfl⟩ := cut
       have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
-      have n : s.next ⟨i⟩ = ⟨i + ','.utf8Size⟩ := String.Pos.ext cur.next
-      rw [arguments.scan.eq_1,dif_pos inside,cur.char,n,value]
+      rw [arguments.scan.eq_1,dif_pos inside,cur.scalarAt,value]
       have next := ih (before := []) (args := args.push (String.mk before).trim) (d := 0)
         cur.tail (by simp) end_
       cases full : (String.mk before).trim.isEmpty <;>
@@ -150,7 +148,7 @@ private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
       · rintro ⟨_,⟨ns,h,rfl⟩,r⟩; exact ⟨ns,h,r⟩
     by_cases bad : c = '>' ∧ d = 0
     · obtain ⟨rfl,rfl⟩ := bad
-      rw [arguments.scan.eq_1,dif_pos inside,cur.char]
+      rw [arguments.scan.eq_1,dif_pos inside,cur.scalarAt]
       simp [Parts.noClose,throw]
     obtain ⟨e,k⟩ := Shift.exists_next cut bad
     rw [k.advance cur inside]

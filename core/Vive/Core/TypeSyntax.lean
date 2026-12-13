@@ -21,8 +21,8 @@ def arguments (source : String) (start : String.Pos := 0) (stop : String.Pos := 
 where
   scan (first i : String.Pos) (depth : Nat) (args : Array String) : Result (List String) :=
     if inside : i.byteIdx < stop.byteIdx then
-      let c := source.get i
-      let j := source.next i
+      let c := Text.scalarAt source i.byteIdx
+      let j : String.Pos := ⟨i.byteIdx + inline c.utf8Size⟩
       if c == ',' && depth == 0 then
         let part := (source.extract first i).trim
         if part.isEmpty then throw "expected a type argument before ','"
@@ -38,7 +38,8 @@ where
       if part.isEmpty then throw "expected a type argument"
       return (args.push part).toList
   termination_by stop.byteIdx - i.byteIdx
-  decreasing_by all_goals exact Nat.sub_lt_sub_left inside (source.lt_next i)
+  decreasing_by all_goals
+    exact Nat.sub_lt_sub_left inside (Nat.lt_add_of_pos_right (Text.scalarAt source i.byteIdx).utf8Size_pos)
 
 /-- The head ends just before the opening angle. Both delimiters occupy
     one byte, even when the argument spellings use non-ASCII characters. -/
@@ -57,7 +58,7 @@ where
   read (source : String) : Result (String × List String) := do
     let s := source.trim
     if s.front == 's' && s.startsWith "slice." then return ("slice", [s.drop 6])
-    let head := s.takeWhile (· != '<')
+    let head := Text.before s '<'
     let name ← SourceSlots.identifier head.trim
     if head == s then return (name, [])
     return (name, ← TypeExpr.applicationArgs s head)
