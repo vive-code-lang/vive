@@ -315,22 +315,38 @@ def _annotations(src, tokens, inferred, shared):
 
 
 def _openings(src):
-    uses = defaultdict(set)
-    for pos, last in src.trace("all_fields"):
-        if last is None:  # The draft selected a signature.
-            uses[pos].add(None)
-        else:
+    uses = defaultdict(lambda: defaultdict(set))
+    for pos, (site, last) in src.trace("all_fields"):
+        end = None  # The draft selected a signature.
+        if last:
             file, (row, col) = last
             _, row, col = src.authored(file, row, col)
-            uses[pos].add(src.offset(row, col))
-    for pos, ends in uses.items():
-        if ends == {None}:
+            end = src.offset(row, col)
+        uses[pos][end].add(site)
+
+    requests = {}
+    for pos, choices in uses.items():
+        ends = choices.keys() - {None}
+        if not ends:
             continue
         if len(ends) != 1 or src.text[pos:pos+2] != "..":
             src.review(pos, "separate record field openings from input signature splices in this template")
             continue
         end, = ends
-        src.replace(pos, end, lambda render, a=pos+2, b=end: render(a, b) + "(..)")
+        if None not in choices:
+            src.replace(pos, end, lambda render, a=pos+2, b=end: render(a, b) + "(..)")
+            continue
+        name = src.text[pos + 2:end].lstrip()
+        instances = defaultdict(set)
+        for at, sites in choices.items():
+            for file, line in sites:
+                bindings, instance = observed_instance(src, file, line)
+                label = re.sub(r"\{(\w+)\}", lambda m: bindings.get(m[1], m[0]), bindings.get(name, name))
+                instances[instance].add(".." + label if at is None else label + "(..)")
+        requests[pos, end - len(name), end] = pos, "pattern", instances
+    for (pos, start, end), name in instance_arguments(src, requests).items():
+        src.replace(pos, end, "{" + name + "}")
+        src.input_patterns.add(start)
 
 
 def _family_types(src, declarations):

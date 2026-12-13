@@ -56,6 +56,7 @@ class Draft(Source):
         self.code_blocks = {i: layout for i, layout in self.catalogs.items() if layout is not None}
         self.column_inputs = report["columnInputs"]
         self.column_types = {}
+        self.input_patterns = set()
         self.static_lists = {}
         self.added_inputs = {}
         self.template_lines = {}
@@ -126,7 +127,7 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
-                if name in ("shared_roles", "column_schemas", "signature_read"):
+                if name in ("shared_roles", "column_schemas", "signature_read", "all_fields"):
                     payload = (filename, line), payload
                 single = name in ("columns", "bare_members", "member_prefixes", "member_shadows")
                 path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)

@@ -101,6 +101,8 @@ def rewrite(src):
 
     _late_names(src, expansions, choices)
     for t in src.tokens:
+        if t.start in src.input_patterns:
+            continue  # The caller now supplies this complete input pattern.
         options = choices.get(t.start)
         if options and True in options and t.text.isidentifier():
             if False in options:

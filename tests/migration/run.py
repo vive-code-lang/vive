@@ -558,11 +558,7 @@ def packed_family(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
 
-def conflicting_signatures(path, draft, vive):
-    read = "(..row:Cell):word = row.inner.n"
-    openings = (HERE / "openings.vive491").read_text().replace(
-        "fn opened" + read, "family Read f\n  fn f" + read + "\ninstantiate Read opened").replace(
-        "fn grouped" + read, "instantiate Read grouped")
+def captured_type(path, draft, vive):
     nominal = """type T = u16
 signature Echo(take x:T) -> x ! x
 private fn echo<T:key>:Echo
@@ -571,11 +567,10 @@ pub fn main():word
   result := echo<word>(65535)?
   return word(result +% 1)
 """
-    for source, word in ((openings, 227), (nominal, 65536)):
-        path.write_text(source)
-        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == word
-        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-        assert path.read_text() == source
+    path.write_text(nominal)
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 65536
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+    assert path.read_text() == nominal
 
     pkg = path.parent / "capture"
     pkg.mkdir()
@@ -757,7 +752,7 @@ def check(draft, vive):
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
-        conflicting_signatures(path, draft, vive)
+        captured_type(path, draft, vive)
         implicit_result(path, draft, vive)
         case_call(path, draft, vive)
         member_default(path, draft, vive)

@@ -1,9 +1,11 @@
 record Inner n:word derive copy forget
 record Cell n:word inner:Inner derive copy forget
 
-fn opened(..row:Cell):word = row.inner.n
+family Read(worker, name)
+  fn worker(..name:Cell):word = name.inner.n
+instantiate Read(opened, row)
 signature Cell(inner:Cell)
-fn grouped(..row:Cell):word = row.inner.n
+instantiate Read(grouped, row)
 
 record Box child:Cell derive copy forget
 fn main():word
