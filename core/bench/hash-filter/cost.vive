@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.set as members
+
+places: word
+arithmetic wrapping
+
+fn scalar i -> item => i
+
+fn pair i -> item:owner
+  tail := i ^ 90
+  owner.from item i tail ?
+
+fn number item:&word -> id
+  ref.word id item
+
+fn first item:&owner -> id
+  on fail
+    fault()
+  id = item[0]
+
+static for (kind, T, make, tag) in [(words, word, scalar, number), (owners, owner, pair, first)]
+  fn filter_{kind} edit set:members.Set<T>, mode operation -> removed
+    scan := members.filter(move set)
+    removed = 0
+    while try invoke members.filter_next(scan, probe)
+      id := tag(members.filter_item(&probe))
+      if mode == 1 || mode != 0 && id & 1 == 0
+        let item:T
+        scan, item = members.filter_take(move probe)
+        # Operation 1 reads the transferred key. Operation 0 counts the borrowed ID.
+        if operation != 0 then id = tag(&item)
+        removed += id + 1
+        drop(item)
+      else
+        scan = members.filter_keep(move probe)
+    set = members.filter_close(move scan)
+
+  pub fn hash_filter_{kind} n reserve mode operation -> result
+    set := members.init<T>(reserve)?
+    on fail drop(set)
+    for i in ..n
+      members.insert_if_absent(edit set, make(i)?)?
+    if operation == 2
+      result = members.capacity(&set)
+      drop(set)
+      return
+    removed := filter_{kind}(edit set, mode, operation)
+    it := members.into_iter(move set)
+    remaining := 0
+    while try invoke members.into_next(it, item)
+      remaining += tag(&item) + 1
+      drop(item)
+    if !try invoke members.into_release_empty(it) then fault()
+    return removed * 33 + remaining
