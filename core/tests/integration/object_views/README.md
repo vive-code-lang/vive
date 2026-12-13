@@ -202,6 +202,13 @@ If the outer row is invalid, the inner subscript and later call argument
 never run. The framed reader checks these projections in order and
 tracks the completed window through the call.
 
+A [direct read](proofs.py) such as `rows[i].values[next(edit n, j)?]`
+keeps the projected field live while `next` runs. To prove that its
+backing bytes survive, the framed reader follows the ordinary calls
+from `next`, including recursion. Each body can edit scalar slots.
+A foreign call, byte write or object loan that needs a restore falls
+outside this proof.
+
 In [`field_windows`](access.vive), `edit packets[row].data[..]` loans
 the array in place. In `field_snapshot`, the bare `edit packets[row].data`
 uses a copy of the row. Both retain changes on refusal. Only the window

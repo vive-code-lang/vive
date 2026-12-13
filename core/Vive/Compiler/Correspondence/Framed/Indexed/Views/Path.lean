@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Intervals
+import Vive.Core.CallTargets
+import Vive.Analysis.Reachable
 import Vive.Compiler.Correspondence.Framed.Indexed.Check
 import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 
@@ -17,12 +19,28 @@ def key (x : Index) : Key := ⟨x.value.ready,x.value.value⟩
 
 def Part.next (x : Part Key) (stop : Nat) : Key := x.index?.getD ⟨stop,.lit 0⟩
 
+/-- Primitive steps that preserve every valid region. Calls have no primitive step. -/
 def quiet : Op → Bool
   | .object (.lend ..) | .object (.restore ..)
-  | .object (.write ..) | .byteStore .. | .returnOctets .. | .call .. => false
+  | .object (.write ..) | .byteStore .. | .returnOctets .. => false
   | _ => true
 
-def transmits (dst : Nat) (op : Op) := Frame.Homes.stable op dst && quiet op
+def quietInstruction : Instr → Bool
+  | .step op .. => quiet op
+  | _ => true
+
+/-- Each ordinary callee must preserve the backing of a projected member.
+    Follow calls in the checked graph, including recursive edges. -/
+def quietTargets (graph : Checked) (name : String) : Result (List String) := do
+  let q ← Reference.Machine.findProc graph name
+  if q.decl.nativeLeaf.isNone && q.code.all quietInstruction then return q.callTargets
+  throw s!"{name} may change a backing region"
+
+def preservesBacking (graph : Checked) : Op → Bool
+  | .call name .. => (Analysis.Reachable.reachableFromRoots [name] (quietTargets graph)).isOk
+  | op => quiet op
+
+def transmits (graph : Checked) (dst : Nat) (op : Op) := Frame.Homes.stable op dst && preservesBacking graph op
 
 structure Link (p : Frame.Order.Program) (q : CheckedProc) (first last src dst : Nat) (idx : Arg)
     (pr : ObjectShape.Projection) : Prop where
@@ -30,7 +48,7 @@ structure Link (p : Frame.Order.Program) (q : CheckedProc) (first last src dst :
   before : first < last
   width : dst < q.decl.slots.length
   order : Increasing p first last
-  preserved : Frame.Order.Throughout p q first last (transmits dst)
+  preserved : Frame.Order.Throughout p q first last (transmits p.graph dst)
 
 inductive Route (p : Frame.Order.Program) (q : CheckedProc) (stop : Nat) (leaf : Ty) (target : ObjectShape)
     (end_ : Key) (slot : Nat) : Ty → ObjectShape → Nat → Key → List (Part Key) → Prop where

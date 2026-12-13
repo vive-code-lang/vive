@@ -27,6 +27,18 @@ pub fn read_one(edit r:Reader) -> value:word
 """)
         prove(probe, 'read_one')
 
+    probe.write_text("""record Row repr C values:u16[3] derive copy forget
+fn column(edit count:word, i:word):word
+  count += 1
+  return i
+fn next(edit n:word, j:word):word => column(edit n, j)?
+pub fn read_cell(rows:view<Row>, i j:word):word
+  n := 0
+  on fail return n
+  return word(rows[column(edit n, i)?].values[next(edit n, j)?])
+""")
+    prove(probe, 'read_cell', 'sourceOwnership')
+
 
 if __name__ == '__main__':
     prove(PACKED, 'duplicate')
