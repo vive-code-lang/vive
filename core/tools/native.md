@@ -145,7 +145,7 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 (true, 42)
 ```
 
-The [wrapper](../Vive/Core/Native/BorrowedABI.lean) maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. Each tuple follows formal parameter order, even if the exit lists its names in a different order. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
+The [wrapper](../Vive/Core/Native/BorrowedABI.lean) maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. Logical results follow `->` or `!` order and include returned scalars taken by value. Physical frames select vacant formals live on the chosen exit in formal order. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
 
 For several entries, run `python3 tools/rust_host.py export-many SOURCE PROCEDURE MODULE.rs ...`.
 Repeat the three arguments for each entry and choose distinct output paths.

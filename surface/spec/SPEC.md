@@ -210,6 +210,11 @@ values in order. A comma after the first expression begins a tuple.
 For instance, `fn window pos size -> start stop` can end with
 `pos, pos + size`. Callers can bind the results by their declared names.
 
+For a public logical declaration, C success pointers and positional CLI
+results follow `->` order. A returned take passed by value is a result,
+even when the worker reused its input slot. Editable scalar inputs keep
+their written values on either exit. [Host interfaces](../../core/spec/SPEC.md#vc-013)
+
 For an anonymous result, the last outermost line of an indented body
 may be a value. The line supplies the success role in the same way
 as an inline result. A name, literal, field, index, contextual

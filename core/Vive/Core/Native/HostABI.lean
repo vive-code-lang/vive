@@ -247,7 +247,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       throw "workspace input requires a stable owner header and ordinary exits"
     return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
-  let outputs ← entry.hostSuccessResults true
+  let vacant ← entry.hostEntryResults (objects := true)
+  let outputs := (entry.hostResults vacant layout.isPublicObject).yes
   let publication := Publication.ofSlots symbol byValue outputs
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout

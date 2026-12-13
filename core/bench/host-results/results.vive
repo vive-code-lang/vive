@@ -52,3 +52,7 @@ proc missing in left?:word right?:word ok left err -
   set left 1
   return ok
 end
+
+pub fn advance(src:bytes, edit cursor:word) -> byte:word
+  cursor +%= 1
+  return src[cursor]

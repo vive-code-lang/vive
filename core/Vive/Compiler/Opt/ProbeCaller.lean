@@ -31,10 +31,11 @@ private def argument (i : Nat) (s : Core.Slot) (a : Argument) : ArgumentC :=
   | .span data => region i "uint64_t" (data.toList.map fun n => s!"UINT64_C({n})") false
 
 def caller (abi : HostCall) (entry : Core.Proc) : String :=
-  let arguments := ((entry.args.filter (·.live)).zip abi.arguments).mapIdx fun i (s,a) => argument i s a
+  let live := entry.args.zipIdx.filter (·.1.live)
+  let arguments := (live.zip abi.arguments).map fun ((s,i),a) => argument i s a
   let indices := List.range abi.outputs.size
   let parameters := arguments.flatMap (·.parameters) ++ indices.map fun i =>
-    (abi.outputs[i]!.2.ctype ++ " *",s!"&out{i}")
+    (abi.outputs[i]!.rep.ctype ++ " *",s!"&out{i}")
   let types := parameters.map Prod.fst
   let actuals := parameters.map Prod.snd
   let declarations := ["#define _POSIX_C_SOURCE 200809L", "#ifdef __APPLE__", "#define _DARWIN_C_SOURCE", "#endif",
@@ -43,10 +44,13 @@ def caller (abi : HostCall) (entry : Core.Proc) : String :=
     s!"extern bool vive_probe({if types.isEmpty then "void" else String.intercalate ", " types});",
     "#ifndef CLOCK_MONOTONIC_RAW", "#define CLOCK_MONOTONIC_RAW CLOCK_MONOTONIC", "#endif",
     "static uint64_t now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC_RAW, &t); return (uint64_t)t.tv_sec*1000000000 + t.tv_nsec; }",
-    "int main(void) {"] ++ arguments.filterMap (·.declaration) ++ indices.map fun i => s!"  {abi.outputs[i]!.2.ctype} out{i} = ({abi.outputs[i]!.2.ctype})UINT64_MAX;"
+    "int main(void) {"] ++ arguments.filterMap (·.declaration) ++ indices.map fun i =>
+      let ty := abi.outputs[i]!.rep.ctype
+      s!"  {ty} out{i} = ({ty})UINT64_MAX;"
   let call := ["  uint64_t begin = now();", s!"  bool ok = vive_probe({String.intercalate ", " actuals});",
     "  uint64_t elapsed = now() - begin;", "  printf(\"%\" PRIu64 \"\\n%d\\n\", elapsed, (int)ok);"]
-  let results := indices.map fun i => s!"  printf(\"%\" PRIu64 \"\\n\", (uint64_t)out{i});"
+  let values := indices.map (fun i => s!"out{i}") ++ abi.edits.toList.map fun f => s!"in{f.index}"
+  let results := values.map fun x => s!"  printf(\"%\" PRIu64 \"\\n\", (uint64_t){x});"
   String.intercalate "\n" (declarations ++ call ++ results ++ arguments.flatMap (·.observe) ++ ["}",""])
 
 end Vive.Compiler.HostCall
