@@ -39,13 +39,17 @@ def scope(work):
         assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
 
 
+def named_pair(provider, caller):
+    for pkg, name in ((provider, "api"), (caller, "main")):
+        with (pkg / "vive.toml").open("a") as manifest:
+            manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
+
+
 def forwarded_role(work):
     provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n")
     caller = package(work, "forwarded", "import labels.api as m\n"
                      "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels")
-    for pkg, name in ((provider, "api"), (caller, "main")):
-        with (pkg / "vive.toml").open("a") as manifest:
-            manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
+    named_pair(provider, caller)
     args = ("run", "--entry", "main.pick", "--inputs", "11", "22")
     assert invoke(caller, *args)["result"] == 11
     (provider / "lib.vive").write_text("pub fn select(y:word):word\n  return y\n")
@@ -56,17 +60,26 @@ def forwarded_role(work):
 def exclusive_defaults(work):
     source = "pub fn quantity(edit child:mutslice<word>, n:word=7):word\n  return n\n"
     provider = package(work, "quantity", source)
-    caller = package(work, "split", """pub fn nested(edit left right:mutslice<word>) -> out:word
-  return quantity(edit left)?
+    caller = package(work, "split", """import quantity.api as m
+pub fn nested(edit left right:mutslice<word>) -> out:word
+  return m.quantity(edit left)?
 pub fn test() -> out:word
   using data:buffer<word> := ..0
   split.call(nested, data, 0, out)?
 """, "quantity")
-    args = ("run", "--entry", "test")
+    named_pair(provider, caller)
+    args = ("run", "--entry", "main.test")
     assert invoke(caller, *args)["result"] == 7
     (provider / "lib.vive").write_text(source.replace("word=7", "word=8"))
     assert invoke(caller, *args)["result"] == 8
-    invoke(provider, "pack", "--no-summaries", "-o", str(work / "quantity.vpkg"))
+    archive = work / "quantity.vpkg"
+    invoke(provider, "pack", "--no-summaries", "-o", archive)
+    for lib in (provider, archive):
+        sig, = invoke(lib, "signature", "--entry", "api.quantity")["signatures"]
+        child, count = sig["parameters"]
+        assert child["mode"] == "edit" and count["default"] == "8"
+        offer = invoke(lib, "contract", "--entry", "api.quantity")["api.quantity"]
+        assert offer["readOnly"] == [1] and offer["frame"]["logical"]["defaults"] == [["n", 8]]
     manifest = caller / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../quantity"', '{artifact="../quantity.vpkg"}'))
     assert invoke(caller, *args)["result"] == 8
