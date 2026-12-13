@@ -12,7 +12,7 @@ open Vive.Surface.Frame (TypeNames)
 open Vive.Core.Result (bind_ok)
 
 def Origin (types : TypeNames) (file : Option String) (rows : List Row) (d : Declaration) :=
-  ∃ r ∈ rows, Published types (lineAt file r) d
+  ∃ r ∈ rows, Published types (headerAt file r) d
 
 private structure History (types : TypeNames) (file : Option String) (seen : List Row) (s : State) : Prop where
   owner : ∀ d, s.current = some d → Block d
@@ -38,7 +38,7 @@ private theorem History.next (h : History types file seen s) (auth : Authored te
     rw [cur] at words next
     rw [←words.start] at next
     simp only [pure_bind,bind_pure] at next
-    obtain ⟨block,added⟩ := dispatch cur (line := lineAt file r) next
+    obtain ⟨block,added⟩ := dispatch cur (line := headerAt file r) next
     refine ⟨block,?_⟩
     intro d mem single
     rcases added d mem with m | pub

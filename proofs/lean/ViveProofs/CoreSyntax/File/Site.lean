@@ -11,8 +11,8 @@ open Rows (Row)
 open Vive.Surface.Frame (TypeNames)
 
 structure Interval (file : Option String) (head : Row) (body : List Row) (d : Declaration) : Prop where
-  opening : d.header = lineAt file head
-  declared : ∃ p, d.procedure = some p ∧ Header.Declared (written head) p
+  opening : d.header = headerAt file head
+  declared : ∃ p, d.procedure = some p ∧ Header.Declared (visibleHeader (written head)) p
   noEnd : ∀ r ∈ body, written r ≠ ["end"]
   instructions : d.body.toList = retained file body
   sourceName : d.sourceName? = none
@@ -24,7 +24,7 @@ def Site (file : Option String) (rows : List Row) (d : Declaration) :=
   ∃ pre head body last rest, rows = pre ++ head :: (body ++ last :: rest) ∧
     Interval file head body d ∧ written last = ["end"]
 
-theorem Pending.first (h : Declared (lineAt file r) d) : Pending file (seen ++ [r]) d := by
+theorem Pending.first (h : Declared (headerAt file r) d) : Pending file (seen ++ [r]) d := by
   obtain ⟨p,rfl,parsed⟩ := h
   exact ⟨seen,r,[],rfl,rfl,⟨p,rfl,parsed⟩,by simp,rfl,rfl⟩
 
@@ -63,7 +63,7 @@ theorem Region.procedure (h : Region types file rows d) (proc : ProcedureBlock d
   obtain ⟨pre,head,body,last,rest,first,span,start,inside,marker,rfl⟩ := h
   have kind : ProcedureBlock first := (Names.block types (addRows first file body)).mp proc
   obtain ⟨_,⟨p,rfl,decl⟩,rfl⟩ := start.procedure kind
-  let raw := annotated (lineAt file head) p
+  let raw := annotated (headerAt file head) p
   refine ⟨addRows raw file body,⟨pre,head,body,last,rest,span,?_,marker⟩,?_⟩
   · exact ⟨rfl,⟨p,rfl,decl⟩,inside,rfl,rfl⟩
   · unfold addRows
