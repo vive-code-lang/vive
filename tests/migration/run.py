@@ -91,12 +91,14 @@ def packages(work, draft, vive):
     (app / "vive.toml").write_text('[package]\nname = "app"\nversion = "1"\n'
                                    '[dependencies]\nhelper = { path = "../helper" }\n'
                                    'std = { modules = "option format" }\n')
-    (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n")
+    (helper / "lib.vive").write_text("import raw.vive\nfragment Twice item\n  item +%= item\n  seen += 1\n"
+                                      "fragment Increment dst\n  value:Cell := 255\n  dst = word(value +% 1)\n")
     (helper / "schema.vive").write_text("bytefields Header 7 tag:u16be@1\n")
     (helper / "raw.vive").write_text("import schema.vive\n"
                                      "proc bump in x:word y?:word ok = y err =\n"
                                      "  add y x 1\n  return ok\nend\n")
-    (app / "lib.vive").write_text("proc tag in src:bytes v?:word ok = v err =\n"
+    (app / "lib.vive").write_text("type Cell = u16\nfn incremented():word\n  let n:word\n  Increment n\n  return n\n"
+                                  "proc tag in src:bytes v?:word ok = v err =\n"
                                   "  bytes.read v src Header.tag ?\n  add v v Header.extent\n  return ok\nend\n"
                                   "fn read(edit some:Option<u8>):word => word(option_take(edit some)?)?\n"
                                   "fn main():word\n"
@@ -108,6 +110,7 @@ def packages(work, draft, vive):
     if main(["--write", str(app)], draft=draft, vive=vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
+    assert run(vive, "run", app, "--entry", "incremented")["result"] == 256
     assert run(vive, "run", app, "--entry", "tag", "--inputs", "hex:ff0102")["result"] == 265
 
 
@@ -369,12 +372,20 @@ pub fn main():word
 
 def imported_worker(work, draft, vive):
     lib, app = work / "bits.vive", work / "client.vive"
-    lib.write_text("places: word\nfragment Count dst\n  dst = clz(1)\n")
-    app.write_text('places: word\nimport "bits.vive"\nfn clz(n:word):word => n + 99\n'
-                   "fn main():word\n  let score:word\n  expand Count score\n  return score\n")
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", "main")["value"] == 100
+    lib.write_text("places: word\ntype Byte = u8\nprivate type Limit = Byte\nprivate type Step = Byte\n"
+                   "fragment Count dst\n  dst = clz(1)\n"
+                   "fragment Endpoint dst\n  next := Step(255) +% 1\n  dst = Limit.max + word(next)\n"
+                   "fragment Last dst\n  expand Endpoint dst\n")
+    app.write_text('places: word\nimport "bits.vive"\ntype Limit = u16\ntype Step = u16\n'
+                   "fn clz(n:word):word => n + 99\n"
+                   "fn main():word\n  let score:word\n  expand Count score\n  return score\n"
+                   "fn high():word\n  let limit:word\n  expand Last limit\n  return limit\n")
+    outcomes = {"main": 100, "high": 65535 + 256}
+    for entry, value in outcomes.items():
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", app, "--entry", entry)["value"] == value
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", app, "--entry", "main")["result"] == 100
+    for entry, value in outcomes.items():
+        assert run(vive, "run", app, "--entry", entry)["result"] == value
 
 
 def word_constructor(path, draft, vive):

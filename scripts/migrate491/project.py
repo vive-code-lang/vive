@@ -202,6 +202,10 @@ def observe_project(path: Path, draft: Path, features=()):
         files = report.pop("files")
         for key in ("spawn", "refusals"):
             report[key] = list(map(locate, report[key]))
+        for rows in report["origins"].values():
+            for row in rows:
+                if row[0] is not None:
+                    row[0] = locate(row[0])
         for name, info in files.items():
             for proc in info["procedures"]:
                 proc["location"] = locate(proc["location"])
@@ -240,6 +244,8 @@ def observe_project(path: Path, draft: Path, features=()):
             continue
         if name == "fragment_use":
             payload[1][0] = locate(payload[1][0], home)
+        if name == "syntax_read":
+            payload[0] = locate(payload[0], home)
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)

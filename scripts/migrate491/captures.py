@@ -173,6 +173,29 @@ def _locals(files, fragments, owner):
                     if not ((f := owner.get(_write_site(src, slot))) and slot["name"] in f.scratch)]
 
 
+def _syntax_reads(files, owner, words):
+    bindings = {src: src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
+                for src in files.values()}
+    for src in files.values():
+        qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
+        for pos, (path, value) in src.trace("syntax_read"):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            fragment = owner.get(site)
+            caller = files.get(Path(src.locate(path)))
+            if not fragment or not caller or caller is src:
+                continue
+            names = {t.partition(".")[0] for t in re.findall(r"[A-Za-z_][\w.]*", value)}
+            # The qualifier may have been inserted before a short code member.
+            # Other substituted names already have a fragment parameter.
+            if pos not in qualified:
+                names.intersection_update(words[site])
+            selected = {n for n in names if n in bindings[caller] and
+                        bindings[caller][n] != bindings[src].get(n)}
+            # A local annotation was collected with the places before :=.
+            fragment.bound.difference_update(selected & fragment.declared.keys())
+            fragment.share(selected)
+
+
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
@@ -256,6 +279,7 @@ def rewrite(files, sdk=()):
                                       if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
+    _syntax_reads(files, owner, words)
     _locals(files, fragments.values(), owner)
     # A nested call also needs any caller bindings forwarded implicitly.
     pending = [*fragments.values(), *sdk]
