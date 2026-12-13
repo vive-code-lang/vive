@@ -20,20 +20,21 @@ def atBody : List Instr :=
 def firstBody : List Instr :=
   [.step (.borrowCell 1 0 (.lit 0)) 1 6,
    .step (.len 3 0) 2 2,
-   .step (.bin .sub 3 (.reg 3) (.lit 1)) 3 3,
-   .step (.openSlice 2 0 (.lit 1) (.reg 3)) 4 5,
+   .step (.bin .sub 4 (.reg 3) (.lit 1)) 3 3,
+   .step (.openSlice 2 0 (.lit 1) (.reg 4)) 4 5,
    .ret true,
    .step (.drop 1) 6 6,
    .ret false]
 
 def lastBody : List Instr :=
   [.step (.len 3 0) 1 1,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 7 2,
-   .step (.bin .sub 3 (.reg 3) (.lit 1)) 3 3,
-   .step (.borrowCell 1 0 (.reg 3)) 4 7,
-   .step (.openSlice 2 0 (.lit 0) (.reg 3)) 5 6,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 2 3,
+   .ret false,
+   .step (.bin .sub 3 (.reg 3) (.lit 1)) 4 4,
+   .step (.borrowCell 1 0 (.reg 3)) 5 2,
+   .step (.openSlice 2 0 (.lit 0) (.reg 3)) 6 7,
    .ret true,
-   .step (.drop 1) 7 7,
+   .step (.drop 1) 8 8,
    .ret false]
 
 abbrev Parts := Value × Value
@@ -71,9 +72,9 @@ theorem split (body : Body q atBody 2) (mid : Nat) (fits : mid < UInt64.size) :
     rw [middle,if_neg (by omega)]
     exact At.finish (body.site 7) (args v mid none) rfl ⟨rfl,rfl,rfl⟩
 
-theorem first (body : Body q firstBody 1) : Publishes p pol q m (pair v) (head v) := by
+theorem first (body : Body q firstBody 2) : Publishes p pol q m (pair v) (head v) := by
   apply Produces.returns
-  refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 4) ?_ rfl
+  refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 5) ?_ rfl
   refine lookup (v := v) (i := 0) (body.site 0) (by decide) rfl rfl ?_ ?_
   · intro nonempty
     refine length (body.site 1) (v := v) rfl ?_
@@ -92,13 +93,13 @@ theorem last (body : Body q lastBody 1) : Publishes p pol q m (pair v) (tail v) 
   refine Resident.testEq (j := 0) (body.site 1) rfl rfl v.sized (by decide) ?_ ?_
   · intro zero
     rw [tail,if_neg (by omega)]
-    exact At.finish (body.site 7) (pair v none) rfl ⟨rfl,rfl,rfl⟩
+    exact At.finish (body.site 2) (pair v none) rfl ⟨rfl,rfl,rfl⟩
   · intro has
-    refine At.bin (body.site 2) (Library.word_sub (a := v.n) (b := 1) (by omega)) rfl ?_
-    refine fetch (v := v) (i := v.n-1) (body.site 3) (by omega) rfl rfl ?_
-    refine interval (v := v) (i := 0) (k := v.n-1) (body.site 4) (by omega) rfl rfl rfl ?_
+    refine At.bin (body.site 3) (Library.word_sub (a := v.n) (b := 1) (by omega)) rfl ?_
+    refine fetch (v := v) (i := v.n-1) (body.site 4) (by omega) rfl rfl ?_
+    refine interval (v := v) (i := 0) (k := v.n-1) (body.site 5) (by omega) rfl rfl rfl ?_
     rw [tail,if_pos (by omega)]
-    exact deliver (body.site 5) rfl
+    exact deliver (body.site 6) rfl
 
 end Split
 

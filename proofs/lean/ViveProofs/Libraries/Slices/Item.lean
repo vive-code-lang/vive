@@ -26,8 +26,8 @@ def firstBody : List Instr :=
 
 def lastBody : List Instr :=
   [.step (.len 2 0) 1 1,
-   .step (.bin .sub 2 (.reg 2) (.lit 1)) 2 2,
-   .step (.borrowCell 1 0 (.reg 2)) 3 4,
+   .step (.bin .sub 3 (.reg 2) (.lit 1)) 2 2,
+   .step (.borrowCell 1 0 (.reg 3)) 3 4,
    .ret true,
    .ret false]
 
@@ -66,7 +66,7 @@ theorem first (body : Body q firstBody 0) : Publishes p pol q m (args v) (v.item
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 2) ?_ rfl
   exact pick (i := 0) (v := v) (fields := args v) (body.site 0) (body.site 1) (body.site 2) (by decide) rfl rfl rfl fun _ => rfl
 
-theorem last (body : Body q lastBody 1) : Publishes p pol q m (args v) (v.item? (v.n-1)) := by
+theorem last (body : Body q lastBody 2) : Publishes p pol q m (args v) (v.item? (v.n-1)) := by
   let j := (v.n.toUInt64-1).toNat
   have asWord : v.n.toUInt64-1 = j.toUInt64 := UInt64.ofNat_toNat.symm
   have size := v.sized
@@ -79,7 +79,7 @@ theorem last (body : Body q lastBody 1) : Publishes p pol q m (args v) (v.item? 
     · simp [View.item?,show v.n = 0 by omega]
   rw [same]
   apply Produces.returns
-  refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 3) ?_ rfl
+  refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 4) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
   refine At.bin (body.site 1) asWord rfl ?_
   exact pick (i := j) (v := v) (fields := args v) (body.site 2) (body.site 3) (body.site 4) (UInt64.toNat_lt _) rfl rfl rfl fun _ => rfl

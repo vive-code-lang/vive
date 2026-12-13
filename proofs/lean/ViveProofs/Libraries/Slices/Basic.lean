@@ -44,9 +44,9 @@ def locals : Basic → Nat
   | .get => 0
   | .empty => 1
   | .first => 0
-  | .last => 1
+  | .last => 2
   | .atIndex => 2
-  | .splitFirst => 1
+  | .splitFirst => 2
   | .splitLast => 1
   | .vector => 1
   | .whole => 1
