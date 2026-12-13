@@ -128,14 +128,19 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
   let rows := frames.map fun d => Json.mkObj [
     ("line",toJson d.header.number), ("column",toJson d.header.column), ("words",toJson d.header.words)]
   let mut symbols := []
-  for (alias,key) in m.imports do
-    let imported ← input.prepared.scope.module? key
+  let mut modules := []
+  let imports := parsed.imports.foldl (fun all dep => all.insert dep.alias.text dep.path.text) m.imports
+  for (alias,key) in imports do
+    let .ok imported := input.prepared.scope.module? key | continue
     symbols := symbols ++ visibleSymbols imported (alias ++ ".")
+    if imported.package != r.identity then
+      modules := (alias,toJson (imported.package,imported.name)) :: modules
   let bodies := index.functions.filterMap fun f =>
     if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
   return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
-    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),("bodies",toJson bodies)]
+    ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),
+    ("modules",Json.mkObj modules),("bodies",toJson bodies)]
 
 open Compiler.Package in
 private def packageReport (r : SourceRequest) (input : LoadedSources) (checked : Core.Checked) : IO Json := do
