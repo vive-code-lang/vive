@@ -175,6 +175,25 @@ def forward_inputs():
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
+def qualified_inputs(root):
+    path = root / "bounds.vive"
+    path.write_text("""signature Ends(low high:word)
+record Window low high:word derive copy forget
+record Request bounds:Window derive copy forget
+fn width(..bounds:Ends) -> result:word => bounds.high - bounds.low
+pub fn scoped(..bounds:Ends):word => width(bounds.low, bounds.high)?
+pub fn stored(n:word):word
+  row := Request(Window(2, n))
+  invoke width(3, 3, result: end)?
+  return width(row.bounds.low, row.bounds.high)? +% end
+""")
+    for entry, line, text in [("scoped", 5, ".."), ("stored", 8, "..3"), ("stored", 9, "..row")]:
+        edit = query("inspect", path, entry, f"line:{line}", "--shorten")["shorter"]
+        assert edit["text"] == text and edit["trial"]["sameBody"]
+    slots = query("inspect", path, "width", "0")["sites"][0]["slots"]
+    assert [slot["sourceName"] for slot in slots[:2]] == ["bounds.low", "bounds.high"]
+
+
 def compact_bindings(root):
     path = root / "plus.vive"
 
@@ -250,6 +269,7 @@ def check():
         sibling_layout(Path(directory) / "layout")
         policy_loan(Path(directory) / "fallback.vive")
         compact_bindings(Path(directory))
+        qualified_inputs(Path(directory))
         conditional_values(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
     file = "std/owned_deque.vive"

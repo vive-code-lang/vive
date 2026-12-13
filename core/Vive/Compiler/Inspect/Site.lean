@@ -4,6 +4,7 @@ import Vive.Core.Check.Capabilities
 import Vive.Core.Check.Flow
 import Vive.Core.Declarations.Encoding
 import Vive.Core.Declarations.Linked
+import Vive.Core.HostEntry.Carrier
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Instantiation
 import Vive.Core.Requirements.Sites
@@ -67,6 +68,7 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
   let mut held := Array.replicate slots.size ([] : List String)
   for i in [:states.size] do
     for parent in states[i]!.parents do held := held.modify parent (name i :: ·)
+  let label := d.hostLabel
   return d.withExitMasks argCount fun ok err => states.toList.mapIdx fun i s =>
     let slot := slots[i]!
     let state := match s with
@@ -84,7 +86,7 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
     let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters records slot.ty))
     let place := slot.placeHome.map fun (parent,field) =>
       object [("parent",encode (name parent)),("field",encode field)]
-    object [("name", encode slot.name), ("sourceName", encode ((d.sourceSlots.lookup slot.name).getD slot.name)),
+    object [("name", encode slot.name), ("sourceName", encode (label slot.name)),
       ("type", encode slot.ty.spelling), ("state", encode state), ("access", encode access),
       ("origin", dependency), ("declaredOrigin", encode (declaredOrigin slot)),
       ("place", encode place), ("heldBy", encode held[i]!.reverse),

@@ -115,7 +115,10 @@ private def Point.proposals? (site : Point) (p : Checked) : Option (String × Li
   let inputs? := do
     let [target] := atLine.filterMap Correspondence.Link.target | none
     let callee ← p.findProc? target
-    return (callee.decl.args.filter (·.live)).map (·.name)
+    let d := callee.decl
+    let fields := if tokens.any (·.text == "invoke") then d.args else d.args.filter (·.live)
+    let label := d.hostLabel
+    return fields.map fun field => label field.name
   let conversion := atLine.any fun op => op matches .step (.scalar _ (.integer ⟨.bits,_,_⟩ ..)) ..
   let edits := spellingEdits row tokens inputs? conversion
   guard (!edits.isEmpty && !p.procs.any fun r =>

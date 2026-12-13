@@ -34,10 +34,10 @@ private def inputSource? (e : Surface.Expr) (name : String) : Option Supply := d
     if t.isDecimal then return .literal (sign ++ t.text)
   let arg := match e with | .call _ #[value] => value | _ => e
   let (.name root,tail) := Surface.Frame.fieldPath arg | none
-  let path := root.text :: tail
-  guard (path.getLast? == some name)
-  if tail.isEmpty then return .scope
-  return .fields (".".intercalate path.dropLast)
+  let path := ".".intercalate (root.text :: tail)
+  if path == name then return .scope
+  guard (path.endsWith ("." ++ name))
+  return .fields (path.dropRight (name.length + 1))
 
 /-- The same ranges can supply call inputs and tuples of local results. -/
 private abbrev Operand := Nat × Nat × Surface.Expr
@@ -50,7 +50,7 @@ private def located (parse : Surface.Parse Surface.Expr) : Surface.Parse Operand
   return (first.column - 1, last.endColumn - 1, arg)
 
 private def bestRange? (args : Array Operand) (names : List String) (call : Bool) : Option RangeEdit := do
-  guard (!args.any (fun (_,_,e) => Surface.Frame.rangeArgument e))
+  guard (!args.any (fun (_,_,e) => (Surface.Frame.operandRange? e).isSome))
   let mut run : Option (Nat × Supply) := none
   let mut best := none
   let mut saved := 0

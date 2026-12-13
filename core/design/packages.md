@@ -386,7 +386,9 @@ The full input returns 1. The short input returns 0. `signature` reports
 the declared roles and `inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
-`sourceSlots` relates local slot names to declared labels.
+`sourceSlots` relates local slot names to declared labels. For an
+edited group member, the JSON `edits` key is the full path such as
+`price.base`, even if the implementation names that place `acc`.
 
 The [paired test](../tests/integration/packages/interop_policies.py)
 switches to a [Core policy](../tests/integration/packages/mixed/policy-core.vive)
