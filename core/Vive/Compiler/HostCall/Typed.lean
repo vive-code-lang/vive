@@ -101,9 +101,10 @@ def prepareTyped (p : Checked) (root : String) : Result HostEntry := do
   let d := entry.proc.decl
   let objects := d.args.filter fun s => !s.ty.isScalar && !(s.live && borrowed s.ty)
   if !objects.isEmpty then
-    let public_ := entry.program.records.filter (·.canOpenFrom none)
+    let incoming := Foreign.snapshotRecords entry.program.records (input := true)
+    let returned := Foreign.snapshotRecords entry.program.records (input := false)
     for s in objects do
-      unless Foreign.admitsSnapshot public_ s.ty do
+      unless Foreign.admitsSnapshot (if s.live then incoming else returned) s.ty do
         let role := if s.live then s!"input '{d.hostLabel s.name}'" else "result"
         throw s!"{d.location}:1: S_ENTRY: '{d.sourceName}' needs a public copyable {role} for a JSON call"
   return entry

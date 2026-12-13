@@ -340,7 +340,7 @@ pub fn ticks(k:word):word
 
 ### Products, field names and edits
 
-Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Each field must support the requested `derive copy forget` permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
+Types can follow callers. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. Only its declaring module creates the cases. JSON and Rust can observe a sealed result with public payloads and copy and forget permission. Each field must support the requested `derive copy forget` permissions. Dispose records lacking `forget`. Equality needs visible, comparable fields and ignores `repr C` padding. Records, resources and cases share field groups, `..Fields:T` and `places:` defaults. For `variant Delay = After ticks:u16=9 | Now derive zero(ticks: 1)`, `Delay.After()` stores 9, `Delay.After(..0)` stores 0 and `d:Delay := ..0` stores 1.
 
 `region.vive`
 

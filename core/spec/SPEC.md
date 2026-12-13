@@ -3257,7 +3257,8 @@ declaration order. The Rust return type depends on the two ordered lists.
 | Refusal has results and the lists differ | `Result<Success, Refusal>` |
 
 A fresh result can be a scalar, fixed array, record or variant. Every nested
-type must be open to the caller and admit copying and forgetting. The Rust
+type must admit copying and forgetting. Record fields must be open to the
+caller. A variant can be sealed if callers may match its cases. The Rust
 binding names concrete records and variants in its `values` module.
 Record fields keep their source names. Fixed arrays use the binding's
 `Array<T, N>` type with a public `data: [T; N]` field. An empty variant case

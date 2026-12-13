@@ -6491,6 +6491,12 @@ mode mismatch identifies the formal and the required argument form.
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Typed Reference calls.** File and package `run --entry` commands bind live inputs in declaration order. A file lists public procedure re-exports under their selected names in `api`. A typed call, fixed-input build or callable export by that name selects the same defining procedure through any intermediate selections. A normal return gives `status: "ok"` and `result`. An ordinary refusal gives `status: "err"`, `result: null` and any refusal payload in `error`. One value appears directly. Several appear in declared exit order as an array. An empty success gives `[]`. On either exit, named inline edits appear in `edits`. A worker fault gives `status: "trap"` and exit status 1. The `mutableBytes` arrays show completed external writes in argument order, including writes before a fault.
 
+Inline products and variants must grant copying and forgetting at every
+level. Each input requires permission to construct its representation.
+Decoding a result requires permission to inspect it. A `pub sealed variant`
+permits observation of the selected case and its public payload. JSON cannot
+supply such a case as input, even inside another product or variant.
+
 The following encodings apply at every nesting level.
 
 | Value | JSON representation | Example |

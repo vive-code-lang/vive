@@ -141,9 +141,11 @@ reads one snapshot throughout the call. It does not run host callbacks.
 {"status":"ok","result":true,"mutableBytes":[[1]]}
 ```
 
-By-value JSON inputs and results need public representations with copy and
-forget permission. For owners and opaque layouts, write a Vive caller that
-handles the value and returns an observable result.
+By-value JSON inputs and results need copy and forget permission at every
+level. Inputs also need public constructors. A result can include a
+`pub sealed variant` whose cases callers may match. For owners and opaque
+layouts, write a Vive caller that handles the value and returns an observable
+result.
 
 ## Call a package function by its declared types
 

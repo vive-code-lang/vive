@@ -20,6 +20,11 @@ def headerStep (records : List Record) (stores : Bool) : Ty → Option ParamStep
 def headerValue (records : List Record) (t : Ty) (stores := false) : Bool :=
   (t.collectParams (headerStep records stores)).isSome
 
+/-- Decoding a returned variant uses case matching. Constructing an input
+    also needs permission to introduce its cases. -/
+def snapshotRecords (records : List Record) (input : Bool) :=
+  records.filter fun r => r.canOpenFrom none || (!input && r.openCases)
+
 def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
   (t.useParams records .duplicate).isSome && (t.useParams records .forget).isSome &&
   headerValue records t true

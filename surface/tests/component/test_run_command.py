@@ -222,6 +222,25 @@ pub fn other():word
             self.assertEqual(json.loads(reply)['result']['observation'],
                              dict(status='ok', result=match, mutableBytes=[[int(match)]]))
 
+    def test_sealed_case_can_be_observed_but_not_supplied(self):
+        source = """pub sealed variant Permit = Granted units:word | Denied derive copy forget
+pub record Envelope permit:Permit derive copy forget
+pub fn issue():Envelope => Envelope(Permit.Granted(3))
+pub fn spend(take e:Envelope):word
+  unpack e p
+  match p
+    Granted(n) => return n
+    Denied => return 0
+"""
+        envelope = {'permit': {'tag': 'Granted', 'payload': [3]}}
+        requests = [dict(operation='run', path='permit.vive', source=source, entry=entry, inputs=inputs)
+                    for entry, inputs in [('issue', []), ('spend', [envelope])]]
+        replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
+                                          input=''.join(json.dumps(r) + '\n' for r in requests))
+        issued, attempted = map(json.loads, replies.splitlines())
+        self.assertEqual(issued['result']['observation'], dict(status='ok', result=envelope))
+        self.assertEqual(attempted['error']['diagnostic']['code'], 'S_ENTRY')
+
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"
         request = dict(operation="run", path="hidden.vive", source=text, entry="make")

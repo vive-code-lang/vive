@@ -2,7 +2,7 @@
 pub host Source ready:bool count:word
 pub record Item repr C align 32 count:word codes:u8[3] derive copy forget
 pub variant Reply = Empty | Count item:Item | Pair small:u8 large:word derive copy forget
-pub variant Missing = Closed | Denied derive copy forget
+pub sealed variant Missing = Closed | Denied derive copy forget
 
 pub fn lookup(input:Source) -> value:Reply ! reason:Missing
   if !input.ready fail Missing.Denied()

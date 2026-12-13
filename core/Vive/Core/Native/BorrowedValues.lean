@@ -40,7 +40,7 @@ private def declaration (names : Std.HashMap Ty String) (r : Record) (args : Lis
 def Values.prepare (p : Checked) (l : Layout) (outputs : HostResults) (label : String → String) : Result Values := do
   let roots := outputs.fields.filterMap fun (s,_) => if s.ty.isScalar then none else some s.ty
   if roots.isEmpty then return {}
-  let public_ := p.records.filter (·.canOpenFrom none)
+  let public_ := Foreign.snapshotRecords p.records (input := false)
   for t in roots do
     unless Foreign.admitsSnapshot public_ t do throw "a safe Rust result needs public, copyable fields"
   let types := (← headerTypes p roots).filter (!·.isScalar)
