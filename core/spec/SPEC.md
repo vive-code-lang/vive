@@ -3981,8 +3981,9 @@ The same rule names the status ABI's opaque carriers. A copyable value
 uses `vv_snapshot_X`. An owner uses `vv_owned_X`, `vv_read_X` and
 `vv_loan_X` with the corresponding borrow and loan functions. All
 spellings of one type share a carrier, destructor and lifetime.
-A method table can name a reader or loan even when the header has
-no constructor for that type. C++20 also exposes `vv_buf_X` for a
+A method table can name a reader, loan or owner even when the header has
+no constructor for that type. A method that takes it by value publishes
+`vv_take_X` for the transfer. C++20 also exposes `vv_buf_X` for a
 buffer of opaque residents published as `X`.
 
 An included dependency provider header resolves C product and interface names

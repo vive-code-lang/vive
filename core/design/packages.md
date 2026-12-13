@@ -3365,11 +3365,13 @@ the job on either return unless you move it elsewhere. If the callback can throw
 You can pass the owner to other entries of the
 same package. Keep the library loaded until the last owner is released.
 
-In C, `struct vv_take_Print` contains a borrowed address `store` and
+In C, `vv_take_Print` contains a borrowed address `store` and
 the package’s `drop` function. Before returning, dispose with
 `arg.drop(arg.store)` or move the value into a vacant owner with
 `vv_owned_Print job = {*arg.store, arg.drop};`. Only the new owner
 may retain the value. The original address expires when the method returns.
+Both carrier names are available even if the method is the only host
+entry that mentions `Print`.
 
 ### Return an owner from a host method
 

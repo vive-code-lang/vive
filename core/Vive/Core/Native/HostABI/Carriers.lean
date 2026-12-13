@@ -103,6 +103,26 @@ def state (l : Layout) (t : Ty) (owned : Bool) : String :=
     "typedef struct " ++ tag ++ "{ " ++ l.ctype t ++ " value; " ++ live ++ " } " ++ name ++ ";"] ++
     helper ++ ["#endif",""]
 
+private def publicAliases (t name : Ty) (owned : Bool) : Array Object.Declaration := Id.run do
+  let handle := Object.Declaration.typedef (carrier name owned) (carrier t owned)
+  unless owned do return #[handle]
+  let helpers := [s!"typedef {loan t} {loan name};", s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
+    ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
+  return #[handle, .typedef (reader name) (reader t) helpers]
+
+/-- Method tables and ordinary roots use exactly the same carriers. -/
+def carriers (l : Layout) (roots : List Ty) (owned : Ty → Bool) : List Object.Declaration := Id.run do
+  let mut out : Array Object.Declaration := #[]
+  let mut types := #[]
+  for t in roots do
+    let mobile := owned t
+    out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
+    types := types.push (aliasDecl t mobile)
+    for name in l.aliasTypes t do
+      out := out ++ publicAliases t name mobile
+      types := types.push (aliasDecl name mobile)
+  return out.toList ++ [{text := wrappedDeclarations types.toList}]
+
 end Snapshot
 
 private def stateName (ty : Ty) :=
@@ -135,23 +155,26 @@ def ownerResultName : Ty → String
 /-- A transfer names the exact C++ owner. For a fresh result, the package
     provides a vacant state. A buffer result also records the element type. -/
 def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result := false) : String :=
-  let name := if result then ownerResultName ty else transferName ty
+  let spell := if result then ownerResultName else transferName
+  let name := spell ty
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
       let visible := ObjectShape.plainElement records e
       let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias l e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
     | .slots _ => ("vv_slots",[],"::vive::slot_state")
-    | t => (l.ctype t, [Snapshot.state l t true, wrappedDeclarations [Snapshot.aliasDecl t true]],
-            Snapshot.cppType t true)
+    | t => (l.ctype t, (Snapshot.carriers l [t] fun _ => true).map (·.text), Snapshot.cppType t true)
   let guard_ := "VV_DEFINED_" ++ name
   let typed := ["#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif"]
-  let fields :=
-    if !result then
-      ["struct " ++ name ++ " {", "  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"] ++ typed ++ ["};"]
-    else if ty matches .buf _ then
-      ["typedef struct " ++ name ++ " {","  vv_buffer_state state;"] ++ typed ++ ["} " ++ name ++ ";"]
-    else []
+  let fields := if result && !(ty matches .buf _) then [] else
+    let members := if result then ["  vv_buffer_state state;"] else
+      ["  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"]
+    let aliases := match ty with
+      | .buf e => (l.aliasTypes e).map Ty.buf
+      | .slots e => (l.aliasTypes e).map Ty.slots
+      | t => l.aliasTypes t
+    ["typedef struct " ++ name ++ " {"] ++ members ++ typed ++ ["} " ++ name ++ ";"] ++
+      aliases.map (fun a => s!"typedef {name} {spell a};")
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, hostInclude] ++
     [wrappedDeclarations []] ++ decl ++ fields ++ ["#endif"]
 

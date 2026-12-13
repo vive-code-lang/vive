@@ -10,6 +10,42 @@ sys.path.insert(0, str(ROOT / "python"))
 from vive.ffi import Bindings
 
 
+def run_host(app, source):
+    lib = app / "host.a"
+    invoke(app, app.parent / "cache", "build", "--kind", "static", "-o", lib, "--header", app / "host.h")
+    (app / "client.c").write_text('#include "host.h"\n' + source)
+    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", app / "client.c", lib, "-o", app / "check"], check=True)
+    subprocess.run([app / "check"], check=True)
+
+
+def callback_owner(tmp):
+    """A transfer to a refusing C callback still retires its owner exactly once."""
+    app = package(tmp, "press", """pub opaque mobile record Ticket dispose c release_page page:word
+pub interface Shop
+  fn submit(self:&Self, take job:Ticket)
+pub dynamic Printer = Shop
+pub fn print(port:&Printer, page:word)
+  job := Ticket(page)
+  port.submit(move job)?
+""")
+    with (app / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\nprint="vive_print"\n[native]\ntrust=["press@1/lib.vive"]\n')
+    run_host(app, '''
+static uint64_t released;
+void release_page(uint64_t page) { released += page; }
+static bool submit(const void *self, vv_take_Ticket arg) {
+    vv_owned_Ticket ticket = {*arg.store, arg.drop};
+    ticket.drop(&ticket.value);
+    return false;
+}
+int main(void) {
+    const vv_obj_Printer_vtable methods = {submit};
+    const vv_obj_Printer printer = {0, &methods};
+    return vive_print(&printer, 11) || released != 11;
+}
+''')
+
+
 def provider_aliases(tmp):
     """Each C header sees its own Item, even when both callbacks inline together."""
     for name, ty in [("meter", "u8"), ("scale", "word")]:
@@ -33,9 +69,7 @@ headers = {"meter@1/lib.vive" = "meter.h", "scale@1/lib.vive" = "scale.h"}
         (app / (name + ".h")).write_text(
             f"static inline bool read_{name}(const vv_obj_Item *item, uint64_t *out) {{\n"
             "    *out = item->field_value; return true;\n}\n")
-    lib = app / "total.a"
-    invoke(app, tmp / "weights-cache", "build", "--kind", "static", "-o", lib, "--header", app / "total.h")
-    (app / "client.c").write_text('''#include "total.h"
+    run_host(app, '''
 int main(void) {
     vv_obj_Light a = {.field_value = 1};
     vv_obj_Heavy b = {.field_value = 512};
@@ -43,8 +77,6 @@ int main(void) {
     return !(vive_total(&a, &b, &total) && total == 513);
 }
 ''')
-    subprocess.run(["cc", "-std=c11", "-I", ROOT / "core/runtime", app / "client.c", lib, "-o", app / "check"], check=True)
-    subprocess.run([app / "check"], check=True)
 
 
 def renamed_edit(tmp):
@@ -301,4 +333,4 @@ def signed_domain_calls(tmp):
 
 if __name__ == "__main__":
     run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
-        signed_domain_calls, provider_aliases)
+        signed_domain_calls, provider_aliases, callback_owner)

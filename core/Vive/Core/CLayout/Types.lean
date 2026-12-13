@@ -92,6 +92,16 @@ structure Layout where
   /-- Published names for canonical nominal types. -/
   productAliases : Std.HashMap String (List String) := {}
 
+/-- The public object writer supplies both the C declaration and its
+    identity. Other fragments keep their position in the host header. -/
+structure Object.Declaration where
+  text : String
+  publicName : Option String := none
+  aliasOf : Option String := none
+
+def Object.Declaration.typedef (name target : String) (helpers : List String := []) : Object.Declaration :=
+  ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩
+
 def Layout.aliasTypes (l : Layout) : Ty → List Ty
   | .named n args => (l.productAliases.getD n []).map fun label => .named label args
   | _ => []

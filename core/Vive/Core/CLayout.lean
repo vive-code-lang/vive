@@ -215,18 +215,8 @@ def TypeExtent.shift (e : TypeExtent) (offset : Nat) : TypeExtent :=
 
 namespace Object
 
-/-- The public object writer supplies both the C declaration and its
-    identity. Other fragments keep their position in the host header. -/
-structure Declaration where
-  text : String
-  publicName : Option String := none
-  aliasOf : Option String := none
-
 def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
   {text, publicName := if l.isPublicObject t then some (objectName t) else none}
-
-def Declaration.typedef (name target : String) (helpers : List String := []) : Declaration :=
-  ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩
 
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
