@@ -2512,7 +2512,7 @@ An opaque record or resource reserves its representation for the defining module
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
-can declare `private adjust open in edit-row.vive x:word -> y:word = x +% 1`.
+can declare `fn adjust open in edit-row.vive (x:word):word => x +% 1`.
 To call `adjust(x)?`, the sibling must import `row.vive` directly
 or transitively. The two headers must originate in the named files.
 An ordinary local or public binding takes precedence. If the lookup

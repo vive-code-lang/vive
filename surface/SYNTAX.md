@@ -1716,27 +1716,36 @@ it needs.
 
 ```vive
 pub opaque record Row open in edit-row.vive value:word
-private adjust open in edit-row.vive x:word -> y:word = x +% 1
+pub fn make(n:word):Row => Row(n)
+fn adjust open in edit-row.vive (x:word):word => x +% 1
 ```
 
 In `edit-row.vive`, import the storage module.
 
 ```vive
-pub imports row
-fn advance(edit item:Row)
+pub import row (Row, make)
+pub fn advance(edit item:Row):word
   with edit item as v
     v = adjust(v)?
+  return item.value
 ```
 
-The grant loads neither file. With `pub imports`, callers get both
-modules’ public operations. They cannot open `Row` or call `adjust`
-directly. A sibling that uses `imports` keeps the public operations of
-`row.vive` out of its own exports.
+The grant loads neither file. `pub import` selects and re-exports
+`Row` and `make`. Use `import` to keep the selections local. Only the
+owner and its named sibling can open `Row` or call `adjust`.
+This client returns 42.
+
+```vive
+import "edit-row.vive" (make, advance)
+pub fn answer():word
+  using item := make(41)?
+  return advance(edit item)?
+```
 
 [Hash map storage](../core/std/owned_map_storage.vive) uses the same
 grants for its bucket, entry and lookup. Importing
 [the larger module](../core/std/owned_map_core.vive) also gives
-callers cursors and disjoint edits. [Access checks](../core/tests/integration/packages/scoped_imports.py)
+callers cursors and disjoint edits. [Access checks](../core/tests/integration/packages/import_files.py)
 
 ### Declare a record layout
 

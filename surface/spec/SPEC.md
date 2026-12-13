@@ -1405,11 +1405,11 @@ and [checked example](../../core/tests/integration/source_forms/logical_calls/pl
 
 ### Open records and borrow their fields
 
-An opaque record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `pub opaque record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/import_files.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
+An opaque record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `pub opaque record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub import row (Row)` to re-export the type. The sibling can publish operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/import_files.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
-can declare `private adjust open in edit-row.vive x:word -> y:word = x +% 1`.
+can declare `fn adjust open in edit-row.vive (x:word):word => x +% 1`.
 To call `adjust(x)?`, the sibling must import `row.vive` directly
 or transitively. The two headers must originate in the named files.
 An ordinary local or public binding takes precedence. If the lookup
