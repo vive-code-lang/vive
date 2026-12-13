@@ -27,6 +27,13 @@ theorem selected_valid (h : Integer.checkedPlan? op = some p) :
   all_goals simp [ValidCheck,ValidCompute,ValidOperand,bits]
   all_goals first | omega | cases s : r.signed <;> simp [s]
 
+theorem selected_right (h : Integer.checkedPlan? op = some p) :
+    p.rightRep = op.rightRep ∧ ((p.compute matches .quotient | .remainder _) → p.rightRep = p.src) := by
+  obtain ⟨fn,r,d⟩ := op
+  cases fn <;> simp only [Integer.checkedPlan?,Option.some.injEq] at h <;>
+    first | contradiction | subst p
+  all_goals exact ⟨rfl,by intro div; first | rfl | contradiction⟩
+
 theorem operand_eval {get : Lookup} (hx : Eval get x tx a) (hy : Eval get y ty b) (h : ValidOperand arg) :
     ∃ t v, Eval get (ScalarC.operand arg x y) t v ∧ Compiler.operand arg a b = some v := by
   cases arg with
@@ -57,12 +64,13 @@ theorem computed_range (h : Compiler.compute c src dst a b = .value n) : InRange
 
 variable {a b : Int} {k : Continuation}
 
-theorem compute_exec (valid : ValidCompute src c)
+theorem compute_exec (same : (c matches .quotient | .remainder _) → rhs = src)
+    (valid : ValidCompute src c)
     (hx : Eval ((initial store dst).lookup addr) x (.fixed src) a)
-    (hy : Eval ((initial store dst).lookup addr) y (.fixed src) b)
+    (hy : Eval ((initial store dst).lookup addr) y (.fixed rhs) b)
     (tx : TypeOf ((initial store dst).lookup addr) x (.fixed src))
-    (ty : TypeOf ((initial store dst).lookup addr) y (.fixed src))
-    (ha : InRange src a) (hb : InRange src b)
+    (ty : TypeOf ((initial store dst).lookup addr) y (.fixed rhs))
+    (ha : InRange src a) (hb : InRange rhs b)
     (defined : Compiler.compute c src dst a b ≠ .undefined) :
     (ScalarC.compute c x y no).exec addr k (initial store dst) =
       thenStage store dst no k (Compiler.compute c src dst a b) := by
@@ -83,6 +91,8 @@ theorem compute_exec (valid : ValidCompute src c)
     simp only [Compiler.compute, ScalarC.compute, if_pos (show (intWord b).toNat &&& m < src.bits from count)]
     exact assign_temp (eval_shr hx hy valid count)
   | quotient =>
+    have align := same rfl
+    subst rhs
     have ok : b ≠ 0 ∧ InRange src (a.tdiv b) := by
       apply Classical.byContradiction; intro bad
       exact defined (if_neg bad)
@@ -90,6 +100,8 @@ theorem compute_exec (valid : ValidCompute src c)
     rw [if_pos ok]
     exact assign_temp (eval_div hx hy ha hb ok.1 ok.2)
   | remainder signed =>
+    have align := same rfl
+    subst rhs
     by_cases neg : signed && b == -1
     · obtain ⟨rfl,min⟩ := Bool.and_eq_true_iff.mp neg
       have minus := beq_iff_eq.mp min

@@ -18,7 +18,7 @@ private theorem resolve (st : Match ctx base m s c) (types : IntTypes ctx op x y
     (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out) :
     let reads := fun get a b =>
       Renderer.Eval get (.cast (.fixed op.src) h.left) (.fixed op.src) a ∧
-      Renderer.Eval get (.cast (.fixed op.src) h.right) (.fixed op.src) b
+      Renderer.Eval get (.cast (.fixed op.rightRep) h.right) (.fixed op.rightRep) b
     ∃ a b, out = resultOf dst op.dst s m (meaning op a b) ∧
       reads (inner ctx c op.dst.rep) a b ∧ reads (C.Objects.Machine.lookup ctx.vars c) a b := by
   obtain ⟨lx,ry,_⟩ := operands args
@@ -28,8 +28,10 @@ private theorem resolve (st : Match ctx base m s c) (types : IntTypes ctx op x y
     cases right : readInteger s y with
     | error => simp [runOp,scalarResult,left,right,bind,Except.bind] at ran
     | ok v =>
-      obtain ⟨a,rfl,ha,x₁,x₂⟩ := argument st types.2.1 lx left op.dst.rep
-      obtain ⟨b,rfl,hb,y₁,y₂⟩ := argument st types.2.2.1 ry right op.dst.rep
+      obtain ⟨a,rfl,ha,x₁,x₂⟩ := argument st types.2.1 lx left op.dst.rep (.inl rfl)
+      have rep : op.rightRep = ctx.rightStorage op y ∨ op.rightRep = IntDomain.word.rep := by
+        by_cases count : op.fn.shifts <;> simp [IntOp.rightRep,Scope.rightStorage,count]
+      obtain ⟨b,rfl,hb,y₁,y₂⟩ := argument st types.2.2.1 ry right op.dst.rep rep
       refine ⟨a,b,?_,⟨x₂,y₂⟩,x₁,y₁⟩
       cases eq : meaning op a b <;>
         simpa [resultOf,runOp,scalarResult,left,right,eval_eq op a b types.1 ha hb,eq,bind,Except.bind,pure,Except.pure] using ran.symm
@@ -65,7 +67,7 @@ theorem integer (h : Match ctx base m s c) (rule : Integral ctx op x y dst yes n
     have target := (operands cert.inputs).2.2
     have cell := types.2.2.2.1
     have writes := writable (c := c) cell types.2.2.2.2 target
-    let ready : Reads (project ctx.vars c) (address ctx.vars) cert.args op.src op.dst.rep a b := ⟨left,right,writes⟩
+    let ready : Reads (project ctx.vars c) (address ctx.vars) cert.args op.src op.rightRep op.dst.rep a b := ⟨left,right,writes⟩
     have done := block_correct (yes := yes) (no := no) cert.selected (commonType same) types.1 ready
     rw [←Option.some.inj cert.parsed] at done
     simp only [Block.eval,C.Objects.Machine.fragment,done,bind,Option.bind,pure,Option.pure_def]

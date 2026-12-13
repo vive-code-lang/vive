@@ -51,7 +51,14 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
     refine ⟨int_arg domain a regs.2, ?_⟩
     rcases b with ⟨_, rfl⟩ | ⟨_, typed⟩
     · trivial
-    · exact int_arg domain typed regs.1
+    unfold Env.rightArg at typed
+    split at typed
+    · cases y with
+      | lit _ => trivial
+      | reg i =>
+        obtain ⟨count,base⟩ := Option.isSome_iff_exists.mp typed.2
+        exact int_arg (assign := false) base ⟨typed.1,rfl⟩ regs.1
+    exact int_arg domain typed regs.1
   case boolSet => trivial
   case octetOfWord | fromBits | ofWord =>
     specialize ws rfl

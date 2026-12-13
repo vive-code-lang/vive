@@ -96,7 +96,10 @@ theorem Monomorphic.closed_scalar (mono : Monomorphic p) (typed : WellTyped p ro
   have member := (Typing.reachable_typed typed atPC).1
   have closed := closed_slot (typed.atProc _ member).1.1 (mono q member)
   have opened := (local_operands typed atPC site).1.1.1
-  rcases opened with h | h <;> cases (closed _).symm.trans h
+  rcases opened with h | h
+  · cases (closed _).symm.trans h
+  obtain ⟨i,_,open_ty⟩ := List.any_eq_true.mp h
+  cases (closed i).symm.trans open_ty
 
 theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.procs)
     (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none)

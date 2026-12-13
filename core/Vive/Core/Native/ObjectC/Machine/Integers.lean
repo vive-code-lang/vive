@@ -19,8 +19,17 @@ instance : Decidable (Scope.integer ctx r x) := by unfold Scope.integer; split <
 
 def mutable (ctx : Scope) (i : Nat) := (ctx.vars[i]?).any (!·.constant)
 
+def Scope.rightStorage (ctx : Scope) (op : IntOp) (y : Arg) :=
+  if op.fn.shifts then
+    match y with
+    | .reg i => match ctx.kind i with
+      | .number (.integer r) => r
+      | _ => op.src
+    | .lit _ => IntDomain.word.rep
+  else op.src
+
 abbrev IntTypes (s : Scope) (op : IntOp) (x y : Arg) (i : Nat) (k : Storage) :=
-  ValidDomain op.dst ∧ s.integer op.src x ∧ s.integer op.src y ∧ s.cell k i ∧ mutable s i
+  ValidDomain op.dst ∧ s.integer op.src x ∧ s.integer (s.rightStorage op y) y ∧ s.cell k i ∧ mutable s i
 
 def physicalType (op : IntOp) := if op.fn.compares then Storage.flag else .integer op.dst.rep
 

@@ -61,7 +61,7 @@ theorem wrapping (op : Binary) (f : Int → Int → Int)
     simp only [t,converted,wrapped,←law]
   simpa only [t,representation,narrow _ _ _ len] using (Stores.convert result (.fixed d)).cast
 
-theorem shift_left (hx : Eval get x (.fixed r) a) (hy : Eval get y (.fixed r) b) (d : IntRep) :
+theorem shift_left (hx : Eval get x (.fixed r) a) (hy : Eval get y t₂ b) (d : IntRep) :
     Stores get (.cast (.fixed d) (.binary .shl (.cast .u64 x) (count (r.bits-1) y))) (.fixed d)
       (represent d (a * 2^(b % (r.bits : Int)).toNat)) := by
   let k := masked b (r.bits-1)
@@ -78,7 +78,7 @@ theorem shift_left (hx : Eval get x (.fixed r) a) (hy : Eval get y (.fixed r) b)
   rw [if_pos (by omega)]
   exact congrArg (fun z => some (Number.mk .u64 z)) reduce_
 
-theorem shift_right (hx : Eval get x (.fixed r) a) (hy : Eval get y (.fixed r) b) (d : IntRep) :
+theorem shift_right (hx : Eval get x (.fixed r) a) (hy : Eval get y t₂ b) (d : IntRep) :
     Stores get (.binary .shr x (count (r.bits-1) y)) (.fixed d) (represent d (a / 2^(b % (r.bits : Int)).toNat)) := by
   obtain ⟨bound,small⟩ := count_valid r b
   have result := Stores.convert (eval_shr hx hy bound small) (.fixed d)

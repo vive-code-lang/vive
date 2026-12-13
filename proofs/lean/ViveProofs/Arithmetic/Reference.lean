@@ -55,7 +55,7 @@ def successor (f : Frame) (d : IntDomain) (dst yes no : Nat) : Option Int → Fr
     memory and the call stack. -/
 theorem advance_integer (f : Frame)
     (site : f.proc.code[f.pc]? = some (.step (.scalar dst (.integer op lhs rhs)) yes no))
-    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b)
+    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.rightRep b)
     (left : readInteger f.slots lhs = .ok (intWord a))
     (right : readInteger f.slots rhs = .ok (intWord b)) :
     advance p policy f stack mem =
@@ -93,7 +93,7 @@ theorem continuation_iff (ran : advance p policy f stack mem = .ok (.next next s
     same provider state, final memory and terminal result. -/
 theorem execution_integer_iff (f : Frame)
     (site : f.proc.code[f.pc]? = some (.step (.scalar dst (.integer op lhs rhs)) yes no))
-    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b)
+    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.rightRep b)
     (left : readInteger f.slots lhs = .ok (intWord a))
     (right : readInteger f.slots rhs = .ok (intWord b)) :
     Provider.Execution p policy oracle f stack mem host result final state ↔

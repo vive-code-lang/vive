@@ -50,7 +50,7 @@ theorem emitted_checked
     (resolved : Check.resolveInteger scope fn dest args = .ok (.scalar dst (.integer op x y)))
     (checked : fn.checked) :
     ∃ plan, checkedPlan? op = some plan ∧ Renders op plan ∧
-      ∀ a b, Representable op.dst → InRange op.src a → InRange op.src b →
+      ∀ a b, Representable op.dst → InRange op.src a → InRange op.rightRep b →
         run plan a b = outcome (meaning op a b) := by
   obtain ⟨name, same⟩ := resolved_same resolved checked
   have valid : (checkedPlan? op).isSome := by rw [checked_plan_iff, name]; exact checked
@@ -82,7 +82,7 @@ theorem reachable_checked (typed : Typing.WellTyped p root notes) (atSite : AtIn
 theorem native_execution_iff (f : Frame)
     (site : f.proc.code[f.pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
     (selected : checkedPlan? op = some plan) (same : op.fn ≠ .cast → op.src = op.dst.rep)
-    (hd : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b)
+    (hd : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.rightRep b)
     (left : readInteger f.slots x = .ok (intWord a))
     (right : readInteger f.slots y = .ok (intWord b)) :
     Provider.Execution p policy oracle f stack mem host result final state ↔

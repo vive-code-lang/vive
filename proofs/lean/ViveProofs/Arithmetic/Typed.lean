@@ -24,11 +24,12 @@ def IntegerFrame (g : Typing.Env) (held : Typing.Frame) (slots : Slots) : Prop :
       Representable d ∧ (Typing.Holds held i true →
         ∃ n, d.contains n ∧ slots[i]? = some (some (integerValue d (intWord n))))
 
-/-- The source operands decoded from the incoming frame. -/
+/-- The data and right operand in the incoming frame. A count
+    retains all 64 encoded bits, as in `shift_eval`. -/
 structure IntegerInputs (slots : Slots) (op : IntOp) (lhs rhs : Arg) (a b : Int) : Prop where
   valid : Representable op.dst
   ha : InRange op.src a
-  hb : InRange op.src b
+  hb : InRange op.rightRep b
   left : readInteger slots lhs = .ok (intWord a)
   right : readInteger slots rhs = .ok (intWord b)
   assignment : op.fn == .set → op.dst.contains a
@@ -53,6 +54,27 @@ private theorem read_operand (aligned : IntegerFrame g held slots) (domain : ty.
       exact represent_range ..
     · rw [typed.1]
       rfl
+
+theorem count_word (w : UInt64) : InRange IntDomain.word.rep w.toNat ∧ intWord w.toNat = w := by
+  have limit := w.toNat_lt
+  refine ⟨?_, UInt64.toNat_inj.mp ?_⟩
+  · change 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ 2^64-1
+    omega
+  rw [encode_nat]
+  omega
+
+private theorem read_count (aligned : IntegerFrame g held slots) (typed : g.countArg arg)
+    (live : ∀ i, arg = .reg i → Typing.Holds held i true) :
+    ∃ b, InRange IntDomain.word.rep b ∧ readInteger slots arg = .ok (intWord b) := by
+  have got : ∃ w, readInteger slots arg = .ok w := by
+    cases arg with
+    | lit w => exact ⟨w,rfl⟩
+    | reg i =>
+      obtain ⟨d,domain⟩ := Option.isSome_iff_exists.mp typed.2
+      obtain ⟨n,_,read,_⟩ := read_operand aligned domain (.reg i) false live ⟨typed.1,rfl⟩
+      exact ⟨_,read⟩
+  obtain ⟨w,read⟩ := got
+  exact ⟨w.toNat,(count_word w).1,by rw [(count_word w).2]; exact read⟩
 
 private theorem destination (typed : Typing.HasOperands g (.scalar dst (.integer op a b))) :
     dst < g.slots.size := by
@@ -85,7 +107,7 @@ theorem typed_rep (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
     rw [Option.some.inj source, domain] at target
     rw [← Option.some.inj target, src]
 
-/-- Checked arithmetic uses a common representation for the operands and
+/-- Checked arithmetic uses the data representation for the
     destination. A cast carries its own source representation. -/
 theorem typed_same (typed : Typing.HasOperands g (.scalar dst (.integer op a b)))
     (checked : op.fn.checked) (notCast : op.fn ≠ .cast) : op.src = op.dst.rep := by
@@ -116,13 +138,18 @@ theorem typed_inputs (typed : Typing.HasOperands g (.scalar dst (.integer op lhs
     exact assign h
   rw [src] at ha
   rcases right with ⟨_, rfl⟩ | ⟨_, right⟩
-  · have zero : InRange op.src 0 := by
-      obtain ⟨signed, width⟩ := op.src
+  · have zero : InRange op.rightRep 0 := by
+      obtain ⟨signed, width⟩ := op.rightRep
       cases signed <;> cases width <;> decide
     exact ⟨a, 0, valid, ha, zero, readLeft, rfl, assignment, typed_same typed⟩
-  · obtain ⟨b, hb, readRight, _⟩ :=
-      read_operand aligned domain rhs false rightLive (by cases rhs <;> exact right)
-    exact ⟨a, b, valid, ha, src ▸ hb, readLeft, readRight, assignment, typed_same typed⟩
+  · unfold Typing.Env.rightArg at right
+    by_cases count : op.fn.shifts
+    · rw [if_pos count] at right
+      obtain ⟨b,hb,v⟩ := read_count aligned right rightLive
+      exact ⟨a,b,valid,ha,by simpa [IntOp.rightRep,count] using hb,readLeft,v,assignment,typed_same typed⟩
+    rw [if_neg count] at right
+    obtain ⟨b,hb,v,_⟩ := read_operand aligned domain rhs false rightLive (by cases rhs <;> exact right)
+    exact ⟨a,b,valid,ha,by simpa [IntOp.rightRep,count,src] using hb,readLeft,v,assignment,typed_same typed⟩
 
 private theorem update_integer (g : Typing.Env) (held : Typing.Frame) (dst : Nat)
     (op : IntOp) (a b : Arg) :

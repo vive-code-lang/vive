@@ -23,9 +23,9 @@ variable {args : ScalarC.Operands} {op : IntOp} {p : Integer.CheckedPlan}
     object exists, with the indicated type, and is writable. Its
     previous contents can be uninitialized. -/
 structure Reads (store : Store) (addr : Address) (args : ScalarC.Operands)
-    (src dst : IntRep) (a b : Int) : Prop where
+    (src rhs dst : IntRep) (a b : Int) : Prop where
   left : Eval ((initial store dst).lookup addr) (.cast (.fixed src) args.left) (.fixed src) a
-  right : Eval ((initial store dst).lookup addr) (.cast (.fixed src) args.right) (.fixed src) b
+  right : Eval ((initial store dst).lookup addr) (.cast (.fixed rhs) args.right) (.fixed rhs) b
   writable : Writable store addr args.dst dst
 
 theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed r) a) :
@@ -40,7 +40,8 @@ theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed 
     exact convert_range (.fixed r) _
 
 private theorem block_exec (arithmetic : ¬p.checksSource) (check : ValidCheck p.src p.precheck) (stage : ValidCompute p.src p.compute)
-    (reads : Reads store addr args p.src p.dst.rep a b) (hd : Representable p.dst)
+    (same : (p.compute matches .quotient | .remainder _) → p.rightRep = p.src)
+    (reads : Reads store addr args p.src p.rightRep p.dst.rep a b) (hd : Representable p.dst)
     (defined : Compiler.run p a b ≠ .undefined) :
     (ScalarC.staged p args yes no).exec addr store = result store addr args.dst p.dst.rep yes no (Compiler.run p a b) := by
   have ha := cast_range reads.left
@@ -52,7 +53,7 @@ private theorem block_exec (arithmetic : ¬p.checksSource) (check : ValidCheck p
   simp only [Compiler.run, if_neg refuse] at defined ⊢
   have ok : Compiler.compute p.compute p.src p.dst.rep a b ≠ .undefined :=
     fun h => defined (by rw [h]; rfl)
-  rw [List.cons_append, execute_cons, compute_exec stage reads.left reads.right rfl rfl ha hb ok]
+  rw [List.cons_append, execute_cons, compute_exec same stage reads.left reads.right rfl rfl ha hb ok]
   cases h : Compiler.compute p.compute p.src p.dst.rep a b with
   | undefined => contradiction
   | refused => rfl
@@ -62,13 +63,14 @@ private theorem block_exec (arithmetic : ¬p.checksSource) (check : ValidCheck p
     and implements its mathematical result, even with an in-place
     destination. -/
 theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .cast → op.src = op.dst.rep)
-    (hd : Representable op.dst) (reads : Reads store addr args op.src op.dst.rep a b) :
+    (hd : Representable op.dst) (reads : Reads store addr args op.src op.rightRep op.dst.rep a b) :
     (ScalarC.block p args yes no).exec addr store =
       some (finish store addr args.dst op.dst.rep yes no (meaning op a b)) := by
   have plan := Compiler.plan_correct h same hd (cast_range reads.left) (cast_range reads.right)
   obtain ⟨src,dst,check,stage⟩ := selected_valid h
   have defined : Compiler.run p a b ≠ .undefined := by rw [plan]; cases meaning op a b <;> simp [Compiler.outcome]
-  rw [← src, ← dst] at reads
+  obtain ⟨right,common⟩ := selected_right h
+  rw [← src, ← right, ← dst] at reads
   rw [← dst] at hd
   unfold ScalarC.block
   split
@@ -76,7 +78,7 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
     have right := reads.right
     rw [zero.2] at right
     have z := eval_cast_eq (get := (initial store p.dst.rep).lookup addr)
-      (eval_literal (t := .u64) (n := 0) (by decide)) (fits_zero (.fixed p.src))
+      (eval_literal (t := .u64) (n := 0) (by decide)) (fits_zero (.fixed p.rightRep))
     have eq : b = 0 := by simpa using right.symm.trans z
     subst b
     have bad : Compiler.rejects p.precheck a 0 := by
@@ -100,7 +102,7 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
       rfl
     · rw [if_neg ok,if_neg ok]
       rfl
-  · rw [block_exec cv check stage reads hd defined, plan, result_outcome, dst]
+  · rw [block_exec cv check stage common reads hd defined, plan, result_outcome, dst]
 
 /-- Executing the entire validated C text produces the correct jump and
     external store. Success writes precisely the destination object and
@@ -108,7 +110,7 @@ theorem block_correct (h : Integer.checkedPlan? op = some p) (same : op.fn ≠ .
     destination. The parser and target semantics are in Vive.C.Scalar. -/
 theorem checked_text (c : ScalarC.Certificate h op x y dst yes no (Vive.C.Scalar.Parser.parseFragment text))
     (same : op.fn ≠ .cast → op.src = op.dst.rep) (hd : Representable op.dst)
-    (reads : Reads store addr c.args op.src op.dst.rep a b) :
+    (reads : Reads store addr c.args op.src op.rightRep op.dst.rep a b) :
     execText text addr store =
       some (finish store addr c.args.dst op.dst.rep yes no (meaning op a b)) := by
   simp only [execText, c.parsed]

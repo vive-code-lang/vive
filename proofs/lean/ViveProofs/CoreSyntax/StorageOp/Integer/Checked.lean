@@ -36,7 +36,7 @@ theorem lexical_on (names : NamesOn s (spelling fn::out::args)) (read : Accepted
   · obtain ⟨_,rfl,_,x,_⟩ := shape
     exact ⟨(names.get out) i target,Input.valid_on (names.get _) x,rfl⟩
   · obtain ⟨_,_,rfl,_,_,x,y,_⟩ := shape
-    exact ⟨(names.get out) i target,Input.valid_on (names.get _) x,Input.valid_on (names.get _) y,rfl⟩
+    exact ⟨(names.get out) i target,Input.valid_on (names.get _) x,RightInput.valid_on (names.get _) y,rfl⟩
 
 theorem lexical (names : Names s) (read : Accepted s fn out args op) :
     integerOps.accepts (spelling fn::out::args) :=

@@ -16,12 +16,11 @@ theorem checked_plan_iff (op : IntOp) : (checkedPlan? op).isSome = op.fn.checked
     outside its declared interval. -/
 theorem plan_correct (selected : checkedPlan? op = some plan)
     (same : op.fn ≠ .cast → op.src = op.dst.rep)
-    (hd : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b) :
+    (hd : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.rightRep b) :
     run plan a b = outcome (meaning op a b) := by
   obtain ⟨fn, src, d⟩ := op
   change Representable d at hd
   change InRange src a at ha
-  change InRange src b at hb
   change fn ≠ .cast → src = d.rep at same
   cases fn <;> simp only [checkedPlan?, Option.some.injEq] at selected <;>
     first | contradiction | subst plan

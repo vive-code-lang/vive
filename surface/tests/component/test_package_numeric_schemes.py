@@ -116,6 +116,17 @@ class PackageNumericSchemes(PackageCase):
                         row = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', json.dumps(args))
                         self.assertEqual(row, {'status': 'ok', 'result': value})
 
+    def test_masked_shift_requires_a_width_only_for_the_data(self):
+        with workspace(PACKET, 'library', 'client_byte') as root:
+            (root / 'library/source.vive').write_text(
+                'module extrema\npub fn shift<T:integer,K:integer>(x:T, k:K):T => x <<% k\n')
+            client = root / 'client_byte'
+            (client / 'source.vive').write_text('module client\nimport scheme_library.extrema as e\n'
+                'pub domain Count = -1..=256\npub fn run(x:u8, k:Count):u8 => e.shift(x, k)?\n')
+            with self.offline(root):
+                row = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '[3,-1]')
+                self.assertEqual(row, {'status': 'ok', 'result': 128})
+
     def test_definition_is_checked_without_a_caller(self):
         with workspace(PACKET, 'library') as root:
             library = root / 'library'

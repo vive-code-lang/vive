@@ -116,11 +116,19 @@ private def Site.numericUses (q : CheckedProc) (s : Site) : List Use := Id.run d
       else if fn.wordInput || target == source then [target] else [target,source]
     return types.map fun t => use (.property .floating t)
   | .integer fn =>
+    let source := if fn.shifts then target else source
     let mut needs := [Predicate.property .integer source]
     if !fn.compares && target != source then needs := .property .integer target :: needs
     if fn == .bits then needs := .integerLimit source .width :: needs
     if let some limit := IntegerLimit.bits? fn then needs := .integerLimit target limit :: needs
-    for literal in args do
+    if fn.shifts then
+      match args[1]! with
+      | .reg i => needs := .property .integer q.decl.slots[i]!.ty :: needs
+      | .value n =>
+        let count : Ty := if n < 0 then .ofIntDomain (.full ⟨true,.u64⟩) else .word
+        needs := .integerLimit count (.operand n) :: needs
+      | .endpoint _ => pure ()
+    for literal in (if fn.shifts then args.take 1 else args) do
       let .value value := literal | continue
       needs := .integerLimit source (if fn == .set then .stored value else .operand value) :: needs
     return needs.map use

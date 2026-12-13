@@ -49,7 +49,7 @@ private theorem openedFloat (opened : openFloating d name dst inputs)
     (tag : FloatFn.ofName? name = some fn) (index : d.index dst = .ok i)
     (read : inputs.mapM (floatInput d fn) = .ok xs) :
     ((d.slot i).ty matches .var _) ∨
-      ((d.slot ((OpenArg.reads (xs.map floatArg)).head?.getD i)).ty matches .var _) := by
+      (OpenArg.reads (xs.map floatArg)).any (fun j => (d.slot j).ty matches .var _) := by
   simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,index] at opened
   rcases opened.2 with target | ⟨op,head⟩
   · exact .inl target
@@ -68,12 +68,13 @@ private theorem openedFloat (opened : openFloating d name dst inputs)
       | cons a rest =>
         rw [List.map_cons,hit,List.map_cons] at pair
         cases Except.ok.inj (List.cons.inj pair).1
-        simpa [access,OpenArg.reads,OpenArg.reg?,floatArg] using head
+        apply List.any_eq_true.mpr
+        exact ⟨j,by simp [OpenArg.reads,OpenArg.reg?,floatArg],by simpa [access] using head⟩
 
 theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
     resolveScalar d name dst inputs = .ok op ∨
     ∃ fn i xs, d.index dst = .ok i ∧ inputs.mapM (floatInput d fn) = .ok xs ∧
-      ((((d.slot i).ty matches .var _) ∨ ((d.slot ((OpenArg.reads (xs.map floatArg)).head?.getD i)).ty matches .var _)) ∧
+      ((((d.slot i).ty matches .var _) ∨ (OpenArg.reads (xs.map floatArg)).any (fun j => (d.slot j).ty matches .var _)) ∧
         fn.accepts (d.slot i).ty ((xs.map floatArg).map (OpenArg.map fun j => (d.slot j).ty))) ∧
       op = .openScalar i (.floating fn) (xs.map floatArg) := by
   by_cases opened : openFloating d name dst inputs <;>

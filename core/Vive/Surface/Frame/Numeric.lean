@@ -341,7 +341,7 @@ def RecordShapes.selectionType? (shapes : RecordShapes) (a b : Expr)
   (some (shapes.operandType a b x y)).filter shapes.fixedInteger
 
 /-- Select a typed operation from the data operands, then the context.
-    A fixed-width count can require conversion even for word data. -/
+    A typed count selects an integer shift even for word data. -/
 def RecordShapes.fixedOperation? (shapes : RecordShapes) (op : String)
     (left right target : Option String) : Option String :=
   if (IntegerOp.shift? op).isSome then
@@ -349,38 +349,5 @@ def RecordShapes.fixedOperation? (shapes : RecordShapes) (op : String)
     if right.any shapes.fixedInteger then some (data.getD "word")
     else data.filter shapes.fixedInteger
   else (left <|> right <|> target).filter shapes.fixedInteger
-
-/-- Counts at or above the width have the same checked refusal.
-    Masked shifts observe only the residue. -/
-def literalShiftCount (r : Core.IntRep) (checked : Bool) (n : Nat) : Nat :=
-  if checked then min n r.bits else n % r.bits
-
-/-- Core integer slots agree on a single type. A checked count may
-    narrow only by a checked conversion. A masked count needs just
-    the low bits. For refined data, shift in the underlying type and
-    check the result before committing to the original destination. -/
-def RecordShapes.shift {m : Type → Type} [Monad m] (shapes : RecordShapes)
-    (checked : Bool) (ty : String) (left right : Option String) (dst x y : String)
-    (slot : String → m String) (convert : Option Core.IntDomain → String → String → m Unit)
-    (compute : String → String → String → m Unit) : m Unit := do
-  if shapes.integerFit right (some ty) matches .identity then return ← compute dst x y
-  let some data := shapes.scalar? ty | return ← compute dst x y
-  let some dom := data.intDomain? | return ← compute dst x y
-  let some count := right | do
-    let .ok (some k) := Core.wordLiteral? y | return ← compute dst x y
-    let operand := if k.toNat ≤ dom.rep.upper.toNat then y else toString (literalShiftCount dom.rep checked k.toNat)
-    compute dst x operand
-  let refined := checked && !dom.unrestricted && !nominalInteger data
-  let carrier := if refined then dom.rep.spelling else ty
-  let full := Core.IntDomain.full dom.rep
-  let k ← slot carrier
-  convert (if checked then shapes.widening? count carrier else some full) k y
-  if !refined then return ← compute dst x k
-  let v ← slot carrier
-  if left.isSome then
-    convert (some full) v x
-    compute v v k
-  else compute v x k
-  convert none dst v
 
 end Vive.Surface.Frame

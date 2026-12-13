@@ -22,7 +22,7 @@ private theorem count_eq {r : IntRep} (valid : 0 ≤ b ∧ b < (r.bits : Int)) :
   have small := bits_le r
   rw [encode_nat, Int.emod_eq_of_lt valid.1 (by omega)]
 
-private theorem count_guard (d : IntDomain) (s : Stage) (a b : Int) (hb : InRange d.rep b) :
+private theorem count_guard (d : IntDomain) (s : Stage) (a b : Int) (hb : InRange count b) :
     run ⟨d.rep, d, .count d.rep.bits, s⟩ a b =
       if 0 ≤ b ∧ b < (d.rep.bits : Int) then finish d (compute s d.rep d.rep a b) else .refused := by
   simp [run, rejects, ← shift_valid d.rep b hb]
@@ -65,7 +65,7 @@ private theorem right_fits (r : IntRep) (a : Int) (k : Nat) (ha : InRange r a) :
 /-- A bad count refuses before the unsigned shift. Otherwise the builtin
     and the refinement admit exactly the mathematical product. -/
 theorem shiftLeft_correct (d : IntDomain) (a b : Int) (hd : Representable d)
-    (_ha : InRange d.rep a) (hb : InRange d.rep b) :
+    (_ha : InRange d.rep a) (hb : InRange count b) :
     run ⟨d.rep, d, .count d.rep.bits, .overflow .mul .left (.scale 63)⟩ a b =
       outcome (if 0 ≤ b ∧ b < (d.rep.bits : Int) then checked d (a * 2 ^ b.toNat) else none) := by
   rw [count_guard d _ a b hb]
@@ -78,7 +78,7 @@ theorem shiftLeft_correct (d : IntDomain) (a b : Int) (hd : Representable d)
 /-- The masked count stays below the source width. The native arithmetic
     shift computes the floor quotient and the refinement decides the exit. -/
 theorem shiftRight_correct (d : IntDomain) (a b : Int) (_hd : Representable d)
-    (ha : InRange d.rep a) (hb : InRange d.rep b) :
+    (ha : InRange d.rep a) (hb : InRange count b) :
     run ⟨d.rep, d, .count d.rep.bits, .shiftRight (d.rep.bits - 1)⟩ a b =
       outcome (if 0 ≤ b ∧ b < (d.rep.bits : Int) then checked d (a / 2 ^ b.toNat) else none) := by
   rw [count_guard d _ a b hb]

@@ -31,15 +31,15 @@ theorem resolve_iff : resolveInteger s fn out args = .ok op ↔ Meaning s fn out
     by_cases yes : Enabled fn dst
     case neg => rw [if_neg (mt enabled_iff.mp yes)] at more; cases more
     rw [if_pos (enabled_iff.mpr yes)] at more
-    obtain ⟨values,inputs,eq⟩ := bind_iff.mp more
+    obtain ⟨⟨x,y⟩,inputs,eq⟩ := bind_iff.mp more
     exact ⟨i,dst,t,src,index,result_iff.mp target,source_iff.mp source,domain_iff.mp domain,yes,
-      arguments_iff.mp ⟨beq_iff_eq.mp count,values,inputs,Except.ok.inj eq⟩⟩
+      arguments_iff.mp ⟨beq_iff_eq.mp count,(x,y),inputs,Except.ok.inj eq⟩⟩
   · rintro ⟨i,dst,t,src,index,target,source,domain,yes,read⟩
-    obtain ⟨count,values,inputs,rfl⟩ := arguments_iff.mpr read
+    obtain ⟨count,⟨x,y⟩,inputs,rfl⟩ := arguments_iff.mpr read
     refine bind_iff.mpr ⟨i,index,bind_iff.mpr ⟨dst,result_iff.mpr target,?_⟩⟩
     simp only [count,beq_self_eq_true,↓reduceIte,pure_bind]
     refine bind_iff.mpr ⟨t,source_iff.mpr source,bind_iff.mpr ⟨src,domain_iff.mpr domain,?_⟩⟩
     rw [if_pos (enabled_iff.mpr yes)]
-    exact bind_iff.mpr ⟨values,inputs,rfl⟩
+    exact bind_iff.mpr ⟨(x,y),inputs,rfl⟩
 
 end ViveProofs.CoreSyntax.StorageOp.Integer

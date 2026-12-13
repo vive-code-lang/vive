@@ -310,14 +310,8 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     let context := (← dest.mapM placeType).join <|> expected
     if let some ty := types.fixedOperation? t.text left right context then
       let opcode := op.fixedOpcode
-      let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
       return ← scalarResult s ty dest expected fun dst => numericChecks s checked do
-        if (IntegerOp.shift? t.text).isSome then
-          let shift := if types.isWord ty then fun out a b => do
-            discard <| Observe.calculate t a b (wordArithmetic s op a b (some out))
-          else compute
-          types.shift checked ty left right dst x y freshSlot (integerInto s) shift
-        else compute dst x y
+        emit s ([opcode,dst,x,y] ++ if checked then ["?"] else [])
   numericChecks s checked (Observe.calculate t x y (wordArithmetic s op x y dest))
 
 /-- The byte operation checks the entire field. Its implicit offset must

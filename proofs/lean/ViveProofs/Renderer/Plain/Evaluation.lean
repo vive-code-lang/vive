@@ -20,7 +20,7 @@ variable {get : Lookup} {op : IntOp} {x y rhs : Expr} {a b : Int}
 theorem evaluates (sel : expression? op x y = some rhs) (shape : Compatible op)
     (dest : op.fn.compares = false → t = .fixed op.dst.rep)
     (hx : Eval get (.cast (.fixed op.src) x) (.fixed op.src) a)
-    (hy : Eval get (.cast (.fixed op.src) y) (.fixed op.src) b) :
+    (hy : Eval get (.cast (.fixed op.rightRep) y) (.fixed op.rightRep) b) :
     ∃ n, meaning op a b = some n ∧ Stores get rhs t n := by
   have ha := cast_range hx
   have hb := cast_range hy

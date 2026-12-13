@@ -59,13 +59,15 @@ def meaning (op : IntOp) (a b : Int) : Option Int :=
   | .le => some (if a ≤ b then 1 else 0)
 
 /-- Encoding a negative integer as a word cannot turn it into a legal count. -/
-theorem shift_valid (r : IntRep) (n : Int) (h : InRange r n) :
+theorem shift_valid (r : IntRep) (n : Int) (h : InRange count n) :
     (intWord n).toNat < r.bits ↔ 0 ≤ n ∧ n < (r.bits : Int) := by
   rw [encode_nat]
-  obtain ⟨signed, width⟩ := r
-  cases signed <;> cases width <;>
-    simp [InRange, IntRep.lower, IntRep.upper, IntRep.bits, IR.WordWidth.bits] at h ⊢ <;>
-    omega
+  have width : r.bits ≤ 64 := by
+    unfold IntRep.bits
+    cases r.width <;> decide
+  obtain ⟨sign,storage⟩ := count
+  cases sign <;> cases storage <;>
+    simp [InRange,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits] at h <;> omega
 
 /-- Every supported width divides the carrier modulus, so reducing a count
     modulo the width commutes with encoding, even for negative counts. -/
@@ -97,22 +99,15 @@ private theorem represent_bool (r : IntRep) (p : Prop) [Decidable p] :
     represent r (if p then 1 else 0) = (if p then 1 else 0) :=
   represent_id r _ (bool_range r p)
 
-/-- Exact correspondence including refusal and the encoded result on success. -/
-theorem eval_eq (op : IntOp) (a b : Int) (dst : Representable op.dst)
-    (ha : InRange op.src a) (hb : InRange op.src b) :
+/-- Checked and masked shifts interpret an independently typed count.
+    Encoding a signed count preserves both refusal and its residue. -/
+theorem shift_eval (op : IntOp) (a b : Int) (shift : op.fn.shifts) (dst : Representable op.dst)
+    (ha : InRange op.src a) (hb : InRange count b) :
     op.eval (intWord a) (intWord b) = (meaning op a b).map intWord := by
-  obtain ⟨fn, src, d⟩ := op
+  obtain ⟨fn,src,d⟩ := op
   have xa := decode_exact src a ha
-  have xb := decode_exact src b hb
-  cases fn <;>
-    simp +decide [IntOp.eval, IntFn.checked, meaning, xa, xb, decode_encode,
-      checked_encoded d dst, represent_bool, shift_count,
-      -UInt64.toNat_and, -UInt64.toNat_or, -UInt64.toNat_xor]
-  case band => exact congrArg intWord (represent_and d.rep a b)
-  case bor => exact congrArg intWord (represent_or d.rep a b)
-  case xor => exact congrArg intWord (represent_xor d.rep a b)
-  case div | rem =>
-    by_cases zero : b = 0 <;> simp [zero, checked_encoded d dst]
+  cases fn <;> try contradiction
+  all_goals simp +decide [IntOp.eval,IntFn.checked,meaning,xa,decode_encode,shift_count]
   case shiftL | shiftR =>
     have valid := shift_valid src b hb
     by_cases legal : 0 ≤ b ∧ b < (src.bits : Int)
@@ -120,6 +115,27 @@ theorem eval_eq (op : IntOp) (a b : Int) (dst : Representable op.dst)
       simp [legal, small, Int.emod_eq_of_lt legal.1 legal.2, checked_encoded d dst]
     · have large : src.bits ≤ (intWord b).toNat := Nat.le_of_not_gt (mt valid.mp legal)
       simp [legal, large]
+
+/-- Exact correspondence including refusal and the encoded result on success. -/
+theorem eval_eq (op : IntOp) (a b : Int) (dst : Representable op.dst)
+    (ha : InRange op.src a) (hb : InRange op.rightRep b) :
+    op.eval (intWord a) (intWord b) = (meaning op a b).map intWord := by
+  by_cases shift : op.fn.shifts
+  · exact shift_eval op a b shift dst ha hb
+  rw [IntOp.rightRep,if_neg shift] at hb
+  obtain ⟨fn, src, d⟩ := op
+  have xa := decode_exact src a ha
+  have xb := decode_exact src b hb
+  cases fn <;>
+    simp +decide [IntOp.eval, IntFn.checked, meaning, xa, xb, decode_encode,
+      checked_encoded d dst, represent_bool, shift_count,
+      -UInt64.toNat_and, -UInt64.toNat_or, -UInt64.toNat_xor]
+  all_goals first
+    | contradiction
+    | exact congrArg intWord (represent_and d.rep a b)
+    | exact congrArg intWord (represent_or d.rep a b)
+    | exact congrArg intWord (represent_xor d.rep a b)
+    | by_cases zero : b = 0 <;> simp [zero, checked_encoded d dst]
 
 private theorem checked_contains (dst : Representable d) (ok : checked d n = some x) :
     d.contains x := by
@@ -167,7 +183,7 @@ theorem meaning_contains (dst : Representable op.dst)
 
 /-- Decoding the result recovers the mathematical value, including signed results. -/
 theorem eval_decoded (op : IntOp) (a b : Int) (dst : Representable op.dst)
-    (ha : InRange op.src a) (hb : InRange op.src b) :
+    (ha : InRange op.src a) (hb : InRange op.rightRep b) :
     (op.eval (intWord a) (intWord b)).map op.dst.rep.decode = meaning op a b := by
   rw [eval_eq op a b dst ha hb]
   cases h : meaning op a b with

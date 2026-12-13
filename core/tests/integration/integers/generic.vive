@@ -69,3 +69,15 @@ pub fn change(x:i8):u8
   state := x
   step(edit state)?
   return convert<i8,u8>(state)?
+
+fn shift<T:integer,K:integer>(x:T, k:K):T => x >> k
+fn wrap<T:integer>(x:T, k:word):T => x <<% k
+fn bit<K:integer>(k:K):u8 => 1 << k
+fn large<T:integer>(x:T):T => x >> 256
+
+pub domain Distance = -3..=31
+pub fn shifted(x:i8, k:i16):i8 => shift(x, k)?
+pub fn half(x:Band, k:word):Band => shift(x, k)?
+pub fn wrapped(x:u8, k:word):u8 => wrap(x, k)?
+pub fn bit_at(k:Distance):u8 => bit(k)?
+pub fn oversized_count(x:u8):u8 => large(x)?

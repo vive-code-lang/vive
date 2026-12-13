@@ -3991,7 +3991,9 @@ to complement eight bits and check the result against the interval.
 
 **S-NUMERIC-004 and S-NUMERIC-009 — Checked shifts.** The data
 determines the result type and width. The count has its own integer
-type. Checked shifts require 0 ≤ count < width, even when the data
+type, which can be a separate parameter as in
+`fn shift<T:integer,K:integer>(x:T, k:K):T => x >> k`.
+Checked shifts require 0 ≤ count < width, even when the data
 is zero. `x << k` multiplies by 2ᵏ and checks that the result fits.
 `x >> k` divides by 2ᵏ and rounds down. In `i64`, shifting −7
 right by 1 gives −4, while dividing it by 2 gives −3.
@@ -4000,7 +4002,7 @@ With `x:u8`, `x >> 8` refuses. Convert the data first with
 `word(x) >> 8` to use a 64-bit width. At signed width 64, `-1 << 63`
 gives −2⁶³, while `1 << 63` exceeds the signed maximum.
 
-`<<%` and `>>%` require an unrestricted integer. They reduce the
+`<<%` and `>>%` require unrestricted integer data. They reduce the
 count modulo the data width. Left shift discards high bits. Right shift
 fills with zero bits for unsigned data and with the sign bit for signed
 data. At width 64, `4 <<% 66` gives 16. At signed width 8, shifting

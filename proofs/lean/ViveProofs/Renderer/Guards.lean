@@ -14,8 +14,8 @@ def ValidCheck (r : IntRep) : Native.Integer.Precheck → Prop
   | .divisor (some n) => r.signed ∧ n = r.lower
   | _ => True
 
-theorem checks_exec (hx : Eval (s.lookup addr) x (.fixed r) a) (hy : Eval (s.lookup addr) y (.fixed r) b)
-    (ha : InRange r a) (hb : InRange r b) (valid : ValidCheck r g) :
+theorem checks_exec {g : Native.Integer.Precheck} (hx : Eval (s.lookup addr) x (.fixed r) a) (hy : Eval (s.lookup addr) y (.fixed (g.rightRep r)) b)
+    (ha : InRange r a) (hb : InRange (g.rightRep r) b) (valid : ValidCheck r g) :
     execute addr (Native.ScalarC.checks g x y no) k s =
       if Compiler.rejects g a b then some ⟨no,s.store⟩ else k s := by
   cases g with

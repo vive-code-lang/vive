@@ -61,7 +61,7 @@ theorem plan_scale (h : mask < 64) :
     Nat.mod_eq_of_lt small, Nat.shiftLeft_eq, Nat.one_mul, Nat.mod_eq_of_lt fit, Int.natCast_pow]
   rfl
 
-theorem eval_shr (hx : Eval get x (.fixed r) a) (hy : Eval get y (.fixed r) b)
+theorem eval_shr (hx : Eval get x (.fixed r) a) (hy : Eval get y t b)
     (h : mask < 64) (k : masked b mask < r.bits) :
     Eval get (.binary .shr x (count mask y)) (CType.fixed r).promote (a >>> masked b mask) := by
   have wide := (bits_bound r).2

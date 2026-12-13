@@ -71,15 +71,25 @@ private theorem inputs_iff {xs : List String} : xs.mapM (openOperand s t) = .ok 
   rw [Result.mapM_ok_iff]
   induction xs generalizing args <;> cases args <;> simp_all [OpenInputs,open_operand_iff]
 
+def ShiftInputs (s : OperandScope) (t : Ty) (xs : List String) (args : List (OpenArg Nat)) :=
+  ∃ x y k a b, xs = [x,y] ∧ CountType s y k ∧ k.admitsInteger ∧ OpenInput s t x a ∧ OpenInput s k y b ∧ [a,b] = args
+
 def OpenArgs (s : OperandScope) (fn : IntFn) (t : Ty) (xs : List String) (args : List (OpenArg Nat)) :=
   (∃ upper, Endpoint s fn t xs upper ∧ args = [.endpoint upper]) ∨
-    (¬∃ upper, Endpoint s fn t xs upper) ∧ OpenInputs s t xs args
+    (¬∃ upper, Endpoint s fn t xs upper) ∧
+      if fn.shifts then ShiftInputs s t xs args else OpenInputs s t xs args
 
 theorem OpenArgs.valid (read : OpenArgs s fn t xs args) (w : String) (hit : w ∈ xs) (names : Named s w) :
     Role.integer.valid w := by
   rcases read with ⟨_,ep,_⟩ | ⟨no,ordinary⟩
   · exact ep.valid hit
   clear no
+  split at ordinary
+  · obtain ⟨_,_,_,_,_,rfl,_,_,left,right,_⟩ := ordinary
+    rcases List.mem_cons.mp hit with rfl | h
+    · exact left.valid names
+    cases List.mem_singleton.mp h
+    exact right.valid names
   induction xs generalizing args with
   | nil => contradiction
   | cons x xs ih =>
@@ -88,15 +98,36 @@ theorem OpenArgs.valid (read : OpenArgs s fn t xs args) (w : String) (hit : w �
     · exact ordinary.1.valid names
     exact ih mem ordinary.2
 
-private theorem args_iff : openInputs s fn t xs = .ok args ↔ OpenArgs s fn t xs args := by
+private theorem args_iff (size : xs.length = (if fn.unary then 1 else 2)) : openInputs s fn t xs = .ok args ↔ OpenArgs s fn t xs args := by
   simp only [OpenArgs, ←endpoint_iff]
   cases hit : integerEndpoint? s fn t xs with
-  | some upper => simp [openInputs,hit,pure,Except.pure,eq_comm]
-  | none => simp [openInputs,hit,inputs_iff]
+  | some upper => simp [openInputs,hit,pure,Except.pure]; exact eq_comm
+  | none =>
+    by_cases shift : fn.shifts
+    case neg => simp [openInputs,hit,shift,inputs_iff]
+    have binary : fn.unary = false := by cases fn <;> first | rfl | contradiction
+    simp [binary] at size
+    cases xs <;> try contradiction
+    rename_i a rest
+    obtain ⟨b,rfl⟩ := List.length_eq_one_iff.mp (Nat.succ.inj size)
+    have shape : ShiftInputs s t [a,b] args ↔ (s.countType b).admitsInteger ∧
+        ∃ x, OpenInput s t a x ∧ ∃ y, OpenInput s (s.countType b) b y ∧ [x,y] = args := by
+      simp [ShiftInputs,←count_iff,exists_and_left,and_assoc]
+    by_cases count : (s.countType b).admitsInteger <;>
+      simp [openInputs,hit,shift,shape,count,Header.bind_iff,open_operand_iff,List.head!,pure,Except.pure]
+
+def OpenDistance (s : OperandScope) (fn : IntFn) (xs : List String) :=
+  fn.shifts ∧ ∃ y n, xs[1]? = some y ∧ CountType s y (.var n)
+
+private theorem open_distance : openCount s fn xs ↔ OpenDistance s fn xs := by
+  simp only [openCount,OpenDistance,Bool.and_eq_true,←count_iff]
+  cases xs[1]? <;> simp
+  rename_i text
+  cases s.countType text <;> simp
 
 def Open (s : OperandScope) (fn : IntFn) (out : String) (args : List String) (op : Op) :=
   s.decl.params ≠ [] ∧ ∃ i t inputs, SystemOp.Place s out i ∧ Source s fn (s.slot i).ty args t ∧
-    ((∃ n, (s.slot i).ty = .var n) ∨ ∃ n, t = .var n) ∧
+    (((∃ n, (s.slot i).ty = .var n) ∨ ∃ n, t = .var n) ∨ OpenDistance s fn args) ∧
     (if fn.compares then (s.slot i).ty = .boolean else (s.slot i).ty.admitsInteger) ∧
     t.admitsInteger ∧ args.length = (if fn.unary then 1 else 2) ∧ OpenArgs s fn t args inputs ∧
     op = .openScalar i (.integer fn) inputs
@@ -123,6 +154,19 @@ private theorem closed (target : ResultDomain fn t d) (source : Domain u s) : op
   · rw [target.1]; cases source <;> rfl
   cases target.2 <;> cases source <;> rfl
 
+private theorem closedCount (h : Arguments fn s t src args build op) : openCount s fn args = false := by
+  by_cases shift : fn.shifts
+  case neg => simp [openCount,shift]
+  have binary : fn.unary = false := by cases fn <;> first | rfl | contradiction
+  simp only [Arguments,binary,Bool.false_eq_true,↓reduceIte] at h
+  obtain ⟨_,b,rfl,_,_,_,read,_⟩ := h
+  simp only [RightInput,shift,↓reduceIte,←count_iff] at read
+  obtain ⟨_,_,rfl,ty,_⟩ := read
+  have fixed : (s.countType b matches .var _) = false := by
+    generalize s.countType b = k at ty ⊢
+    cases ty <;> rfl
+  simpa [openCount,shift] using fixed
+
 theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out args op := by
   constructor
   · intro ok
@@ -130,7 +174,7 @@ theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out ar
     · exact .inl (resolve_iff.mp ok)
     obtain ⟨i,index,ok⟩ := Result.bind_ok ok
     obtain ⟨t,origin,ok⟩ := Result.bind_ok ok
-    by_cases opened : openIntegerTypes (s.slot i).ty t <;> simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
+    by_cases opened : (openIntegerTypes (s.slot i).ty t || openCount s fn args) = true <;> simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
     case neg => exact .inl (resolve_iff.mp ok)
     obtain ⟨⟨⟩,target,ok⟩ := Result.bind_ok ok
     by_cases source_ : t.admitsInteger <;> simp only [source_,Bool.false_eq_true,↓reduceIte] at ok
@@ -139,15 +183,17 @@ theorem typed_iff : typedInteger s fn out args = .ok op ↔ Accepted s fn out ar
       simp only [size_,Bool.false_eq_true,↓reduceIte] at ok
     case neg => contradiction
     obtain ⟨inputs,reads,eq⟩ := Result.bind_ok ok
-    exact .inr ⟨by simpa using empty,i,t,inputs,index,source_iff.mp origin,open_iff.mp opened,
-      target_iff.mp target, source_,eq_of_beq size_,args_iff.mp reads,(Except.ok.inj eq).symm⟩
+    exact .inr ⟨by simpa using empty,i,t,inputs,index,source_iff.mp origin,by simpa only [Bool.or_eq_true,open_iff,open_distance] using opened,
+      target_iff.mp target, source_,eq_of_beq size_,(args_iff (eq_of_beq size_)).mp reads,(Except.ok.inj eq).symm⟩
   · rintro (ground | ⟨params,i,t,inputs,index,origin,opened,target,source_,size_,reads,rfl⟩)
     · have ok := resolve_iff.mpr ground
-      obtain ⟨i,_,t,_,index,dst,origin,src,_⟩ := ground
+      obtain ⟨i,_,t,_,index,dst,origin,src,_,operands⟩ := ground
       change s.index out = .ok i at index
-      simp [typedInteger,index,source_iff.mpr origin,closed dst src,ok,bind,Except.bind,pure,Except.pure]
+      simp [typedInteger,index,source_iff.mpr origin,closed dst src,closedCount operands,ok,bind,Except.bind,pure,Except.pure]
     change s.index out = .ok i at index
-    simp [typedInteger,params,index,source_iff.mpr origin,open_iff.mpr opened,target_iff.mpr target,
-      source_,size_,args_iff.mpr reads,bind,Except.bind,pure,Except.pure]
+    have variable_ : (openIntegerTypes (s.slot i).ty t || openCount s fn args) = true := by
+      simpa only [Bool.or_eq_true,open_iff,open_distance] using opened
+    simp [typedInteger,params,index,source_iff.mpr origin,variable_,target_iff.mpr target,
+      source_,size_,(args_iff size_).mpr reads,bind,Except.bind,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.StorageOp.Integer

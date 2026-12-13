@@ -35,16 +35,10 @@ theorem operands (hargs : h.operands x y dst = some args) :
   cases hargs
   exact ⟨rfl,rfl,rfl⟩
 
-theorem intWord_nat (w : UInt64) : intWord w.toNat = w := by
-  apply UInt64.toNat_inj.mp
-  rw [encode_nat]
-  have lt := w.toNat_lt
-  omega
+theorem intWord_nat (w : UInt64) : intWord w.toNat = w := (count_word w).2
 
-theorem word_range (w : UInt64) : 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ CType.u64.upper := by
-  change 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ 2^64-1
-  have lt := w.toNat_lt
-  omega
+theorem word_range (w : UInt64) : 0 ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ CType.u64.upper :=
+  (count_word w).1
 
 theorem cast_bits {get : Lookup} (e : Eval get expr t v) (bits : intWord v = intWord n)
     (hn : InRange r n) : Eval get (.cast (.fixed r) expr) (.fixed r) n := by
@@ -78,7 +72,7 @@ theorem Encodes.operand (live : Encodes h addr store slots) (src : h.arg x = som
 
 theorem Encodes.reads (live : Encodes h addr store slots) (hargs : h.operands x y dst = some args)
     (writes : Writable store addr args.dst op.dst.rep) (inputs : IntegerInputs slots op x y a b) :
-    Reads store addr args op.src op.dst.rep a b := by
+    Reads store addr args op.src op.rightRep op.dst.rep a b := by
   obtain ⟨x,y,_⟩ := operands hargs
   exact ⟨live.operand x inputs.left inputs.ha, live.operand y inputs.right inputs.hb,writes⟩
 

@@ -90,6 +90,7 @@ def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
   letI := frame.targets.present
   letI := vars.hasType
   letI := vars.argType
+  letI := vars.rightType
   match i,b with
   | .step (.divmod q r x y) yes no,b =>
     if h : Division.Certifies frame.plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none

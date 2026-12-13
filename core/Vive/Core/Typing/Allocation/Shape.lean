@@ -27,6 +27,13 @@ private theorem source_domain (m : r.Typed g.slots) (a b : Arg) :
 private theorem integer (m : r.Typed g.slots) (a : Arg) : g.intArg t src assign (r.argument a) ↔ g.intArg t src assign a := by
   cases a <;> simp [ReadMap.argument,Env.intArg,view m.words,m.words.width]
 
+private theorem right (m : r.Typed g.slots) (b : Arg) :
+    g.rightArg fn t src (r.argument b) ↔ g.rightArg fn t src b := by
+  unfold Env.rightArg
+  split
+  · cases b <;> simp [ReadMap.argument,Env.countArg,view m.words,m.words.width]
+  exact integer m b
+
 private theorem cleared (r : ReadMap) : r.operand .clear = id := rfl
 private theorem address (r : ReadMap) : r.operand .address = id := rfl
 private theorem written (r : ReadMap) : r.operand .write = id := rfl
@@ -38,9 +45,8 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
   case call => exact call r h
   case openScalar d fn args =>
     let f := r.operand .read
-    have regs : OpenArg.reads (args.map (OpenArg.map f)) = (OpenArg.reads args).map f := by
-      clear h
-      induction args with
+    have regs (xs : List (OpenArg Nat)) : OpenArg.reads (xs.map (OpenArg.map f)) = (OpenArg.reads xs).map f := by
+      induction xs with
       | nil => rfl
       | cons a as ih =>
         cases a <;> simp_all [OpenArg.reads,OpenArg.reg?,OpenArg.map,OpenArg.traverse,Id.run]
@@ -50,7 +56,8 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
     have mapped : r.operation (.openScalar d fn args) = .openScalar d fn (args.map (OpenArg.map f)) := by
       simp [ReadMap.operation,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,OpenArg.map,f,written]
     rw [mapped]
-    cases fn <;> simp only [Shape,regs,List.length_map,List.forall_mem_map,List.map_map,tys] at h ⊢
+    cases fn <;> simp only [Shape,← List.map_take,← List.map_drop,regs,List.length_map,
+      List.any_map,List.forall_mem_map,List.map_map,tys,Function.comp_def] at h ⊢
     all_goals cases ids : OpenArg.reads args <;> simpa [ids,f,ReadMap.operand,view m.places] using h
   case' destination op | object op | host op | protocol op | bank op => cases op <;> try exact h
   case' returnOctets _ _ edit => cases edit
@@ -60,6 +67,6 @@ theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) 
   all_goals
     simpa only [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,ScalarOp.traverse,
       pure_bind,Id.run,Shape,Scalar,Destination,Object,Host,Protocol,Bank,view m.places,projection m.places,
-      source_domain m,integer m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken,address] using h
+      source_domain m,integer m,right m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken,address] using h
 
 end Vive.Core.Typing.Allocation

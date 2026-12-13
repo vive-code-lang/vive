@@ -44,8 +44,25 @@ def integerOperand (scope : OperandScope) (source : Ty) (src : IntDomain) (assig
     return .lit (intWord n)
   return .reg (← scope.typed text source)
 
-/-- Slot operands agree exactly. Literal operands have the selected integer
-    representation. Only direct assignment must also satisfy its refinement. -/
+def OperandScope.countType (scope : OperandScope) (text : String) : Ty :=
+  match scope.integerRegister? text with
+  | some i => (scope.slot i).ty
+  | none => if text.startsWith "-" then .ofIntDomain (.full ⟨true,.u64⟩) else .word
+
+def rightOperand (scope : OperandScope) (op : IntFn) (source : Ty) (src : IntDomain) (y : String) : Result Arg := do
+  if op.shifts then
+    let count := scope.countType y
+    integerOperand scope count (← integerDomain count) false y
+  else integerOperand scope source src false y
+
+def integerArguments (scope : OperandScope) (op : IntFn) (source : Ty) (src : IntDomain)
+    (args : List String) : Result (Arg × Arg) := do
+  let x ← integerOperand scope source src (op == .set) args.head!
+  let y ← if op.unary then pure (.lit 0) else rightOperand scope op source src args[1]!
+  return (x,y)
+
+/-- Data slots agree exactly. A shift count has its own representation.
+    Only direct assignment must satisfy the destination refinement. -/
 def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
   let i ← scope.index out
   let target := (scope.slot i).ty
@@ -55,8 +72,8 @@ def resolveInteger (scope : OperandScope) (op : IntFn) (out : String) (args : Li
   let src ← integerDomain source
   unless op.checked || op == .set || dst.unrestricted do
     throw "bit operations require an unrestricted integer result"
-  let operands ← args.mapM (integerOperand scope source src (op == .set))
-  return .scalar i (.integer ⟨op,src.rep,dst⟩ operands.head! (operands[1]?.getD (.lit 0)))
+  let (x,y) ← integerArguments scope op source src args
+  return .scalar i (.integer ⟨op,src.rep,dst⟩ x y)
 
 /-- Exact literals constrain the eventual carrier. Only register operands
     have a storage location to read in the polymorphic frame. -/
@@ -78,6 +95,10 @@ def integerEndpoint? (s : OperandScope) (fn : IntFn) (t : Ty) (xs : List String)
 def openInputs (scope : OperandScope) (fn : IntFn) (t : Ty) (args : List String) :
     Result (List (OpenArg Nat)) := do
   if let some upper := integerEndpoint? scope fn t args then return [.endpoint upper]
+  if fn.shifts then
+    let count := scope.countType args[1]!
+    unless count.admitsInteger do throw s!"expected an integer, found {count.spelling}"
+    return [← openOperand scope t args.head!, ← openOperand scope count args[1]!]
   args.mapM (openOperand scope t)
 
 def openIntegerTarget (op : IntFn) (dst : Slot) : Result Unit := do
@@ -86,6 +107,9 @@ def openIntegerTarget (op : IntFn) (dst : Slot) : Result Unit := do
 
 def openIntegerTypes (dst src : Ty) := (dst matches .var _) || (src matches .var _)
 
+def openCount (scope : OperandScope) (fn : IntFn) (args : List String) : Bool :=
+  fn.shifts && args[1]?.any (fun name => scope.countType name matches .var _)
+
 /-- Specialization rechecks this instruction after substituting every slot
     type. No width or signedness is chosen for an open parameter. -/
 def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List String) : Result Op := do
@@ -93,7 +117,7 @@ def typedInteger (scope : OperandScope) (op : IntFn) (out : String) (args : List
   let i ← scope.index out
   let target := (scope.slot i).ty
   let source ← integerSource scope op target args
-  unless openIntegerTypes target source do return ← resolveInteger scope op out args
+  unless openIntegerTypes target source || openCount scope op args do return ← resolveInteger scope op out args
   openIntegerTarget op (scope.slot i)
   unless source.admitsInteger do throw s!"expected an integer, found {source.spelling}"
   unless args.length == (if op.unary then 1 else 2) do throw "wrong integer operand count"

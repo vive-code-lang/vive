@@ -22,7 +22,7 @@ theorem compiled (plain : op.fn.checked = false) (shape : Compatible op)
     (src : (ScalarC.homes e).operands x y i = some args)
     (target : op.fn.compares = false → ty = .fixed op.dst.rep)
     (left : Eval (lookup addr store) (.cast (.fixed op.src) args.left) (.fixed op.src) a)
-    (right : Eval (lookup addr store) (.cast (.fixed op.src) args.right) (.fixed op.src) b)
+    (right : Eval (lookup addr store) (.cast (.fixed op.rightRep) args.right) (.fixed op.rightRep) b)
     (slot : store (addr args.dst) = some ⟨ty,old,true⟩) :
     ∃ stmt n, Instructions.emitOp e plans pc (.scalar i (.integer op x y)) yes no mode gate fits32 = .ok stmt ∧
       meaning op a b = some n ∧ ∀ uses,

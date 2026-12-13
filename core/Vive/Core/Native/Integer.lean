@@ -37,7 +37,7 @@ def wrapRep (d : IntRep) : IntRep :=
 
 def expression (op : IntOp) (x y : String) : String :=
   let a := cast op.src x
-  let b := cast op.src y
+  let b := cast op.rightRep y
   let unsigned := match op.fn with
     | .wrapAdd | .wrapSub | .wrapMul => "(" ++ (wrapRep op.dst.rep).ctype ++ ")"
     | _ => "(uint64_t)"
@@ -83,6 +83,11 @@ structure CheckedPlan where
   dst : IntDomain
   precheck : Precheck
   compute : Stage
+
+def Precheck.rightRep (g : Precheck) (src : IntRep) : IntRep :=
+  if g matches .count _ then IntDomain.word.rep else src
+
+def CheckedPlan.rightRep (p : CheckedPlan) := p.precheck.rightRep p.src
 
 def CheckedPlan.checksDivisor (p : CheckedPlan) : Bool :=
   p.precheck matches .divisor _
@@ -142,7 +147,7 @@ def Precheck.render (g : Precheck) (a b : String) (refused compute : C.Statement
     Refusal preserves it even when it aliases an operand. -/
 def CheckedPlan.render (p : CheckedPlan) (x y dst : String) (refused : C.Statement) : C.Statement :=
   let a := cast p.src x
-  let b := cast p.src y
+  let b := cast p.rightRep y
   let tests := fun d value => C.Statement.join "" ((invalid d value).map (reject refused))
   let checked := if p.checksSource then
       tests p.sourceDomain a ++ C.Statement.text ("value = " ++ a ++ "; ")

@@ -15,10 +15,14 @@ if __name__ == '__main__':
     cover('slot_value', 'sourceEvaluation')
     cover('next_step', 'sourceFramed')
     cover('zero_divisor', 'renderedExport')
-    cover('signed_edge', 'sourceProgram', HERE / 'generic.vive')
-    cover('flip_byte', 'sourceFramed', HERE / 'generic.vive')
-    cover('signed_pattern', 'sourceProgram', HERE / 'generic.vive')
-    cover('bucket_signed', 'sourceProgram', HERE / 'generic.vive')
+    cover('shift', 'renderedExport')
+    generic = HERE / 'generic.vive'
+    cover('signed_edge', 'sourceProgram', generic)
+    cover('flip_byte', 'sourceFramed', generic)
+    cover('signed_pattern', 'sourceProgram', generic)
+    cover('bucket_signed', 'sourceProgram', generic)
+    cover('shifted', 'sourceFramed', generic)
+    cover('bit_at', 'sourceProgram', generic)
     client = CORE.parent / 'surface/tests/inference/public-numeric-schemes/client_a.vive'
     cover('run_repeat', 'sourceProgram', client)
     cover('run_adjust', 'sourceProgram', client)

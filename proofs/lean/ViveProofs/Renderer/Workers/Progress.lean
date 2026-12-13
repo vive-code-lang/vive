@@ -36,7 +36,7 @@ private theorem copy_supplies (op : Copy i src dst mv) (post : Supplied held slo
   | duplicate => exact post.write
   | move => exact post.move
 
-private theorem reads_integer (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.ArgType w op.src y)
+private theorem reads_integer (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.RightType w op y)
     (check : Typing.Reads g held (.scalar dst (.integer op x y)))
     (supplied : Supplied held slots) (live : Aligned w addr store slots) :
     ∃ a b, readInteger slots x = .ok a ∧ readInteger slots y = .ok b := by
@@ -69,7 +69,7 @@ private theorem refuses_integer (ev : op.eval a b = none) :
 private theorem integer_progress (typed : Typing.WellTyped graph root notes)
     (ready : Ready graph root notes q pc slots) (live : Aligned w addr store slots)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
-    (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.ArgType w op.src y) :
+    (tx : ScalarC.Workers.ArgType w op.src x) (ty : ScalarC.Workers.RightType w op y) :
     Progress graph root notes policy q pc slots m := by
   obtain ⟨a,b,readX,readY⟩ := reads_integer tx ty (ready.reads typed hit) ready.supplied live
   cases ev : op.eval a b with

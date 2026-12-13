@@ -29,6 +29,17 @@ def Env.intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → P
 
 instance (g : Env) : Decidable (g.intArg ty src assign a) := by cases a <;> unfold Env.intArg <;> infer_instance
 
+def Env.countArg (g : Env) : Arg → Prop
+  | .reg i => i < g.slots.size ∧ (g.ty i).intDomain?.isSome
+  | .lit _ => True
+
+instance (g : Env) : Decidable (g.countArg a) := by cases a <;> unfold Env.countArg <;> infer_instance
+
+def Env.rightArg (g : Env) (fn : IntFn) (ty : Ty) (src : IntDomain) (b : Arg) : Prop :=
+  if fn.shifts then g.countArg b else g.intArg ty src false b
+
+instance (g : Env) : Decidable (g.rightArg fn ty src b) := by unfold Env.rightArg; infer_instance
+
 def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   -- An integer domain need not identify a distinct slot type. Raw
   -- words and u64 have the same domain, but register operands still
@@ -38,7 +49,7 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
     (i.fn.checked ∨ i.fn == .set ∨ i.dst.unrestricted) ∧
     Found (intSource g dst i.fn a b) fun ty => Found ty.intDomain? fun src =>
       src.rep = i.src ∧ g.intArg ty src (i.fn == .set) a ∧
-      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ g.intArg ty src false b))
+      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ g.rightArg i.fn ty src b))
   | .copy a => dst = g.ty a
   | .project a path => g.project a path = some dst
   | .tag a b => dst = .word ∧ (g.ty a).tagAccess? g.record g.caller.origin = some b
@@ -282,12 +293,17 @@ def Shape (g : Env) : Op → Prop
   | .openScalar d operation args =>
     let ids := OpenArg.reads args
     let source := g.ty (ids.head?.getD d)
-    ((g.ty d matches .var _) ∨ (source matches .var _)) ∧
+    ((g.ty d matches .var _) ∨ ids.any (fun i => g.ty i matches .var _)) ∧
     match operation with
     | .integer fn =>
+      let source := if fn.shifts then g.ty d else source
       (if fn.compares then g.ty d = .boolean else (g.ty d).admitsInteger) ∧
       source.admitsInteger ∧ (fn.compares ∨ fn == .cast ∨ fn == .bits ∨ source = g.ty d) ∧
-      args.length = (if fn.unary then 1 else 2) ∧ ∀ i ∈ ids, g.ty i = source
+      args.length = (if fn.unary then 1 else 2) ∧
+      if fn.shifts then
+        (∀ i ∈ OpenArg.reads (args.take 1), g.ty i = source) ∧
+        (∀ i ∈ OpenArg.reads (args.drop 1), (g.ty i).admitsInteger)
+      else ∀ i ∈ ids, g.ty i = source
     | .floating fn => fn.accepts (g.ty d) (args.map (OpenArg.map g.ty))
   | .call name ts args ws => Found (g.callee name) (fun q => Application g q ts args ws)
 

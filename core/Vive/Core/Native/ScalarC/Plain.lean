@@ -15,7 +15,7 @@ def resultType (op : IntOp) : CType :=
 
 def expression? (op : IntOp) (x y : Expr) : Option Expr :=
   let a := Expr.cast (.fixed op.src) x
-  let b := Expr.cast (.fixed op.src) y
+  let b := Expr.cast (.fixed op.rightRep) y
   let unsigned := Expr.cast (.fixed (Integer.wrapRep op.dst.rep))
   let u := unsigned a
   let v := unsigned b

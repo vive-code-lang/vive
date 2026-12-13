@@ -70,7 +70,7 @@ theorem plan (selected : Integer.checkedPlan? op = some p)
     Captured (plain uses (p.render sa sb sd (go no) ++ go yes)) (ScalarC.staged p args (label yes) (label no)) := by
   obtain ⟨_,_,guard_,step⟩ := selected_valid selected
   have x := casted p.src a
-  have y := casted p.src b
+  have y := casted p.rightRep b
   have commit := Code.assign dst (temp.power 1) (by decide)
   have good : plain uses (go yes) = jump yes := Statement.jump uses _
   by_cases convert : p.checksSource

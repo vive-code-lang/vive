@@ -91,14 +91,33 @@ def Bindings.argType (vars : Bindings w) (r : IntRep) (arg : Arg) : Decidable (A
   | .lit n => inferInstanceAs (Decidable (intWord (r.decode n) = n))
   | .reg i => vars.hasType i (.fixed r)
 
+private def operandRep (lookup : Nat → Option Variable) (op : IntOp) (y : Arg) : IntRep :=
+  if op.fn.shifts then
+    match y with
+    | .reg i => match (lookup i).map Variable.ty with
+      | some (.fixed r) => r
+      | _ => op.src
+    | .lit _ => IntDomain.word.rep
+  else op.src
+
+abbrev RightType (w : Worker) (op : IntOp) (y : Arg) :=
+  ArgType w (operandRep (binding w) op y) y
+
+theorem RightType.data (ok : RightType w op y) (data : ¬op.fn.shifts) : ArgType w op.src y := by
+  simpa only [RightType,operandRep,if_neg data] using ok
+
+def Bindings.rightType (vars : Bindings w) (op : IntOp) (y : Arg) : Decidable (RightType w op y) :=
+  letI := vars.argType
+  decidable_of_iff (ArgType w (operandRep vars.val op y) y) (by rw [vars.property])
+
 abbrev ValidDomain (d : IntDomain) := d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧ d.hi ≤ d.rep.upper
 
 abbrev Types (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
   ValidDomain op.dst ∧ (op.fn == .cast ∨ op.src = op.dst.rep) ∧
-    HasType w dst (.fixed op.dst.rep) ∧ ArgType w op.src x ∧ ArgType w op.src y
+    HasType w dst (.fixed op.dst.rep) ∧ ArgType w op.src x ∧ RightType w op y
 
 abbrev PlainTypes (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
   ValidDomain op.dst ∧ Plain.Compatible op ∧ (op.fn.compares → op.dst = .word) ∧
-    HasType w dst (Plain.resultType op) ∧ ArgType w op.src x ∧ ArgType w op.src y
+    HasType w dst (Plain.resultType op) ∧ ArgType w op.src x ∧ RightType w op y
 
 end Vive.Core.Native.ScalarC.Workers

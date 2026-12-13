@@ -69,7 +69,7 @@ structure Operands where
 
 def staged (plan : CheckedPlan) (args : Operands) (yes no : String) : Fragment :=
   let a := Expr.cast (.fixed plan.src) args.left
-  let b := Expr.cast (.fixed plan.src) args.right
+  let b := Expr.cast (.fixed plan.rightRep) args.right
   let checked := if plan.checksSource then
       refinements plan.sourceDomain no a ++ [.assign temp a]
     else checks plan.precheck a b no ++ [compute plan.compute a b no] ++ refinements plan.dst no

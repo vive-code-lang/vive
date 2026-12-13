@@ -32,7 +32,7 @@ theorem expression (x_ : Simple sx x ctx) (y_ : Simple sy y ctx) (sel : expressi
     Simple (Integer.expression op sx sy) rhs ctx := by
   obtain ⟨fn,r,d⟩ := op
   have a := casted r x_
-  have b := casted r y_
+  have b := casted (IntOp.mk fn r d).rightRep y_
   let rep := Integer.wrapRep d.rep
   have u := a.convert (type_name rep) (type_checked rep)
   have v := b.convert (type_name rep) (type_checked rep)

@@ -43,19 +43,29 @@ private theorem bits_eq (a : Reference.ObjectCodec.Carrier v x) (b : Reference.O
 /-- Physical declaration lookup and scoped scalar evaluation both
     recover the same mathematical integer after the source cast. -/
 theorem argument (st : Match ctx base m s c) (kind : ctx.integer r x) (source : ctx.homes.arg x = some e)
-    (read : readInteger s x = .ok bits) (dst : IntRep) :
-    ∃ n, bits = intWord n ∧ InRange r n ∧
-      Renderer.Eval (C.Objects.Machine.lookup ctx.vars c) (.cast (.fixed r) e) (.fixed r) n ∧
-      Renderer.Eval (inner ctx c dst) (.cast (.fixed r) e) (.fixed r) n := by
+    (read : readInteger s x = .ok bits) (dst : IntRep) (castType : target = r ∨ target = IntDomain.word.rep) :
+    ∃ n, bits = intWord n ∧ InRange target n ∧
+      Renderer.Eval (C.Objects.Machine.lookup ctx.vars c) (.cast (.fixed target) e) (.fixed target) n ∧
+      Renderer.Eval (inner ctx c dst) (.cast (.fixed target) e) (.fixed target) n := by
   let t := CType.fixed r
   let n := t.convert bits.toNat
-  have range : InRange r n := convert_range t _
+  let out := CType.fixed target
+  let value := out.convert bits.toNat
+  have range : InRange target value := convert_range out _
+  have carry (normal : intWord n = bits) : intWord value = bits := by
+    rcases castType with same | word
+    · simpa only [value,out,same] using normal
+    have eq : value = bits.toNat := by
+      unfold value out
+      rw [word]
+      exact convert_id (word_range bits)
+    rw [eq,intWord_nat]
   cases x with
   | lit =>
     cases read
     cases source
     have ok : intWord n = bits := kind
-    exact ⟨n,ok.symm,range,eval_cast (eval_literal (word_range bits)) t,eval_cast (eval_literal (word_range bits)) t⟩
+    exact ⟨value,(carry ok).symm,range,eval_cast (eval_literal (word_range bits)) out,eval_cast (eval_literal (word_range bits)) out⟩
   | reg i =>
     obtain ⟨p,home,expr⟩ := Option.bind_eq_some.mp source
     cases expr
@@ -66,12 +76,13 @@ theorem argument (st : Match ctx base m s c) (kind : ctx.integer r x) (source : 
     | number item norm =>
       cases bits_eq item (carrier raw)
       have normal : intWord n = bits := norm
-      refine ⟨n,normal.symm,range,?_,?_⟩
-      · apply cast_bits (t := t) (v := n) _ rfl range
+      have ok := carry normal
+      refine ⟨value,ok.symm,range,?_,?_⟩
+      · apply cast_bits (t := t) (v := n) _ (normal.trans ok.symm) range
         change (Expr.load (.outer p)).eval _ = _
         rw [Expr.eval,ObjectC.Machine.resolved home]
         simp [C.Objects.Machine.scalar,Scope.typeAt kind home,ObjectC.Machine.location home found,C.Objects.Machine.contents,t,n,ctype]
-      · apply cast_bits (t := t) (v := n) _ rfl range
+      · apply cast_bits (t := t) (v := n) _ (normal.trans ok.symm) range
         obtain ⟨u,_,store⟩ := projected (c := c) kind home
         change (Expr.load (.outer p)).eval _ = _
         rw [Expr.eval]

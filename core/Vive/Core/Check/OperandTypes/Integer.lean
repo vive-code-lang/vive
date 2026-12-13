@@ -63,46 +63,56 @@ private theorem operand (m : Matched d g) (ok : integerOperand d ty src flag n =
     exact fun on => valid.2.resolve_left (by simp [on])
   cases eq : d.index n <;> simp [integerRegister?,hit,eq,guard,Except.toOption,Option.bind]
 
-private theorem relax {g : Typing.Env} (ok : g.intArg t src b a) : g.intArg t src false a := by
-  cases a <;> simp_all [Typing.Env.intArg]
+private theorem right (m : Matched d g) (ok : rightOperand d fn ty src n = .ok b) :
+    g.rightArg fn ty src b ∧ ((d.integerRegister? n).isSome → register b) := by
+  unfold rightOperand at ok
+  unfold Typing.Env.rightArg
+  split <;> simp_all only [Bool.false_eq_true,↓reduceIte]
+  · obtain ⟨count,dom,ok⟩ := bind_ok ok
+    obtain ⟨typed_,hit⟩ := operand m ok
+    refine ⟨?_,hit⟩
+    cases b with
+    | lit _ => trivial
+    | reg i => exact ⟨typed_.1,by simp [typed_.2,domain dom]⟩
+  exact operand m ok
 
 private def tailArg (g : Typing.Env) (t : Ty) (src : IntDomain) (fn : IntFn) (b : Arg) :=
-  (fn.unary ∧ b = .lit 0) ∨ (!fn.unary ∧ g.intArg t src false b)
+  (fn.unary ∧ b = .lit 0) ∨ (!fn.unary ∧ g.rightArg fn t src b)
 
 private def hasOrigin (fn : IntFn) (dst t : Ty) (a b : Arg) :=
   if separate fn then register a ∨ register b else dst = t
 
+private theorem pair {xs : List α} (size : xs.length = 2) : ∃ x y, xs = [x,y] := by
+  cases xs <;> try contradiction
+  rename_i x rest
+  obtain ⟨y,rfl⟩ := List.length_eq_one_iff.mp (Nat.succ.inj size)
+  exact ⟨x,y,rfl⟩
+
 private theorem positions (m : Matched d g) {fn : IntFn} (choose : integerSource d fn dst inputs = .ok t)
     (size : inputs.length = if fn.unary then 1 else 2)
-    (ok : inputs.mapM (integerOperand d t src (fn == .set)) = .ok actual) :
-    let a := actual.head!
-    let b := actual[1]?.getD (.lit 0)
+    (ok : integerArguments d fn t src inputs = .ok actual) :
+    let a := actual.1
+    let b := actual.2
     g.intArg t src (fn == .set) a ∧ tailArg g t src fn b ∧ hasOrigin fn dst t a b := by
   have origin := selected choose
   cases unary : fn.unary <;> simp only [unary,Bool.false_eq_true,↓reduceIte] at size
-  · have two : ∃ x y, inputs = [x,y] := by
-      cases inputs <;> try contradiction
-      rename_i first rest
-      have := List.length_eq_one_iff.mp (Nat.succ.inj size)
-      obtain ⟨v,rfl⟩ := this
-      exact ⟨first,v,rfl⟩
-    obtain ⟨x,y,rfl⟩ := two
-    simp only [List.mapM_cons,List.mapM_nil,bind_assoc,pure_bind] at ok
+  · obtain ⟨x,y,rfl⟩ := pair size
+    simp only [integerArguments,unary,Bool.false_eq_true,↓reduceIte] at ok
     obtain ⟨a,hx,ok⟩ := bind_ok ok
     obtain ⟨b,hy,done⟩ := bind_ok ok
     cases Except.ok.inj done
     obtain ⟨x_,left⟩ := operand m hx
-    obtain ⟨y_,right⟩ := operand m hy
-    refine ⟨x_,.inr ⟨by simp [unary],relax y_⟩,?_⟩
+    obtain ⟨y_,rhs⟩ := right m hy
+    refine ⟨x_,.inr ⟨by simp [unary],y_⟩,?_⟩
     unfold hasOrigin
     split at origin <;> simp_all only [Bool.false_eq_true,↓reduceIte]
     obtain ⟨n,mem,slot⟩ := origin
     rcases List.mem_cons.mp mem with rfl | mem
     · exact .inl (left slot)
     cases List.mem_singleton.mp mem
-    exact .inr (right slot)
+    exact .inr (rhs slot)
   obtain ⟨x,rfl⟩ := List.length_eq_one_iff.mp size
-  simp only [List.mapM_cons,List.mapM_nil,pure_bind] at ok
+  simp only [integerArguments,unary,↓reduceIte,pure_bind] at ok
   obtain ⟨a,hx,done⟩ := bind_ok ok
   cases Except.ok.inj done
   obtain ⟨x_,left⟩ := operand m hx
@@ -123,7 +133,9 @@ private theorem detect (origin : hasOrigin fn dst t a b) (left : g.intArg t src 
     (right : tailArg g t src fn b) : detected g dst fn a b = some t := by
   unfold detected hasOrigin at *
   split at origin
-  · cases a <;> cases b <;> simp_all [register,tailArg,Typing.Env.intArg]
+  · rename_i yes
+    have noshift : fn.shifts = false := by cases fn <;> first | rfl | contradiction
+    cases a <;> cases b <;> simp_all [register,tailArg,Typing.Env.rightArg,Typing.Env.intArg]
   simp [*]
 
 open Typing.Traversal (registers)
@@ -150,7 +162,13 @@ private theorem valid {g : Typing.Env} (dst : i < g.slots.size) (shape : Typing.
   rcases List.mem_append.mp has with second | first
   · rcases y with ⟨_,rfl⟩ | alt
     · contradiction
-    exact validArg alt.2 second
+    have rhs := alt.2
+    unfold Typing.Env.rightArg at rhs
+    split at rhs
+    · cases b <;> try contradiction
+      cases List.mem_singleton.mp second
+      exact rhs.1
+    exact validArg rhs second
   exact validArg x first
 
 theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveInteger d fn dst inputs) := by
@@ -165,7 +183,7 @@ theorem Matched.integers (m : Matched d g) : Ensures (Typing.HasOperands g) (res
   obtain ⟨src,read,ok⟩ := bind_ok ok
   split at ok <;> try contradiction
   rename_i enabled
-  obtain ⟨actual,typed_,eq⟩ := bind_ok ok
+  obtain ⟨⟨_,_⟩,typed_,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
   have count : inputs.length = (if fn.unary then 1 else 2) := eq_of_beq size
   have allowed : fn.checked ∨ fn == .set ∨ rep.unrestricted := by simpa [or_assoc] using enabled
@@ -205,14 +223,67 @@ private theorem boundShape (hit : integerEndpoint? d fn t names_ = some upper) :
   rename_i free
   simp [Option.isNone_iff_eq_none.mp (Bool.and_eq_true_iff.mp free).2]
 
-private theorem openShape (m : Matched d g) (ok : openInputs d fn t names_ = .ok args) :
+private theorem openShape (m : Matched d g) (ordinary : ¬fn.shifts) (ok : openInputs d fn t names_ = .ok args) :
     args.length = names_.length ∧ (∀ i ∈ OpenArg.reads args, Typed g i t) ∧
     (OpenArg.reads args = [] → ∀ n ∈ names_, d.integerRegister? n = none) := by
-  cases hit : integerEndpoint? d fn t names_ <;> simp only [openInputs,hit,pure_bind] at ok
+  cases hit : integerEndpoint? d fn t names_ <;> simp only [openInputs,hit,pure_bind,if_neg ordinary] at ok
   · exact openArgs m ok
   cases Except.ok.inj ok
   obtain ⟨size,miss⟩ := boundShape hit
   simpa [size,OpenArg.reads,OpenArg.reg?] using miss
+
+private theorem openShift (m : Matched d g) (shift : fn.shifts)
+    (dst : i < g.slots.size) (origin : integerSource d fn (d.slot i).ty names_ = .ok t)
+    (opened : openIntegerTypes (d.slot i).ty t || openCount d fn names_)
+    (data : t.admitsInteger) (size : names_.length = (if fn.unary then 1 else 2))
+    (read : openInputs d fn t names_ = .ok args) :
+    Typing.HasOperands g (.openScalar i (.integer fn) args) := by
+  have mode : fn.unary = false ∧ fn.compares = false ∧ separate fn = false := by
+    cases fn <;> first | contradiction | exact ⟨rfl,rfl,rfl⟩
+  have same := selected origin
+  simp only [mode.2.2,Bool.false_eq_true,↓reduceIte,m.ty] at same
+  subst t
+  simp [mode.1] at size
+  obtain ⟨x,y,rfl⟩ := pair size
+  have point : integerEndpoint? d fn (g.ty i) [x,y] = none := by
+    cases fn <;> first | contradiction | rfl
+  simp only [openInputs,point,shift,↓reduceIte,pure_bind] at read
+  split at read <;> try contradiction
+  rename_i count
+  obtain ⟨a,l,read⟩ := bind_ok read
+  obtain ⟨b,r,eq⟩ := bind_ok read
+  cases Except.ok.inj eq
+  change openOperand d (g.ty i) x = .ok a at l
+  change openOperand d (d.countType y) y = .ok b at r
+  change (d.countType y).admitsInteger at count
+  obtain ⟨_,lhs,_⟩ := openArgs m (show [x].mapM (openOperand d (g.ty i)) = .ok [a] by simp [l];rfl)
+  obtain ⟨_,rhs,no⟩ := openArgs m (show [y].mapM (openOperand d (d.countType y)) = .ok [b] by simp [r];rfl)
+  have both : OpenArg.reads [a,b] = OpenArg.reads [a] ++ OpenArg.reads [b] := by cases a <;> rfl
+  constructor
+  · simp only [Typing.Shape,shift,mode.1,mode.2.1,Bool.false_eq_true,↓reduceIte]
+    refine ⟨?_,data,data,.inr (.inr (.inr trivial)),rfl,fun j h => (lhs j h).2,fun j h => ?_⟩
+    · simp only [openIntegerTypes,openCount,m.ty,shift,Bool.and_eq_true,Bool.or_eq_true,or_self,true_and] at opened
+      rcases opened with atDst | atCount
+      · exact .inl atDst
+      change (d.countType y matches .var _) = true at atCount
+      cases ids : OpenArg.reads [b] with
+      | nil =>
+        have missing := no ids y (by simp)
+        simp only [countType,missing] at atCount
+        by_cases neg : y.startsWith "-" <;> simp [neg,Ty.ofIntDomain] at atCount
+        split at atCount <;> contradiction
+      | cons j rest =>
+        have hit : j ∈ OpenArg.reads [b] := by simp [ids]
+        right
+        apply List.any_eq_true.mpr
+        exact ⟨j,both.symm ▸ List.mem_append_right _ hit,(rhs j hit).2.symm ▸ atCount⟩
+    simpa only [(rhs j h).2] using count
+  simp [Typing.Traversal.openScalar,List.forall_mem_append]
+  rintro role j (⟨hit,_⟩ | ⟨_,rfl⟩)
+  · rcases List.mem_append.mp (both ▸ hit) with left | right
+    · exact (lhs j left).1
+    exact (rhs j right).1
+  exact dst
 
 theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g) (typedInteger d fn dst names_) := by
   have closed := m.integers (fn:=fn) (dst:=dst) (inputs:=names_)
@@ -222,7 +293,7 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
   · exact closed op ok
   obtain ⟨i,index,ok⟩ := bind_ok ok
   obtain ⟨t,origin,ok⟩ := bind_ok ok
-  by_cases opened : openIntegerTypes (d.slot i).ty t <;>
+  by_cases opened : (openIntegerTypes (d.slot i).ty t || openCount d fn names_) = true <;>
     simp only [opened,Bool.false_eq_true,↓reduceIte] at ok
   case neg => exact closed op ok
   obtain ⟨_,allowed,ok⟩ := bind_ok ok
@@ -238,7 +309,9 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
   case neg => contradiction
   obtain ⟨operands,args,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
-  obtain ⟨size,items,missing⟩ := openShape m args
+  by_cases shift : fn.shifts
+  · exact openShift m shift (m.bound index) origin opened source_ (eq_of_beq size_) args
+  obtain ⟨size,items,missing⟩ := openShape m shift args
   have source : g.ty ((OpenArg.reads operands).head?.getD i) = t := by
     cases ids : OpenArg.reads operands with
     | cons j _ => exact (items j (by simp [ids])).2
@@ -260,9 +333,15 @@ theorem Matched.typedIntegers (m : Matched d g) : Ensures (Typing.HasOperands g)
       · exact .inr (.inr (.inl h))
     exact .inr (.inr (.inr (relation.symm.trans (m.ty i))))
   refine ⟨?_,?_⟩
-  · simp only [Typing.Shape,source]
+  · simp only [Typing.Shape,if_neg shift,source]
     refine ⟨?_,target_,source_,selected_,size.trans (eq_of_beq size_),fun i h => (items i h).2⟩
-    simpa only [openIntegerTypes,Bool.or_eq_true,m.ty] using opened
+    simp only [openIntegerTypes,openCount,shift,Bool.false_and,Bool.or_false,Bool.or_eq_true,m.ty] at opened
+    rcases opened with atDst | atInput
+    · exact .inl atDst
+    rw [←source] at atInput
+    cases ids : OpenArg.reads operands <;> simp [ids] at atInput
+    · exact .inl atInput
+    exact .inr (List.any_eq_true.mpr ⟨_,List.mem_cons_self,atInput⟩)
   simp [Typing.Traversal.openScalar,List.forall_mem_append]
   rintro role j (⟨h,_⟩ | ⟨_,rfl⟩)
   · exact (items j h).1

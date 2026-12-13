@@ -77,13 +77,22 @@ The fixed-width types are `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64` and `i64
 | `+%`, `-%`, `*%` | Compute modulo the width. Wrapping and bitwise operations require an unrestricted result type. |
 | `<<%`, `>>%` | Reduce the shift count modulo the data width. |
 
-A logical shift accepts a count of any integer type. For example,
-`fn shift(x:u8, k:word):u8 => x >> k` refuses when `k` is 256.
-Both `x >>% k` at `k = 256` and `x >>% 256` return `x` because 256 is a multiple of 8.
+The data determines the width. The count can have any integer type,
+including a separate type parameter.
+
+```vive
+fn shift<T:integer,K:integer>(x:T, k:K):T => x >> k
+pub fn shifted(x:i8, k:i16):i8 => shift(x, k)?
+```
+
+`shifted(-7, 1)` gives −4. A count of 256 refuses even when `x` is
+zero. With `>>%`, 256 would leave the byte unchanged because it is a
+multiple of 8. Run `./vive coverage core/tests/integration/integers/generic.vive shifted`
+to inspect the checked source and specialization.
 
 ## Core instructions
 
-Each opcode starts with `int.` and takes the destination first. A binary operand may be a literal of the selected representation. `word` supports unsigned Core operations and integer conversions in both directions. A full unsigned octet is the `u8` element type.
+Each opcode starts with `int.` and takes the destination first. A binary operand may be a literal of the selected representation. For `shift_left`, `shift_right`, `shl` and `shr`, a count literal must fit `word` or, if negative, `i64`. `word` supports unsigned Core operations and integer conversions in both directions. A full unsigned octet is the `u8` element type.
 
 | Opcode after `int.` | Meaning |
 | --- | --- |

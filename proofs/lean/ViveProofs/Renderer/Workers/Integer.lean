@@ -14,10 +14,10 @@ open ScalarC.Workers (layout HasType Types ArgType PlainTypes)
 variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
 variable {op : IntOp} {x y : Arg} {dst pc yes no : Nat} {m : Memory} {pcs : List Nat}
 
-private theorem inputs (tx : ArgType w op.src x) (ty : ArgType w op.src y) (live : Aligned w addr store slots)
+private theorem inputs (tx : ArgType w op.src x) (ty : ScalarC.Workers.RightType w op y) (live : Aligned w addr store slots)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
-    ∃ a b, InRange op.src a ∧ InRange op.src b ∧ readInteger slots x = .ok (intWord a) ∧ readInteger slots y = .ok (intWord b) := by
+    ∃ a b, InRange op.src a ∧ InRange op.rightRep b ∧ readInteger slots x = .ok (intWord a) ∧ readInteger slots y = .ok (intWord b) := by
   cases lhs : readInteger slots x with
   | error e => simp [advance,hit,runOp,scalarResult,lhs,bind,Except.bind] at ran
   | ok a =>
@@ -25,8 +25,12 @@ private theorem inputs (tx : ArgType w op.src x) (ty : ArgType w op.src y) (live
     | error e => simp [advance,hit,runOp,scalarResult,lhs,rhs,bind,Except.bind] at ran
     | ok b =>
       obtain ⟨u,hu,rfl⟩ := live.arg tx lhs
-      obtain ⟨v,hv,rfl⟩ := live.arg ty rhs
-      exact ⟨u,v,hu,hv,rfl,rfl⟩
+      by_cases count : op.fn.shifts
+      · refine ⟨u,b.toNat,hu,?_,rfl,?_⟩
+        · simpa [IntOp.rightRep,count] using (count_word b).1
+        exact congrArg Except.ok (intWord_nat b).symm
+      obtain ⟨v,hv,rfl⟩ := live.arg (ty.data count) rhs
+      exact ⟨u,v,hu,by simpa [IntOp.rightRep,count] using hv,rfl,rfl⟩
 
 private theorem target (t : HasType w dst ty) (home : (layout w).place dst = some place) :
     ∃ v, binding w dst = some v ∧ v.ty = ty ∧ v.place = place := by
@@ -53,7 +57,7 @@ theorem integer_step (types : Types w op dst x y)
   have writable : Writable store addr c.args.dst op.dst.rep := by
     obtain ⟨v,slot⟩ := live.allocated var
     exact ⟨v,by simpa [homeEq,ty] using slot⟩
-  have input : Reads store addr c.args op.src op.dst.rep a b :=
+  have input : Reads store addr c.args op.src op.rightRep op.dst.rep a b :=
     ⟨live.operand argX left ha, live.operand argY right hb, writable⟩
   have target := block_correct (yes := Vive.C.label yes) (no := Vive.C.label no)
     c.selected (same_types types) types.1 input

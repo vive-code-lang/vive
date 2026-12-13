@@ -103,6 +103,7 @@ def parse? : String → Option IntFn
   | _ => none
 
 def checked (op : IntFn) := op matches .cast | .add | .sub | .mul | .div | .rem | .neg | .shiftL | .shiftR
+def shifts (op : IntFn) := op matches .shiftL | .shiftR | .shl | .shr
 def compares (op : IntFn) := op matches .eq | .lt | .le
 def unary (op : IntFn) := op matches .set | .cast | .bits | .neg
 
@@ -113,6 +114,11 @@ structure IntOp where
   src : IntRep
   dst : IntDomain
   deriving Repr, Inhabited
+
+/-- A count uses all of its encoded bits. The data width determines
+    which counts succeed or which low bits a masked shift observes. -/
+def IntOp.rightRep (op : IntOp) : IntRep :=
+  if op.fn.shifts then IntDomain.word.rep else op.src
 
 /-- A signed value fits the unsigned interval only after a successful cast.
     Unsigned transfers to word cannot refuse. -/
