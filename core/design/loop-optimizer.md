@@ -275,6 +275,11 @@ skipping widths that exceed the remaining readable span. A failed group
 leaves the cursor and last byte unchanged for the next, smaller group
 or the scalar loop. The cost estimate covers one 16-byte group. An
 explicit growth budget or lane width keeps the single-width schedule.
+If every outside path bounds the limit below the entry threshold for
+automatic read-only byte scans, the C worker keeps only the scalar
+loop. For example, the short-input paths in [ASCII and common prefix
+scans](../std/byte_scans.vive) run on fewer than eight bytes and cannot
+reach the 16-byte group.
 The [C reader](../Vive/C/Views/Lanes/Syntax.lean) checks the same
 predicate and writes in every group. Its
 [execution proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Execution.lean)

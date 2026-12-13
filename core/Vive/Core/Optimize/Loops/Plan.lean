@@ -207,6 +207,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     then Storage.select storage p effects else {}
   return {
     entryProducts := entryProducts entry info recipes.offers
+    upperOnEntry? := EntrySpan.upperOnEntry? entry info
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => projection.assess info facts inputWords }

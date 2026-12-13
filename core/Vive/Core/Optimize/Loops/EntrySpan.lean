@@ -46,6 +46,36 @@ def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {
     ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]
     gaps }
 
+/-- A unique predecessor may forward a comparison through several
+    blocks. A definition in the block starts a fresh dynamic value. -/
+private def edgeUpper? (p : CheckedProc) (incoming : Thunk (Array (List SSA.Edge))) (v : SSA.Value) :
+    Nat → SSA.Edge → Option Nat
+  | 0,_ | _,.entry => none
+  | k+1,e@(.from pc _) => do
+    let high := (SSA.WordFacts.onEdge p e v {}).high
+    if high != -1 then return high.toNat
+    let head := p.graph.heads[pc]!
+    if head == 0 then none
+    match v with
+    | .param i _ | .result i .. => if p.graph.heads[i]! == head then none
+    | _ => pure ()
+    let [from_] := incoming.get[head]! | none
+    edgeUpper? p incoming v k from_
+
+/-- Bound a lane preheader on every outside edge. The scalar
+    backedges bypass it and cannot constrain the incoming value. -/
+def upperOnEntry? (c : Context p) (info : Info p) : Nat → Arg → Option Nat :=
+  let incoming := c.predecessors
+  fun header arg => match arg with
+  | .lit n => some n.toNat
+  | .reg slot => do
+    let region ← info.atHeader? header
+    let v ← p.graph.valueAt? header slot
+    let mut bound := 0
+    for start in region.entries do
+      bound := max bound (← edgeUpper? p incoming v p.code.size start.edge)
+    return bound
+
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
   if v == .literal 0 then return .zero

@@ -21,6 +21,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
   affineAssessments : Thunk (Array Affine.Assessment)
   pairedReads : Std.HashSet Nat := {}
   entryProducts : Std.HashSet (Nat × CountedAccess.Need) := {}
+  upperOnEntry? : Nat → Arg → Option Nat := fun _ _ => none
 
 def Plans.remainingNeeds (plans : Plans p stored) (loop : CountedAccess.Loop p stored) :=
   loop.needs.filter fun need => !plans.entryProducts.contains (loop.head,need)

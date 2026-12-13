@@ -124,15 +124,23 @@ private def transfer (frame : LaneFrame p) (window : Window) (t : Loops.Lanes.Tr
   lines := frame.advance lines "skip" "    "
   return block (lines.push "  }")
 
+private def automaticScan (e : Emitter) (p : Plan e.proc) : Bool :=
+  e.loops.policy.growthBytes.isNone && p.commitLanes.isNone &&
+  p.body.stores.isEmpty && p.reductions.isEmpty
+
 /-- Larger read-only groups skip long runs. After a failed test smaller
     groups narrow the scalar restart without publishing a partial lap. -/
 private def bytePredicate (p : Plan proc) (s : Grouping) : Bool := Id.run do
-  unless p.commitLanes.isNone && (s.batch matches .fixed _) && p.body.stores.isEmpty &&
-      p.reductions.isEmpty && p.body.reads.size == 1 do return false
+  unless (s.batch matches .fixed _) && p.body.reads.size == 1 do return false
   let #[t] := s.tests | return false
   let #[(_,value)] := p.writebacks | return false
   let some (.read src) := p.body.node? value | return false
   return src.unitByte && (value.other? t.left t.right).any (·.literal?.isSome)
+
+/-- Retain the original loop when its outside edges cannot enter a grouped byte scan. -/
+def unreachableScan (e : Emitter) (p : Plan e.proc) (minimum : Nat) : Bool :=
+  minimum > 1 && automaticScan e p && !p.body.reads.isEmpty && p.body.reads.all (·.unitByte) &&
+    (e.loops.upperOnEntry? p.header p.limit).any (· < minimum)
 
 private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Grouping)
     (window : Window) (share branch : Bool) : Option String := do
@@ -232,7 +240,7 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
       unless batch matches .guarded do group := group.push s!"      lane_count -= {batch.extent};"
       if repeat_ then group := group.push "    }"
       return group.push "  }"
-    if e.loops.policy.growthBytes.isNone && bytePredicate plan schedule then
+    if automaticScan e plan && bytePredicate plan schedule then
       -- A failing first probe breaks out of the whole scan.
       lines := lines.push "  do {"
       lines := lines ++ staged schedule.batch body true

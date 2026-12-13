@@ -29,6 +29,21 @@ run_cmd do
     let some _ := ViveProofs.Libraries.Authored.ByteFields.Prefix.check? graph a.original
       | throwError "incorrect padded prefix in the exported worker"
 
+run_cmd
+  -- A strict upper bound of 16 excludes the initial probe. Raising it by one admits the probe.
+  for (limit,grouped) in [(16,false),(17,true)] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource s!"pub fn field(data:bytes):word
+  n := data.len
+  if n < {limit}
+    for i in ..n where data[i] < 32
+      return i
+    return n
+  return 0")
+    let (graph,_) ← IO.ofExcept (src.prepareRoots "field")
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "field" src (some true))
+    let probes := hot.image.definition.worker.blocks.any fun (_,b) => b matches .lanes _
+    unless probes == grouped do throwError "unexpected byte scan below {limit}"
+
 run_cmd do
   -- The scalar arm at ordinal zero copies the byte. Nonzero
   -- starts subtract from the incoming word before masking.

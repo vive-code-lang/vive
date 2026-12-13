@@ -110,6 +110,8 @@ private def BlockPlan.redirect (b : BlockPlan e) (pc : Nat) (stmt : Statement) :
 
 private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.proc e.storedWords) :
     Result (BlockPlan e) := do
+  if let .lanes plan := o.implementation then
+    if LoopLanes.unreachableScan e plan (b.choice.minimumTrips o.entry) then return b
   let b := if o.entersFrom none then
       {b with gates := b.gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)}
     else b
@@ -175,6 +177,7 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
   | some (.ordered plan) =>
     return before (← LoopOrdered.render e b.cleanups b.mode plan (b.choice.minimumTrips i))
   | some (.lanes plan) =>
+    unless b.gates.contains (label i) do return original
     let minimum := b.choice.minimumTrips i
     let repeated ← RepeatedLanes.render e plan b.cleanups b.mode minimum
     let worker ← match LoopOrdered.planes? e b.cleanups b.mode b.choice b.alternatives plan with
