@@ -1,58 +1,61 @@
-"""Private result carriers checked through their Source signatures and Core declarations."""
-from pathlib import Path
-import re
+"""Ownership and nominal identity through products, variants and returning calls."""
 import unittest
 
-from surface.tests.fixtures.collection_provider import provider
-from surface.tests.native import Diagnostic, Provider, check, export
-from surface.tests.owned_wrapper_cases import carrier, product
-
-PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/result-candidate'
-SOURCE = (PACKET / 'source.vive').read_text()
-ERRORS = ('Code', 'Meta', 'Bool')
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.owned_wrapper_cases import CORE, SOURCE, cases
+from surface.tools.native_frontend import Diagnostic, request
 
 
-def factories(order):
-    helpers = []
-    for err in order:
-        literal = 'false' if err == 'Bool' else '0'
-        helpers.append(f'fail_{err}()->Result[Bundle,{err}] {{ return Err({literal}); }}')
-    return SOURCE + '\n' + '\n'.join(helpers)
+class OwnedWrappers(unittest.TestCase):
+    def test_selected_results_and_refusals(self):
+        check_calls(SOURCE, [Call(entry, tuple(row["inputs"]), row["expected"]["words"] or None)
+                             for entry, row in cases()], CORE)
 
+    def reject(self, message, *bodies):
+        text = SOURCE.read_text()
+        for body in bodies:
+            with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, message):
+                request("check", path=SOURCE, source=text + "\n" + body + "\n")
 
-class OwnedResults(unittest.TestCase):
-    def test_checked_error_identity_and_public_api(self):
-        model = check(factories(ERRORS), provider())
-        for err in ERRORS:
-            self.assertEqual(model.functions['fail_' + err]['result'], {'Result': ['Bundle', err]})
-        self.assertEqual(model.api('run'), check(SOURCE, provider()).api('run'))
+    def test_a_buffer_cannot_be_copied_through_a_field_or_an_envelope(self):
+        self.reject("does not permit copying",
+                    "fn bad(take box:Bundle):Numbers => box.data",
+                    "fn bad(take box:Bundle):Bundle\n  copied := box\n  drop box\n  return move copied",
+                    "fn bad(take r:Receipt):Receipt\n  copied := r\n  drop r\n  return move copied")
+        self.reject("cannot derive copy", "record Wrapper data:Numbers derive copy forget")
+        self.reject("read-only", "fn bad(box:Bundle):Answer => consume(move box)?")
 
-    def test_unknown_products_and_nonscalar_errors_refuse(self):
-        for ok, err in [('Missing', 'Code'), ('Bundle', 'Numbers'), ('Bundle', 'Bundle'), ('Bundle', 'Missing')]:
-            decl = f'bad()->Result[{ok},{err}] {{ return Err(0); }}'
-            with self.subTest(ok=ok, err=err), self.assertRaises(Diagnostic):
-                check(SOURCE + '\n' + decl, provider())
+    def test_move_unpack_and_forward_consume_the_original(self):
+        self.reject("not definitely live",
+                    "fn bad(take data:Numbers):Bundle\n  box := Bundle(move data, 1, false)\n  drop data\n  return move box",
+                    "fn bad(take box:Bundle):Answer\n  first := consume(move box)?\n  return consume(move box)?",
+                    "fn bad(take box:Bundle)\n  unpack(box, data, n, ready)\n  unpack(box, extra, m, valid)\n  drop data, extra",
+                    "fn bad(take r:Receipt):Answer\n  next := relay(move r, 0, 0)?\n  drop r\n  return settle(move next, 0, 0)?")
 
-    def test_distinct_error_contracts_allocate_distinct_stable_carriers(self):
-        layouts = []
-        for order in (ERRORS, reversed(ERRORS)):
-            model = check(factories(order), provider())
-            core, _ = export(model, 'run', calls='shared')
-            nominal = product(model)['coreName']
-            names = re.findall(r'^private variant (\w+) = Ok \w+:' + re.escape(nominal) +
-                               r' \| Err \w+:word$', core, re.MULTILINE)
-            self.assertEqual(len(set(names)), len(ERRORS))
-            layouts.append(set(names))
-        self.assertEqual(*layouts)
+    def test_storing_and_returning_cannot_abandon_a_live_owner(self):
+        self.reject("must be vacant",
+                    "fn bad(take r:Receipt):Answer => Err(0)",
+                    "fn bad(take a b:Receipt):Receipt\n  a = move b\n  return move a",
+                    "fn bad(take a b:Bundle):Bundle\n  a = move b\n  return move a")
 
-    def test_collision_with_an_imported_nominal_cannot_reuse_its_identity(self):
-        library = provider()
-        model = check(SOURCE, library)
-        core, _ = export(model, 'run')
-        name = carrier(core, product(model)['coreName'])
-        interface = dict(library.interface)
-        interface['nominals'] = [*interface['nominals'], dict(name=name, params=[], hostOwned=False,
-                                                             constructible=False, resource=True)]
-        model = check(SOURCE, Provider(library.entry, interface))
-        core, _ = export(model, 'run')
-        self.assertNotEqual(carrier(core, product(model)['coreName']), name)
+    def test_equal_layouts_preserve_nominal_identity(self):
+        self.reject("expected Bundle, found Raw", "fn bad(take box:Raw):Answer => consume(move box)?")
+        self.reject("expected Info, found Other",
+                    "record Other stamp:Meta ready:bool derive copy forget\nfn bad(val info:Other):Extra => Extra(info, 1)")
+        self.reject("expected Result<Bundle,Code>, found Result<Bundle,Other>",
+                    "domain Other = 0\nfn bad(take r:Result<Bundle,Other>):Answer => settle(move r, 0, 0)?")
+
+    def test_a_wildcard_requires_an_implicit_disposer(self):
+        body = """fn ignore(take r:Result<Key,Code>):word
+  match r
+    Ok(_) => return 1
+    Err(_) => return 0
+"""
+        self.reject("no implicit disposer", "resource Key n:word\n" + body)
+        program = SOURCE.read_text() + "\ntype Key = Bundle\n" + body + """
+pub fn discard_case():word
+  pending := make(3, true, 0, 0)?
+  return ignore(move pending)?
+"""
+        actual = request("run", path=SOURCE, source=program, entry="discard_case", inputs=[])
+        self.assertEqual(actual["observation"], {"status": "ok", "result": 1})

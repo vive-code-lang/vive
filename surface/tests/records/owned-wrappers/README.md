@@ -1,4 +1,51 @@
-# Proposed SF-007 one-owner wrapper admission ledger
+# Moving a vector through records and results
+
+The [examples](owners.vive) move a vector and a snapshot of scalar
+metadata through a record, an `Ok` payload, and several calls.
+`using on fail` disposes of the value held at that step if a checked
+conversion or later argument refuses. When the selected arm moves the
+owner into a consumer, the consumer handles cleanup.
+
+The entries named `candidate` and `stored` match a fresh or saved result.
+`consumers` and `forwarders` transfer the entire result. `metadata` carries
+nested records, and `terminal_errors` distinguishes a consuming refusal
+from a successful close. To inspect one outcome, run
+
+```sh
+./vive run surface/tests/records/owned-wrappers/owners.vive --entry consumers --inputs 3 1 0 0
+```
+
+The result is `[0,10]`. Change the third input to 1 for a stored
+`Err(0)`, encoded as `[1,0]`. Change the last input to 4 to make the
+last argument refuse before the caller transfers the owner.
+
+## Check the examples
+
+After building Vive, run the component tests and the [native replay](../../owned_wrapper_cases.py).
+The replay needs the pinned Lake and a C compiler with address and
+undefined-behavior sanitizers. Set `CC` to choose the compiler.
+
+```sh
+python3 -m unittest surface.tests.component.test_owned_results
+python3 -m surface.tests.owned_wrapper_cases
+```
+
+The thirteen original `CASES.json` files supply 87 input and output rows.
+Reference checks the tag, payload, refusal, absence of faults, and remaining
+elements. C uses both an output-pointer call and a returned struct at O0, O2
+and with sanitizers. A refusal leaves the pointer words untouched and the
+struct's result fields zero. These are finite checks over the current
+examples. The compiler, C runtime and allocator remain trusted.
+
+The component suite also checks nominal identities, copying, reuse after
+transfer, leaks, and assignment over live owners. A wildcard can discard
+a payload that has an implicit disposer. It cannot discard a resource
+requiring an explicit terminal operation.
+
+## Earlier SF-007 one-owner wrapper admission ledger
+
+The rest of this page and the [draft packets](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/records/owned-wrappers)
+record the earlier syntax, API restrictions, proposals, and measurements.
 
 Eight NEW literal abstract histories live in `LEDGER.json`. These are manually authored semantic expectations, not Source grammar, a new executable model, Core admission or native evidence. No existing duty/pinning model is recreated or rerun. Reuse the existing [duties control](../../../../tests/value_contracts/duties/README.md) and [pinning control](../../../../tests/value_contracts/pinning/README.md) by reference; their repository paths and original/additive pins are also recorded in the ledger. Their exact-instance, returned-duty and handle/place distinctions remain separate authorities.
 
