@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
 import ViveProofs.Libraries.IndexedSort
 
 open ViveProofs.Libraries.IndexedSort
@@ -15,7 +16,7 @@ run_cmd
   let extra := "
 record TimedKey repr C order time:i16 flags:u32 derive copy forget
 record Envelope repr C ignored:f32 order header:TimedKey order score:u8 derive copy forget
-fn order_nested(edit rows:mutview<Envelope>)
+pub fn order_nested(edit rows:mutview<Envelope>)
   view_sort_unstable(edit rows)?
 "
   let nested ← Vive.Source.load path [(path.toString,text ++ extra)]
@@ -23,7 +24,7 @@ fn order_nested(edit rows:mutview<Envelope>)
   let time := Keys.Key.member 0 (.integer ⟨true,.u16⟩) .unit
   if env.key ≠ .member 1 time (.member 2 (.integer ⟨false,.u8⟩) .unit) then
     throwError "expected ordering by signed nested time followed by unsigned score"
-  let wordClient := text ++ "\nfn order_words(edit child:mutview<word>)\n  view_sort_unstable(edit child)?\n"
+  let wordClient := text ++ "\npub fn order_words(edit child:mutview<word>)\n  view_sort_unstable(edit child)?\n"
   let files ← Vive.Source.load path [(path.toString,wordClient)]
   let _ ← IO.ofExcept (certifyWords files "order_words")
   let indexed ← IO.FS.realPath "../../core/std/indexed_heap.vive"

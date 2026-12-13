@@ -27,13 +27,13 @@ namespace child
     expand IndexedInsertion child slice_order_code_at slice.swap
 
   fn pivot<P,T> edit child policy val first mid last -> pivot
-    let larger smaller:word
+    let order smaller larger:word
     expand IndexedPivot slice_order_code_at
 
   # Keep the chosen pivot in the last slot. Neither remaining range contains
   # a member of the equal band.
   fn partition_at<P,T> edit child policy val base end pivot -> low high
-    let equal i last left step:word
+    let last left i order step equal:word
     expand Partition child slice_order_code_at slice.swap
 
 namespace child
@@ -48,11 +48,10 @@ namespace child
 namespace child
   arithmetic wrapping
   fn quick<P,T> edit child policy val base end limit
-    let depth hi lo nleft nright width:word
     expand IndexedQuick ..
 
   fn direction<P,T> edit data:T[] edit policy val n -> direction
-    let i prior:word
+    let i prior order:word
     expand IndexedDirection slice_view_order_code_at
 
 namespace child
@@ -83,7 +82,6 @@ namespace child
 # every original resident and may leave the selected child partially ordered.
 
 pub fn slice_sort_unstable_by<P,T> edit child policy
-  let limit width:word
   let data:T[], direction complete reverse_first
   n := child.len
   slice.view data child ?
@@ -97,6 +95,7 @@ pub fn slice_sort_unstable_by<P,T> edit child policy
   if reverse_first != 0
     slice.reverse child ?
   zero := 0
+  let width limit:word
   expand IndexedFinish child_insertion child_quick
   done:
   return

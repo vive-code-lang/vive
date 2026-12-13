@@ -10,7 +10,7 @@ pub fragment Partition syntax store syntax compare syntax swap
   invoke compare .. i last order ?
   if order != 1
     swap store left i ?
-    step = word(order == 0)
+    select.eq step order 0 1 0
     drop(order)
     left += step
     i += 1

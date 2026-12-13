@@ -25,14 +25,13 @@ pub fragment DescendHeap syntax root syntax n syntax hole syntax index syntax ce
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
 pub fragment IndexedSift syntax child syntax compare syntax swap
-  let best:word
   let order
   at := start
   parents := stop >> 1
-  let chosen_pos:word
+  let best other chosen_pos:word
   expand HeapPath at best (at < parents) (at <<% 1)
     best +%= 1
-    other := best +% 1
+    other = best +% 1
     if other < stop
       chosen_pos = base +% best
       other_pos := base +% other

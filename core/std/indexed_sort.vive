@@ -44,16 +44,16 @@ pub fragment IndexedPivot syntax compare
 # original length, heapsort bounds the work on the remaining range.
 pub fragment IndexedQuick syntax heap syntax insertion syntax partition syntax quick
   let left right complete
-  lo, hi, depth = base, end, limit
+  lo, hi, depth := base, end, limit
   next:
-  width = hi - lo
+  width := hi - lo
   invoke order_small_partition width -> small, budget
   budget:
   if depth != 0
     depth -= 1
     invoke partition .. lo hi left right ?
-    nleft = left - lo
-    nright = hi - right
+    nleft := left - lo
+    nright := hi - right
     if nleft < nright
       if nleft > 1
         quick .. lo left depth ?

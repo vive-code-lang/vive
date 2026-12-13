@@ -50,12 +50,12 @@ namespace view
   fn insertion<T:ord> edit child, base end probing:word -> complete
     moved := 0
     i := base + 1
-    let budget:word
     while i < end
       key := child[i]
       # A plain layout can repair one misplaced resident in a linear pass.
       progress := i - base
-      budget = if all_bits_valid<T>() != 0 then progress + 1 else order_repair_credit(progress)?
+      plain := all_bits_valid<T>()
+      budget := if plain != 0 then progress + 1 else order_repair_credit(progress)?
       j := i
       while base < j
         before := j - 1
@@ -75,27 +75,25 @@ namespace view
 
   # Select the middle of three keys. Ties follow the given position order.
   pub fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
-    let larger smaller:word
+    let order smaller larger:word
     expand IndexedPivot view_compare_at
 
   fn partition<T:ord> edit child val base end -> low high
-    let equal i left step:word
     let pivot
     last := end - 1
     mid := base + ((end - base) >> 1)
     invoke median_index child base .. ?
+    let left i order step equal:word
     expand Partition child view_compare_at view_swap_at
 
   fn quick<T:ord> edit child val base end limit
-    let depth hi lo nleft nright width:word
     expand IndexedQuick ..
 
   fn direction<T:ord> edit child val n -> direction
-    let i prior:word
+    let i prior order:word
     expand IndexedDirection view_compare_at
 
   pub fn sort_unstable<T:ord> edit child
-    let limit width:word
     n := child.len
     zero := 0
     if try invoke order_small_partition(n)
@@ -103,12 +101,12 @@ namespace view
       return
     invoke direction .. n way ?
     if way == 0 return
-    let last j:word
     if way == 1
-      last = n - 1
+      last := n - 1
       for i in 0..n >> 1
-        j = last - i
+        j := last - i
         swap_at child i j ?
       return
+    let complete width limit:word
     expand IndexedFinish view_insertion view_quick
     done:
