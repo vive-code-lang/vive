@@ -641,11 +641,11 @@ to find the peak byte in each of two streams, start both peaks at zero.
 
 <!-- vive:check -->
 ```vive
-imports std/view_fold
+import std.view_fold (FoldRows)
 
-fn peaks(a b:bytes, n:word) -> left right:word
+pub fn peaks(a b:bytes, n:word) -> left right:word
   expand FoldRows [x a, y b] 0 n 1 peak row pos 0
-    peak .= max(row[pos])
+    peak = max(peak, row[pos])
   return x y
 ```
 
@@ -661,10 +661,10 @@ keeps the first sample's sign even when it is negative zero.
 
 <!-- vive:check -->
 ```vive
-imports std/view_fold
+import std.view_fold (RowSums)
 
-fn sums(a b:bytes, n:word) -> left right:f32
-  guard n
+pub fn sums(a b:bytes, n:word) -> left right:f32
+  guard n != 0
   expand RowSums [x a, y b] n 4 src pos (src.f32le[@pos])
   return x y
 ```
@@ -684,16 +684,17 @@ complement word. This example publishes each NaN in canonical form.
 
 <!-- vive:check -->
 ```vive
-imports std/view_fold std/ieee_bits
+import std.view_fold (ColumnSums)
+import std.ieee_bits (f32_bits_canonical)
 
-fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
+pub fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
   let row:bytes
-  length = dst.LE32.len * 4
+  length := (dst.len / 4) * 4
   bytes.window row src start length pitch rows 0 ?
-  columns = row.LE32.len
+  columns := row.len / 4
   expand ColumnSums 32 dst src columns rows start pitch
-  for i, bits in dst.LE32 over ..columns
-    dst.LE32[i] = f32_bits_canonical(bits)
+  for i, bits in dst.u32le over ..columns
+    dst.u32le[i] = f32_bits_canonical(bits)?
 ```
 
 The window checks all rows before the first write. Each sum starts
@@ -702,15 +703,15 @@ the last loop to publish the original result bits. If the caller
 allows an empty matrix, decide what to return before asking for
 row zero. Both `ColumnSums` and `FoldColumns` start with that row.
 
-For another operation, replace the sum and the last loop with a
+For another operation, import `FoldColumns` and replace the sum and last loop with a
 `FoldColumns` body. It copies the seed row, then binds each later row's byte
 offset and each column's index. For example, take a column maximum
 over unsigned words.
 
 ```vive
   expand FoldColumns 32 dst src columns rows start pitch base i
-    value = src.u32le[@base + 4 * i]
-    if value > dst.LE32[i] then dst.LE32[i] = value
+    value := src.u32le[@base + 4 * i]
+    if value > dst.u32le[i] then dst.u32le[i] = value
 ```
 
 ### Sum adjacent pairs
@@ -736,9 +737,9 @@ missing cell and keeps earlier sums.
 
 <!-- vive:check -->
 ```vive
-imports std/pairwise_sum
+import std.pairwise_sum (PairwiseColumnSums)
 
-fn sum_tile(edit tile:mutbytes)
+pub fn sum_tile(edit tile:mutbytes)
   expand PairwiseColumnSums 32 tile 4 2 3
 ```
 

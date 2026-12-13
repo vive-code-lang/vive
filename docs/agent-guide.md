@@ -683,7 +683,7 @@ pub fn sample(): word
 
 This yields 319. `where x != 0` reads y even when x is zero. Use `for x place y place z` to defer both y and z.
 
-For ordered f32 column sums import `std/view_fold.vive`. Use `expand ColumnSums 32 dst src cols rows first pitch` with signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
+For ordered f32 column sums, write `import std.view_fold (ColumnSums)`. Use `expand ColumnSums 32 dst src cols rows first pitch` with signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
 
 ### Traverse blocks and sorted data
 
