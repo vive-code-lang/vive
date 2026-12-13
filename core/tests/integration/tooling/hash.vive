@@ -117,3 +117,6 @@ pub fn take_key(edit it:table.IntoKeys<owner,owner>) -> key:owner
 
 pub fn recover_map(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owner> ! it
   map = table.drain_finish_empty(move it)?
+
+pub fn clear_drain(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owner> ! it
+  map = table.drain_close(move it)?

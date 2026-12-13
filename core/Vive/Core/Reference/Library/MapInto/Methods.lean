@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.MapInto.Reader
+import Vive.Core.Reference.Library.MapInto.Close
 import Vive.Core.Reference.Library.Adapter.Contract
 
 namespace Vive.Core.Reference.Library.MapInto.Methods
 open Adapter.Raw
 variable [DecidableEq Instr]
 
+private def row := "A sparse row of hash/key/value buckets with correct resident count and capacity below 2^64"
+private def it := row ++ ". Every bucket before the cursor is vacant and the cursor is at most the capacity"
+
 private def ruleFor (kind : Query) : Contract :=
-  let row := "A sparse row of hash/key/value buckets with correct resident count and capacity below 2^64"
-  let it := row ++ ". Every bucket before the cursor is vacant and the cursor is at most the capacity"
   let unchanged := "Retains the entire row and memory"
   let exhausted := "On exhaustion returns the original cursor and no item"
   let nonempty := "If a pair remains, retains the original cursor and memory"
@@ -28,6 +29,13 @@ private def ruleFor (kind : Query) : Contract :=
     | .pairs => (it,"Opens the projection and returns its pair iterator at the same position",always,unchanged)
   rule "Vive.Core.Reference.Library.MapInto.spec" input success refusal frame "constant" (spec kind) (certify? kind)
 
+private def close (kind : Close.Mode) : Contract :=
+  let frame := if kind=.recover then "Returns an empty map of the original capacity"
+    else "Releases the empty backing after the last pair"
+  rule "Vive.Core.Reference.Library.MapInto.Close.Mode.spec" it
+    "Releases each unread key and then its value in ascending bucket order" "Always succeeds"
+    frame "unread pairs" kind.spec (Close.certify? kind)
+
 def get : Registry
   | "map_into_iter",[_,_] => some (ruleFor .start)
   | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
@@ -41,6 +49,9 @@ def get : Registry
   | "map_into_release_empty",[_,_] => some (ruleFor .empty)
   | "map_into_projection_release_empty",[_,_,_] => some (ruleFor .wrappedEmpty)
   | "map_drain_finish_empty",[_,_] => some (ruleFor .finish)
+  | "map_drain_close",[_,_] => some (close .recover)
+  | "map_into_discard",[_,_] => some (close .discardIter)
+  | "map_drain_discard",[_,_] => some (close .discardDrain)
   | _,_ => none
 
 end Vive.Core.Reference.Library.MapInto.Methods

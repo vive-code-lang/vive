@@ -504,7 +504,7 @@ def owned_collections():
                            ("transfer", "set_into_next"), ("recover", "set_drain_finish_empty"),
                            ("discard_rest", "set_drain_close"),
                            ("take_pair", "map_into_next"), ("take_key", "map_into_keys_next"),
-                           ("recover_map", "map_drain_finish_empty"),
+                           ("recover_map", "map_drain_finish_empty"), ("clear_drain", "map_drain_close"),
                            ("pairs", "map_iter"), ("next_pair", "map_iter_next"), ("bucket", "map_scan_next")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     assert all(proofs[name] is None for name in ("absent", "held", "rewind", "skip", "swapped", "swapped_pair"))

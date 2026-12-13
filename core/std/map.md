@@ -492,6 +492,16 @@ the selected calls, both exits and the resulting memory. A caller that
 interchanges the two owners, such as `swapped_pair`, does not satisfy
 the pair-transfer contract. These guarantees concern the Reference machine.
 
+Use `clear_drain` to check an early `drain_close`. The
+[loop proof](../Vive/Core/Reference/Library/MapInto/Dispose.lean)
+releases each unread key before its value, in ascending bucket order.
+It returns an empty map with the original capacity. The explicit
+`map_into_discard` and `map_drain_discard` workers in
+`std.owned_map_core` release the backing after those same ordered
+drops. Their Reference instruction bounds grow with the unread count.
+Dropping a disposable iterator directly follows the storage disposer
+in reverse order.
+
 ## Carrying a loan
 
 To return a field together with its revision, the store declares the type
