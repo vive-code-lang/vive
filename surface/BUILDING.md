@@ -423,6 +423,8 @@ For example, `ViewHeapSort` in `std.view_sort` defaults to
 A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. A signature supplied by a caller has no fixed shape here.
+For a family that declares `fn name(x:T)` with `T=Width`, look up
+the defining file’s `Width` in the module’s type declarations.
 
 If an imported function returns a type your file cannot name, both
 queries show its declaring module. When that name is missing or

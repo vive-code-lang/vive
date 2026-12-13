@@ -245,7 +245,9 @@ These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
 use. A referenced private signature contributes its shape and types
-without adding a public spelling.
+without adding a public spelling. Explicit type annotations in generated
+headers can also reach a private type, directly or through a syntax
+parameter’s default.
 
 A host-bound procedure has a `provider` object. It records the target
 (`leaf`), calling convention (`mode`), explicit C argument and result

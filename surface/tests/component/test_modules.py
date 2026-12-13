@@ -339,14 +339,24 @@ pub family Typed name
         query = dict(common, source='pub import data (Typed as Copy)')
         call = dict(common, source='import data (Typed)\ninstantiate Typed(value_of)',
                     entry='value_of', inputs=[70000])
-        old = request('api', **query)
-        self.assertEqual(old['templates']['Copy']['roles']['default'], 'data.Width')
-        with self.assertRaisesRegex(Diagnostic, 'outside u16'):
-            request('run', **call)
-        files['data.vive'] = files['data.vive'].replace('u16', 'u32')
-        new = request('api', **query)
-        self.assertNotEqual(new['fingerprint'], old['fingerprint'])
-        self.assertEqual(request('run', **call)['observation']['result'], 70000)
+        role = files['data.vive']
+        self.assertEqual(request('api', **query)['templates']['Copy']['roles']['default'], 'data.Width')
+        literal = role.replace('places: Width\n', '').replace('name(x)', 'name(x:Width)')
+        default = literal.replace('Typed name', 'Typed name T=Width').replace('x:Width', 'x:T')
+        for source in (role, literal, default):
+            files['data.vive'] = source
+            old = request('api', **query)
+            with self.assertRaisesRegex(Diagnostic, 'outside u16'):
+                request('run', **call)
+            files['data.vive'] = source.replace('u16', 'u32')
+            self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+            self.assertEqual(request('run', **call)['observation']['result'], 70000)
+
+        # A procedure type parameter can supply the same name as the private alias.
+        bound = default.replace('fn name(', 'fn name<Width:integer>(')
+        before = request('api', path='data.vive', source=bound)
+        after = request('api', path='data.vive', source=bound.replace('u16', 'u32'))
+        self.assertEqual(before['fingerprint'], after['fingerprint'])
 
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7

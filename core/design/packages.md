@@ -4106,9 +4106,10 @@ When a generated header or closure names a signature, the template’s
 `signatures` lists its resolved shape in order of use. For example,
 changing the default in a private `signature Args(n:word=3)` changes
 the report for a family that declares `fn name(..Args):word => n`.
-If a signature, typed fragment input, captured role, alias or visible field reaches
-a type with no exported spelling, `referencedTypes` reports
-its accessible shape under the checked identity. For example, a caller can
+Signatures, typed fragment inputs, generated headers, captured roles,
+aliases and visible fields can refer to types with no exported spelling.
+`referencedTypes` reports each accessible shape under its checked identity.
+For example, a caller can
 read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.

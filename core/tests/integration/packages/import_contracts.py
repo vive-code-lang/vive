@@ -452,6 +452,10 @@ pub fragment Copy(v, place dest)
     assert capture(typed.replace("u16", "u32"))["referencedTypes"] != old["referencedTypes"]
     whole = typed.replace("signature: x:Width", "signature Read(x:Width):word").replace("name(x):word", "{name}:Read")
     assert capture(whole)["referencedTypes"] != capture(whole.replace("u16", "u32"))["referencedTypes"]
+    annotated = typed.replace("signature: x:Width\n", "").replace("name(x)", "name(x:Width)")
+    assert capture(annotated) != capture(annotated.replace("u16", "u32"))
+    for local in (annotated + "  type Width = word\n", annotated.replace("name(x:", "name<Width:integer>(x:")):
+        assert capture(local) == capture(local.replace("u16", "u32"))
     fragment = "type Width = u16\npub fragment Convert(place dst, input:Width)\n  dst = word(input)\n"
     assert capture(fragment) != capture(fragment.replace("u16", "u32"))
     supplied = fragment.replace("input:Width", "syntax Width, input:Width")
