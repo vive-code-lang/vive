@@ -1,7 +1,7 @@
 extern c proc acquire = probe_open_file in allow:word fd?:word ok = fd err =
 extern c proc close_fd = probe_close_file in fd:word refuse:word ok = err =
 pub resource OpenFile handle:word
-pub opaque record ReadPosition anchored slice<word> file:OpenFile
+pub opaque record ReadPosition anchored word[] file:OpenFile
 
 pub proc begin_file in view:slice<word> allow:word pos?:ReadPosition@view ok = pos err =
   locals file:OpenFile fd:word

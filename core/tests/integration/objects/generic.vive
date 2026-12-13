@@ -20,8 +20,8 @@ pub fn probe(count:word) -> cap:word
   invoke accepts<u8>("x")?
   invoke cells<owner,i16>(count,cap)?
 
-fn read<T>(state:ref<Cell<word,word>>, item:ref<T>) -> n:word => state.value
-extern c noescape fn visit<T>(state:ref<Cell<word,word>>) -> n:word = visit_cell via read<T>
+fn read<T>(state:&Cell<word,word>, item:&T) -> n:word => state.value
+extern c noescape fn visit<T>(state:&Cell<word,word>) -> n:word = visit_cell via read<T>
 
-pub fn visit_one(state:ref<Cell<word,word>>) -> n:word
+pub fn visit_one(state:&Cell<word,word>) -> n:word
   invoke visit<u16>(state,n)?

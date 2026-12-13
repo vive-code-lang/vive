@@ -1,7 +1,7 @@
 import std.box (Box, box_new, box_ref)
 import std.slot_state (state_insert)
 import std.swap (swap)
-pub type Samples = array<i16,3>
+pub type Samples = i16[3]
 pub record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
 pub record Reading repr C tag:u8 values:word[4] ready:u8 derive copy forget
@@ -24,8 +24,8 @@ pub fn exchange_key a b:PacketKey index:word -> prior current:PacketKey
   drop rows
   return next value
 
-pub fn sample(p:ref<Packet>, index:word) -> value:i16 => p.values[index]
-pub fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
+pub fn sample(p:&Packet, index:word) -> value:i16 => p.values[index]
+pub fn lookup(packets:Packet[], row:word, index:word) -> result:i16
   return sample(&packets[row], index)?
 
 pub fn fill_prefix(edit dst:mutview<word>, n:word)
@@ -36,7 +36,7 @@ pub fn fill_prefix(edit dst:mutview<word>, n:word)
 fn center(edit p:Packet, index:word)
   p.values[index] = 42
 
-pub fn mark(edit p:Packet, other:ref<Packet>, index:word) -> value:i16
+pub fn mark(edit p:Packet, other:&Packet, index:word) -> value:i16
   p.serial = other.serial
   return p.values[index]
 
@@ -127,7 +127,7 @@ failed:
   return err
 end
 
-pub record PacketPair repr C rows:array<Packet,2> derive copy forget
+pub record PacketPair repr C rows:Packet[2] derive copy forget
 
 pub opaque record Page<T> left:u8 values:T live:slots<Packet>
 
@@ -135,17 +135,17 @@ fn page_geometry<T>() -> size alignment:word
   return sizeof<Page<T>>(), alignof<Page<T>>()
 
 pub fn packet_page() -> size alignment:word
-  size, alignment = page_geometry<array<Packet,2>>()?
+  size, alignment = page_geometry<Packet[2]>()?
 
 pub record Tagged<T,Label> repr C tag:u8 item:T derive copy forget
 
-fn plain_rows<T,Label>() -> plain:word => all_bits_valid<array<Tagged<T,Label>,2>>()
+fn plain_rows<T,Label>() -> plain:word => all_bits_valid<Tagged<T,Label>[2]>()
 
 pub fn row_patterns() -> padded restricted:word
   return plain_rows<word,owner>()?, plain_rows<Packet,owner>()?
 
 pub fn descriptor_geometry() -> row_size slice_size view_align ref_size:word
-  return sizeof<bytes>(), sizeof<slice<bytes>>(), alignof<mutview<Packet>>(), sizeof<ref<Packet>>()
+  return sizeof<bytes>(), sizeof<bytes[]>(), alignof<mutview<Packet>>(), sizeof<&Packet>()
 
 fn stamp(edit p:Packet, index:word) -> sample:i16
   p.serial = 91

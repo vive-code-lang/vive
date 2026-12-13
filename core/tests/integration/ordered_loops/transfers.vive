@@ -266,13 +266,13 @@ pub fn append_runs(edit out:mutbytes, first stop:word) -> complete:word
   drop rows
   return ok
 
-fn copy_until(edit rows:buffer<u8>, src:slice<u8>, limit:word, edit index:word)
+fn copy_until(edit rows:buffer<u8>, src:u8[], limit:word, edit index:word)
   while rows.len < limit
     index = rows.len
     cell := src[index]
     buffer.put rows cell ?
 
-pub fn append_slice(edit out:mutbytes, src:slice<u8>, stop:word) -> last:word
+pub fn append_slice(edit out:mutbytes, src:u8[], stop:word) -> last:word
   let rows:buffer<u8>
   capacity := out.len
   buffer.init rows capacity ?

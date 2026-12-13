@@ -1,7 +1,7 @@
 places: word
 
 pub record Counter<T> total step:T derive copy forget
-pub record Meter counter:Counter<word> samples:array<word,4> count:word derive copy forget
+pub record Meter counter:Counter<word> samples:word[4] count:word derive copy forget
 
 fn advance(edit total, step)
   total += step
@@ -39,11 +39,11 @@ fn nonzero(input) -> step
   guard input != 0
   return input
 
-fn write_row(edit rows:array<Counter<word>,2>, edit at, input)
+fn write_row(edit rows:Counter<word>[2], edit at, input)
   set rows[at](total: next_row(edit at)?, step: nonzero(input)?)
 
 pub fn overwrite(input) -> result
-  rows:array<Counter<word>,2> := ..0
+  rows:Counter<word>[2] := ..0
   at := 0
   let step:word
   if try invoke write_row(..)
@@ -55,7 +55,7 @@ pub fn overwrite(input) -> result
   return meter.counter.total + at
 
 pub fn selected(input) -> result
-  rows:array<Counter<word>,2> := ..0
+  rows:Counter<word>[2] := ..0
   step := 9
   if input != 0 then set rows[nonzero(input)?](step, total: rows[1].step + 3)
   return rows[1].total

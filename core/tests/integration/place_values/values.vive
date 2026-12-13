@@ -86,7 +86,7 @@ pub proc read_field in input:bytes start:word output?:word ok = output err =
 end
 
 pub record Point x y:word
-pub sealed variant Found anchored Point = Missing | Present field:ref<word>
+pub sealed variant Found anchored Point = Missing | Present field:&word
 
 proc find_x in point:ref<Point> choice?:Found@point ok = choice err =
   locals x:ref<word>
@@ -271,7 +271,7 @@ pub fn prefixes(n:word, i:word) -> result:word
   if part.len == 0 return 42
   return part[part.len - 1]
 
-fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word):word
+fn overlay(edit src:u8[2][2], fallback:bytes, at row n:word):word
   grid := &src
   first:bytes := if at == 0 then fallback else grid[0][..]
   rows:bytes[] := [first[..n], if at == 1 then fallback[..n] else grid[1][..n]]
@@ -280,7 +280,7 @@ fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word):word
   return value
 
 pub fn read_grid(at row n:word):word
-  using codes:array<u8[2],2> := .(.(2,3), .(5,7))
+  using codes:u8[2][2] := .(.(2,3), .(5,7))
   return overlay(edit codes, "X", at, row, n)?
 
 pub record LocalRow repr C items:u16[1] derive copy forget

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import store as db
 
-fn nested<T>(row:ref<db.Item<T>>) -> payload:ref<T>@row
+fn nested<T>(row:&db.Item<T>) -> payload:&T@row
   payload = &row.payload
 
 pub proc run in val x:word answer?:word ok = answer err =

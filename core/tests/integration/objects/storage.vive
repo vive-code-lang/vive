@@ -29,10 +29,10 @@ pub fn chain(n) -> head
 # A recursive component with more distinct return sites than fit in
 # an aligned pointer. The stored child must also survive unboxing.
 pub opaque variant Child = Present child:cell<Fan> | Absent
-pub opaque record Fan children:array<Child,9>
+pub opaque record Fan children:Child[9]
 
 fn row(take first:Child) -> row:Fan
-  let children:array<Child,9>
+  let children:Child[9]
   let b c d e f g h j:Child
   static for leaf in [b, c, d, e, f, g, h, j]
     leaf = Absent()
@@ -63,7 +63,7 @@ pub fn fan() -> count
 
 pub opaque record Combine
 
-fn combine(old:ref<word>, edit proposal)
+fn combine(old:&word, edit proposal)
   let previous
   dup previous old
   proposal += previous
@@ -93,7 +93,7 @@ pub fn assign_ids(count) -> selected
     guard map_intern(edit ids, i + 1)? == i
   return map_copy_or_insert(edit ids, 4, count)?
 
-pub opaque record Group samples:array<word,2> stamp:word derive forget
+pub opaque record Group samples:word[2] stamp:word derive forget
 
 fn mark_group(edit groups:buffer<Group>, edit index:word) -> value:word
   groups[index].stamp = 11
@@ -105,7 +105,7 @@ fn replace_sample(edit groups:buffer<Group>, i:word) -> column:word
   return i
 
 pub fn selected(i:word) -> out:word
-  let groups:buffer<Group>, cells:array<word,2>, view:slice<Group>
+  let groups:buffer<Group>, cells:word[2], view:Group[]
   buffer.init groups 1 ?
   on fail drop(groups)
   x := 11
@@ -123,7 +123,7 @@ pub fn selected(i:word) -> out:word
   drop groups
   return a +% b
 
-pub opaque record Grid row:array<Pair,2> derive forget
+pub opaque record Grid row:Pair[2] derive forget
 pub opaque record Sheet grids:buffer<Grid>
 
 fn step(edit state:word, before:word, value:word) -> next:word
@@ -133,11 +133,11 @@ fn step(edit state:word, before:word, value:word) -> next:word
 
 pub opaque record Cursor pair:Pair hits:u32 derive forget
 
-fn tally(seen:ref<Pair>, edit hits:u32, expected)
+fn tally(seen:&Pair, edit hits:u32, expected)
   hits += 1
   guard seen.tag == expected
 
-fn visit(edit cursor:Cursor, query:ref<Pair>)
+fn visit(edit cursor:Cursor, query:&Pair)
   with edit cursor as ..
     pair.payload = step(edit pair.tag, 7, query.payload)?
     tally(&pair, edit hits, query.tag)?
@@ -175,7 +175,7 @@ fn set_item(edit sheet:Sheet, edit state:word, i:word)
   sheet.grids[step(edit state,0,0)?].row[step(edit state,1,i)?].tag = step(edit state,2,17)?
 
 fn new_sheet() -> sheet:Sheet
-  let grid:buffer<Grid>, items:array<Pair,2>
+  let grid:buffer<Grid>, items:Pair[2]
   buffer.init grid 1 ?
   on fail drop(grid)
   pair := Pair(7,9)
@@ -251,7 +251,7 @@ pub fn scale_rows(seed, factor) -> result
   drop rows
   return answer
 
-pub opaque record Entry data:array<word,64> derive copy forget
+pub opaque record Entry data:word[64] derive copy forget
 pub opaque record Change index:word derive copy forget
 
 fn visit_entry(edit rows:Entry[2], n:word) -> index:word
@@ -437,11 +437,11 @@ pub fn detached(i) -> n
   return size
 
 pub opaque record Sample index:word value:f32 derive copy forget
-pub opaque record Samples items:array<Sample,7> derive copy forget
+pub opaque record Samples items:Sample[7] derive copy forget
 
 pub fn last_sample(bits) -> result
   samples:Samples := ..0
-  let seed:Sample, x:f32, items:array<Sample,7>
+  let seed:Sample, x:f32, items:Sample[7]
   if bits != 0
     fp.from_bits x bits ?
     seed = Sample(1, x)

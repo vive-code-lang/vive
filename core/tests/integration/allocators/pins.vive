@@ -155,7 +155,7 @@ pub fn reread(erase:word) -> sum:word
   drop book
   return total
 
-pub fn measured(values:slice<word>, start change:word) -> result:word
+pub fn measured(values:word[], start change:word) -> result:word
   index := start
   limit := values.len
   guard index < limit
@@ -204,7 +204,7 @@ fn stamp(edit row:Counter, pin:PagePin, n:word)
   if n == 1 fail
 
 pub fn update_inline(i n:word) -> observed:word
-  rows:array<Counter,2> := ..0
+  rows:Counter[2] := ..0
   pin := claim(0)?
   success := 0
   if try edit.call(stamp, rows, i, pin, n)
@@ -294,7 +294,7 @@ pub fn increment_page(index:word) -> value:PageRow
   return rows[index]
 
 pub opaque record PageTable pin:PagePin address count:word
-extern region fn page_table(table:&PageTable) -> rows:slice<bytes>@table = address count
+extern region fn page_table(table:&PageTable) -> rows:bytes[]@table = address count
 
 pub fn inspect_table(index:word) -> value:word
   using table := PageTable(claim(1)?, ..0)

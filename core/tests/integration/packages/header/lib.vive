@@ -12,7 +12,7 @@ pub fn lookup(data:bytes, expected:word) -> index:word
   return offset(code)?
 
 extern c noescape fn locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
-extern c noescape fn serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
+extern c noescape fn serialize(fp:word, item:&word, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
 
 pub fn copy_key(find emit:word, src:bytes, edit dst:mutbytes) -> code:word
   guard dst.len != 0
@@ -89,7 +89,7 @@ fn refresh_stamp(edit value:word, handler:word) -> stamp:word
 fn refresh_row(edit item:Item, handler:word) -> stamp:word
   return refresh_stamp(edit item.stamp, handler)?
 
-pub record Items repr C rows:array<Item,2> derive copy forget
+pub record Items repr C rows:Item[2] derive copy forget
 
 pub fn refresh_item(edit table:Items, index handler:word) -> stamp:word
   return refresh_row(edit table.rows[index], handler)?
