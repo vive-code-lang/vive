@@ -1,0 +1,5 @@
+import std.list_into_iter (ListIntoIter, list_into_iter, list_into_len, list_into_next, list_into_next_back, list_into_release_empty, list_into_remaining)
+import std.linked_list (LinkedList, list_len, list_init, list_pop_back, list_pop_front, list_push_back, list_release_empty)
+import "../deque-iteration/end_history.vive" (EndHistory)
+
+instantiate EndHistory list LinkedList ListIntoIter list_len

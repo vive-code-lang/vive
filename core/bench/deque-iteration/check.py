@@ -130,13 +130,12 @@ def cases(implicit):
 def rejects(tmp):
     prefix = "import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_next_back), std.deque_storage (Deque)\n"
     programs = [
-        ("loan", "proc bad in q:Deque<word> ok = err =\n  locals v:ref<Deque<word>> it:DequeIntoIter<word>\n"
-         "  ref.local v q\n  call deque_into_iter<word> q it else absent\n  drop v\n  drop it\n"
-         "  fault\nabsent:\n  fault\nend", "live read span or reference"),
-        ("occupied", "proc bad in it:DequeIntoIter<owner> item:owner ok = err =\n"
-         "  call deque_into_next_back<owner> it item else empty\n  return ok\nempty:\n  return err\nend", "vacant"),
-        ("pending", "resource P data:owner\nproc bad in it:DequeIntoIter<P> ok - err -\n"
-         "  drop it\n  return ok\nend", "no implicit disposer"),
+        ("loan", "fn bad take q:Deque<word> ! q\n  using v := &q\n  using it := deque_into_iter(move q)?",
+         "live read span or reference"),
+        ("occupied", "fn bad edit it:DequeIntoIter<owner> edit item:owner\n"
+         "  invoke deque_into_next_back(edit it, item) ?", "vacant"),
+        ("pending", "resource P data:owner\nfn bad take it:DequeIntoIter<P>\n  drop it",
+         "no implicit disposer"),
     ]
     for name, source, reason in programs:
         path = tmp / (name + ".vive")

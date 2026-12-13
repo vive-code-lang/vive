@@ -1,0 +1,12 @@
+import std.linked_list (LinkedList, list_init, list_len, list_pop_back, list_pop_front, list_push_back, list_release_empty)
+import std.linked_list (list_len as list_into_len, list_pop_front as list_into_next, list_pop_back as list_into_next_back, list_release_empty as list_into_release_empty)
+import "../deque-iteration/end_history.vive" (EndHistory)
+
+# Use the same list for the entire walk, with direct pops at each end.
+fn list_into_iter<T> take src:LinkedList<T> -> dst:LinkedList<T> ! src
+  move src dst
+
+fn list_into_remaining<T> take src:LinkedList<T> -> dst:LinkedList<T> ! dst
+  move src dst
+
+instantiate EndHistory list LinkedList LinkedList list_len

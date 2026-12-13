@@ -1,0 +1,122 @@
+# Recover the ring capacity or the list length at the same point in the history.
+pub family EndHistory prefix Sequence Iter size_of
+  pub resource Pending id:word payload:owner
+  type Queue = Sequence<Pending>
+  places: word
+  arithmetic wrapping
+
+  fn settle take item:Pending edit h
+    unpack item id data
+    using data
+    on fail return
+    h = ((h * 33 + id) * 33 + data[0]) * 33 + data[1]
+
+  fn append edit q:Queue, id edit h
+    item := Pending(id, owner.from(id, id ^ 90)?)
+    on fail settle(move item, edit h)
+    {prefix}_push_back(edit q, move item)?
+
+  fn drain take q:Queue edit h
+    while true
+      while try invoke {prefix}_pop_back(edit q, item)
+        settle(move item, edit h)
+      if try {prefix}_release_empty(move q) return
+
+  fn capacity n mode -> cap
+    if mode < 2 return n + 3
+    if mode < 4 return n
+    return 2
+
+  fn choose<T> edit iter:Iter<T>, bits -> item:T
+    if bits & 1 == 0 return {prefix}_into_next(edit iter)?
+    return {prefix}_into_next_back(edit iter)?
+
+  fn recover<T> take iter:Iter<T> -> q:Sequence<T>
+    invoke {prefix}_into_remaining iter q -> done, done
+    done:
+
+  fn abandon take iter:Iter<Pending> edit h
+    q := recover(move iter)
+    drain(move q, edit h)
+
+  fn position n turns mode -> iter:Iter<Pending>
+    h := 0
+    q := {prefix}_init<Pending>(capacity(n, mode))?
+    on fail drain(move q, edit h)
+    for i in ..n
+      append(edit q, i, edit h)?
+    repeat turns
+      if !try invoke {prefix}_pop_front(edit q, item) break
+      on fail settle(move item, edit h)
+      {prefix}_push_back(edit q, move item)?
+    append(edit q, n, edit h)?
+
+    return {prefix}_into_iter(move q)?
+
+  pub fn {prefix}_trace n turns plan mode -> result
+    h := 7
+    iter := position(n, turns, mode)?
+    on fail abandon(move iter, edit h)
+    bits := plan >> 5
+    repeat plan & 31
+      h = h * 33 + {prefix}_into_len(&iter)?
+      if try invoke choose(edit iter, bits, item)
+        settle(move item, edit h)
+      else
+        h = h * 33 + 255
+      bits >>= 1
+    left := {prefix}_into_len(&iter)?
+    h = h * 33 + left
+    if mode & 1 == 0
+      q := recover(move iter)
+      on fail drain(move q, edit h)
+      h = h * 33 + size_of(&q)?
+      drain(move q, edit h)
+      return h
+
+    if left != 0
+      if try {prefix}_into_release_empty(move iter) fail
+      while try invoke {prefix}_into_next(edit iter, item)
+        settle(move item, edit h)
+    # Both ends must stay exhausted.
+    if try invoke {prefix}_into_next_back(edit iter, item)
+      settle(move item, edit h)
+      abandon(move iter, edit h)
+      fail
+    if try invoke {prefix}_into_next(edit iter, item)
+      settle(move item, edit h)
+      abandon(move iter, edit h)
+      fail
+    {prefix}_into_release_empty(move iter)?
+    return h
+
+  fn disposable n turns -> iter:Iter<owner>
+    using on fail q := {prefix}_init<owner>(n + 3)?
+    for i in ..n
+      using on fail data := owner.from(i, i ^ 90)?
+      {prefix}_push_back(edit q, move data)?
+    repeat turns
+      if !try invoke {prefix}_pop_front(edit q, data) break
+      using on fail data
+      {prefix}_push_back(edit q, move data)?
+
+    return {prefix}_into_iter(move q)?
+
+  # Compare dropping the iterator with recovering and dropping its sequence.
+  pub fn dispose_trace n turns plan mode -> result
+    using on fail iter := disposable(n, turns)?
+    bits := plan >> 5
+    h := 13
+    repeat plan & 31
+      if try invoke choose(edit iter, bits, data)
+        using data
+        h = h * 33 + data[0]
+      else
+        h = h * 33 + 255
+      bits >>= 1
+    h = h * 33 + {prefix}_into_len(&iter)?
+    if mode == 0
+      drop iter
+    else
+      using rest := recover(move iter)
+    return h

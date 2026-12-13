@@ -1,80 +1,58 @@
 import std.deque_into_iter (DequeIntoIter, deque_into_iter, deque_into_len, deque_into_next, deque_into_next_back, deque_into_remaining)
-import std.deque_storage (Deque, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
+import std.deque_storage (Deque, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_release_empty)
 
-proc observe<K:key> in item:K h:word ok h err h
-  locals view:ref<K> fingerprint:word
-  ref.local view item
+places: word
+arithmetic wrapping
+
+fn observe<K:key> take item:K edit h
+  using item
+  using view := &item
+  let fingerprint:word
   ref.hash fingerprint view
-  drop view
-  drop item
-  mul h h 33
-  add h h fingerprint
-  return ok
-end
+  h = h * 33 + fingerprint
 
-# Pop and push in the full ring to place its start one quarter of the way
-# around the backing. All three language arms do these same moves.
-pub proc consume_deque<K:key> in q:Deque<K> n:word mode:word result?:word ok n mode result err n mode
-  locals iter:DequeIntoIter<K> item:K i:word stop:word side:word left:word h:word
-  eq mode 0 -> start wrap
-wrap:
-  shr stop n 2
-turn:
-  eq stop 0 -> start rotate
-rotate:
-  call deque_pop_front<K> q item else bad_q
-  call deque_push_back<K> q item else held_q
-  sub stop stop 1
-  jump turn
-start:
-  call deque_into_iter<K> q iter else bad_q
-  set h 7
-  set i 0
-  set stop n
-  lt mode 4 -> step quarter
-quarter:
-  shr stop n 2
-step:
-  lt i stop else finish
-  eq mode 2 -> front choose
-choose:
-  eq mode 3 -> back mixed
-mixed:
-  and side i 1
-  eq side 0 -> front back
-front:
-  call deque_into_next<K> iter item -> observe_iter bad_iter
-back:
-  call deque_into_next_back<K> iter item -> observe_iter bad_iter
-observe_iter:
-  call observe<K> item h -> advance advance
-advance:
-  add i i 1
-  jump step
-finish:
-  call deque_into_len<K> iter left else bad_iter
-  mul h h 33
-  add h h left
-  eq mode 5 -> recover dispose
-dispose:
-  drop iter
-  jump done
-recover:
-  call deque_into_remaining<K> iter q -> pop pop
-pop:
-  call deque_pop_back<K> q item else empty
-  call observe<K> item h -> pop pop
-empty:
-  call deque_release_empty<K> q -> done bad_q
-done:
-  set result h
-  return ok
-held_q:
-  drop item
-bad_q:
-  drop q
-  return err
-bad_iter:
-  drop iter
-  return err
-end
+# All three arms pop and push a quarter of the full ring before iteration.
+pub fn consume_deque<K:key> take q:Deque<K>, n mode -> result
+  let iter:DequeIntoIter<K>
+  using on fail q
+    if mode != 0
+      repeat n >> 2
+        using on fail item := deque_pop_front(edit q)?
+        deque_push_back(edit q, move item)?
+    iter = deque_into_iter(move q)?
+  using on fail iter
+  h := 7
+  stop := n
+  if mode >= 4 then stop >>= 2
+  for i in ..stop
+    let item:K
+    if mode == 2 || (mode != 3 && i & 1 == 0)
+      item = deque_into_next(edit iter)?
+    else
+      item = deque_into_next_back(edit iter)?
+    observe(move item, edit h)
+  h = h * 33 + deque_into_len(&iter)?
+  if mode != 5
+    drop iter
+    return h
+  invoke deque_into_remaining iter q -> recover, recover
+  recover:
+  while try invoke deque_pop_back(edit q, item)
+    observe(move item, edit h)
+  if !try deque_release_empty(move q)
+    drop q
+    fail
+  return h
+
+pub family Ring name Item owns
+  pub fn name(n mode:word):word
+    q := deque_init<Item>(n)?
+    using on fail q
+      for i in ..n
+        id := i *% 2654435761 +% 109
+        static if owns
+          using on fail data := owner.from(id, id ^ 90)?
+          deque_push_back(edit q, move data)?
+        static else
+          deque_push_back(edit q, move id)?
+    return consume_deque(move q, n, mode)?
