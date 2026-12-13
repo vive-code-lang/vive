@@ -382,6 +382,23 @@ pub fn caller mode -> present found used
         assert observe(fn, 2) == (1, 40, 2)
         self.check_framed()
 
+    def test_quoted_index_and_field_in_place_groups(self):
+        fn = self.export("""record Cell view:word derive copy forget
+fn bump(edit left right:word)
+  left +%= 2
+  right +%= 3
+fn digits(a b:word):word => a *% 10 +% b
+pub fn caller(n:word) -> first second total:word
+  cells:Cell[2] := ..0
+  `if` := n & 1
+  other := n
+  cells[`if`].`view` = n
+  bump(edit cells[`if`].`view` other)?
+  return cells[`if`].`view`, other, digits(cells[`if`].`view` other)?
+""", [WORD])
+        assert observe(fn, 17) == (19, 20, 210)
+        self.check_framed("sourceEvaluation")
+
     def test_indexed_edit(self):
         fn = self.export("""places: word
 arithmetic wrapping

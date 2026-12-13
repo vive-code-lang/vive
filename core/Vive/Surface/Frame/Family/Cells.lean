@@ -8,11 +8,20 @@ import Vive.Surface.Frame.Family.Template
     arguments share this grammar before any collection is resolved. -/
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
+
+def placeWord (word : String) := placeName word || word.front == '`'
+
 namespace Family
 
-def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
+/-- A template reads declaration paths. Actual operands also admit
+    contextual names and quoted places at each selection. -/
+@[inline] def rootName (actual : Bool) := if actual then placeWord else placeName
 
-def indexKey : Parse String := do
+@[inline] def cellFields (actual : Bool) := if actual then dottedFields identifier else referenceFields
+
+def indexSymbol (word : String) (actual := false) := rootName actual word || (Codes.qualified? word).isSome
+
+def indexKey (actual := false) : Parse String := do
   let i ← take
   let next ← peek
   if next.text == "." || next.text == "::" then
@@ -21,12 +30,12 @@ def indexKey : Parse String := do
     expect "::"
     let member ← Parser.fieldLabel
     return family ++ "::" ++ member.text
-  unless indexSymbol i.text do discard (number i)
+  unless indexSymbol i.text actual do discard (number i)
   return i.text
 
-def index : Parse String := do
-  if ← accept "@" then return "@" ++ (← indexKey)
-  indexKey
+def index (actual := false) : Parse String := do
+  if ← accept "@" then return "@" ++ (← indexKey actual)
+  indexKey actual
 
 /-- A space before a list starts the next bare template argument. -/
 def nextIndex (bare : Bool) : Parse Bool := do
@@ -37,21 +46,21 @@ def nextIndex (bare : Bool) : Parse Bool := do
 
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
-def indices (stem : String) (bare : Bool) : Parse String := do
+def indices (stem : String) (bare : Bool) (actual := false) : Parse String := do
   let mut path := stem
   while ← nextIndex bare do
-    let i ← index
+    let i ← index actual
     expect "]"
-    path ← referenceFields (path ++ "[" ++ i ++ "]")
+    path ← cellFields actual (path ++ "[" ++ i ++ "]")
   return path
 
-def qualified (symbol : String) (bare : Bool) : Parse String := do
+def qualified (symbol : String) (bare : Bool) (actual := false) : Parse String := do
   if ← accept "::" then
     let member ← take
     unless member.text == "*" || Identifier.valid member.text do
       syntaxError member "expected a code member name or '*'"
     return ← referenceFields (symbol ++ "::" ++ member.text)
-  indices symbol bare
+  indices symbol bare actual
 
 /-- When a nested table forwards a place, the outer row has already
     joined its fields and indices into one cell. -/
@@ -59,20 +68,20 @@ def pathCell (s : String) :=
   (Lexer.letter (Lexer.byteAt s 0) || privateName s) &&
     Text.scan s (fun c => c != '[' && c != '.') != s.utf8ByteSize && !Core.ByteLiterals.binary s
 
-def placeCell (s : String) := placeName s || pathCell s
+def placeCell (s : String) (actual := false) := rootName actual s || pathCell s
 
 /-- Forward a table or parenthesized expression as one cell. Authored
     opening and closing delimiters are always separate tokens. -/
 def groupCell (s : String) :=
   (s.front == '[' && s.back == ']') || (s.front == '(' && s.back == ')')
 
-def value (bare := false) : Parse String := do
+def value (bare actual := false) : Parse String := do
   let t ← take
   if Core.ByteLiterals.quoted t.text then
     if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
     return t.text
-  if placeCell t.text then
-    qualified (← referenceFields t.text) bare
+  if placeCell t.text actual then
+    qualified (← cellFields actual t.text) bare actual
   else if t.text.front.isDigit || (Codes.qualified? t.text).isSome || groupCell t.text then
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"

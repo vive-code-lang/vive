@@ -58,7 +58,7 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
     obtain ⟨_,address,pos⟩ := indexSyntax index valid input.advance
     have start := (input.advance.span index.span).advance
     exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
-      (fields.grammar))))).more (ih (start.span fields.span))
+      (DeclaredFields.grammar fields))))).more (ih (start.span fields.span))
 
 private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g symbol s u) (q : Qualified bare key u v t) :
     Syntax g (ref "family-symbol") s t := by
@@ -85,7 +85,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
     simp [Vive.Surface.Frame.Family.placeCell,atom.separate] at id
-    have key := (name valid (atom.name (by simp [Vive.Surface.Frame.Family.indexSymbol,id]))).seq (fields.grammar)
+    have key := (name valid (atom.name (by simp [Vive.Surface.Frame.Family.indexSymbol,id]))).seq (DeclaredFields.grammar fields)
     exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>
     rw [←h.2.2]

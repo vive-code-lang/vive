@@ -3934,7 +3934,7 @@ finite-cell = INT | finite-name ;
 finite-column = "[", finite-cell, finite-cell, { finite-cell }, "]" ;
 column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", [ "?" ] ] ],
               [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), ( code-number | signed-integer | finite-name ) ] ;
-positional-cell = place-path, { "[", [ "@" ], ( code-name | code-number ), "]", { ".", IDENT } }
+positional-cell = place-path, { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", CORE-NAME } }
                 | family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;

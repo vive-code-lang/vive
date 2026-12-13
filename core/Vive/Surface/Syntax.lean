@@ -97,7 +97,7 @@ open Lean.Order in
 
 @[inline] def Parser.selectMember (base : Expr) (field : Token)
     (read : Parse Expr) : Parse Expr := do
-  unless base.methodCandidate (← peek) do return .field base field
+  unless base.methodCandidate (← peek) do return .field base field.unquoted
   let method ← Parser.applicationName field
   unless ← accept "(" do return .field base method
   return .call method.methodSuffix (#[base] ++ (← Parser.arguments read))

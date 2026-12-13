@@ -61,18 +61,13 @@ def Group.closed (g : Group) (ts : Array Token) (i : Nat) :=
     | .results line => t.line != line || [";","<dedent>","\n","<eof>","else"].contains t.text ||
         (t.text == "or" && ts[i+1]?.any (·.text == "return"))
 
-def placeWord (word : String) := placeName word || word.front == '`'
-
 /-- Logical places use contextual names. The static row grammar supplies
     literal cells, code values and indices. -/
 def payload : Parse Unit := do
   let t ← peek
   if reserved t.text then syntaxError t "expected a positional cell"
-  if placeWord t.text then
-    discard take
-    discard (Family.qualified (← dottedFields identifier t.text) false)
-  else
-    discard (referenceFields (← Family.value))
+  let value ← Family.value (actual := true)
+  discard (referenceFields value)
 
 def Group.named (g : Group) (ts : Array Token) (i : Nat) :=
   (g matches .arguments) && operandLabelAt ts i && ts[i]?.any (fun t => Identifier.valid t.operandName.unquoted.text)

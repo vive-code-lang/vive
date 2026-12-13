@@ -153,7 +153,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
   refine ⟨notPath atom,?_,?_,?_⟩
-  · simp [Frame.Family.indexSymbol,Frame.placeName,private_inaccessible atom,unbound atom]
+  · simp [Frame.Family.indexSymbol,Frame.Family.rootName,Frame.placeName,private_inaccessible atom,unbound atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
       rcases atom with eof | real

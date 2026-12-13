@@ -230,7 +230,7 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
     its receiver contains a subscript. The arguments follow that receiver. -/
 inductive Selection (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
   | plain (disabled : base.methodCandidate (token s) = false) :
-      Selection child base field s (.field base field) s
+      Selection child base field s (.field base field.unquoted) s
   | field (enabled : base.methodCandidate (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
       Selection child base field s (.field base n) t
   | method (enabled : base.methodCandidate (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")

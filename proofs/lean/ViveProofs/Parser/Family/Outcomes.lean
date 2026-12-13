@@ -143,6 +143,7 @@ private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.q
   intro base term
   have indexed : Total.After base (Frame.Family.indices symbol bare) := by
     unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Parser.fieldLabel
+    simp only [Frame.Family.cellFields,Bool.false_eq_true,↓reduceIte]
     have tail (n : String) := Total.After.referenceFields (base := base) term n
     have adv (n : String) : Advances (referenceFields n) := by
       intro s x t h
@@ -156,6 +157,7 @@ private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
   have label (n : String) := qualified n bare term
   unfold Frame.Family.value
+  simp only [Frame.Family.cellFields,Bool.false_eq_true,↓reduceIte]
   apply Total.After.bind _ _ Total.After.take
   intro t
   cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label

@@ -12,10 +12,7 @@ open Frame.Logical.Arguments
 
 def Payload (s t : Cursor) :=
   ¬Frame.Logical.Arguments.reserved (token s).text ∧
-    if placeWord (token s).text then
-      ∃ u xs v, Fields (advance s) xs u ∧ Family.Qualified false (spelling (token s).text xs) u v t
-    else
-      ∃ value u fields, Family.Value s value u ∧ DeclaredFields u fields t
+    ∃ value u fields, Family.Value s value u (actual := true) ∧ DeclaredFields u fields t
 
 def Content (g : Group) (s t : Cursor) :=
   if (token s).text = ".." then
@@ -31,11 +28,9 @@ def More (g : Group) (s : Cursor) (b : Bool) (t : Cursor) :=
 
 theorem payload_iff {x : Unit} : Reads payload s x t ↔ Payload s t := by
   cases x
-  by_cases place : placeWord (token s).text <;>
-    simp [payload,Payload,place,reads_ite,reads_discard,selectorFields_iff,referenceFields_iff,
-      Family.qualified_iff,Family.value_iff,and_assoc,exists_and_left] <;> intro _ <;> constructor
-  · rintro ⟨_,u,⟨xs,fields,rfl⟩,v,q⟩; exact ⟨u,xs,fields,v,q⟩
-  · rintro ⟨u,xs,fields,v,q⟩; exact ⟨_,u,⟨xs,fields,rfl⟩,v,q⟩
+  simp [payload,Payload,reads_ite,reads_discard,Family.value_iff,referenceFields_iff,and_assoc,exists_and_left]
+  intro _
+  constructor
   · rintro ⟨a,u,v,_,xs,fields,_⟩; exact ⟨a,u,v,xs,fields⟩
   · rintro ⟨a,u,v,xs,fields⟩; exact ⟨a,u,v,_,xs,fields,rfl⟩
 
@@ -54,13 +49,8 @@ theorem cell_iff : Reads (cell g) s i t ↔ Cell g s i t := by
     · rintro ⟨⟨_,_,_,key,body⟩,i⟩; exact ⟨_,⟨_,_,key⟩,body,i⟩
 
 theorem Payload.span (h : Payload s t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨_,h⟩ := h
-  split at h
-  · obtain ⟨_,_,_,fields,value⟩ := h
-    have rest := fields.span.trans value.span
-    exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
-  · obtain ⟨_,_,_,value,fields⟩ := h
-    exact ⟨value.span.1.trans fields.span,Nat.lt_of_lt_of_le value.span.2 fields.span.forward⟩
+  obtain ⟨_,_,_,_,value,fields⟩ := h
+  exact ⟨value.span.1.trans fields.span,Nat.lt_of_lt_of_le value.span.2 fields.span.forward⟩
 
 theorem Content.span (h : Content g s t) : Span s t ∧ s.pos < t.pos := by
   unfold Content at h
