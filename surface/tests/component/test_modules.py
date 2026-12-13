@@ -42,14 +42,24 @@ class Modules(unittest.TestCase):
 
     def test_logical_signature_suggests_a_call_with_an_exact_default(self):
         fields = dict(path='defaults.vive',
-                      source='private fn step(x:word, n:word=0x123456789abcdef) -> y:word = x ^ n\n')
+                      source='fn step(x:word, n:word=0x123456789abcdef) -> y:word => x ^ n\n')
         sig = request('signature', **fields, entry='step')['signatures'][0]
         mask = 0x123456789abcdef
         self.assertEqual(sig['parameters'][1]['default'], str(mask))
         call = sig['calls'][0]['text']
-        fields['source'] += f'fn go(x:word) -> y:word\n  {call}\n'
+        fields['source'] += f'pub fn go(x:word):word\n  {call}\n  return y\n'
         result = request('run', **fields, entry='go', inputs=[1])
         self.assertEqual(result['observation']['value'], mask ^ 1)
+
+    def test_signature_for_a_returned_group_member(self):
+        source = "signature Input take x:word n:word\nfn bump(..a:Input) -> a.x => a.x +% a.n\n"
+        row = request('signature', path='take.vive', source=source, entry='bump')['signatures'][0]
+        forms = {call['form']: call['text'] for call in row['calls']}
+        for form in ('binding', 'assignment'):
+            call = forms[form]
+            caller = f"pub fn probe(..a:Input):word\n  {call}\n  return {call.split()[0]}\n"
+            run = request('run', path='take.vive', source=source + caller, entry='probe', inputs=[7, 9])
+            self.assertEqual(run['observation']['value'], 16)
 
     def test_conditional_operand_checks_both_arms_and_runs_one(self):
         source = """module entry; import units as u;
@@ -325,7 +335,7 @@ family Both
     def test_signature_templates_publish_imported_results_on_both_edges(self):
         files = {
             'provider.vive': """places: word
-fn update(?second, edit counter, ?first) -> first second ! first
+pub fn update(?second, edit counter, ?first) -> first second ! first
   if counter == 0
     fail 99
   counter = counter +% 1
@@ -333,23 +343,20 @@ fn update(?second, edit counter, ?first) -> first second ! first
 """,
             'bridge.vive': """import provider.vive
 places: word
-fn forward(?second, edit counter, ?first) -> first second ! first
+pub fn forward(?second, edit counter, ?first) -> first second ! first
   TODO
 """,
-            'entry.vive': """frame module entry;
-import "bridge.vive";
-proc run(val x:word, out?:word) ok(=,out) err(=) {
-  let counter:word, first:word, second:word;
-  counter = x;
-  TODO;
-  return ok(out = first *% 10 +% second +% counter);
-refused:
-  return ok(out = first);
-}
+            'entry.vive': """import bridge.vive
+pub fn run(x:word):word
+  counter := x
+  TODO
+  return first *% 10 +% second +% counter
+  refused:
+  return first
 """,
         }
         with tempfile.TemporaryDirectory() as directory:
-            for caller, target, form in [('bridge.vive', 'update', 'binding'),
+            for caller, target, form in [('bridge.vive', 'update', 'assignment'),
                                          ('entry.vive', 'forward', 'explicit')]:
                 report = request('signature', path=str(Path(directory) / caller), files=files, entry=target)
                 sig, = report['signatures']

@@ -576,13 +576,13 @@ fn caller(x select_check) -> low high rest
 
     def test_column_tables(self):
         fn = self.export("""places: word
-private table wrapped u64
+table wrapped u64
   18446744073709551612 18446744073709551615 2 5 8 11 14 17
 end
-private table varying u8
+table varying u8
   3 5 7 9 11 14 15 17
 end
-fn reverse i =>
+fn reverse(i:word): word
   if i == 0 return 8
   if i == 1 return 7
   if i == 2 return 6
@@ -591,10 +591,10 @@ fn reverse i =>
   if i == 5 return 3
   if i == 6 return 2
   fail
-fn caller i -> first second third
-  x = wrapped[i]
-  y = varying[i]
-  z = reverse(i)?
+pub fn caller(i:word) -> first second third:word
+  x := wrapped[i]
+  y := varying[i]
+  z := reverse(i)?
   return x y z
 """, [WORD])
         for i, value in enumerate((3, 5, 7, 9, 11, 14, 15)):

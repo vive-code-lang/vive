@@ -27,6 +27,9 @@ def rowValue? (e : Expr) (ty : Option Core.Ty) : Option Expr := Id.run do
     descriptor. The reader supplies the slot at the operand position. -/
 def selectRow? {m} [Monad m] (capture : Expr → m (Option String)) : Expr → m (Option Expr)
   | .field base key => do return (← selectRow? capture base).map (.field · key)
+  | .call key ⟨[base,order]⟩ => do
+    if key.indexedMethod?.isNone then return none
+    return (← selectRow? capture base).map fun row => .call key #[row,order]
   | row@(.index ..) => do return (← capture row).map fun n => .name (row.site.token n)
   | _ => pure none
 

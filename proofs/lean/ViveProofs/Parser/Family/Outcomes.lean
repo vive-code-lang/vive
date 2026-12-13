@@ -98,14 +98,21 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
   have formal : Ends (Frame.DeclarationFamily.formal kind) := by
     intro base h
     have key := name false h
-    have arg (marked : Bool) : After base (Frame.DeclarationFamily.input marked) := by
-      cases marked
-      · exact Total.After.pure _
-      refine Total.After.bind take _ Total.After.take ?_
-      intro t
-      split <;> resolve key
+    have arg (chosen : Option Frame.TemplateInput) : After base (Frame.DeclarationFamily.formalInput chosen) := by
+      unfold Frame.DeclarationFamily.formalInput
+      cases chosen with
+      | some _ => exact Total.After.pure _
+      | none =>
+        simp only [pure_bind]
+        refine Total.After.bind _ _ (Total.After.accept ":") ?_
+        intro yes
+        split
+        · refine Total.After.bind _ _ Total.After.take ?_
+          intro t
+          split <;> resolve key
+        · exact Total.After.pure _
     have text := argument h
-    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.formalInput Frame.DeclarationFamily.annotation
+    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.mode Frame.DeclarationFamily.fallback
     resolve key, arg
   have look := mark term
   have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by

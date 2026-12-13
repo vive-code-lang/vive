@@ -3,20 +3,14 @@ import Vive.Source.NumericTables
 import Vive.Source.Bodies.Dispatch
 import Vive.Source.Blocks
 import Vive.Source.FileNames
+import Vive.Surface.Export.Sharing
 import Vive.Surface.Frame.CodeColumns
-import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Statements
 
-/-! Read the bodies of a Core module, including embedded Surface
-    blocks, indented logical bodies and previously prepared interfaces. -/
+/-! Read physical procedures and lower indented logical bodies using
+    the declarations prepared by the header pass. -/
 namespace Vive.Source
-
-structure Embedded where
-  frames : Array (Declaration × Array Surface.Token × Surface.Frame.RecordShapes) := #[]
-  values : Array (Nat × Option String × Nat × String) := #[]
-
 namespace Bodies
 
 structure Context where
@@ -27,7 +21,6 @@ structure Context where
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
   shapes : Surface.Frame.RecordShapes
-  retain : Bool
   surfaceNotes : Bool := false
   sites : Array Surface.Frame.RowOrigin := #[]
 
@@ -36,7 +29,6 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 structure State where
   helpers : Surface.GeneratedHelpers := {}
   blocks : Blocks.State
-  embedded : Embedded := {}
 
 def State.append (s : State) (group : Array Declaration) : State :=
   {s with blocks.result.declarations := s.blocks.result.declarations ++ group}
@@ -53,7 +45,7 @@ def Context.requirePlain (ctx : Context) (first stop : Nat) : Except String Unit
     let site := ctx.sites[first-1]'live.2
     if site.fragment.isSome then
       Surface.failAt ctx.path (.atPosition first 1) "S_SYNTAX"
-        "use a fragment with private locals inside fn or surface frame"
+        "use a fragment with private locals inside fn"
     else ctx.requirePlain (first+1) stop
   else .ok ()
 termination_by stop+1-first
@@ -71,30 +63,6 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
   if body.size == start.size then
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)
-
-def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Declaration) : Step := do
-  let (physical,dest) ← match lineTokens row.slice with
-    | ["surface","{"] => pure (false,none)
-    | ["surface","->",n,"{"] => pure (false,some n)
-    | ["surface","frame","{"] => pure (true,none)
-    | _ => decl.header.problem "expected surface {, surface -> place {, or surface frame {"
-  let some (last,body) ← Braced.ending row ctx.path physical
-    | decl.header.problem "unterminated Surface procedure"
-  let mut group := #[decl]
-  let mut embedded := state.embedded
-  let shapes := state.blocks.shapes
-  if physical then
-    let tokens ← Surface.lexFrame ctx.path body row.number
-    let tokens := Surface.Frame.Logical.privateTokens ctx.sites tokens
-    if ctx.retain then embedded := {embedded with frames := embedded.frames.push (decl,tokens,shapes)}
-    else
-      group ← Surface.Frame.lower ctx.path ctx.file decl tokens
-        (shapes := shapes) (calls := ctx.calls) (tables := ctx.tables)
-  else
-    ctx.requirePlain row.number last.number
-    let entry := (state.blocks.result.declarations.size,dest,row.number,body)
-    embedded := {embedded with values := embedded.values.push entry}
-  return ({state.appendFrame group with blocks.current := none,embedded},row.after.extent last.after)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
   if header.declaration.isTypedAssembly then
@@ -132,24 +100,15 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
     return ({state with blocks},{})
-  | some (.surface decl) => ctx.surface row state decl
   | some (.instructions decl) => ctx.instructions row state decl
   | some (.note n) => return (state,row.after.extent (afterNote row n))
   | some .metadata => return (state,{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 
-def Context.finish (ctx : Context) (state : State) : Except String (Module × Embedded) := do
-  let result ← state.blocks.finished
-  if ctx.retain then return (result,state.embedded)
-  let bodies := state.embedded.values
-  if bodies.isEmpty then return (result,{})
-  let declarations ← Surface.lowerFramedBodies ctx.path ctx.file result.declarations bodies ctx.calls
-  return ({result with declarations},{})
-
-def Context.read (ctx : Context) (source : String) (shapes : Surface.Frame.RecordShapes) : Except String (Module × Embedded) := do
+def Context.read (ctx : Context) (source : String) (shapes : Surface.Frame.RecordShapes) : Except String Module := do
   let initial : State := {blocks := {result := {file := ctx.file},shapes}}
-  ctx.finish (← Rows.foldM source ctx.step {} initial)
+  (← Rows.foldM source ctx.step {} initial).blocks.finished
 
 end Bodies
 end Vive.Source

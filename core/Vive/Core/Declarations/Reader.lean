@@ -83,11 +83,12 @@ private def readRequirement (j : Json) : Except String Requirements.Use := do
     requirementFields j ["kind","type"]
     let ty ← requirementType (← j.getObjVal? "type")
     return .mk (.bytePlain ty) location origin none
-  if ["integerWidth","integerOperand","integerValue"].contains kind then
-    requirementFields j (if kind == "integerWidth" then ["kind","type"] else ["kind","type","value"])
+  if ["integerWidth","integerBits","integerOperand","integerValue"].contains kind then
+    requirementFields j (if kind == "integerWidth" || kind == "integerBits" then ["kind","type"] else ["kind","type","value"])
     let ty ← requirementType (← j.getObjVal? "type")
     let limit ← match kind with
-      | "integerWidth" => pure Requirements.IntegerLimit.unrestricted
+      | "integerWidth" => pure Requirements.IntegerLimit.width
+      | "integerBits" => pure .unrestricted
       | "integerOperand" => .operand <$> field j "value"
       | _ => .stored <$> field j "value"
     return .mk (.integerLimit ty limit) location origin none

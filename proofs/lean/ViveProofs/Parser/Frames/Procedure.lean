@@ -49,13 +49,14 @@ private theorem mapped_iff (m : Except String α) (report : String → String) :
     m.mapError report = .ok v ↔ m = .ok v := by cases m <;> simp [Except.mapError]
 
 theorem procedure_iff (init : Live s) : Reads (parseDeclaration path file) s decl t ↔ Procedure file s decl t := by
-  simp only [parseDeclaration,reads_bind,reads_peek,reads_expect,reads_pure,lift_iff,mapped_iff,
+  simp only [parseDeclaration,Vive.Surface.Frame.readMasks,pure_bind,bind_assoc,reads_bind,reads_peek,reads_expect,reads_pure,lift_iff,mapped_iff,
     signature_iff,body_iff,and_assoc,Prod.exists,exists_and_left,exists_eq_left']
   constructor
   · rintro ⟨proc,_,name,cold,u,n,args,v,fs,ok,_,yes,w,good,err,_,no,x,bad,f,frame,ts,y,region,rfl,rfl⟩
     have after := init.take (by simp [proc])
     have sign : Name _ _ _ _ := (procedure_name_iff after).mp n
-    obtain ⟨params,live⟩ := formals_transfer (sign.live after) fs
+    have params := formals_iff.mp fs
+    have live := params.live (sign.live after)
     have enter := live.take (by simp [ok])
     have success : Args _ _ _ := (arguments_iff enter).mp good
     have branch := (success.live enter).take (by simp [err])

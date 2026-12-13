@@ -1062,7 +1062,7 @@ returns an `f32` rounded at the declared precision, and `Price.group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
 
 ```text
-table Price
+pub table Price
   columns unit:f32 group:u16
   -0.0 33
   1.25 65535
@@ -1070,11 +1070,11 @@ end
 ```
 
 A single floating table can place several values on each line. For example,
-`adjustment[1]` returns the `f64` value `0.25`. A private table is visible
-within its defining file.
+`adjustment[1]` returns the `f64` value `0.25`. The unmarked table is local to the file.
+Use `pub table` to expose the values and any offset table to importers.
 
 ```text
-private table adjustment f64
+table adjustment f64
   -0.0 0.25
 end
 ```

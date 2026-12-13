@@ -284,7 +284,7 @@ def table_comparisons(work):
 
     # Each selected inline export contributes a table to the same header.
     with source.open("a") as out:
-        out.write("private table other_at u8\n  8 9\nend\n")
+        out.write("table other_at u8\n  8 9\nend\n")
         out.write(body.replace("probe", "second").replace("bytes_at", "other_at"))
     with (work / "vive.toml").open("a") as out:
         out.write('second="vive_second"\n[native]\ninline=["vive_probe","vive_second"]\n')

@@ -229,7 +229,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
     Except String Files := do
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
-    if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
+    if includeValues || focus == some file || files.frames.contains file || needsFrameImports src then some file else none
   if callers.isEmpty then return files
   let plan ← files.planHeaders callers templates codes types symbol
   let files := plan.files

@@ -91,7 +91,7 @@ inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.Call
       Place name expr s (.window n i len) (advance w)
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  let group := (token s).text == ".." && Frame.placeName (token s 1).text
+  let group := (token s).text == ".."
   s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧
     (if group then CallActual true expr 1 s e t else expr 1 s e t) ∧
     (token t).text ∈ [",",")"] ∧

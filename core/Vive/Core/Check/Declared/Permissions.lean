@@ -151,11 +151,11 @@ theorem Requirements.disabled_call (off : Requirements.needsInference p = false)
   | some q =>
     have member := (findDecl?_member hit).1
     have bound := (signatures q member).2.2.2.1
-    change ∀ n ∈ q.decl.keyParams ++ q.decl.orderParams, n ∈ q.decl.params at bound
+    change ∀ n ∈ q.decl.boundNames, n ∈ q.decl.params at bound
     rw [disabled_params off member] at bound
     have empty := List.eq_nil_iff_forall_not_mem.mpr (fun n mem => List.not_mem_nil (bound n mem))
-    obtain ⟨a,b⟩ := List.append_eq_nil_iff.mp empty
-    simp [a,b]
+    have none : q.decl.bounds = [] := List.map_eq_nil_iff.mp empty
+    simp [none]
 
 theorem Typing.Signature.logical (types : ∀ q ∈ p.procs, Signature (env p q.decl plan))
     (mono : ∀ q ∈ p.procs, q.decl.params = []) : p.needsLogicalInstances = false := by

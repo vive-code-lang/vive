@@ -34,8 +34,8 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
     (index : RecordIndex p.records := .direct _) : Result Unit := do
   checkParams d.params
-  Identifier.distinct "type constraint" (d.keyParams ++ d.orderParams)
-  for n in d.keyParams ++ d.orderParams do
+  Identifier.distinct "type constraint" d.boundNames
+  for n in d.boundNames do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   Identifier.distinct "slot name" (d.slots.map (·.name))
   checkSlotDeclarations p d index

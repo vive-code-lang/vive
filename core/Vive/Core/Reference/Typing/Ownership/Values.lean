@@ -90,7 +90,7 @@ theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use 
   intro ty P ok empty elems
   cases ty <;> try contradiction
   all_goals try trivial
-  case integer d => exact integer d
+  case integer d => exact integer d.storage
   case host k => cases k <;> trivial
   case var n => exact (empty n (by simp [ParamStep.parameters])).elim
   case array n elem =>

@@ -163,18 +163,18 @@ class PackageSignatures(PackageCase):
             manifest = folder / 'vive.toml'
             source = folder / 'lib.vive'
             manifest.write_text('[package]\nlanguage="1"\nname="tools"\nversion="1"\n'
-                                '[[module]]\nname="bits.lanes"\nsurface=["lib.vive"]\n')
-            source.write_text('module bits.lanes; pub fn advance(x:word) -> y:word { y = x + 1; }')
+                                '[[module]]\nname="bits.lanes"\ncore=["lib.vive"]\n')
+            source.write_text('pub fn advance(x:word) -> y:word => x + 1\n')
             entry = 'bits.lanes.advance'
             row, = self.invoke(folder, 'signature', folder, '--entry', entry)['signatures']
             archive = folder / 'tools.vpkg'
             self.invoke(folder, 'pack', folder, '--body', entry, '-o', archive)
             manifest.write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n'
                                 '[dependencies]\ntools={artifact="tools.vpkg"}\n'
-                                '[[module]]\nname="caller"\nsurface=["lib.vive"]\n')
-            binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
-            source.write_text('module caller; import bits.lanes;\n'
-                              f'pub fn one(x:word) -> y:word {{ {binding}; }}')
+                                '[[module]]\nname="caller"\ncore=["lib.vive"]\n')
+            assignment = next(call['text'] for call in row['calls'] if call['form'] == 'assignment')
+            source.write_text('import bits.lanes\n'
+                              f'pub fn one(x:word) -> y:word\n  {assignment}\n')
             self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', entry)['signatures'], [row])
             self.assertEqual(self.invoke(folder, 'run', folder, '--entry', 'caller.one', '--inputs', '40')['result'], 41)
 

@@ -1,0 +1,177 @@
+"""Preserve draft late reads and locally handled window failures."""
+from collections import defaultdict
+import re
+from textwrap import indent
+
+
+def _split(tokens, marks):
+    depth, start = 0, 0
+    for i, t in enumerate(tokens):
+        if depth == 0 and t.text in marks:
+            yield tokens[start:i], t.text
+            start = i + 1
+        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
+    yield tokens[start:], ""
+
+
+def _arguments(tokens):
+    opening = next((i for i, t in enumerate(tokens) if t.text in ("[", "(")), None)
+    if opening is None:
+        raise ValueError("locate the draft call and its argument list")
+    if tokens[opening].text == "(":
+        depth = 1
+        for i in range(opening + 1, len(tokens)):
+            depth += (tokens[i].text == "(") - (tokens[i].text == ")")
+            if not depth:
+                return [ts for ts, _ in _split(tokens[opening + 1:i], {","})], tokens[i + 1:]
+    # A whitespace call can forward other places on either side of a cut.
+    args, depth = [], 0
+    for i, t in enumerate(tokens):
+        if not depth and t.text in ("else", "->", "either", "?"):
+            return args, tokens[i:]
+        if not args or (not depth and t.start != tokens[i - 1].end):
+            args.append([])
+        args[-1].append(t)
+        depth += (t.text == "[") - (t.text == "]")
+    return args, []
+
+
+def _rewrite(src, offset, event, tokens, names):
+    args, suffix = _arguments(tokens)
+    fields = event["inputs"]
+    computed = event["late"] or any(kind in ("value", "selected") for kind, _ in fields)
+    computed |= any(t.text == "(" for arg in args for t in arg)
+    if computed and len(args) != len(fields):
+        raise ValueError("bind the computed arguments of this expanded call explicitly")
+    steps, checks, moves = [], [], []
+    line, _ = src.position(offset)
+    start = src.offset(line)
+    prefix = src.text[start:offset].strip()
+    margin = re.match(r"[ \t]*", src.text[start:]).group()
+
+    bounds = {}
+
+    def hold(ts, ty="word", required=False):
+        a, b = ts[0].start, ts[-1].end
+        plain = ts[0].text if not required and len(ts) == 1 else None
+        if plain and (plain.isdigit() or not computed):
+            return plain
+        # Adjacent windows must share a cut for the disjointness proof.
+        if plain in bounds:
+            moves.append((a, b, bounds[plain]))
+            return bounds[plain]
+        if ty not in ("word", "bool", "f32", "f64", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
+            raise ValueError("bind the argument in its original type before this call")
+        i = len(steps)
+        while (name := f"_arg{i}") in names:
+            i += 1
+        names.add(name)
+        if plain:
+            bounds[plain] = name
+        else:
+            bounds.clear()
+        steps.append((f"{name}:{ty} := ", a, b))
+        moves.append((a, b, name))
+        return name
+
+    windows = 0
+    for i, arg in enumerate(args):
+        kind, ty = fields[i] if computed else ("place", "")
+        if len(arg) > 1 and arg[1].text == ":":
+            arg = arg[2:]
+        if kind == "selected":
+            raise ValueError("preserve the selected place while staging this call")
+        if kind == "value":
+            hold(arg, ty, required=True)
+            continue
+        if not arg or arg[-1].text != "]":
+            continue
+        windows += 1
+        left = next(j for j, t in enumerate(arg) if t.text == "[")
+        path = arg[:left]
+        if path and path[0].text == "edit":
+            path = path[1:]
+        parts = list(_split(arg[left + 1:-1], {",", ".."}))
+        if len(parts) != 2 or not path:
+            raise ValueError("check this selected window at its original call site")
+        (lo, mark), (hi, _) = parts
+        if not hi and not lo:
+            continue
+        parent = src.text[path[0].start:path[-1].end]
+        if not re.fullmatch(r"\w+(\.\w+)*", parent) or (not hi and computed):
+            raise ValueError("save this window's parent and bounds before the call")
+        first = hold(lo) if lo else "0"
+        extent = f"{parent}.len"
+        limit = hold(hi) if hi else extent
+        # The draft checked reversed intervals while evaluating operands.
+        if mark == ".." and first != "0":
+            steps.append((f"guard {first} <= {limit}", 0, 0))
+        if event["tested"] and hi:
+            if mark == ".." or first == "0":
+                checks.append(f"{limit} <= {extent}")
+            elif first == "1":
+                checks.append(f"{limit} < {extent}")
+            else:
+                checks.extend((f"{first} <= {extent}", f"{limit} <= {extent} - {first}"))
+
+    if windows != sum(kind == "window" for kind, _ in fields):
+        raise ValueError("locate the expanded windows before testing this call")
+    if not event["late"] and not checks:
+        return
+    stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
+    wrap = checks and prefix in ("if try", "if try invoke")
+    if wrap:
+        for row in src.text[stop:].splitlines(keepends=True):
+            if row.strip() and not row.startswith(margin + " "):
+                if row.startswith(margin + "else"):
+                    raise ValueError("send a failed window check to this test's else arm")
+                break
+            stop += len(row)
+    elif checks and not (prefix in ("", "invoke") and len(suffix) >= 2 and suffix[0].text == "else"):
+        raise ValueError("preserve the draft window's local refusal continuation")
+    elif not checks and prefix not in ("", "invoke", "return", "if try", "if !try"):
+        if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
+            raise ValueError("stage the editing expression before this call")
+
+    def replacement(render):
+        before = [margin + text + (render(a, b) if b else "") for text, a, b in steps]
+        at, chunks = start, []
+        for a, b, value in moves:
+            chunks.extend((render(at, a), value))
+            at = b
+        body = "".join(chunks) + render(at, stop)
+        if checks:
+            valid = " && ".join(dict.fromkeys(checks))
+            if wrap:
+                before.append(margin + "if " + valid)
+                body = indent(body, "  ")
+            else:
+                before.append(margin + f"guard {valid} else {suffix[1].text}")
+        return "\n".join([*before, body])
+
+    src.replace(start, stop, replacement)
+
+
+def rewrite(src):
+    events = src.trace("call_order")
+    if not events:
+        return
+    rows = defaultdict(list)
+    names = set()
+    for token in src.tokens:
+        rows[token.line].append(token)
+        names.add(token.text)
+    seen = {}
+    for at, event in sorted(events, key=lambda e: e[0]):
+        if at in seen:
+            if seen[at] != event:
+                src.review(at, "expanded calls need different argument snapshots")
+            continue
+        seen[at] = event
+        tokens = [t for t in rows[src.position(at)[0]] if t.start >= at]
+        try:
+            _rewrite(src, at, event, tokens, names)
+        except (IndexError, StopIteration):
+            src.review(at, "locate each computed operand before this call")
+        except ValueError as error:
+            src.review(at, str(error))

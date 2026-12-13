@@ -13,8 +13,6 @@ open Declarations (except_bind_ok)
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
-def template (ts : Array Token) := ts.set! 0 ((label ts).toSite.token "fn")
-
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header) :=
   ∃ t, Procedure false none defaults {path,tokens := ts} h t ∧ t.pos = t.tokens.size
 
@@ -30,11 +28,11 @@ theorem readSignature_iff : readSignature path ts defaults = .ok h ↔ Signature
     exact ⟨h,t,read,by simp [last,pure,Except.pure,bind,Except.bind]⟩
 
 theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h) : h.expression = #[] := by
-  obtain ⟨_,⟨_,_,_,_,body⟩,last⟩ := read
+  obtain ⟨_,⟨_,_,body⟩,last⟩ := read
   cases body with
-  | state _ states => cases states; rfl
-  | places _ slots =>
-    obtain ⟨_,_,_,tail⟩ := slots
+  | physical _ _ states => cases states; rfl
+  | places _ _ slots =>
+    obtain ⟨_,_,_,_,tail⟩ := slots
     cases tail with
     | end_ _ => rfl
     | expression _ =>
@@ -43,7 +41,7 @@ theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h) : h.expres
 
 def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
   validName (label ts).text ∧ ∃ h,
-    SignatureOnly path defaults (template ts) h ∧ ((label ts).text,parametersOf (template ts)) = out
+    SignatureOnly path defaults ts h ∧ ((label ts).text,parametersOf ts) = out
 
 def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
     (out : String × Array Token) :=
@@ -64,7 +62,7 @@ private theorem checked (m : Except String α) (answer : β) :
 private theorem template_iff :
     checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
   unfold checkSignature Vive.Surface.Frame.Logical.signatureHeader Template
-  unfold template label parametersOf
+  unfold label parametersOf
   by_cases valid : validName (ts[1]?.getD ts.back!).text
   · simp only [valid,↓reduceIte,true_and,pure_bind,checked,readSignature_iff]
   · simp [valid,Vive.Surface.failAt,bind,Except.bind]

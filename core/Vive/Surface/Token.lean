@@ -38,6 +38,8 @@ inductive TokenRole where
   | endpoint (owner : String)
   /-- A qualified sum constructor. The token text names the resolved sum. -/
   | sumTag (source : String)
+  /-- A typed zero already assigned to one role by range expansion. -/
+  | initializer
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where

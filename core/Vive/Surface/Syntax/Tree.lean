@@ -131,7 +131,7 @@ def Token.indexedMethod? (t : Token) : Option String :=
   if t.text.startsWith "." && t.text != "." then some (t.text.drop 1) else none
 
 private def Expr.afterIndex : Expr → Bool
-  | .index .. => true
+  | .index .. | .window .. => true
   | .field owner _ => owner.afterIndex
   | _ => false
 

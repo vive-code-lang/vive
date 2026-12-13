@@ -20,6 +20,26 @@ pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
 
+    def test_import_emitted_product_defaults(self):
+        self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
+pub opaque record Counter read n:word derive forget zero(n: 7)
+pub fn __vive_empty_Counter():word => 40
+pub fn sample(n:word):word
+  t := Stats(n)
+  c:Counter := ..0
+  return t.x + t.y + c.n
+""")
+        target = self.work / "roundtrip.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "sample", "-o", target],
+                       check=True)
+        fn = self.export("""import "roundtrip.vive"
+pub fn caller(n:word) -> a b c:word
+  t := Stats(n)
+  z:Counter := ..0
+  return t.x, t.y, z.n
+""", [WORD])
+        assert observe(fn, 41) == (41, 2, 7)
+
     def test_type_limits_fill_omitted_inputs_and_fields(self):
         source = """struct Meter initial:word=u16.max
 private fn step n:word = u8.max -> word => n
@@ -208,6 +228,43 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_shared_masks_stage_writes_and_close_resources(self):
+        source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
+proc exchange:Exchange
+  using scratch:slots<word> := ..0
+  if n == 0
+    return err(a = 7)
+  return ok(a = b, b = u8(n)?)
+
+pub fn caller(n:word) -> x y flag:word
+  a:u8 := 11
+  b:u8 := 12
+  if try invoke exchange(a, b, n)
+    return word(a), word(b), 1
+  return word(a), word(b), 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (12, 5, 1)
+        assert observe(fn, 0) == (7, 12, 0)
+        assert observe(fn, 256) == (11, 12, 0)
+
+    def test_interleaved_result_and_returned_take(self):
+        source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+
+pub fn caller(seed:word) -> old incremented ok:word
+  old = 9
+  invoke exchange(incremented, old, seed) else refused
+  return old, incremented, 1
+  refused:
+  return old, 0, 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (9, 14, 1)
+        assert observe(fn, 0) == (9, 0, 0)
+
     def test_anonymous_results(self):
         source = """places: u32
 signature Input result
@@ -353,17 +410,12 @@ fn caller x:word
 """)
         self.assert_rejected([VIVE, "check", path], "reachable fault")
 
-        # Inside a physical block only the marked occurrence is private.
+        # The generated fragment slot can share a spelling with a parameter.
         path.write_text("""fragment Bump(slot, n) local {value}
-  let {value}:word;
-  {value} = 7;
-  slot = n +% {value};
-proc caller in val vvlocal_7_3_0:word y?:word ok = y err =
-surface frame {
-  expand Bump(y, vvlocal_7_3_0)
-  return ok;
-}
-end
+  {value} := 7
+  slot = n +% {value}
+pub fn caller(vvlocal_5_3_0:word) -> y:word
+  expand Bump(y, vvlocal_5_3_0)
 """)
         result = subprocess.check_output([VIVE, "run", path, "caller", "3"])
         assert json.loads(result) == {"status": "ok", "result": 10}

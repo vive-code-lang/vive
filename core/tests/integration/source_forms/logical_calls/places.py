@@ -7,13 +7,13 @@ from caller import BYTE, Caller, WORD, observe
 
 class Places(Caller):
     def test_field_and_fresh_method_place(self):
-        fn = self.export("""struct Page view:word
-fn Page_read(page:ref<Page>) -> value:word
-  guard page.view
+        fn = self.export("""record Page repr C view:word derive copy forget
+fn Page_read(page:&Page) -> value:word
+  guard page.view != 0
   return page.view
-fn caller(n:word) -> ok input out:word
+pub fn caller(n:word) -> ok input out:word
   using page := Page(n)
-  if try invoke page_read(&page, value: view)
+  if try invoke Page_read(&page, value: view)
     return 1 n view
   return 0 n 0
 """, [WORD])
@@ -22,21 +22,21 @@ fn caller(n:word) -> ok input out:word
         self.check_framed()
 
     def test_indexed_methods(self):
-        fn = self.export("""struct Cell value:word
+        fn = self.export("""methods write
+record Cell repr C value:word derive copy forget
 
 fn advance(edit i:word) -> old:word
   old = i
   i +%= 1
 
-fn Cell_value(c:&Cell) -> n:word = c.value + 10
-methods write
+fn Cell_value(c:&Cell) -> n:word => c.value + 10
 fn write(edit c:Cell, n:word)
   c.value = n
 
-fn caller(start:word) -> left right end:word
-  let cells:Cell[2] = ..0
-  i = start
-  other = start ^ 1
+pub fn caller(start:word) -> left right end:word
+  cells:Cell[2] := ..0
+  i := start
+  other := start ^ 1
   edit.call write cells other 20 ?
   cells[advance(edit i)?].write(advance(edit i)?)?
   return cells[0].value()?, cells[1].value, i
@@ -47,22 +47,23 @@ fn caller(start:word) -> left right end:word
         self.check_framed()
 
     def test_tested_method(self):
-        fn = self.export("""struct Inbox capacity attempts:word
-struct Lane inbox:Inbox
+        fn = self.export("""record Inbox repr C capacity attempts:word derive copy forget
+record Lane repr C inbox:Inbox derive copy forget
 fn Inbox_receive(edit inbox:Inbox, take msg:buffer<u8>) -> first:word ! msg
   inbox.attempts += 1
   guard msg.len <= inbox.capacity
   first = word(msg[0])
   drop(msg)
 
-fn caller(index:word) -> attempts accepted value:word
-  let lanes:Lane[2] = ..0
+pub fn caller(index:word) -> attempts accepted value:word
+  lanes:Lane[2] := ..0
   lanes[0].inbox.capacity = 1
   let msg:buffer<u8>
   one := 1
   seed := u8(37)
   buffer.repeat msg one seed ?
-  if !try invoke messages_receive(edit lanes[index].inbox, move msg, first)
+  let first:word
+  if !try invoke Inbox_receive(edit lanes[index].inbox, move msg, first)
     using msg
       return lanes[1].inbox.attempts, 0, word(msg[0])
   return lanes[0].inbox.attempts, 1, first
@@ -76,17 +77,17 @@ fn caller(index:word) -> attempts accepted value:word
         for policy in ("checked", "wrapping"):
             fn = self.export(f"""places: word
 arithmetic {policy}
-struct Row value:word
-private fn pick(edit count, index:i8) -> selected:i8
+record Row repr C value:word derive copy forget
+fn pick(edit count, index:i8) -> selected:i8
   count += 1
   return index
-private fn combine(cell:&Row, other) => cell.value + other
-fn caller(i:i8) -> accepted value visits
-  let cells:Row[129] = ..0
+fn combine(cell:&Row, other):word => cell.value + other
+pub fn caller(i:i8) -> accepted value visits
+  cells:Row[129] := ..0
   visits = 0
   on fail return 0 0 visits
   cells[pick(edit visits, i)? + 1].value = 7
-  item = cells[i + 1].value
+  item := cells[i + 1].value
   value = combine(&cells[i + 1], item)?
   accepted = 1
 """, [c.c_int8])
@@ -98,22 +99,22 @@ fn caller(i:i8) -> accepted value visits
         fn = self.export("""places: word
 arithmetic wrapping
 type LE16 = bytes<u16le>
-struct Cursor index
+record Cursor repr C index derive copy forget
 
-private fn next(edit i) -> prior
+fn next(edit i) -> prior
   prior = i
   i++
 
-fn caller(edit row:mutbytes, start) -> pos before after
+pub fn caller(edit row:mutbytes, start) -> pos before after
   cursor := Cursor(start)
   place i = cursor.index, first = row[i], aligned = row.LE16[next(edit i)? + 1], second = row[i]
   place odd = row.u16le[@2 * i - 1], unused = row.u64le[@i + 100]
-  snapshot = i
+  snapshot := i
   i++
   first = 21
   second = 42
   aligned = 0x1234
-  prior = odd
+  prior := odd
   odd = 0xabcd
   return snapshot prior aligned
 """, [BYTE, c.c_size_t, WORD])
@@ -124,25 +125,25 @@ fn caller(edit row:mutbytes, start) -> pos before after
         self.check_framed()
 
     def test_indexed_places(self):
-        fn = self.export("""struct Cell low high extra:word
-private fn advance(edit low high:word, amount:word)
+        fn = self.export("""record Cell repr C low high extra:word derive copy forget
+fn advance(edit low high:word, amount:word)
   low += amount
   high += 1
 
-private fn Cell_mark(edit cell:Cell)
+fn Cell_mark(edit cell:Cell)
   cell.low = 12
 
-fn caller(start:word) -> sum left right:word
-  let cells:Cell[2] = ..0
-  i = start
+pub fn caller(start:word) -> sum left right:word
+  cells:Cell[2] := ..0
+  i := start
   place pending = cells[i], unused = cells[100]
   place cells[i](low high)
-  extra = 2
+  extra := 2
   i = start ^ 1
   high = extra
   if i < 2
-    let cells:Cell[2] = ..0
-    let i:word = 9
+    cells:Cell[2] := ..0
+    i:word := 9
     place current = pending, current(low high)
     low = 7
   for lane in ..2
@@ -163,26 +164,26 @@ fn caller(start:word) -> sum left right:word
 
     def test_nested_cursor(self):
         fn = self.export("""places: word
-private step edit pos, col =>
+fn step(edit pos, col):word
   pos += 1
   return col
 
-private read_first row:word[] => row[0]
-private pick rows:slots<buffer<word>> edit pos, col =>
+fn read_first row:word[] => row[0]
+fn pick(rows:slots<buffer<word>>, edit pos, col):word
   if col >= 2 return read_first(&rows[step(edit pos, col - 2)?])?
   return rows[pos][step(..)?]
 
-fn caller start col -> ok pos value
-  using rows:slots<buffer<word>> = ..0
+pub fn caller start col -> ok pos value
+  using rows:slots<buffer<word>> := ..0
   slots.reserve rows 2 ?
-  v = 81
-  let data:buffer<word> = ..0
+  v := 81
+  data:buffer<word> := ..0
   using on fail data
     buffer.reserve data 1 ?
     buffer.put data v ?
     slots.put rows 0 data ?
   pos = start
-  if try pick(rows pos col found)
+  if try invoke pick(rows pos col found)
     return 1 pos found
   return 0 pos 0
 """, [WORD, WORD])
@@ -197,20 +198,20 @@ fn caller start col -> ok pos value
 
     def test_indexed_header(self):
         fn = self.export("""places: word
-struct Cell low high:word
+record Cell repr C low high:word derive copy forget
 signature edit: cells[which](low):Cell[2]
 signature Chosen cells edit which:word
 fn step ..Chosen
   which ^= 1
   low = 9
 
-private fn read cells[j].high:Cell[2], j:word => high
+fn read cells[j].high:Cell[2], j:word => high
 
-fn caller start -> left right seen
-  let cells:Cell[2] = ..0
+pub fn caller start -> left right seen
+  cells:Cell[2] := ..0
   cells[1].high = 42
-  which = start
-  if try step(..)
+  which := start
+  if try invoke step(..)
     return cells[0].low, cells[1].low, read(cells, which)?
   return which, cells[0].low, cells[1].low
 """, [WORD])
@@ -221,45 +222,45 @@ fn caller start -> left right seen
         self.check_framed()
 
     def test_indexed_octets(self):
-        fn = self.export("""places: word
+        fn = self.export("""methods pack_count
+places: word
 type LE16 = bytes<u16le>
-struct Initial LE16:u32[1]
-struct Row data:u8[6] calls:word
+record Initial repr C LE16:u32[1] derive copy forget
+record Row repr C data:u8[6] calls:word derive copy forget
 type Holder = cell<Row>
 signature edit: ..box:Holder
 
-private next box =>
-  before = calls
+fn next(box):word
+  before := calls
   box.calls += 1
   data[0] = 7
   return before
 
-private change box saved =>
+fn change(box saved):word
   data[2] = 0
   return saved
 
-private apply box offset
-  saved = data.LE16[next(..)?]
+fn apply box offset
+  saved := data.LE16[next(..)?]
   data.LE16[next(..)?] += change(..)?
   data.u16be[@offset] = data.LE16[1]
 
-methods pack_count
-private pack_count(edit value:word) =>
+fn pack_count(edit value:word):word
   value = value << 16
   return value
 
-fn caller offset -> success value visits
-  let row:Row = ..0
-  let init:Initial[1] = ..0
+pub fn caller offset -> success value visits
+  row:Row := ..0
+  init:Initial[1] := ..0
   init[0].LE16[0] = 0x04030201
   row.data.u32le[0] = init[0].LE16[0]
   let box:Holder
   cell.new box row ?
   using box
-  ok = 0
-  if try apply(edit box, offset) then ok = 1
-  snapshot = box.data.u32le[0]
-  packed = box.calls.pack_count()? | box[0].data.u16be[@4]
+  ok := 0
+  if try invoke apply(edit box, offset) then ok = 1
+  snapshot := box.data.u32le[0]
+  packed := box.calls.pack_count()? | box[0].data.u16be[@4]
   return ok snapshot packed
 """, [WORD])
         assert observe(fn, 4) == (1, 0x06040207, 0x20604)
@@ -269,14 +270,14 @@ fn caller offset -> success value visits
     def test_byte_positions(self):
         fn = self.export("""places: word
 type Half = bytes<u16be>
-private next edit n =>
-  before = n
+fn next(edit n):word
+  before := n
   n += 1
   return before
-private combine a b => a + b
-private read row:Half => combine(row[@1] row[1])?
+fn combine a b => a + b
+fn read row:Half => combine(row[@1] row[1])?
 
-fn caller(edit data:mutbytes, pos) -> ok visits value
+pub fn caller(edit data:mutbytes, pos) -> ok visits value
   i := 0
   on fail return 0, i, 0
   data.Half[@pos + next(edit i)?] += next(edit i)?
@@ -290,19 +291,19 @@ fn caller(edit data:mutbytes, pos) -> ok visits value
 
     def test_slot_header(self):
         fn = self.export("""places: word
-struct Cell value:word
+record Cell repr C value:word derive copy forget
 type Cells = slots<Cell>
-private fn read_slot edit cells[i].value:Cells, i mode:word =>
-  if !mode return 19
+fn read_slot(edit cells[i].value:Cells, i mode:word):word
+  if mode == 0 return 19
   if mode == 2
     slots.reserve cells 1 ?
     item := Cell(40)
     slots.put cells i item ?
   return value
 
-fn caller mode -> present found used
-  using cells:Cells = ..0
-  if try read_slot cells 0 mode v return 1, v, mode
+pub fn caller mode -> present found used
+  using cells:Cells := ..0
+  if try invoke read_slot cells 0 mode v return 1, v, mode
   return 0, 0, mode
 """, [WORD])
         assert observe(fn, 0) == (1, 19, 0)
@@ -313,22 +314,22 @@ fn caller mode -> present found used
     def test_indexed_edit(self):
         fn = self.export("""places: word
 arithmetic wrapping
-struct Pair points
+record Pair repr C points derive copy forget
 mobile record Cache rows:slots<Pair> edits:word
 fragment Bonus rows local {row}
   edit rows[0] as {row}_0?
     {row}_0.points += row_0
 
-fn caller mode -> total edits_seen last
-  using cache:Cache = ..0
+pub fn caller mode -> total edits_seen last
+  using cache:Cache := ..0
   place ..cache
   slots.reserve rows 2 ?
   item := Pair(4)
   slots.put rows 0 item ?
-  index = if mode then 0 else 1
+  index := if mode != 0 then 0 else 1
   edit cache.rows[index] as row(points) -> score else refused
     index += 1
-    let charge = fn()
+    charge := fn()
       cache.edits = edits + 1
     charge()?
     points += mode
@@ -347,14 +348,14 @@ fn caller mode -> total edits_seen last
 
     def test_projected_capture(self):
         fn = self.export("""mobile record Holder values:word[2]
-fn caller(start:word) -> result:word
+pub fn caller(start:word) -> result:word
   using box := Holder(..0)
   place box(values), selected = values[start]
-  out = 0
+  out := 0
   with edit box as ..
-    let read = fn(i:word) -> n:word
+    read := fn(i:word) -> n:word
       return selected + i
-    let change = fn()
+    change := fn()
       selected += 1
     values[start] = 9
     change()?

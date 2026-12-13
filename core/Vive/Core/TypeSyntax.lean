@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeConstructors
+import Vive.Core.IR.TypeBound
 import Vive.SourceSlots.Names
 
 namespace Vive.Core
@@ -100,17 +101,17 @@ def TypeExpr.packed? (name : String) (args : List TypeExpr) : Option (Bool × Pa
 structure ProcedureName where
   name : String
   params : List String
-  keyParams : List String
-  orderParams : List String
+  bounds : List (TypeBound × String)
   floatFamily : Bool
 
 def ProcedureName.parameter (arg : String) : Result (String × String) := do
   let (param, bound) ← match (arg.splitOn ":").map String.trim with
     | [n] => pure (n, "")
-    | [n, "key"] => pure (n, "key")
-    | [n, "ord"] => pure (n, "ord")
-    | [n, "float"] => pure (n, "float")
-    | _ => throw s!"expected a type parameter name, 'name:key', 'name:ord', or 'name:float', got '{arg}'"
+    | [n,b] => do
+      unless b == "float" || (TypeBound.ofName? b).isSome do
+        throw s!"unknown bound '{b}'. Use key, ord, integer or float"
+      pure (n,b)
+    | _ => throw s!"expected a type parameter, got '{arg}'"
   let n ← SourceSlots.identifier param
   if reservedTypeName n then throw s!"reserved type name '{n}'"
   return (n, bound)
@@ -122,12 +123,12 @@ def declaredProc (source : String) : Result ProcedureName := do
   Identifier.distinct "type parameter" params (fun n => s!"{name}.{n}")
   let floatFamily := binds.any (·.2 == "float")
   if floatFamily && params.length != 1 then throw "a float parameter must be the only type parameter"
-  return ⟨name, params, (binds.filter (·.2 == "key")).map Prod.fst,
-    (binds.filter (·.2 == "ord")).map Prod.fst, floatFamily⟩
+  let bounds := binds.filterMap fun (n,b) => (TypeBound.ofName? b).map (·,n)
+  return ⟨name, params, bounds, floatFamily⟩
 
 def declaredName (source : String) : Result (String × List String) := do
   let d ← declaredProc source
-  unless d.keyParams.isEmpty && d.orderParams.isEmpty && !d.floatFamily do
+  unless d.bounds.isEmpty && !d.floatFamily do
     throw "type constraints belong in procedure declarations"
   return (d.name, d.params)
 
