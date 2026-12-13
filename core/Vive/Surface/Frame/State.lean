@@ -205,6 +205,7 @@ def State.binding? (s : State) (key : String) := s.bindings[key]?
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do
   let bound := Id.run do
+    if s.bindings.isEmpty then return name
     if let some n := s.binding? name then return n
     if name.contains '.' then
       if let root :: rest := name.splitOn "." then

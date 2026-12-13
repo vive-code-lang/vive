@@ -50,8 +50,7 @@ def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option St
     (place : Expr) : Option RecordShape := do
   shapes.referent? (← shapes.placeEvidence lookup place)
 
-/-- All tokens are already in the procedure inventory. Look up the
-    selected spellings before installing a typed resolver. -/
+/-- Only a window or selected member needs a typed resolver. -/
 def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet String) : Bool :=
   let keys := shapes.selectedNames
   if names.contains "[" then true

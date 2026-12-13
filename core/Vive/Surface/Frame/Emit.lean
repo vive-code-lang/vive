@@ -24,12 +24,15 @@ def internWorker (kind : WorkerKind) (suffix : String)
   modify fun st => {st with helpers := st.helpers.push decl, generated := st.generated.insert key worker}
   return worker
 
-private def fresh : Compile String := do
-  let st ← get
-  let mut i := st.serial
-  while st.reserved.contains s!"_frame{i}" do i := i+1
-  modify fun s => {s with serial := i+1}
-  return s!"_frame{i}"
+private def fresh : Compile String := modifyGet fun s => Id.run do
+  let taken := s.reserved
+  let format := fun i : Nat => "_frame" ++ toString i
+  let mut i := s.serial
+  let mut name := format i
+  while taken.contains name do
+    i := i+1
+    name := format i
+  return (name,{s with serial := i+1})
 
 def freshLabel := fresh
 
@@ -225,7 +228,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) (physical := n) : 
     newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
     -- An implicit destination need not occur among the reserved source tokens.
     reserved := s.reserved.insert name.text
-    bindings := s.bindings.insert name.text n
+    bindings := if name.text == n then s.bindings.erase n else s.bindings.insert name.text n
     scope := s.scope.insert name.text
     scopeNames := if name.text == n then s.scopeNames else
       let start := s.lexicalEnd

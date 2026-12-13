@@ -291,7 +291,9 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
-  let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
+  let reserved := tokens.foldl (fun names t =>
+    let word := symbolText t
+    if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names) scope
   let values := members.valueNames? shapes calls logical.qualifier (reserved.contains "min" || reserved.contains "max")
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {

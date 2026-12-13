@@ -117,15 +117,16 @@ theorem path_names (s : State) (word : String) :
   change (names s).project _ = _
   congr 1
   simp only [names, Names.rename, Names.binding?, State.binding?]
+  by_cases empty : s.bindings.isEmpty
+  · cases word.splitOn "." <;> simp [empty, Std.HashMap.getElem?_of_isEmpty empty, Id.run]
+  simp only [empty, Bool.false_eq_true, ↓reduceIte]
   cases h : s.bindings[word]? with
-  | some x => rfl
+  | some _ => rfl
   | none =>
-    cases word.contains '.' with
-    | false => rfl
-    | true =>
-      cases word.splitOn "." with
-      | nil => rfl
-      | cons root rest => cases hb : s.bindings[root]? <;> simp [hb, Id.run]
+    cases word.contains '.' <;> try rfl
+    cases word.splitOn "." with
+    | nil => rfl
+    | cons root fields => cases hb : s.bindings[root]? <;> simp [hb, Id.run]
 
 /-- A scoped field refers to its physical root, even if a lexical
     binding of the same spelling would rename that root. -/
