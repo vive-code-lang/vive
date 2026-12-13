@@ -210,7 +210,11 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then
       if ((← aliases.get).alias? n).isSome then continue
     let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
-    if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
+    -- Storage hints keep the first binding. Core checks every actual
+    -- against the completed signature when checking the call.
+    if let .ok bs := Core.TypeBindings.collect bindings f a then
+      bindings := bs
+      if c.typeParams.all (fun n => (bs.lookup n).isSome) then break
   if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some types ← c.associated? associations receiver then return ← c.specialize types

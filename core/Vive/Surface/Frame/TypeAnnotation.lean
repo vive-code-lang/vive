@@ -32,7 +32,8 @@ partial def specializeType (bindings : List (String × String)) (ty : String) : 
 
 def specializeAnnotation (bindings : List (String × String)) (ty : String) : Except String String := do
   let value := unanchored ty
-  return (← specializeType bindings value) ++ ty.drop value.length
+  let actual ← specializeType bindings value
+  return if value == ty then actual else actual ++ ty.drop value.length
 
 /-- Rename sources without changing alternatives or simultaneous loans. -/
 def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
