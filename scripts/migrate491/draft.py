@@ -40,6 +40,7 @@ class Draft(Source):
         self.braced = report["braced"]
         self._migration = report.get("migration")
         self.imports = report["imports"]
+        self.labels = dict(report["labels"])
         self.bindings = report["bindings"]
         self.origins = report["origins"]
         self.indents = {}
@@ -55,12 +56,17 @@ class Draft(Source):
             end = start + width
             self.tokens.append(Token(self.text[start:end], start, end, line, col))
 
+    def locate(self, name):
+        path = self.labels.get(str(name), name)
+        return os.path.normpath(self.path.parent / path)
+
     def authored(self, filename, line, column, *, argument=False):
         """Follow the compiler's reverse substitution history for an expanded row."""
-        column += self.indents.get((str(filename), line), 0)
-        if argument and (loc := self.arguments.get((str(filename), line, column))):
+        filename = self.locate(filename)
+        column += self.indents.get((filename, line), 0)
+        if argument and (loc := self.arguments.get((filename, line, column))):
             return loc
-        rows = self.origins.get(str(filename))
+        rows = self.origins.get(filename)
         if rows:
             file, line, changes, _, _ = rows[line - 1]
             filename = file or filename
@@ -100,11 +106,24 @@ class Draft(Source):
                 src._traces.setdefault(name, []).append(payload)
 
 
-def observe(path: Path, draft: Path) -> Draft:
-    path, draft = path.resolve(), draft.resolve()
+def locate_site(site, locate):
+    if isinstance(site, str):
+        return locate(site)
+    pos = site["argument"] if isinstance(site, dict) else site
+    pos[0] = locate(pos[0])
+    return site
+
+
+def load_file(path, draft):
     report, events = _run(draft, "observe491", path)
     src = Draft(path, draft, report)
-    src.collect(events, {path: src})
+    return src, [(name, locate_site(site, src.locate), data) for name, site, data in events]
+
+
+def observe(path: Path, draft: Path) -> Draft:
+    path, draft = path.resolve(), draft.resolve()
+    src, events = load_file(path, draft)
+    src.collect(events, src.files)
     return src
 
 
@@ -133,8 +152,8 @@ def observe_files(paths, draft: Path):
         path = pending.pop()
         if path in sources or path.is_relative_to(draft):
             continue
-        report, traces = _run(draft, "observe491", path)
-        src = sources[path] = Draft(path, draft, report)
+        src, traces = load_file(path, draft)
+        sources[path] = src
         pending.extend(src.sources)
         events.extend(traces)
     collect(sources, events)

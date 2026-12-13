@@ -83,7 +83,8 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
   let ts ← tokens path source
   let own := checked.procs.filter fun p =>
     p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
-  return Json.mkObj [("imports",.arr ((files.importsAt path source).map importInfo)),
+  let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
+  return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
     ("bindings", bindings files path checked source label),
     ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
     ("procedures",toJson (own.map fun p => proc p.decl))]

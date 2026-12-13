@@ -26,7 +26,7 @@ def requests(draft, root, features):
 
 
 def observe_project(path: Path, draft: Path, features=()):
-    from .draft import Draft, _run, collect
+    from .draft import Draft, _run, collect, locate_site
 
     draft = draft.resolve()
     inputs = plan(draft, path.resolve(), features)
@@ -64,11 +64,7 @@ def observe_project(path: Path, draft: Path, features=()):
         if name == "package":
             home = Path(site)
             continue
-        if isinstance(site, str):
-            site = locate(site, home)
-        else:
-            pos = site["argument"] if isinstance(site, dict) else site
-            pos[0] = locate(pos[0], home)
+        site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)
     return manifests, sources
