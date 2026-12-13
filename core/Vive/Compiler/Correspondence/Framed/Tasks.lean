@@ -16,7 +16,8 @@ private def header? (row : Phrase) : Option (List Token × Bool × Phrase) := do
   let call := row.drop (at_ + 1)
   guard (workerPrefix marker.val (← call.head?).val fun _ =>
     {path := "", tokens := (Phrase.tokens call).toArray.push (marker.val.toSite.token "<eof>"), pos := 1})
-  let keys := (Phrase.tokens (row.take (at_-1))).filter (·.text != ",")
+  let keys := (Phrase.tokens (row.take (at_-1))).filterMap fun t =>
+    if t.text == "," then none else some t.unquoted
   return (keys,marker.val.text == "spawn",call)
 
 def jobs : List Flow → List Phrase × List Flow
