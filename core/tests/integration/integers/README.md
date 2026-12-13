@@ -9,6 +9,13 @@ pub type WideScore = range<-40,100,i32>
 pub fn update(x delta:Score) -> result:WideScore => x + delta
 ```
 
+Built-in numeric names such as `u8` denote conversions. A typed command
+reports `S_NAME` on a function header that reuses one of those names.
+Give the helper its own name, as in `fn to_byte(x:u16):u8 => u8(x)`.
+For a generic helper, choose a distinct type parameter such as
+`T:integer`. An invalid parameter or unknown bound produces `S_TYPE`
+at the declaration.
+
 For a Boolean procedure argument, pass `true` or `false`. The external
 result is 1 or 0. Equal flags give a successful false result.
 

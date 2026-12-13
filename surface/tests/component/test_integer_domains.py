@@ -18,6 +18,15 @@ class IntegerDomains(unittest.TestCase):
         with self.assertRaisesRegex(Diagnostic, "outside"):
             outcome(source.replace("=> -1", "=> 0"))
 
+    def test_invalid_numeric_headers_are_located_source_errors(self):
+        for name, code in (("u8", "S_NAME"), ("g<u8:integer>", "S_TYPE"),
+                           ("g<T:number>", "S_TYPE"), ("g<T:integer,T>", "S_TYPE")):
+            source = f"pub fn f(x:u16):u8 => u8(x)\nfn {name}(x:u16):u8 => 5\n"
+            with self.subTest(name=name):
+                with self.assertRaises(Diagnostic) as refusal:
+                    outcome(source, 7)
+                self.assertEqual((refusal.exception.code, refusal.exception.token.line), (code, 2))
+
     def test_checked_conversion_uses_the_destination_range(self):
         for bounds in ("i16", "-32768..=32767"):
             source = f"""pub domain Offset = {bounds}

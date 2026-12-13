@@ -3,6 +3,7 @@ import Vive.Core.Aliases
 import Vive.Core.TypeBindings
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypeAnnotation
+import Vive.Surface.Token
 
 namespace Vive.Surface.Frame
 
@@ -71,12 +72,17 @@ namespace Callable
 def primitiveConversion (name : String) :=
   name != "bool" && (Core.TypeExpr.builtinAtom name).any (·.isScalar)
 
+private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
+  failAt (origin.file.getD "<source>") (Site.atPosition origin.number origin.column) code message
+
 def checkName (origin : Source.Line) (name : String) : Except String Unit := do
   if primitiveConversion name then
-    origin.problem s!"'{name}' names a primitive numeric conversion. Rename the function."
+    declarationError origin "S_NAME" s!"'{name}' names a primitive numeric conversion. Rename the function."
 
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
-  let d ← Core.declaredProc proc.name
+  let d ← match Core.declaredProc proc.name with
+    | .ok d => pure d
+    | .error reason => declarationError origin "S_TYPE" reason
   checkName origin d.name
   return (d.name, {modulePath := origin.file,origin,typeParams := d.params,frame := proc.frame})
 
