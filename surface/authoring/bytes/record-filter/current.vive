@@ -1,0 +1,60 @@
+module record_filter
+import "../../../tests/libraries/borrowed-bytes/helpers/typed.vive" (read_first, read_size)
+
+pub domain Count = 0..=4
+pub domain Pos = 0..=16
+pub domain Byte = 0..=255
+pub domain Total = 0..=511
+pub domain Code = 0..=2
+pub variant Summary = Err code:Code | Ok accepted:Count total:Total derive copy forget
+variant Field = Err | Ok value:Byte derive copy forget
+variant Record = Err code:Code | Skip | Take value:Byte derive copy forget
+
+fn field(input:bytes):Field
+  match try read_first(input)
+    ok(value) => return Field.Ok(Byte(value))
+    err => return Field.Err()
+
+fn read_record(input:bytes):Record
+  tag := field(input[0..1])?
+  match tag
+    Err => return Record.Err(2)
+    Ok(kind) =>
+      if kind == 0
+        return Record.Skip()
+      if kind != 1
+        return Record.Err(1)
+  payload := field(input[1..2])?
+  match payload
+    Err => return Record.Err(2)
+    Ok(value) => return Record.Take(value)
+
+pub fn run(input:bytes, records:Count):Summary
+  match try read_size(input)
+    err => return Summary.Err(2)
+    ok(size) =>
+      if Pos(size) != Pos(records) * 2
+        return Summary.Err(0)
+  limit := word(records)
+  accepted:Count := 0
+  total:Total := 0
+  index := 0
+  while index < limit
+    base := index * 2
+    item := read_record(input[base..base+2])?
+    match item
+      Err(code) => return Summary.Err(code)
+      Skip =>
+        index += 1
+        continue
+      Take(value) =>
+        total += Total(value)
+        accepted += 1
+    index += 1
+  return Summary.Ok(accepted, total)
+
+pub fn probe(input:bytes, first last:Pos):Summary
+  value := field(input[word(first)..word(last)])?
+  match value
+    Err => return Summary.Err(2)
+    Ok(byte) => return Summary.Ok(1, Total(byte))

@@ -6,7 +6,14 @@ reject unknown tags and aggregate selected values with a checked total. The
 at `369ba76b7` before either implementation or execution. These are informed
 development controls, not blind holdouts.
 
-[Surface](program.vive) owns the algorithm, named outcomes and nominal domains.
+The [typed client](current.vive) passes nested byte windows to imported
+readers. Call `run` to filter complete two-byte records or `probe` to
+read a selected window. The [count-loop tests](../../../tests/count-iteration/bytes/README.md)
+replay all sixteen literal histories using both loop forms.
+
+## Original qualification
+
+The [draft Surface program](program.vive) owns the algorithm, named outcomes and nominal domains.
 The [handwritten Core control](manual.vive) was authored independently from the
 frozen packet and existing Core examples, without reading Surface or its emitted
 Core. It shares field/record helpers, folds the redundant Byte-to-Total widening

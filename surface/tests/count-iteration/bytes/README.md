@@ -1,9 +1,17 @@
 # Counted loops with read-only byte roots
 
-Normal Source now admits this narrow intersection in one complete standalone
-owner-free parsed module. Count bounds are captured once; the index remains
-immutable by Binding identity and continue uses its dedicated latch. Existing
-byte windows and their parent-extent/selected-payload guards are unchanged.
+An iteration limit does not prove that a byte window fits. A loop can
+skip a read or break early. Each reached window checks its own extent,
+including a window passed through several helpers. Mutating the original
+limit or shadowing the index does not change the captured sequence.
+
+Run `python3 -m unittest surface.tests.component.test_count_bytes` after
+building the Surface compiler. The [typed window client](../typed/bytes.vive)
+replays all seven manual histories. The [record filter](../../../authoring/bytes/record-filter/current.vive)
+replays sixteen more using both `while` and `for`, including a skipped
+faulting payload and a provider that returns an invalid byte.
+
+## Draft qualification
 
 [The independent packet](CONTRACT.md) and [literal cases](cases.json) freeze four
 small programs/seven manual histories, ten refusal recipes, complete-authority
