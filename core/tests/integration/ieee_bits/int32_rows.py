@@ -2,7 +2,7 @@
 import ctypes as C
 import struct
 
-from native import row_libraries, run
+from native import row_libraries, run, word_op
 
 
 def check(work):
@@ -13,13 +13,16 @@ def check(work):
         rows.argtypes, rows.restype = view * 2 + [word] * 7, C.c_bool
         pack = lib.vive_convert_int32_inplace
         pack.argtypes, pack.restype = view + [word] * 3, C.c_bool
+        load, store = word(), word()
+        assert word_op(lib, 'int32_read_map', 2)(1, 1, C.byref(load))
+        assert word_op(lib, 'int32_write_map', 3)(1, 0, 1, C.byref(store))
         # This qword sits one bit above a binary32 midpoint. The two signs
         # round in opposite directions for the directed modes.
         x = (1 << 54) + (1 << 30) + 1
         src = struct.pack('<qq', -x, x)
         dst = C.create_string_buffer(2 * 17 * 4)
         for direction, (up, down) in enumerate(((1, 1), (0, 0), (1, 0), (0, 1), (1, 1))):
-            args = (2, 17, -8, 0, 64, 3, direction)
+            args = (2, 17, -8, 0, 64, load.value, direction)
             before = dst.raw
             assert not rows(dst, len(dst), src, len(src)-1, *args) and dst.raw == before
             success = rows(dst, len(dst), src, len(src), *args)
@@ -59,6 +62,10 @@ def check(work):
             wide = C.create_string_buffer(36 * 8)
             assert rows(wide, len(wide), src, len(src), 4, 9, 36, 4, 64, 11, direction)
             assert wide.raw == struct.pack('<4q', (1 << 63) - 1, -(1 << 63), 2, -4)*9
+
+            # A direct strided store rounds before saturating a 64-bit cell.
+            assert rows(wide, len(wide), src, len(src), 2, 18, 0, 8, 64, store.value, direction)
+            assert wide.raw == struct.pack('<2q', (1 << 63) - 1, 2) * 18
 
             ints = struct.pack('<3i', -(1 << 31), 7, (1 << 31)-1) * 12
             assert rows(wide, len(wide), ints, len(ints), 1, 36, 0, 4, 64, 8, direction)

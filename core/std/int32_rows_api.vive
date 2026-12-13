@@ -50,28 +50,32 @@ pub fn clamp_integer_bits(raw source_signed width signed):word
 pub fragment Int32Load place load policy
   load = 0
   static for key, _ read _ _ in Int32Rules
-    if read != 0 && policy == key then load = 1
+    static if read != 0
+      if policy == key then load = 1
 
 # Only the ambient layout uses the conversion and exception-mask workers.
 pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigned integer_promote ambient_integer_from_f32_bits ambient_integer_from_f64_bits int32_masked
   static for key, _ read fp clamp in Int32Rules
     fn int32_{name}_{key} edit dst, src size count offset step direction
-      let at:word
-      signed := key & 1
-      let width raw bits result:word
+      let at width raw bits result:word
+      static is_signed := key % 2 == 1
+      signed := word(is_signed)
       static for cell n mask in LECells
         if size == n
           width = 8 * n
           static if read != 0
             expand PackedCells u32le n ..
               raw = src.{cell}[@at]
-              if signed != 0 then raw = word_sign_extend(raw, width)?
+              static if is_signed
+                raw = word_sign_extend(raw, width)?
               static if fp != 0
                 static if !ambient
                   raw = integer_to_f32_bits(..)?
                 static else
-                  if signed != 0 then raw = (wide_signed(raw)?).bits
-                  else raw = (wide_unsigned(raw)?).bits
+                  static if is_signed
+                    raw = (wide_signed(raw)?).bits
+                  static else
+                    raw = (wide_unsigned(raw)?).bits
               bits = raw.low
           static else
             expand PackedCells cell 4 ..
@@ -86,7 +90,8 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
                   static else
                     result = ambient_integer_from_f32_bits(raw, ..)?
               static else
-                if clamp != 0 then raw = word_sign_extend(raw 32)?
+                static if clamp != 0
+                  raw = word_sign_extend(raw 32)?
                 result = clamp_integer_bits(raw clamp, ..)?
               bits = result & mask
       fail
@@ -97,32 +102,31 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
     guard width in [8 16 32 64]
     size := width >> 3
     expand Int32Load ..
-    let unit:word
-    unit = if load != 0 then size else 4
-    let output:word
-    output = if load != 0 then 4 else size
-    let available:word
-    available = if inplace != 0 then dst.len else src.len
+    unit := if load != 0 then size else 4
+    output := if load != 0 then 4 else size
+    available := if inplace != 0 then dst.len else src.len
     expand PackedTraversal unit output ..
     let early mask delta:word
     static for key, _ read fp _ in Int32Rules
       if policy == key
         static for provider in Kernels
-          static if read == 0 && fp == 32
+          static direct := read == 0 && fp == 32
+          static if direct
             if size == 4 && advance == 4 && columns == total
               if try invoke {provider}_{key}_words_native dst src total accepted
                 if accepted != 0 return
           if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || advance == 0 || available >= 4)
-            early = word(fp == 32 && read == 0 && size == 8 && step != 4)
+            early = word(direct && size == 8 && step != 4)
             mask = 0
             if early != 0 then mask = 0x80
             else if fp == 64 then mask = 0x180
             else if fp != 0 && read != 0 && size == 8 then mask = 0x1000
             if mask == 0 || int32_masked(mask)? != 0
               static for n lanes _ nearby _ _ _ in Int32Shapes
-                if size == n && early == nearby
-                  delta = advance *% lanes
-                  if try invoke {provider}_{key}_{n}_{nearby}_native(.., count: columns) return
+                static if nearby == 0 || direct
+                  if size == n && early == nearby
+                    delta = advance *% lanes
+                    if try invoke {provider}_{key}_{n}_{nearby}_native(.., count: columns) return
         if inplace != 0
           guard read == 0
           return int32_{name}_{key}(..)?
@@ -140,8 +144,9 @@ pub fragment Int32Select syntax want_load syntax input_signed floating signed
   precision := if floating != 0 then 32 else 0
   signed_input := word(floating == 0 && input_signed != 0)
   static for key, _ read fp clamp in Int32Rules
-    if read == want_load && fp == precision && clamp == signed_input
-      return key | (signed != 0)
+    static if key % 2 == 0 && fp != 64
+      if read == want_load && fp == precision && clamp == signed_input
+        return key | (signed != 0)
   fail
 
 pub family Int32Rows Providers int32_integer_layout
