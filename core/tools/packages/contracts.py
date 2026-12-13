@@ -32,8 +32,8 @@ def contract_index(image):
         for d in module["declarations"]:
             words = d["header"]["words"]
             if defaults := d.get("fieldDefaults"):
-                name = declaration_name(words[words.index("record") + 1])
-                field_defaults[name] = defaults
+                i = next(i for i, word in enumerate(words) if word in ("record", "resource", "variant"))
+                field_defaults[declaration_name(words[i + 1])] = defaults
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private":

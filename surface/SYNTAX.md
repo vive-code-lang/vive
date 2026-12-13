@@ -1012,9 +1012,9 @@ A variant can share a type within a case. The
 [binary tree](../examples/benchmarks-game/binary-trees.vive) declares
 `opaque variant Node = Leaf | Branch left right:Box<Node>`.
 `Branch(move left, move right)` takes both boxes in that order.
-In a braced module, write `Branch(left right:Box<Node>)`. A comma
-ends a group, so `Shift(first last:word, word)` has two named fields
-and a third, anonymous word.
+Field groups, `places:`, static field spreads and integer defaults
+work separately in each case. With `variant Delay = Short ticks:u16=5 | Long ticks:u16=9`,
+`Delay.Long()` supplies 9. Use `Delay.Long(..0)` for zero ticks.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
@@ -1770,7 +1770,7 @@ record Cursor repr C
 ```
 
 The `places:` default supplies the type for the last group on each
-record or resource line when the annotation is omitted. Here `start` and
+record or resource line or variant case when the annotation is omitted. Here `start` and
 `count` are words, and `tag` is a byte. You could also write
 `record Cursor repr C start count:word tag:u8 derive copy forget` on one line.
 
@@ -1788,7 +1788,7 @@ record Pixel repr C ..Fields:u8 derive copy forget
 This declares `red green blue:u8`. A code family supplies its labels
 in declaration order, even when their numeric values are out of order.
 Use an earlier or imported collection and give the group an explicit
-type. Each label must be a field name unique within the record or resource.
+type. Each label must be a field name unique within the record, resource or case.
 Changing the row order changes the C layout and positional constructor.
 
 The layout and permissions are independent. Use `repr C` for C objects.

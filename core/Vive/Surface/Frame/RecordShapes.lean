@@ -281,7 +281,7 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
     let types := Thunk.mk fun _ => payloadTypes (cases.toList.flatMap Prod.snd)
-    return shapes.insert name {parameters := params, layout := .variant cases, anchored, forget, duplicate, payloadTypes := types}
+    return shapes.insert name {parameters := params, layout := .variant cases, constructorDefaults, anchored, forget, duplicate, payloadTypes := types}
   let some fs := fieldList members.productFields | return shapes
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
   let product := ProductFields.ofList fs

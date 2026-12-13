@@ -5,6 +5,26 @@ from check import run
 from scoped_imports import invoke, package
 
 
+def case_defaults(work):
+    settings = package(work, "settings", "pub variant Rate = Short n:u16=3 | Long n:u16=9\n")
+    app = package(work, "rate", """import settings (Rate)
+pub fn rate():word
+  x := Rate.Long()
+  match x
+    Short(n) => return word(n)
+    Long(n) => return word(n)
+""", settings.name)
+    args = ("run", "--entry", "rate")
+    assert invoke(app, *args)["result"] == 9
+    source = settings / "lib.vive"
+    source.write_text(source.read_text().replace("=9", "=5"))
+    assert invoke(app, *args)["result"] == 5
+    invoke(settings, "pack", "-o", work / "settings.vpkg")
+    manifest = app / "vive.toml"
+    manifest.write_text(manifest.read_text().replace('"../settings"', '{artifact="../settings.vpkg"}'))
+    assert invoke(app, *args)["result"] == 5
+
+
 def packed_empty(work):
     owner = package(work, "meters", """pub opaque record Meter read n:word derive forget zero(n: 7)
 pub fn __vive_empty_Meter():word => 42
@@ -222,4 +242,4 @@ fn phase(k:word) -> n:word
 
 
 if __name__ == "__main__":
-    run(packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)
+    run(case_defaults, packed_empty, typed_empty, child_fields, type_namespaces, registered_type_annotations, selected_families)

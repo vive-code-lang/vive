@@ -28,7 +28,7 @@ def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surfac
     let name := qualify (raw.splitOn "<").head!
     if kind == "variant" then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
-      let .ok d := Headers.indentedProduct file text r.number none | return state
+      let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
       return (state.1.includeVariant d.header qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩ | return state

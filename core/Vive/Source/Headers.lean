@@ -108,7 +108,7 @@ def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := 
   if d.isPrivate then
     if ctx.exportedOnly then return s
     return {s with privateCases := s.privateCases.includeVariant d.header}
-  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.add d.words}
+  return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.declare d}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
