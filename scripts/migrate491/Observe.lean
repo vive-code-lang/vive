@@ -175,7 +175,15 @@ def packages (requests : Array Compiler.Package.SourceRequest) : IO Json := do
     let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
-    let catalog := Json.mkObj [
+    let home := r.identity ++ "/"
+    let members := input.modules.flatMap fun m => m.declarations.toList.filterMap fun d => do
+      let file ← m.file
+      guard (!d.isPrivate && d.emptyValue?.isNone && file.startsWith home)
+      let proc ← d.procedure
+      let name := Source.Targets.name proc.name
+      guard (d.sourceName?.getD name == name)
+      return (r.directory ++ "/" ++ file.drop home.length,name)
+    let catalog := Json.mkObj [("members",toJson members),
       ("exports",toJson (fileNames input.files)), ("edges",toJson input.files.publicEdges.toList)]
     catalogs := catalogs.insert r.identity catalog
     unless bundled do

@@ -39,7 +39,9 @@ def providers(catalogs, packages, draft):
     for key, catalog in catalogs.items():
         package = packages[key]
         root = Path(package["directory"])
-        exports = dict(catalog["exports"])
+        exports = {path: set(names) for path, names in catalog["exports"]}
+        for path, name in catalog["members"]:
+            exports.setdefault(path, set()).add(name)
         edges = dict(catalog["edges"])
         for file in package["sources"] + package["templates"]:
             path = str(root / file)
@@ -69,7 +71,11 @@ def import_dependencies(src, routes):
     explicit = {row["path"] for row in src.imports}
     local = {name for _, names in src.bindings["exports"] for name in names}
     owners = dict(src.bindings["origins"])
-    for name in src.bindings["used"]:
+    # Package-level expansions run before the draft builds the file's call scope.
+    used = set(src.bindings["used"])
+    used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
+                if begin.text in ("expand", "instantiate") and begin.line == token.line)
+    for name in sorted(used):
         choices = routes.get(name, {})
         if not choices:
             continue
