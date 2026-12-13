@@ -92,12 +92,14 @@ structure Layout where
   /-- Published names for canonical nominal types. -/
   productAliases : Std.HashMap String (List String) := {}
 
-/-- The public object writer supplies both the C declaration and its
-    identity. Other fragments keep their position in the host header. -/
+/-- Identical named fragments can be shared across host entries. -/
 structure Object.Declaration where
   text : String
-  publicName : Option String := none
+  name : Option String := none
   aliasOf : Option String := none
+
+def Object.Declaration.named (name text : String) : Object.Declaration :=
+  ⟨text, some name, none⟩
 
 def Object.Declaration.typedef (name target : String) (helpers : List String := []) : Object.Declaration :=
   ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩

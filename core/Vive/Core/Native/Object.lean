@@ -129,10 +129,17 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..
 
-private def hostDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
+/-- Host products and snapshot carriers use the same guarded C layouts. -/
+def hostDeclarations (p : Checked) (l : Layout) (types : List Ty)
+    (needsABI := !types.all l.isPublicObject) : Result (List Declaration) := do
   let l := {l with namePrefix := "vv_", separate := true}
-  if l.isPublicObject t then return ← objectDeclaration p l t true
-  return HostABI.hostInclude ++ "\n" ++ (← headerProduct p l t)
+  let mut out : Array Declaration := #[]
+  if needsABI then out := out.push (.named "VIVE_ABI_H" HostABI.hostInclude)
+  for t in types do
+    if !(t matches .named .. | .array ..) then continue
+    let text ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
+    out := out.push (.named (l.ctype t) text)
+  return out.toList ++ aliases p l types
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List Declaration × List String) := do
@@ -145,12 +152,12 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
   for t in roots do
     unless Foreign.isInterface p.records t do ObjectShape.validate p.records t
   let aggregates ← aggregates p roots
-  let declarations ← aggregates.mapM fun t => Declaration.ofType l t <$> hostDeclaration p l t
-  return (declarations ++ aliases p l aggregates, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
+  let declarations ← hostDeclarations p l aggregates
+  return (declarations, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes
   let types ← aggregates p roots
-  return (← types.mapM (hostDeclaration p l)) ++ (aliases p l types).map (·.text)
+  return (← hostDeclarations p l types).map (·.text)
 
 end Vive.Core.Native.Object

@@ -1227,7 +1227,8 @@ cat "$products/readers.h"
 
 The header declares `vive_guarded_read` and `vive_direct_read` with the types of their checked wrappers. Include it in the C client and link the archive. `--header` works for static and shared libraries and can recover declarations from a cached build. See the [C client test](../tests/integration/packages/native_linking.py) and [native ABI guide](../tools/native.md).
 
-Exports share identical public type declarations. If two headers give
+Exports share identical type declarations, including the storage layouts
+and C++ aliases of opaque values. If two headers give
 the same interface incompatible method signatures, the C or C++
 compiler diagnoses the conflict even when the entry names match.
 Include headers from the same package build.

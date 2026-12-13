@@ -136,7 +136,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot graph.records ·))
   let windows ← checkLenders graph.records entry byValue owned
   let (objects,rustObjects) ← Snapshot.objects graph layout entry owned byValue snaps exposed
-  let objects := objects ++ (opaqueDeclarations layout opaqueElems).map fun text => { text }
+  let objects := objects ++ opaqueDeclarations layout opaqueElems
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || s.hostEdit ||

@@ -103,25 +103,21 @@ def state (l : Layout) (t : Ty) (owned : Bool) : String :=
     "typedef struct " ++ tag ++ "{ " ++ l.ctype t ++ " value; " ++ live ++ " } " ++ name ++ ";"] ++
     helper ++ ["#endif",""]
 
-private def publicAliases (t name : Ty) (owned : Bool) : Array Object.Declaration := Id.run do
+private def publicAliases (t name : Ty) (owned : Bool) : List Object.Declaration := Id.run do
   let handle := Object.Declaration.typedef (carrier name owned) (carrier t owned)
-  unless owned do return #[handle]
+  unless owned do return [handle]
   let helpers := [s!"typedef {loan t} {loan name};", s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
     ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
-  return #[handle, .typedef (reader name) (reader t) helpers]
+  return [handle, .typedef (reader name) (reader t) helpers]
 
 /-- Method tables and ordinary roots use exactly the same carriers. -/
-def carriers (l : Layout) (roots : List Ty) (owned : Ty → Bool) : List Object.Declaration := Id.run do
-  let mut out : Array Object.Declaration := #[]
-  let mut types := #[]
-  for t in roots do
+def carriers (l : Layout) (roots : List Ty) (owned : Ty → Bool) : List Object.Declaration :=
+  roots.flatMap fun t =>
     let mobile := owned t
-    out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
-    types := types.push (aliasDecl t mobile)
-    for name in l.aliasTypes t do
-      out := out ++ publicAliases t name mobile
-      types := types.push (aliasDecl name mobile)
-  return out.toList ++ [{text := wrappedDeclarations types.toList}]
+    let aliases := l.aliasTypes t
+    let cpp := wrappedDeclarations ((t :: aliases).map (aliasDecl · mobile))
+    .named (carrier t mobile) (state l t mobile) ::
+      aliases.flatMap (publicAliases t · mobile) ++ [.named ("vv_val_" ++ label t) cpp]
 
 end Snapshot
 

@@ -52,13 +52,8 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
       unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
-  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := hostInclude}]
-  let layouts ← headerTypes p roots
-  for t in layouts do
-    if !(t matches .named .. | .array ..) then continue
-    let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
-    out := out.push (.ofType l t d)
-  return out.toList ++ Object.aliases p l layouts ++ carriers l roots owned.contains
+  let layouts ← Object.hostDeclarations p l (← headerTypes p roots) (!owned.isEmpty)
+  return layouts ++ carriers l roots owned.contains
 
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List Object.Declaration × List String) := do

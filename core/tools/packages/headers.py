@@ -65,8 +65,7 @@ def cpp_name(name):
 
 
 def cpp_types(types):
-    # Declaration extents name public objects and C carriers. Escaped
-    # compound labels start with a digit. Their C names remain available.
+    # Only public products and value carriers get C++ names.
     aliases, values = [], []
     for ty in types:
         _, kind, name = ty.split("_", 2)
@@ -189,10 +188,9 @@ def inline_path(origin, root):
 
 
 def share_types(first, fragment, extents, begin=0, end=None, shared=None):
-    """Keep the first public declaration, in dependency order, for each C type.
+    """Share declarations outside entry guards in dependency order.
 
-    Each extent lies outside the entry guard and keeps its own type guard.
-    Retain a different layout with the same name so C still diagnoses it.
+    Leave conflicting layouts in place so the C compiler diagnoses them.
     """
     pieces = []
     pos = begin

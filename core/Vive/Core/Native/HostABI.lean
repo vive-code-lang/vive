@@ -336,7 +336,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       (run active (snapshotStates ++ head) ranges, projectionRanges.map (run active ""))
   let (typedHeader,typeExtents) := Id.run do
     if let some p := site then return (some (p.header symbol signature protectCancellation),[])
-    unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[])
+    let standard : TypeExtent := ⟨resultGuard,0,resultIncludes.utf8ByteSize,none⟩
+    unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[standard])
     let hostIncludes := if host.needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       hostInclude ++ "\n" ++ String.intercalate "\n" hostTypes ++ "\n"
@@ -346,7 +347,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let api := typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     let api := if host.needsHostTypes && !byValue then hostHeaderStart symbol ++ api ++ "#endif\n" else api
     let header := resultIncludes ++ String.join (host.objects.map (·.text ++ "\n")) ++ api
-    return (some header,Object.Declaration.extents host.objects resultIncludes.utf8ByteSize)
+    return (some header,standard :: Object.Declaration.extents host.objects standard.stop)
   let adapts := abi.any (· matches .range .. | .wrapped .. | .reader ..)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form

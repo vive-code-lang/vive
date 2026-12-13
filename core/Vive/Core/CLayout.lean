@@ -202,8 +202,8 @@ def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
   let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({workerParams n});"
   "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
 
-/-- Byte range of a public object declared outside any entry-specific
-    guard. Later entries can reuse an identical declaration. -/
+/-- Byte range of a named declaration outside any entry-specific guard.
+    Later entries can reuse an identical declaration. -/
 structure TypeExtent where
   name : String
   start : Nat
@@ -214,9 +214,6 @@ def TypeExtent.shift (e : TypeExtent) (offset : Nat) : TypeExtent :=
   {e with start := offset + e.start, stop := offset + e.stop}
 
 namespace Object
-
-def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
-  {text, publicName := if l.isPublicObject t then some (objectName t) else none}
 
 /-- Keep the nominal C type shared across modules. Each public spelling
     gives a typedef and, for an open interface, a name for its method table. -/
@@ -240,7 +237,7 @@ def Declaration.extents (ds : List Declaration) (offset : Nat) : List TypeExtent
   let mut ranges := []
   for d in ds do
     let stop := pos + d.text.utf8ByteSize
-    if let some name := d.publicName then ranges := ⟨name,pos,stop,d.aliasOf⟩ :: ranges
+    if let some name := d.name then ranges := ⟨name,pos,stop,d.aliasOf⟩ :: ranges
     pos := stop + 1
   return ranges.reverse
 
@@ -255,7 +252,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
     l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
   let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
   let declare (t : Ty) (text : String) : Object.Declaration :=
-    if locate then .ofType l t text else {text}
+    if locate && l.isPublicObject t then .named (objectName t) text else {text}
   let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
     if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
       return some {text := ← headerProduct p l t}
