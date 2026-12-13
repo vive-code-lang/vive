@@ -9,22 +9,22 @@ import ViveProofs.Parser.Family.Lookup.Readback
     Serialize the actual retained rows and call the package macro emitter. -/
 
 run_cmd
-  let text := "namespace status
-fn keep(val x:word) -> y:word
+  let text := "module status
+fn keep(x:word) -> y:word
   /*
 namespace phantom
   */
   y = x
-codes\tKind c VIVE_CODES_KIND lookup decode =
+pub codes\tKind c VIVE_CODES_KIND lookup decode =
   columns end
   ITEM Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff
-codes IOChannel2Flags c lookup channel by label columns flags:u8 label:bytes=.. gain:f32 delay:f64
+pub codes IOChannel2Flags c lookup channel by label columns flags:u8 label:bytes=.. gain:f32 delay:f64
   (Plain Same) 1 0 0
   Alias 2 label: end 0 0
   Input Kind::Ready \"in, (put)\" -0.0 -5e-324
   Output 2 label: b\"\\xffout\\07\" 1.0 1e999
-codes Field c lookup field = Empty Full=0xffffffffffffffff"
+pub codes Field c lookup field = Empty Full=0xffffffffffffffff"
   let files : Vive.Source.Files := {texts := [("status.vive",text)]}
   let modules ← IO.ofExcept files.modules
   let script := "import json, sys
@@ -33,7 +33,7 @@ codes = images.code_declarations(dict(headers=json.loads(sys.argv[1])))
 sys.stdout.buffer.writelines(headers.code_macros(codes))"
   let header ← IO.Process.run {cmd := "python3",args := #["-c",script,(Lean.toJson modules).compress],
                                cwd := some "../../core"}
-  for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_IO_CHANNEL2_FLAGS"),("status_field","VIVE_CODES_FIELD")] do
+  for (root,symbol) in [("decode","VIVE_CODES_KIND"),("channel","VIVE_CODES_IO_CHANNEL2_FLAGS"),("field","VIVE_CODES_FIELD")] do
     discard <| IO.ofExcept (ViveProofs.Parser.Family.Lookup.certify files root)
     discard <| IO.ofExcept (ViveProofs.Codes.CHeader.both files root symbol header)
   -- This changes the exact value while rounding to the same binary32.
