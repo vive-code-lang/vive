@@ -1,6 +1,6 @@
 signature Args(x:word=3)
 family Build name=pick
-  private fn {name}:Args -> score:word = x
+  private fn name:Args -> score:word = x
 
 fragment Read dst
   inner := fn(..left:Args):word => left.x

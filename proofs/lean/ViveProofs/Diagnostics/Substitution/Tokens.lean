@@ -47,7 +47,7 @@ def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (locals : Opt
     else ⟨c::name,q.binding? env key (fun _ => label (cs.dropWhile identifier)) locals (width (c::cs))⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
-      match interpolation env (String.mk name) (q == .attached) with
+      match interpolation env (String.mk name) q.embedded with
       | some v => ⟨c::name ++ ['}'],some v⟩
       | none => ⟨c::name,none⟩
     else ⟨c::name,none⟩
@@ -185,7 +185,7 @@ theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
   · dsimp only [name,more] at *
     split
     · rename_i yes
-      cases interpolation env (String.mk (cs.takeWhile identifier)) (q == .attached) <;>
+      cases interpolation env (String.mk (cs.takeWhile identifier)) q.embedded <;>
         simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'

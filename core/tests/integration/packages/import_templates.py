@@ -369,10 +369,10 @@ def family_signatures(work):
     source = """pub import items (Defaults, Cell as Base)
 instantiate Defaults
 signature Group(n:word=2)
-pub family Build
+pub family Build worker
   record Cell other:u8 derive copy forget
   signature Cell(n:word=8)
-  pub fn picked:Whole => word(item) +% n
+  pub fn worker:Whole => word(item) +% n
 pub fragment Read(place out, syntax arg)
   f := fn:Whole => word(item) +% n
   out = f(arg)?
@@ -385,7 +385,7 @@ pub family Defaults
 """)
     client = """import factory (Build, Base, Read)
 signature Whole(n:word=7) -> result:word
-instantiate Build
+instantiate Build picked
 pub fn run() -> direct nested:word
   cell := Base(5)
   expand Read(nested, cell)

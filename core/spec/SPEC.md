@@ -206,9 +206,10 @@ the columns resolve in `sensor` even when a caller has its own
 code family with the same name.
 
 Selection and re-export also apply to published templates. If a
-declaration family and input group share a name, both retain that
-name through each binding. Group inputs are typed in the defining
-file even when the caller uses a different name.
+declaration family and a signature share a name, both retain it through
+each binding. In a family with parameter `name`, `fn name:Echo` or
+`proc name:Split` uses the supplied name. The signature retains the
+declaring file’s types and roles.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 A protocol import such as `import std.channel` enables that library's

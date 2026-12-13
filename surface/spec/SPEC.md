@@ -2623,7 +2623,9 @@ An assembly declaration or `asm fragment` can select whole clauses at the indent
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
 and supplies interpolations such as `prefix_{name}` unless a braced
-binding is in scope. A braced parameter replaces only `{name}`,
+binding is in scope. In `fn name:Echo` and `proc name:Split`, the
+declaration name binds just as it does before an input list. Bare call
+labels stay literal. A braced parameter replaces only `{name}`,
 including inside longer names. Parameter names in the same header
 must be distinct even after removing the braces.
 

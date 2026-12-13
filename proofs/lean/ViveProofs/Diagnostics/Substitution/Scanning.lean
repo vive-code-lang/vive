@@ -18,7 +18,7 @@ def parts (env : Bindings) (xs : Chars) (q : Qualifier := .bare) (locals : Optio
   | [] => []
   | c :: cs =>
     let seg := token q env c cs locals
-    seg :: parts env ((c::cs).drop seg.original.length) (q.after c) locals
+    seg :: parts env ((c::cs).drop seg.original.length) (q.after c fun _ => String.mk seg.original) locals
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
 
@@ -30,7 +30,7 @@ theorem parts_source (env : Bindings) (xs : Chars) (q : Qualifier := .bare) : (p
   cases xs with
   | nil => simp [parts]
   | cons c cs =>
-    rw [parts,List.flatMap_cons,parts_source env _ (q.after c)]
+    rw [parts,List.flatMap_cons,parts_source env _ (q.after c _)]
     exact rest (consumes (locals:=locals) q env c cs).2
 termination_by xs.length
 decreasing_by all_goals subst_vars; apply shorter
@@ -78,7 +78,7 @@ private theorem scanning (q : Qualifier) (env : Bindings) (before xs : Chars) (i
     rfl
   | cons c cs =>
     let head := token q env c cs out.origin.fragment
-    let next := q.after c
+    let next := q.after c fun _ => String.mk head.original
     let tail := (c::cs).drop head.original.length
     let j := i + width before
     have cut : head.original ++ tail = c :: cs := rest (consumes (locals:=out.origin.fragment) q env c cs).2
@@ -86,6 +86,9 @@ private theorem scanning (q : Qualifier) (env : Bindings) (before xs : Chars) (i
     have more : Suffix s (j + width head.original) ([] ++ tail) := by
       simpa [j,Nat.add_assoc] using both.advance
     rw [scan.eq_1,dif_pos here.inside,step_eq q env here,here.char,parts,List.foldl_cons]
+    have tokenText : Suffix s j (head.original ++ tail) := by rwa [cut]
+    dsimp only [Segment.atByte]
+    rw [tokenText.extract]
     change (match head.value?.map (fun val => (head.original.length,val)) with
       | none => scan s env ⟨i⟩ ⟨j + width head.original⟩ out next
       | some (len,val) => scan s env ⟨j + width head.original⟩ ⟨j + width head.original⟩

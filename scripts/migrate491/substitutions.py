@@ -9,6 +9,8 @@ def _members(tokens):
         if not t.text.isidentifier():
             continue
         left = [p.text for p in tokens[max(0, i - 2):i] if p.line == t.line]
+        if left and left[-1] in ("fn", "proc"):
+            continue
         right = [p.text for p in tokens[i + 1:i + 3] if p.line == t.line]
         if (left[-1:] in (["."], ["::"]) or left == [":", ":"]
                 or right[:1] == [":"] and right != [":", ":"]):

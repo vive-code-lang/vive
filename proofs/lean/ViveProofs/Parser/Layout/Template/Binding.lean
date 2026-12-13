@@ -62,14 +62,27 @@ theorem member_literal (ts : Array Token) (i : Nat) (role : t.role = .ordinary)
     locatedCopy #[] sites env ts removed i t = {t with column := t.column-removed} := by
   simp [locatedCopy,Frame.RowBinding.literal,role,site,bare,visible]
 
-/-- An interpolation asks for the cell explicitly in every position. -/
-theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
+private theorem copied_name (role : t.role = .ordinary)
+    (bound : Frame.RowBinding.literal sources ts i t = false) :
     (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
   have keeps (w : Token) : (Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) w).text = w.text := by
     unfold Frame.RowBinding.locate
     dsimp only
     repeat' first | split | rfl
-  simp [locatedCopy,Frame.RowBinding.literal,role,hole,keeps,copy]
+  simp [locatedCopy,role,bound,keeps,copy]
+
+/-- An interpolation asks for the cell explicitly in every position. -/
+theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
+    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text :=
+  copied_name role (by simp [Frame.RowBinding.literal,hole])
+
+/-- The name after a procedure keyword binds even before a shared signature. -/
+theorem procedure_name (ts : Array Token) (i : Nat) (first : i > 0) (role : t.role = .ordinary)
+    (keyword : ts[i-1]!.text = "fn" ∨ ts[i-1]!.text = "proc") :
+    (locatedCopy sources sites env ts removed i t).text = substitution (envAt env ts i) t.text := by
+  apply copied_name role
+  rcases keyword with fn | proc <;>
+    simp_all [Frame.RowBinding.literal,Frame.memberSite,Frame.Substitution.procedureHead]
 
 private theorem walk_eq (sources : Array Frame.RowOrigin) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
     (Frame.RowBinding.walk ts env removed i (scopes env ts i) out sites sources).toList =

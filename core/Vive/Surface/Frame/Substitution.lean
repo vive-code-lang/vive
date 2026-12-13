@@ -10,13 +10,19 @@ namespace Substitution
     code qualifier separately. Only a single dot or a colon pair
     selects a member. -/
 inductive Qualifier where
-  | bare | dot | colon | code | attached
+  | bare | dot | colon | code | attached | procedure | declaration
   deriving BEq
 
-def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
+@[inline] def procedureHead (s : String) := s == "fn" || s == "proc"
+
+def Qualifier.embedded (q : Qualifier) := q == .attached || q == .procedure
+
+/-- A space after `fn` or `proc` begins a declaration name, including before `:Sig`. -/
+@[inline] def Qualifier.after (q : Qualifier) (c : Char) (word : Unit → String) : Qualifier :=
   if c == '.' then if q == .dot then .bare else .dot
   else if c == ':' then if q == .colon then .code else .colon
-  else if c.isWhitespace then if q == .attached then .bare else q
+  else if c.isWhitespace then if q == .procedure then .declaration else if q == .attached then .bare else q
+  else if (c == 'f' || c == 'p') && procedureHead (word ()) then .procedure
   else if c.isAlpha || c == '_' || c == '{' then .attached else .bare
 
 /-- Bare selectors are literal. A colon can also introduce the type
@@ -25,7 +31,7 @@ def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool)
     (locals : Option LocalRow) (remaining : Nat) :=
   env[name]?.filter fun _ =>
-    (q != .dot && q != .code && (!label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
+    (q != .dot && q != .code && (q == .declaration || !label () || (locals.bind (·.keys[name]?)).any (·.declared))) ||
       locals.any (·.supplied remaining)
 
 /-- A discarded column still occupies its position in the selected row. -/
@@ -96,7 +102,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) (locals 
     let stop := nameEnd s j
     let name := s.extract j stop
     if s.get stop == '}' then
-      match interpolation env name (q == .attached) with
+      match interpolation env name q.embedded with
       | some v => ⟨s.next stop, some (name.length+2,v)⟩
       | none => {stop}
     else {stop}
@@ -117,7 +123,7 @@ def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow
     (q : Qualifier := .bare) : ExpandedRow :=
   if _h : i.byteIdx < s.utf8ByteSize then
     let part := step s env i q row.origin.fragment
-    let next := q.after (s.get i)
+    let next := q.after (s.get i) fun _ => s.extract i part.stop
     match part.value? with
     | none => scan s env first part.stop row next
     | some (count,value) =>

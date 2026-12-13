@@ -1565,6 +1565,8 @@ To share a whole contract, put `pub signature Echo<T>(x:T):T` in
 For `pub signature Split(n out?:word) ok(=,out) err(=)`, write
 `proc split:codec.Split` and return `ok(out = n)` on success.
 The provider supplies both exits. Only nonempty input groups can be spliced.
+A family can supply the worker’s name. In `family Make name`, write
+`fn name:codec.Echo => x`, then use `instantiate Make echo`.
 
 If a splice repeats a place already in the header, the diagnostic names
 that place. Omit the extra declaration or give each splice a qualifier

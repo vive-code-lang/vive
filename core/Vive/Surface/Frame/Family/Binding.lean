@@ -36,7 +36,8 @@ def memberSite (ts : Array Token) (i : Nat) :=
     | "." | "::" => true
     | ":" => i > 1 && ts[i-2]!.text == ":"
     | _ => false
-  after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":"))
+  after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":") &&
+    !(i > 0 && Substitution.procedureHead ts[i-1]!.text))
 
 def LocalMark.token (m : LocalMark) (t : Token) :=
   {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
