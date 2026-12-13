@@ -2,7 +2,7 @@
 places: word
 arithmetic wrapping
 
-fragment Permute(place src, place dst, syntax layout, static width, place value) local ..
+fragment Permute(place src, place dst, syntax layout, static width, place value) local row col
   for row in 0..19
     for col in 0..15
       value = src.{layout}[@168 * col + width * row + 1]
