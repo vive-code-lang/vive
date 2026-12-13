@@ -27,7 +27,7 @@ domain Total = 0..=20
 pub fn caller(x:word) -> value low high:word
   on fail return 99, 99, 99
   n := Count(x)?
-  return word(n)?, Count.max, Total.max
+  return word(n)?, word(Count.max), word(Total.max)
 """, [WORD])
         assert observe(fn, 19) == (19, 19, 20)
         assert observe(fn, 20) == (99, 99, 99)
