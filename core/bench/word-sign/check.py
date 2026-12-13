@@ -77,7 +77,7 @@ def main():
         ok, value = extend(raw, width)
         assert got == dict(status="ok" if ok else "err", result=value if ok else None)
     compare("Reference readers", ["lake", "env", "lean", "--run", HERE / "Reference.lean", SOURCE, out / "reads"],
-            read_gold, cwd=issuer)
+            read_gold, cwd=issuer, env={**os.environ, "VIVE_LIBRARY_ROOT": str(issuer.parent)})
     sources = [out / ("vive_" + name + ".c") for name in PROCS]
     for cc in a.cc:
         folder = out / Path(cc).name
