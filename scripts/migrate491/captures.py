@@ -51,7 +51,10 @@ def insert_inputs(src, row, first, values, front):
     # Captures and numeric types can supply inputs to the same empty call.
     left, right = src.added_inputs.setdefault(pos, ([], []))
     if not (left or right):
-        src.replace(pos, pos, lambda _: prefix + separator.join(left + right) + suffix, order=-2 if front else 1)
+        def render(_):
+            inputs = (v() if callable(v) else v for v in left + right)
+            return prefix + separator.join(inputs) + suffix
+        src.replace(pos, pos, render, order=-2 if front else 1)
     (left if front else right).extend(values)
 
 

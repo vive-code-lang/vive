@@ -31,6 +31,15 @@ family Prefix name width
 instantiate Prefix part 8
 instantiate Prefix whole 64
 
+family Reading name test
+  fn name(value:i64):word
+    fallback := word(u8(255) +% test.bits)
+    on fail return fallback
+    return word(Scale(70) + test.bits)
+instantiate Reading immediate true
+instantiate Reading computed (!value)
+instantiate Reading stored value
+
 private fn negative_input():word
   on fail return 2
   return word(1) > -1
@@ -50,6 +59,9 @@ pub fn main():word
   guard word(u8(255) +% (1+0).bits) == 256
   flag:bool := true
   guard word(u8(255) +% flag) == 256 && word(u8(255) +% true) == 0
+  guard word(u8(255) +% true.bits) == 0 && (flag == true).bits == 1
+  guard immediate(0)? == 0 && stored(-1)? == 254
+  guard computed(0)? == 71 && computed(7)? == 70
   guard word(Scale(4) + true) == 5 && word(true << Scale(4)) == 16
   guard word(Scale(4) + 1.bits) == 5 && word(1 << Scale(4)) == 16
   guard Debt(-40) > -i8.max.bits

@@ -46,11 +46,15 @@ class Source:
         """Replace a half-open range. An enclosing edit can render parts of its old text."""
         self._edits[start, end, replacement, order] = None
 
-    def apply(self) -> str:
+    def apply(self, span: tuple[int, int] | None = None) -> str:
+        """Render the file, or copy a selected operand with its nested edits."""
         # Insertion at a shared boundary belongs between the adjacent replacements.
-        root = Edit(0, len(self.text), lambda render: render(0, len(self.text)))
+        start, stop = span or (0, len(self.text))
+        root = Edit(start, stop, lambda render: render(start, stop))
         stack = [root]
         edits = (Edit(*args) for args in self._edits)
+        if span:
+            edits = (e for e in edits if start <= e.start < stop and start < e.end <= stop)
         for edit in sorted(edits, key=lambda e: (e.start, e.end != e.start, -e.end,
                                                  e.order, isinstance(e.replacement, str))):
             while len(stack) > 1 and edit.start >= stack[-1].end:

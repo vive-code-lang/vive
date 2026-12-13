@@ -1,5 +1,6 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
 from collections import defaultdict
+from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
 import re
@@ -8,6 +9,8 @@ from .captures import insert_inputs
 
 _WORD_FIELDS = {"bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
                 "fraction_bits", "exponent_bits", "exponent_bias"}
+_SLOTS = {"masked", "maskedShift", "predicate", "storedBits"}
+_ADVISORY = _SLOTS | {"arm", "armMagnitude", "receiver"}
 
 
 def _shared_results(src):
@@ -83,13 +86,44 @@ def _fixed_encoding(expr, caller):
     width = r"(?:0[xX][\da-fA-F_]+|\d[\d_]*)" if caller else r"\{?\w+\}?"
     body = re.sub(rf"\[\.\.{width}\]", "", body)
     value = re.sub(r"(?:\.bits)+$", "", body)
-    if value != body and re.fullmatch(r"0[xX][\da-fA-F_]+|\d[\d_]*", value):
+    if value != body and re.fullmatch(r"true|false|0[xX][\da-fA-F_]+|\d[\d_]*", value):
         return True
     root, _, prop = value.rpartition(".")
     if prop not in _WORD_FIELDS and prop not in ("min", "max", "inf", "nan"):
         return False
     carrier = r"(?:[iu](?:8|16|32|64)|f(?:16|32|64)|bf16|word)" if caller else r"\w+(?:\.\w+)*"
     return root not in caller and re.fullmatch(carrier, root)
+
+
+@dataclass(frozen=True)
+class _Encoding:
+    actual: str
+    selector: str
+
+    def argument(self, src, row, first):
+        # Copy the migrated expression, including any new Boolean condition.
+        tokens = row[first:]
+        stops = {t.end for t in tokens}
+        pattern = re.compile(r"\s+".join(map(re.escape, self.actual.split())))
+        spans = [m.span() for t in tokens if (m := pattern.match(src.text, t.start)) and m.end() in stops]
+        if len(spans) != 1:
+            src.review(row[0].start, "pass the encoded value as a separate template input")
+            return self.actual
+        span, = spans
+        if self.selector:
+            return lambda: f"(({src.apply(span)}){self.selector})"
+        return lambda: f"word({src.apply(span)})"
+
+
+def _encoding(expr, caller, predicate):
+    # An immediate outside the refinement needs a digit. An instance that
+    # computed the same operand must pass its word expression instead.
+    source = re.sub(r"[()\s]", "", expr)
+    match = re.fullmatch(r"(\w+)(\.bits(?:\[\.\.\{?\w+\}?\])?)", source)
+    if not match or match[1] not in caller:
+        return None
+    selector = re.sub(r"\{(\w+)\}", lambda m: caller.get(m[1], m[0]), match[2])
+    return _Encoding(caller[match[1]], "" if predicate else selector)
 
 
 def _instance_arguments(src, requests):
@@ -115,7 +149,8 @@ def _instance_arguments(src, requests):
     parameters, result = {}, {}
     for role, (base, instances) in requests.items():
         span, _ = role
-        common = set.intersection(*({key for key, arg in binding if values == {arg}}
+        common = set.intersection(*({key + suffix for key, arg in binding for suffix in ("", ".from_bits")
+                                     if values == {arg + suffix}}
                                     for binding, values in instances.items()))
         if len(common) == 1:
             result[role], = common
@@ -141,7 +176,10 @@ def _instance_arguments(src, requests):
             for site, value in actual:
                 args = rows[site]
                 first = {"instantiate": 2, "defaults": 3}.get(args[0].text, 1)
-                insert_inputs(src.files[site[0]], args, first, [value], front)
+                file = src.files[site[0]]
+                if isinstance(value, _Encoding):
+                    value = value.argument(file, args, first)
+                insert_inputs(file, args, first, [value], front)
         result[role] = parameters[head, actual]
     return result
 
@@ -161,8 +199,9 @@ def rewrite(src):
     events = src.trace("numbers")
     raw = _word_literals(src) if events else {}
     needed = {start for start, (_, (reason, _)) in events if reason == "value"}
-    masked = {start for start, (_, (reason, _)) in events if reason in ("masked", "maskedShift")}
-    widths = {}
+    slots = {start for start, (_, (reason, _)) in events if reason in _SLOTS}
+    widths, overrides = {}, defaultdict(dict)
+    predicates, receivers = set(), {}
     negative = set()
     arms, magnitudes = {}, defaultdict(set)
     for start, (ty, (reason, last)) in events:
@@ -176,7 +215,7 @@ def rewrite(src):
                 continue
         folded = reason in ("literal", "negated", "offset", "amount")
         if last is None:
-            if not folded and reason not in ("arm", "armMagnitude", "masked", "maskedShift"):
+            if not folded and reason not in _ADVISORY:
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
         filename, (line, col) = last
@@ -187,23 +226,29 @@ def rewrite(src):
         if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
         if file != src.path or src.offset(line, col) <= start:
-            # Both ends of an arm inside substituted syntax can map to
-            # the same formal. Its type alone requests no conversion.
-            if reason not in ("arm", "armMagnitude"):
+            # Both ends of an operand inside substituted syntax can map
+            # to the same formal. Its type alone requests no conversion.
+            if reason not in _ADVISORY:
                 src.review(start, f"locate the operand that needs conversion to {ty} before expansion")
             continue
         span = start, src.offset(line, col)
-        if start in masked and reason in ("masked", "maskedShift", "value", "shift"):
-            role = span, reason in ("shift", "maskedShift")
-            key = tuple(sorted(caller.items()))
-            window = reason in ("masked", "maskedShift")
-            widths.setdefault(role, {}).setdefault(key, set()).add("word" if window else ty)
+        key = tuple(sorted(caller.items()))
+        if reason in ("bitInput", "receiver"):
+            receivers.setdefault(span, {}).setdefault(key, set()).add(ty)
+            if reason == "bitInput":
+                predicates.add(span)
+            continue
+        if reason in _SLOTS:
+            role = span, reason == "maskedShift"
+            widths.setdefault(role, {}).setdefault(key, set()).add("word")
             if reason == "maskedShift":
                 continue
-            if reason == "masked":
-                reason = "amount"
+            if reason in ("predicate", "storedBits"):
+                ty = _encoding(src.text[start:span[1]], caller, reason == "predicate")
+                if ty is None:
+                    continue
+            reason = "amount"
         if reason in ("arm", "offset", "amount"):
-            key = tuple(sorted(caller.items()))
             observations = arms if reason == "arm" else amounts
             observations.setdefault(span, {}).setdefault(key, set()).add(ty)
             if reason == "offset":
@@ -225,6 +270,8 @@ def rewrite(src):
         if reason == "negated":
             negative.add(span)
         suffix = ".from_bits" if reason == "representation" else ""
+        if start in slots and reason in ("value", "shift", "representation"):
+            overrides[span, reason == "shift"].setdefault(key, set()).add(ty + suffix)
         aliases = {key + suffix for key, value in caller.items() if value == ty}
         if reason == "literal":
             # A conversion may itself have supplied the observed slot.
@@ -237,6 +284,10 @@ def rewrite(src):
         common.intersection_update(aliases)
 
     requests = {}
+    for span in sorted(predicates):
+        if not any(a <= span[0] < span[1] <= b for a, b in offsets):
+            casts[span, False] = {"word"}, set()
+            widths[span, False] = receivers[span]
     for span in sorted(offsets):
         casts.pop((span, False), None)
         expr = raw[span[1]] or src.text[span[0]:span[1]]
@@ -247,6 +298,7 @@ def rewrite(src):
         else:
             requests[span, False] = "integer_offset", instances
     for role, instances in widths.items():
+        instances = instances | overrides[role]
         if role in casts and len(set().union(*instances.values())) > 1:
             requests[role] = "operand_type", instances
     for span, instances in arms.items():
@@ -289,4 +341,4 @@ def rewrite(src):
             src.replace(pos, pos + 1, "0 -% ")
         # A surrounding conversion consumes the shift at its original width.
         src.replace(start, end, lambda render, a=start, b=end, t=ty, neg=negated: _cast(t, render(a, b), neg),
-                    order=int(shift))
+                    order=-1 if span in predicates else int(shift))

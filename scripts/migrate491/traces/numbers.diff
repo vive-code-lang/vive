@@ -8,14 +8,29 @@
    statementHeads : StatementHeads := {}
 --- a/core/Vive/Surface/Syntax.lean
 +++ b/core/Vive/Surface/Syntax.lean
-@@ -156,5 +156,5 @@
+@@ -156,5 +156,8 @@
      let first ← Parser.primary t c.logicalFrame spelling
++    if c.logicalFrame && (← peek).text == "." then
++      let key := (first.site.line,first.site.column)
++      modify fun s => {s with expressionSpans := s.expressionSpans.insert key (t,s.tokens[s.pos-1]!)}
      let lhs ← Parser.postfix c.logicalFrame first
 -    Parser.operators c.logicalFrame minimum lhs
 +    Parser.operators c.logicalFrame minimum lhs #[] t
    partial_fixpoint
  
-@@ -265,5 +265,14 @@
+@@ -214,3 +217,10 @@
+           return .call name (← Parser.arguments (Parser.argument logical))
+-        else pure ((← get).fieldExpr root fields)
++        else
++          let e := (← get).fieldExpr root fields
++          if logical then
++            if let .field base _ := e then
++              let key := (base.site.line,base.site.column)
++              let last := fields.pop.back?.getD root
++              modify fun s => {s with expressionSpans := s.expressionSpans.insert key (root,last)}
++          pure e
+   partial_fixpoint
+@@ -265,5 +275,14 @@
  
    def Parser.operators (logical : Bool) (minimum : Nat) (lhs : Expr)
 -      (comparisons : Array Nat := #[]) : Parse Expr := do
@@ -31,7 +46,7 @@
 +        {c with expressionSpans := seen}
      let op ← peek
      let membership := logical && op.text == "in"
-@@ -277,5 +286,5 @@
+@@ -277,5 +296,5 @@
      let next ← if membership then Parser.membership op lhs
        else do pure (.binary op lhs (← expression (power+1)))
 -    Parser.operators logical minimum next comparisons
@@ -94,6 +109,17 @@
 +    Numbers.checkedArm no (← bindingHint true no) target
      if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
      choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
+--- a/core/Vive/Surface/Frame/Expressions/Selection.lean
++++ b/core/Vive/Surface/Frame/Expressions/Selection.lean
+@@ -192,5 +192,7 @@
+       let x ← eval.value base
+-      let some src ← encodingType? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
++      let ty := (← placeType x).getD inferred
++      let some src ← encodingType? ty | problem field "expected a numeric encoding"
++      Numbers.encodingInput field base ty (src == .word && (← migrationBoolean base false))
+       return ← scalarProjection field part src x dest
+   if let some row ← eval.rowReceiver? base then return ← eval.value (.field row field) dest
+   if descriptorField field.text && (← indexedPath? base).isSome then
 --- a/core/Vive/Surface/Frame/Expressions/Scalar.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Scalar.lean
 @@ -308,4 +308,5 @@
