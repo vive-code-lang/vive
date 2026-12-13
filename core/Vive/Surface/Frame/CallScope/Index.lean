@@ -241,6 +241,8 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
+      -- The root may be a receiver. Keep its lexical place when no declaration matches.
+      if (t.role matches .qualified ..) && name != stem then return some t.text
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
   return some (s.nominals.call (target ++ t.text.drop stem.length))

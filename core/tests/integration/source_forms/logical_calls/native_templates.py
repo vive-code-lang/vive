@@ -220,13 +220,14 @@ pub fn caller() -> a b c:word
 type Tag_b = u16
 fn step_a(n:word):word => n +% 1
 fn step_b(n:word):word => n +% 3
+methods step_a as bump
 pub fragment Count(place dst)
   rows:word[1] := [0]
   static expand key in [a b]
     edit rows[0] as n -> Tag_{key}:Tag_{key}?
       Tag_{key} = Tag_{key}(255)
     step_{key}:word := step_{key}(word(Tag_{key} +% 1))?
-    dst +%= step_{key}
+    dst +%= step_{key}.bump()?
 pub fragment Pair syntax item_
   static expand key in [a b]
     item_{key}:word := 123
@@ -243,7 +244,7 @@ pub fn caller() -> acc existing chosen:word
   expand Pair selected_
   return n, Tag_a +% Tag_b, selected_a +% selected_b
 """, [])
-        self.assertEqual(observe(fn), (520, 16, 246))
+        self.assertEqual(observe(fn), (524, 16, 246))
         self.check_framed("sourceProgram")
 
     def test_fragment_private_places_preserve_literal_callees(self):
