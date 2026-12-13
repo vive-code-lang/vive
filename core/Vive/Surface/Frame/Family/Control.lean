@@ -12,7 +12,8 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 namespace FamilyDirective
 
 def bindToken (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
-  if RowBinding.literal sources ts i t then t else {t with text := bindName env t.text}
+  let text := bindName env t.text
+  if text == t.text || RowBinding.literal sources ts i t then t else {t with text}
 
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (sources : Array RowOrigin) (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=

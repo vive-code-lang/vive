@@ -41,9 +41,14 @@ theorem rejoined (scan : Vive.Surface.lex p src n = .ok ts) : ∀ x ∈ (rowTemp
   · rw [done] at bad; exact (by decide : Single "<eof>") bad
   · exact real.line _ bad rfl
 
+theorem bindToken_eq (sources env ts i t) : bindToken sources env ts i t =
+    if Vive.Surface.Frame.RowBinding.literal sources ts i t then t else {t with text := bindName env t.text} := by
+  simp only [bindToken,Bool.or_eq_true,beq_iff_eq]
+  by_cases eq : bindName env t.text = t.text <;> simp [eq]
+
 theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
     Single (bindToken sources env ts i t).text := by
-  unfold bindToken
+  rw [bindToken_eq]
   split
   · exact clean
   change Single (bindName env t.text)
