@@ -15,6 +15,12 @@ The component and Rust checks replay the same [eight histories](CASES.json).
 Rust matches the returned variant directly. A failed field conversion
 refuses the call without returning a payload.
 
+The Rust replay also covers 14 [plain products](../native/README.md) and
+eight [variant inputs](../native-outcome-inputs/README.md), for 30 calls.
+Safe Rust cannot supply an invalid Boolean, oversized byte, invalid tag
+or explicit inactive padding. The Reference checks cover those seven
+malformed inputs separately.
+
 ## Original qualification
 
 The receipts and restrictions below apply to the earlier word-based interface.
