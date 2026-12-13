@@ -106,13 +106,16 @@ private def fixed (m : Term) := Term.bin .shl m (.count .high m)
 private def high (m : Term) := Term.bin .shr (fixed m) (.lit 40)
 private def low (m : Term) := Term.bin .band (fixed m) (.lit 0xffffffffff)
 private def midpoint := Term.bin .shl (.lit 1) (.lit 39)
-private def bit (q : Term) := Term.bin .band (.bin .shr q (.lit 0)) (.lit 1)
+private def bit (q : Term) := Term.bin .band q (.lit 1)
 
 private def packedTerm (m : Term) (carry : UInt64) :=
   let exponent := Term.bin .shl (.bin .sub (.lit 189) (.count .high m)) (.lit 23)
   Term.bin .bor (.bin .shl sign (.lit 31)) (.bin .add (.bin .add exponent (high m)) (.lit carry))
 
-private def rounded (m : Term) (away : UInt64) : Tree :=
+private def nonnegative := Test.ofCmp .eq sign (.lit 0)
+private def away := Term.choose nonnegative (.lit 2) (.lit 3)
+
+private def rounded (m : Term) : Tree :=
   let up := Tree.accept (.word (packedTerm m 1))
   let down := Tree.accept (.word (packedTerm m 0))
   let mode := Term.input 2
@@ -121,14 +124,10 @@ private def rounded (m : Term) (away : UInt64) : Tree :=
       (.branch (Test.ofCmp .eq (low m) midpoint)
         (.branch (Test.ofCmp .eq (bit (high m)) (.lit 0)) down up) down))
     (.branch (Test.ofCmp .eq (low m) (.lit 0)) down
-      (.branch (Test.ofCmp .eq mode (.lit away)) up down))
-
-private def nonnegative := Test.ofCmp .eq sign (.lit 0)
-private def fits := Test.ofCmp .le (.lit 1) (.bin .shr (.lit 0xffffffffffffffff) (.lit 39))
+      (.branch (Test.ofCmp .eq mode away) up down))
 
 private def convert (m : Term) : Tree :=
-  .branch (Test.ofCmp .eq m (.lit 0)) (.accept (.word (.lit 0)))
-    (.branch fits (.branch nonnegative (rounded m 2) (rounded m 3)) .reject)
+  .branch (Test.ofCmp .eq m (.lit 0)) (.accept (.word (.lit 0))) (rounded m)
 
 def schema : Schema 3 :=
   ⟨.word, .word, .branch nonnegative (convert (mag false)) (convert (mag true))⟩
@@ -171,8 +170,7 @@ private theorem packed_eval (hs : natural v sign = s) (small : s ≤ 1) (hm : na
   omega
 
 private theorem bit_eval (q : Term) : natural v (bit q) = natural v q % 2 := by
-  rw [bit, mask (n := 1) rfl, divide (x := q) (y := .lit 0) rfl (b := 0) rfl (by decide)]
-  simp
+  exact mask (n := 1) rfl
 
 private def increment (mode : Mode) (negative : Bool) (x : Nat) : Bool :=
   if mode = .nearest then
@@ -193,23 +191,23 @@ private theorem literal (w : UInt64) : natural v (.lit w) = w.toNat := rfl
 private theorem half : natural v midpoint = 2^39 := by
   exact times (a := 1) rfl (b := 39) rfl (by decide) (by decide)
 
-private theorem rounded_choice (hm : natural v m = n) (nz : n ≠ 0)
-    (mode : Mode) (s : Bool) (hc : natural v (.input 2) = (code mode).toNat) :
-    (rounded m (if s then 3 else 2)).eval v =
+private theorem positive_bit {s : Bool} (hs : natural v sign = if s then 1 else 0) :
+    nonnegative.holds v ↔ s = false := by cases s <;> simp [nonnegative,eq_test,hs,literal]
+
+private theorem rounded_choice (hm : natural v m = n) (nz : n ≠ 0) (mode : Mode) (s : Bool)
+    (hs : natural v sign = if s then 1 else 0) (hc : natural v (.input 2) = (code mode).toNat) :
+    (rounded m).eval v =
       (Tree.accept (.word (packedTerm m (if increment mode s (normalized n) then 1 else 0)))).eval v := by
   obtain ⟨_,u,r⟩ := normalize hm nz
-  simp only [rounded,Tree.eval,eq_test,lt_test,hc,half,bit_eval,r,u,literal]
+  have dir : natural v away = if s then 3 else 2 := by
+    unfold natural away
+    rw [Term.eval_choose]
+    simp only [positive_bit hs]
+    cases s <;> rfl
+  simp only [rounded,Tree.eval,eq_test,lt_test,hc,dir,half,bit_eval,r,u,literal]
   cases mode <;> cases s <;> simp [code,increment,modeDirection]
   all_goals repeat' split <;> try rfl
   all_goals omega
-
-private theorem midpoint_fits : fits.holds v := by
-  change 1 ≤ natural v (.bin .shr (.lit 0xffffffffffffffff) (.lit 39))
-  rw [divide (a := 0xffffffffffffffff) rfl (b := 39) rfl (by decide)]
-  decide
-
-private theorem positive_bit {s : Bool} (hs : natural v sign = if s then 1 else 0) :
-    nonnegative.holds v ↔ s = false := by cases s <;> simp [nonnegative,eq_test,hs,literal]
 
 private theorem converted (s : Bool) (mode : Mode) (hs : natural v sign = if s then 1 else 0)
     (hm : natural v m = n) (zero : n = 0 → s = false) (hc : natural v (.input 2) = (code mode).toNat) :
@@ -220,10 +218,8 @@ private theorem converted (s : Bool) (mode : Mode) (hs : natural v sign = if s t
     refine ⟨0, ?_, ?_⟩
     · simp [convert,Tree.eval,eq_test,hm,nz,literal]; rfl
     · rw [nz,round,if_pos rfl]; rfl
-  have branch : (convert m).eval v = (rounded m (if s then 3 else 2)).eval v := by
-    simp [convert,Tree.eval,eq_test,hm,literal,nz,midpoint_fits,positive_bit hs]
-    cases s <;> rfl
-  rw [branch,rounded_choice hm nz mode s hc]
+  have branch : (convert m).eval v = (rounded m).eval v := by simp [convert,Tree.eval,eq_test,hm,literal,nz]
+  rw [branch,rounded_choice hm nz mode s hs hc]
   let c : UInt64 := if increment mode s (normalized n) then 1 else 0
   refine ⟨(packedTerm m c).eval v, rfl, ?_⟩
   have tiny : c.toNat ≤ 1 := by unfold c; split <;> decide

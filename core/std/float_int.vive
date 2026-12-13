@@ -32,7 +32,7 @@ pub fragment EncodeIntegerF32 syntax value syntax negative syntax shift syntax s
   fixed := value <<% shift
   significand = fixed >> 40
   rest = fixed.bits[..40]
-  midpoint = 1 << 39
+  midpoint = 1 <<% 39
   ..body
   return (negative <<% 31) | (exponent +% significand +% carry)
 

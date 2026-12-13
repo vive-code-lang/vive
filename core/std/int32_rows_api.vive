@@ -26,13 +26,12 @@ pub codes Int32Rounding = Ambient=4
 pub fn integer_to_f32_bits(raw signed direction):word
   let away midpoint rest shift significand:word
   negative := raw.msb & signed
-  let value:word
-  value = if negative != 0 then 0 -% raw else raw
+  value := if negative != 0 then 0 -% raw else raw
   let carry:word
   expand EncodeIntegerF32 ..
     expand OutwardDirection ..
     if direction == IntegerRounding::NearestEven
-      carry = word(rest > midpoint || (rest == midpoint && significand.bits[0] != 0))
+      carry = rest > midpoint || (rest == midpoint && significand.bits[0] != 0)
     else
       carry = rest != 0 && direction == away
     exponent := (189 -% shift) <<% 23
