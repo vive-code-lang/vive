@@ -303,7 +303,7 @@ private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap 
           tokens := tokens.push t
       unless braced do break
     return tokens
-  let stop := (Surface.Frame.Logical.bodyMarker? header true).getD header.size
+  let stop := (Surface.Frame.Logical.bodyMarker? header).getD header.size
   let mut sites : Spellings := {}
   for i in [:stop] do
     let t := header[i]!

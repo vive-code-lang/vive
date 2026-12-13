@@ -84,7 +84,7 @@ private def valueFunction? (words : Phrase) : Option Flow := do
   let ts := words.tokens.toArray
   let eq ← ts.findIdx? (·.text == ":=")
   guard (Surface.Frame.Logical.Layout.Line.functionBody ts (eq+1))
-  let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
+  let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size)
   let split := eq+1+marker+1
   return .letFn (words.take split) [← returning? (words.drop split)]
 

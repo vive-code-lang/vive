@@ -78,11 +78,12 @@ fn caller() -> a b c:word
         assert observe(self.export(source, [])) == (255, 3, 65535)
 
     def test_named_inline_result_defaults(self):
-        source = """signature Stats n:word -> first second:word, limit:word=u8.max
-fn caller:Stats => n, n +% 1
+        source = """signature Stats n:word -> first:word, second:word=8, limit:word=u8.max
+pub fn caller:Stats => n, n +% 1
 """
         assert observe(self.export(source, [WORD]), 2**64 - 1) == (2**64 - 1, 0, 255)
         self.check_framed()
+        assert observe(self.export(source.replace("=> n, n +% 1", "=> n"), [WORD]), 3) == (3, 8, 255)
 
     def test_edit_defaults(self):
         source = """places: word

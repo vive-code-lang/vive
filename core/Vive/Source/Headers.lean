@@ -182,7 +182,7 @@ def assemblyPrefix (ts : Array Token) :=
 def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
   let some i := tokens.findIdx? (·.text == "{") | return ()
   if tokens[i-1]!.text == "!" then return ()
-  if (Frame.Logical.bodyMarker? tokens true).any (· < i) then return ()
+  if (Frame.Logical.bodyMarker? tokens).any (· < i) then return ()
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
 

@@ -152,7 +152,7 @@ keeps its own default type. In the [bit writer](../core/std/bit_writer.vive),
 `fn bits_write edit dst pos, width value` edits a mutable byte view and a
 word cursor. The comma ends the edited group. `width` and `value` are read-only.
 
-Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
+Without parentheses, write `fn add x:word step:word=1 -> sum:word => x +% step`.
 `add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)
 declare an optional input before `=>`.
 
@@ -177,8 +177,10 @@ fn decode tag -> kind, width flags=0
 A caller always receives three words. The first branch returns `5 0 0`,
 the second `7 32 0` and the last `7 32 1`. You can omit any trailing
 values covered by the default.
-Separate the two groups with a comma or a type annotation. The default must
-be an integer literal that fits every result in the final group. Vive
+Each group after the first may have its own default. With
+`-> kind, width=8, flags=0`, returning `5` gives `5 8 0`. After the first
+defaulted group, every remaining result needs a default. Each default
+must fit the types of all names in its group. Vive
 checks the resolved types even if you supply every result explicitly.
 A bare `return` publishes the slots already assigned. A refusal
 uses only the `!` outputs. An explicit `..0` keeps its usual meaning,
@@ -654,13 +656,11 @@ return a borrowed point, write `(src:&Point):&Point@src`.
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
 
-An expression beginning with `=>` belongs to the function that
-computes it. To share the result type, write `signature Read(x): word`
-and `fn peek: Read = x` under `places: word`.
-
-After a result written in the header, use `=` or `=>` for an inline
-body. For example, `fn next(n:word):word => n +% 1` wraps at the
-largest word. A named signature such as `fn next: Step` uses `=`.
+Use `=>` for an expression body. For example,
+`fn next(n:word):word => n +% 1` wraps at the largest word.
+To share its contract, write `signature Step(n:word):word` and
+`fn next:Step => n +% 1`. The signature supplies the result type
+and the implementation supplies the expression.
 
 In an indented body, write `return` to supply a result, including on
 the last line. A result call such as `return lookup(key)?` propagates

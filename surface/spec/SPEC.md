@@ -367,11 +367,12 @@ Commas inside type arguments keep their usual meaning.
 Direct and parenthesized lists accept a signed integer or the `min`
 or `max` of a built-in integer as a default. This also applies to a
 defaulted output suffix. For example, `cap:word=u8.max` defaults to
-255. In
-`fn add x:word step:word=1 -> word = x +% step`, the first `=`
-supplies the optional input and the second starts the body. A default
-also works at the end of a named input signature and before `=>` or
-`!`. See the [bitmap operations](../../core/std/bitmap.vive).
+255. In `fn add x:word step:word=1 -> sum:word => x +% step`,
+`=1` supplies the optional step and `=>` introduces the expression.
+The first success group is required. Each later group can have its
+own default. Once a success group has a default, every following
+success group needs one. Use the same rule in a shared signature.
+[Named result defaults](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 `places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 

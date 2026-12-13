@@ -31,17 +31,14 @@ def hasMode (s : Cursor) := (Name (token s 1).unquoted.text true ∨ (token s 1)
 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
-  | .places | .roles => m = "" ∧ t = s
-  | .results _ | .suffix _ => m = "" ∧ t = if (token s).text = "?" then advance s else s
+  | .places | .roles | .results _ | .suffix _ => m = "" ∧ t = s
   | .inputs =>
     if (token s).text = "?" then m = "out" ∧ t = advance s
     else (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
 
 theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
-  | places | roles => simp [parameterMode,mode,eq_comm]
-  | results | suffix =>
-    by_cases q : (token s).text = "?" <;> simp [parameterMode,mode,accept_bind,q,eq_comm,and_comm]
+  | places | roles | results | suffix => simp [parameterMode,mode,eq_comm]
   | inputs =>
     by_cases q : (token s).text = "?" <;>
       simp [parameterMode,mode,accept_bind,reads_ite,q,Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
@@ -49,12 +46,7 @@ theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
 
 theorem mode.span (h : mode part s m t) : Span s t := by
   cases part with
-  | places | roles => rw [h.2]; exact .refl
-  | results | suffix =>
-    rw [h.2]
-    split
-    · exact .advance
-    · exact .refl
+  | places | roles | results | suffix => rw [h.2]; exact .refl
   | inputs =>
     simp only [mode] at h
     split at h
