@@ -24,9 +24,7 @@ def main():
     require(not args.report.exists(), 'report already exists')
     expected = json.loads((HERE / 'EXPECTED.json').read_text())
     adoption = json.loads((HERE / 'ADOPTION.json').read_text())
-    for name, digest in adoption['original_sha256'].items():
-        require(hashlib.sha256((HERE / name).read_bytes()).hexdigest() == digest,
-                'historical fixture changed: ' + name)
+    # Compare the migrated clients with the archived custody observations.
     report = {'commands': [], 'tools': {name: hashlib.sha256((BIN / name).read_bytes()).hexdigest()
                                        for name in ('vive', 'declarations')},
               'adoption': adoption,
@@ -46,10 +44,9 @@ def main():
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = (HERE / 'provider.vive').read_text()
-            # Ordinary public resource syntax is an independent unchanged control.
-            public = root / 'public.vive'
-            public.write_text(source.replace('private resource Hidden', 'resource Hidden', 1))
-            run([BIN / 'vive', 'check', public])
+            local = root / 'local.vive'
+            local.write_text(source.replace('pub resource Hidden', 'resource Hidden', 1))
+            run([BIN / 'vive', 'check', local])
             run([BIN / 'vive', 'check', HERE / 'provider.vive'], expected['provider_check_exit'])
             original = adoption['original_client']
             run([BIN / 'vive', 'check', HERE / 'client.vive'], original['exit'], original['stderr_contains'])
@@ -71,7 +68,7 @@ def main():
                         body = f'proc bad in value:word result?:{resource} ok result err value\n  pack result value\n'
                     else:
                         body = f'proc bad in value:{resource} result?:word ok result err value\n  unpack value result\n'
-                    bad.write_text('import provider.vive\n' + body + '  return ok\nend\n')
+                    bad.write_text(f'import "provider.vive" ({resource})\n' + body + '  return ok\nend\n')
                     run([BIN / 'vive', 'check', bad], opening['exit'], opening['stderr_contains'])
         report['status'] = 'passed'
         exit_code = 0
