@@ -61,28 +61,29 @@ private def readRequirement (j : Json) : Except String Requirements.Use := do
       unless validName name do throw "invalid checked Core requirement origin"
       pure (.call name)
     else pure (.direct description)
+  let use := fun goal => Requirements.Use.mk goal location origin []
   if ["selectedCall","workerSafe","isolated","sharedBank","permitted","deadlockFree"].contains kind then
     let extra := if kind == "sharedBank" then ["position"] else if kind == "permitted" then ["permissions"] else []
     requirementFields j (["kind","procedure","types"] ++ extra)
     let application ← requirementApplication j
-    if kind == "sharedBank" then return .mk (.sharedBank application (← field j "position")) location origin none
-    if kind == "deadlockFree" then return .mk (.restricted application .deadlockFree) location origin none
+    if kind == "sharedBank" then return use (.sharedBank application (← field j "position"))
+    if kind == "deadlockFree" then return use (.restricted application .deadlockFree)
     if kind == "permitted" then
       let permissions : List String ← field j "permissions"
       let limit ← permissions.mapM (Effects.parsePermit [])
-      return .mk (.restricted application (.allows limit)) location origin none
-    if kind == "isolated" then return .mk (.isolated application) location origin none
-    if kind == "workerSafe" then return .mk (.workerSafe application) location origin none
+      return use (.restricted application (.allows limit))
+    if kind == "isolated" then return use (.isolated application)
+    if kind == "workerSafe" then return use (.workerSafe application)
     -- The wire intentionally hides this selected body's private goal. Keep
     -- its reported call opaque; it must never become a property discharge.
-    return .mk (.binding application) location origin (some application)
+    return .mk (.binding application) location origin [application]
   if kind == "binding" then
     requirementFields j ["kind","method","types"]
-    return .mk (.binding (← requirementApplication j "method")) location origin none
+    return use (.binding (← requirementApplication j "method"))
   if kind == "bytePlain" then
     requirementFields j ["kind","type"]
     let ty ← requirementType (← j.getObjVal? "type")
-    return .mk (.bytePlain ty) location origin none
+    return use (.bytePlain ty)
   if ["integerWidth","integerBits","integerOperand","integerValue"].contains kind then
     requirementFields j (if kind == "integerWidth" || kind == "integerBits" then ["kind","type"] else ["kind","type","value"])
     let ty ← requirementType (← j.getObjVal? "type")
@@ -91,7 +92,7 @@ private def readRequirement (j : Json) : Except String Requirements.Use := do
       | "integerBits" => pure .unrestricted
       | "integerOperand" => .operand <$> field j "value"
       | _ => .stored <$> field j "value"
-    return .mk (.integerLimit ty limit) location origin none
+    return use (.integerLimit ty limit)
   let some property := Requirements.Property.ofName? kind
     | throw s!"unsupported checked Core requirement kind '{kind}'"
   requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])
@@ -101,8 +102,8 @@ private def readRequirement (j : Json) : Except String Requirements.Use := do
     unless Lean.RBNode.fold (fun ok key _ => ok && ["procedure","types"].contains key) true object do
       throw "unsupported checked Core requirement application field"
     let application ← requirementApplication condition
-    return .mk (.disposeOnFault application ty) location origin none
-  return .mk (.property property ty) location origin none
+    return use (.disposeOnFault application ty)
+  return use (.property property ty)
 
 private def typeTuples (j : Json) (key : String) : Except String (Option (List (List Ty))) := do
   let rows : Option (List (List Json)) ← opt j key
