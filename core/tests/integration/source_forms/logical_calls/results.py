@@ -738,7 +738,7 @@ pub fn caller i flag -> cell accepted extra
   cells:word[1] := ..0
   cells[0] = 5
   status := 0
-  if try store(edit cells, i, flag)
+  if try `store`(edit cells, i, flag)
     status = 1
   return cells[0], status, 9
 """, [WORD, WORD])

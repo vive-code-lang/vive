@@ -44,7 +44,7 @@ def primitiveArguments (s : Callables) (op : String) (operand : Parse String) :
     let t ← Surface.peek
     if transferWord t.text then
       if transferOperand (← Surface.peekAt 1).text then
-        Surface.parseError t "S_CALL" s!"'{t.text}' needs a visible procedure signature for '{op}'. Check the callee name or pass bare operands to the primitive."
+        Surface.parseError t "S_CALL" s!"'{t.text}' needs a visible procedure signature for '{op}'. Quote a conflicting procedure as `{op}` or pass bare operands to the primitive."
     operand
   let wire := byteAccess op && !s.definitions.isEmpty
   if !wire && s.bodySites.isEmpty then return (← parseOperands id bare,[])

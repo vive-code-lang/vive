@@ -219,7 +219,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
     return ← match c.targetAt op.callee with
       | .ok target => op.invoke site target edge
       | .error why => throw why
-  let target := resolveTarget c op.target
+  let target := op.target
   if target = "edit.call" then return ← op.issueEditor c site edge
   if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
   if target = "split.call" then return ← op.issuePair true c site edge

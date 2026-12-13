@@ -6,7 +6,7 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
 private def logicalBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core.Check.Continuation) : Read Bool := do
-  unless tokens[1]?.any (fun t => Surface.Frame.callOpening t.val.text) do return false
+  unless tokens.callOpening do return false
   let .ok (.call t xs) := tokens.read ctx Surface.Frame.valueExpression | return false
   let some c ← callee? t xs[0]? | return false
   let inputs ← c.writtenInputs (xs.toList.map term)

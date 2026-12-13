@@ -32,11 +32,11 @@ theorem root (h : Container k) : (k.splitOn ".").head! = "buffer" ∨ (k.splitOn
   · obtain ⟨_,eq⟩ := s.parts
     rw [eq] at start; exact .inr start
 
-theorem bank (h : Container k) : ["save","restore","copy","views","cleanup"].contains k = false := by
+theorem bank (h : Container k) : Vive.Frontend.bankNames.contains k = false := by
   apply Bool.eq_false_iff.mpr
   intro hit
   have e := List.contains_iff_mem.mp hit
-  simp only [List.mem_cons,List.not_mem_nil,or_false] at e
+  simp only [Vive.Frontend.bankNames,List.mem_cons,List.not_mem_nil,or_false] at e
   rcases e with rfl|rfl|rfl|rfl|rfl <;> revert h <;> decide
 
 theorem direct (c : Container key) : Direct key := by

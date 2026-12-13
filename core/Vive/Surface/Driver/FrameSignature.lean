@@ -9,6 +9,7 @@ import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.PlaceBinding
+import Vive.Surface.Frame.OperationSyntax
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Origins
 
@@ -98,17 +99,18 @@ private def templates (target : String) (c : Callable) (paths : Paths) (defaults
   let target := spellTarget target
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
-  let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
+  let call := fun target args => target ++ "(" ++ String.intercalate ", " args ++ ")"
   let fresh := if c.frame.ok.fields.contains anonymousResult then
     let root := fun n => (paths[n]?.bind List.head?).getD n
     Identifier.fresh (.ofList (c.frame.formals.map fun f => (root f.name,()))) '_' "result"
   else ""
   let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else spelling paths f.name
   let operands := c.frameOperands (spellPlace ∘ destination)
-  let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
+  let explicit := ("explicit", "invoke " ++ call name operands ++ " else refused")
   unless c.layout.slots?.isSome do return [explicit]
-  let expr := call (arguments c paths defaults) ++ "?"
   let outputs := c.successResults.map destination
+  let target := if outputs.isEmpty && Frame.primitiveName name then "`" ++ name ++ "`" else name
+  let expr := call target (arguments c paths defaults) ++ "?"
   if outputs.isEmpty then return [("statement",expr),explicit]
   -- A returned take may use the same role as its input. Bind a fresh
   -- local for := and keep its original place for assignment.

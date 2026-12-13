@@ -11,11 +11,7 @@ open Vive.Std (Library)
 open Vive.Std.Primitives (lower)
 open Header (Name)
 
-def slotCommands := ["channel.send","channel.recv","channel.try-send","channel.try-recv"]
-
-def commands := ["channel.close-tx","channel.close-rx","channel.peer-closed",
-  "publication.acquire","publication.read","transaction.poll-cancel","transaction.submit",
-  "transaction.reconcile","transaction.abandon","transaction.finish-applied","transaction.finish-unapplied"]
+export Vive.Std.Primitives (slotCommands commands)
 
 inductive Form : List String → Prop where
   | slot (op : k ∈ slotCommands) (arg : Name n) : Form [k,n]

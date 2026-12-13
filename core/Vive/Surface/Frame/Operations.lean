@@ -187,7 +187,7 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   let words ← try
     -- A literal handler belongs to the template. A substituted one
     -- belongs to the caller, even on the same operation line.
-    let handler? ← if op == "edit.call" || op == "split.call" || op == "ranges.call" then
+    let handler? ← if handlerVerbs.contains op then
         some <$> syntaxP (Surface.peekAt 1)
       else pure none
     let (args,tokens) ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))

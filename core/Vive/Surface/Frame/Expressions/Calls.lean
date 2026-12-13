@@ -760,10 +760,9 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     modify fun s => {s with closing := enclosing}
     return .joined site jobs left right
   let ⟨start,policy,name⟩ ← syntaxP CallHead.read
-  let target ← callAt name
   if policy matches .primitive then
-    return .single start.toSite (← primitiveOperation start target)
-  let (t,c) ← callLayout start.toSite name target
+    return .single start.toSite (← primitiveOperation start name.text)
+  let (t,c) ← callLayout start.toSite name (← callAt name)
   eval.invocation t policy c
 
 end Expressions

@@ -88,7 +88,7 @@ fn last_pin(pin index):word
 
 pub fn pin_release_weak pin
   if pin == 0 then return
-  if last_pin(pin PinField::Weak)? != 0 then release(pin)?
+  if last_pin(pin PinField::Weak)? != 0 then `release`(pin)?
 
 # The caller owns finalization if this was the last strong reference.
 pub fn pin_retire(pin):word
@@ -104,7 +104,7 @@ pub fn pin_dispose pin
   # release. If only its implicit weak remains, nobody else can create
   # a reference, and we can free the header without a second RMW.
   if load_count(pin_field(pin PinField::Weak)?, PinOrder::Acquire)? == 1
-    release(pin)?
+    `release`(pin)?
   else pin_release_weak(pin)?
 
 pub fn pin_drop pin

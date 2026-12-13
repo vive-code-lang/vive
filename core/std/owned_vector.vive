@@ -235,7 +235,7 @@ namespace vector
       buffer.copy_from_slice vec 0 n src ?
       return
     buffer.reserve vec n ?
-    clear(edit vec)?
+    `clear`(edit vec)?
     buffer.extend_from_slice vec src ?
 
   # Exchange one initialized element with the caller's live item. On refusal

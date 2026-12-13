@@ -260,6 +260,9 @@ def tupleOperands (keys : List Surface.Token) : Parse (List Expr) := do
   if let some es ← Frame.eachOperands? keys.length then return es.toList
   results (keys.map Frame.tupleRole)
 
+def Phrase.callOpening (tokens : Phrase) :=
+  Frame.callOpening fun i => (tokens[i]?.map (·.val.text)).getD ""
+
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
   | .propagate _ e => invocation e
@@ -374,6 +377,7 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
   | .error reason =>
     -- A comparison within expression arguments has the same opening
     -- token as type arguments in an explicit place operation.
+    unless words.callOpening do throw reason
     if let .ok e := words.read ctx Frame.valueExpression then
       match e with
       | .call .. | .propagate _ (.call ..) => return .invoke e

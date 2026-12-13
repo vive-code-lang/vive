@@ -11,7 +11,7 @@ open Vive.Core
 
 def root (name : String) := String.mk (name.toList.takeWhile (· != '.'))
 
-def banks := ["save","restore","copy","views","cleanup"]
+abbrev banks := Vive.Frontend.bankNames
 
 def Direct (k : String) :=
   root k ≠ "int" ∧ root k ≠ "lane" ∧ root k ≠ "fp" ∧
@@ -51,7 +51,7 @@ theorem ordinary (h : Direct k) : Check.resolveOp p s (k::xs) = Check.resolveOrd
   | none =>
     have lib := h.2.2.2.1
     rw [←root_iff] at lib
-    have skip : ["save","restore","copy","views","cleanup"].contains k = false :=
+    have skip : Vive.Frontend.bankNames.contains k = false :=
       Bool.eq_false_iff.mpr (mt List.contains_iff_mem.mp h.2.2.2.2)
     cases xs <;> simp only [Check.resolveOp,hit,h.float,lib,skip,List.headD_cons,
       Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind]

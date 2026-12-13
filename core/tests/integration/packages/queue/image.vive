@@ -31,7 +31,7 @@ pub fn new_image() -> image:Image => Image(..0)
 pub fn resize_image(edit image:Image, count:word)
   if count == 0
     fault()
-  grow(edit image.pixels, count)?
+  `grow`(edit image.pixels, count)?
 
 fn fill_pixel(edit dst:mutview<u32>, color:u32)
   dst[0] = color

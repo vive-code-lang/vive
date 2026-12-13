@@ -49,6 +49,8 @@ def readView : Nat → List String → Result (Memory.Program × List String)
 
 end ViewSyntax
 
+def bankNames := ["save","restore","copy","views","cleanup"]
+
 def bankOperation (locals : List String) (words : List String) : Result Vive.Core.IR.Bank := do
   let slot := fun s => nameIndex "slot" s locals
   let value := wordArg locals

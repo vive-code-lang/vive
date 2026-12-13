@@ -232,18 +232,17 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 
 | Form | Use |
 | --- | --- |
-| `match try parse(src)` | Bind both exits in `ok(y) => …` and `err(code) => …`. Omit parentheses for an empty exit. |
+| `match try parse(src)` | Bind `ok(y) => …` and `err(code) => …`. Empty exits omit parentheses. |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in order. `_ hi = split(x)?` updates `hi`. `return split(x)?` forwards compatible results. |
 | `put(edit dst, x)?` or `put edit dst x ?` | Ignore forgettable results. `edit dst` marks one place. `edit, dst` passes two. |
-| `if try parse(src)` | Test success. Ignore fresh results that permit forgetting. |
+| `if try parse(src)` | Test success. Discard fresh forgettable results. |
 | `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
-| `while try invoke next(n, part)` | A new scalar output `part` starts vacant on each visit. |
-| `invoke parse src y ?` | Supply places in declaration order. |
-| `invoke parse src y else bad` | Jump to `bad:` on refusal. |
-| `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
+| `while try invoke next(n, part)` | Fresh scalar `part` starts vacant each time. |
+| `invoke parse src y ?` | Pass places in declaration order. Replacing `?` with `else bad` branches on refusal. |
+| `invoke parse src y -> good, bad` | Choose both exits. `either` joins compatible states. |
 
-Logical calls supply live inputs. `invoke` also takes vacant slots in declaration order, then fresh `->` and `!` places. Use `..` for matching names and groups, `()` for none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Defaults fill skipped and trailing inputs.
+Logical calls pass live inputs. `invoke` adds vacant slots in order, then fresh `->` and `!` places. `..` matches names and groups. `()` passes none. In `if try invoke read(..g, value: n, code: why)`, g supplies inputs. Defaults fill omitted inputs. In statements and tests, quote procedures named like Core instructions, as in `` `set`(x,y)? ``.
 
 `bounds.vive`
 
@@ -313,13 +312,13 @@ pub fn odds(start, stop):word
     count += 1
   return count
 
-fn clear(edit n)
+fn reset(edit n)
   n = 0
 
 fn tick(edit n, k)
   match k
-    0 => clear(edit n)?
-    1 => return clear(edit n)?
+    0 => reset(edit n)?
+    1 => return reset(edit n)?
   n++
 
 pub fn ticks(k:word):word

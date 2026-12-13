@@ -21,8 +21,8 @@ pub fn store(edit dst:mutview<word>, count refuse:word)
 
 pub fn verify(denied:word)
   dst:word[2] := ..0
-  store(edit dst[..], 0 0)?
-  store(edit dst[..], 3 0)?
+  `store`(edit dst[..], 0 0)?
+  `store`(edit dst[..], 3 0)?
   if try invoke store(edit dst[..], 4 1)
     guard false
   if try invoke store(edit dst[..], 4 0)

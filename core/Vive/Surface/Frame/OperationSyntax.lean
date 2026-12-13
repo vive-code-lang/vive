@@ -2,6 +2,8 @@
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Words
 import Vive.Source.LayoutQuery
+import Vive.Source.StorageOps
+import Vive.Std.Primitives
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.ResourceEffect
 
@@ -17,9 +19,21 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-/-- Calls start with an argument list, type argument, member or indexed receiver.
-    A physical prefix followed by a target needs no expression read. -/
-def callOpening (next : String) := ["(","<",".","["].contains next
+def handlerVerbs := ["edit.call","split.call","ranges.call"]
+
+private def requests : Std.HashSet String :=
+  .ofList (Frontend.bankNames ++ handlerVerbs ++ Vive.Std.Primitives.verbs)
+
+def primitiveName (name : String) :=
+  Source.StorageOp.isVerb name || requests.contains name || (Source.LayoutQuery.fromOp? name).isSome
+
+/-- Short and qualified instructions keep their primitive meaning when
+    the set of visible procedures grows. Quoted names escape that grammar. -/
+@[inline] def callOpening (text : Nat → String) :=
+  let next := text 1
+  if next == "(" then !primitiveName (text 0)
+  else if next == "." then text 3 != "(" || !primitiveName (text 0 ++ "." ++ text 2)
+  else next == "<" || next == "["
 
 def testedOperation (t : Token) (negated : Bool) :=
   (placeName t.text || t.text.front == '`') && !(negated && t.text == "in")
@@ -98,7 +112,13 @@ def CallHead.read (worker := false) : Parse CallHead := do
   let start ← Surface.peek
   let policy ← CallPrefix.parse worker
   let t ← Surface.peek
-  return ⟨start, policy, {t with text := ← typeWord ["("] true}⟩
+  let c ← get
+  let name ← typeWord ["("] true
+  if policy matches .primitive then
+    let quoted := t.text.front == '`' || ((c.tokenAt (c.pos+1)).text == "." && (c.tokenAt (c.pos+2)).text.front == '`')
+    if quoted && primitiveName name then
+      Surface.parseError t "S_CALL" s!"No visible procedure matches '{name}'. Remove the backticks to use the Core instruction."
+  return ⟨start, policy, {t with text := name}⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with

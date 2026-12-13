@@ -93,7 +93,7 @@ namespace deque
     with edit deq as ..
       len := cells.len
       cap := cells.capacity
-      if len >= cap then grow .. ?
+      if len >= cap then `grow` .. ?
       if front != 0
         expand RingPrevious pos head cap
         slots.put cells pos item ?
@@ -236,7 +236,7 @@ namespace deque
     len := cells.len
     guard index <= len
     cap := cells.capacity
-    if len >= cap then grow .. ?
+    if len >= cap then `grow` .. ?
     count := len - index
     let step:word
     if count < index

@@ -8,6 +8,15 @@ namespace Vive.Std.Primitives
 
 open Vive.Frontend
 
+/-- The slot and nullary commands in the checked protocol grammar. -/
+def slotCommands := ["channel.send","channel.recv","channel.try-send","channel.try-recv"]
+
+def commands := ["channel.close-tx","channel.close-rx","channel.peer-closed",
+  "publication.acquire","publication.read","transaction.poll-cancel","transaction.submit",
+  "transaction.reconcile","transaction.abandon","transaction.finish-applied","transaction.finish-unapplied"]
+
+def verbs := "publication.publish" :: slotCommands ++ commands
+
 def channelPrimitive (locals words : List String) : Result Operation := do
   let slot := fun name => nameIndex "slot" name locals
   match words with

@@ -75,6 +75,7 @@ def expressionIndex (e : Expr) := evaluator.coordinateInput e
     A primitive keeps its own operand grammar. -/
 def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
   let cursor := (← get).cursor
+  unless callOpening (fun i => (cursor.tokenAt (cursor.pos+i)).text) do return none
   let .ok e next := valueExpression 1 cursor | return none
   if tested && !(e matches .call ..) then return none
   let some call ← expressionCall? e | return none

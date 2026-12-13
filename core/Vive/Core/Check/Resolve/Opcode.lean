@@ -44,7 +44,7 @@ def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op
       if name.startsWith "fp." then return ← typedFloating d name target rest
     if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
       return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
-    if ["save","restore","copy","views","cleanup"].contains name then
+    if Frontend.bankNames.contains name then
       return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
     resolveOrdinaryOp p d words
   | _, _ => resolveOrdinaryOp p d words

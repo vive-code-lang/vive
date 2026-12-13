@@ -35,13 +35,17 @@ def active (ts : Array Token) : Bool := Id.run do
   let mut results := false
   for i in [:ts.size] do
     let t := ts[i]!
-    if transferWord t.text then return true
+    -- A single marked operand ending at a separator needs no expansion.
+    let marked := transferWord ts[i-1]!.text
+    if marked && !ts[i+1]?.any (fun next => next.text == "," || next.text == ")") then return true
     if depth == 0 then
       if t.line != ts[i-1]!.line then results := false
-      if resultHead ts i then results := true
+      if resultHead ts i then
+        results := true
+        continue
     if t.text == "(" then depth := depth+1
     else if t.text == ")" then depth := depth-1
-    else if (depth > 0 || (results && !resultHead ts (i-1))) && seam ts i then return true
+    else if !marked && (depth > 0 || (results && !resultHead ts (i-1))) && seam ts i then return true
   return false
 
 abbrev reserved := Column.reserved
@@ -114,6 +118,7 @@ def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   let head := if group matches .arguments then Prefix.start else .value
   let scope := {head, group? := some group : Scope}
   if i+1 >= ts.size || group.closed ts (i+1) then scope else
+  if transferWord ts[i]!.text && !group.named ts i then scope else
   match cells group {path := "", tokens := ts, pos := i} with
   | .ok xs stop =>
     if xs.size > 1 && group.closed ts stop.pos then {scope with head := .packed (xs.toList.drop 1)}
@@ -121,7 +126,7 @@ def beginning (group : Group) (ts : Array Token) (i : Nat) : Scope :=
   | _ => scope
 
 def called (prev : String) :=
-  prev != "fn" && (placeName prev || prev == "." || prev == ">" || prev == ">>")
+  prev != "fn" && (placeName prev || prev.front == '`' || prev == "." || prev == ">" || prev == ">>")
 
 /-- Parentheses on a root in a place declaration or before the source
     of a traversal select fields. Subscript expressions have a fresh scope. -/

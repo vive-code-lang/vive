@@ -317,7 +317,7 @@ def atom (words : Phrase) : Read Unit := do
   | .ok stmt =>
     if ← handleReturn ctx words first.val.toSite stmt h then return
     if let .operation op _ := stmt then
-      if !op.invokes then
+      if !op.invokes && words.callOpening then
         if let .ok e := words.read ctx Surface.Frame.valueExpression then
           if ← applyCall? e none then return
     stmt.act first.val.toSite ctx words h

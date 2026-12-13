@@ -8,7 +8,7 @@ namespace ViveProofs.CoreSyntax
 open Vive.Core
 open Vive.Frontend (bankOperation)
 
-def bankNames := ["save","restore","copy","views","cleanup"]
+export Vive.Frontend (bankNames)
 
 private theorem no_dot (h : name ∈ bankNames) : '.' ∉ name.toList := by
   simp only [bankNames,List.mem_cons,List.not_mem_nil,or_false] at h
@@ -30,7 +30,7 @@ theorem bank_reader (h : name ∈ bankNames) :
     exact ((StorageOp.catalogName hit).2.2.2.2 h).elim
   have plain := no_dot h
   have dot := (Text.contains_false ..).mpr plain
-  have bank : ["save","restore","copy","views","cleanup"].contains name := List.contains_iff_mem.mpr h
+  have bank : bankNames.contains name := List.contains_iff_mem.mpr h
   cases args <;>
     simp only [Check.resolveOp,ungrouped,no_float plain,pure_bind,bind_pure,
       dot,bank,List.headD_cons,Bool.false_and,Bool.false_eq_true,if_false,if_true]

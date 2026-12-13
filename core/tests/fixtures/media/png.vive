@@ -206,7 +206,7 @@ namespace png
     invoke png_copy src dst written ?
     return
     sub:
-    sub .. ?
+    `sub` .. ?
     done:
     written = n
     return

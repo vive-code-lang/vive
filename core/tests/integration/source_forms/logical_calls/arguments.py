@@ -35,6 +35,36 @@ pub fn caller(n:word) -> yes no original:word
         assert observe(fn, 7) == (0, 1, 7)
         self.check_framed("sourceEvaluation")
 
+    def test_instruction_names_survive_new_procedures_and_exports(self):
+        provider = self.work / "select.vive"
+        provider.write_text("pub fn marker(n:word):word => n\n")
+        source = """import "select.vive"
+fn set(a b:word):word => b
+fn eq(a b:word)
+  guard a != b
+pub fn caller(n:word) -> written selected seen:word
+  written = n
+  selected = n
+  seen = 0
+  set(written, 2)
+  `set`(written 3)?
+  select.nz(selected, n, 9, 4)
+  if try eq(written, 2) then seen = 1
+  if !try `eq`(written, 2) then seen +%= 2
+  return written, selected, seen
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 17) == (2, 9, 3)
+        provider.write_text(provider.read_text() + "pub fn nz(x v left right:word):word => x\n")
+        fn = self.export(source, [WORD])
+        assert observe(fn, 17) == (2, 9, 3)
+        assert observe(fn, 0) == (2, 4, 3)
+        self.check_framed("sourceEvaluation")
+        fn = self.export(source.replace("select.nz(", "select.`nz`("), [WORD])
+        assert observe(fn, 17) == (2, 17, 3)
+        self.source.write_text(source.replace("fn set(a b:word):word => b", ""))
+        self.assert_rejected([VIVE, "check", self.source], "No visible procedure matches 'set'")
+
     def test_consumed_argument(self):
         fn = self.export("""fn choose(edit key:word, take offered:word) -> id:word ! offered
   if key == 0

@@ -328,7 +328,7 @@ pub fn caller(index value probe:word) -> ok total count:word
   using rows:Trio<Row> := ..0
   accepted := 0
   on fail return 0, rows[probe].bin.total, rows[probe].bin.items.len
-  if try add(edit rows[index], value)
+  if try `add`(edit rows[index], value)
     accepted = 1
   return accepted, rows[probe].bin.total, rows[probe].bin.items.len
 """, [WORD, WORD, WORD])

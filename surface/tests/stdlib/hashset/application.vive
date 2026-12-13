@@ -15,7 +15,7 @@ pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
   guard mode != 4
   bits := 0
   static for k mask in [first 1, second 2, third 4]
-    add(edit set,k,edit bits,mask)?
+    `add`(edit set,k,edit bits,mask)?
   if mode == 0
     static for k mask in [first 8, second 16, third 32]
       mark(edit bits,mask,s.contains(set,k)? == 1)?
@@ -48,24 +48,24 @@ pub fn run(mode:Mode, first second third fourth:word) -> tag n cap evidence:word
     s.clear(edit set)?
     bits |= 16
     mark(edit bits,32,s.len(set)? == 0)?
-    add(edit set,fourth,edit bits,64)?
+    `add`(edit set,fourth,edit bits,64)?
     mark(edit bits,128,s.len(set)? == 1)?
     mark(edit bits,256,s.capacity(set)? == 4)?
     mark(edit bits,512,s.contains(set,fourth)? == 1)?
     mark(edit bits,1024,s.contains(set,first)? == 0)?
     drop set
     return 0, 1, 4, bits | 2048
-  add(edit set,fourth,edit bits,8)?
+  `add`(edit set,fourth,edit bits,8)?
   mark(edit bits,16,s.len(set)? == 4)?
   mark(edit bits,32,s.capacity(set)? == 4)?
   s.reserve(edit set,4)?
   bits |= 64
   mark(edit bits,128,s.capacity(set)? == 8)?
   for i in 0..4
-    add(edit set,first+10*(i+1),edit bits,256 << i)?
+    `add`(edit set,first+10*(i+1),edit bits,256 << i)?
   mark(edit bits,4096,s.len(set)? == 8)?
   mark(edit bits,8192,s.capacity(set)? == 8)?
-  add(edit set,first+50,edit bits,16384)?
+  `add`(edit set,first+50,edit bits,16384)?
   mark(edit bits,32768,s.len(set)? == 9)?
   mark(edit bits,65536,s.capacity(set)? == 32)?
   static for k mask in [first 131072, second 262144, third 524288, fourth 1048576]

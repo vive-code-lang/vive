@@ -17,10 +17,9 @@ def condition (yes no : String) : Compile Unit := do
       if negated then discard take
       discard take
       let (accepted,refused) := if negated then (no,yes) else (yes,no)
-      if callOpening (← peekAt 1).text then
-        if let some call ← logicalCall? true then
-          discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
-          return
+      if let some call ← logicalCall? true then
+        discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
+        return
       return ← (← evaluator.operationHead).branch accepted refused
   let e ← syntaxP valueExpression
   -- Structured statements place the true arm immediately after the test.

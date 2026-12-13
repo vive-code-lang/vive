@@ -1116,6 +1116,19 @@ In an indented logical procedure, a standalone operation can separate its places
 
 In a call statement or a `try` condition without parentheses, `edit` or `move` before a place name marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. Bindings named `edit` or `move` cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in `invoke pair(n, edit, saved)?`. Use `take` to declare a parameter and `move` to mark its operand. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
+In a standalone operation or a `try` condition, an unquoted Core
+instruction keeps its primitive meaning when the visible declarations
+change. This includes [storage verbs](../../core/spec/SPEC.md#typed-storage-grammar-and-operations),
+bank and protocol instructions, handler calls and layout queries.
+Adding a procedure called `set` or exporting `nz` from `select`
+cannot change `set(x, 2)` or `select.nz(x, flag, 9, 4)`. Quote a
+conflicting procedure or one component of its path to select a logical
+call, as in `` `set`(x, 2)? `` or `` select.`nz`(x, flag, 9, 4)? ``.
+The quoted procedure must be visible. Value expressions, type applications
+and explicit `invoke` keep their usual procedure lookup. Vive 1.x preserves
+this choice for existing programs when adding instructions.
+[Colliding names](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+
 A primitive takes bare operands. A prefix such as `move q` requires a
 visible procedure signature. It cannot select a place named `moveq`.
 For example, `set(out, moveq)` reads `moveq`, and `set(out, move q)`

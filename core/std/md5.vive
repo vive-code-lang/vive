@@ -105,7 +105,7 @@ namespace md5
     at := total & 63
     if at != 0
       count = min(size, 64 - at)
-      copy(edit pending, ..)?
+      `copy`(edit pending, ..)?
       if at < 64 return
       block(pending 0 ..)?
     while 64 <= (size - pos)
@@ -113,7 +113,7 @@ namespace md5
       pos += 64
     at = 0
     count = size - pos
-    copy(edit pending, ..)?
+    `copy`(edit pending, ..)?
 
   pub fn pad pending:mutbytes total edit a b c d
     at := total & 63
@@ -131,7 +131,7 @@ namespace md5
   pub fn init edit ctx:mutbytes -> written
     guard 88 <= ctx.len
     invoke seed(..)?
-    store(edit ctx, ..)?
+    `store`(edit ctx, ..)?
     bytes.write ctx 16 u64le 0 ?
     let at stop:word
     at, stop = 24, 88
@@ -146,7 +146,7 @@ namespace md5
       invoke load(..)?
       bytes.read total ctx 16 u64le ?
       invoke absorb(ctx[24,64], ..)?
-      store(edit ctx, ..)?
+      `store`(edit ctx, ..)?
       total += size
       bytes.write ctx 16 u64le total ?
     return size
@@ -160,6 +160,6 @@ namespace md5
     bytes.read total ctx 16 u64le ?
     invoke pad(ctx[24,64], ..)?
     static for field in [ctx, digest]
-      store(edit field, ..)?
+      `store`(edit field, ..)?
     return 16
 
