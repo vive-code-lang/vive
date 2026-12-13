@@ -1,63 +1,52 @@
-"""Returned-result contracts, unsupported uses and closed public interfaces."""
+"""Stored errors publish a payload. Invocation refusal publishes neither field."""
+import json
 import unittest
 
-from surface.tests.native import Diagnostic, check, compile_source
+from surface.tests.owned_wrapper_cases import CORE, run
+from surface.tests.results.replay import HERE, check
+from surface.tools.native_frontend import Diagnostic, request
 
-PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
+SOURCE = HERE / "returned.vive"
 
 
 class ResultSourceContracts(unittest.TestCase):
-    def test_payload_contract_rejections(self):
-        cases = [
-            ('pub f()->Result[N,E] { return 0; }', 'S_RESULT'),
-            ('pub f()->Result[N,E] { return Ok(); }', 'S_ARITY'),
-            ('pub f()->Result[N,E] { return Err(20,21); }', 'S_ARITY'),
-            ('pub f()->Result[N,E] { return Ok(true); }', 'S_TYPE'),
-            ('pub f()->Result[N,E] { return Err(0); }', 'S_CONSTANT'),
-            ('pub f(n:E)->Result[N,E] { return Ok(n); }', 'S_TYPE'),
-            ('pub f()->Result[Bool,E] { return Ok(0); }', 'S_TYPE'),
-            ('pub f()->Result[N,Missing] { return Ok(0); }', 'S_TYPE'),
-            ('pub f(n:N)->Result[N,E] { if n == 0 { return Ok(n); } }', 'S_RETURN'),
-        ]
-        for body, code in cases:
-            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + body)
-            self.assertEqual(caught.exception.code, code)
-            self.assertGreater(caught.exception.token.column, 0)
+    def test_returned_forwarded_and_matched_payloads(self):
+        for suite in ("returned", "forwarded", "matched"):
+            with self.subTest(suite=suite):
+                check(suite)
 
-    def test_unsupported_compositions_reject(self):
-        cases = [
-            ('pub f()->Result[Result[N,E],E] { return Ok(0); }', 'S_UNSUPPORTED'),
-            ('pub f()->Result[N,Result[N,E]] { return Ok(0); }', 'S_UNSUPPORTED'),
-            ('pub f()->Other[N,E] { return Ok(0); }', 'S_UNSUPPORTED'),
-            ('g()->Result[N,E] { return Ok(0); } pub f()->N { return g(); }', 'S_UNSUPPORTED'),
-            ('pub f()->Result[N,E] { return Ok(Err(20)); }', 'S_NAME'),
-        ]
-        for body, code in cases:
-            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + body)
-            self.assertEqual(caught.exception.code, code)
-        with self.assertRaises(Diagnostic) as caught:
-            compile_source(PREFIX + 'pub f()->Result[N,E] { return Ok(0); }', 'f', [])
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        self.assertIn('emit-core-export', caught.exception.message)
+    def test_both_payload_types_keep_their_declared_bounds(self):
+        report = json.loads(run(CORE / ".lake/build/bin/declarations", "--within", SOURCE))
+        narrow = next(p for p in report["procedures"] if p["name"] == "narrow")
+        result = narrow["formals"][-1]
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["err"])
+        value, error = result["ty"]["arguments"]
+        self.assertEqual((value["name"], value["bounds"]), ("Small", [0, 3]))
+        self.assertEqual((error["name"], error["bounds"]), ("Error", [20, 21]))
 
-    def test_api_closes_both_payload_contracts(self):
-        source = PREFIX + 'domain Unused = 0..1; pub f()->Result[N,E] { return Ok(0); }'
-        api = check(source).api('f')
-        self.assertEqual(api['domains'], {'N': [0, 10], 'E': [20, 21]})
-        self.assertEqual(api['functions']['f']['result'], {'Result': ['N', 'E']})
-        self.assertEqual(api, check(source.replace('return Ok(0)', 'return Err(20)')).api('f'))
-        self.assertNotEqual(api['fingerprint'], check(source.replace('20..21', '20..22')).api('f')['fingerprint'])
-        self.assertNotEqual(api['fingerprint'], check(source.replace('Result[N,E]', 'Result[E,N]').replace('Ok(0)', 'Err(0)')).api('f')['fingerprint'])
+    def test_payload_checks_and_mandatory_result(self):
+        source = SOURCE.read_text()
+        for extra, reason in [
+            ("fn bad():Answer => Ok()", "expects 1 field"),
+            ("fn bad():Answer => Err(20, 21)", "expects 1 field"),
+            ("fn bad():Answer => Ok(true)", "expects N"),
+            ("fn bad():Answer => Err(0)", "outside range"),
+            ("fn bad(code:Error):Answer => Ok(code)", "expects N"),
+            ("fn bad(n:N):Result<N,Missing> => Ok(n)", "unknown record 'Missing'"),
+            ("fn bad(n:N):Answer\n  if n == 0 return Ok(0)", "not definitely live"),
+        ]:
+            with self.subTest(extra=extra), self.assertRaisesRegex(Diagnostic, reason):
+                request("check", path=SOURCE, source=source + extra + "\n")
 
-    def test_contextual_constructor_names_preserve_scalar_functions(self):
-        source = PREFIX + 'Ok(n:N)->N { return n; } Err(n:N)->N { return n; } pub f(n:N)->N { return Ok(Err(n)); }'
-        compile_source(source, 'f', [3])
-        # Constructor context applies only at the outer returned Result, so the
-        # inner Ok remains an ordinary checked scalar call.
-        check(source + 'pub g(n:N)->Result[N,E] { return Ok(Ok(n)); }')
+    def test_scalar_procedure_names_and_variant_constructors_are_distinct(self):
+        source = SOURCE.read_text() + """fn Ok(n:N):N => n + 1
+fn Err(n:N):N => n + 1
+pub fn named(n:N):Answer => Answer.Ok(Ok(Err(n)?)?)
+"""
+        reply = request("run", path=SOURCE, source=source, entry="named", inputs=[1])
+        self.assertEqual(reply["observation"], {"status": "ok", "result": {"tag": "Ok", "payload": [3]}})
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -1,111 +1,120 @@
-module locals;
-domain N = 0..10;
-domain Error = 0..2;
-domain Small = 0..3;
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
+pub import "returned.vive" (N, Small)
+pub domain Code = 0..=2
+type Stored = Result<N,Code>
+type Choice = Result<bool,bool>
 
-choose(n:N) -> Result[N,Error] {
-    if n == 0 { return Err(0); }
-    return Ok(n);
-}
-cleanup(n:N) -> Result[N,Error] {
-    if n == 2 { return Err(2); }
-    return Ok(0);
-}
-flag_choice(b:Bool) -> Result[Bool,Bool] {
-    if b { return Ok(false); }
-    return Err(false);
-}
-trapping(n:N) -> Result[N,Error] { return Ok(n + 1); }
+fn choose(n:N):Stored
+  if n == 0 return Err(0)
+  return Ok(n)
 
-pub route(n:N) -> Result[N,Error] {
-    r := choose(n);
-    return r;
-}
-pub copied(n:N) -> Result[N,Error] {
-    original := choose(n);
-    saved := original;
-    original = Err(2);
-    return saved;
-}
-pub reassigned(n:N) -> Result[N,Error] {
-    r:Result[N,Error] := Ok(0);
-    r = choose(n);
-    r = r;
-    return r;
-}
-pub constructors(n:N) -> Result[N,Error] {
-    r:Result[N,Error] := Err(0);
-    if n > 0 { r = Ok(n); }
-    return r;
-}
-pub arm_snapshot(n:N) -> Result[N,Error] {
-    r := choose(n);
-    match r {
-        Ok(value) => { r = Ok(0); return Ok(value); }
-        Err(error) => { r = Err(2); return Err(error); }
-    }
-}
-pub repeated(n:N) -> Result[N,Error] {
-    r := choose(n);
-    out:N := 0;
-    match r {
-        Ok(value) => { out = value; }
-        Err(_) => { out = 3; }
-    }
-    match r {
-        Err(error) => { return Err(error); }
-        Ok(_) => { return Ok(out); }
-    }
-}
-pub shadowed(n:N) -> Result[N,Error] {
-    r := choose(n);
-    if n > 0 { r:Result[Bool,Bool] := Ok(false); match r {
-        Ok(_) => { n = 0; }
-        Err(_) => { n = 1; }
-    } }
-    return r;
-}
-pub looped(n:N) -> Result[N,Error] {
-    r:Result[N,Error] := Err(0);
-    i:N := 0;
-    while i < n {
-        i = i + 1;
-        r = choose(i);
-        if i == 3 { break; }
-        continue;
-    }
-    return r;
-}
-pub deferred(n:N) -> Result[N,Error] {
-    work := choose(n);
-    final := cleanup(n);
-    match final {
-        Ok(_) => { return work; }
-        Err(error) => { return Err(error); }
-    }
-}
-pub bool_local(b:Bool) -> Result[Bool,Bool] {
-    r := flag_choice(b);
-    saved:Result[Bool,Bool] := r;
-    r = Err(true);
-    return saved;
-}
-pub arg_trap(n:N) -> Result[N,Error] { r := choose(n + 1); return r; }
-pub callee_trap(n:N) -> Result[N,Error] { r := trapping(n); return r; }
-pub selected_trap(n:N) -> Result[N,Error] {
-    r := choose(n);
-    match r {
-        Ok(value) => { r = Ok(N(Small(value))); }
-        Err(_) => { r = Ok(3); }
-    }
-    return r;
-}
-pub scalar(n:N) -> N {
-    r := choose(n);
-    match r {
-        Ok(value) => { return value; }
-        Err(_) => { return 3; }
-    }
-}
-pub scalarwrap(n:N) -> Result[N,Error] { return Ok(scalar(n)); }
-pub constant() -> Result[N,Error] { r:Result[N,Error] := Err(0); return r; }
+fn cleanup(n:N):Stored
+  if n == 2 return Err(2)
+  return Ok(0)
+
+fn flag_choice(b:bool):Choice
+  if b return Ok(false)
+  return Err(false)
+
+fn trapping(n:N):Stored => Ok(n + 1)
+
+pub fn route(n:N):Stored
+  r := choose(n)?
+  return r
+
+pub fn copied(n:N):Stored
+  original := choose(n)?
+  saved := original
+  original = Err(2)
+  return saved
+
+pub fn reassigned(n:N):Stored
+  r:Stored := Ok(0)
+  r = choose(n)?
+  r = r
+  return r
+
+pub fn constructors(n:N):Stored
+  r:Stored := Err(0)
+  if n > 0
+    r = Ok(n)
+  return r
+
+pub fn arm_snapshot(n:N):Stored
+  r := choose(n)?
+  match r
+    Ok(value) =>
+      r = Ok(0)
+      return Ok(value)
+    Err(code) =>
+      r = Err(2)
+      return Err(code)
+
+pub fn repeated(n:N):Stored
+  r := choose(n)?
+  copy := r
+  out:N := match copy
+    Ok(value) => value
+    Err(_) => 3
+  match r
+    Err(code) => return Err(code)
+    Ok(_) => return Ok(out)
+
+pub fn shadowed(val n:N):Stored
+  r := choose(n)?
+  if n > 0
+    r:Choice := Ok(false)
+    match r
+      Ok(_) => n = 0
+      Err(_) => n = 1
+  return r
+
+pub fn looped(n:N):Stored
+  r:Stored := Err(0)
+  i:N := 0
+  while i < n
+    i = i + 1
+    r = choose(i)?
+    if i == 3 break
+    continue
+  return r
+
+pub fn deferred(n:N):Stored
+  work := choose(n)?
+  final := cleanup(n)?
+  match final
+    Ok(_) => return work
+    Err(code) => return Err(code)
+
+pub fn bool_local(b:bool):Choice
+  r := flag_choice(b)?
+  saved:Choice := r
+  r = Err(true)
+  return saved
+
+pub fn arg_trap(n:N):Stored
+  r := choose(n + 1)?
+  return r
+
+pub fn callee_trap(n:N):Stored
+  r := trapping(n)?
+  return r
+
+pub fn selected_trap(n:N):Stored
+  r := choose(n)?
+  match r
+    Ok(value) => r = Ok(N(Small(value)))
+    Err(_) => r = Ok(3)
+  return r
+
+pub fn scalar(n:N):N
+  r := choose(n)?
+  match r
+    Ok(value) => return value
+    Err(_) => return 3
+
+pub fn scalarwrap(n:N):Stored => Ok(scalar(n)?)
+pub fn constant():Stored
+  r:Stored := Err(0)
+  return r

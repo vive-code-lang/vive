@@ -54,11 +54,11 @@ def reference(work, rows, source=SOURCE):
         assert {key: result[key] for key in expected} == expected, (entry, result, expected)
 
 
-def native(work, rows, source=SOURCE, blank=(987654321, 987654322)):
+def native(work, rows, source=SOURCE, blank=(987654321, 987654322), scores=("unpack_one", "finish_two")):
     pairs, value_roots = [], []
     declarations = ["#include <stdbool.h>", "#include <stdint.h>"]
     body = ["#include <inttypes.h>", "#include <stdio.h>"]
-    outputs = {entry: ("score",) if entry in ("unpack_one", "finish_two") else ("tag", "payload")
+    outputs = {entry: ("score",) if entry in scores else ("tag", "payload")
                for entry, _ in rows}
     for entry, arity in {entry: len(row["inputs"]) for entry, row in rows}.items():
         pointer, value = "vive_pointer_" + entry, "vive_value_" + entry
@@ -67,22 +67,26 @@ def native(work, rows, source=SOURCE, blank=(987654321, 987654322)):
         params = ", ".join(["uint64_t"] * arity + ["uint64_t *"] * len(outputs[entry]))
         declarations.append(f"extern bool {pointer}({params});")
         body.append(f'#include "{value}.h"')
-    run(CORE / ".lake/build/bin/nativeC", "export-many", source, work, *pairs, *value_roots)
-    body.append("int main(void) {")
-    for entry, row in rows:
-        argv = ", ".join(map(str, row["inputs"]))
+        inputs = [f"x{i}" for i in range(arity)]
+        args = ", ".join("uint64_t " + arg for arg in inputs) or "void"
         fields = outputs[entry]
-        pointers = ", ".join(f"&out[{i}]" for i in range(len(fields)))
+        pointers = [f"&out[{i}]" for i in range(len(fields))]
         body.extend([
-            f"{{ uint64_t out[2] = {{{blank[0]}, {blank[1]}}};",
-            f"bool ok = vive_pointer_{entry}({argv}, {pointers});",
-            f"struct vive_value_{entry}_result v = vive_value_{entry}({argv});",
+            f"static void call_{entry}({args}) {{",
+            f"uint64_t out[2] = {{{blank[0]}, {blank[1]}}};",
+            f"bool ok = {pointer}({', '.join(inputs + pointers)});",
+            f"struct {value}_result v = {value}({', '.join(inputs)});",
             'printf("%d", ok);',
             *[f'printf(" %" PRIu64, out[{i}]);' for i in range(len(fields))],
             'printf(" %d", v.ok);',
             *[f'printf(" %" PRIu64, v.out_{name});' for name in fields],
             'puts(""); }',
         ])
+    run(CORE / ".lake/build/bin/nativeC", "export-many", source, work, *pairs, *value_roots)
+    body.append("int main(void) {")
+    for entry, row in rows:
+        argv = ", ".join(f"UINT64_C({arg})" for arg in row["inputs"])
+        body.append(f"call_{entry}({argv});")
     body.append("}")
     (work / "client.c").write_text("\n".join(body))
     header = work / "prototypes.h"
