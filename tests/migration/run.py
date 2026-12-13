@@ -199,6 +199,19 @@ def window_arguments(work, draft, vive):
     reply = run(vive, "run", path, "--entry", "ordered", "--inputs", "span:10,20", "2", "1", "0")
     assert reply["status"] == "err" and reply["result"] is None, reply
 
+    mutable = work / "mutable"
+    source = "surface/tests/libraries/mutable-bytes"
+    archived(source, mutable, ("provider.vive",))
+    archived(source + "/windows", mutable / "windows", ("candidate.vive",))
+    path = mutable / "windows/candidate.vive"
+    assert main(["--write", str(path), "--core-library", str(mutable / "provider.vive")], draft=draft, vive=vive) == 0
+    # Both bounds and the later value edit the parent of the requested window.
+    args = (vive, "run", path, "--entry", "ordered", "--inputs", "hex:0a141e28")
+    reply = run(*args, "2", "4", "104")
+    assert reply["result"] == {"tag": "Ok", "payload": [104]} and reply["mutableBytes"] == [[103, 102, 104, 40]]
+    reply = run(*args, "4", "2", "104")
+    assert reply["status"] == "err" and reply["mutableBytes"] == [[101, 102, 30, 40]]
+
 
 def collection_owners(work, draft, vive):
     direct, bag = work / "direct", work / "bag"

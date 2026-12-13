@@ -346,17 +346,31 @@ class Function:
         self.value(depth, f"{name}:{self.expr_type(arg)} := ", arg)
         return place(arg, name)
 
+    def edit_window(self, depth, e):
+        # The later operand can edit the same root. Check bounds now and
+        # lend the window only when entering the callee.
+        def bound(arg):
+            return arg if arg["kind"] in ("name", "literal") else self.save(depth, arg)
+
+        first, stop = bound(e["first"]), bound(e["stop"])
+        a, b = self.expr(first), self.expr(stop)
+        self.emit(depth, f"guard word({b}) in word({a})..={self.expr(e['root'])}.len")
+        return dict(e, first=first, stop=stop)
+
     def extract(self, depth, e):
         """Project stored Results before an expression, preserving evaluation order."""
         if not propagates(e):
             return e
 
-        def ordered(args):
+        def ordered(args, modes=()):
             last = max(i for i, arg in enumerate(args) if propagates(arg))
             for i, arg in enumerate(args):
                 arg = self.extract(depth, arg)
                 if i < last and arg["kind"] not in ("name", "literal", "boolean"):
-                    arg = self.save(depth, arg)
+                    if arg["kind"] == "window" and i < len(modes) and modes[i] == "edit":
+                        arg = self.edit_window(depth, arg)
+                    else:
+                        arg = self.save(depth, arg)
                 yield arg
 
         match e["kind"]:
@@ -365,7 +379,7 @@ class Function:
                 self.duties.bind(depth, name, self.extract(depth, e["arg"]))
                 return place(e, name)
             case "call":
-                return dict(e, args=list(ordered(e["args"])))
+                return dict(e, args=list(ordered(e["args"], self.modes(e))))
             case "window":
                 root, first, stop = ordered([e["root"], e["first"], e["stop"]])
                 return dict(e, root=root, first=first, stop=stop)
