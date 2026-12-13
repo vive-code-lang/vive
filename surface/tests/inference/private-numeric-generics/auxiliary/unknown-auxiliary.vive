@@ -1,4 +1,5 @@
-module unknown_auxiliary;
-domain Byte=0..255;
-select[T](value:T,extra:Missing)->T { return value; }
-pub entry(value:Byte)->Byte { return value; }
+pub domain Byte = 0..=u8.max
+
+fn choose<T:integer>(value:T, extra:Missing):T => value
+
+pub fn entry(value:Byte):Byte => value

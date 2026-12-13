@@ -31,7 +31,8 @@ and both native C interfaces with the [word](CASES.json) and
 [bitwise](../bitwise/README.md), [shift](../shifts/README.md),
 [division](../division/README.md), [literal](../contextual-literals/README.md)
 and conversion cases. The [signed cases](../signed/README.md) include
-records and variants.
+records and variants. [Private generic functions](../../inference/private-numeric-generics/README.md)
+share arithmetic across different domains.
 
 The [count example](count-limit.vive) accepts the entire word interval.
 It returns on the first iteration, even for `word.max`.
