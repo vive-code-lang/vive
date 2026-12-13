@@ -90,8 +90,7 @@ def _scope(src, render, rows, end):
             lines = text.splitlines(keepends=True)
             at = next((k for k, s in enumerate(lines) if s.lstrip().startswith("arithmetic ")), None)
             if at is not None:
-                if at:
-                    initial = "".join(lines[:at])
+                for initial in lines[:at]:
                     if initial.lstrip().startswith("places:"):
                         places(initial)
                     else:
@@ -132,6 +131,11 @@ def rewrite(src):
     rows = [list(items) for _, items in groupby(src.tokens, attrgetter("line"))]
     if not any(row[0].text == "namespace" for row in rows) and not _switches(rows):
         return
+    # Generated method selections are inserted after the leading imports.
+    # Leave that boundary outside the declaration-policy scope.
+    imports = {item["line"] for item in src.imports}
+    first = next(i for i, row in enumerate(rows) if row[0].line not in imports)
+    rows = rows[first:]
     start = src.offset(rows[0][0].line)
     end = len(src.text)
-    src.replace(0, end, lambda render: render(0, start) + _scope(src, render, rows, end), order=-1)
+    src.replace(start, end, lambda render: _scope(src, render, rows, end), order=-1)

@@ -1,4 +1,6 @@
-defaults u8 wrapping
+family Narrow
+  defaults u8 wrapping
+defaults ..Narrow
 namespace bump
 fn byte(x) -> y = x +% 1
 places: word

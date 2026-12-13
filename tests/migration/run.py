@@ -136,10 +136,10 @@ def imported_frames(work, draft, vive):
     root = work / "frames"
     caller = root / "tests/integration/callable"
     caller.parent.mkdir(parents=True)
-    archived("core/std", root / "std", ("transform.vive",))
+    archived("core/std", root / "std", ("transform.vive", "bitmap.vive", "block_steps.vive"))
     archived("core/tests/integration/callable", caller, ("implement.vive",))
     target = caller / "implement.vive"
-    assert main(["--write", str(target)], draft=draft, vive=vive) == 0
+    assert main(["--write", str(target), str(root / "std/bitmap.vive")], draft=draft, vive=vive) == 0
     result = run(vive, "run", target, "--entry", "mask", "--inputs", "hex:0102", "17")
     assert result == {"status": "ok", "result": 2, "mutableBytes": [[19, 17]]}
 

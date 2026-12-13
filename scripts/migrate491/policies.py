@@ -4,7 +4,7 @@ from operator import attrgetter
 
 
 def rewrite(src):
-    modes = {line: (col, mode) for line, col, mode in src.trace("policies")}
+    modes = {line: (col, mode, ty) for line, col, mode, ty in src.trace("policies")}
     for line, tokens in groupby(src.tokens, attrgetter("line")):
         head = next(tokens)
         if head.text != "defaults":
@@ -13,16 +13,19 @@ def rewrite(src):
         if len(tail) < 2:
             continue
         indent = " " * (head.column - 1)
+        after = ""
         if tail[0].text == "..":
             if line not in modes:
                 src.review(head.start, "Cannot resolve the arithmetic mode of this family")
                 continue
-            col, mode = modes[line]
+            col, mode, ty = modes[line]
+            if ty:
+                after = f"\n{indent}places: {ty}"
             src.replace(head.start, head.end, "instantiate")
             src.replace(tail[0].start, tail[0].end, "")
             if not col:
                 end = tail[-1].end
-                src.replace(end, end, f"\n{indent}arithmetic {mode}")
+                src.replace(end, end, f"{after}\n{indent}arithmetic {mode}")
                 continue
             start = src.offset(line, col)
         else:
@@ -34,4 +37,4 @@ def rewrite(src):
         gap = start
         while src.text[gap-1] in " \t":
             gap -= 1
-        src.replace(gap, start, f"\n{indent}arithmetic ")
+        src.replace(gap, start, f"{after}\n{indent}arithmetic ")
