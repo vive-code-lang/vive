@@ -92,7 +92,7 @@ fn assign_ids(count) -> selected
   using ids:HashMap<word,word> = map_init(0)?
   for i in 0..count
     guard map_intern(edit ids, i + 1)? == i
-  return map_get_or_insert(edit ids, 4, count)?
+  return map_copy_or_insert(edit ids, 4, count)?
 
 private record Group samples:array<word,2> stamp:word derive forget
 
@@ -286,7 +286,7 @@ fn edit_entry() -> result
   guard !found
   drop found
   item = Entry(..0)
-  invoke map_insert table key item inserted ?
+  invoke map_insert_if_absent table key item inserted ?
   key = 7
   if try map_edit(table, key, value, request, found)
     drop table

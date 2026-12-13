@@ -10,7 +10,7 @@ signature: map:Map<K,V> key:K value:V;
 pub fn init<K,V>(reserve:word) -> map { map_init(..)?; }
 pub fn len<K,V>(map:&Map<K,V>) -> count:word { map_len(map,count)?; }
 
-pub fn insert<K,V>(edit map, take key value) -> inserted:word ! key,value { map_insert(..)?; }
+pub fn insert_if_absent<K,V>(edit map, take key value) -> inserted:word ! key,value { map_insert_if_absent(..)?; }
 pub fn put<K,V>(edit map, take key value) ! key,value { map_put(..)?; }
 
 pub fn borrow_get<K,V>(map:&Map<K,V>, query:&K) -> value:&V@map { map_get(..)?; }

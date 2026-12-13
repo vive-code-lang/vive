@@ -50,7 +50,7 @@ fill:
   call borrow_rank n mode i query rank else bad
   call borrow_pair rank key else bad
   call borrow_pair i value else bad_key
-  call map_insert<owner,owner> tree key value inserted else bad_value
+  call map_insert_if_absent<owner,owner> tree key value inserted else bad_value
   drop inserted
   add i i 1
   jump fill
