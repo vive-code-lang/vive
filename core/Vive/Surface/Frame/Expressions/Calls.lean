@@ -246,7 +246,12 @@ private def lendArguments (t : Token) (c : Callable) (names : Std.HashMap String
       let types := group.toList.map (·.ty.spelling)
       let target ← siblingWorker t types
       let slots ← types.mapM freshSlot
-      let actuals := group.toList.map fun sibling => cuts.getD sibling.name src
+      let actuals ← Sibling.arguments group src (fun v => cuts[v.name]?) do
+        let len ← freshWord
+        if ((← placeType src).bind calls.storageType?).any Core.Ty.isByteView then
+          emit t.toSite ["bytes.len",len,src]
+        else emit t.toSite (Core.FieldProjection.words len src ["len"])
+        pure len
       emitCall t.toSite target (actuals ++ slots) .propagate
       for sibling in group, dst in slots do names := names.insert sibling.name dst
       siblings := siblings.erase src

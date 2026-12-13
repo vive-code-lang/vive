@@ -470,7 +470,12 @@ private def Callee.lend (c : Callee) (actual : Array NamedInput)
       let types := group.toList.map (·.ty.spelling)
       let target ← siblingWorker c.target.toSite types
       let slots ← types.mapM fun ty => temporary ty
-      let views := group.toList.map fun v => actual[v.position]!.bounds?.getD x.actual
+      let views ← Surface.Frame.Sibling.arguments group x.actual (fun v => actual[v.position]!.bounds?) do
+        let len ← temporary
+        if ((← typeOf x.actual).bind calls.storageType?).any Core.Ty.isByteView then
+          effect c.target.toSite "bytes.len" [len,x.actual]
+        else effect c.target.toSite "read.place" [len,x.actual,"len"]
+        pure len
       effect c.target.toSite "call" (target :: views ++ slots) .propagate
       for v in group, dst in slots do
         let src := actual[v.position]!
