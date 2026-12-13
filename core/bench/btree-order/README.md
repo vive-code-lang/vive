@@ -1,6 +1,6 @@
 # B-tree keys ordered by priority
 
-Use `btree-split-midpoint` to measure splitting an ordered map and consuming the resulting trees. The case definition also includes append with interleaved or equal keys. The priority-key client below checks ownership when the comparison ignores a field. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/ordered/std_btree_bulk/case.toml)
+Use `btree-split-midpoint` to measure splitting an ordered map and consuming the resulting trees. The [worker](../../../benchmarks/cases/stdlib/ordered/std_btree_bulk/lifecycle.vive) also appends maps with interleaved or equal keys. On refusal it releases any maps it owns. The priority-key client below checks ownership when the comparison ignores a field. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/ordered/std_btree_bulk/case.toml)
 
 The map and set compare keys through shared references under `K:ord`. The fixture stores a resource whose priority is its only comparison field. Each incoming key, resident key and search key owns a different allocated payload and must be settled explicitly. Equal-priority insertions preserve the resident, and a lookup or removal can use a fresh key of the same priority. [Vive client](keys.vive)
 
