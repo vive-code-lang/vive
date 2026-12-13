@@ -1,4 +1,4 @@
-import ../../../std/btree.vive
+import std.btree (BTreeFull, BTreeIterMut, BTreeMutEntry, BTreePairs, btree_iter_mut_key, btree_iter_mut_put)
 
 proc bad in entry:BTreeMutEntry<word,owner,BTreePairs,BTreeFull> value:owner iter?:BTreeIterMut<word,owner,BTreePairs,BTreeFull> ok iter err entry value
   locals held:ref<BTreeMutEntry<word,owner,BTreePairs,BTreeFull>> key:ref<word>

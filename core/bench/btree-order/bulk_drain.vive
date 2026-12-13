@@ -1,6 +1,8 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty)
+import std.btree (BTreeIntoIter, BTreeMap, btree_into_iter, btree_into_next, btree_into_release_empty)
+import std.key_value (KeyValue)
 
-proc bulk_drain_map in tree:BTreeMap<word,word> h:word ok h err h
+pub proc bulk_drain_map in tree:BTreeMap<word,word> h:word ok h err h
   locals iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> k:word v:word
 open:
   call btree_into_iter<word,word> tree iter else open
@@ -19,7 +21,7 @@ close:
   return ok
 end
 
-proc bulk_drain_set in tree:BTreeSet<word> h:word ok h err h
+pub proc bulk_drain_set in tree:BTreeSet<word> h:word ok h err h
   locals iter:BTreeSetIntoIter<word> k:word
 open:
   call btree_set_into_iter<word> tree iter else open

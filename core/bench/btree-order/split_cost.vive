@@ -1,10 +1,12 @@
-import keys.vive
-import bulk_drain.vive
+import "keys.vive" (split_rank)
+import std.btree (BTreeMap, btree_drop, btree_init, btree_split_off, btree_try_insert)
+import std.btree_set (BTreeSet, btree_set_drop, btree_set_init, btree_set_split_off, btree_set_try_insert)
+import "bulk_drain.vive" (bulk_drain_map, bulk_drain_set)
 
-private foreign trusted nounwind proc split_begin c split_clock_begin in mark:word ok = err =
-private foreign trusted nounwind proc split_end c split_clock_end in mark:word ok = err =
+extern c proc split_begin = split_clock_begin in mark:word ok = err =
+extern c proc split_end = split_clock_end in mark:word ok = err =
 
-proc split_word_map in n:word q:word shape:word result?:word ok = result err =
+pub proc split_word_map in n:word q:word shape:word result?:word ok = result err =
   locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> i:word k:word v:word h:word
   set h 7
   set i 0
@@ -40,7 +42,7 @@ failed_exit:
   return err
 end
 
-proc split_word_set in n:word q:word shape:word result?:word ok = result err =
+pub proc split_word_set in n:word q:word shape:word result?:word ok = result err =
   locals tree:BTreeSet<word> upper:BTreeSet<word> query:ref<word> i:word k:word h:word
   set h 7
   set i 0

@@ -84,7 +84,7 @@ def qualify(kind):
 # Two owners of one tree cannot be passed, and an append that can drop a
 # duplicate requires a disposer for the entire displaced pair.
 def check_refusals():
-    import_path = os.path.relpath(CORE/'std/btree.vive', out)
+    import_path = 'std.btree (BTreeMap, btree_append)'
     cases = {
         'same-tree': ('proc wrong in tree:BTreeMap<word,word> ok = err =\n'
                       '  call btree_append<word,word> tree tree ?\n', 'duplicate slot in call'),

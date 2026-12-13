@@ -3,7 +3,6 @@ import argparse
 import os
 from pathlib import Path
 import random
-import shutil
 import struct
 import subprocess
 import tempfile
@@ -114,8 +113,6 @@ def verify(exe, ops):
 def main(sanitize, entry):
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
-        for name in ('map_projections.vive', 'iter_steps.vive', 'key_value.vive', 'word_ranges.vive'):
-            shutil.copy(CORE/'std'/name,tmp/name)
         source=tmp/'shape.vive'
         source.write_text((CORE/'std/btree.vive').read_text()+'\n'+(HERE/'shape.inc').read_text())
         native=CORE/'.lake/build/bin/nativeC'

@@ -1,4 +1,4 @@
-import ../../../std/btree.vive
+import std.btree (BTreeFull, BTreeMutEntry, BTreeValues)
 
 proc bad in entry:ref<BTreeMutEntry<word,owner,BTreeValues,BTreeFull>> key?:ref<word>@entry ok = key err =
   ref.field key entry key

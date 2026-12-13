@@ -1,13 +1,13 @@
-resource Pending id:word
-record Task<K,V> value:V order rank:K
-private record Rank order tier:word ignored:word order tie:word
+pub resource Pending id:word
+pub record Task<K,V> value:V order rank:K
+pub opaque record Rank order tier:word ignored:word order tie:word
 
-private proc order_by<T:ord> in a:ref<T> b:ref<T> v?:word ok = v err = v
+proc order_by<T:ord> in a:ref<T> b:ref<T> v?:word ok = v err = v
   ref.cmp v a b
   return ok
 end
 
-proc projected in x:word y:word z:word w:word result?:word ok = result err =
+pub proc projected in x:word y:word z:word w:word result?:word ok = result err =
   locals t1:Task<Rank,Pending> t2:Task<Rank,Pending> r1:Rank r2:Rank p1:Pending p2:Pending i:word j:word ignore:word tie:word a:ref<Task<Rank,Pending>> b:ref<Task<Rank,Pending>>
   set i z
   add j w 1

@@ -1,4 +1,4 @@
-import ../../../std/btree.vive
+import std.btree (BTreeFull, BTreeMutEntry, BTreePairs)
 
 proc bad in entry:BTreeMutEntry<word,owner,BTreePairs,BTreeFull> ok - err entry
   drop entry

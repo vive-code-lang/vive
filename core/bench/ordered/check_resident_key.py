@@ -30,7 +30,8 @@ def traces():
 
 
 def rejected(tmp):
-    header = (f'import {os.path.relpath(SOURCE,tmp)}\n'
+    header = (f'import "{os.path.relpath(SOURCE,tmp)}" (PathKey)\n'
+              'import std.btree (BTreeCursor, BTreeVisit, btree_visit_close)\n'
               'proc bad in visit:BTreeVisit<PathKey,word> value:word ok visit value err visit value\n'
               '  locals view:ref<BTreeVisit<PathKey,word>> key:ref<PathKey> words:ref<owner> '
               'at:ref<word> cur:BTreeCursor<PathKey,word> k:PathKey pos:word\n')
@@ -40,7 +41,7 @@ def rejected(tmp):
     cases = [
         ('unpack', '  unpack visit cur pos k\n', 'private to its module'),
         ('position', view+'  ref.field at view slot\n', 'private to its module'),
-        ('wrong_type', view+'  ref.field at view key\n', 'expected ref<PathKey>'),
+        ('wrong_type', view+'  ref.field at view key\n', 'PathKey>, found ref<word>'),
         ('drop_parent', key+'  drop view\n  ref.field words key words\n', 'live read span or reference'),
         ('close', words+'  call btree_visit_close<PathKey,word> visit value cur else fail\n  ref.load pos words 0 else fail\n', 'live read span or reference'),
         ('write', words+'  owner.store words 0 7 else fail\n', 'expected owner'),
@@ -48,7 +49,7 @@ def rejected(tmp):
     ]
     for name,body,message in cases:
         src = tmp/f'{name}.vive'
-        source = ('private record Bad value:word read\n' if name == 'malformed'
+        source = ('opaque record Bad value:word read\n' if name == 'malformed'
                   else header + body + '  fault\nfail:\n  fault\nend\n')
         src.write_text(source)
         proc = subprocess.run([BINS/'vive','check',src],capture_output=True,text=True)

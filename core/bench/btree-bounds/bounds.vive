@@ -1,8 +1,10 @@
-import ../../std/btree_set.vive
-import ../borrowed_lookup/inputs.vive
+import std.btree_set (BTreeSet, BTreeSetRange, btree_set_bound, btree_set_init, btree_set_range, btree_set_range_all, btree_set_range_from, btree_set_range_next, btree_set_range_next_back, btree_set_range_to, btree_set_take, btree_set_try_insert)
+import std.btree (BTreeCursor, BTreeMap, BTreeRange, BTreeReadCursor, BTreeVisit, btree_bound, btree_cursor_close, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_init, btree_range, btree_range_all, btree_range_from, btree_range_next, btree_range_next_back, btree_range_to, btree_read_from, btree_read_next, btree_read_start, btree_read_try_clone, btree_remove_entry, btree_try_insert, btree_visit_close, btree_visit_key_word)
+import std.key_value (KeyValue)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
 # Place the final rank at the maximum key. Other ranks leave two-word gaps.
-private proc bound_key in n:word i:word key:word ok = err =
+proc bound_key in n:word i:word key:word ok = err =
   locals last:word
   sub last n 1
   eq i last -> maximum spaced
@@ -14,7 +16,7 @@ spaced:
   return ok
 end
 
-private proc rank_at in n:word mode:word i:word rank:word ok = err =
+proc rank_at in n:word mode:word i:word rank:word ok = err =
   locals odd:word
   eq mode 0 -> ascending interleave
 ascending:
@@ -31,7 +33,7 @@ done:
   return ok
 end
 
-proc bounds_map_fixture in n:word mode:word prune:word tree?:BTreeMap<word,owner> ok = tree err =
+pub proc bounds_map_fixture in n:word mode:word prune:word tree?:BTreeMap<word,owner> ok = tree err =
   locals i:word rank:word key:word data:owner pair:KeyValue<word,owner> cap:word
   set cap 4
   call btree_init<word,owner> tree cap ?
@@ -54,7 +56,7 @@ start:
 erase:
   lt i n else refill
   call bound_key n i key else bad
-  call btree_take<word,owner> tree key pair else bad
+  call btree_remove_entry<word,owner> tree key pair else bad
   drop pair
   add i i 3
   jump erase
@@ -78,7 +80,7 @@ bad:
   return err
 end
 
-private proc fold_pair in pair:ref<KeyValue<word,owner>> h:word ok = err =
+proc fold_pair in pair:ref<KeyValue<word,owner>> h:word ok = err =
   locals key:ref<word> payload:ref<owner> k:word
   ref.field key pair key
   ref.word k key
@@ -95,7 +97,7 @@ invalid:
 end
 
 # Keep the first result live while using its resident key for a second seek.
-private proc neighbors in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
+proc neighbors in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
   locals needle:ref<word> first:ref<KeyValue<word,owner>> second:ref<KeyValue<word,owner>> key:ref<word> exclusive:word reverse:word
   ref.local needle query
   and exclusive flags 1
@@ -128,7 +130,7 @@ bad_first:
   return err
 end
 
-proc bounded_read in n:word mode:word prune:word query:word flags:word result?:word ok = result err =
+pub proc bounded_read in n:word mode:word prune:word query:word flags:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>>
   call bounds_map_fixture n mode prune tree ?
   ref.local view tree
@@ -141,7 +143,7 @@ broken:
   fault
 end
 
-proc set_read in n:word mode:word query:word flags:word result?:word ok = result err =
+pub proc set_read in n:word mode:word query:word flags:word result?:word ok = result err =
   locals set:BTreeSet<word> view:ref<BTreeSet<word>> needle:ref<word> key:ref<word> i:word rank:word k:word cap:word exclusive:word reverse:word
   set cap 4
   call btree_set_init<word> set cap ?
@@ -179,7 +181,7 @@ bad:
   return err
 end
 
-proc build_only in n:word mode:word prune:word result?:word ok = result err =
+pub proc build_only in n:word mode:word prune:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner>
   call bounds_map_fixture n mode prune tree ?
   drop tree
@@ -187,7 +189,7 @@ proc build_only in n:word mode:word prune:word result?:word ok = result err =
   return ok
 end
 
-private proc one_bound in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
+proc one_bound in view:ref<BTreeMap<word,owner>> query:word flags:word h:word ok = err =
   locals needle:ref<word> pair:ref<KeyValue<word,owner>> exclusive:word reverse:word
   ref.local needle query
   and exclusive flags 1
@@ -207,7 +209,7 @@ bad:
 end
 
 # Observe one endpoint through the existing owning cursor for comparison.
-private proc owned_bound in tree:BTreeMap<word,owner> query:word flags:word h:word ok = err =
+proc owned_bound in tree:BTreeMap<word,owner> query:word flags:word h:word ok = err =
   locals cur:BTreeCursor<word,owner> visit:BTreeVisit<word,owner> data:owner payload:ref<owner> exclusive:word reverse:word key:word
   and exclusive flags 1
   shr reverse flags 1
@@ -241,7 +243,7 @@ bad_visit:
 end
 
 # Build and edit the same map once, then perform passes*n single endpoint queries.
-proc bound_sweep in n:word mixed:word passes:word owned:word result?:word ok = result err =
+pub proc bound_sweep in n:word mixed:word passes:word owned:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> mode:word prune:word pass:word i:word mask:word offset:word query:word flags:word lane:word
   set mode 1
   set prune 1
@@ -292,7 +294,7 @@ bad:
   return err
 end
 
-private proc open_read_range in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word range?:BTreeRange<word,owner>@view ok = range err =
+proc open_read_range in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word range?:BTreeRange<word,owner>@view ok = range err =
   locals a:ref<word> b:ref<word> kind:word ls:word us:word
   ref.local a lo
   ref.local b hi
@@ -324,7 +326,7 @@ bad:
   return err
 end
 
-private proc read_at_end in view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view i:word mask:word pair?:ref<KeyValue<word,owner>>@view ok = pair err =
+proc read_at_end in view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view i:word mask:word pair?:ref<KeyValue<word,owner>>@view ok = pair err =
   locals bit:word
   shr bit mask i
   and bit bit 1
@@ -339,7 +341,7 @@ end
 
 # Retain the first item across every later step and read it after closing the
 # range. A second call at either end of an exhausted iterator must stay empty.
-proc range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+pub proc range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> range:BTreeRange<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
   call bounds_map_fixture n mode prune tree ?
   ref.local view tree
@@ -399,7 +401,7 @@ bad_first:
   fault
 end
 
-private proc open_direction in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word mask:word cursor?:BTreeReadCursor<word,owner>@view ok = cursor err =
+proc open_direction in view:ref<BTreeMap<word,owner>> lo:word hi:word flags:word mask:word cursor?:BTreeReadCursor<word,owner>@view ok = cursor err =
   locals kind:word strict:word reverse:word q:word needle:ref<word>
   and kind flags 3
   eq kind 0 -> start bounded
@@ -430,7 +432,7 @@ refused:
   return err
 end
 
-proc directional_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+pub proc directional_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> cursor:BTreeReadCursor<word,owner>@view held:ref<KeyValue<word,owner>> pair:ref<KeyValue<word,owner>> i:word
   call bounds_map_fixture n mode prune tree ?
   ref.local view tree
@@ -482,7 +484,7 @@ not_fused:
   fault
 end
 
-proc bounds_set_fixture in n:word mode:word prune:word tree?:BTreeSet<word> ok = tree err =
+pub proc bounds_set_fixture in n:word mode:word prune:word tree?:BTreeSet<word> ok = tree err =
   locals i:word rank:word key:word stored:word cap:word
   set cap 4
   call btree_set_init<word> tree cap ?
@@ -525,7 +527,7 @@ bad:
   return err
 end
 
-proc set_build_only in n:word mode:word prune:word result?:word ok = result err =
+pub proc set_build_only in n:word mode:word prune:word result?:word ok = result err =
   locals tree:BTreeSet<word>
   call bounds_set_fixture n mode prune tree ?
   drop tree
@@ -533,7 +535,7 @@ proc set_build_only in n:word mode:word prune:word result?:word ok = result err 
   return ok
 end
 
-private proc fold_set_key in key:ref<word> h:word ok = err =
+proc fold_set_key in key:ref<word> h:word ok = err =
   locals k:word
   ref.word k key
   mul h h 33
@@ -541,7 +543,7 @@ private proc fold_set_key in key:ref<word> h:word ok = err =
   return ok
 end
 
-private proc open_set_range in view:ref<BTreeSet<word>> lo:word hi:word flags:word range?:BTreeSetRange<word>@view ok = range err =
+proc open_set_range in view:ref<BTreeSet<word>> lo:word hi:word flags:word range?:BTreeSetRange<word>@view ok = range err =
   locals a:ref<word> b:ref<word> kind:word ls:word us:word
   ref.local a lo
   ref.local b hi
@@ -573,7 +575,7 @@ bad:
   return err
 end
 
-private proc read_set_end in view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view i:word mask:word pair?:ref<word>@view ok = pair err =
+proc read_set_end in view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view i:word mask:word pair?:ref<word>@view ok = pair err =
   locals bit:word
   shr bit mask i
   and bit bit 1
@@ -586,7 +588,7 @@ back:
   return ok
 end
 
-proc set_range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
+pub proc set_range_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word crash:word result?:word ok = result err =
   locals tree:BTreeSet<word> view:ref<BTreeSet<word>> range:BTreeSetRange<word>@view held:ref<word> pair:ref<word> i:word
   call bounds_set_fixture n mode prune tree ?
   ref.local view tree
@@ -647,7 +649,7 @@ bad_first:
 end
 
 # Advance one cursor past the clone, release it, and finish from the clone.
-proc direction_clone in n:word mode:word prune:word lo:word hi:word flags:word mask:word prefix:word unused:word result?:word ok = result err =
+pub proc direction_clone in n:word mode:word prune:word lo:word hi:word flags:word mask:word prefix:word unused:word result?:word ok = result err =
   locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> cursor:BTreeReadCursor<word,owner>@view copy:BTreeReadCursor<word,owner>@view pair:ref<KeyValue<word,owner>> h:word i:word
   call bounds_map_fixture n mode prune tree ?
   ref.local view tree

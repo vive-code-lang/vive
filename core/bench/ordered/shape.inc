@@ -1,6 +1,6 @@
 # The test runner appends this probe to an isolated copy of the B-tree module.
 # It serializes the private representation only for independent invariant tests.
-private proc shape_emit in out:mutbytes offset:word value:word ok = err =
+proc shape_emit in out:mutbytes offset:word value:word ok = err =
   locals i:word b:word v:word
   set i 0
   set v value
@@ -19,7 +19,7 @@ invalid:
 end
 
 # Drive the same shape oracle with either public insertion API.
-private proc shape_entry_insert in tree:BTreeMap<word,word> candidate:word incoming:word ok tree err =
+proc shape_entry_insert in tree:BTreeMap<word,word> candidate:word incoming:word ok tree err =
   locals occupied:BTreeOccupied<word,word> resident:word vacant:BTreeVacant<word,word> key:word
   set key candidate
   call btree_entry<word,word> tree key occupied resident vacant -> already empty
@@ -39,7 +39,7 @@ broken_vacant:
   fault
 end
 
-private proc shape_step in tree:BTreeMap<word,word> api:word op:word key:word value:word status:word observed:word resident:word ok = err =
+proc shape_step in tree:BTreeMap<word,word> api:word op:word key:word value:word status:word observed:word resident:word ok = err =
   locals k:word v:word pair:KeyValue<word,word> src:ref<BTreeMap<word,word>> needle:ref<word> payload:ref<word>
   set status 0
   set observed 4294967295
@@ -63,7 +63,7 @@ duplicate:
   set resident k
   return ok
 remove:
-  call btree_take<word,word> tree key pair else done
+  call btree_remove_entry<word,word> tree key pair else done
   unpack pair resident observed
   set status 1
   return ok
@@ -91,7 +91,7 @@ missing:
   return ok
 end
 
-proc shape_trace in ops:bytes out:mutbytes api:word result?:word ok ops out api result err ops out api
+pub proc shape_trace in ops:bytes out:mutbytes api:word result?:word ok ops out api result err ops out api
   locals tree:BTreeMap<word,word> nodes:owner entries:slots<KeyValue<word,word>> links:owner root:word top_node:word free_node:word top:word free:word i:word size:word pos:word op:word k:word hi:word v:word status:word obs:word stored:word n:word pair:ref<KeyValue<word,word>> field:ref<word> cap:word
   set cap 0
   call btree_init<word,word> tree cap else refused

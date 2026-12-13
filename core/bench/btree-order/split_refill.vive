@@ -1,7 +1,7 @@
-import ../../std/btree.vive
+import std.btree (BTreeMap, btree_drop, btree_init, btree_len, btree_split_off, btree_try_insert)
 
 # Reserve spare room in the original map. Refill either returned half independently.
-proc split_refill in n:word q:word lower:word higher:word result?:word ok = result err =
+pub proc split_refill in n:word q:word lower:word higher:word result?:word ok = result err =
   locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> cap:word i:word k:word v:word lo:word hi:word
   add cap n 8
   call btree_init<word,word> tree cap ?

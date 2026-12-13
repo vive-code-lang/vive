@@ -1,8 +1,8 @@
-import ../../std/btree.vive
+import std.btree (BTreeCursor, BTreeMap, BTreeVisit, btree_cursor_close, btree_cursor_next, btree_cursor_seek, btree_init, btree_try_insert, btree_visit_close, btree_visit_key)
 
-record PathKey group:word words:owner
+pub record PathKey group:word words:owner
 
-private proc path_key in id:word key?:PathKey ok id key err id
+proc path_key in id:word key?:PathKey ok id key err id
   locals group:word tag:word words:owner
   shr group id 2
   xor tag id 3
@@ -13,7 +13,7 @@ refused:
   return err
 end
 
-proc resident_keys in n:word start:word exclusive:word result?:word ok n start exclusive result err n start exclusive
+pub proc resident_keys in n:word start:word exclusive:word result?:word ok n start exclusive result err n start exclusive
   locals tree:BTreeMap<PathKey,word> cur:BTreeCursor<PathKey,word> visit:BTreeVisit<PathKey,word> key:PathKey view:ref<BTreeVisit<PathKey,word>> resident:ref<PathKey> group:ref<word> words:ref<owner> span:span cap:word i:word v:word x:word len:word h:word
   set cap 0
   call btree_init<PathKey,word> tree cap else refused

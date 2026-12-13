@@ -1,6 +1,6 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, btree_set_get, btree_set_init, btree_set_try_insert)
 
-proc set_lookup in n:word target:word result?:word ok n target result err n target
+pub proc set_lookup in n:word target:word result?:word ok n target result err n target
   locals set:BTreeSet<owner> view:ref<BTreeSet<owner>> needle:ref<owner> stored:ref<owner> again:ref<owner> key:owner query:owner i:word rank:word
   call btree_set_init<owner> set n else refused
   set i 0

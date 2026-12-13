@@ -41,7 +41,8 @@ def model(kind, case, refused=False):
 
 def static_refusals(out):
     tree = 'BTreeSet<Scheduled>'
-    prefix = f'import {os.path.relpath(SOURCE, out)}\n'
+    prefix = (f'import "{os.path.relpath(SOURCE, out)}" (Scheduled)\n'
+              'import std.btree_set (BTreeSet, btree_set_split_off)\n')
     cases = [
         ('borrowed-input', f'proc wrong in tree:{tree} q:ref<Scheduled> high?:{tree} ok = high err =\n'
          f'  locals view:ref<{tree}>\n  ref.local view tree\n'

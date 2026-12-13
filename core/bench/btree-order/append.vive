@@ -1,10 +1,12 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, btree_set_append, btree_set_init, btree_set_pop_first, btree_set_try_insert)
+import std.btree (BTreeMap, btree_append, btree_init, btree_pop_first, btree_try_insert)
+import std.key_value (KeyValue)
 
 # rank determines ordering. Distinct owners with equal rank identify which
 # original key survives when the two trees contain the same key.
-record AppendKey order rank:word payload:owner
+pub record AppendKey order rank:word payload:owner
 
-private proc append_rank in val index:word val side:word val shape:word rank?:word ok = rank err =
+proc append_rank in val index:word val side:word val shape:word rank?:word ok = rank err =
   mul rank index 2
   eq side 0 -> done other
 other:
@@ -25,7 +27,7 @@ done:
   return ok
 end
 
-private proc append_key in rank:word val side:word key?:AppendKey ok side key err =
+proc append_key in rank:word val side:word key?:AppendKey ok side key err =
   locals payload:owner tag:word
   mul tag side 1000000
   add tag tag 1000000
@@ -35,7 +37,7 @@ private proc append_key in rank:word val side:word key?:AppendKey ok side key er
   return ok
 end
 
-private proc append_observe in key:AppendKey h:word ok h err h
+proc append_observe in key:AppendKey h:word ok h err h
   locals rank:word payload:owner tag:word
   unpack key rank payload
   owner.load tag payload 0 else failed
@@ -50,7 +52,7 @@ failed:
   return err
 end
 
-private proc append_fill_map in tree:BTreeMap<AppendKey,owner> val n:word val side:word val shape:word val backwards:word ok = err =
+proc append_fill_map in tree:BTreeMap<AppendKey,owner> val n:word val side:word val shape:word val backwards:word ok = err =
   locals i:word index:word rank:word tag:word key:AppendKey value:owner
   set i 0
 next:
@@ -76,7 +78,7 @@ done:
   return ok
 end
 
-private proc append_fill_set in tree:BTreeSet<AppendKey> val n:word val side:word val shape:word val backwards:word ok = err =
+proc append_fill_set in tree:BTreeSet<AppendKey> val n:word val side:word val shape:word val backwards:word ok = err =
   locals i:word index:word rank:word key:AppendKey
   set i 0
 next:
@@ -96,7 +98,7 @@ done:
   return ok
 end
 
-private proc append_observe_map in tree:BTreeMap<AppendKey,owner> h:word ok h err h
+proc append_observe_map in tree:BTreeMap<AppendKey,owner> h:word ok h err h
   locals pair:KeyValue<AppendKey,owner> key:AppendKey value:owner tag:word
 next:
   call btree_pop_first<AppendKey,owner> tree pair else empty
@@ -116,7 +118,7 @@ drop_value:
   return err
 end
 
-private proc append_observe_set in tree:BTreeSet<AppendKey> h:word ok h err h
+proc append_observe_set in tree:BTreeSet<AppendKey> h:word ok h err h
   locals key:AppendKey
 next:
   call btree_set_pop_first<AppendKey> tree key else empty
@@ -130,7 +132,7 @@ failed:
   return err
 end
 
-proc append_map in n:word m:word shape:word backwards:word out?:word ok = out err =
+pub proc append_map in n:word m:word shape:word backwards:word out?:word ok = out err =
   locals tree:BTreeMap<AppendKey,owner> other:BTreeMap<AppendKey,owner> h:word
   call btree_init<AppendKey,owner> tree n ?
   call btree_init<AppendKey,owner> other m else drop_tree
@@ -157,7 +159,7 @@ drop_other:
   return err
 end
 
-proc append_set in n:word m:word shape:word backwards:word out?:word ok = out err =
+pub proc append_set in n:word m:word shape:word backwards:word out?:word ok = out err =
   locals tree:BTreeSet<AppendKey> other:BTreeSet<AppendKey> h:word
   call btree_set_init<AppendKey> tree n ?
   call btree_set_init<AppendKey> other m else drop_tree

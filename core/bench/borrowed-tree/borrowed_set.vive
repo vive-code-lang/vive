@@ -1,7 +1,7 @@
-import ../../std/btree_set.vive
-import ../borrowed_lookup/inputs.vive
+import std.btree_set (BTreeSet, btree_set_get, btree_set_init, btree_set_try_insert)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair, borrow_rank)
 
-private proc probe_set in view:ref<BTreeSet<owner>> key:owner h:word ok view h err view h
+proc probe_set in view:ref<BTreeSet<owner>> key:owner h:word ok view h err view h
   locals needle:ref<owner> resident:ref<owner>
   ref.local needle key
   call btree_set_get<owner> view needle resident else miss
@@ -21,7 +21,7 @@ bad:
   fault
 end
 
-proc borrowed_set_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc borrowed_set_run in n:word mode:word result?:word ok n mode result err n mode
   locals set:BTreeSet<owner> view:ref<BTreeSet<owner>> key:owner cap:word i:word rank:word query:word
   set cap 0
   call btree_set_init<owner> set cap else refused

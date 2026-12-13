@@ -1,8 +1,9 @@
-import ../../std/btree.vive
+import std.btree (BTreeCursor, BTreeMap, BTreeVisit, btree_contains, btree_cursor_close, btree_cursor_next, btree_cursor_seek, btree_init, btree_len, btree_pop_first, btree_remove_entry, btree_try_insert, btree_visit_close, btree_visit_key_word)
+import std.key_value (KeyValue)
 
-import order.vive
+import "order.vive" (ordered_index)
 
-private proc observe in key:word data:owner h:word ok = err =
+proc observe in key:word data:owner h:word ok = err =
   locals a:word b:word
   owner.load a data 0 else invalid
   owner.load b data 1 else invalid
@@ -17,7 +18,7 @@ invalid:
   return err
 end
 
-private proc collect in pair:KeyValue<word,owner> h:word ok h err h
+proc collect in pair:KeyValue<word,owner> h:word ok h err h
   locals key:word data:owner
   unpack pair key data
   call observe key data h else invalid
@@ -28,7 +29,7 @@ invalid:
   return err
 end
 
-private proc scan in tree:BTreeMap<word,owner> start:word limit:word h:word ok = err =
+proc scan in tree:BTreeMap<word,owner> start:word limit:word h:word ok = err =
   locals cur:BTreeCursor<word,owner> visit:BTreeVisit<word,owner> value:owner key:word b:word i:word exclusive:word
   set exclusive 0
   call btree_cursor_seek<word,owner> tree start exclusive cur else refused
@@ -56,7 +57,7 @@ refused:
   return err
 end
 
-proc ordered_map_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc ordered_map_run in n:word mode:word result?:word ok n mode result err n mode
   locals tree:BTreeMap<word,owner> key:word data:owner pair:KeyValue<word,owner> cap:word i:word id:word b:word half:word parity:word found:word limit:word start:word size:word
   set cap 0
   call btree_init<word,owner> tree cap else refused
@@ -123,7 +124,7 @@ remove:
   set key 0
   call ordered_index half mode i key else bad
   add key key key
-  call btree_take<word,owner> tree key pair else bad
+  call btree_remove_entry<word,owner> tree key pair else bad
   call collect pair result else bad
   add i i 1
   jump remove

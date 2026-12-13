@@ -38,10 +38,10 @@ def rejects(tmp):
         ("private", "proc bad in a:ref<Opaque> out?:ref<word>@a ok = out err =\n"
          "  ref.field out a rank\n  return ok\nend", "private to its module"),
     ]
-    (tmp / "opaque.vive").write_text("private record Opaque order rank:word value:word\n")
+    (tmp / "opaque.vive").write_text("pub opaque record Opaque order rank:word value:word\n")
     for name, code, reason in programs:
         path = tmp / (name + ".vive")
-        path.write_text("import opaque.vive\n" + prelude + code + "\n")
+        path.write_text("import opaque (Opaque)\n" + prelude + code + "\n")
         result = subprocess.run([probe.BINS / "vive", "check", path], text=True, capture_output=True)
         assert result.returncode and reason in result.stderr, (name, result.stderr)
     return len(programs)

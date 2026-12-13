@@ -1,8 +1,9 @@
-import ../../std/btree.vive
+import std.btree (BTreeCursor, BTreeMap, BTreeOccupied, BTreeVacant, BTreeVisit, btree_contains, btree_cursor_close, btree_cursor_next, btree_cursor_start, btree_entry, btree_get, btree_get_key_value, btree_init, btree_len, btree_occupied_close, btree_occupied_key, btree_pop_first, btree_pop_last, btree_release_empty, btree_remove_entry, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_vacant_key, btree_visit_close)
+import std.key_value (KeyValue)
 
-resource OrderedPending data:owner
+pub resource OrderedPending data:owner
 
-private proc make_pending in rank:word id:word key?:owner payload?:OrderedPending ok rank id key payload err rank id
+proc make_pending in rank:word id:word key?:owner payload?:OrderedPending ok rank id key payload err rank id
   locals data:owner check:word
   owner.from key rank else refused
   xor check id 90
@@ -15,7 +16,7 @@ refused:
   return err
 end
 
-private proc settle_pair in pair:KeyValue<owner,OrderedPending> h:word ok h err h
+proc settle_pair in pair:KeyValue<owner,OrderedPending> h:word ok h err h
   locals key:owner payload:OrderedPending data:owner rank:word id:word check:word
   unpack pair key payload
   unpack payload data
@@ -34,7 +35,7 @@ release:
   return ok
 end
 
-private proc empty_tree in tree:BTreeMap<owner,OrderedPending> h:word ok h err h
+proc empty_tree in tree:BTreeMap<owner,OrderedPending> h:word ok h err h
   locals pair:KeyValue<owner,OrderedPending>
 again:
   call btree_pop_last<owner,OrderedPending> tree pair else empty
@@ -47,7 +48,7 @@ end
 
 # On an allocation refusal, observe the exact key/payload and old occupancy
 # before retrying. On a duplicate, settle the incoming pair independently.
-proc custody in mode:word result?:word ok mode result err mode
+pub proc custody in mode:word result?:word ok mode result err mode
   locals tree:BTreeMap<owner,OrderedPending> key:owner payload:OrderedPending pair:KeyValue<owner,OrderedPending> cap:word i:word rank:word id:word h:word n:word found:word check:word query:owner cur:BTreeCursor<owner,OrderedPending> visit:BTreeVisit<owner,OrderedPending> held:OrderedPending
   set cap 4
   call btree_init<owner,OrderedPending> tree cap else refused
@@ -100,7 +101,7 @@ restore:
 close:
   call btree_cursor_close<owner,OrderedPending> cur tree else close
   owner.from query 1 else clear
-  call btree_take<owner,OrderedPending> tree query pair else drop_query
+  call btree_remove_entry<owner,OrderedPending> tree query pair else drop_query
   drop query
   call settle_pair pair h else clear
   call btree_pop_first<owner,OrderedPending> tree pair else clear
@@ -120,7 +121,7 @@ refused:
   return err
 end
 
-private proc settle_value in payload:OrderedPending h:word ok h err h
+proc settle_value in payload:OrderedPending h:word ok h err h
   locals data:owner id:word check:word
   unpack payload data
   owner.load id data 0 else release
@@ -136,7 +137,7 @@ end
 
 # Modes select occupied replacement, vacant cancellation, retry, direct
 # insertion into an already located leaf, or cancellation on refused growth.
-proc entry_custody in mode:word result?:word ok mode result err mode
+pub proc entry_custody in mode:word result?:word ok mode result err mode
   locals tree:BTreeMap<owner,OrderedPending> occupied:BTreeOccupied<owner,OrderedPending> vacant:BTreeVacant<owner,OrderedPending> key:owner value:OrderedPending old:OrderedPending pair:KeyValue<owner,OrderedPending> i:word cap:word rank:word id:word h:word observed:word occ:ref<BTreeOccupied<owner,OrderedPending>> vac:ref<BTreeVacant<owner,OrderedPending>> resident:ref<owner>
   select.eq cap mode 3 8 4
   call btree_init<owner,OrderedPending> tree cap else refused
@@ -201,7 +202,7 @@ refused:
   return err
 end
 
-private proc observe_pending in pending:ref<OrderedPending> h:word ok = err =
+proc observe_pending in pending:ref<OrderedPending> h:word ok = err =
   locals words:ref<owner> id:word check:word
   ref.field words pending data
   ref.load id words 0 else close
@@ -217,7 +218,7 @@ end
 
 # Release the equal incoming query before reading either returned field.
 # Query the map again with the borrowed resident key while its pair is live.
-proc lookup_custody in n:word target:word result?:word ok n target result err n target
+pub proc lookup_custody in n:word target:word result?:word ok n target result err n target
   locals tree:BTreeMap<owner,OrderedPending> key:owner value:OrderedPending pair:KeyValue<owner,OrderedPending> query:owner view:ref<BTreeMap<owner,OrderedPending>> needle:ref<owner> binding:ref<KeyValue<owner,OrderedPending>> stored:ref<owner> payload:ref<OrderedPending> again:ref<OrderedPending> i:word rank:word id:word h:word
   call btree_init<owner,OrderedPending> tree n else refused
   set h 7

@@ -1,8 +1,11 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_get, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_pop_first, btree_set_replace, btree_set_split_off, btree_set_take, btree_set_try_insert)
+import std.btree (BTreeIntoIter, BTreeMap, BTreeOccupied, BTreeVacant, btree_entry_recover_key, btree_get_key_value, btree_init, btree_into_iter, btree_into_next, btree_into_release_empty, btree_occupied_close, btree_occupied_key, btree_pop_first, btree_release_empty, btree_remove_entry, btree_replace_or_vacant, btree_split_off, btree_try_insert, btree_vacant_close, btree_vacant_insert, btree_vacant_key)
+import std.key_value (KeyValue)
+import std.option (Option)
 
-resource Scheduled order priority:word payload:owner
+pub resource Scheduled order priority:word payload:owner
 
-private proc task in priority:word tag:word key?:Scheduled ok = key err =
+proc task in priority:word tag:word key?:Scheduled ok = key err =
   locals rank:word box:owner
   owner.from box tag ?
   set rank priority
@@ -10,7 +13,7 @@ private proc task in priority:word tag:word key?:Scheduled ok = key err =
   return ok
 end
 
-private proc finish in key:Scheduled h:word ok h err h
+proc finish in key:Scheduled h:word ok h err h
   locals rank:word box:owner tag:word
   unpack key rank box
   owner.load tag box 0 else bad
@@ -25,7 +28,7 @@ bad:
   return err
 end
 
-private proc observe in resident:ref<Scheduled> h:word ok = err =
+proc observe in resident:ref<Scheduled> h:word ok = err =
   locals box:ref<owner> tag:word
   ref.field box resident payload
   ref.load tag box 0 else bad
@@ -40,7 +43,7 @@ end
 
 # The duplicate and the lookup query carry distinct duties. Only priority
 # determines membership; every returned duty is settled by its new owner.
-proc scheduled_set in n:word query:word result?:word ok = result err =
+pub proc scheduled_set in n:word query:word result?:word ok = result err =
   locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled i:word tag:word h:word cap:word view:ref<BTreeSet<Scheduled>> q:ref<Scheduled> hit:ref<Scheduled> ok_flag:word
   set h 7
   set cap 0
@@ -96,7 +99,7 @@ fail:
   return err
 end
 
-private proc finish_pair in pair:KeyValue<Scheduled,word> h:word ok h err h
+proc finish_pair in pair:KeyValue<Scheduled,word> h:word ok h err h
   locals key:Scheduled value:word
   unpack pair key value
   call finish key h ?
@@ -105,7 +108,7 @@ private proc finish_pair in pair:KeyValue<Scheduled,word> h:word ok h err h
   return ok
 end
 
-proc scheduled_map in n:word query:word result?:word ok = result err =
+pub proc scheduled_map in n:word query:word result?:word ok = result err =
   locals map:BTreeMap<Scheduled,word> key:Scheduled pair:KeyValue<Scheduled,word> i:word cap:word tag:word val:word h:word view:ref<BTreeMap<Scheduled,word>> q:ref<Scheduled> item:ref<KeyValue<Scheduled,word>> resident:ref<Scheduled> ok_flag:word
   set h 7
   set cap 0
@@ -165,7 +168,7 @@ fail:
   return err
 end
 
-private proc recover_fill in map:BTreeMap<Scheduled,Scheduled> n:word shape:word h:word ok = err =
+proc recover_fill in map:BTreeMap<Scheduled,Scheduled> n:word shape:word h:word ok = err =
   locals key:Scheduled val:Scheduled i:word rank:word tag:word flag:word
   set i 0
 fill:
@@ -198,7 +201,7 @@ end
 
 # The equal candidate and resident have independent duties. The occupied
 # branch returns the incoming key and temporarily transfers the resident value.
-private proc recover_visit in map:BTreeMap<Scheduled,Scheduled> query:word mode:word h:word ok = err =
+proc recover_visit in map:BTreeMap<Scheduled,Scheduled> query:word mode:word h:word ok = err =
   locals occupied:BTreeOccupied<Scheduled,Scheduled> vacant:BTreeVacant<Scheduled,Scheduled> ov:ref<BTreeOccupied<Scheduled,Scheduled>> vv:ref<BTreeVacant<Scheduled,Scheduled>> resident:ref<Scheduled> key:Scheduled val:Scheduled fresh:Scheduled rank:word tag:word flag:word success:word
   set success 0
   add tag query 1000
@@ -266,7 +269,7 @@ failed:
   return err
 end
 
-private proc recover_drain in map:BTreeMap<Scheduled,Scheduled> h:word ok h err h
+proc recover_drain in map:BTreeMap<Scheduled,Scheduled> h:word ok h err h
   locals pair:KeyValue<Scheduled,Scheduled> key:Scheduled val:Scheduled
 drain:
   call btree_pop_first<Scheduled,Scheduled> map pair else empty
@@ -279,7 +282,7 @@ empty:
   return ok
 end
 
-proc recovered_entry in n:word query:word mode:word shape:word result?:word ok = result err =
+pub proc recovered_entry in n:word query:word mode:word shape:word result?:word ok = result err =
   locals map:BTreeMap<Scheduled,Scheduled> cap:word flag:word h:word
   set h 7
   and flag shape 2
@@ -298,7 +301,7 @@ refused:
 end
 
 # Modes pair input orders for build/drain, hits, misses and half hits.
-proc recovered_many in n:word mode:word result?:word ok = result err =
+pub proc recovered_many in n:word mode:word result?:word ok = result err =
   locals map:BTreeMap<Scheduled,Scheduled> shape:word cap:word h:word scenario:word i:word mask:word q:word step:word key:word action:word parity:word
   set h 7
   set cap 0
@@ -342,7 +345,7 @@ end
 
 # Replacing an equal priority returns the old resource. A refused vacant insert
 # returns the same incoming resource, which is retried without another allocation.
-proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok = result err =
+pub proc scheduled_replace in n:word q:word rounds:word reverse:word result?:word ok = result err =
   locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled returned:Option<Scheduled> held:Scheduled direction:word i:word rank:word tag:word h:word cap:word success:word
   and direction reverse 1
   set h 7
@@ -416,7 +419,7 @@ failed:
   return err
 end
 
-private proc replace_query in n:word i:word scenario:word q?:word ok = q err =
+proc replace_query in n:word i:word scenario:word q?:word ok = q err =
   locals r:word whole:word side:word
   eq scenario 2 -> hot missing
 hot:
@@ -441,7 +444,7 @@ bad:
   return err
 end
 
-private proc replace_one in set:BTreeSet<Scheduled> key:Scheduled composed:word h:word ok set composed h err set composed h
+proc replace_one in set:BTreeSet<Scheduled> key:Scheduled composed:word h:word ok set composed h err set composed h
   locals old:Scheduled
   eq composed 0 -> direct take
 direct:
@@ -470,7 +473,7 @@ end
 
 # The clock includes alternating-end construction, the replacements and final
 # ordered disposal. Add eight to time take followed by insertion.
-proc replace_clock in n:word mode:word result?:word ok = result err =
+pub proc replace_clock in n:word mode:word result?:word ok = result err =
   locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled cap:word scenario:word composed:word i:word rank:word tag:word odd:word h:word success:word half:word
   divmod composed scenario mode 8 else failed
   set cap 4
@@ -530,7 +533,7 @@ failed:
 end
 
 # Both key and value require settlement. Only the equal key can change.
-proc replace_resource_map in rank:word query:word payload:word mode:word result?:word ok = result err =
+pub proc replace_resource_map in rank:word query:word payload:word mode:word result?:word ok = result err =
   locals tree:BTreeMap<Scheduled,Scheduled> iter:BTreeIntoIter<Scheduled,Scheduled> pair:KeyValue<Scheduled,Scheduled> vacant:BTreeVacant<Scheduled,Scheduled> key:Scheduled value:Scheduled resident:Scheduled cap:word tag:word value_rank:word h:word success:word
   set cap 4
   set h 7
@@ -578,7 +581,7 @@ failed:
 end
 
 # Distinct payloads survive comparisons that use only the projected rank.
-proc split_rank in n:word shape:word i:word rank?:word ok = rank err =
+pub proc split_rank in n:word shape:word i:word rank?:word ok = rank err =
   locals at:word raw:word quotient:word
   eq shape 0 -> ascending other
 ascending:
@@ -602,7 +605,7 @@ refused:
   return err
 end
 
-private proc split_set_drain in tree:BTreeSet<Scheduled> h:word ok h err h
+proc split_set_drain in tree:BTreeSet<Scheduled> h:word ok h err h
   locals iter:BTreeSetIntoIter<Scheduled> key:Scheduled
 open:
   call btree_set_into_iter<Scheduled> tree iter else open
@@ -614,7 +617,7 @@ close:
   return ok
 end
 
-proc split_off_set in n:word q:word shape:word reverse:word result?:word ok = result err =
+pub proc split_off_set in n:word q:word shape:word reverse:word result?:word ok = result err =
   locals tree:BTreeSet<Scheduled> upper:BTreeSet<Scheduled> tmp:BTreeSet<Scheduled> key:Scheduled query:ref<Scheduled> i:word rank:word tag:word h:word
   set h 7
   set i 0
@@ -664,7 +667,7 @@ fail:
   return err
 end
 
-proc split_off_map in n:word q:word shape:word reverse:word result?:word ok = result err =
+pub proc split_off_map in n:word q:word shape:word reverse:word result?:word ok = result err =
   locals tree:BTreeMap<Scheduled,Scheduled> upper:BTreeMap<Scheduled,Scheduled> tmp:BTreeMap<Scheduled,Scheduled> key:Scheduled value:Scheduled query:ref<Scheduled> i:word rank:word tag:word h:word
   set h 7
   set i 0

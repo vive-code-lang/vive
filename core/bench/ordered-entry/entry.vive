@@ -1,7 +1,8 @@
-import ../../std/btree.vive
-import ../ordered/order.vive
+import std.btree (BTreeMap, BTreeOccupied, BTreeVacant, btree_entry, btree_init, btree_occupied_close, btree_pop_first, btree_vacant_close, btree_vacant_insert)
+import std.key_value (KeyValue)
+import "../ordered/order.vive" (ordered_index)
 
-private proc pair in rank:word data?:owner ok rank data err rank
+proc pair in rank:word data?:owner ok rank data err rank
   locals check:word
   xor check rank 90
   owner.from data rank check else refused
@@ -10,7 +11,7 @@ refused:
   return err
 end
 
-private proc fold_owner in data:ref<owner> h:word ok = err =
+proc fold_owner in data:ref<owner> h:word ok = err =
   locals a:word b:word
   ref.load a data 0 else invalid
   ref.load b data 1 else invalid
@@ -23,7 +24,7 @@ invalid:
   return err
 end
 
-proc entry_work in n:word mode:word hits:word h?:word ok n mode hits h err n mode hits
+pub proc entry_work in n:word mode:word hits:word h?:word ok n mode hits h err n mode hits
   locals tree:BTreeMap<owner,owner> occupied:BTreeOccupied<owner,owner> vacant:BTreeVacant<owner,owner> key:owner value:owner old:owner binding:KeyValue<owner,owner> ticket:ref<BTreeOccupied<owner,owner>> data:ref<owner> cap:word i:word rank:word id:word lane:word
   set cap 0
   call btree_init<owner,owner> tree cap else refused

@@ -65,7 +65,7 @@ def cases(entry):
 
 
 def rejected(tmp):
-    imp=os.path.relpath(CORE/'std/btree.vive',tmp)
+    imp="std.btree (BTreeMap, btree_bound)\nimport std.key_value (KeyValue)"
     cases={
         'origin':('proc bad in tree:ref<BTreeMap<word,word>> q:ref<word> f:word p?:ref<KeyValue<word,word>>@q ok = p err =\n'
                   '  call btree_bound<word,word> tree q f f p ?\n  return ok\nend','must derive from'),

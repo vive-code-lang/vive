@@ -145,7 +145,9 @@ def main(sanitize):
         }
         for name,(body,diagnostic) in lines.items():
             bad = tmp/f'{name}.vive'
-            bad.write_text(f'import {os.path.relpath(SOURCE,tmp)}\n'+body)
+            bad.write_text(f'import "{os.path.relpath(SOURCE,tmp)}" (OrderedPending)\n'
+                           'import std.btree (BTreeCursor, BTreeMap, BTreeOccupied, BTreeVacant, '
+                           'btree_cursor_start, btree_len, btree_occupied_close, btree_occupied_key)\n' + body)
             result = subprocess.run([CORE/'.lake/build/bin/vive','check',bad],text=True,capture_output=True)
             assert result.returncode == 1 and diagnostic in result.stderr, (name,result.stderr)
     print('42 cursor and 105 entry histories match Python and reference, with original key/value addresses, all three growth refusals, retry and cancellation')

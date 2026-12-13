@@ -33,7 +33,7 @@ def history(n, query, rounds, reverse, refused=False):
 
 
 def rejected_results(tmp):
-    module = os.path.relpath(CORE/'std/btree_set.vive', tmp)
+    module = 'std.btree_set (BTreeSet, btree_set_replace)\nimport std.option (Option)'
     prefix = f'import {module}\nresource Job order rank:word data:owner\n'
     cases = (
         ('drop-returned','proc wrong in item:Option<Job> ok - err -\n  drop item\n  return ok\nend', 'has no implicit disposer'),

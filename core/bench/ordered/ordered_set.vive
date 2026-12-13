@@ -1,7 +1,7 @@
-import order.vive
-import ../../std/btree_set.vive
+import "order.vive" (ordered_index)
+import std.btree_set (BTreeSet, btree_set_contains, btree_set_init, btree_set_len, btree_set_pop_first, btree_set_take, btree_set_try_insert)
 
-proc ordered_set_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc ordered_set_run in n:word mode:word result?:word ok n mode result err n mode
   locals set:BTreeSet<word> cap:word i:word key:word found:word stored:word half:word parity:word size:word expected:word
   set cap 0
   call btree_set_init<word> set cap else refused

@@ -1,7 +1,10 @@
-import ../../std/btree_set.vive
+import std.btree_set (BTreeSet, BTreeSetCursor, BTreeSetVisit, btree_set_contains, btree_set_cursor, btree_set_cursor_bound, btree_set_cursor_close, btree_set_cursor_next, btree_set_drop, btree_set_init, btree_set_len, btree_set_pop_first, btree_set_pop_last, btree_set_take, btree_set_try_insert, btree_set_visit_close)
+import std.btree (BTreeCursor, BTreeMap, BTreeVisit, btree_copy, btree_cursor_close, btree_cursor_last, btree_cursor_next, btree_cursor_seek, btree_cursor_seek_back, btree_cursor_start, btree_init, btree_len, btree_remove_entry, btree_try_insert, btree_visit_close, btree_visit_cmp, btree_visit_key_word)
+import std.key_value (KeyValue)
+import std.word_ranges (word_copy_within)
 
 # Generate every key in [0,n) in ascending, descending, or even/odd order.
-private proc ordered_key in n:word mode:word i:word key:word ok = err =
+proc ordered_key in n:word mode:word i:word key:word ok = err =
   locals even:word odd:word
   eq mode 0 -> ascending mixed
 mixed:
@@ -29,7 +32,7 @@ odd_key:
 end
 
 # Use sparse even keys so searches encounter both present and absent bounds.
-proc traverse in n:word query:word mode:word limit:word result?:word ok n query mode limit result err n query mode limit
+pub proc traverse in n:word query:word mode:word limit:word result?:word ok n query mode limit result err n query mode limit
   locals tree:BTreeMap<word,word> cur:BTreeCursor<word,word> visit:BTreeVisit<word,word> pair:KeyValue<word,word> i:word key:word value:word order:word seq:word cap:word seen:word h:word at:word size:word exclusive:word
   set cap 0
   call btree_init<word,word> tree cap else refused
@@ -48,7 +51,7 @@ edit:
   eq n 0 -> open prune
 prune:
   # Remove one existing key, introduce an odd one, then traverse.
-  call btree_take<word,word> tree cap pair else bad
+  call btree_remove_entry<word,word> tree cap pair else bad
   unpack pair key value
   set key 1
   call btree_try_insert<word,word> tree key value else bad
@@ -122,7 +125,7 @@ refused:
   return err
 end
 
-private proc trace_set_cursor in set:BTreeSet<word> probe:word reverse:word exclusive:word full:word limit:word h:word ok = err =
+proc trace_set_cursor in set:BTreeSet<word> probe:word reverse:word exclusive:word full:word limit:word h:word ok = err =
   locals cur:BTreeSetCursor<word> visit:BTreeSetVisit<word> v:ref<BTreeSetVisit<word>> e:ref<BTreeVisit<word,word>> k:ref<word> key:word i:word
   eq full 0 -> bound endpoint
 bound:
@@ -158,7 +161,7 @@ refused:
   return err
 end
 
-proc set_trace in n:word mode:word result?:word ok n mode result err n mode
+pub proc set_trace in n:word mode:word result?:word ok n mode result err n mode
   locals set:BTreeSet<word> cap:word i:word seq:word key:word probe:word stored:word found:word h:word size:word parity:word reverse:word exclusive:word full:word limit:word
   set cap 0
   call btree_set_init<word> set cap else refused
@@ -245,7 +248,7 @@ refused:
   return err
 end
 
-proc copy_trace in src:word dst:word count:word result?:word ok src dst count result err src dst count
+pub proc copy_trace in src:word dst:word count:word result?:word ok src dst count result err src dst count
   locals data:owner i:word value:word h:word
   owner.from data 5 6 7 8 9 10 11 else refused
   call word_copy_within data src dst count -> copied retained

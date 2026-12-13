@@ -1,6 +1,8 @@
-import ../btree-bounds/bounds.vive
+import "../btree-bounds/bounds.vive" (bounds_map_fixture)
+import std.btree (BTreeBounded, BTreeFull, BTreeIntoIter, BTreeIterMut, BTreeMap, BTreeMutEntry, BTreePairs, BTreeValues, btree_into_drop, btree_into_iter, btree_into_next, btree_into_release_empty, btree_iter_mut, btree_iter_mut_close, btree_iter_mut_key, btree_iter_mut_len, btree_iter_mut_next, btree_iter_mut_next_back, btree_iter_mut_put, btree_range_mut, btree_range_mut_all, btree_range_mut_from, btree_range_mut_to, btree_values_mut)
+import std.key_value (KeyValue)
 
-private proc next_at<M,S> in iter:BTreeIterMut<word,owner,M,S> i:word mask:word entry?:BTreeMutEntry<word,owner,M,S> value?:owner ok i mask entry value err iter i mask
+proc next_at<M,S> in iter:BTreeIterMut<word,owner,M,S> i:word mask:word entry?:BTreeMutEntry<word,owner,M,S> value?:owner ok i mask entry value err iter i mask
   locals bit:word
   shr bit mask i
   and bit bit 1
@@ -15,7 +17,7 @@ end
 
 # Replace with a distinct allocation carrying the same two words, or edit
 # the original in place. A refused replacement keeps the original value.
-private proc write_visit in image:owner i:word key:word value:owner replace:word ok = err =
+proc write_visit in image:owner i:word key:word value:owner replace:word ok = err =
   locals tag:word other:word at:word incoming:owner
   owner.load tag value 0 else broken
   eq tag key else broken
@@ -40,7 +42,7 @@ broken:
   return err
 end
 
-private proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
+proc full_visits<M> in iter:BTreeIterMut<word,owner,M,BTreeFull> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
   locals view:ref<BTreeIterMut<word,owner,M,BTreeFull>> entry:BTreeMutEntry<word,owner,M,BTreeFull> value:owner i:word key:word total:word left:word expected:word
   ref.local view iter
   call btree_iter_mut_len<word,owner,M> view total else bad_view
@@ -80,7 +82,7 @@ broken:
   return err
 end
 
-private proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
+proc bounded_visits in iter:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> image:owner mask:word limit:word replace:word tree?:BTreeMap<word,owner> ok image mask limit replace tree err iter image mask limit replace
   locals entry:BTreeMutEntry<word,owner,BTreePairs,BTreeBounded> held:ref<BTreeMutEntry<word,owner,BTreePairs,BTreeBounded>> key:ref<word> value:owner i:word raw:word
   set i 0
 again:
@@ -114,7 +116,7 @@ broken:
   return err
 end
 
-private proc open_range in tree:BTreeMap<word,owner> lo:word hi:word flags:word range?:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> ok lo hi flags range err tree lo hi flags
+proc open_range in tree:BTreeMap<word,owner> lo:word hi:word flags:word range?:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> ok lo hi flags range err tree lo hi flags
   locals a:ref<word> b:ref<word> ls:word us:word kind:word
   ref.local a lo
   ref.local b hi
@@ -146,7 +148,7 @@ bad:
   return err
 end
 
-private proc record_map in tree:BTreeMap<word,owner> image:owner offset:word ok image offset err image offset
+proc record_map in tree:BTreeMap<word,owner> image:owner offset:word ok image offset err image offset
   locals iter:BTreeIntoIter<word,owner> pair:KeyValue<word,owner> key:word value:owner tag:word check:word other:word count:word
   call btree_into_iter<word,owner> tree iter else bad_tree
   set count 0
@@ -180,7 +182,7 @@ end
 
 # Image = opened, visits, residents; visit keys; final sorted (key, payload).
 # Allocation refusal during opening still returns the complete original map.
-private proc mutable_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word api:word image?:owner ok = image err =
+proc mutable_history in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word api:word image?:owner ok = image err =
   locals tree:BTreeMap<word,owner> pairs:BTreeIterMut<word,owner,BTreePairs,BTreeFull> values:BTreeIterMut<word,owner,BTreeValues,BTreeFull> range:BTreeIterMut<word,owner,BTreePairs,BTreeBounded> words:word offset:word replace:word
   call bounds_map_fixture n mode prune tree ?
   mul words n 3
@@ -235,7 +237,7 @@ bad_image:
   return err
 end
 
-proc mutable_image in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word api:word out:mutbytes written?:word ok = written err =
+pub proc mutable_image in n:word mode:word prune:word lo:word hi:word flags:word mask:word limit:word api:word out:mutbytes written?:word ok = written err =
   locals image:owner length:word i:word at:word v:word
   call mutable_history n mode prune lo hi flags mask limit api image ?
   owner.len length image

@@ -80,7 +80,8 @@ def suite(kind, tmp, flags, refs):
 
 
 def refusals(tmp):
-    base = f'import {os.path.relpath(SOURCE,tmp)}\n'
+    base = (f'import "{os.path.relpath(SOURCE,tmp)}" (Scheduled)\n'
+            'import std.btree (BTreeMap, BTreeOccupied, BTreeVacant, btree_entry, btree_remove)\n')
     entry = ('proc bad in tree:BTreeMap<Scheduled,word> candidate:Scheduled occupied?:BTreeOccupied<Scheduled,word> '
              'value?:word vacant?:BTreeVacant<Scheduled,word> ok occupied value err vacant\n'
              '  call btree_entry<Scheduled,word> tree candidate occupied value vacant -> hit miss\n'
