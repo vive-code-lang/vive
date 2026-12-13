@@ -98,7 +98,7 @@ def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token)
     | some key => pure (Source.Targets.bound key)
     | none =>
       if let some id := scope.nominals[name]? then pure id
-      else if s.lexical name then throw s!"'{name}' is not in the template's defining scope"
+      else if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
   return some (s.nominals.call (target ++ t.text.drop name.length))
 

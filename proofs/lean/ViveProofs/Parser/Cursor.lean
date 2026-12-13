@@ -40,6 +40,10 @@ theorem accept_eq (s : Cursor) :
   simp only [bind, EStateM.bind, peek_eq]
   by_cases same : (token s).text = word <;> simp [same] <;> rfl
 
+@[simp] theorem reads_typeSpelling :
+    Reads (typeSpelling r) s word t ↔ r = .ok word ∧ s = t := by
+  cases r <;> simp [typeSpelling]
+
 @[simp] theorem reads_accept_yes : Reads (accept word) s true t ↔ (token s).text = word ∧ advance s = t := by
   simp only [Reads, accept_eq]
   split <;> simp_all

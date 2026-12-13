@@ -2251,7 +2251,9 @@ a private `read` even if its client supplies a different `read` for
 For example, `{task}_native` uses the cell's scope and `native_{task}`
 uses the template's. In a procedure header or body, each type name
 in an annotation or application uses the scope of the file that
-supplied it. A procedure's type parameters shadow named types.
+supplied it. This includes the type in `Unit.from_bits(x)`. A literal type
+missing from the template’s scope cannot bind to a client declaration.
+Pass such a type as an argument. A procedure’s type parameters shadow named types.
 For example, if a fragment writes `cell:Mark<Arg> := Mark<Arg>(x)`
 and receives `Unit` for `Arg`, the defining file supplies `Mark`
 and the argument's file supplies `Unit`. The same rule applies to

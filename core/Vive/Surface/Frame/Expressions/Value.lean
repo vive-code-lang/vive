@@ -155,7 +155,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let #[offset,source] := args | problem t "write expects an offset and a byte view"
         let (pos,src) ← eval.pair offset source
         return ← writeBytes t root pos src dest
-  if let some (ty,repr) ← bitsConstructor? t.text then
+  if let some (ty,repr) ← bitsConstructor? t then
     let #[arg] := args | problem t "from_bits expects one word"
     let x ← if repr matches .fp .. then eval.wordInput arg else eval.word arg
     return ← fromRawBits t.toSite ty repr x dest expected

@@ -17,7 +17,7 @@ structure Cursor where
   placeNames : Std.HashSet String := {}
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
-  typeName? : Option (Site → String → String) := none
+  typeName? : Option TypeLookup := none
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
@@ -257,8 +257,10 @@ def Parser.checkNumerals (ts : Array Token) (first stop : Nat) : Parse Unit :=
 
 /-- A template can combine several lexical origins inside one type.
     Keep dotted names together and leave the lender after @ untouched. -/
-def bindTypeNames (resolve : Site → String → String) (ts : List Token) : String := Id.run do
-  let flush := fun (word : Option Token) => word.elim "" fun t => resolve t.toSite t.text
+def bindTypeNames (resolve : TypeLookup) (ts : List Token) : Except Token String := do
+  let flush : Option Token → Except Token String := fun
+    | none => .ok ""
+    | some t => (resolve t.toSite t.text).elim (.error t) .ok
   let mut out := ""
   let mut word := none
   let mut lender := false
@@ -267,10 +269,19 @@ def bindTypeNames (resolve : Site → String → String) (ts : List Token) : Str
     if !lender && (t.text.front.isAlphanum || t.text.front == '_' || t.text == ".") then
       word := some (word.elim t fun root => {root with text := root.text ++ t.text})
     else
-      out := out ++ flush word ++ t.text
+      out := out ++ (← flush word) ++ t.text
       word := none
       lender := lender || t.text == "@"
-  return out ++ flush word
+  return out ++ (← flush word)
+
+def typeSpelling : Except Token String → Parse String
+  | .ok ty => pure ty
+  | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope"
+
+def typeArguments (resolve? : Option TypeLookup) (args : List Token) : Except Token String :=
+  match resolve? with
+  | some resolve => bindTypeNames resolve args
+  | none => .ok (String.join (args.map (·.callee.text)))
 
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
@@ -283,9 +294,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
     | return if next.text == "(" then n.callee else n
   let args := (c.tokens.extract c.pos pos).toList
   Parser.checkNumerals c.tokens c.pos pos
-  let suffix := match c.typeName? with
-    | some resolve => bindTypeNames resolve args
-    | none => String.join (args.map (·.callee.text))
+  let suffix ← typeSpelling (typeArguments c.typeName? args)
   set {c with pos}
   let name := n.callee
   return {name with text := name.text ++ suffix}

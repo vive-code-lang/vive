@@ -7,6 +7,9 @@ import Vive.Source.LayoutQuery
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
 namespace Vive.Surface
 
+/-- Returning none means the token would capture another file's type. -/
+abbrev TypeLookup := Site → String → Option String
+
 inductive EncodingPart where
   | bits | msb | low | high
 

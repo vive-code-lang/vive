@@ -16,7 +16,7 @@ open Vive.Surface.Frame.Logical (Header Signatures headerCursor headerDefaults p
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
-    (types? : Option (Vive.Surface.Site → String → String) := none) :=
+    (types? : Option Vive.Surface.TypeLookup := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
     ∃ h t, Procedure (exported ts) file (headerDefaults prep.tokens table defaults)
       (headerCursor path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) types?) h t ∧

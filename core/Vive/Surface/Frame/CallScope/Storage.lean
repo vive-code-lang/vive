@@ -174,9 +174,13 @@ def residentEvidence (calls : Callables) (callee : Callable)
   let some elem := calls.residentType? ty | return #[]
   return #[(resident,elem)]
 
-def typeName? (s : Callables) : Option (Site → String → String) :=
-  if s.definitions.isEmpty then none else some fun site name =>
-    if s.parameters.contains name then name else (s.nominalsAt site).resolve name
+def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
+  if s.parameters.contains name then return name
+  let some scope := s.scopeAt? site | return s.nominals.resolve name
+  (scope.nominals : TypeNames).literal? s.nominals name
+
+def typeName? (s : Callables) : Option TypeLookup :=
+  if s.definitions.isEmpty then none else some s.typeAt?
 
 end Callables
 

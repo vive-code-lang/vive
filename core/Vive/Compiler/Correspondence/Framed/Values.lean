@@ -236,7 +236,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       let some book := Surface.Frame.catalogName? family.term | throw "expected a code family"
       return ← codeName token.toSite book (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
-  if let some (ty,kind) ← bitsConstructor? token.text then
+  if let some (ty,kind) ← bitsConstructor? token then
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected

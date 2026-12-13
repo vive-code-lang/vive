@@ -164,11 +164,10 @@ theorem Candidate.call (h : Candidate root s stop) :
   obtain ⟨a,b,c⟩ := h.2.2.1.extent
   exact ⟨by omega,b,c⟩
 
-def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
-  let args := (s.tokens.toList.drop s.pos).take (stop-s.pos)
-  let suffix := match s.typeName? with
-    | some resolve => Vive.Surface.bindTypeNames resolve args
-    | none => String.join (args.map (·.callee.text))
+def suffixAt (s : Cursor) (stop : Nat) :=
+  typeArguments s.typeName? ((s.tokens.toList.drop s.pos).take (stop-s.pos))
+
+def nameAt (root : Token) (suffix : String) :=
   {root.unquoted.callee with text := root.unquoted.callee.text ++ suffix}
 
 def plainName (root : Token) (s : Cursor) :=
@@ -178,7 +177,8 @@ def plainName (root : Token) (s : Cursor) :=
     keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
   | same (absent : ¬∃ stop, Candidate root s stop) : Applied root s (plainName root s) s
-  | typed (args : Candidate root s stop) (whole : WholeNumbers s.tokens s.pos stop) : Applied root s (nameAt root s stop) {s with pos := stop}
+  | typed (args : Candidate root s stop) (whole : WholeNumbers s.tokens s.pos stop)
+      (bound : suffixAt s stop = .ok suffix) : Applied root s (nameAt root suffix) {s with pos := stop}
 
 theorem find_iff : applicationEnd s.tokens s.pos root (token s) = some stop ↔ Candidate root s stop := by
   unfold Candidate applicationEnd
@@ -190,14 +190,19 @@ theorem application_step :
       | none => .ok (plainName root s) s
       | some stop =>
         match splitNumber? s.tokens s.pos stop with
-        | none => .ok (nameAt root s stop) {s with pos := stop}
+        | none =>
+          match suffixAt s stop with
+          | .ok suffix => .ok (nameAt root suffix) {s with pos := stop}
+          | .error t => syntaxError t s!"'{t.text}' is not in the template's defining scope" s
         | some t => syntaxError t "write one integer or separate terms with an operator" s := by
   simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,plainName]
   cases hit : applicationEnd s.tokens s.pos root (token s)
   · rfl
   · rename_i pos
-    cases gap : splitNumber? s.tokens s.pos pos <;>
-      simp [nameAt,Array.toList_extract,List.extract,checkNumerals,gap] <;> rfl
+    cases gap : splitNumber? s.tokens s.pos pos
+    · cases bound : suffixAt s pos <;> unfold suffixAt at bound <;>
+        simp [nameAt,suffixAt,typeSpelling,Array.toList_extract,List.extract,checkNumerals,gap,bound] <;> rfl
+    · simp [checkNumerals,gap]; rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
@@ -211,9 +216,11 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
     | some stop =>
       dsimp only
       cases gap : splitNumber? s.tokens s.pos stop
-      · intro eq
-        cases eq
-        exact .typed (find_iff.mp hit) ((splitNumber_iff ..).mp gap)
+      · cases bound : suffixAt s stop
+        · intro eq; contradiction
+        · intro eq
+          cases eq
+          exact .typed (find_iff.mp hit) ((splitNumber_iff ..).mp gap) bound
       · intro eq
         contradiction
   · intro form
@@ -222,12 +229,12 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
       cases hit : applicationEnd s.tokens s.pos root (token s) with
       | none => rfl
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
-    | typed h whole => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole]
+    | typed h whole bound => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole,bound]
 
 theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with
   | same _ => exact .refl
-  | @typed stop args _ =>
+  | @typed stop _ args _ _ =>
     have pos := args.2.2.1.extent.1
     exact ⟨rfl,show s.pos ≤ stop by omega⟩
 

@@ -14,7 +14,7 @@ def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
-    (typeName? : Option (Site → String → String) := none) :=
+    (typeName? : Option Vive.Surface.TypeLookup := none) :=
   ∃ t, Procedure false none defaults (headerCursor path ts typeName?) h t ∧ t.pos = t.tokens.size
 
 theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ SignatureOnly path defaults ts h types? := by
@@ -111,7 +111,7 @@ theorem installed_iff : Vive.Surface.Frame.Logical.HeaderScope.define s n sig h 
 /-- A named declaration checks its entire contract and retains the
     inputs or the roles supplied under the declaration's defaults. -/
 def ScopeUpdate (s : HeaderScope) (path : String) (ts : Array Token) (out : HeaderScope)
-    (typeName? : Option (Site → String → String) := none) :=
+    (typeName? : Option Vive.Surface.TypeLookup := none) :=
   if Direct.word ts 1 = some ":" ∨ Direct.word ts 1 = some "edit" ∧ Direct.word ts 2 = some ":" then
     ∃ d t, SignatureDefaults s.defaults {path,tokens := ts,typeName?} d t ∧ {s with defaults := d} = out
   else
@@ -134,7 +134,7 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? =
 /-- The declaring scope resolves new inputs and preserves each input
     already bound by an earlier public declaration. -/
 def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs)
-    (typeName? : Option (Site → String → String) := none) :=
+    (typeName? : Option Vive.Surface.TypeLookup := none) :=
   eligible (parametersOf ts) ∧ ∃ h, SignatureOnly path defaults ts h typeName? ∧
     (h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}) = out.val
 

@@ -134,6 +134,13 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
   let raw := ty.extract first rest.startPos
   return result ++ env.atom raw.trim raw ++ rest.toString
 
+/-- Stored type names are declaration identities. A name missing from
+    the defining file cannot fall through to a client alias. -/
+def literal? (defining caller : TypeNames) (name : String) : Option String := do
+  if let some id := defining.lookup? name then return id
+  guard ((caller.lookup? name).isNone)
+  return defining.resolve name
+
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)
 

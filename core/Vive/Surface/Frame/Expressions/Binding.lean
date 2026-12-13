@@ -135,10 +135,10 @@ def numericConstructor? (name : String) : Compile (Option String) := do
   let s ← get
   s.shapes.numericConstructor? s.calls.nominals hasCall name
 
-def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) := do
+def bitsConstructor? (target : Token) : Compile (Option (String × Core.Ty)) := do
   let s ← get
   let some (spelling,name,ty) := s.shapes.bitConstructor? s.calls target | return none
-  if (← nameType spelling).isSome || (← hasCall (← callTarget target)) then return none
+  if (← nameType spelling).isSome || (← hasCall (← callAt target)) then return none
   return some (name,ty)
 
 def encodingType? (ty : String) : Compile (Option Core.Ty) := do
@@ -244,7 +244,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     let target ← callAt t
     if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
-    if let some (ty,_) ← bitsConstructor? t.text then return ty
+    if let some (ty,_) ← bitsConstructor? t then return ty
     if extremum target && !(← hasCall target) then
       if let #[a,b] := extremumOperands t args then
         if let some ty := (← get).shapes.selectionType? a b (← bindingHint true a) (← bindingHint true b) then return ty

@@ -216,7 +216,8 @@ pub fn score(n:word) -> answer:word
 
 
 def typed_argument_origins(work):
-    (work / "firm.vive").write_text("""methods step as read
+    provider = work / "firm.vive"
+    provider.write_text("""methods step as read
 pub type Unit = u8
 pub record Mark<T> n:T derive copy forget
 fn step<T>(item:Mark<T>) -> out:T
@@ -225,6 +226,7 @@ pub fragment Read(place dst, syntax Arg) local cell
   cell:Mark<Arg> := Mark<Arg>(dst)
   dst = step<Arg>(cell)?
   dst = cell.read<Arg>()?
+  dst = dst +% word(Unit.from_bits(dst))
 pub family Declare Arg
   fn item<Unit>(x:Mark<Unit>):Unit => x.n
   signature: x:Mark<Arg>
@@ -236,6 +238,7 @@ pub family Declare Arg
     client = work / "mix.vive"
     client.write_text("""import firm (Read)
 type Unit = word
+type ClientWord = word
 pub record Mark<T> other:T derive copy forget
 instantiate firm.Declare Unit
 pub fn mix(x:word):word
@@ -243,7 +246,12 @@ pub fn mix(x:word):word
   expand Read(n, Unit)
   return extract(firm.Mark<Unit>(n))?
 """)
-    run_native_and_reference(work, client, "mix", [(256, 256)])
+    run_native_and_reference(work, client, "mix", [(258, 260)])
+    source = provider.read_text()
+    for site in ("cell:Mark<Arg>", "step<Arg>", "extract(x:Mark<Arg>"):
+        provider.write_text(source.replace(site, site.replace("Arg", "ClientWord")))
+        error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+        assert error.returncode == 1 and "'ClientWord' is not in the template" in error.stderr, error
 
 
 def typed_instance_scopes(work):

@@ -8,13 +8,26 @@ import ViveProofs.CoreSyntax.File.Mixed
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Source (HeaderBindings Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
 open Vive.Source.Headers (State Context)
-open Vive.Surface.Frame (TypeNames Expansion TemplateScope Codes)
+open Vive.Surface.Frame (Callables TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
 
 /-- Erasing the lexical binding for a generic parameter leaves its name unchanged. -/
 theorem shadowedType (s : TypeNames) (name : String) :
     (s.erase name).lookup? name = none := by
   simp [TypeNames.erase, TypeNames.lookup?]
+
+/-- Even when a client binds the same word, a literal resolves exactly
+    to the defining scope's identity, including failure when absent. -/
+theorem literalType {defining client : TypeNames} (hit : client.lookup? name = some key) :
+    defining.literal? client name = defining.lookup? name := by
+  unfold TypeNames.literal?
+  cases defining.lookup? name <;> simp [hit,guard]
+
+theorem bodyType {s : Callables} (owned : s.scopeAt? site = some scope)
+    (free : s.parameters.contains name = false) (hit : s.nominals.lookup? name = some key) :
+    s.typeAt? site name = scope.nominals[name]? := by
+  simp only [Callables.typeAt?,free,Bool.false_eq_true,↓reduceIte,owned]
+  exact literalType hit
 
 def start (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=

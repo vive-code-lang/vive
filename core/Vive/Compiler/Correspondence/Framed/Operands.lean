@@ -98,10 +98,10 @@ def floating (ty : String) : Read Bool :=
 def encodingType? (ty : String) : Read (Option Core.Ty) := do
   return (← read).source.environment.shapes.bitType? ty
 
-def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
+def bitsConstructor? (target : Surface.Token) : Read (Option (String × Core.Ty)) := do
   let c ← read
   let some (key,ty,kind) := c.source.environment.shapes.bitConstructor? c.calls target | return none
-  if c.calls.contains (resolveTarget c target) || (← nameType key).isSome then return none
+  if c.calls.contains (← liftM (c.targetAt target)) || (← nameType key).isSome then return none
   return some (ty,kind)
 
 def constructorType? (key : Surface.Token) (expected : Option String) : Read (Option (String × Surface.Frame.ConstructorFields)) := do
@@ -220,7 +220,7 @@ def typeFor : Expr → Read String
     let target := resolveTarget (← read) t.text
     if (floatIntrinsic? (← read) target).isSome then return ← floatFor args
     if intrinsicName (← read) target then return "bytes"
-    if let some (ty,_) ← bitsConstructor? t.text then return ty
+    if let some (ty,_) ← bitsConstructor? t then return ty
     if Surface.Frame.extremum target && !(← read).calls.contains target then
       if let x :: rest := args then return ← extremumFor t x (← typeFor x) rest
     if let some ty := (← read).numericConstructor? target then return ty

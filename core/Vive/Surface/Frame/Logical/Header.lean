@@ -17,19 +17,19 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
 
 /-- Parameters of a generated declaration shadow identically named
     types in the supplying file. -/
-def headerCursor (path : String) (tokens : Array Token) (typeName? : Option (Site → String → String)) : Cursor :=
+def headerCursor (path : String) (tokens : Array Token) (typeName? : Option TypeLookup) : Cursor :=
   let typeName? := typeName?.map fun resolve => Id.run do
     let i := nameIndex tokens
     unless tokens[i+1]?.any (·.text == "<") do return resolve
     let .ok (name,_) _ := procedureName {path,tokens,pos := i} | return resolve
     let .ok fn := Core.declaredProc name | return resolve
-    return fun (site : Site) n => if fn.params.contains n then n else resolve site n
+    return fun (site : Site) n => if fn.params.contains n then some n else resolve site n
   {path,tokens,typeName?}
 
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
 def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
-    (typeName? : Option (Site → String → String) := none) : Except String Header := do
+    (typeName? : Option TypeLookup := none) : Except String Header := do
   let (h,c) ← Pass.finish (parseHeader none defaults) (headerCursor path tokens typeName?)
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
@@ -178,7 +178,7 @@ def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h :
   return {s with signatures := s.signatures.insert name.text stored}
 
 def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
-    (typeName? : Option (Site → String → String) := none) : Except String HeaderScope := do
+    (typeName? : Option TypeLookup := none) : Except String HeaderScope := do
   if isDefaults ts then
     let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts,typeName?}
     return {s with defaults}
@@ -191,14 +191,14 @@ def signatureScope (s : HeaderScope) (path : String) (ts : Array Token)
   HeaderScope.define s name (tokens.extract 2 (tokens.size-1)) h
 
 def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String)
-    (typeName? : Option (Site → String → String) := none) : Except String PublishedInputs := do
+    (typeName? : Option TypeLookup := none) : Except String PublishedInputs := do
   unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   let h ← readSignature path tokens defaults typeName?
   PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id)
-    (typeName? : Option (Site → String → String) := none) : Except String HeaderScope := do
+    (typeName? : Option TypeLookup := none) : Except String HeaderScope := do
   unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts typeName?
   let n := ts[2]!
   if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
@@ -281,7 +281,7 @@ def headerDefaults (tokens : Array Token) (table : Signatures) (defaults : Place
 
 def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "")
-    (shared : Array Token := #[]) (typeName? : Option (Site → String → String) := none) : Except String Header := do
+    (shared : Array Token := #[]) (typeName? : Option TypeLookup := none) : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
   let roles := headerDefaults prepared.tokens signatures defaults

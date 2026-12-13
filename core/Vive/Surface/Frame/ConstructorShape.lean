@@ -8,12 +8,13 @@ namespace Vive.Surface.Frame
 /-- Resolve the written type through the same file scope as an annotation.
     Keep its lexical name available for value receiver lookup. -/
 def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
-    (target : String) : Option (String × String × Core.Ty) := do
+    (token : Token) : Option (String × String × Core.Ty) := do
+  let target := token.text
   if target == "literal f32" then return (target,"f32",.fp .binary32)
   if target == "literal f64" then return (target,"f64",.fp .binary64)
   guard (target.endsWith ".from_bits")
   let spelling := target.dropRight ".from_bits".length
-  let name := calls.nominals.resolve spelling
+  let name ← calls.typeAt? token.toSite spelling
   let ty ← shapes.bitType? name
   if let .integer domain := ty then guard domain.storage.unrestricted
   return (spelling,name,ty)
@@ -28,10 +29,10 @@ structure NamedConstructor where
 
 /-- A family qualifier identifies the declaration of a tag. As on a
     qualified call, explicit type arguments follow the complete name. -/
-private def qualifiedCase? (shapes : RecordShapes) (typeName : String → String) (name : String) :
+private def qualifiedCase? (shapes : RecordShapes) (typeName : String → Option String) (name : String) :
     Option (String × NamedConstructor) := do
   let (owner,tag,specialization) ← qualifiedMember? name
-  let ty := typeName (owner ++ specialization)
+  let ty ← typeName (owner ++ specialization)
   let .ok (family,args) := shapes.application ty | none
   let shape ← shapes.lookup? family
   guard (shape.layout matches .variant _)
@@ -39,19 +40,19 @@ private def qualifiedCase? (shapes : RecordShapes) (typeName : String → String
 
 /-- A bare tag or contextual constructor uses the destination's type.
     A named record or qualified case can introduce a fresh local. -/
-private def namedConstructor? (shapes : RecordShapes) (typeName : String → String) (name : String)
+private def namedConstructor? (shapes : RecordShapes) (typeName : String → Option String) (name : String)
     (expected : Option String) : Option (String × NamedConstructor) := do
   if let some ty := expected then
     if let .ok (record,args) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
         if (shape.case? name).isSome then return (ty,⟨record,none,shape,args,some name⟩)
-        if shape.isRecord && (name == "." || typeName name == record) then
+        if shape.isRecord && (name == "." || typeName name == some record) then
           let spelling := if name == "." then none else some name
           return (ty,⟨record,spelling,shape,args,none⟩)
-  let ty := typeName name
-  if let .ok (record,args) := shapes.application ty then
-    if let some shape := shapes.lookup? record then
-      if shape.isRecord then return (ty,⟨record,some (Source.Targets.name name),shape,args,none⟩)
+  if let some ty := typeName name then
+    if let .ok (record,args) := shapes.application ty then
+      if let some shape := shapes.lookup? record then
+        if shape.isRecord then return (ty,⟨record,some (Source.Targets.name name),shape,args,none⟩)
   qualifiedCase? shapes typeName name
 
 inductive ConstructorFields where
@@ -84,11 +85,11 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     (expected : Option String) : Option (String × ConstructorFields) := do
   let name := token.text
   if name != "[]" then
-    let types := calls.nominalsAt token.toSite
-    let typeName := fun spelling =>
+    let typeName := fun spelling => do
       let root := Source.Targets.name spelling
-      if root == spelling then types.annotation spelling
-      else types.resolve root ++ calls.nominals.annotation (spelling.drop root.length)
+      let id ← calls.typeAt? token.toSite root
+      if root == spelling then return id
+      return id ++ calls.nominals.annotation (spelling.drop root.length)
     if let some (ty, record) := namedConstructor? shapes typeName name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then

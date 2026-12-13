@@ -11,7 +11,7 @@ structure HeaderBindings where
   inputs? : Option InputTemplates := none
   sites : Array Surface.Frame.RowOrigin := #[]
   providers : String → Surface.Frame.TypeNames := fun _ => {}
-  typeName? : Option (Surface.Site → String → String) := none
+  typeName? : Option Surface.TypeLookup := none
   deriving Inhabited
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
@@ -26,12 +26,12 @@ private def issuedTypes (e : Surface.Frame.Expansion) : Std.HashMap String Nat :
 
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
   let issued := Thunk.mk fun _ => issuedTypes e
-  let resolve := fun (site : Surface.Site) name => Id.run do
+  let resolve : Surface.TypeLookup := fun site name => do
     let some owner := (e.site? site.sourceLine).bind (·.owner? site.sourceColumn) | return name
     if let some i := owner.instance? then
       if let some key := b.types.lookup? name then
         if issued.get[name]? == some i then return key
-    return (b.providers owner.file).resolve name
+    (b.providers owner.file).literal? b.types name
   {b with sites := e.sites, typeName? := some resolve}
 
 /-- The logical declarations and their bodies share an expansion and line
