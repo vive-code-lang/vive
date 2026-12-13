@@ -419,6 +419,7 @@ covers `remove_entry` and `remove` for the same word-key tables.
 A miss keeps the original table. On a hit the caller takes the value,
 and the worker shifts complete buckets to restore reachability.
 Every other binding, the capacity and memory are unchanged.
+Use `pop` for a caller that assigns the removed word to its return slot.
 
 Use `reserve_values` to check growth for a map with owning values.
 The [resize model](../Vive/Core/Reference/Library/WordMap/Size/Model.lean)

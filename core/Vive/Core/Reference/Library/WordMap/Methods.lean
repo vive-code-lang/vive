@@ -42,21 +42,22 @@ def write (q : Write.Operation) (result : String) (refusal := noSpace)
   fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work"
     (if q == .copyOrInsert then valid else keyedTable))
     layout (Write.spec q) (fun p => Write.paths p q)
-def remove (pair : Bool) :=
+def remove (pair words : Bool) :=
   let slots := if pair then [0,1,2,3] else [0,1,3]
   let out := slots.map Layout.Place.output
   let layout := Layout.mk (slots.map .input) .original out out
   fromFamily (model "Remove.spec" (if pair then "Removes and returns the stored key and value" else "Removes and returns the value")
-    miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width" keyedTable)
-    layout Remove.spec Remove.paths
+    miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width"
+    (if words then valid else keyedTable)) layout (Remove.spec words) (Remove.paths words)
 
-private def select (kind : Entry.Mode) : Contract :=
+private def select (kind : Entry.Mode) (words : Bool) : Contract :=
   let (result,refusal,frame) := match kind with
     | .existing => ("Returns the occupied ticket and stored value",miss,
         "Retains the borrowed query and memory. A miss retains the original table")
     | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
         "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. Memory is unchanged")
-  ⟨model "Entry.spec" result refusal frame "table width" keyedTable,_,Entry.spec kind,Entry.certify? kind⟩
+  ⟨model "Entry.spec" result refusal frame "table width" (if words then valid else keyedTable),
+    _,Entry.spec kind words,Entry.certify? kind words⟩
 
 private def withdraw : Contract :=
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
@@ -120,11 +121,11 @@ def get : Registry
   | "map_iter_next",[_,_] => some (iterate .pair)
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
-  | "map_open",[.word,_] => some (select .existing)
-  | "map_entry",[.word,_] => some (select .offer)
+  | "map_open",[.word,v] => some (select .existing (v==.word))
+  | "map_entry",[.word,v] => some (select .offer (v==.word))
   | "map_occupied_remove",[.word,_] => some withdraw
-  | "map_remove_entry",[.word,_] => some (remove true)
-  | "map_remove",[.word,_] => some (remove false)
+  | "map_remove_entry",[.word,v] => some (remove true (v==.word))
+  | "map_remove",[.word,v] => some (remove false (v==.word))
   | "map_reserve",[.word,_] => some (size .reserve "Ensures room for the length plus the additional count" noSpace)
   | "map_shrink_to",[.word,_] => some (size .shrink "Attempts to shrink to the minimum while retaining enough space for all pairs" "Refuses denied shrink")
   | "map_shrink_to_fit",[.word,_] => some (size .fit "Attempts to shrink to the smallest layout holding all pairs" "Refuses denied shrink")

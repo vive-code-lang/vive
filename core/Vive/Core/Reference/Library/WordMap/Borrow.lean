@@ -16,10 +16,10 @@ structure Request where
   mem : Memory
 
 inductive Query where | has | get | pair | copy deriving DecidableEq
-def Request.contents (x : Request) (q : Query) := if q=.copy then wordValue else x.read
+def Request.contents (x : Request) (words : Bool) := if words then wordValue else x.read
 def Request.hit (x : Request) := x.table.get x.key
 def Request.resident (x : Request) := x.read ⟨x.key,x.hit.getD 0⟩
-def Request.view (x : Request) (q : Query) := Value.reference (x.table.owner (x.contents q))
+def Request.view (x : Request) (q : Query) := Value.reference (x.table.owner (x.contents (q==.copy)))
 
 def spec (q : Query) (x : Request) : Call :=
   let key := some (Value.reference (.word x.key))
@@ -42,7 +42,7 @@ private def env (q : Query) (b : Bool) (x : Input b) : Env Mark Bool where
     | .key => x.val.key | .hash => digest x.val.key | .mask => mask x.val.table.width
     | .value => x.val.hit.getD 0
     | .cursor => (x.val.table.cursor x.val.key).toUInt64
-  object value := if value then x.val.resident else x.val.table.storage (x.val.contents q)
+  object value := if value then x.val.resident else x.val.table.storage (x.val.contents (q==.copy))
   policy := x.val.policy
   memory _ := x.val.mem
   units := x.val.table.depth x.val.key
@@ -56,7 +56,7 @@ private theorem pick (x : Input b) :
   cases b <;> cases e : x.val.hit <;> simp_all
 
 private theorem describes (q : Query) (x : Input b) : (probe q).Describes (world q b x) b := by
-  refine ⟨x.val.table,x.val.key,x.val.contents q,x.val.valid,Nat.le_refl _,rfl,x.property,?_⟩
+  refine ⟨x.val.table,x.val.key,x.val.contents (q==.copy),x.val.valid,Nat.le_refl _,rfl,x.property,?_⟩
   unfold Candidate.result
   change _ = #[_,_,_,_,_,x.val.hit.map _]
   rw [pick x]

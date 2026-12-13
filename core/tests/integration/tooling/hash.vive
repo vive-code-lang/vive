@@ -49,7 +49,8 @@ pub fn replace_value(edit map:table.Map<word,owner>, take key:word, take item:ow
   table.put(edit map,move key item)?
 
 pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
-  value = table.remove(edit map,key)?
+  resident := table.remove(edit map,key)?
+  value = resident
 
 pub fn pop_pair(edit map:table.Map<word,owner>, key:&word) -> stored:word, value:owner
   stored,value = table.remove_entry(edit map,key)?
