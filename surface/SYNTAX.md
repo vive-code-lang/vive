@@ -3929,6 +3929,13 @@ including when you split it into disjoint ranges. Omit
 `[..]` in the call to edit a checked copy of the row. Vive writes
 the copy back on success or refusal and discards it on a fault.
 
+To split an array or buffer with a native element layout, write
+`left right := frame.rows[..cut], edit frame.rows[cut..]`. The prefix
+is a shared view and the suffix is writable. Keep the same named cut
+so Vive can prove the ranges disjoint. Both ranges are checked before
+either loan starts.
+[Window examples](../core/tests/integration/source_forms/logical_calls/windows.py)
+
 For a single field update in a nested inline array, write
 `rows[i].data[j] = value`. Vive evaluates both indices and the
 right-hand side before opening the row for the write. It edits the

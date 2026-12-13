@@ -38,8 +38,10 @@ def Sibling.frame (types : List String) : Source.Signature :=
     Source.Field.slot {name := s!"dst{i}",type := some s!"{ty}@src{i}",live := false}
   {entry := ins ++ outs,ok := ⟨true,(List.range types.length).map fun i => s!"dst{i}"⟩,err := ⟨true,[]⟩}
 
-private def windowSource? : Expr → Option String
-  | .window (.name root) .. | .unary {text := "edit", ..} (.window (.name root) ..) => some root.text
+private def windowSource? : Expr → Option (List String)
+  | .window parent .. | .unary {text := "edit", ..} (.window parent ..) => do
+    let (.name root,fields) := fieldPath parent | none
+    return root.text :: fields
   | _ => none
 
 /-- A tuple of windows uses one grant when any sibling needs exclusive access. -/
@@ -49,10 +51,13 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
   let a :: b :: rest := values | return none
   let some root := windowSource? a | return none
   unless (b :: rest).all (windowSource? · == some root) do return none
+  if dst.isNone && !values.any (· matches .unary ..) then return none
   let types ← match dst with
     | some names => names.mapM placeType
     | none => values.mapM fun e => some <$> valueType e
-  let loans := types.mapM fun name => (name.bind calls.storageType?).filter Core.Ty.isWindow
+  let loans := types.mapM fun name => match name.bind calls.storageType? with
+    | some (.slice elem) => if dst.isNone then some (Core.Ty.view false elem) else none
+    | ty => ty.filter Core.Ty.isWindow
   return (loans.filter (·.any Core.Ty.isExclusiveView)).map (·.map calls.spelling)
 
 def Sibling.callable (origin : Source.Line) (types : List String) : Callable :=

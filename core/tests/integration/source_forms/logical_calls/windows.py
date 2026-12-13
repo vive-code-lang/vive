@@ -422,6 +422,21 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
         self.check_framed("sourceProgram")
 
+    def test_mixed_windows_of_an_array_field(self):
+        source = """record Frame rows:u16[2] derive copy forget
+fn score(cut:word):word
+  frame := Frame([41, 5])
+  left right := frame.rows[..cut], edit frame.rows[cut..]
+  right[0] = left[0] +% 1
+  return word(frame.rows[1])
+pub fn caller(i:word):word => score(i)? or return 99
+"""
+        fn = self.export(source, [WORD])
+        assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("[cut..]", "[..cut]"))
+        self.assert_rejected([VIVE, "check", self.source], "disjoint")
+
     def test_whole_windows(self):
         fn = self.export("""places: word
 record Row pair:word[2] derive copy forget
