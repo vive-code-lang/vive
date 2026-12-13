@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Manifest
 import ViveProofs.Text.UTF8
 import ViveProofs.Text.Hex
 
@@ -7,7 +7,7 @@ import ViveProofs.Text.Hex
     contributes two hexadecimal digits, and each component starts
     after an underscore outside the digit alphabet. -/
 namespace ViveProofs.Effects.Package
-open Vive.Surface.Package (physicalName memberName unitSymbol Interface)
+open Vive.Surface.Package (physicalName memberName Inputs)
 
 def component (s : String) := s.toUTF8.data.toList.flatMap Text.Hex.digits
 
@@ -112,11 +112,19 @@ theorem physical_name_iff : physicalName xs = physicalName ys ↔ xs = ys := by
 theorem member_name_iff : memberName p m n = memberName p' m' n' ↔ p = p' ∧ m = m' ∧ n = n' := by
   simp [memberName,physical_name_iff]
 
-theorem unit_symbol_iff (m v : Interface) :
-    unitSymbol m path n = unitSymbol v path' n' ↔ m.package = v.package ∧ m.name = v.name ∧ path = path' ∧ n = n' := by
-  simp [unitSymbol,physical_name_iff]
+theorem declared_symbol (i : Inputs) (owner : i.owners[path]? = some m) :
+    i.symbol path n = memberName i.identity m n := by
+  simp [Inputs.symbol,owner]
 
-theorem unit_symbol_apart (m : Interface) (file label pkg mod name) : unitSymbol m file label ≠ memberName pkg mod name := by
-  simp [unitSymbol,memberName,physical_name_iff]
+theorem unit_symbol_iff (i j : Inputs) (p q : String)
+    (left : i.owners[p]? = none) (right : j.owners[q]? = none)
+    (ordinary : i.identity ≠ "std@1") (other : j.identity ≠ "std@1") :
+    i.symbol p n = j.symbol q n' ↔
+      i.identity = j.identity ∧ p.drop i.directory.length = q.drop j.directory.length ∧ n = n' := by
+  simp [Inputs.symbol,left,right,ordinary,other,physical_name_iff]
+
+theorem unit_symbol_apart (i : Inputs) (path : String) (owner : i.owners[path]? = none)
+    (ordinary : i.identity ≠ "std@1") : i.symbol path label ≠ memberName pkg mod name := by
+  simp [Inputs.symbol,owner,ordinary,memberName,physical_name_iff]
 
 end ViveProofs.Effects.Package

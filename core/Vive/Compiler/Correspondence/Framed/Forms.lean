@@ -63,7 +63,7 @@ def scopeAt (body : List Flow) : List Nat → Option (List Flow)
 
 def FrameOrigin.sites (from_ : FrameOrigin) (scope : List Flow) : Sites :=
   match from_ with
-  | .adapter _ | .resident .. | .octets .. | .relay _ => {}
+  | .adapter _ | .resident .. | .octets .. | .siblings .. | .relay _ => {}
   | _ => Framed.sites scope
 
 abbrev FrameOrigin.headers (o : FrameOrigin) (scope : List Flow) := (o.sites scope).headers
@@ -75,6 +75,7 @@ private def written (o : FrameOrigin) (scope : List Flow) :=
 
 def HasOrigin (body : List Flow) (p : Program) : Prop :=
   match p.origin with
+  | .siblings site _ => (((scopeAt body p.scopePath).map sites).getD {}).mentions site
   | .relay call => (((scopeAt body p.scopePath).map sites).getD {}).mentions call.written.toSite
   | .resident w _ _ =>
     w.header ∈ ((scopeAt body p.scopePath).map (fun scope => (sites scope).statements.toList)).getD []

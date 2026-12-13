@@ -101,7 +101,8 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
-Re-exporting a nominal type preserves the defining provider’s public
+When several manifest keys name the same provider, importing through any
+of them selects the same declarations. Re-exporting a nominal type preserves the defining provider’s public
 inherent methods. A packed template retains the bindings of its defining
 file for nested invocations. Its private helpers stay outside the client’s
 import scope.
@@ -559,39 +560,13 @@ requires a public definition when the program is linked. For example, the
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
-In a logical file, `types Lane: Packet Header` binds `Packet` to `LanePacket` and `Header` to `LaneHeader`. Each suffix is a separate identifier. `private type Row = LanePacket` binds a single name to a named type. Both forms apply throughout the file. A target MUST name a declared type in the file or its visible dependencies. Resolve the target in the ordinary type scope before adding any local names. An unknown target, duplicate local name or conflict with an existing type is an error, including for an unused binding. A generic type parameter in a declaration shadows a file-local name in that declaration. Type arguments apply to the resolved constructor, so `Packet<word>` denotes `LanePacket<word>`. Field types, procedure signatures and record constructors use the same bindings. Importers and generated interfaces see the canonical names. Declaration families and fragments resolve their expanded text in the file that instantiates them.
-
-A `types` selection can also name a visible code family. In a logical
-procedure and its file or procedure `codes:` selection, resolve an exact
-family first, then use the file's explicit selections. Given
-`types Lane: Phase` and `codes LanePhase = Done`,
-`Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
-names in one `codes:` list is a duplicate. The selected name applies to
-qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. In a declaration template
-or generated table, put the `types` selection before its first use.
-The projection reads the local code families declared so far and the
-visible imported families. If a record and a code family
-both match a short name in a static loop, choose one explicitly or use
-its full name. An array count can use either spelling, as in
-`u8[Phase.len]` or `u8[LanePhase.len]`. Column schemas use the
-declared family name.
-
-A file may declare one `namespace types Lane`. Each subsequent
-`record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
-declaration appends its written name to `Lane` to form its public name.
-For example, `record Packet repr C tag:word derive copy forget` declares `LanePacket`. The
-directive binds each of its declarations to
-its written name throughout the file. An explicit selection of the same
-target agrees with that binding. A conflicting selection is an error.
-A signature or a constructor can name a type declared later in the same file.
-The two spellings denote the same type or vocabulary in constructors,
-field spreads, column values, array dimensions and static loops. An
-importing file uses the public spelling or its own local selection.
-C declarations use the public name. Procedure qualification follows
-the file's `namespace` directives. [Two providers with local Row types](../../core/tests/integration/packages/import_types.py)
-
-In the same file, `calls lane: advance observe` selects `lane_advance` and `lane_observe` under the names `advance` and `observe`. Resolve each target in the original procedure scope, including visible imports. A missing or private imported target, a repeated name or a name already in scope is an error, even for an unused binding. The short name applies to calls in the file, including explicit type arguments and `invoke`. A nested function shadows the binding within its own scope. Importers and generated interfaces see the original procedure names. [Typed call examples](../../core/tests/integration/source_forms/logical_calls/declarations.py)
+An import selection applies to type constructors, code families, named
+tables and procedures throughout the file. A type parameter shadows the
+selected name inside its own declaration. An ordinary alias such as
+`type Row = layout.Packet` retains the target's representation and methods.
+A selected catalog name resolves its members, column values, patterns,
+dimensions and static iterations in the defining catalog. A catalog's
+private column types need not be selected by its clients.
 
 `namespace lane` qualifies the logical procedures in its indented body. For example, `pub fn advance(x)` in this block publishes `lane_advance`. Nested names append to the enclosing prefix. An unnamed `namespace` retains the prefix. The body inherits the enclosing place types, arithmetic policy and code selections. Dedenting restores those settings. A short call first resolves to a visible procedure with the active prefix, then to its unqualified name. Fully qualified names work across groups and files. Places, types, labels, record fields and an external provider's C symbol keep their declared names.
 
@@ -878,7 +853,7 @@ and occupancy checks happen when the place is used. Moving a new collection
 into the owner therefore makes the alias refer to the replacement at the
 captured position. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
-An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places.
+An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..)?` forwards the entire named frame. A storage group such as `%State` occupies one position in this range. Core expands its fields in declaration order, just as for `invoke send(%State)?`. An empty argument list supplies no caller places, including on either arm of `invoke parallel`.
 
 In a logical call or constructor, a single `edit` or `move` marks
 consecutive places up to the next comma. For example, `pair(edit a[i].x
@@ -1259,6 +1234,12 @@ A selector can be a call, as in `match choose(edit count, key)?`. The declared r
 
 In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)
 
+<a id="match-values"></a>
+
+A **value match** supplies a new local (`x := match tag`), a typed local (`x:T := match tag`), an existing place (`x = match tag`) or an exit (`return match tag`, `fail match tag`). Its selector and matching rules are the same as for a statement. An integer or byte match must end with `_`. A Boolean match covers `true` and `false`, with `_` allowed for the remainder. Cover every variant case or call exit.
+
+A value after `=>` supplies the arm's result. In an indented arm, use `yield value` to supply it or `yield match ...` to select it in a nested match. Each path must yield or transfer control. `yield fail` follows the enclosing refusal handler. `return` and `fail` take the function's own exits. The destination is resolved outside the match. A new name becomes visible after the match and takes its type from the annotation or the first yielded value. Every yielding path must satisfy the same destination type and custody obligations. [Example](../SYNTAX.md#get-a-value-from-a-match)
+
 A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. For example, `2 | 5 | 6 => return 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => return 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do operands of `!`, `&&` and `||`. Write `n != 0` or `n == 0` to test an integer. Each reached operand is evaluated once. A predicate or a choice between two Booleans infers `bool` in an untyped local. A numeric destination that admits both 0 and 1 can receive a predicate as 0 for false or 1 for true. `if !ready()?` negates the returned Boolean and propagates refusal. `if !try ready()` tests for refusal.
@@ -1266,6 +1247,12 @@ Conditions in `if`, `while`, `until`, `where` and `guard` require `bool`, as do 
 `guard i < limit` takes the procedure’s refusal exit when the test fails. `guard i < limit else exhausted` sends failure to a local label. `guard i < limit -> inside, exhausted` names both successors. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
 ### Select word arithmetic and floating precision
+
+In call position, `word`, `u8`, `i8`, `u16`, `i16`, `u32`, `i32`,
+`u64`, `i64`, `f32` and `f64` denote built-in conversions. An unqualified
+function or closure cannot use one of these names. A qualified function
+keeps its full name. A parameter or result named `word` is legal, and
+`word(word)` converts its value. Names are case-sensitive.
 
 Declare the default type for unannotated places with `places: Type`.
 Use `arithmetic mode` to select the arithmetic policy independently.
@@ -1293,7 +1280,7 @@ A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32
 
 A braced or indented `with ambient` block uses the native thread’s floating-point environment for `sqrt`, `fma`, binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 
-`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion. A visible procedure takes precedence. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
+`f32(x)` and `f64(x)` convert the value of a word, fixed integer, integer range or concrete float. A transparent alias of the destination precision also names the conversion unless a visible procedure has the same name. The source integer type determines its signedness. Converting to the same floating precision copies every bit. A decimal literal in the operand position rounds directly at the requested precision during compilation. Other operands are evaluated once at their own type. Ordinary conversion rounds to nearest with ties to even, including the magnitude of the most negative signed integer. Under ambient policy a runtime conversion between different types invokes the corresponding native leaf with the module's grant and observes the current floating environment. [Typed conversions](../../core/tests/integration/ieee_bits/check.py)
 
 The built-in `min` and `max` accept two or more operands. Each call with
 additional operands expands from the left. For example, `min(a b c d)`
@@ -2059,7 +2046,7 @@ A static list in a procedure or a `static codes` declaration can continue on lat
 
 Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset.
 
-A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. If a direct or transitive import has no path back to the consumer, its generated code families and tables are also visible, including names computed by templates. Its generated nominal types participate in short-name selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. A dependency can export generated code families, tables and nominal types. Each is available through an import qualifier or explicit selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 
@@ -4016,6 +4003,8 @@ A `domain` gives an integer a nominal identity. For example,
 `~x` at `x:Octet` complements eight bits. An explicit conversion is
 required between distinct nominal domains or between a nominal domain
 and a built-in integer. A `type` alias retains the identity of its target.
+A numeric conversion resolves imported type names in the same scope as
+an annotation. A visible procedure takes precedence at a call to its name.
 
 `domain T = a..b` includes `a` and excludes `b`. Write `a..=b` to
 include `b`, or a single value for a singleton. Each endpoint is a signed
@@ -4207,7 +4196,9 @@ arguments. A local place with the same root name keeps its field access.
 
 In a logical function, `x.bits[start,width]` returns a word. Bit zero
 is the least significant bit. Write `x.bits[start]` for one bit or
-`x.bits[..width]` for the low bits. The width must be an integer
+`x.bits[..width]` for the low bits. Two literal endpoints also fix
+the width. For example, `x.bits[4..=7]` reads the four bits starting
+at bit 4. The width must be an integer
 literal from 0 through 64 after source expansion.
 
 A scalar with a concrete representation of width `w` also supports
@@ -4972,11 +4963,13 @@ arm runs. It must succeed before `n` is evaluated. Both arms supply
 a compatible shared byte view and keep the backing storage borrowed.
 An expression call checks the final window after its other arguments.
 
-In a frame, `data[first..stop]` excludes `stop`. Omitting `stop`
-uses the immediate receiver's `.len`. The receiver, start and limit
-are evaluated once, in that order. A reversed interval refuses even
-in a wrapping scope. Its length is `stop - first`. The order check
-and conversion of cell coordinates to bytes precede later arguments.
+In a frame, `data[first..stop]` excludes `stop` and has length
+`stop - first`. Omitting `stop` uses the immediate receiver’s `.len`.
+`data[first..=last]` includes `last` and has length `last + 1 - first`.
+The inclusive form requires a last index. Either form defaults to start
+zero. The receiver, start and endpoint are evaluated once in that order.
+Reversed endpoints and an inclusive `word.max` refuse even in wrapping
+scopes. These checks and conversion to bytes precede later arguments.
 As with `[first,count]`, an invocation checks the final range and
 loan separation after evaluating the remaining arguments. An empty
 window at the end is valid. For a packed scalar sequence, `.len`
@@ -5917,7 +5910,7 @@ The library rule IDs below identify the corresponding operations on typed places
 <a id="s-library-015"></a>
 <a id="s-library-016"></a>
 <a id="s-library-017"></a>
-**S-LIBRARY-012 through S-LIBRARY-017 - Windows.** A half-open window `data[first..past]` includes `first` and excludes `past`. A window `data[first,count]` starts at `first` and contains `count` elements. An empty window at the end is valid. Subwindow indexes are relative to the selected region. An editable view can lend its storage for a shared read. An editable loan must exclude conflicting access to the same storage. Check each required window before entering the callee.
+**S-LIBRARY-012 through S-LIBRARY-017 - Windows.** A half-open window `data[first..past]` includes `first` and excludes `past`. An inclusive window `data[first..=last]` includes both endpoints. A window `data[first,count]` starts at `first` and contains `count` elements. An empty window at the end is valid. Subwindow indexes are relative to the selected region. An editable view can lend its storage for a shared read. An editable loan must exclude conflicting access to the same storage. Check each required window before entering the callee.
 
 <a id="s-library-018"></a>
 <a id="s-library-019"></a>
@@ -6637,11 +6630,11 @@ For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/
 <a id="s-tool-002"></a>
 **S-TOOL-002 - Checked package signatures.** Run `./vive signature ROOT [--entry NAME]` on a source package or its `.vpkg` archive. Each public spelling selects the checked declaration that defines it, including a reexport from a dependency. If the package root and its module `packet` both publish `valid`, use `--entry valid` for the root and `--entry packet.valid` for the module. Omit `--entry` to list both. A private or unknown name gives `S_SIGNATURE`. Each supplied module descriptor MUST agree with its registered origin.
 
-The `signatures` list is sorted by public name. Each row gives the defining source location, type parameters, labeled inputs with modes and defaults, results on both exits, physical frame and example calls. Type names use the publishing module's aliases. Two aliases for one worker each have their own row. The `templates` list describes [published templates](../../core/design/packages.md#publish-source-templates). The query works without the implementation bodies required by Reference.
+The `signatures` list is sorted by public name. Each row gives the defining source location, type parameters, labeled inputs with modes and defaults, results on both exits, physical frame and example calls. Type names use the publishing module's aliases. Two aliases for one worker each have their own row. The `templates` list describes [published templates](../../core/design/packages.md#publish-source-templates), including their defining locations and calls through the selected import. When a template and procedure have the same name, the query returns both. The query works without the implementation bodies required by Reference.
 
 A declared `!{spawn}` appears as `"effects":["spawn"]` even if the implementation never launches. The compact signature report omits `effects` for other declarations. For a private unannotated function, admission infers any requirement from its body. [S-EFFECT-001](#s-effect-001)
 
-The [query theorem](../../proofs/lean/ViveProofs/Signatures.lean) covers the [compiler request](../../core/Vive/Compiler/Package/Signature.lean) after the driver supplies module descriptors, declarations and templates. It relates the sorted reply to each selected public alias and its [defining header](../../proofs/lean/ViveProofs/Signatures/Projection.lean). For unique public names, a permutation of the same selected metadata preserves the reply. The theorem does not certify the Python driver's choice of inputs.
+The [query theorem](../../proofs/lean/ViveProofs/Signatures.lean) covers the [compiler request](../../core/Vive/Compiler/Package/Signature.lean) after the driver supplies module descriptors, declarations and templates. It relates the sorted reply to each selected public alias and its [defining header](../../proofs/lean/ViveProofs/Signatures/Projection.lean). The same proof module relates each template row to a published name and the definition it selects. For unique public names, a permutation of the same selected metadata preserves the reply. The theorem does not certify the Python driver's choice of inputs.
 
 ## Compilation budgets and agent cost
 

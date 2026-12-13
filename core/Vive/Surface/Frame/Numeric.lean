@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Tree
 import Vive.Surface.IntegerOp
 import Vive.Core.WordLiteral
@@ -123,13 +124,14 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
-    (bound : String → m Bool) (name : String) : m (Option String) := do
+    (types : TypeNames) (bound : String → m Bool) (target : String) : m (Option String) := do
+  let name := types.resolve target
   let ty := match shapes.scalar? name with
     | some (.integer _) | some .octet | some (.var _) => some name
     | some (.fp p) => some p.spelling
     | some .word => some "word"
     | _ => none
-  if ty.isSome && (← bound name) then return none
+  if ty.isSome && (← bound target) then return none
   return ty
 
 /-- Ambient integer leaves take a full word containing a canonical signed

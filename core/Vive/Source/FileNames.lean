@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Exports
 import Vive.Source.Procedure
+import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.CallScope.Index
 
 namespace Vive.Source
@@ -20,7 +21,11 @@ def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
 
 def declarationSymbol (names : FileNames) (n : String) := names.own.procedures.getD n n
 
-def symbol (names : FileNames) (n : String) := (Targets.bound? n).getD (names.procedures.getD n n)
+def symbol (names : FileNames) (n : String) :=
+  (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
+
+def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
+  names.tables.filterMap fun _ key => tables[key]?
 
 def interfaces (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
   let method ← names.protocols[name]?.bind List.head?
@@ -54,6 +59,16 @@ def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables :=
       return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
     if let ["import","proc",name] := d.words then
       return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
+    if let "map" :: name :: layouts := d.words then
+      let i := d.header.words.idxOf "map" + 1
+      let mapper := i + 3 + (layouts.head? == some "reverse").toNat
+      let words := d.header.words.set i (names.declarationSymbol name)
+      if let some n := words[mapper]? then
+        return {d with header := {d.header with content := .text (words.set mapper (← resolve d.header n))}}
+    if let "table" :: name :: _ := d.words then
+      let key := names.own.tables.getD name name
+      let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
+      return {d with header := {d.header with content := .text words}}
     let d ← d.mapCallback (resolve d.header)
     let body ← d.body.mapM rename
     if let some p ← d.procedure? then

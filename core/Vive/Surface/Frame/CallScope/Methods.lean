@@ -70,8 +70,8 @@ private def inherentTarget? (s : Callables) (name method : String) : Option Stri
     Otherwise resolve the receiver once, through aliases and its borrow. -/
 def methodTarget? (s : Callables) (ty method : String) : Option String := do
   let stem := Source.Targets.name method
-  let target ← match s.localTargets.methods[stem]? with
-    | some n => some ((s.memberTarget? n).getD n)
+  let target ← match s.methods[stem]? with
+    | some (n,_) => some ((s.memberTarget? n).getD n)
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
       if let some key := s.associated.bound[name]? then
@@ -100,7 +100,7 @@ def requireMethod (s : Callables) (path : String) (site : Site) (ty method : Str
   | none => failAt path site "S_CALL" (s.missingMethod ty (Source.Targets.name method))
 
 def writesBytes (s : Callables) (ty method : String) : Bool :=
-  method == "write" && !s.localTargets.methods.contains method && s.storageType? ty == some .mutbytes
+  method == "write" && !s.methods.contains method && s.storageType? ty == some .mutbytes
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))

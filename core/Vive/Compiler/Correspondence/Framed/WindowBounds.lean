@@ -36,15 +36,22 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({
   let slots := if copy then cache.insert (src,1) (dst,ready) else cache
   return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
 
-/-- The order check keeps a half-open interval exact in wrapping scopes. -/
+/-- Endpoint windows stay ordered and representable even in wrapping scopes. -/
 private def Bound.extent (b : Bound) (first : String) (limit : Read String) (saved : Saved) :=
   b.evaluate (if b.value.windowEnd?.isNone then limit else do
     let stop ← limit
-    if first == "0" then return stop
+    let inclusive := b.value.inclusiveEnd
     if let (some a,some z) := (first.toNat?,stop.toNat?) then
-      if a ≤ z && z < UInt64.size then return toString (z - a)
-    effect b.value.site "le" [first,stop] .propagate
-    arithmetic (b.value.site.token "-%") stop first none) saved
+      let end_ := z + inclusive.toNat
+      if a ≤ z && end_ < UInt64.size then return toString (end_ - a)
+    let site := b.value.site
+    if first != "0" then effect site "le" [first,stop] .propagate
+    let end_ ← if inclusive then do
+        effect site "lt" [stop,toString (UInt64.size - 1)] .propagate
+        arithmetic (site.token "+%") stop "1" none
+      else pure stop
+    if first == "0" then return end_
+    arithmetic (site.token "-%") end_ first none) saved
 
 /-- Evaluate both element coordinates before either checked byte product.
     The optional prior product belongs to the instant we read its cut. -/

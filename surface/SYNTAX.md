@@ -309,7 +309,8 @@ advance(.., clock.tick)?
 Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. `invoke step()?` supplies no
-places. If `step` declares a storage group `%State`, pass it with
+places. The same rule applies to each arm of `invoke parallel`.
+If `step` declares a storage group `%State`, pass it with
 `invoke step(%State)?` or forward it with `invoke step(..)?`.
 [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
@@ -699,6 +700,25 @@ addition and leaves it at 12. The guard in arm 2 refuses a zero count.
 An unmatched integer falls through to the addition.
 [Complete example](../core/tests/integration/source_forms/match_calls.vive)
 
+### Get a value from a match
+
+```vive
+pub fn price(kind:bytes, units:word):word
+  rate := match kind
+    "local" => 2
+    "bulk" =>
+      if units < 10 yield fail
+      yield 1
+    _ => return 0
+  return rate * units
+```
+
+Only the selected arm runs. The bulk arm supplies 1 to `rate` or
+refuses the block. Unknown kinds return 0 without multiplying.
+Use `rate = match kind` to update an existing place. Write
+`return match kind` to return the selected value directly.
+[Coverage and transfer rules](spec/SPEC.md#match-values)
+
 ### Assign the first matching value
 
 ```vive
@@ -732,6 +752,10 @@ An integer can widen to the declared type. To narrow a `word` named
 `x y:u32 := u32(read(n)?)?`. The call runs once. The conversion
 refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
+
+Built-in numeric type names are reserved for conversions in calls. For
+example, a function or closure cannot take the bare name `u32`. A place
+named `u32` is legal, and `u32(u32)?` converts that place’s value.
 
 An explicit `word(n)` keeps its unsigned domain. For `n:i16`, write
 `x:i32 := n` to preserve the sign. Write `x := i32(word(n)?)?` if
@@ -2109,75 +2133,8 @@ To reuse a row pattern, invoke a fragment with `expand` and indent
 its inputs underneath. The fragment receives the rows at its `..body`
 splice after the enclosing selector binds its names. [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
-### Use local names for related types
-
-When several types in a file share a prefix, list the suffixes once.
-Use each shorter name in a signature, record field or constructor.
-
-```vive
-types Lane: Packet Header
-
-record LanePacket payload:word derive copy forget
-record LaneHeader packet:Packet derive copy forget
-
-fn wrap(x:word) -> result:Header
-  packet := Packet(x)
-  return Header(packet)
-```
-
-A caller of `wrap` receives a `LaneHeader` containing a `LanePacket`.
-The short names belong to the file that declares them. Another file can
-choose its own `Packet`. To choose a name independently of the prefix,
-write `private type Row = LanePacket`. A binding covers the whole file,
-including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls/declarations.py).
-
-Use an exact selection for code families in a logical body and in
-declaration templates that follow the selection. With
-`codes LanePhase = Queued=4 Done=9` and `types Lane: Phase`,
-write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
-A later `static codes` block can use `Phase.len` and `Phase::Done`.
-A type such as `u8[Phase.len]` reserves one byte per member.
-[Package example](../core/tests/integration/packages/import_types.py)
-
-### Declare types under one public prefix
-
-Write `namespace types Sensor` before the first declaration in a family.
-It publishes the following types and code families under `Sensor` and
-binds each declaration to its written name inside the file.
-
-```vive
-namespace types Sensor
-codes Field c columns width:u8
-  reading 4
-  flags 1
-record Sample repr C ..Field:word derive copy forget
-fn sensor_sample(x:word) -> :Sample
-  Sample(x, Field::flags.width)
-```
-
-`Sample` contains the fields `reading` and `flags` from `Field`. A caller
-imports `SensorSample` and `SensorField`. A second provider can use the
-same short names under its own prefix. The generated C header gives
-the caller `vv_obj_SensorSample` and `VIVE_CODES_SENSOR_FIELD`. [Source and packed providers](../core/tests/integration/packages/scoped_imports.py)
-
-### Select calls from a procedure family
-
-List the short names you use in this file. Each name selects one
-visible procedure through its full prefix and suffix.
-
-```vive
-calls lane: advance
-fn lane_advance(x:word) -> n:word = x +% 1
-fn next(x:word) -> n:word = advance(x)?
-```
-
-`advance(x)?` calls `lane_advance(x)?`. A caller importing this file
-uses `lane_advance` or selects its own short name. The selected
-procedure can also come from an import. Add suffixes on the same
-line, as in `calls lane: advance observe`. Every explicit selection
-must resolve, even one you have yet to use. If a dependency removes
-`lane_observe` or introduces its own `observe`, a cached build
-reports the conflict just as a fresh build would.
+<a id="use-local-names-for-related-types"></a>
+<a id="select-calls-from-a-procedure-family"></a>
 
 Indent procedures under `namespace lane` to prefix their names with
 `lane_`. Nested namespaces append to the prefix. An unnamed `namespace`
@@ -2192,7 +2149,7 @@ individual names to use throughout this file.
 ```vive
 import bridge (Item, get as left), "high.vive" as h
 pub fn choose(x:word) -> result:word
-  let first:Item = left(x)?
+  first:Item := left(x)?
   next := h.make(first.a)?
   return next.b +% min(8, 5)
 ```
@@ -2208,6 +2165,12 @@ an exact file relative to the caller, even for `"std/bitmap.vive"`.
 For a filename such as `"my steps.vive"`, choose a qualifier with
 `as steps`. A public import lists the names callers should see.
 A private declaration cannot be selected or re-exported.
+
+The same rule applies to catalogs and static tables. With
+`import sensor (Field as Channel)`, use `Channel::Flags.width`
+or iterate its rows with `static for name width in Channel`.
+A second module can export its own `Field` without changing this selection.
+A column keeps the labels and values of the module that defined it.
 
 Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each
@@ -2964,6 +2927,11 @@ pub fn invert(x:Octet):Octet => ~x
 `invert` returns 255 at zero. `Octet` inherits eight-bit arithmetic from
 `u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
 
+If `units.vive` exports `pub domain Volume = 0..=1000`, write
+`import units as u` and convert with `v := u.Volume(raw)?`.
+To use `Volume(raw)?` without a qualifier, select `import units (Volume)`.
+Both calls refuse when `raw` exceeds 1000.
+
 Use an interval to give each value a checked range. `domain Count = 0..20`
 ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select
 built-in limits, as in `domain Below = i8.min..0`. `domain Done = 0`
@@ -3380,8 +3348,9 @@ Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 Write `row[..count]` for the first `count` elements or
 `edit row[..count]` for an exclusive loan of that prefix.
-When you know the endpoint, use `row[first..stop]` to exclude `stop`
-or `row[first..]` to continue to the end. For example,
+Use `row[first..stop]` to exclude `stop`, `row[first..=last]` to
+include `last`, or `row[first..]` to continue to the end. `row[..=3]`
+selects the first four elements. Reversed endpoints fail. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
 

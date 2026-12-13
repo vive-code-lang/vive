@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Promises
-import Vive.Compiler.Package.Scope
 import Vive.Compiler.Package.Slices
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
@@ -59,7 +58,8 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
     Json.opt "bindings" methods ++ Json.opt "provider" provider ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
-    [("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),
+    [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),
+     ("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),
      ("clobbersFP",toJson m.abi.clobbersFP)]
 
 /-- The representation of a sealed record can affect its uses even when
@@ -85,47 +85,65 @@ private def View.nominal (v : View) (r : Record) (h : Option Source.Declaration)
     [("uses",Json.mkObj uses),("order",toJson order),("payloads",toJson payloads),
      ("selections",toJson selections),("vtable",toJson r.vtable)]
 
-def describe (a : Admitted) : Result Json := do
+/-- A package client sees the published selections of a module. An alias
+    and the defining worker can have different names and different owners. -/
+private def exports (scope : Surface.Package.Scope) : Source.FileExports :=
+  scope.modules.fold (init := {}) fun names _ m =>
+    if m.name.isEmpty then names.merge m.exports else names.qualify m.exports m.name
+
+private def dataName? (d : Source.Declaration) : Option String := do
+  let words := (Source.recordModifiers d.header.words).2.2
+  let words := if words.head? == some "static" then words.tail else words
+  let kind :: name :: _ := words | none
+  guard (kind != "import")
+  return Source.Targets.name name
+
+private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
+  Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
+
+def describe (a : Admitted) : Json := Id.run do
   let u := a.product.image
-  let mut aliases : Surface.Frame.TypeNames := {}
-  for (_,m) in a.sources.scope.modules do
-    for (n,symbol) in m.nominals do
-      if symbol == Surface.Package.memberName m.package m.name n then
-        aliases := aliases.insert symbol (m.name ++ "." ++ n)
+  let visible := exports a.sources.scope
+  let aliases := Surface.Driver.sourceTypeNames {nominals := {bindings := visible.nominals}}
   let mut frames : Std.HashMap String Source.Declaration := {}
-  let mut records : Std.HashMap String Source.Declaration := {}
-  let mut vocabulary := []
+  let mut declarations : Std.HashMap String Source.Declaration := {}
   for file in u.headers do
     for d in file.declarations do
       if let some p := d.procedure then
         frames := frames.insert (Source.Targets.name p.name) d
-      else
-        match (Source.recordModifiers d.header.words).2.2 with
-        | "record" :: n :: _ | "resource" :: n :: _ | "variant" :: n :: _ =>
-          records := records.insert (Source.Targets.name n) d
-        | "import" :: _ => continue
-        | _ =>
-          unless d.isPrivate do
-            let d := aliases.declaration d
-            vocabulary := Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),
-              ("rows",toJson (d.body.map (·.words)))] :: vocabulary
+      else if let some key := dataName? d then
+        declarations := declarations.insert key d
   let procs := Analysis.toMap u.members fun m => (m.signature.name,m.signature)
   let view : View := ⟨⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩,
     Analysis.toMap u.members fun m => (m.signature.name,m)⟩
-  let members := u.members.filterMap fun m => do
-    let h := frames[m.signature.name]?
+  let member : String → Option Json := fun symbol => do
+    let m ← view.members[symbol]?
+    let h := frames[symbol]?
     guard (!m.signature.isPrivate && !(h.bind (·.emptyValue?)).isSome)
-    return (m.signature.sourceName,view.member m h)
-  let slices := (u.slices.filter (!·.source.isPrivate)).map fun s =>
-    let entries := s.entries.map fun (key,name) =>
-      (key,view.member view.members[name]! frames[s.source.name]? (some s.source))
-    (s.source.sourceName,Json.mkObj entries)
-  let types := u.records.map fun r => (r.name,view.nominal r records[r.name]?)
-  let templates := (← readTemplates a.sources.templates).map fun (key,f) =>
-    let schema := Surface.Driver.templateSchema f
-    (key,schema.setObjVal! "arithmetic" (toJson f.arithmetic))
+    return view.member m h
+  let workers := Analysis.toMap u.slices fun s => (s.source.name,s)
+  let slice : String → Option Json := fun symbol => do
+    let s ← workers[symbol]?
+    return Json.mkObj <| s.entries.map fun (key,name) =>
+      (key,view.member view.members[name]! frames[symbol]? (some s.source))
+  let records := Analysis.toMap u.records fun r => (r.name,r)
+  let declaration := fun symbol => declarations[symbol]?.map fun d =>
+    let d := aliases.declaration d
+    Json.mkObj [("header",toJson d.words),("type",toJson d.tableType?),("rows",toJson (d.body.map (·.words)))]
+  let types := rows visible.nominals fun symbol =>
+    match records[symbol]? with
+    | some r => some (view.nominal r declarations[symbol]?)
+    | none => declaration symbol
+  let methods := rows visible.nominals fun symbol =>
+    visible.inherent[symbol]?.map fun names => rows names fun worker => member worker <|> slice worker
+  let families := Std.HashMap.ofList a.sources.templates
+  let templates := rows visible.templates fun symbol => families[symbol]?.map fun f =>
+    (Surface.Driver.templateSchema f).mergeObj <| Json.mkObj [
+      ("arithmetic",toJson f.arithmetic),("assembly",toJson f.assembly)]
   return Json.mkObj [
-    ("procedures",Json.mkObj members),("slices",Json.mkObj slices),("types",Json.mkObj types),
-    ("templates",Json.mkObj templates),("vocabulary",Promises.unique vocabulary)]
+    ("procedures",rows visible.procedures member),("slices",rows visible.procedures slice),
+    ("types",types),("methods",methods),("templates",templates),
+    ("codes",rows visible.codes declaration),("tables",rows visible.tables declaration),
+    ("protocols",Json.mkObj (visible.protocols.toList.map fun (n,siblings) => (n,toJson siblings)))]
 
 end Vive.Compiler.Package.SourceContract

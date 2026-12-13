@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
 import Vive.Source.Module.Frame
-import Vive.Source.Module.Index
 
 /-! Resolve named rows and dimensions before reading procedure headers.
     Files in one import cycle share literal rows and the earlier projections. -/
@@ -9,93 +8,54 @@ namespace Vive.Source
 
 /-- Collect named rows before generating declarations. Headers.groups and
     Headers.dimensions supply only visible rows from declaration sections. -/
-def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : String → Bool)
+def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surface.Frame.TypeNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
+  let qualify := fun n => types.getD n n
   let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
   let index := rows.foldl (init := initial) fun state r => Id.run do
     let words := lineTokens r.slice
     if staticTable r.slice && !generatedTable r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
+      let name := qualify d.header.words[2]!
+      let d := {d with header := {d.header with content := .text ["static","table",name]}}
       return (state.1.includeTable (expansion.elim d (locateDeclaration · d)),state.2)
     if Surface.Frame.ColumnTypes.starts r.slice then
       let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
       return (state.1,types)
     let head := (nominalHeader words).2
     let (_,_,kind :: raw :: _) := recordModifiers head | return state
-    let name := r.qualify (raw.splitOn "<").head!
-    unless needed name do return state
+    let name := qualify (raw.splitOn "<").head!
     if kind == "variant" then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Headers.indentedProduct file text r.number none | return state
-      return (state.1.includeVariant d.header r.qualify,state.2)
+      return (state.1.includeVariant d.header qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,catalogWords r.slice,file,1⟩ | return state
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d r.owned.names | return state
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d types.bindings | return state
     return (updated,state.2)
   index.1
 
-def Files.earlyProvider (files : Files) (file : String) (rows : Array Headers.HeaderRow)
-    (needed : String → Bool) : FrameInterface :=
-  match files.declaredModule? file with
-  | some m => (FrameInterface.ofModule m true).toOption.getD {}
-  | none => {codes := codeHeaders file rows needed}
+/-- Only lexical selections enter source lookup. Column cells use their
+    defining file's private catalog by identity. -/
+def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (importsOnly := false) :
+    Surface.Frame.Codes :=
+  let group := fun n => if importsOnly && ns.own.codes.contains n then none else
+    ns.codes[n]?.bind fun id => index.get.group? id
+  let rows := fun n => if importsOnly && ns.own.tables.contains n then none else
+    ns.tables[n]?.bind fun id => index.get.namedRows? id
+  {indirect := if ns.codes.isEmpty then none else some group,
+   inheritedRows? := rows, provider? := fun id => index.get.group? id}
 
-def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
-    (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
-  let paths := Thunk.mk fun _ => (importsFor files.dependencies file).erase file
-  let scope := literal.map fun providers =>
-    (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
-  {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
-   inheritedRows? := fun n =>
-     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
-     Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
-
-def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
-    (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
-  match expandFrame file src families codes with
-  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
-  | _ => {}
-
-/-- Every file in a cycle can use literal rows throughout that cycle.
-    They all look up projected names in the same preceding index. -/
-def Files.projectionIndex (files : Files) (select : String → Surface.Frame.TemplateScope)
-    (external : Surface.Frame.Codes)
-    (literal : DeclarationIndex) (pending : Std.HashMap String (String × List Collection)) : ProjectionScopes :=
-  if pending.isEmpty then {} else
-    let seed : ProjectionScopes × Projections := ({},{})
-    (files.importOrder.foldl (init:=seed) fun (scopes,earlier) component =>
-      component.foldl (init:=(scopes,earlier)) fun (scopes,current) file =>
-        let scopes := scopes.insert file earlier
-        match pending[file]? with
-        | none => (scopes,current)
-        | some (src,names) =>
-          let groups := Thunk.mk fun _ =>
-            let codes := files.importCodes external file (Thunk.pure literal) (Thunk.pure earlier)
-            projectedCodes file src (select file) codes
-          (scopes,names.foldl (fun all name => all.insert name (file,groups)) current)).1
-
-def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
-    (select := files.templateScopes files.families) : DeclarationScopes :=
-  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
-  let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
-    let declared := Headers.declarations src
-    let rows := declared.groups
-    let names := if declared.generates then [Collection.generated] else rows.toList.filterMap fun row =>
-      if !projectedCollection row.slice then none
-      else (catalogWords row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
-    let pending := if names.isEmpty then pending else pending.insert file (src,names)
-    (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
-  (literal,Thunk.mk fun _ => files.projectionIndex select external literal pending)
-
-/-- Only a name missing from the emitted prefix needs the imported rows. -/
-def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
-    (index : Thunk DeclarationScopes := Thunk.mk fun _ => files.declarationIndex external) : Surface.Frame.Codes :=
-  files.importCodes external file (index.map Prod.fst) (index.map fun i => i.2.get.getD file {})
+private def readCatalog (file src : String) (ns : FileNames)
+    (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
+  if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
+  let rows := Headers.declarations src
+  (codeHeaders file rows.groups ns.types expansion).includeDirect (codeHeaders file rows.localCases ns.types expansion)
 
 /-- Keep the authored text and the imported rows that produced its
     expansion together. An expansion error is reported by the header reader. -/
@@ -107,50 +67,66 @@ structure ExpandedSource where
 
 def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
 
-/-- Share each physical input's expansion between the dimension and header passes. -/
-def Files.expansions (files : Files) (templates : String → Surface.Frame.TemplateScope)
-    (imported : String → Surface.Frame.Codes) : List ExpandedSource :=
-  files.texts.map fun (file,source) =>
-    let codes := imported file
-    let expansion := Thunk.mk fun _ => expandFrame (some file) source (templates file) codes
-    {file,source,codes,expansion}
+private def expand (file source : String) (families : Surface.Frame.TemplateScope)
+    (codes : Surface.Frame.Codes) : ExpandedSource :=
+  ⟨file,source,codes,Thunk.mk fun _ => expandFrame (some file) source families codes⟩
 
-/-- Index only the code families named as dimensions. Ordinary signatures
-    can then use the same lexical type bindings as imported constructors. -/
-def Files.dimensions (files : Files) (sources : List ExpandedSource)
-    (external : Surface.Frame.Codes := {}) :
-    Std.HashMap String Surface.Frame.TypeNames := Id.run do
-  let mut providers := #[]
-  let mut requests := #[]
-  let mut families : Std.HashSet String := {}
-  for input in sources do
-    let dims := Headers.dimensions input.source fun _ => input.expansion?.map (·.source)
-    if !dims.groups.isEmpty || (files.declaredModule? input.file).isSome then
-      providers := providers.push (input,dims.groups)
-    if dims.counts.isEmpty then continue
-    let requested := dims.counts.foldl (fun names ts => Surface.Frame.Dimension.families ts names) {}
-    for n in requested do
-      families := families.insert n
-      if let some key := dims.types.bindings[n]? then families := families.insert key
-    requests := requests.push (input.file,dims)
-  if requests.isEmpty then return {}
-  let mut index : DeclarationIndex := {}
-  for (input,rows) in providers do
-    let mut groups := rows
-    if rows.any (fun r => staticCodes r.slice && (catalogWords r.slice)[2]?.any (families.contains ∘ r.qualify)) then
-      if let some e := input.expansion? then groups := Headers.groups e.source
-    index := index.add input.file (files.earlyProvider input.file groups families.contains)
+structure ExpandedFiles where
+  files : Files
+  sources : List ExpandedSource
+  catalog : Thunk Surface.Frame.Codes
+
+private def declarations (row : Substring) :=
+  projectedCollection row || Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row
+
+/-- Files in one component see the same imported literals and earlier
+    projections. Commit their generated names together before expanding
+    dependent files. Each body reuses its original expansion. -/
+def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
+    (external : Surface.Frame.Codes) (symbol : String → String → String) : Except String ExpandedFiles := do
+  let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
+  let literal := Thunk.mk fun _ => files.texts.foldl (init := external) fun acc (file,src) =>
+    acc.includeDirect (readCatalog file src (files.names.getD file {}))
+  let mut index := literal
+  let mut bound := files
+  let mut prepared : Std.HashMap String ExpandedSource := {}
+  unless pending.isEmpty do
+    for component in files.importOrder do
+      let mut changes := #[]
+      for file in component do
+        let some src := pending[file]? | continue
+        let codes := (bound.names.getD file {}).catalog index true
+        let input := expand file src (templates file) codes
+        prepared := prepared.insert file input
+        if let some e := input.expansion? then changes := changes.push (file,e)
+      if changes.isEmpty then continue
+      let mut own := bound.names.map fun _ names => names.own
+      let mut published := bound.names.map fun _ names => names.published
+      for (file,e) in changes do
+        let (local_,public_) := bound.dataExports symbol file e.source
+        own := own.insert file local_
+        published := published.insert file public_
+      bound ← bound.bindExports own published
+      let names := bound.names
+      index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e) =>
+        let data := readCatalog file e.source (names.getD file {}) e
+        {acc with direct := acc.direct.insertMany data.direct, staticTables := acc.staticTables.insertMany data.staticTables}
+  let sources := files.texts.map fun (file,src) =>
+    match prepared[file]? with
+    | some input => input
+    | none => expand file src (templates file) ((bound.names.getD file {}).catalog index true)
+  return ⟨bound,sources,index⟩
+
+def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
+  (expanded.files.names.getD file {}).catalog expanded.catalog
+
+def ExpandedFiles.dimensions (expanded : ExpandedFiles) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut result := {}
-  for (file,dims) in requests do
-    let paths := importsFor files.dependencies file
-    let env := FrameInterface.importProviders {} (files.dependencies.getD file []) index.headers index.origins paths
-    let imported := env.codes.includeDirect (index.headers.getD file {}).codes
-    let own := codeHeaders file dims.localCases families.contains
-    let lookup := fun n => imported.group? n <|> external.group? n
-    let raw := {own with indirect := some lookup}
-    let codes := Surface.Frame.Logical.CodeScope.withTypes (raw.inOwner dims.owned.names) dims.types
-    let names := dims.counts.foldl (Surface.Frame.Dimension.bind codes) {}
-    result := result.insert file names
+  for input in expanded.sources do
+    let dims := Headers.dimensions input.source fun _ => input.expansion?.map (·.source)
+    if dims.counts.isEmpty then continue
+    let names := dims.counts.foldl (Surface.Frame.Dimension.bind (expanded.codes input.file)) {}
+    result := result.insert input.file names
   return result
 
 end Vive.Source

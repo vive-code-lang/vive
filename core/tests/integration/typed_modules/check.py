@@ -88,7 +88,7 @@ def typed_template_paths(work):
     (work / "inputs.vive").write_text("""pub signature Read(n:word)
 pub family Read name
   pub record name value:word derive copy forget
-pub fragment Add(item)
+pub fragment Add(place item)
   item +%= 2
 """)
     (work / "reader.vive").write_text("""pub import inputs (Read as Options)
@@ -135,6 +135,32 @@ pub fn receiver(x:word) -> n:word
     app.write_text("methods Cell_read as read\n" + source)
     observed = subprocess.check_output([BIN / "vive", "run", app, "receiver", "7"])
     assert json.loads(observed) == {"status": "ok", "result": 17}
+
+
+def typed_catalogs(work):
+    (work / "book.vive").write_text("""codes Private = A=9
+pub codes Public columns tag:u8<Private>
+  B A
+pub table Price
+  columns unit:f32 group:u16
+  1.25 9
+  3.0 17
+end
+pub static table Steps =
+  static for name tag in Public
+    (name, tag)
+""")
+    (work / "bridge.vive").write_text("pub import book (Public as Book, Price as Cost, Steps)\n")
+    app = work / "client.vive"
+    app.write_text("""import bridge (Book as Catalog, Cost, Steps)
+codes Private = A=5
+pub fn price(index:word): word
+  total := Catalog::B.tag
+  static for name tag in Steps
+    total += tag
+  return Private::A + total + Cost.group[index]
+""")
+    run_native_and_reference(work, app, "price", [(0, 32), (1, 40)])
 
 
 def value_imports(work):
@@ -445,6 +471,7 @@ if __name__ == '__main__':
         typed_path_scopes(work)
         typed_template_paths(work)
         typed_receivers(work)
+        typed_catalogs(work)
         imported_marker_names(work)
         field_markers(work)
         ordinary(work)

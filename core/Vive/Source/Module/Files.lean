@@ -81,8 +81,7 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
     same nominal vocabulary. Only unparsed inputs need the text. -/
 def Files.typeInventory (files : Files) (file : String) (text : Thunk String) : LocalNames.Inventory :=
   if let some m := files.declaredModule? file then
-    {nominal := m.declarations.filterMap Surface.Frame.TypeNames.declared?,
-     published := (m.declarations.filter (·.exported)).filterMap Surface.Frame.TypeNames.declared?}
+    m.declarations.foldl (fun out d => out.add d.header d.exported) {}
   else
     let src := text.get
     LocalNames.inventory src (Comments.hidden src)
@@ -147,7 +146,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
       row.alias.elim paths (fun alias => paths.insert alias label)) {}
-    let types := lexical.nominals.insertMany lexical.codes
+    let types := (lexical.nominals.insertMany lexical.codes).insertMany lexical.tables
     names := names.insert file ({toFileExports := lexical,imports,types,own,published := published.getD file {}} : FileNames)
     exports := exports.insert file public_
     if files.owners.contains file then moduleExports := moduleExports.insert owner public_
@@ -159,14 +158,23 @@ def Files.dataExports (files : Files) (symbol : String → String → String)
     (file src : String) : FileExports × FileExports := Id.run do
   let declared := files.typeInventory file (Thunk.pure src)
   let key := files.symbolFor symbol file
-  let names := fun (ns : Array String) => Analysis.toMapArray ns fun n => (n,key n)
+  let localKey := if !files.owners.contains file then key else
+    let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
+    let label := "@" ++ relativeImport file root ++ "#"
+    fun n => key (label ++ n)
+  let select := fun (members : LocalNames.Members) =>
+    members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible) =>
+      if visible then (own.insert n (key n),pub.insert n (key n)) else (own.insert n (localKey n),pub)
+  let (ns,publicNames) := select declared.nominal
+  let (cs,publicCodes) := select declared.codes
+  let cs := cs.map fun n id => ns.getD n id
+  let (ts,publicTables) := select declared.tables
+  let (maps,publicMaps) := select declared.maps
   let inputs := Analysis.toMapArray declared.inputs fun n => (".." ++ n,".." ++ key n)
-  let mut own : FileExports := {nominals := names declared.nominal,templates := inputs}
-  let mut public_ : FileExports := {nominals := names declared.published,templates := inputs}
+  let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs,procedures := maps}
+  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := inputs,procedures := publicMaps}
   for (n,d) in files.families.getD file {} do
-    let target := if d.exported || !files.owners.contains file then key n else
-      let root := (System.FilePath.mk files.texts.head!.1).parent.getD "."
-      key ("@" ++ relativeImport file root ++ "#" ++ n)
+    let target := if d.exported then key n else localKey n
     own := {own with templates := own.templates.insert n target}
     if d.exported then public_ := {public_ with templates := public_.templates.insert n target}
   return (own,public_)
@@ -193,10 +201,14 @@ def Files.bindFileNames (files : Files)
 
 /-- Dependency-first components of the captured file graph. -/
 def Files.importOrder (files : Files) : List (List String) :=
-  let paths := (files.texts.map Prod.fst).toArray
-  let ids := Std.HashMap.ofList paths.toList.zipIdx
-  let graph := paths.map fun file => (files.dependencies.getD file []).filterMap fun dep => ids[dep]?
-  (ControlFlow.components? graph).get!.map fun group => group.map (paths[·]!)
+  let groups := files.texts.foldl (init := ({} : Std.HashMap String (List String))) fun index (path,_) =>
+    let owner := files.owner path
+    index.insert owner (path :: index.getD owner [])
+  let owners := groups.keys.toArray
+  let ids := Std.HashMap.ofList owners.toList.zipIdx
+  let graph := owners.map fun owner => groups[owner]!.flatMap fun file =>
+    (files.dependencies.getD file []).filterMap fun dep => ids[files.owner dep]?
+  (ControlFlow.components? graph).get!.map fun group => group.flatMap fun i => groups[owners[i]!]!
 
 /-- Pair public import rows in a logical file with the resolved paths in the snapshot. -/
 def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do

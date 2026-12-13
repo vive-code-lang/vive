@@ -70,24 +70,26 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       have op : Syntax g suffix _ _ := (Syntax.literal question).right.right.right
       obtain ⟨span,ops⟩ := ih plain.advance
       exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
-    | whole _ dots | counted _ dots | tail _ _ _ dots | interval _ _ _ dots => simp [whole,leadingDots] at dots
-    | window start _ from_ dots to_ close =>
-      obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
-      obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_
-      have op : Syntax g (ref "binary-op") _ _ := (Syntax.literal dots).grant (forms _ _ (by simp [expressionShapes]))
-      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
-      obtain ⟨rest,ops⟩ := ih (plain.span span)
-      exact ⟨span.trans rest,(indexing start ((left.compose op right forms).syntax forms) close).append ops⟩
     | field dot name pick =>
       cases pick <;> try contradiction
       obtain ⟨span,ops⟩ := ih plain.advance.advance
       have head : Syntax g suffix _ _ := ((Syntax.literal dot).seq (Syntax.ident (plain.advance _ name))).left.right
       exact ⟨(Span.advance.trans .advance).trans span, (Series.single head).append ops⟩
-    | address _ mark _ _ => simp at mark
-    | index start _ value close =>
-      obtain ⟨a,first⟩ := read.term forms plain.advance value
-      obtain ⟨b,ops⟩ := ih (plain.advance.span a).advance
-      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
+    | bracket start part =>
+      cases part with
+      | whole dots | counted dots | tail _ _ dots | interval _ _ dots => simp [whole,leadingDots] at dots
+      | window _ from_ dots to_ close =>
+        obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
+        obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_
+        have op : Syntax g (ref "binary-op") _ _ := (Syntax.literal dots).grant (forms _ _ (by simp [expressionShapes]))
+        have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
+        obtain ⟨rest,ops⟩ := ih (plain.span span)
+        exact ⟨span.trans rest,(indexing start ((left.compose op right forms).syntax forms) close).append ops⟩
+      | address mark _ _ => simp at mark
+      | index _ value close =>
+        obtain ⟨a,first⟩ := read.term forms plain.advance value
+        obtain ⟨b,ops⟩ := ih (plain.advance.span a).advance
+        exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
 
 theorem suffix_syntax (read : Children g child) (forms : Supplies g expressionShapes) (base) :
     Yields (Suffix false child base) (Series g suffix) := by

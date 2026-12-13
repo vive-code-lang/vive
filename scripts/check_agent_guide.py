@@ -120,6 +120,18 @@ CASES = [
     ("lanes", "both", [40], [15, 40]),
     ("workers", "norm", [3, 4], 25),
     ("workers", "norm", [U, 0], None),
+    ("squares", "squares", [10], 385),
+    ("squares", "squares", [11], None),
+    ("fractions", "display", [20, 0], 0),
+    ("fractions", "display", [20, 3], 7),
+    ("fractions", "display", [100, 1], 1),
+    ("fractions", "display", [U, 1], None),
+    ("choices", "distance", [9, 1], 0),
+    ("choices", "distance", [1, 9], 8),
+    ("ledger/use", "adjusted", [7], 14),
+    ("ledger/use", "adjusted", [999], 1000),
+    ("ledger/use", "adjusted", [1001], None),
+    ("wire", "pair", ["hex:1234", 0], 4660),
     ("wire", "read_or_zero", ["hex:1234", 0], 4660),
     ("wire", "read_or_zero", ["hex:1234", U], 0),
     ("validated", "length", ["hex:01026162"], 2),
@@ -141,7 +153,7 @@ def extract(text, directory):
             file.write(body)
 
 
-def observe(file, entry, inputs, value, native, driver=(VIVE,)):
+def observe(file, entry, inputs, value, native, driver=(VIVE,), **details):
     args = ["opt", "probe", file, entry, "--"] if native else ["run", file, entry]
     args += list(map(str, inputs))
     output = subprocess.check_output([*driver, *args])
@@ -150,7 +162,7 @@ def observe(file, entry, inputs, value, native, driver=(VIVE,)):
         if not result["match"]:
             raise ValueError(f"{args}: native mismatch {result}")
         result = result["reference"]
-    expected = {"status": "err" if value is None else "ok", "result": value}
+    expected = {"status": "err" if value is None else "ok", "result": value, **details}
     if result != expected:
         raise ValueError(f"{args}: expected {expected}, received {result}")
 
@@ -196,30 +208,11 @@ fn retained(dx dy:word) -> x y:word
         refused = run(*driver, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
         expect("mailbox allocation refusal", json.loads(refused), {"status": "err", "result": None})
 
-    def value(name, entry, inputs, expected, *args, edits=None):
-        values = [v if isinstance(v, str) else json.dumps(v) for v in inputs]
-        output = run(*driver, "run", name + ".vive", "--entry", entry,
-                     "--inputs", *values, *args, status=int(expected is None))
-        result = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
-        if edits is not None:
-            result["mutableBytes"] = edits
-        expect((name, inputs), json.loads(output), result)
-
-    value("squares", "squares", [10], 385)
-    value("squares", "squares", [11], None)
-    value("fractions", "display", [20, 0], 0)
-    value("fractions", "display", [20, 3], 7)
-    value("choices", "distance", [9, 1], 0)
-    value("choices", "distance", [1, 9], 8)
-    value("wire", "pair", ["hex:1234", 0], {"tag": "Ok", "payload": [4660]})
-    value("wire", "pair", ["hex:12", 0], {"tag": "Err", "payload": [1]})
-    value("wire", "flip", ["hex:01fe"], 2, edits=[[254, 1]])
-    value("ledger/use", "adjusted", [7], 14)
-    permit = directory / "permit/client.vive"
-    permit.with_name("replace.vive").write_text(permit.read_text().replace("using keep", "using replace"))
-    for n, abort, keep, replace in [(0, True, 1, 1), (1, False, 0, 0), (2, False, 2, 2), (2, True, 3, 2)]:
-        for file, result in [("client", keep), ("replace", replace)]:
-            value("permit/" + file, "report", [n, abort], result, "--core-library", "permit/provider.vive")
+    observe(directory / "wire.vive", "pair", ["hex:12", 0], None, native, driver, error=1)
+    observe(directory / "wire.vive", "flip", ["hex:01fe"], 2, native, driver, mutableBytes=[[254, 1]])
+    for n, abort, keep, replace in [(0, "true", 1, 1), (1, "false", 0, 0), (2, "false", 2, 2), (2, "true", 3, 2)]:
+        for policy, expected in [("false", keep), ("true", replace)]:
+            observe(directory / "permit.vive", "report", [n, abort, policy], expected, native, driver)
     run(*driver, "emit-core-export", "wire.vive", "--entry", "pair", "-o", "pair_core.vive")
     run(*driver, "check", "pair_core.vive")
 

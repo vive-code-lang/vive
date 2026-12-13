@@ -13,9 +13,7 @@ variable {p : Frame.Order.Program} {worker : Entry σ} {policy : RunPolicy} {ora
 def Loaned (r : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ) (at_ : Visit σ) : Prop :=
   match r.supply.method with
   | none => ∀ v, liveAt at_.slots r.supply.full = .ok v → Sourced r policy oracle at_ v
-  | some method => ∃ v raw item m effect, Sourced r policy oracle at_ v ∧ (raw = v ∨ raw = .reference v) ∧
-      Image at_.slots raw m method item effect.mem ∧ Frame.Order.Event.primitive m effect ∈ at_.events ∧
-      liveAt at_.slots r.supply.full = .ok item
+  | some method => ∃ v, Sourced r policy oracle at_ v ∧ Delivery at_.slots at_.events r.supply.full method v
 
 def Acquired (r : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ) (at_ : Visit σ) :=
   Loaned r policy oracle at_ ∧ Contains at_.slots at_.events r.supply.full {} r.descriptor r.supply.projection
@@ -32,8 +30,8 @@ theorem Presented.acquired {r : Bound plan inv p worker.proc e input}
     exact fun _ v => r.originates width now (find_.trans v)
   | some method =>
     rw [h] at find_
-    obtain ⟨v,raw,item,m,eff,read_,sent⟩ := find_
-    exact ⟨v,raw,item,m,eff,r.originates width now read_,sent⟩
+    obtain ⟨v,read_,sent⟩ := find_
+    exact ⟨v,r.originates width now read_,sent⟩
 
 end Grants
 

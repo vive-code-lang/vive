@@ -112,6 +112,8 @@ structure Codes where
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
+  /-- A public column may refer to private labels in its defining module. -/
+  provider? : String → Option CodeGroup := fun _ => none
   deriving Inhabited
 
 def Codes.unknownFamily (name : String) (member? : Option String := none) :=
@@ -141,7 +143,9 @@ def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
 
 def Codes.inOwner (codes : Codes) (names : Std.HashMap String String) :=
   if names.isEmpty then codes else
-  {codes with direct := {}, indirect := some fun n => codes.group? (names.getD n n)}
+  {codes with direct := {}, indirect := some fun n =>
+    let id := names.getD n n
+    codes.provider? id <|> codes.group? id}
 
 /-- Project a source column using the defining file's family names. An
     archived column has already bound each cell to its stored value. -/

@@ -13,18 +13,10 @@ open scoped Vive.Analysis.ResultOrder
 structure Prefix where
   stop : Nat := 0
   groups : Codes := {}
-  names : TypeNames := {}
   types : ColumnTypes := {}
   region : Source.Rows.Section := .declarations
-  typePrefix : String := ""
 
-def Prefix.codes (p : Prefix) := Logical.CodeScope.withTypes p.groups p.names
-
-/-- A staged loop can use either spelling of an earlier declaration. -/
-def localCode (codes : Codes) (stem name : String) := Id.run do
-  if stem.isEmpty then return codes
-  let some group := codes.direct[stem ++ name]? | return codes
-  return {codes with direct := codes.direct.insert name group}
+def Prefix.codes (p : Prefix) := p.groups
 
 def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Except String Prefix := do
   let src := rows.extract p.stop rows.size
@@ -38,15 +30,6 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     let (region,header) := next.region.advance row.toSubstring
     next := {next with region}
     if !header then continue
-    if let some stem := Source.LocalNames.typeNamespace? row.toSubstring then
-      if (Source.LocalNames.owned expanded.source hidden).start == i+1 then
-        next := {next with typePrefix := stem}
-      continue
-    if Source.RowHead.begins row.toSubstring ["types"] then
-      let aliases ← Source.LocalNames.parse (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)
-      let names := aliases.foldl (fun env a => env.insert a.name a.target) next.names
-      next := {next with names}
-      continue
     if Source.staticTable row.toSubstring then
       let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
       next := {next with groups := next.groups.includeTable {d with header := expanded.locate d.header}}
@@ -58,16 +41,14 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
       let stop := FamilyBody.next lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1)
       let text := String.intercalate "\n" (lines.extract i stop).toList
       let d ← (Source.Headers.indentedProduct path text (i+1) none).mapError (expanded.locateError (some path))
-      let name := (TypeNames.declared? d).get!
-      let updated := next.groups.includeVariant (expanded.locate d.header) (next.typePrefix ++ ·)
-      next := {next with groups := localCode updated next.typePrefix name}
+      next := {next with groups := next.groups.includeVariant (expanded.locate d.header)}
       continue
     unless Source.codesHead row.toSubstring do continue
     let d := CodeLookup.capture path lines i (Source.catalogWords row.toSubstring) (Thunk.pure next.types)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
-    let book ← CodeColumns.qualify {d with header := expanded.locate (Source.LocalNames.nameCodes (next.typePrefix ++ ·) header), body := d.body.map expanded.locate} id
+    let book ← CodeColumns.qualify {d with header := expanded.locate header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare next.groups book
-    next := {next with groups := localCode updated next.typePrefix header.words[1]!}
+    next := {next with groups := updated}
   return {next with stop := rows.size}
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :

@@ -8,6 +8,18 @@ namespace Vive.Surface.Frame.Statements
 
 open Expressions (mark jump)
 
+private structure MatchContext where
+  subject : String
+  doneLabel : String
+  nextLabel : String
+  fallback : Option String := none
+  literals : Option (List Nat) := some []
+  results : Option (List (List Nat)) := some []
+  arms : Nat := 0
+  joins : Bool := false
+  family : Option (String × CodeGroup) := none
+  deriving Inhabited
+
 /-- Literal alternatives in one arm share its body and continuation. -/
 private def patterns : Compile (Array Token) := do
   let mut members := #[← take]
@@ -61,13 +73,14 @@ private def armDepth (current : Nat) : Compile Nat := do
 
 /-- Byte literals of different lengths cannot match the same view. Dispatch
     on its extent once, then test same-length arms in their authored order. -/
-private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : Compile Unit := do
+private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (total : Bool) : Compile Unit := do
   expect "{"
   let choose ← freshLabel
   let done_ ← freshLabel
   jump site choose
   let mut arms : Std.HashMap Nat (Array (Token × String)) := {}
   let mut defaultArm := none
+  let mut joins := false
   let mut depth := 1
   repeat
     depth ← armDepth depth
@@ -85,8 +98,11 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
         arms := arms.alter bytes.size fun bucket => some ((bucket.getD #[]).push (pattern,target))
     mark members[0]!.toSite target
     body
-    if ← fallsThrough then jump site done_
+    if ← fallsThrough then
+      jump site done_
+      joins := true
   if arms.isEmpty && defaultArm.isNone then problem (site.token "match") "expected a match arm"
+  if total && defaultArm.isNone then problem (site.token "match") "a byte match value needs a final '_' arm"
   let fallback := defaultArm.getD done_
   mark site choose
   let count ← freshWord
@@ -106,29 +122,51 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
     jump site fallback
     mark site next
   jump site fallback
-  mark site done_
+  if joins || defaultArm.isNone then mark site done_
 
 /-- A closed match binds each payload in a fresh lexical scope. -/
 private def closedArms (site : Site) (block : Compile Unit) (bind : Token → Compile α) : Compile (Array α) := do
   let done_ ← freshLabel
   expect "{"
   let mut arms := #[]
+  let mut joins := false
   let mut depth := 1
   repeat
     depth ← armDepth depth
     if depth == 0 then break
     discard <| accept "case"
     let tag ← name
-    let arm ← withScope do
+    let (arm,more) ← withScope do
       let arm ← bind tag
       expect "=>"
       block
-      if ← fallsThrough then jump site done_
-      pure arm
+      let more ← fallsThrough
+      if more then jump site done_
+      pure (arm,more)
+    joins := joins || more
     arms := arms.push arm
     discard <| accept ","
-  mark site done_
+  if joins then mark site done_
   return arms
+
+/-- A Boolean selector has exactly two possible values. -/
+private def booleanMatch (site : Site) (subject : String) (block : Compile Unit) : Compile Unit := do
+  let entry := (← get).lines.size
+  emit site ["eq",subject,"0"]
+  let arms ← closedArms site block fun key => do
+    unless ["true","false","_"].contains key.text do problem key "expected true, false or '_'"
+    let target ← freshLabel
+    mark key.toSite target
+    return (key,target)
+  let mut targets : Std.HashMap String String := {}
+  for (key,target) in arms do
+    if targets.contains "_" || targets.contains key.text then problem key "unreachable Boolean arm"
+    targets := targets.insert key.text target
+  let route := fun key => targets[key]? <|> targets["_"]?
+  let some no := route "false" | problem (site.token "match") "missing false arm"
+  let some yes := route "true" | problem (site.token "match") "missing true arm"
+  let branch := ["eq",subject,"0","->",no,yes]
+  modify fun s => {s with lines := s.lines.modify entry fun l => {l with content := .text branch}}
 
 private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
     (block : Compile Unit) : Compile Unit := do
@@ -212,41 +250,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
   for key in order do
     unless seen.contains key do problem (site.token "match") s!"missing exit arm '{key}'"
 
-def readMatch (t : Token) (arms block : Compile Unit) : Compile Unit := do
-  discard take
-  if placeName (← peekAt 1).text then
-    if ← accept "try" then return ← callMatch t.toSite false block
-    if ← accept "parallel" then return ← callMatch t.toSite true block
-  let source ← syntaxP valueExpression
-  let ty := unanchored (← Expressions.bindingHint true source)
-  if ty == "bytes" || ty == "mutbytes" then
-    return ← byteMatch t.toSite (← expressionValue source) block
-  if let some (record,shared) := (← get).shapes.variant? ty then
-    return ← variantMatch t.toSite (← expressionValue source) record shared block
-  let family ← if ← accept "as" then do
-      let label ← name
-      pure (some (label.text, ← findFamily label))
-    else pure none
-  let subject ← freshWord
-  expressionTo subject source
-  let done_ ← freshLabel
-  let next_ ← freshLabel
-  let entry := (← get).lines.size
-  let outer := (← get).matchStack
-  modify fun s => {s with matchStack := {subject, family, doneLabel := done_, nextLabel := next_} :: outer}
-  scopedBody arms
-  let ctx := (← get).matchStack.head!
-  if ctx.fallback.isNone then
-    if let some row := ctx.outsideArm then problem row "expected a match arm"
-    if ctx.arms == 0 then problem t "expected a match arm"
-    mark t.toSite ctx.nextLabel
-  matchGuard t.toSite entry {ctx with nextLabel := next_}
-  modify fun s => {s with matchStack := outer}
-  mark t.toSite done_
-
-def readCase (t : Token) (block : Compile Unit) : Compile Unit := do
-  discard take
-  let ctx :: outer := (← get).matchStack | problem t "case must be inside match"
+private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : Compile MatchContext := do
   if ctx.fallback.isSome then problem t "unreachable case after default"
   let skip ← freshLabel
   mark t.toSite ctx.nextLabel
@@ -280,8 +284,46 @@ def readCase (t : Token) (block : Compile Unit) : Compile Unit := do
     literals
     arms := if wild then ctx.arms else ctx.arms+1
     fallback := if wild then some ctx.nextLabel else none}
-  modify fun s => {s with matchStack := updated :: outer}
   block
-  if ← fallsThrough then jump t.toSite ctx.doneLabel
+  let more ← fallsThrough
+  if more then jump t.toSite ctx.doneLabel
+  return {updated with joins := updated.joins || more}
+
+def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit := do
+  discard take
+  if placeName (← peekAt 1).text then
+    if ← accept "try" then return ← callMatch t.toSite false block
+    if ← accept "parallel" then return ← callMatch t.toSite true block
+  let source ← syntaxP valueExpression
+  let ty := unanchored (← Expressions.bindingHint true source)
+  if ty == "bytes" || ty == "mutbytes" then
+    return ← byteMatch t.toSite (← expressionValue source) block total
+  if let some (record,shared) := (← get).shapes.variant? ty then
+    return ← variantMatch t.toSite (← expressionValue source) record shared block
+  let family ← if ← accept "as" then do
+      let label ← name
+      pure (some (label.text, ← findFamily label))
+    else pure none
+  let subject ← freshWord
+  expressionTo subject source
+  if total && family.isNone && (← get).shapes.boolean ty then return ← booleanMatch t.toSite subject block
+  let done_ ← freshLabel
+  let next_ ← freshLabel
+  let entry := (← get).lines.size
+  let mut ctx : MatchContext := {subject, family, doneLabel := done_, nextLabel := next_}
+  expect "{"
+  let mut depth := 1
+  repeat
+    depth ← armDepth depth
+    if depth == 0 then break
+    let head ← take
+    unless head.text == "case" do problem head "expected a match arm"
+    ctx ← readCase head ctx block
+  if ctx.fallback.isNone then
+    if ctx.arms == 0 then problem t "expected a match arm"
+    if total then problem t "a numeric match value needs a final '_' arm"
+    mark t.toSite ctx.nextLabel
+  matchGuard t.toSite entry {ctx with nextLabel := next_}
+  if ctx.joins || ctx.fallback.isNone then mark t.toSite done_
 
 end Vive.Surface.Frame.Statements

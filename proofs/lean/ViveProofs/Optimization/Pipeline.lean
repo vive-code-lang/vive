@@ -44,11 +44,14 @@ theorem callable_issued (prepared : Native.prepareCallable p root symbol embedde
   cases abi
   obtain ⟨l,lower,prepared⟩ := Result.bind_ok prepared
   dsimp only at prepared
-  repeat' first
-    | obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
-    | (cases Except.ok.inj prepared; exact lowering_admits lower (by assumption))
-    | (change Except.error _ = .ok entry at prepared; cases prepared)
-    | split at prepared
+  split at prepared
+  case' isTrue => split at prepared <;> try contradiction
+  all_goals
+    obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+    obtain ⟨_,permit,prepared⟩ := Result.bind_ok prepared
+    repeat' obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+    cases Except.ok.inj prepared
+    exact lowering_admits lower permit
 
 /-- If the retained host workers still need service capabilities, a rejected
 call returns the same diagnostic at every input and budget. -/

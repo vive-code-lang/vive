@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Closures
-import Vive.Compiler.Correspondence.Framed.Cases
+import Vive.Compiler.Correspondence.Framed.BlockValues
 import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Script
 import Vive.Compiler.Correspondence.Framed.Statements
@@ -43,6 +43,8 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
   | token :: value =>
     let site := token.val.toSite
     let choice := fun test => Flow.choose site test body (after.alternative.getD [])
+    if Surface.Frame.Logical.Layout.Line.valueHeader head.tokens.toArray then
+      return ← after.insert (.dispatch site head (flattenArms body []))
     if value.head?.any (fun t => [":",":="].contains t.val.text) then return ← after.insert (.letFn head body)
     match token.val.text, value with
     | "if", test => return ⟨none, choice test :: after.rest⟩
@@ -157,7 +159,8 @@ def interpret (flow : List Flow) : Read Unit :=
         if owned then atom (header.take (key+1))
         interpret rest
     | .atom [] => pure ()
-    | .atom words => atom words
+    | .atom words@(token :: tail) =>
+      if token.val.text == "yield" then yieldValue token.val.toSite tail else atom words
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
@@ -180,7 +183,7 @@ def interpret (flow : List Flow) : Read Unit :=
             | _ => none
           arms := arms.push (Arm.mk pattern (interpret commands) result)
         | _ => throw "expected a case arm"
-      dispatch site subject arms.toList
+      matched site subject arms.toList
     | .arm .. => throw "case outside a match"
     | .openRecord _ header body => openRecord header (interpret body)
     | .choose site test yes no =>

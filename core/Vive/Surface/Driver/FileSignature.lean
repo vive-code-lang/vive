@@ -36,7 +36,8 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
         failAt path (Site.atPosition 1 1) "S_SIGNATURE" issue
       else pure #[]
   let report ← signatureReport path (if forms.isEmpty then only else none) infos
-  return withTemplates report forms fun f => if f.file == path then "local" else "imported"
+  return withTemplates report <| forms.map fun (name,family) =>
+    {name, family, scope := if family.file == path then "local" else "imported"}
 
 def signatures (path source : String) (r : Json) : IO Json := do
   let (files,_) ← FrameRequest.capture path source r

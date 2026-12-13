@@ -5,7 +5,8 @@ import ViveProofs.CoreSyntax.Protocol.Expansion
 
 /-! A header's clauses are intervals of the original physical
     tokens. A leading equals sign on an exit inherits precisely
-    the capability markers in the entry clause. -/
+    the capability markers in the entry clause. A trailing spawn
+    annotation follows the refusal clause. -/
 namespace ViveProofs.CoreSyntax.Protocol
 open Vive.Source (Signature)
 open Vive.Core.IR (CapabilityFrame)
@@ -110,11 +111,11 @@ private theorem ends (lex : Lexical s) (input : incoming s = signs args) (h : He
 
 def Clauses (libs : List Vive.Std.Library) (c : Segments) (g : CapabilityFrame) :=
   Written libs (signs c.entry) g.entry ∧ Written libs (exitWords c.entry c.yes) g.yes ∧
-  Written libs (exitWords c.entry c.no) g.no
+  Written libs (exitWords c.entry (Header.refusal c.no)) g.no
 
 theorem clauses_iff (shape : Segments.Forms c s) : Authority libs s g ↔ Clauses libs c g := by
   obtain ⟨args,yes,no,params,y,n,rfl⟩ := shape
-  let f : Signature := {entry := args,ok := yes,err := no}
+  let f : Signature := {entry := args,ok := yes,err := no,spawn? := Header.authority? c.no}
   obtain ⟨slots,marks⟩ := entry params
   have valid : Lexical f := lexical slots
   have i : incoming f = signs c.entry := (input_identities valid).trans marks

@@ -118,7 +118,7 @@ def resultOperand : Parse Expr := do
 def terminalRow? (c : Cursor) : Option (List Nat) :=
   let inspect : Parse (Option (List Nat)) := do
     let wrapped ← Surface.accept "{"
-    discard <| Surface.accept "return"
+    unless ← Surface.accept "return" do Surface.expect "yield"
     let mut row := []
     repeat
       let .literal _ n ← resultOperand | return none
@@ -137,26 +137,14 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
-  let limit := fun (dots : Token) => do
-    if (← Surface.peek).text == "]" then pure (.name dots) else Surface.expression
-  if let some dots ← Parser.windowPrefix? true then
-    let count ← limit dots
-    Surface.expect "]"
-    return .window root (.literal dots 0) count
-  let offset ← Surface.expression
-  if ← Surface.accept "]" then
+  let sub ← Parser.subscript true Surface.expression <* Surface.expect "]"
+  match sub with
+  | .window first count => return .window root first count
+  | .index i =>
     let parts := root.splitOn "."
     let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
       ((← get).placeExpr (start.toSite.token parts.head!))
-    return .resident (← Parser.postfix true (.index base start.toSite offset))
-  if let some dots ← Parser.windowPrefix? true then
-    let stop ← limit dots
-    Surface.expect "]"
-    return .window root offset (.windowEnd dots stop)
-  Surface.expect ","
-  let count ← Surface.expression
-  Surface.expect "]"
-  return .window root offset count
+    return .resident (← Parser.postfix true (.index base start.toSite i))
 
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/

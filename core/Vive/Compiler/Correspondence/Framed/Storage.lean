@@ -127,7 +127,7 @@ def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
   unless (← encodingType? owner).isSome do return none
   let .literal _ n := count | throw "expected a literal bit count"
   unless n ≤ 64 do throw "invalid bit count"
-  let index := if start.term matches .literal {text := "..", ..} 0 then none else some start
+  let index := if start.term matches .literal _ 0 then none else some start
   return some (selectBits source index n)
 
 private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do

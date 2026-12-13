@@ -192,20 +192,12 @@ private structure NameQueries where
 
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls : Std.HashSet String := {}
-  let mut types : Std.HashSet String := {}
-  -- An explicit selection must resolve without a collision, even when unused.
-  for a in prepared.localAliases do
-    if a.kind != .method then types := types.insert a.name
-    match a.kind with
-    | .nominal => types := types.insert a.target
-    | .procedure => calls := (calls.insert a.name).insert a.target
-    | .method => calls := calls.insert a.target
+  let mut calls := Std.HashSet.ofArray prepared.methods
   for m in result.modules do
     for d in m.declarations do
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-  return ⟨calls.toList,types.toList⟩
+  return ⟨calls.toList,[]⟩
 
 def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json :=
   let queries := admitted.nameQueries
@@ -220,7 +212,7 @@ def Admitted.metadata (admitted : Admitted) (request : AdmissionRequest) : Json 
       return (name,header.setObjVal! "logicalCall" (Promises.sourceShape call.frame))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson admitted.paths),("localFiles",toJson admitted.localFiles),("logical",prepared.logical),
-    ("templates",toJson prepared.templates),("templateBindings",toJson prepared.templateBindings),
+    ("templates",toJson prepared.templates),("templateBindings",toJson admitted.templateBindings),
     ("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),
     ("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
@@ -249,7 +241,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "source-contract" => do
       let r : SourceRequest ← read input
       let admitted ← admitSources r [] []
-      IO.ofExcept (SourceContract.describe admitted)
+      pure (SourceContract.describe admitted)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits

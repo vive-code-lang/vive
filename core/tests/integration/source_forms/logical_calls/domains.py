@@ -32,6 +32,23 @@ pub fn caller(x:word) -> value low high:word
         assert observe(fn, 20) == (99, 99, 99)
         self.check_framed()
 
+    def test_imported_conversions_preserve_identity_and_read_order(self):
+        (self.work / "units.vive").write_text("pub domain Volume = 0..=1000\npub type Count = word\n")
+        fn = self.export("""import units as u (Volume)
+fn bump(edit n:word):word
+  n += 1
+  return n
+pub fn caller(raw:word) -> quantity sum current:word
+  on fail return 1001, 0, 0
+  v := u.Volume(raw)?
+  second := Volume(raw)?
+  n := word(second)?
+  return word(v)?, u.Count(n) + bump(edit n)?, n
+""", [WORD])
+        assert observe(fn, 7) == (7, 15, 8)
+        assert observe(fn, 1001) == (1001, 0, 0)
+        self.check_framed()
+
     def test_interval_does_not_imply_a_bit_width(self):
         for interval, expr in [("0..=word.max", "x +% 1"), ("0..=255", "x << k")]:
             self.source.write_text(f"""pub domain Rank = {interval}

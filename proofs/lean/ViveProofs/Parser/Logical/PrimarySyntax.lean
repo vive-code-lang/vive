@@ -120,6 +120,14 @@ private theorem windowing (forms : Supplies g shapes) (start : (token s).text = 
     Series g suffix s (advance u) :=
   indexing start (part.grant (forms.get _ _ (by simp [shapes]))).left stop
 
+private theorem boundedWindow (start : AngleSyntax g (Rule.optional value) a b)
+    (dots : leadingDots true b) (last : AngleSyntax g value (advance b) c) :
+    AngleSyntax g Shapes.window a c := by
+  simp only [leadingDots,Bool.true_and,Bool.or_eq_true,beq_iff_eq] at dots
+  rcases dots with open_ | closed
+  · exact (start.seq ((AngleSyntax.literal open_).seq last.present)).left
+  · exact (start.seq ((AngleSyntax.literal closed).seq last)).right.right
+
 private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
@@ -130,56 +138,56 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
       obtain ⟨span,ops⟩ := ih scope.advance
       exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
-    | whole start hit =>
-      simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
-      have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
-      obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
-      exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
-    | counted start dots _ val close =>
-      simp only [leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at dots
-      obtain ⟨a,count⟩ := read.full forms scope.advance.advance val
-      have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal dots).seq count.present)).left close
-      have span := ((Span.advance.trans .advance).trans a).trans .advance
-      obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,form.append ops⟩
-    | tail start _ lo hit =>
-      simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
-      obtain ⟨a,left⟩ := read.full forms scope.advance lo
-      have form := windowing forms start (left.present.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
-      have span := ((Span.advance.trans a).trans .advance).trans .advance
-      obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,form.append ops⟩
-    | interval start _ lo dots _ hi close =>
-      simp only [leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at dots
-      obtain ⟨a,left⟩ := read.full forms scope.advance lo
-      obtain ⟨b,right⟩ := read.full forms (scope.advance.next a).advance hi
-      have form := windowing forms start (left.present.seq ((AngleSyntax.literal dots).seq right.present)).left close
-      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
-      obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,form.append ops⟩
-    | window start _ lo comma hi close =>
-      obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
-      obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
-      have count := (AngleSyntax.literal comma).seq (right.syntax forms)
-      have index := windowing forms start ((left.syntax forms).seq count).right close
-      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
-      obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,index.append ops⟩
     | field dot name pick =>
       obtain ⟨before,head⟩ := selection_syntax read forms scope dot name pick
       obtain ⟨span,ops⟩ := ih (scope.next before)
       exact ⟨before.trans span,head.append ops⟩
-    | address start mark val close =>
-      obtain ⟨a,first⟩ := read.full forms scope.advance.advance val
-      have part := ((AngleSyntax.literal mark.2).present.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
-      have span := ((Span.advance.trans .advance).trans a).trans .advance
-      obtain ⟨rest,ops⟩ := ih (scope.next span)
-      exact ⟨span.trans rest,(indexing start part.right close).append ops⟩
-    | index start _ val close =>
-      obtain ⟨a,first⟩ := read.full forms scope.advance val
-      have part := (AngleSyntax.absent.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
-      obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
-      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start part.right close).append ops⟩
+    | bracket start part =>
+      cases part with
+      | whole hit =>
+        simp only [whole,true_and] at hit
+        have form := windowing forms start (AngleSyntax.absent.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
+        obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
+        exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
+      | counted dots _ val close =>
+        obtain ⟨a,count⟩ := read.full forms scope.advance.advance val
+        have form := windowing forms start (boundedWindow .absent dots count) close
+        have span := ((Span.advance.trans .advance).trans a).trans .advance
+        obtain ⟨rest,ops⟩ := ih (scope.next span)
+        exact ⟨span.trans rest,form.append ops⟩
+      | tail _ lo hit =>
+        simp only [whole,true_and] at hit
+        obtain ⟨a,left⟩ := read.full forms scope.advance lo
+        have form := windowing forms start (left.present.seq ((AngleSyntax.literal hit.1).seq .absent)).left hit.2
+        have span := ((Span.advance.trans a).trans .advance).trans .advance
+        obtain ⟨rest,ops⟩ := ih (scope.next span)
+        exact ⟨span.trans rest,form.append ops⟩
+      | interval _ lo dots _ hi close =>
+        obtain ⟨a,left⟩ := read.full forms scope.advance lo
+        obtain ⟨b,right⟩ := read.full forms (scope.advance.next a).advance hi
+        have form := windowing forms start (boundedWindow left.present dots right) close
+        have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
+        obtain ⟨rest,ops⟩ := ih (scope.next span)
+        exact ⟨span.trans rest,form.append ops⟩
+      | window _ lo comma hi close =>
+        obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
+        obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
+        have count := (AngleSyntax.literal comma).seq (right.syntax forms)
+        have index := windowing forms start ((left.syntax forms).seq count).left.right close
+        have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
+        obtain ⟨rest,ops⟩ := ih (scope.next span)
+        exact ⟨span.trans rest,index.append ops⟩
+      | address mark val close =>
+        obtain ⟨a,first⟩ := read.full forms scope.advance.advance val
+        have part := ((AngleSyntax.literal mark.2).present.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
+        have span := ((Span.advance.trans .advance).trans a).trans .advance
+        obtain ⟨rest,ops⟩ := ih (scope.next span)
+        exact ⟨span.trans rest,(indexing start part.right close).append ops⟩
+      | index _ val close =>
+        obtain ⟨a,first⟩ := read.full forms scope.advance val
+        have part := (AngleSyntax.absent.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
+        obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
+        exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start part.right close).append ops⟩
 
 theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Yields g body (Atom child body) (Prefix g) := by

@@ -16,50 +16,41 @@ open Rows (Cursor Row)
 structure HeaderRow extends Row where
   within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
   ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
-  owned : LocalNames.OwnedTypes := {}
 
-def HeaderRow.qualify (r : HeaderRow) := r.owned.name r.number
-
-instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl,{}⟩⟩
+instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl⟩⟩
 
 structure Dimensions where
-  owned : LocalNames.OwnedTypes := {}
   counts : Array (Array Token) := #[]
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
   generates : Bool := false
-  types : Frame.TypeNames := {}
 
 /-- Pass the comment mask into the scan so compiled readers share its thunk across rows. -/
 private def scan (src : String) (requests : Bool)
     (expanded : Option (Unit → Option Dimensions) := none)
     (hidden := Thunk.mk fun _ => Comments.hidden src) : Dimensions := Id.run do
   let mut replacement := expanded
-  let mut selects := false
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
   while live : cursor.byte < src.utf8ByteSize do
-    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
+    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl⟩
     cursor := r.toRow.after
     let (next,header) := section_.advance r.slice
-    let owner := header && (LocalNames.typeNamespace? r.slice).isSome
     let defaults := header && Frame.ColumnTypes.starts r.slice
     let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice)
     let variant := header && Frame.variantHead r.slice
     let generates := !requests && !info.generates && header &&
       (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice || Bodies.isNamespace r.slice)
     -- Compute the file-wide comment mask only if this row can change the index or section.
-    if (next != section_ || owner || group || defaults || variant || generates) && !hidden.get.contains r.number then
+    if (next != section_ || group || defaults || variant || generates) && !hidden.get.contains r.number then
       section_ := next
       if generates then info := {info with generates := true}
-      if owner then info := {info with owned := LocalNames.owned src hidden.get}
       if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
       if group || variant then
         if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
     if !requests then continue
-    if header && !selects then selects := owner || RowHead.begins r.slice ["types"]
     if let some read := replacement then
       if staticCodes r.slice || Frame.FamilyDirective.applies r.slice || Bodies.isNamespace r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
@@ -74,11 +65,7 @@ private def scan (src : String) (requests : Bool)
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in Frame.Dimension.uses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
-  if selects && !info.counts.isEmpty then
-    if let .ok scope := LocalNames.read none src hidden.get {} then info := {info with types := scope.types}
-  if info.owned.start == 0 then return info
-  let attach := fun (r : HeaderRow) => {r with owned := info.owned}
-  return {info with groups := info.groups.map attach, localCases := info.localCases.map attach}
+  return info
 
 /-- Once a directive selects the expanded source, its rows replace the entire input. -/
 def dimensions (src : String) (expanded : Unit → Option String) :=

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Path
+import Vive.Compiler.Correspondence.Framed.Grants.Siblings
 
 /-! Identify how each granted argument is supplied in the actual
     call. A lexical descriptor may pass directly. A borrowed one
@@ -9,12 +10,14 @@ open Core
 
 def windowRoute (src dst size : Nat) : Route := ⟨⟨src,{},src⟩,dst,.window size⟩
 
-inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst operand : Nat) : Option Method → Prop where
+inductive Carrier (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath) (dst operand : Nat) : Option Method → Prop where
   | bridge (size raw : Nat) (bare : path = {}) (first : (windowRoute slot raw size).Valid g q operand)
-      (last : (windowRoute raw dst size).Valid g q operand) : Carrier g q slot path dst operand (some (.window size))
-  | same (held : slot = dst) (root : path = {}) : Carrier g q slot path dst operand none
+      (last : (windowRoute raw dst size).Valid g q operand) : Carrier g q actuals slot path dst operand (some (.window size))
+  | sibling (b : Siblings.Call) (bare : path = {}) (parent : b.parent = slot) (child : b.dst = dst)
+      (valid : b.Valid g q actuals) : Carrier g q actuals slot path dst operand (some b.method)
+  | same (held : slot = dst) (root : path = {}) : Carrier g q actuals slot path dst operand none
   | issued (r : Route) (held : r.slot = slot) (root : r.path = path) (borrowed : r.target = dst)
-      (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q slot path dst operand (some r.method)
+      (flow : r.Valid g q operand) (closed : Sealed r g q operand) : Carrier g q actuals slot path dst operand (some r.method)
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
@@ -23,11 +26,16 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
-  | _ => none
+  | ins => (Siblings.Call.candidate? dst ins).map fun t => (t.parent,t.method)
 
-private def candidate (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath)
-    (dst operand holder : Nat) (method : Method) : Option (PLift (Carrier g q slot path dst operand (some method))) :=
-  let issue (m : Method) : Option (PLift (Carrier g q slot path dst operand (some m))) := do
+private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath)
+    (dst operand holder : Nat) (method : Method) (ins : Instr) : Option (PLift (Carrier g q actuals slot path dst operand (some method))) := do
+  if let some b := Siblings.Call.candidate? dst ins then
+    if ok : path = {} ∧ b.parent = slot ∧ b.dst = dst ∧ b.method = method then
+      let checked ← b.check g q actuals
+      return ⟨ok.2.2.2 ▸ .sibling b ok.1 ok.2.1 ok.2.2.1 checked.down⟩
+    none
+  let issue (m : Method) : Option (PLift (Carrier g q actuals slot path dst operand (some m))) := do
     let r : Route := ⟨⟨slot,path,holder⟩,dst,m⟩
     let ok ← r.check g q operand
     let ends ← r.seal g q operand
@@ -59,33 +67,33 @@ def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (path : C
       | _ => false
   | _ => false
 
-structure Supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) where
+structure Supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath) (dst : Nat) where
   full : Nat
   method : Option Method
   projection : Option Method
-  owner : Carrier g q slot path full dst method
-  cut : Carrier g q full {} dst dst projection
+  owner : Carrier g q actuals slot path full dst method
+  cut : Carrier g q actuals full {} dst dst projection
   shape : typedProjection g q slot full path method projection
 
-def Supply.access (x : Supply g q slot path dst) := x.projection <|> x.method
-def Supply.receiver (x : Supply g q slot path dst) := if x.projection.isSome then x.full else slot
+def Supply.access (x : Supply g q actuals slot path dst) := x.projection <|> x.method
+def Supply.receiver (x : Supply g q actuals slot path dst) := if x.projection.isSome then x.full else slot
 
-private def Supply.direct {m : Option Method} (h : Carrier g q slot path dst dst m) : Supply g q slot path dst :=
+private def Supply.direct {m : Option Method} (h : Carrier g q actuals slot path dst dst m) : Supply g q actuals slot path dst :=
   ⟨dst,m,none,h,.same rfl rfl,rfl⟩
 
-private def supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
-    Option (Supply g q slot path dst) :=
+private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
+    Option (Supply g q actuals slot path dst) :=
   if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
   else q.code.findSome? fun ins => do
     let (full,method) ← source? dst ins
-    if let some proof := candidate g q slot path dst dst full method then
+    if let some proof := candidate g q actuals slot path dst dst full method ins then
       return Supply.direct proof.down
     unless method matches .view .. | .bytes .. do none
-    let cut ← candidate g q full {} dst dst full method
+    let cut ← candidate g q actuals full {} dst dst full method ins
     q.code.findSome? fun loan => do
       let (holder,initial) ← source? full loan
       if shape : typedProjection g q slot full path (some initial) (some method) then
-        let owner ← candidate g q slot path full dst holder initial
+        let owner ← candidate g q actuals slot path full dst holder initial loan
         return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
       none
 
@@ -105,7 +113,7 @@ def scopedLoan (g : Checked) (q : CheckedProc) (inv : Invocation) (pos slot dst 
           callee.decl.args.all fun arg => !arg.roots.contains formal.name
   | _ => true
 
-def Supply.scoped (x : Supply g q slot path dst) (inv : Invocation) (pos : Nat) (want : Option Bounds) :=
+def Supply.scoped (x : Supply g q actuals slot path dst) (inv : Invocation) (pos : Nat) (want : Option Bounds) :=
   scopedLoan g q inv pos x.receiver dst x.access want &&
     (x.projection.isNone || scopedLoan g q inv pos slot x.full x.method none)
 
@@ -114,7 +122,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   path : Core.PlacePath
   pos : Nat
   descriptor : Nat
-  supply : Supply p.graph q slot path descriptor
+  supply : Supply p.graph q inv.args slot path descriptor
   window : Option Bounds
   indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
@@ -147,7 +155,7 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
-    let some issued := supply p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+    let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
     let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
     if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot issued.full issued.method then

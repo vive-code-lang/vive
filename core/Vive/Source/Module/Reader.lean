@@ -41,12 +41,12 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
-def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
-  let hasCall := fun name =>
-    prepared.scope.calls.contains name || imports.calls.contains name ||
-    (prepared.scope.calls.memberTarget? name).isSome || (imports.calls.memberTarget? name).isSome
-  let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
-  prepared.localNames.check imports.knowsType hasCall hasCode
+def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit := do
+  let own := prepared.scope.calls
+  for (_,target,site) in own.methods do
+    unless own.contains target || imports.calls.contains target ||
+        (own.memberTarget? target).isSome || (imports.calls.memberTarget? target).isSome do
+      site.problem s!"unknown method '{target}'"
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) : Except String Module := do

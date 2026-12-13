@@ -3,7 +3,6 @@ import Vive.Analysis.NameIndex.FirstResult
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
-import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
 import Vive.Source.Headers
 import Vive.Surface.Frame.Family.Arithmetic
@@ -69,46 +68,6 @@ where
 def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
   else []
-
-/-- Keep the declarations with bodies in source order, including any
-    name error at its original position. A later error cannot mask an
-    earlier match. The resolver still belongs to the requesting worker. -/
-abbrev FrameEntries := Array (Result (ProcedureName × Frame.Source))
-
-def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
-  unit.unit.declarations.filterMap fun d => do
-    let f ← d.procedure
-    match declaredProc f.name with
-    | .error e => return .error e
-    | .ok sig =>
-      let body ← unit.body? d
-      return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
-
-/-- A reader keeps the same file and lexical scope across worker queries. -/
-structure WorkerReader where
-  read : Proc → Result (Option Authored)
-
-def instantiateFrame (scope : Frame.Source → Frame.Source) (resolve : String → Option String)
-    (target : Proc) (entry : ProcedureName × Frame.Source) : Frame.Source :=
-  {scope entry.2 with resolve,inst := familyTypes entry.1 target}
-
-/-- Prefer a directly named declaration. Only generated workers need
-    the reverse search through possible enclosing frames. -/
-def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (entries : FrameEntries)
-    (resolve : String → Option String) (scope : Frame.Source → Frame.Source := id) : WorkerReader :=
-  let named := Analysis.NameIndex.firstResult (fun entry => resolve entry.1.name) entries.toList
-  ⟨fun target => do
-    let source := instantiateFrame scope resolve target
-    if let some entry ← named.get target.name then
-      return some (.framed (← bindLayouts layouts file (source entry)))
-    entries.findSomeRevM? fun entry => do
-      let s := source (← entry)
-      unless mayLift target s do return none
-      lifted file target (← bindLayouts layouts file s)⟩
-
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
-    (file : String) (types : Surface.Frame.TypeNames) (resolve : String → Option String) : WorkerReader :=
-  chooseFrame layouts file frames resolve fun source => {source with environment,types}
 
 namespace LogicalSource
 

@@ -3,7 +3,8 @@ import Vive.Compiler.Correspondence.Sources.Packages
 import ViveProofs.Parser.Layout.Retained.Files
 
 /-! Package lookups select the first admitted image publishing the
-    checked worker. Its direct snapshot supplies the logical body. -/
+    checked worker. A logical body comes from that image's direct
+    snapshot at its original file and line. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence
 open Vive.Compiler.Package (Admitted)

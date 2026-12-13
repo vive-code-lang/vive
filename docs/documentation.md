@@ -42,7 +42,7 @@ to resolve discrepancies between the guide, the specification and a real call.
 | Changed behavior | Where to test transfer |
 | --- | --- |
 | Parameters, tuple order, errors or cleanup | [Procedure exits](agent-guide.md#2-design-a-procedure-from-its-exits) and the caller that observes the refused state |
-| Numeric types, bytes or indexing | [Arithmetic](agent-guide.md#3-choose-arithmetic-before-writing-expressions), [wire formats](agent-guide.md#6-parse-and-write-bytes) and the corresponding [value module](agent-guide.md#13-write-braced-value-functions) |
+| Numeric types, bytes or indexing | [Arithmetic](agent-guide.md#3-choose-arithmetic-before-writing-expressions), [wire formats](agent-guide.md#6-parse-and-write-bytes) and the corresponding [domain or variant](agent-guide.md#13-choose-a-numeric-domain-or-a-variant) |
 | A type, collection or generic method | [Borrowed results](agent-guide.md#5-represent-data-and-lend-it-to-a-caller), [collection calls](agent-guide.md#9-use-the-standard-collections) and a concrete specialization |
 | Dispatch, code generation or a primitive | [Interfaces](agent-guide.md#10-share-a-contract-without-hiding-effects), [declaration families](agent-guide.md#11-generate-repeated-code-from-one-source) and [physical procedures](agent-guide.md#15-read-or-write-a-physical-core-procedure) |
 | Commands, providers or exports | [First project](agent-guide.md#1-choose-a-source-form-and-run-it), [native command](agent-guide.md#12-write-a-native-command-and-join-work), [package caller](agent-guide.md#16-package-and-export-a-stable-boundary) and the [repair procedure](agent-guide.md#17-repair-the-first-failing-boundary) |

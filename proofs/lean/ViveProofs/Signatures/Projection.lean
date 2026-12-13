@@ -84,4 +84,25 @@ theorem Produced.matches (h : Produced r ms types i) : r.entry.all (· == i.name
   rw [(display_origin done).1]
   exact match_
 
+/-- A template can come from a dependency, but every displayed name
+    and import path belongs to the requested package. -/
+theorem template_origin (ok : r.forms ms = .ok rows) (hit : row ∈ rows) :
+    ∃ (defs : Templates) (e : ExportedName) (label : String), Compiler.Package.readTemplates r.templates = .ok defs ∧
+      (e.symbol,row.family) ∈ defs ∧ row.family.exported ∧ !row.family.assembly ∧
+      e.source ∈ ms ∧ e.source.package = r.identity ∧ e.source.exports.templates[e.localName]? = some e.symbol ∧
+      Source.templateName? e.localName row.family = some label ∧ row.name = {e with localName := label}.name ∧
+      row.scope = "package" ∧ row.imported? = some e.source.qualifiedName ∧ r.entry.all (· == row.name) := by
+  obtain ⟨defs,read,done⟩ := Core.Result.bind_ok ok
+  cases Except.ok.inj done
+  obtain ⟨e,published,got⟩ := List.mem_filterMap.mp hit
+  obtain ⟨m,root,key⟩ := (exported_iff _).mp published
+  obtain ⟨f,found,more⟩ := Option.bind_eq_some.mp got
+  have member := (inserted _ {} found).resolve_right (by simp)
+  cases yes : f.exported && !f.assembly <;> simp [guard,failure,yes] at more
+  obtain ⟨label,name,more⟩ := Option.bind_eq_some.mp more
+  cases wanted : r.entry.all (· == {e with localName := label}.name) <;> simp [guard,failure,wanted] at more
+  cases more
+  obtain ⟨pub,ordinary⟩ := Bool.and_eq_true_iff.mp yes
+  exact ⟨defs,e,label,read,member,pub,ordinary,m,root,key,name,rfl,rfl,rfl,wanted⟩
+
 end ViveProofs.Signatures
