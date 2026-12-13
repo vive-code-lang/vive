@@ -5,6 +5,23 @@ from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_generated_product_fields(self):
+        fn = self.export("""places: word
+static table Channels
+  red 5, green 2, blue 0
+resource Pulse ..Channels:u8 n=7
+record Meter
+  ..Channels:u8
+  count
+  derive forget
+pub fn caller(x:word) -> a b c:word
+  meter := Meter(4, 3, 2, x)
+  pulse := Pulse(1, 2, 3)
+  unpack pulse r g blue n
+  return word(meter.blue), meter.count, n + word(r)
+""", [WORD])
+        assert observe(fn, 9) == (2, 9, 8)
+
     def test_move_opened_field(self):
         source = SOURCE.with_name("opened_moves.vive").read_text()
         fn = self.export(source, [WORD, WORD])
