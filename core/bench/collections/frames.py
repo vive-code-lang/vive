@@ -20,7 +20,7 @@ frame Crate data:owner value:word secret:word
   state capacity value
 end
 
-proc crate_init in %Crate.capacity ok %Crate err %Crate.capacity
+pub proc crate_init in %Crate.capacity ok %Crate err %Crate.capacity
   alloc data value else refused
   set secret 42
   return ok
@@ -28,24 +28,24 @@ refused:
   return err
 end
 
-private proc reveal in %Crate ok = err =
+proc reveal in %Crate ok = err =
   set value secret
   return ok
 end
 
-proc crate_read in %Crate ok = err =
+pub proc crate_read in %Crate ok = err =
   tail reveal
 end
 
-proc crate_drop in %Crate ok %Crate.empty err %Crate.empty
+pub proc crate_drop in %Crate ok %Crate.empty err %Crate.empty
   cleanup
   return ok
 end
 """
 
 CLIENT = """\
-import crate.vive
-proc main in %Crate.empty spare answer ok answer:word err -
+import crate (crate_init, crate_read, crate_drop)
+pub proc main in %Crate.empty spare answer ok answer:word err -
   alloc spare 1 else spare_failed
   store spare 0 73 else spare_only
   set value 1
@@ -82,22 +82,22 @@ end
 frame Scratch local:word
 end
 
-private proc helper in data:owner value ok data:owner value:word err data:owner value:word
+proc helper in data:owner value ok data:owner value:word err data:owner value:word
   set value 9
   return ok
 end
 
-proc method in %Receiver value ok %Receiver value:word err %Receiver value:word
+pub proc method in %Receiver value ok %Receiver value:word err %Receiver value:word
   set value 9
   return ok
 end
 
-proc project in data:owner %Result.empty ok data:owner %Result err data:owner %Result
+pub proc project in data:owner %Result.empty ok data:owner %Result err data:owner %Result
   set value 9
   return ok
 end
 
-proc wrapped in data:owner value %Scratch.empty ok data:owner value:word err data:owner value:word
+pub proc wrapped in data:owner value %Scratch.empty ok data:owner value:word err data:owner value:word
   set value 0
   load local data 0 else empty
   add value local 1
@@ -107,7 +107,7 @@ empty:
   return err
 end
 
-private proc main in - ok - err -
+proc main in - ok - err -
   return ok
 end
 """
@@ -185,15 +185,15 @@ def check_direct_calls(root, binaries):
     for opcode in ("call", "call.isolated", "call.permit[]"):
         source.write_text(f"""frame Product with:word else:word
 end
-private proc echo in %Product scratch?:owner ok %Product err %Product
+proc echo in %Product scratch?:owner ok %Product err %Product
   return ok
 end
-proc caller in %Product scratch ok %Product err %Product
+pub proc caller in %Product scratch ok %Product err %Product
 start: {opcode} echo %Product scratch -> done failed
 done: return ok
 failed: return err
 end
-proc scalar in x:word y:word result?:word scratch ok = result err =
+pub proc scalar in x:word y:word result?:word scratch ok = result err =
   {opcode} echo x => result y scratch ?
   return ok
 end
@@ -230,7 +230,6 @@ def check_rejections(root, binaries):
     private = r"private|hidden|not exposed|not visible|unknown (slot|procedure)"
     shape = r"frame|nominal"
     raw = "data:owner value:word secret:word"
-    vector = CORE / "std/vector.vive"
     cases = [
         ("hidden read", "%Crate", "  set value secret\n  return ok", private, "secret"),
         ("hidden write", "%Crate", "  set secret 9\n  return ok", private, "secret"),
@@ -251,9 +250,9 @@ def check_rejections(root, binaries):
     source = root / "rejected.vive"
     for name, frame, body, reason, subject in cases:
         exports = {"raw constructor": raw, "raw return as frame": "%Crate"}.get(name, "=")
-        imports = "import crate.vive\n"
+        imports = "import crate (crate_init, crate_read, crate_drop)\n"
         if name == "vector as deque":
-            imports += f"import {os.path.relpath(vector, root)}\n"
+            imports += "import std.sequence (seq_push_front)\n"
         source.write_text(imports + IMPOSTOR +
                           "proc fake_read in %Crate ok = err =\n  return ok\nend\n"
                           "proc left in guard:word ok = err =\n  return ok\nend\n" +
@@ -261,7 +260,7 @@ def check_rejections(root, binaries):
                           f"proc probe in {frame} ok {exports} err =\n{body}\nend\n")
         rejected(binaries / "vive", source, name, reason, subject)
     (root / "other.vive").write_text("frame Crate word:word\nend\n")
-    source.write_text("import crate.vive\nimport other.vive\nproc probe in - ok - err -\n  return ok\nend\n")
+    source.write_text("import crate (crate_init, crate_read, crate_drop)\nimport other\nproc probe in - ok - err -\n  return ok\nend\n")
     rejected(binaries / "vive", source, "duplicate frame from two imports", r"duplicate|already declared", "Crate")
     return len(cases) + 1
 

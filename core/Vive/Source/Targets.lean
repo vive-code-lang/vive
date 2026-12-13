@@ -21,6 +21,8 @@ def indices : List String → List Nat
   | "fork" :: _ | "bind" :: _ => [1,2]
   | "match" :: "call" :: _ => [2]
   | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
+  | "dispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "with")
+  | "taildispatch" :: _ :: "in" :: targets => List.range' 3 (targets.idxOf "->")
   | op :: _ => if op.startsWith "call.permit[" then [1] else []
   | [] => []
 
