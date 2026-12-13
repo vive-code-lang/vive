@@ -307,7 +307,7 @@ def session(work):
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
-    assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, utf16("  /* 🍋 */ "))
+    assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, utf16("  /* 🍋 */ return "))
                for r in middle_reports if r["diagnostics"]), middle_reports
     assert any(r["version"] == 3 and r["diagnostics"] for r in middle_reports)
     assert not middle_reports[-1]["diagnostics"]
