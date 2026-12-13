@@ -19,20 +19,18 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   header : capturedText.headers[row.number]? = some h
   indexed : row? (all capturedText.text) row.number = some row
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
-  extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
-  parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
+  extent : CoreSyntax.Logical.Capture capturedText.text (row.through h.trailing) (indented (row.through h.trailing)).1 (indented (row.through h.trailing)).2
+  parsed : Body h file (indented (row.through h.trailing)).1 ((row.through h.trailing).number+1) tables capturedText.sites body.toScopedBody
   ambientExits : h.exits (ambient capturedText.text capturedText.sites row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
     ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes (headerTypes capturedText h)) row h s.body := by
   obtain ⟨line,h,owner,stored,at_,route⟩ := capture
-  obtain ⟨row,_,key,number,_⟩ := at_.interval
-  have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
+  obtain ⟨row,key,number,span,parsed⟩ := at_.source
   have body : s.body = owner.body := route.body
-  refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,?_,?_,?_⟩
-  · rw [←exact_]; exact (numbered key).2
+  refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,span,?_,?_⟩
   · have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
-    rw [←exact_,number,body,shapes]; exact at_.source
+    rw [body,shapes]; exact parsed
   · rw [number,body]; exact at_.ambientExits
 
 theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h body)
@@ -45,7 +43,7 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
   let exits := h.exits h.arithmetic h.qualifier
   let ds ← Frame.lower ctx.path ctx.file h.declaration {body with logical := exits} s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
     (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
-  return (s.appendFrame ds,row.after.extent (indented row).2)
+  return (s.appendFrame ds,row.after.extent (indented (row.through h.trailing)).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h) s.blocks.shapes ctx.calls.nominals) row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
@@ -54,7 +52,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collect
   unfold Context.logical
   rw [selected]
   simp only [beq_iff_eq,source.ordinary.1,source.ordinary.2,Bool.false_eq_true,if_false,pure_bind]
-  cases eq : indented row with
+  cases eq : indented (row.through h.trailing) with
   | mk text stop =>
     rw [eq,sites] at parsed
     simp only [Frame.Logical.lower,sites,parsed,run,eq,groups,bind_assoc]
@@ -77,7 +75,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     ctx.step row s = (do
       let ds ← Frame.lower ctx.path ctx.file h.declaration body s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
         (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) h)
-      return (s.appendFrame ds,row.after.extent (indented row).2)) := by
+      return (s.appendFrame ds,row.after.extent (indented (row.through h.trailing)).2)) := by
   rw [source.step headers sites chosen,run,mode,ns,source.ambientExits]
 
 end ViveProofs.Parser.Layout.Retained

@@ -12,7 +12,8 @@ def word_window(tmp):
     pkg.mkdir()
     (pkg / 'api.vive').write_text("""domain Index = 0..=4294967295
 fn inspect(data:span) -> value:Index
-pub fn run(data:span first last:Index):bool
+pub fn run(data:span
+           first last:Index):bool
 """)
     (pkg / 'core.vive').write_text("""implements inspect in data x?
   locals n:word
@@ -25,7 +26,9 @@ empty:
   return err
 end
 """)
-    (pkg / 'source.vive').write_text("""implements run(data,first,last)
+    (pkg / 'source.vive').write_text("""implements run(data,
+  first, last
+)
   match try inspect(data[first..last])
     ok(x) => return x == 1
     err => return false

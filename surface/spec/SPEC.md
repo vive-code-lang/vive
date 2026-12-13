@@ -210,6 +210,16 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 ### Declare inputs and the two exits
 
+Within a parenthesized header or inline expression, a newline separates
+tokens just like a space. An indented body starts after the complete header.
+For example, the newline separates the two input groups here.
+
+```vive
+pub fn add(left:word
+           right:word):word
+  return left +% right
+```
+
 In a function, a parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned.
 
 A leading `view` in a logical input group requests ordinary read access

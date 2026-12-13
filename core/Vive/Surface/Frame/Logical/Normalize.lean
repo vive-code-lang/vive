@@ -126,11 +126,11 @@ def nesting (before : Nat) (word : String) : Nat :=
 def mode (word : String) := ["edit","val","take","?"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
-  let name := Identifier.valid t.text (!g.inputs)
+  let name := Identifier.valid t.unquoted.text (!g.inputs)
   let complete := g.closed && (name || t.text == "?" || t.text == "..")
   let direct := g.kind == .bare && g.names &&
     (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
-  g.nesting == g.level && t.column > prior.endColumn &&
+  g.nesting == g.level && (t.line > prior.line || t.column > prior.endColumn) &&
     ![":","=","&","@",".","|"].contains prior.text && (complete || direct)
 
 def consume (g : Group) (prior t : Token) : Group :=

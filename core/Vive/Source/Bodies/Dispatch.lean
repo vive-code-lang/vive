@@ -38,9 +38,9 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
     if fileGroupDirective slice then return some .fileGroup
     if RowHead.begins slice ["module"] then return some .moduleHeader
     if RowHead.begins slice ["import","proc"] then return some .metadata
-    if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone then
+    if isHeaderDirective slice then return some .metadata
     return match headers[row.number]? with
       | some header => some (.logical header)
       | none => none

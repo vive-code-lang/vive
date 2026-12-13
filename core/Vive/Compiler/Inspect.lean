@@ -101,13 +101,15 @@ private def Point.inputLine? (site : Point) : Option (String × Array Surface.To
   let text ← (Source.Comments.read path authoredRow.slice.str).toOption
   let line ← if text == authoredRow.slice.str then pure authoredRow else rowAt? text authoredRow.number
   let h ← ({site with source := .ok (path,line)} : Point).header?
-  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented text h.after).number)
+  guard (Source.Bodies.logicalHead h.slice)
+  let (header,after_) ← (Source.Rows.tokens path h).toOption
+  guard (line.number ≤ (Source.Rows.endIndented text after_).number)
   let row := authoredRow.slice.toString
-  let tokens ← (Surface.lex "" line.slice.toString line.number).toOption
-  if h.number == line.number then
-    let marker ← Surface.Authoring.inlineMarker? tokens
-    return (row,tokens.filter (·.column > marker.column))
-  return (row,tokens)
+  if line.number ≤ after_.number then
+    let marker ← Surface.Authoring.inlineMarker? header
+    return (row,header.filter fun t => t.line == line.number &&
+      (t.line > marker.line || (t.line == marker.line && t.column > marker.column)))
+  return (row,← (Surface.lex "" line.slice.toString line.number).toOption)
 
 private def Point.proposals? (site : Point) (p : Checked) : Option (String × List RangeEdit) := do
   let q := site.original

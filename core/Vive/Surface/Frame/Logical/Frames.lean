@@ -15,6 +15,8 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
+  /-- Additional physical rows consumed before the indented body. -/
+  trailing : Nat := 0
   instructions : Bool := false
   masked : Bool := false
   codeNames : List CodeSelection := []

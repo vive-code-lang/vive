@@ -22,9 +22,9 @@ def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   let h := Logical.headerAt ctx r
   if h.instructions then
-    ctx.requirePlain r.number r.number = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = {}
+    ctx.requirePlain r.number (r.number+h.trailing) = .ok () ∧ {s with blocks.current := some h.declaration} = t ∧ skip = r.headerSkip h.trailing
   else if h.declaration.words.head? = some "extern" then
-    ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = {}
+    ∃ ds, Vive.Surface.Frame.Interface.elaborate ctx.calls h.declaration = .ok ds ∧ s.append ds = t ∧ skip = r.headerSkip h.trailing
   else Logical.Lowered ctx s text r t skip
 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
@@ -68,7 +68,7 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
   split
   · rename_i assembly
     unfold Logical.headerAt at assembly ⊢
-    cases checked : ctx.requirePlain r.number r.number with
+    cases checked : ctx.requirePlain r.number (r.number+ctx.headers[r.number]!.trailing) with
     | error _ => simp [Context.logical,assembly,checked,bind,Except.bind]
     | ok u => cases u; simp [Context.logical,assembly,checked,bind,Except.bind,pure,Except.pure,eq_comm]
   split

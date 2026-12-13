@@ -6,6 +6,7 @@ import Vive.Source.FrameSource
 import Vive.Source.Procedure
 import Vive.Source.Ambient
 import Vive.Source.Headers.CoreBody
+import Vive.Source.Rows.Tokens
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CodeColumns
@@ -53,7 +54,7 @@ structure Scope extends Settings where
   signatures : Frame.Logical.Signatures := {}
 
 inductive Entry where
-  | skip
+  | skip (trailing : Nat)
   | logical (h : Frame.Logical.Header)
   | group (stop : Cursor) (ds : Array Declaration)
 
@@ -66,10 +67,10 @@ structure State where
 def Context.initial (ctx : Context) : State := {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {}}}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
-  | .skip => (s,{})
+  | .skip n => (s,r.headerSkip n)
   | .logical h =>
     let inferred := if h.needsResultType then r.number :: s.inferred else s.inferred
-    ({s with headers := s.headers.insert r.number h,inferred},{})
+    ({s with headers := s.headers.insert r.number h,inferred},r.headerSkip h.trailing)
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
@@ -153,7 +154,8 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   return ({s with calls,shapes},ds)
 
 def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
-  let ts ← lex ctx.path r.slice.toString r.number
+  let first ← lex ctx.path r.slice.toString r.number
+  let ts ← Rows.continued ctx.path r first
   return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
 
 def checkAssemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Unit := do
@@ -212,33 +214,39 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) := do
   let input := if assembly then #[tokens[0]!.toSite.token "fn"] ++ tokens.extract 2 tokens.size
     else core.elim tokens (·.header tokens)
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures s.defaults s.qualifier #[] ctx.typeName?
+  let h := {h with trailing := tokens.back!.line - r.number}
   if assembly then assemblyHeader input h else core.elim (pure h) (·.bind h)
 
-def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
+def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option (String × Nat)) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
-  let tokens ← Surface.lex ctx.path r.slice.toString r.number
+  let (tokens,stop) ← Rows.tokens ctx.path r
   if (coreBody? tokens).isSome || (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
-  return some tokens[1]!.text
+  return some (tokens[1]!.text,stop.number - r.number)
 
 private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable)
     (exportedOnly : Bool) (h : Frame.Logical.Header) : Scope :=
   {s with calls := s.calls.declare name callable exportedOnly h.declaration.peer?,physicalBody := h.instructions}
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
-  if let some name ← ctx.hiddenName? r then
-    return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
+  if let some (name,trailing) ← ctx.hiddenName? r then
+    return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip trailing)
   let h ← ctx.header s r
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
-  return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .skip else .logical h)
+  return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .skip h.trailing else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)
   | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
   | _ => tables
+
+def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
+  let ts ← ctx.tokens r
+  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.types.resolve ctx.typeName?
+  return ({s with signatures := hdr.signatures,defaults := hdr.defaults},ts.back!.line-r.number)
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
   let slice := r.slice
@@ -275,9 +283,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if Bodies.isCodeSelection slice then
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
-  if Bodies.isSignatureDeclaration slice then
-    let headers ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r) ctx.types.resolve ctx.typeName?
-    return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts Bodies.ambientWords then
     let header := ctx.line r
     let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := header.words |
@@ -331,8 +336,8 @@ def providerFrame (row : Substring) : Bool :=
 
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   let slice := r.slice
-  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip)
-  if !Rows.topLevel slice then return (s,.skip)
+  if s.physicalBody then return ({s with physicalBody := procedureRow true slice},.skip 0)
+  if !Rows.topLevel slice then return (s,.skip 0)
   if mapHead slice then
     let (next,ds) ← ctx.mapping s r
     return (next,.group r.after ds)
@@ -347,8 +352,11 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let stop := Rows.endIndented slice.str r.after
     let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
+  if Bodies.isSignatureDeclaration slice then
+    let (next,n) ← ctx.signature s r
+    return (next,.group (r.through n).after #[])
   if logicalHead slice && !providerFrame slice then ctx.logical s r
-  else return (← ctx.ordinary s r,.skip)
+  else return (← ctx.ordinary s r,.skip 0)
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
   let ⟨scope,headers,inferred,interfaces⟩ := s

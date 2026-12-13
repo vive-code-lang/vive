@@ -71,13 +71,14 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
   if header.instructions then
-    ctx.requirePlain row.number row.number
-    return ({state with blocks.current := some header.declaration},{})
+    ctx.requirePlain row.number (row.number+header.trailing)
+    return ({state with blocks.current := some header.declaration},row.headerSkip header.trailing)
   if header.declaration.words.head? == some "extern" then
     let ds ← Surface.Frame.Interface.elaborate ctx.calls header.declaration
-    return (state.append ds,{})
-  let (body,stop) := Rows.indented row
-  let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
+    return (state.append ds,row.headerSkip header.trailing)
+  let last := row.through header.trailing
+  let (body,stop) := Rows.indented last
+  let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (last.number + 1)
     state.blocks.shapes ctx.calls state.blocks.framePlaces ctx.tables ctx.codes ctx.sites
   return (state.appendFrame group,row.after.extent stop)
 

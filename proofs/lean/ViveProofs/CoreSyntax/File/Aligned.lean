@@ -85,12 +85,12 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       unfold LogicalStep at h
       dsimp only at h
       split at h
-      · obtain ⟨_,_,rfl⟩ := h; rwa [no_advance]
+      · obtain ⟨_,_,rfl⟩ := h; exact at_.headerSkip pos _
       split at h
-      · obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
+      · obtain ⟨_,_,_,rfl⟩ := h; exact at_.headerSkip pos _
       · obtain ⟨_,_,_,span,_,_,eq⟩ := h
         rw [eq]
-        exact span.resume pos at_
+        exact span.resume (pos.through _) (at_.through pos _)
     | instructions d =>
       dsimp only at h
       split at h

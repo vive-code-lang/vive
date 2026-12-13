@@ -157,13 +157,14 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let sig ← declaredProc d.name
   if h.instructions || h.declaration.words.head? == some "extern" then return none
   let some (row,prior) := row? doc.rows.get line | return none
-  let body := (Source.Rows.indented row).1
+  let last := row.through h.trailing
+  let body := (Source.Rows.indented last).1
   if !own && (body.splitOn "fn").length ≤ 1 && !generatedOwner target d then return none
   let scope ← prior
   let types := sig.params.foldl Surface.Frame.TypeNames.erase doc.snapshot.names.types
   let codes := Surface.Frame.Logical.CodeScope.forHeader doc.env.codes types doc.env.calls h
   let environment := {doc.env with codes,shapes := scope.shapes}
-  let body ← h.body doc.file body (row.number+1) (h.collections codes scope.shapes types) doc.snapshot.sites
+  let body ← h.body doc.file body (last.number+1) (h.collections codes scope.shapes types) doc.snapshot.sites
   let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params

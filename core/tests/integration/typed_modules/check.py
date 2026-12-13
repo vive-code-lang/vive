@@ -43,11 +43,24 @@ def lexical_imports(work):
     util = work / 'util'
     util.mkdir()
     (util / "steps.vive").write_text("""module util /* qualifier */ . steps
-pub fn next(x:word) -> y:word => x +% 1
+fn add(left:word /* ) */
+`val`:word
+):word
+  return left +% `val`
+signature Base(
+  x:word)
+pub fn next(
+  ..Base
+) -> y:word => add(x,
+                   1)?
 """)
     caller = work / 'step.vive'
     caller.write_text("import util.steps as s\npub fn increment(x:word):word => s.next(x)?\n")
     run_native_and_reference(work, caller, 'increment', [(4, 5)])
+    report = subprocess.check_output([BIN / 'vive', 'coverage', util / 'steps.vive', 'add'])
+    row, = json.loads(report)['exports']
+    assert row['location'].endswith('steps.vive:2'), row
+    assert row['proofs']['sourceProgram']['status'] == 'proved', row
 
     (util / 'bits.vive').write_text("module util.bits\npub fn flip(x:word):word => x == 0\n")
     (util / 'flag.vive').write_text("module util.flag\nimport util.bits\npub fn set():word => bits.flip(0)?\n")

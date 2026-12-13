@@ -40,7 +40,9 @@ class NormalByteTools(unittest.TestCase):
         self.assertFalse(list(self.path.parent.glob('.*.tmp')))
 
     def test_window_body_span_stops_before_the_next_function(self):
-        source = ('pub fn run(input:bytes, first last:word):word\n'
+        source = ('pub fn run(input:bytes,\n'
+                  '           first last:word\n'
+                  '):word\n'
                   '  return input[first..last].len\n'
                   'pub fn peek(input:bytes):word => input[0]\n')
         start, end = edit.body_span(source, 'run')

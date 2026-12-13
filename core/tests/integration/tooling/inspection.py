@@ -191,12 +191,14 @@ def forward_inputs():
 def commented_call(root):
     path = root / "comments.vive"
     path.write_text("""fn joined(first second:word):word => first + second
-pub/* é */fn pass(first second:word):word
+pub/* é */fn pass(
+  first second:word
+):word
   /* α
 pub fn hidden
 */return/* 中 */joined(first, second)? // units
 """)
-    result = query("inspect", path, "pass", "line:5", "--shorten")
+    result = query("inspect", path, "pass", "line:7", "--shorten")
     edit = result["shorter"]
     assert result["source"][edit["start"]:edit["stop"]] == "first, second"
     assert edit["trial"]["line"] == "*/return/* 中 */joined(..)? // units"

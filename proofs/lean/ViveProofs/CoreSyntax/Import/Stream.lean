@@ -7,8 +7,7 @@ import ViveProofs.CoreSyntax.File.Cursor
     depth zero terminates its tokens. Comments and literals advance by
     the full scalar span selected by the lexical grammar. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (FileImport)
-open Vive.Source.Rows (Cursor)
+open Vive.Source.Rows (Cursor rowTokens)
 open Vive.Surface (Site)
 open ViveProofs.Grammar.Lexer
 open ViveProofs.Text (Suffix width)
@@ -50,19 +49,19 @@ def Scanned (pos : Nat) (site : Site) (depth : Nat) (chars : List Char) (out : A
 private def continue_ (path s : String) (site : Site) (depth : Nat) (out : Array Vive.Surface.Token) :
     Continue (Array Vive.Surface.Token × Cursor) := fun pos line col word =>
   match word with
-  | none => FileImport.rowTokens path s pos line col depth out
-  | some w => FileImport.rowTokens path s pos line col (Vive.Surface.Frame.Logical.Rows.depthAfter w depth)
+  | none => rowTokens path s pos line col depth out
+  | some w => rowTokens path s pos line col (Vive.Surface.Frame.Logical.Rows.depthAfter w depth)
       (out.push (site.token w))
 
-theorem scanned (h : Suffix s pos chars) (scan : FileImport.rowTokens path s pos line col depth out = .ok (ts,stop)) :
+theorem scanned (h : Suffix s pos chars) (scan : rowTokens path s pos line col depth out = .ok (ts,stop)) :
     Scanned pos (.atPosition line col) depth chars out ts stop := by
   cases chars with
   | nil =>
-    rw [FileImport.rowTokens,dif_neg (by rw [h.empty]; omega)] at scan
+    rw [rowTokens,dif_neg (by rw [h.empty]; omega)] at scan
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj scan)
     exact ⟨_,_,_,.end_,by simp,by simp [stopAt,Site.atPosition]⟩
   | cons c cs =>
-    rw [FileImport.rowTokens,dif_pos h.inside,h.getByte] at scan
+    rw [rowTokens,dif_pos h.inside,h.getByte] at scan
     simp only [Bool.and_eq_true,beq_iff_eq,lead_eq (c:=c) (d:='\n') (by decide)] at scan
     by_cases e : depth = 0 ∧ c = '\n'
     · obtain ⟨rfl,rfl⟩ := e
@@ -80,7 +79,7 @@ theorem scanned (h : Suffix s pos chars) (scan : FileImport.rowTokens path s pos
     let after_ := advance site piece
     let word := (select c cs).emitted piece
     let more := word.elim out fun w => out.push (site.token w)
-    have run : FileImport.rowTokens path s (pos+width piece) after_.line after_.column (nesting depth word) more = .ok (ts,stop) := by
+    have run : rowTokens path s (pos+width piece) after_.line after_.column (nesting depth word) more = .ok (ts,stop) := by
       change k _ _ _ word = _ at scan
       cases hit : word <;> simpa only [k,continue_,more,nesting,hit,Option.elim] using scan
     obtain ⟨pre,tail,words,tokens,stored,ended⟩ := scanned (Suffix.advance (best.split ▸ h)) run
@@ -99,21 +98,21 @@ decreasing_by
 
 theorem Tokens.run (scan : Tokens chars site depth pre tail words) (h : Suffix text pos chars)
     (at_ : site = .atPosition line col) (out : Array Vive.Surface.Token) :
-    FileImport.rowTokens path text pos line col depth out =
+    rowTokens path text pos line col depth out =
       .ok ((out.toList ++ words).toArray,stopAt pos site pre tail) := by
   induction scan generalizing pos line col out with
   | end_ =>
-    rw [FileImport.rowTokens,dif_neg (by rw [h.empty]; omega)]
+    rw [rowTokens,dif_neg (by rw [h.empty]; omega)]
     simp [at_,stopAt,Site.atPosition]
     exact Array.ext' (by simp)
   | newline =>
-    rw [FileImport.rowTokens,dif_pos h.inside,h.getByte]
+    rw [rowTokens,dif_pos h.inside,h.getByte]
     simp only [Bool.and_eq_true,beq_iff_eq,lead_eq (c:='\n') (d:='\n') (by decide)]
     simp [at_,stopAt,Site.atPosition]
     exact Array.ext' (by simp)
   | @next depth c cs piece rest site pre tail ts open_ best _ _ ih =>
     subst site
-    rw [FileImport.rowTokens,dif_pos h.inside,h.getByte]
+    rw [rowTokens,dif_pos h.inside,h.getByte]
     simp only [Bool.and_eq_true,beq_iff_eq,lead_eq (c:=c) (d:='\n') (by decide),if_neg open_]
     let site := Site.atPosition line col
     let k := continue_ path text site depth out
@@ -130,7 +129,7 @@ theorem Tokens.run (scan : Tokens chars site depth pre tail words) (h : Suffix t
     cases hit : word <;> simpa [k,continue_,more,word,site,emitted,nesting,hit,List.append_assoc] using run
 
 theorem rowTokens_iff (h : Suffix text pos chars) :
-    FileImport.rowTokens path text pos line col depth out = .ok (ts,stop) ↔
+    rowTokens path text pos line col depth out = .ok (ts,stop) ↔
       Scanned pos (.atPosition line col) depth chars out ts stop := by
   refine ⟨scanned h,?_⟩
   rintro ⟨pre,tail,words,tokens,eq,rfl⟩

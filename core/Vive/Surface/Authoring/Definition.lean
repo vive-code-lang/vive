@@ -3,6 +3,7 @@ import Lean.Data.Json.FromToJson
 import Vive.Source.LineLexer
 import Vive.Surface.Document
 import Vive.Surface.Frame.Logical.Header
+import Vive.Surface.Frame.Logical.Rows
 
 namespace Vive.Surface.Authoring
 
@@ -43,14 +44,25 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     let structured := head.text == "fn" || Source.structuredProc lines[i]!.toSubstring ||
       (head.text == "implements" && row[2]?.any (·.text == "("))
     if structured then
-      let mut indented := false
+      let nesting := fun (n : Nat) (t : Token) => Frame.Logical.Rows.depthAfter t.text n
+      let mut depth := row.foldl nesting 0
+      let mut header := row
+      let mut next := i+1
       for j in [i+1:lines.size] do
+        if depth == 0 then break
+        depth := rows[j]!.foldl nesting depth
+        header := header ++ rows[j]!
+        stop := last j
+        next := j+1
+        body := chars.starts[next]?.getD stop
+      let mut indented := false
+      for j in [next:lines.size] do
         if rows[j]!.isEmpty then continue
         unless lines[j]!.front.isWhitespace do break
         indented := true
         stop := last j
       unless indented do
-        if let some marker := inlineMarker? row then body := offset chars marker
+        if let some marker := inlineMarker? header then body := offset chars marker
     else
       for j in [i+1:lines.size] do
         if Source.tokens lines[j]! == ["end"] then

@@ -11,15 +11,18 @@ open Compiler.Inspect
 /-- Cached headers include inline body tokens. Reuse a header only for edits
     below it, and stop before any later header whose offsets may have moved. -/
 private def identicalCaller (project : Project) (doc : Document) (file : String) (site : Point) (text : String) : Bool := Id.run do
-  if site.location == site.original.decl.location then return false
   let some row := site.header? | return false
   let some capture := project.images.toList.findSome? (fun (_,image) => do
     let a ← (← image.toOption).admitted
     a.sources.direct[file]?) | return false
   let some (imports,prepared) := capture.bodyInputs? | return false
-  unless capture.text == doc.map.source && prepared.headers.contains row.number do return false
+  unless capture.text == doc.map.source do return false
+  let some h := prepared.headers[row.number]? | return false
+  let last := row.through h.trailing
+  let .ok (_,at_) := site.source | return false
+  if at_.number ≤ last.number then return false
   let read := fun src =>
-    let stop := Source.Rows.endIndented src row.after
+    let stop := Source.Rows.endIndented src last.after
     Source.parseCore (src.extract 0 ⟨stop.byte⟩) (some doc.path) imports prepared
   let .ok before := read capture.text | return false
   let .ok after := read text | return false

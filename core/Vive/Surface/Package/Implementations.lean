@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
 import Vive.Source.Rows.Indented
+import Vive.Source.Rows.Tokens
 import Vive.Source.Signature.Labels
 import Vive.Frontend.Header
 import Vive.Surface.Syntax.Lists
@@ -16,18 +17,20 @@ private abbrev Result := Except String
 structure Claim where
   name : String
   actuals : List String
+  trailing : Nat := 0
   raw : Bool := false
   expression : Array Token := #[]
 
 def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
   if let "implements" :: name :: "in" :: actuals := Source.lineTokens row.slice then
     return {name,actuals,raw := true}
-  let tokens ← lex file row.slice.toString row.number
+  let (tokens,after_) ← Source.Rows.tokens file row
   let parse : Parse Claim := do
     expect "implements"
     let name ← reference
     let params ← Parser.namesInParens
-    return {name := name.text,actuals := params.toList.map (·.text),expression := ← Frame.Logical.expressionTail}
+    return {name := name.text,actuals := params.toList.map (·.text)
+            trailing := after_.number-row.number,expression := ← Frame.Logical.expressionTail}
   return (← parse.finish {path := file,tokens}).1
 
 def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Result Header := do
@@ -51,7 +54,7 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
   let declaration := Frame.Logical.sourceDeclaration file site vis proc.name proc.cold frame.render frame
   let slots := args.filterMap fun f => if rename f.name == f.name then none else some (rename f.name,f.name)
   return {decl with
-    instructions := claim.raw, declaration := {declaration with sourceSlots := slots}
+    trailing := claim.trailing, instructions := claim.raw, declaration := {declaration with sourceSlots := slots}
     inputs := decl.inputs.map parameter, outputs := decl.outputs.map parameter
     failure := decl.failure.map rename, inputGroups := {}, expression := claim.expression}
 
@@ -80,14 +83,15 @@ def declarations (file src : String) (prepared : Source.FrameSource) : Result (S
     let some proc := h.declaration.procedure | continue
     let n := Source.Targets.name proc.name
     if contracts.contains n then throw s!"{file}:{row.number}: duplicate shared declaration '{n}'"
-    let body := (Source.Rows.indented row).1
+    let last := row.through h.trailing
+    let body := (Source.Rows.indented last).1
     let empty ← if body.trim.isEmpty then pure true else
-      (lex file body (row.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
+      (lex file body (last.number+1)).map fun ts => ts[0]?.any (·.text == "<eof>")
     unless h.declaration.words.head? == some "proc" && proc.frame.logical.isSome && h.expression.isEmpty && empty do
       throw s!"{file}:{row.number}: a shared function declares its signature without a body"
     (checkLenders proc.frame).mapError fun reason => s!"{file}:{row.number}: {reason}"
     contracts := contracts.insert n h
-    interfaces := interfaces.insert row.number (row.number,⟨row.after.byte⟩,#[])
+    interfaces := interfaces.insert row.number (last.number,⟨last.after.byte⟩,#[])
   return (contracts,{prepared with interfaces})
 
 abbrev ClaimState := SharedHeaders × Source.Bodies.Headers × List String

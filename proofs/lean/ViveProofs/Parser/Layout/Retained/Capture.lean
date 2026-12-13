@@ -3,6 +3,7 @@ import ViveProofs.Parser.Layout.Retained.Binding
 import ViveProofs.Parser.Layout.Retained.Scope
 import ViveProofs.Parser.Layout.Retained.Owners
 import ViveProofs.CoreSyntax.Logical.Capture
+import ViveProofs.CoreSyntax.File.Through
 
 /-! Provenance of the lexical tokens selected by a captured
     header. The declaration, code environment and expansion originate
@@ -17,20 +18,14 @@ open Vive.Surface.Package (FramedText)
 open Vive.Source.Rows (Row Cursor all indented)
 open LogicalSource (row?)
 
-def contents (text : String) (i : Nat) :=
-  ((row? (all text) i).map (fun row => (indented row).1)).getD ""
-
-def Interval (text : String) (line : Nat) :=
-  ∃ row stop, row? (all text) line = some row ∧ row.number = line ∧
-    CoreSyntax.Logical.Capture text row (contents text line) stop
-
-theorem numbered (key : row? (all text) line = some row) :
-    row.number = line ∧ CoreSyntax.Logical.Capture text row (contents text line) (indented row).2 := by
-  have same : contents text line = (indented row).1 := by simp [contents,key]
-  rw [same]
-  cases line with
-  | zero => cases key
-  | succ n => exact (CoreSyntax.Logical.indexed_iff key).mp rfl
+/-- The first row supplies the declaration site. Its last continuation
+    supplies the boundary and line number of the indented body. -/
+def Input (snapshot : FramedText) (file : String) (line : Nat) (h : Header)
+    (tables : Vive.Surface.Frame.Family.Scope) (body : Vive.Surface.Frame.Logical.ScopedBody) :=
+  ∃ row, row? (all snapshot.text) line = some row ∧ row.number = line ∧
+    let last := row.through h.trailing
+    CoreSyntax.Logical.Capture snapshot.text last (indented last).1 (indented last).2 ∧
+      Body h file (indented last).1 (last.number+1) tables snapshot.sites body
 
 /-- Generic parameters shadow file-level nominal spellings. -/
 def headerTypes (snapshot : FramedText) (h : Header) :=
@@ -45,7 +40,6 @@ def headerCodes (env : Vive.Source.FrameInterface) (snapshot : FramedText) (h : 
 structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface.Frame.Codes)
     (resolve : String → Option String) (line : Nat) (h : Header) (owner : Frame.Source) : Prop where
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
-  interval : Interval snapshot.text line
   declaration : owner.declaration = h.declaration
   original : owner.enclosing = none
   unprojected : owner.slice? = none
@@ -54,7 +48,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Body h file (contents snapshot.text line) (line+1) (h.collections codes owner.environment.shapes (headerTypes snapshot h)) snapshot.sites owner.body.toScopedBody
+  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h)) owner.body.toScopedBody
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -86,16 +80,21 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
       obtain ⟨owner,made,ok⟩ := bind_ok ok
       obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
       have k := bound made
-      obtain ⟨number,span⟩ := numbered indexed
-      have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
+      have origin : row.number = line ∧ CoreSyntax.File.Authored captured.text row := by
+        cases line with
+        | zero => cases indexed
+        | succ n => exact CoreSyntax.File.lookup indexed
+      have span := (CoreSyntax.Logical.indented_iff (origin.2.through h.trailing)).mp rfl
       have types : headerTypes captured h =
           sig.params.foldl Vive.Surface.Frame.TypeNames.erase captured.names.types := by
         simp [headerTypes,found,read,Option.bind,Except.toOption]
       have at_ : AtHeader captured file (headerCodes environment captured h) resolve line h owner :=
-        ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,
+        ⟨by simpa using ordinary,k.decl,k.enclosing,k.slice,k.resolve,
           by rw [headerCodes,types]; exact k.codes, k.expansion,by rw [types]; exact k.types,
           k.imports.trans (preceding_imports readScope),
-          by rw [headerCodes,types,k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
+          by
+            rw [headerCodes,types,k.body,k.shapes]
+            exact ⟨row,indexed,origin.1,span,(body_iff h).mp b⟩,
           by rw [k.body,arithmetic,prefix_],
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
@@ -167,7 +166,7 @@ theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Body header file (contents snapshot.text line) (line+1) (header.collections (codes header) s.environment.shapes (headerTypes snapshot header)) snapshot.sites s.body.toScopedBody ∧
+      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header)) s.body.toScopedBody ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h

@@ -16,7 +16,9 @@ pub fragment Reply(syntax item)
   return item
 pub fn narrow() -> n:word
   expand Reply(item)
-pub fn choose(flag:word) -> out:word
+pub fn choose(
+  flag:word
+) -> out:word
   if (flag != 0) return 2
   let x:word
   x = flag
@@ -83,6 +85,10 @@ pub fn nested(flag:word):word
     proposed.extend([span(slot, bound), span('fn name', 'fn tiny')])
     proposed.extend([span('β', 'γ'), span('flag != 0', '('), span('pub fn narrow()', 'pub fn narrow(')])
     changes = directory / 'changes.json'
+    changes.write_text(json.dumps([span('flag:word', 'flag: word'), span('flag:word', 'other:word')]))
+    report = invoke(root, directory / 'cache', 'inspect', '--edits', changes, '--explain')
+    assert report['trials'] == [True, False] and report['joint'], report
+    assert report['reasons']['1']['kind'] == 'header', report
     changes.write_text(json.dumps(proposed))
     report = invoke(root, directory / 'cache', 'inspect', '--edits', changes)
     # The second expansion binds an unannotated item as word, changing its frame.

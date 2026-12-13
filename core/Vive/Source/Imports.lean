@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Qualified
 import Vive.Source.Comments
+import Vive.Source.Rows.Tokens
 import Vive.Source.PathLiteral
 import Vive.Source.Paths
 import Vive.Source.Syntax
 import Vive.Source.Visibility
 import Vive.Std.Manifest
 import Vive.Surface.Frame.Callable
-import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Syntax.Lists
 
 /-! Each import binds a lexical qualifier and an optional list of exact
@@ -94,24 +94,8 @@ def declaration : Parse (Array FileImport) := do
   expect "<eof>"
   return items
 
-/-- Stop at the first exposed line break outside parentheses. The lexer
-    consumes complete comments and quoted paths, including embedded punctuation. -/
-def rowTokens (path source : String) (pos line column depth : Nat) (out : Array Token) :
-    Except String (Array Token × Rows.Cursor) :=
-  let site := Site.atPosition line column
-  let done := fun stop => .ok (out.push (site.token "<eof>"),stop)
-  if h : pos < source.utf8ByteSize then
-    if depth == 0 && source.getUtf8Byte pos h == Lexer.ascii '\n' then done ⟨pos+1,line⟩
-    else Lexer.scanStep source path pos line column h fun i l c spelling =>
-      match spelling with
-      | none => rowTokens path source i.val l c depth out
-      | some word => rowTokens path source i.val l c (Frame.Logical.Rows.depthAfter word depth) (out.push (site.token word))
-  else done (if column == 1 then ⟨pos,line-1⟩ else ⟨pos+1,line⟩)
-termination_by source.utf8ByteSize - pos
-decreasing_by all_goals have := i.property; omega
-
 @[inline] def parseRow (read : Parse α) (path : String) (row : Rows.Row) : Except String (α × Rows.Extent) := do
-  let (ts,stop) ← rowTokens path row.slice.str row.slice.startPos.byteIdx row.number 1 0 #[]
+  let (ts,stop) ← Rows.tokens path row
   let (value,_) ← Pass.finish read {path,tokens := ts}
   return (value,row.after.extent stop)
 

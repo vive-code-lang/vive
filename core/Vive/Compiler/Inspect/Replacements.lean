@@ -237,8 +237,11 @@ private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : H
 private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.ReaderInputs)
     (prepared : Source.FrameSource) (source : String) (plans : Plan) : Except String (Std.HashMap Nat HeaderReader) := do
   let some inputs := inputs | return {}
-  let requested := fun n => (proposals plans ctx.path (ctx.sites[n-1]?.getD {number := n})).isSome
-  unless ctx.headers.toList.any (fun (n,_) => requested n) do return {}
+  let requested := fun n (h : Header) => Id.run do
+    for i in [n:n+h.trailing+1] do
+      if (proposals plans ctx.path (ctx.sites[i-1]?.getD {number := i})).isSome then return true
+    return false
+  unless ctx.headers.toList.any (fun (n,h) => requested n h) do return {}
   let bindings := inputs.bindings ctx.path
   let bindings := prepared.expansion.elim bindings bindings.expanded
   let imported := inputs.imports.getD ctx.path {}
@@ -246,7 +249,7 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
     bindings with file := ctx.file, exportedOnly := false, locate := id, imported }
   let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
     let (state,skip) ← headers.step row state
-    let parsers := if ctx.headers.contains row.number && requested row.number then
+    let parsers := if ctx.headers[row.number]?.any (requested row.number) then
         parsers.insert row.number (reader headers state.scope)
       else parsers
     return ((state,parsers),skip)) {} (headers.initial,({} : Std.HashMap Nat HeaderReader))
@@ -283,8 +286,8 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
     (plans : Plan) (parser : Option HeaderReader)
     (allowLocalRenaming explain : Bool) : Reads := Id.run do
   if original.isEmpty then return reads
-  let (body,_) := Source.Rows.indented row
-  let source := row.slice.toString ++ "\n" ++ body
+  let stop := Source.Rows.endIndented row.slice.str (row.through authored.trailing).after
+  let source := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
   let doc := Document.ofString source
   let shape := declaration allowLocalRenaming
   let before := original.map shape
@@ -327,7 +330,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           | .error msg => return refused msg
         let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
         let mut header := authored
-        if i == 0 then
+        if i ≤ authored.trailing then
           let some parse := parser | return reject "header" "No reader for this header."
           let changed ← match parse row' with
             | .ok h => pure h
@@ -335,7 +338,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           if !sameHeader authored changed then
             return if explain then reject "header" (headerDifference authored changed) else .changed
           header := changed
-        if (Source.Rows.endIndented src row'.after).byte < src.utf8ByteSize then
+        if (Source.Rows.endIndented src (row'.through header.trailing).after).byte < src.utf8ByteSize then
           return reject "scope" "Keep the replacement inside one logical function."
         let first := pos-1
         let removed := (edit.original.splitOn "\n").length

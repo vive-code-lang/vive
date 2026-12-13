@@ -18,7 +18,8 @@ def Read (ctx : Context) (s : Scope) (r : Row) (h : LogicalHeader) :=
     let core := Vive.Source.Headers.coreBody? ts
     let inputs := if assembly then #[ts[0]!.toSite.token "fn"] ++ ts.extract 2 ts.size else core.elim ts (·.header ts)
     ∃ raw, Vive.Surface.Frame.Logical.parseTokens ctx.path ctx.file inputs s.signatures s.defaults s.qualifier #[] ctx.typeName? = .ok raw ∧
-      (if assembly then Vive.Source.Headers.assemblyHeader inputs raw else core.elim (pure raw) (·.bind raw)) = .ok h
+      let continued := {raw with trailing := ts.back!.line - r.number}
+      (if assembly then Vive.Source.Headers.assemblyHeader inputs continued else core.elim (pure continued) (·.bind continued)) = .ok h
 
 theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by
   simp [Context.header,Read,bind_iff,show ∀ u : Unit, u = () from fun _ => rfl]
@@ -31,13 +32,13 @@ def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   match ctx.hiddenName? r with
   | .error _ => False
-  | .ok (some name) => t = {s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)} ∧ entry = .skip
+  | .ok (some (name,trailing)) => t = {s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)} ∧ entry = .skip trailing
   | .ok none =>
     ∃ raw name c, Read ctx s r raw ∧
       let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.publicLabels.header h.declaration.publicLabels.procedure.get! = .ok (name,c) ∧
       t = {s with physicalBody := h.instructions, calls := s.calls.declare name c ctx.exportedOnly h.declaration.peer?} ∧
-      entry = if ctx.exportedOnly then .skip else .logical h
+      entry = if ctx.exportedOnly then .skip h.trailing else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by
   unfold Context.logical Logical
@@ -45,9 +46,9 @@ theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .o
   | error msg => simp [bind,Except.bind]
   | ok hidden =>
     cases hidden with
-    | some n => simp [bind,Except.bind,pure,Except.pure,eq_comm]
+    | some n => cases n; simp [bind,Except.bind,pure,Except.pure,eq_comm]
     | none =>
-      simp only [show ∀ (k : Option String → Except String (Scope × Entry)), (Except.ok none >>= k) = k none from fun _ => rfl]
+      simp only [show ∀ (k : Option (String × Nat) → Except String (Scope × Entry)), (Except.ok none >>= k) = k none from fun _ => rfl]
       simp only [pure_bind,bind_iff,Prod.exists,header_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
       unfold renamed
       simp only [eq_comm,exists_and_left,true_and,exists_const]

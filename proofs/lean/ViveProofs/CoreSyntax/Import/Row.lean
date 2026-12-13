@@ -20,7 +20,7 @@ variable {read : Parse α} {value : α}
 
 theorem read_iff (pos : File.Authored text r) :
     FileImport.parseRow read path r = .ok (value,skip) ↔ Read read path text r value skip := by
-  unfold FileImport.parseRow
+  unfold FileImport.parseRow Vive.Source.Rows.tokens
   rw [pos.source]
   constructor
   · intro ok

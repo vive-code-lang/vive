@@ -1,0 +1,35 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Rows
+import Vive.Surface.Frame.Logical.Rows
+
+namespace Vive.Source.Rows
+open Surface
+
+/-- Stop at the first exposed line break outside parentheses. The lexer
+    consumes complete comments and quoted paths, including embedded punctuation. -/
+def rowTokens (path source : String) (pos line column depth : Nat) (out : Array Token) :
+    Except String (Array Token × Cursor) :=
+  let site := Site.atPosition line column
+  let done := fun stop => .ok (out.push (site.token "<eof>"),stop)
+  if h : pos < source.utf8ByteSize then
+    if depth == 0 && source.getUtf8Byte pos h == Lexer.ascii '\n' then done ⟨pos+1,line⟩
+    else Lexer.scanStep source path pos line column h fun i l c spelling =>
+      match spelling with
+      | none => rowTokens path source i.val l c depth out
+      | some word => rowTokens path source i.val l c (Frame.Logical.Rows.depthAfter word depth) (out.push (site.token word))
+  else done (if column == 1 then ⟨pos,line-1⟩ else ⟨pos+1,line⟩)
+termination_by source.utf8ByteSize - pos
+decreasing_by all_goals have := i.property; omega
+
+def tokens (path : String) (r : Row) :=
+  rowTokens path r.slice.str r.slice.startPos.byteIdx r.number 1 0 #[]
+
+/-- The keyword and name of a declaration belong to its first physical
+    row. Its signature or inline body can open a parenthesized continuation. -/
+def continued (path : String) (r : Row) (ts : Array Token) : Except String (Array Token) := do
+  let depth := ts.foldl (fun n t => Frame.Logical.Rows.depthAfter t.text n) 0 (start := 2)
+  if depth == 0 || r.after.byte ≥ r.slice.str.utf8ByteSize then return ts
+  let (more,_) ← rowTokens path r.slice.str r.after.byte (r.number+1) 1 depth #[]
+  return ts.pop ++ more
+
+end Vive.Source.Rows

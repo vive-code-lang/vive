@@ -125,8 +125,10 @@ adjacent scalars. `Comments.Inspection.rows` counts LF boundaries within
 maximal lexical spans through the last continued row.
 `Comments.scalar` relates each original character to the lexical input
 of the import and declaration readers. Literal assembly rows keep their marker text.
-For an indented logical declaration, `Logical.indexed_iff` recovers
-the exact authored body text and cursor from its row number.
+`Headers.tokens_iff` derives header tokens from the declaration row
+and any parenthesized continuation. `Headers.header_site` retains the
+keyword on the first row. From the last header row, `Logical.indexed_iff`
+recovers the exact indented body text and cursor.
 `Logical.step_iff` relates the dispatch of its prepared header to
 that source span, its mixed lexical tokens and offside layout, and
 the declaration group returned by frame elaboration. `File.coreBodies_iff`

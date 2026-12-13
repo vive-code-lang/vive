@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Headers.Dimensions
+import ViveProofs.CoreSyntax.Headers.Continued
 import ViveProofs.CoreSyntax.Headers.Frame
 import ViveProofs.Parser.Headers.Point
 import ViveProofs.CoreSyntax.File.Fields
@@ -17,6 +18,26 @@ open Vive.Core.Result (bind_ok)
 open Parser.Headers (Tokens Point Initial Keyword)
 
 open Vive.Source.Headers (assemblyHeader assemblyPrefix coreBody? CoreBody)
+
+private theorem continued (start : Initial ts x)
+    (read : Vive.Source.Rows.continued path r ts = .ok full) : Initial full x := by
+  unfold Vive.Source.Rows.continued at read
+  dsimp only at read
+  split at read
+  · cases read; exact start
+  rename_i open_
+  have live : 2 < ts.size := by
+    by_cases short : ts.size ≤ 2
+    · have empty : ts.extract 2 ts.size = #[] := Array.extract_eq_empty_of_le (by omega)
+      rw [Array.foldl_eq_foldlM,Array.foldlM_start_stop,empty] at open_
+      simp at open_
+    · omega
+  simp only [pure_bind] at read
+  obtain ⟨⟨more,_⟩,_,done⟩ := bind_ok read
+  cases done
+  have kept {i : Nat} (hi : i < 2) : (ts.pop ++ more)[i]? = ts[i]? := by
+    simp [Array.getElem?_append,Array.getElem?_pop,show i < ts.size-1 by omega]
+  simpa only [Initial,Parser.Headers.Direct.word,kept (i := 0) (by omega),kept (i := 1) (by omega)] using start
 
 theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts) x := by
   have first {t : Vive.Surface.Token} (hit : ts[0]? = some t) : (dimensionTokens env ts)[0]? = some t :=
@@ -96,7 +117,8 @@ private theorem retained {flag : Bool} {core : Option CoreBody}
 theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toList) :
     Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
   obtain ⟨ts,read,_,h,reader,wrap⟩ := h
-  obtain ⟨tokens,lex,next_⟩ := bind_ok read
+  obtain ⟨head,lex,next_⟩ := bind_ok read
+  obtain ⟨tokens,more,next_⟩ := bind_ok next_
   cases next_
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lex_ok_iff.mp lex
@@ -105,7 +127,7 @@ theorem Read.point (h : Read ctx s r raw) (one : '\n' ∉ r.slice.toString.toLis
     split
     · exact before
     · exact Dimensions.initial before
-  have origin := parsed.point scan one (fun x before => first (same x before))
+  have origin := parsed.point scan one (fun x before => first (same x (continued before more)))
   obtain ⟨p,has,_⟩ := parsed.procedure
   obtain ⟨first,_,proc⟩ := retained wrap origin has
   simp only [renamed,TypeNames.declaration,proc]
