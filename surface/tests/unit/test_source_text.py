@@ -29,3 +29,7 @@ fn get
     def test_selected_tables_keep_declarations_and_uses(self):
         source = "private table K u8\n  1 2 3\nend\ntable Shift u8\n  4\nend\n"
         self.assertEqual(omit_payloads(source, {"K"}), (source.replace("  1 2 3\n", ""), 1))
+
+    def test_dedent_keeps_schema_and_following_instruction_block(self):
+        source = "pub table Price\n  columns unit:u16\n  40\npub proc f in x:word ok = err =\n  return ok\nend\n"
+        self.assertEqual(omit_payloads(source, {"Price"}), (source.replace("  40\n", ""), 1))

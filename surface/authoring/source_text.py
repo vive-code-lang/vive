@@ -2,7 +2,7 @@
 import re
 
 
-TABLE = re.compile(r"^((?:(?:private|policy) )?table (\S+) [^\n]+\n)(.*?)(^end(?=\n|$))", re.M | re.S)
+TABLE = re.compile(r"^(?:(?:pub|private|policy)\s+)?table\s+(\S+)")
 
 
 def omit_comments(text):
@@ -65,12 +65,21 @@ def omit_comments(text):
 
 def omit_payloads(text, names):
     removed = 0
-
-    def keep_declaration(match):
-        nonlocal removed
-        if names is None or match[2] in names:
+    selected = False
+    kept = []
+    for line in text.splitlines(keepends=True):
+        if selected:
+            row = line.strip()
+            if not row or row.startswith(("#", "//", "columns ")):
+                kept.append(line)
+                continue
+            # Older revisions can put numeric and byte literals at column 1.
+            if line[0].isspace() or row[0] in '-0123456789"' or row.startswith(('b"', 'be"')):
+                continue
+            selected = False
+        kept.append(line)
+        match = TABLE.match(line)
+        if match and (names is None or match[1] in names):
             removed += 1
-            return match[1] + match[4]
-        return match[0]
-
-    return TABLE.sub(keep_declaration, text), removed
+            selected = True
+    return "".join(kept), removed
