@@ -146,7 +146,7 @@ def check_fault(vive):
     assert p.returncode == 1 and not p.stdout, (p.stdout, p.stderr)
     loc = re.search(r"conformance\.vive:(\d+)", p.stderr)
     assert loc and "fault" in p.stderr.lower(), p.stderr
-    assert SOURCE.read_text().splitlines()[int(loc.group(1)) - 1].strip() == "fault", p.stderr
+    assert SOURCE.read_text().splitlines()[int(loc.group(1)) - 1].strip() == "fault()", p.stderr
     # Denying the helper's third allocation takes its ordinary error edge,
     # which the caller handles. Executing fault must never return that sentinel.
     reference(vive, "fault_probe", 999, denied=2)

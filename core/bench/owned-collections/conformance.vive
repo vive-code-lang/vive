@@ -1,665 +1,298 @@
 import std.small_buffer (EditSmall, SmallBuffer, small_assign, small_fill, small_items, small_push_reserved, small_reserve)
 import std.owned_vector (Vector, vector_resize_exact)
-import std.owned_hash_set (HashSet, set_contains, set_drop, set_erase, set_get, set_init, set_insert_if_absent, set_len, set_take)
-import std.owned_hash_map (HashMap, MapEntry, map_drop, map_get, map_init, map_insert_if_absent, map_len, map_open, map_put, map_remove_entry)
-import std.owned_deque (Deque, DequeEntry, deque_drop, deque_init, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
+import std.set as members
+import std.owned_map_storage (HashMap, map_get, map_init, map_insert_if_absent, map_len, map_open, map_put, map_remove_entry)
+import std.deque_storage (deque_init, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
 
-# Equal queries have independently allocated buffers. The C allocator records
-# the addresses of three-word Ticket and five-word Parcel payloads.
 methods small_assign, small_fill, small_items, small_push_reserved, vector_resize_exact
 pub record Ticket payload:owner
 pub record Parcel payload:owner
+type Tickets = members.Set<Ticket>
+type Pairs = HashMap<Ticket,Parcel>
+places: word
 
-proc ticket in item?:Ticket id:word ok item id err id
-  locals data:owner
-  owner.new data 3 else failed
-  owner.store data 0 id else owned
-  pack item data
-  return ok
-owned:
-  drop data
-failed:
-  return err
-end
+# Equal queries have independently allocated buffers. The native driver
+# identifies each live payload by its address and number of words.
+static table Payloads
+  ticket Ticket 3
+  parcel Parcel 5
 
-proc parcel in item?:Parcel id:word ok item id err id
-  locals data:owner
-  owner.new data 5 else failed
-  owner.store data 0 id else owned
-  pack item data
-  return ok
-owned:
-  drop data
-failed:
-  return err
-end
+static for name Item size in Payloads
+  fn {name} id -> item:Item
+    let data:owner
+    owner.new data size?
+    using on fail data
+    data[0] = id
+    pack item data
 
-proc read_ticket in item:Ticket id?:word ok id err -
-  locals data:owner
-  unpack item data
-  owner.load id data 0 else failed
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
-
-proc read_parcel in item:Parcel id?:word ok id err -
-  locals data:owner
-  unpack item data
-  owner.load id data 0 else failed
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+  fn read_{name} take item:Item -> id
+    unpack item data
+    using data
+    return data[0]
 
 # A refusal can replace an owned argument with a different allocation.
-proc consume_or_replace in data:owner spare:owner mode:word ok spare mode err data mode
-  eq mode 0 -> consume replace
-consume:
+fn consume_or_replace take data spare:owner, mode -> spare ! data
   drop data
-  return ok
-replace:
-  drop data
-  move spare data
-  return err
-end
+  if mode != 0
+    data = move spare
+    fail
 
-proc forward_ticket in item:Ticket spare:owner mode:word ok spare mode err item mode
-  locals data:owner
-  unpack item data
-  call consume_or_replace data spare mode else restore
-  return ok
-restore:
-  pack item data
-  return err
-end
+static table Forwarding
+  forward_ticket false
+  reuse_local true
 
-# Reusing the vacant local after closing the record must not overwrite its field.
-proc reuse_local in item:Ticket spare:owner mode:word ok spare mode err item mode
-  locals data:owner
-  unpack item data
-  call consume_or_replace data spare mode else restore
-  return ok
-restore:
-  pack item data
-  owner.new data 2 else done
-  drop data
-done:
-  return err
-end
+static for path overwrite in Forwarding
+  fn {path} take item:Ticket take spare:owner, mode -> spare ! item
+    unpack item data
+    if try consume_or_replace(move data, move spare, mode) return
+    pack item data
+    # Reusing the vacant local must leave the restored record untouched.
+    static if overwrite
+      if try owner.new data 2
+        drop data
+    fail
 
-proc forwarded_value in mode:word value?:word ok mode value err mode
-  locals item:Ticket spare:owner id:word
-  set id 11
-  call ticket item id else refused
-  owner.new spare 5 else release
-  owner.store spare 0 29 else broken_before
-  eq mode 2 -> reuse forward
-reuse:
-  call reuse_local item spare mode -> taken replaced
-forward:
-  call forward_ticket item spare mode -> taken replaced
-taken:
-  owner.load value spare 0 else broken_after
-  drop spare
-  add value value 100
-  return ok
-replaced:
-  call read_ticket item value else refused
-  add value value 200
-  return ok
-release:
-  drop item
-refused:
-  return err
-broken_before:
-  fault
-broken_after:
-  fault
-end
+  fn {path}_value mode -> value
+    item := ticket(11)?
+    let spare:owner
+    using on fail item
+      owner.new spare 5 ?
+    if !try owner.store spare 0 29 then fault()
+    if try {path}(move item, move spare, mode)
+      using spare
+      on fail fault()
+      return spare[0] + 100
+    return 200 + read_ticket(move item)?
 
-pub proc forwarded_owner in result?:word ok result err -
-  locals mode:word value:word
-  set mode 0
-  call forwarded_value mode result else failed
-  set mode 1
-  call forwarded_value mode value else broken
-  add result result value
-  drop value
-  set mode 2
-  call forwarded_value mode value else broken
-  add result result value
-  return ok
-failed:
-  return err
-broken:
-  fault
-end
+pub fn forwarded_owner -> result
+  first := forward_ticket_value(0)?
+  on fail fault()
+  return first + forward_ticket_value(1)? + reuse_local_value(2)?
 
-pub proc identity in result?:word ok result err -
-  locals set:HashSet<Ticket> item:Ticket stored:Ticket n:word id:word outcome:word equal:word
-  set n 0
-  call set_init<Ticket> set n else failed
-  set id 73
-  call ticket item id else discard
-  call set_insert_if_absent<Ticket> set item outcome else with_item
-  eq outcome 1 else discard
-  call ticket item id else discard
-  drop outcome
-  call set_insert_if_absent<Ticket> set item outcome else with_item
-  eq outcome 0 else discard
-  call ticket item id else discard
-  drop outcome
-  call set_contains<Ticket> set item outcome else with_item
-  eq outcome 1 else with_item
-  call set_take<Ticket> set item stored else with_item
-  call read_ticket stored equal else with_item
-  eq equal id else with_item
-  drop item
-  call ticket item id else discard
-  drop outcome
-  call set_contains<Ticket> set item outcome else with_item
-  eq outcome 0 else with_item
-  call set_take<Ticket> set item stored -> unexpected missing
-unexpected:
-  drop stored
-  jump with_item
-missing:
-  drop item
-  drop n
-  call set_len<Ticket> set n else discard
-  eq n 0 else discard
-  call set_drop<Ticket> set -> done failed
-done:
-  set result equal
-  return ok
-with_item:
-  drop item
-discard:
-  call set_drop<Ticket> set -> failed failed
-failed:
-  return err
-end
+pub fn identity -> result
+  let actual
+  using keys := members.init<Ticket>(0)?
+  guard members.insert_if_absent(edit keys, ticket(73)?)? == 1
+  guard members.insert_if_absent(edit keys, ticket(73)?)? == 0
+  using query := ticket(73)?
+    guard members.contains(&keys, &query) == 1
+    actual = read_ticket(members.take(edit keys, &query)?)?
+    guard actual == 73
+  using query := ticket(73)?
+    guard members.contains(&keys, &query) == 0
+    if try invoke members.take(edit keys, &query, unexpected)
+      drop unexpected
+      fail
+  guard members.len(&keys) == 0
+  return actual
 
-# A replacement preserves the resident key but drops its old value. Taking
-# the entry returns that key, the replacement value, and the caller's query.
-pub proc replacement in result?:word ok result err -
-  locals map:HashMap<Ticket,Parcel> k:Ticket v:Parcel stored:Ticket n:word id:word a:word b:word
-  set n 0
-  call map_init<Ticket,Parcel> map n else failed
-  set id 41
-  call ticket k id else discard
-  set n 11
-  call parcel v n else with_key
-  call map_put<Ticket,Parcel> map k v else with_pair
-  call ticket k id else discard
-  set n 29
-  call parcel v n else with_key
-  call map_put<Ticket,Parcel> map k v else with_pair
-  call ticket k id else discard
-  call map_remove_entry<Ticket,Parcel> map k stored v else with_key
-  call read_ticket stored a else with_pair
-  call read_parcel v b else with_key
-  drop k
-  call map_drop<Ticket,Parcel> map -> done failed
-done:
-  mul result a 100
-  add result result b
-  return ok
-with_pair:
-  drop v
-with_key:
-  drop k
-discard:
-  call map_drop<Ticket,Parcel> map -> failed failed
-failed:
-  return err
-end
+fn read_pair take key:Ticket take value:Parcel -> a b
+  let id
+  using on fail value
+    id = read_ticket(move key)?
+  return id, read_parcel(move value)?
 
-# Select unequal records mapping to the last slot of an eight-slot table.
-# This exercises both hash collisions and a probe chain that wraps at zero.
-proc collide in id:word item?:Ticket ok id item err id
-  locals h:word
-next:
-  add id id 1
-  call ticket item id else failed
-  value.hash h item
-  and h h 7
-  eq h 7 -> found again
-again:
-  drop item
-  jump next
-found:
-  return ok
-failed:
-  return err
-end
+# Replacing a value keeps the original key. Remove both resident owners
+# using a new query, which itself stays live until after both reads.
+pub fn replacement -> result
+  using map := map_init<Ticket,Parcel>(0)?
+  map_put(edit map, ticket(41)?, parcel(11)?)?
+  map_put(edit map, ticket(41)?, parcel(29)?)?
+  using query := ticket(41)?
+  key value := map_remove_entry(edit map, &query)?
+  a b := read_pair(move key, move value)?
+  return a * 100 + b
 
-# These two three-word strings collide even before the final hash mixer:
-# the second word cancels the difference introduced by the first FNV step.
-proc collision_ticket in item?:Ticket variant:word ok item variant err variant
-  locals data:owner
-  owner.new data 3 else failed
-  eq variant 0 -> packed different
-different:
-  owner.store data 0 1 else owned
-  owner.store data 1 1099511629791 else owned
-packed:
-  pack item data
-  return ok
-owned:
-  drop data
-failed:
-  return err
-end
+# Find distinct keys whose probe chains wrap through zero.
+fn collide edit id -> item:Ticket
+  while true
+    id += 1
+    item = ticket(id)?
+    let h
+    value.hash h item
+    if h & 7 == 7 return
+    drop item
 
-pub proc full_collision in result?:word ok result err -
-  locals set:HashSet<Ticket> a:Ticket b:Ticket saved:Ticket zero:word one:word left:word right:word
-  locals added:word actual:word
-  set zero 0
-  set one 1
-  call set_init<Ticket> set zero else failed
-  call collision_ticket a zero else discard
-  call collision_ticket b one else a_only
-  value.hash left a
-  value.hash right b
-  eq left right else both
-  call set_insert_if_absent<Ticket> set a added else both
-  eq added 1 else b_only
-  drop added
-  call set_insert_if_absent<Ticket> set b added else b_only
-  eq added 1 else discard
-  call collision_ticket a zero else discard
-  call set_erase<Ticket> set a else a_only
-  drop a
-  call collision_ticket b one else discard
-  call set_take<Ticket> set b saved else b_only
-  call read_ticket saved actual else b_only
-  drop b
-  call set_drop<Ticket> set -> done failed
-done:
-  set result actual
-  return ok
-both:
-  drop b
-a_only:
-  drop a
-  jump discard
-b_only:
-  drop b
-discard:
-  call set_drop<Ticket> set -> failed failed
-failed:
-  return err
-end
+# The second word cancels the difference introduced by the first FNV step.
+fn collision_ticket variant -> item:Ticket
+  let data:owner
+  owner.new data 3 ?
+  using on fail data
+  if variant != 0
+    data[0] = 1
+    data[1] = 1099511629791
+  return Ticket(move data)
 
-# Read through an immutable set after unlinks, free-slot reuse and refused growth.
-proc has_shared_ticket in set:HashSet<Ticket> query:Ticket present?:word ok set query present err set query
-  locals view:ref<HashSet<Ticket>> needle:ref<Ticket> resident:ref<Ticket>
-  ref.local view set
-  ref.local needle query
-  call set_get<Ticket> view needle resident else miss
-  drop resident
-  set present 1
-  jump done
-miss:
-  set present 0
-done:
-  drop needle
-  drop view
-  return ok
-end
+pub fn full_collision -> result
+  using keys := members.init<Ticket>(0)?
+  a := collision_ticket(0)?
+  let b:Ticket
+  let added
+  using on fail a
+    b = collision_ticket(1)?
+    using on fail b
+    let left right
+    value.hash left a
+    value.hash right b
+    guard left == right
+    added = members.insert_if_absent(edit keys, move a)?
+  using on fail b
+    guard added == 1
+    added = members.insert_if_absent(edit keys, move b)?
+  guard added == 1
+  using query := collision_ticket(0)?
+    members.erase(edit keys, &query)?
+  using query := collision_ticket(1)?
+  return read_ticket(members.take(edit keys, &query)?)?
 
-pub proc cluster in result?:word ok result err -
-  locals set:HashSet<Ticket> item:Ticket resident:Ticket n:word pos:word first:word second:word
-  locals added:word count:word actual:word
-  set n 0
-  set pos 0
-  set first 0
-  set second 0
-  set count 0
-  call set_init<Ticket> set n else failed
-loop:
-  lt count 6 -> fill seventh
-fill:
-  call collide pos item else discard
-  eq count 0 -> save_first next_key
-save_first:
-  set first pos
-  jump insert
-next_key:
-  eq count 1 -> save_second insert
-save_second:
-  set second pos
-insert:
-  call set_insert_if_absent<Ticket> set item added else with_item
-  eq added 1 else discard
-  drop added
-  add count count 1
-  jump loop
-seventh:
-  call collide pos item else discard
-  call set_insert_if_absent<Ticket> set item added -> grown refused
-grown:
-  eq added 1 else discard
-  drop added
-  drop n
-  call set_len<Ticket> set n else discard
-  eq n 7 else discard
-  call ticket item first else discard
-  call set_erase<Ticket> set item else with_item
-  call has_shared_ticket set item added else with_item
-  eq added 0 else with_item
-  drop added
-  call set_insert_if_absent<Ticket> set item added else with_item
-  eq added 1 else discard
-  call ticket item second else discard
-  call set_take<Ticket> set item resident else with_item
-  call read_ticket resident actual else with_item
-  eq actual second else with_item
-  drop item
-  drop n
-  call set_len<Ticket> set n else discard
-  eq n 6 else discard
-  call set_drop<Ticket> set -> ok_grown failed
-ok_grown:
-  add result 7000 n
-  return ok
-refused:
-  call read_ticket item actual else discard
-  eq actual pos else discard
-  set pos 0
-  set count 0
-verify_old:
-  lt count 6 -> check_old all_present
-check_old:
-  call collide pos item else discard
-  call has_shared_ticket set item added else with_item
-  eq added 1 else with_item
-  drop item
-  drop added
-  add count count 1
-  jump verify_old
-all_present:
-  drop n
-  call set_len<Ticket> set n else discard
-  eq n 6 else discard
-  call set_drop<Ticket> set -> ok_refused failed
-ok_refused:
-  add result 6000 n
-  return ok
-with_item:
-  drop item
-discard:
-  call set_drop<Ticket> set -> failed failed
-failed:
-  return err
-end
+fn present keys:&Tickets, query:&Ticket -> found
+  if try invoke members.get(keys, query, resident)
+    drop resident
+    return 1
+  return 0
 
-# The seventh insert grows a map holding six owned key/value pairs. If growth
-# is refused, read both incoming owners, then drain and verify all six old pairs.
-proc read_map_payload in map:HashMap<Ticket,Parcel> query:Ticket first?:word ok map query first err map query
-  locals view:ref<HashMap<Ticket,Parcel>> needle:ref<Ticket> parcel:ref<Parcel> data:ref<owner>
-  ref.local view map
-  ref.local needle query
-  call map_get<Ticket,Parcel> view needle parcel else miss
-  drop needle
-  ref.field data parcel payload
-  ref.load first data 0 else invalid
-  drop data
-  drop parcel
-  drop view
-  return ok
-invalid:
-  fault
-miss:
-  drop needle
-  drop view
-  return err
-end
+pub fn cluster -> result
+  using keys := members.init<Ticket>(0)?
+  pos := 0
+  first := 0
+  second := 0
+  for i in ..6
+    guard members.insert_if_absent(edit keys, collide(edit pos)?)? == 1
+    if i == 0 then first = pos
+    if i == 1 then second = pos
 
-pub proc map_growth in result?:word ok result err -
-  locals map:HashMap<Ticket,Parcel> key:Ticket value:Parcel resident:Ticket cap:word i:word
-  locals expected:word count:word added:word a:word b:word digest:word size:word
-  set cap 0
-  set i 1
-  set digest 0
-  call map_init<Ticket,Parcel> map cap else failed
-fill:
-  call ticket key i else discard
-  add expected 1000 i
-  call parcel value expected else with_key
-  eq i 7 -> seventh insert
-insert:
-  call map_insert_if_absent<Ticket,Parcel> map key value added else with_pair
-  eq added 1 else discard
-  drop added
-  add i i 1
-  jump fill
-seventh:
-  call map_insert_if_absent<Ticket,Parcel> map key value added -> grown refused
-grown:
-  eq added 1 else discard
-  set count 7
-  jump verify
-refused:
-  call read_ticket key a else with_value
-  call read_parcel value b else discard
-  eq a 7 else discard
-  eq b 1007 else discard
-  drop a
-  drop b
-  set count 6
-verify:
-  call map_len<Ticket,Parcel> map size else discard
-  eq size count else discard
-  set i 1
-drain:
-  le i count -> take last
-take:
-  call ticket key i else discard
-  call read_map_payload map key b else with_key
-  add expected 1000 i
-  eq b expected else with_key
-  drop b
-  call map_remove_entry<Ticket,Parcel> map key resident value else with_key
-  call read_ticket resident a else with_pair
-  call read_parcel value b else with_key
-  drop key
-  add expected 1000 i
-  eq a i else discard
-  eq b expected else discard
-  add digest digest a
-  add digest digest b
-  drop a
-  drop b
-  add i i 1
-  jump drain
-last:
-  drop size
-  call map_len<Ticket,Parcel> map size else discard
-  eq size 0 else discard
-  call map_drop<Ticket,Parcel> map -> done failed
-done:
-  set result digest
-  return ok
-with_pair:
-  drop value
-with_key:
-  drop key
-  jump discard
-with_value:
-  drop value
-discard:
-  call map_drop<Ticket,Parcel> map -> failed failed
-failed:
-  return err
-end
+  extra := collide(edit pos)?
+  if !try invoke members.insert_if_absent(edit keys, move extra, added)
+    guard read_ticket(move extra)? == pos
+    pos = 0
+    for i in ..6
+      using query := collide(edit pos)?
+      guard present(&keys, &query) == 1
+    n := members.len(&keys)
+    guard n == 6
+    return 6000 + n
 
-proc push_back in q:Deque<Ticket> id:word ok q id err q id
-  locals item:Ticket
-  call ticket item id else refused
-  call deque_push_back<Ticket> q item -> done returned
-done:
-  return ok
-returned:
-  drop item
-refused:
-  return err
-end
+  guard added == 1 && members.len(&keys) == 7
+  item := ticket(first)?
+  using on fail item
+    members.erase(edit keys, &item)?
+    guard present(&keys, &item) == 0
+    added = members.insert_if_absent(edit keys, move item)?
+  guard added == 1
+  using query := ticket(second)?
+    guard read_ticket(members.take(edit keys, &query)?)? == second
+  n := members.len(&keys)
+  guard n == 6
+  return 7000 + n
 
-pub proc ring in result?:word ok result err -
-  locals q:Deque<Ticket> item:Ticket cap:word id:word first:word front:word back:word returned:word
-  set cap 2
-  call deque_init<Ticket> q cap else failed
-  call deque_pop_back<Ticket> q item -> with_item empty
-empty:
-  set id 1
-  call push_back q id else discard
-  set id 2
-  call push_back q id else discard
-  call deque_pop_front<Ticket> q item else discard
-  call read_ticket item first else discard
-  set id 3
-  call push_back q id else discard
-  set id 4
-  call ticket item id else discard
-  call deque_push_front<Ticket> q item -> grown refused
-grown:
-  call deque_pop_back<Ticket> q item else discard
-  call read_ticket item back else discard
-  call deque_pop_front<Ticket> q item else discard
-  call read_ticket item front else discard
-  call deque_drop<Ticket> q -> ok_grown failed
-ok_grown:
-  mul result first 1000
-  mul back back 10
-  add result result back
-  add result result front
-  return ok
-refused:
-  call read_ticket item returned else discard
-  call deque_pop_front<Ticket> q item else discard
-  call read_ticket item front else discard
-  call deque_pop_back<Ticket> q item else discard
-  call read_ticket item back else discard
-  call deque_drop<Ticket> q -> ok_refused failed
-ok_refused:
-  mul result first 1000
-  mul returned returned 100
-  mul front front 10
-  add result result returned
-  add result result front
-  add result result back
-  return ok
-with_item:
-  drop item
-discard:
-  call deque_drop<Ticket> q -> failed failed
-failed:
-  return err
-end
+# If the seventh insert cannot grow the table, read both returned owners.
+# Then verify each old pair through an immutable loan and after removal.
+fn populate edit map:Pairs -> count
+  for i in 1..7
+    guard map_insert_if_absent(edit map, ticket(i)?, parcel(1000 + i)?)? == 1
+  key := ticket(7)?
+  let value:Parcel
+  using on fail key
+    value = parcel(1007)?
+  if try invoke map_insert_if_absent(edit map, move key, move value, added)
+    guard added == 1
+    return 7
+  a b := read_pair(move key, move value)?
+  guard a == 7 && b == 1007
+  return 6
 
-# Opening a missing entry leaves the container available. Dropping a live
-# ticket destroys its stored key and the remainder; the caller keeps its own
-# equal query and the extracted value.
-pub proc abandon in result?:word ok result err -
-  locals q:Deque<Ticket> qt:DequeEntry<Ticket> map:HashMap<Ticket,Ticket> mt:MapEntry<Ticket,Ticket>
-  locals item:Ticket key:Ticket cap:word id:word key_read:word
-  set cap 2
-  call deque_init<Ticket> q cap else failed
-  set id 31
-  call push_back q id else drop_queue
-  set id 47
-  call push_back q id else drop_queue
-  set id 8
-  call deque_open<Ticket> q id qt item -> unexpected_queue queue_miss
-unexpected_queue:
-  drop qt
-  drop item
-  return err
-queue_miss:
-  set id 1
-  call deque_open<Ticket> q id qt item else drop_queue
-  drop qt
-  call map_init<Ticket,Ticket> map cap else drop_item
-  call ticket key id else map_and_item
-  call map_put<Ticket,Ticket> map key item else map_pair
-  set id 83
-  call ticket item id else drop_map
-  set id 2
-  call ticket key id else map_and_item
-  call map_put<Ticket,Ticket> map key item else map_pair
-  set id 8
-  call ticket key id else drop_map
-  call map_open<Ticket,Ticket> map key mt item -> unexpected_map map_miss
-unexpected_map:
-  drop mt
-  drop item
-  drop key
-  return err
-map_miss:
-  drop key
-  set id 2
-  call ticket key id else drop_map
-  call map_open<Ticket,Ticket> map key mt item else map_and_key
-  drop mt
-  call read_ticket key key_read else drop_item
-  eq key_read id else drop_item
-  call read_ticket item result -> done failed
-done:
-  return ok
-drop_queue:
-  drop q
-  return err
-map_pair:
-  drop key
-map_and_item:
-  drop item
-  jump drop_map
-map_and_key:
-  drop key
-drop_map:
-  drop map
-  return err
-drop_item:
-  drop item
-failed:
-  return err
-end
+pub fn map_growth -> result
+  using map := map_init<Ticket,Parcel>(0)?
+  count := populate(edit map)?
+  guard map_len(&map) == count
+  digest := 0
+  for i in 1..=count
+    expected := 1000 + i
+    using query := ticket(i)?
+    using resident := map_get(&map, &query)?
+      using data := &resident.payload
+      guard data[0] == expected
+    key value := map_remove_entry(edit map, &query)?
+    a b := read_pair(move key, move value)?
+    guard a == i && b == expected
+    digest += a + b
+  guard map_len(&map) == 0
+  return digest
 
-# This is an exceptional exit, distinct from the procedure's ordinary error
-# arm. The helper owns two payloads and its suspended caller owns a third.
-proc fail_inside in arg:Ticket ok - err -
-  locals another:Ticket id:word
-  set id 63
-  call ticket another id else refused
-  fault
-refused:
-  drop arg
-  return err
-end
+pub fn ring -> result
+  using q := deque_init<Ticket>(2)?
+  if try invoke deque_pop_back(edit q, unexpected)
+    drop unexpected
+    fail
+  deque_push_back(edit q, ticket(1)?)?
+  deque_push_back(edit q, ticket(2)?)?
+  first := read_ticket(deque_pop_front(edit q)?)?
+  deque_push_back(edit q, ticket(3)?)?
+  extra := ticket(4)?
+  if try deque_push_front(edit q, move extra)
+    back := read_ticket(deque_pop_back(edit q)?)?
+    front := read_ticket(deque_pop_front(edit q)?)?
+    return first * 1000 + back * 10 + front
+  returned := read_ticket(move extra)?
+  front := read_ticket(deque_pop_front(edit q)?)?
+  back := read_ticket(deque_pop_back(edit q)?)?
+  return first * 1000 + returned * 100 + front * 10 + back
 
-pub proc fault_probe in result?:word ok result err -
-  locals caller:Ticket arg:Ticket id:word
-  set id 61
-  call ticket caller id else failed
-  set id 62
-  call ticket arg id else caller_only
-  call fail_inside arg -> ordinary ordinary
-ordinary:
-  drop caller
-  set result 999
-  return ok
-caller_only:
-  drop caller
-failed:
-  return err
-end
+# A missing open leaves the collection available. Dropping the entry
+# destroys its key and remainder while the query and extracted value live.
+fn abandon_queue -> item:Ticket
+  using on fail q := deque_init<Ticket>(2)?
+  deque_push_back(edit q, ticket(31)?)?
+  deque_push_back(edit q, ticket(47)?)?
+  if try invoke deque_open(move q, 8, bad_entry, unexpected)
+    drop(bad_entry, unexpected)
+    fail
+  entry value := deque_open(move q, 1)?
+  drop entry
+  return move value
+
+type Ledger = HashMap<Ticket,Ticket>
+
+fn keep edit map:Ledger take item:Ticket, id
+  using on fail item
+  map_put(edit map, ticket(id)?, move item)?
+
+fn populate_ledger -> map:Ledger
+  item := abandon_queue()?
+  using on fail item
+    map = map_init<Ticket,Ticket>(2)?
+  using on fail map
+  keep(edit map, move item, 1)?
+  keep(edit map, ticket(83)?, 2)?
+
+pub fn abandon -> result
+  map := populate_ledger()?
+  let query value:Ticket
+  using on fail map
+    using missing := ticket(8)?
+      if try invoke map_open(move map, edit missing, bad_entry, unexpected)
+        drop(bad_entry, unexpected)
+        fail
+    using on fail query = ticket(2)?
+    entry item := map_open(move map, edit query)?
+    drop entry
+    value = move item
+  using on fail value
+    guard read_ticket(move query)? == 2
+  return read_ticket(move value)?
+
+# The helper owns two live payloads and its suspended caller owns a third.
+# A fault unwinds both frames. An ordinary refusal returns to the caller.
+fn fail_inside take arg:Ticket
+  using arg
+  another := ticket(63)?
+  fault()
+
+pub fn fault_probe -> result
+  using caller := ticket(61)?
+  arg := ticket(62)?
+  invoke fail_inside arg either
+  return 999
 
 pub record Interval repr C start width:word derive copy forget
 

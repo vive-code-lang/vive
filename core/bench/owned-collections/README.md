@@ -23,6 +23,12 @@ The [runner](run.py) checks nine counts, including zero, odd counts and the two 
 
 The same [C clock](../owned-vector/driver.c) measures eight whole invocations per sample, excluding process startup and I/O. For each of 24 paired blocks the order of the ten workloads is shuffled; every possible C++/Rust/Vive order occurs once per group of six blocks for each workload. Every timed digest is checked. Ratios below one favor Vive; the tables report medians and interquartile ranges of paired ratios, rather than ratios of aggregate medians.
 
+## Check ownership and allocation failures
+
+From `core/`, run `python3 bench/owned-collections/check.py --sanitize`. The [collection probes](conformance.vive) and [colliding set keys](set_probe.vive) check which payload survives a duplicate, replacement, removal or refused growth. The native driver tracks allocation addresses and compares the results with the reference interpreter.
+
+Run `python3 bench/owned-collections/allocation_edges.py` to exercise all six [allocation refusals](allocation_edges.vive) at both `-O0` and `-O3`.
+
 ## Results
 
 We measured Core [8d1aa9d](https://github.com/vive-code-lang/vive/tree/8d1aa9de2b8eec96ae1b92e5ccc8ba2e0656610a/core) on an Intel Xeon Platinum 8573C with Linux and glibc 2.39. The October 26 UTC run used CPU 30, Clang 18.1.3, libstdc++ 14 and Rust 1.88.0 (LLVM 20.1.5). Every executable targeted x86-64-v3 at optimization level 3. The runner rebuilt the ordinary timing driver for each entry point. Rebuilding those nine drivers and relinking to the release objects reproduced all nine timed binaries byte-for-byte. [720 samples](timings.tsv) · [allocation counts](allocations.tsv) · [build settings and run interval](environment.json)
