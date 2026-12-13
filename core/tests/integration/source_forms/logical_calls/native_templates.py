@@ -176,7 +176,7 @@ pub fn caller() -> length last blank:word
         x += i
       return x
 instantiate Sums([2,3], [])
-fn caller -> a b c:word
+pub fn caller() -> a b c:word
   return sum_filled()?, sum_empty()?, 0
 """
         assert observe(self.export(source, [])) == (5, 0, 0)
@@ -184,9 +184,9 @@ fn caller -> a b c:word
     def test_forwarded_value_cells(self):
         fn = self.export("""family Terms first last
   static for key arg in [left first, right last]
-    fn value_{key}(x:word) -> y:word = word(arg)
+    fn value_{key}(x:word) -> y:word => word(arg)
 instantiate Terms((x +% 1), u8.max)
-fn caller(x:word) -> a b c:word
+pub fn caller(x:word) -> a b c:word
   return value_left(x)?, value_right(x)?, x
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
@@ -236,7 +236,7 @@ instantiate Read(3, 8)
 static table Bounds
   Span::First.stop, Span::Last.stop
 family Total last
-  fn caller -> sum limit mask:word
+  pub fn caller() -> sum limit mask:word
     acc := 0
     static for bound in Bounds
       static n := bound
@@ -330,7 +330,7 @@ pub static codes Mode lookup find_mode =
   static for key value in Modes
     key=value
 """)
-        source = """import provider.vive
+        source = """import provider (Modes, Mode, find_mode)
 pub fn caller() -> size code tag:word
   n := 0
   static for _ value in Modes
@@ -375,13 +375,13 @@ pub fn caller(i:word) -> total arguments saved:word
 
     def test_table_cells_in_nested_scopes(self):
         (self.work / "rows.vive").write_text("pub static table Entries\n  First value, Second 4\n")
-        source = """import rows.vive
+        source = """import rows (Entries)
 codes Key = value=8 Other=1
-fn pair(x y:word) -> out:word = x *% 10 +% y
-fn caller(value:word) -> total nested outside:word
+fn pair(x y:word) -> out:word => x *% 10 +% y
+pub fn caller(value:word) -> total nested outside:word
   sum := 0
   inner := 0
-  static if 1
+  static if true
     static value := 3
     static for _ amount in Entries
       sum +%= amount
@@ -396,17 +396,17 @@ fn caller(value:word) -> total nested outside:word
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_table_cells_in_templates(self):
-        fn = self.export("""private fn pair(x y:word) -> out:word = x *% 10 +% y
+        fn = self.export("""fn pair(x y:word) -> out:word => x *% 10 +% y
 family Maker item
-  fn generated -> out:word = pair(static for amount in [item, 4] => amount)?
+  fn generated() -> out:word => pair(static for amount in [item, 4] => amount)?
 instantiate Maker 5
-fragment Visit item total
+fragment Visit syntax item syntax total
   static for amount in [item, 4]
     total +%= amount
-fragment Outer(index:word, dest) local items
-  let items:word[2] = [7 9]
+fragment Outer(index:word, syntax dest)
+  items:word[2] := [7 9]
   expand Visit(items[index], dest)
-fn caller(i:word) -> first second third:word
+pub fn caller(i:word) -> first second third:word
   sum := 0
   expand Outer(i, sum)
   prior := sum
