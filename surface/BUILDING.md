@@ -61,7 +61,9 @@ use `./vive run FILE NAME VALUE...`. That positional form and `opt probe`
 print scalar results and edits as numbers, including 0 or 1 for Booleans
 and unsigned words for floating bits. The positional form accepts one JSON
 value per aggregate input. Records, arrays and variants use the same
-typed JSON on both calls, including their nested fields.
+typed JSON on both calls, including their nested fields. A JSON string
+can use literal UTF-8 text or Unicode escapes. For example, `"🙂"`
+and `"\ud83d\ude42"` pass the same text.
 
 ```sh
 ./vive run surface/spec/examples/observations.vive echo '{"tag":"Miss","payload":[]}'

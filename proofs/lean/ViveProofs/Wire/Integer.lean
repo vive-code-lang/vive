@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.CallJson
 import ViveProofs.Wire.Decimal
 
 /-! S-TOOL-001. The specification is on JSON values after decoding. A JSON

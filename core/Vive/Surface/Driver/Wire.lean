@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
-import Vive.Core.Decimal
+import Vive.Surface.Driver.CallJson
 import Vive.Identifier.Qualified
-import Lean.Data.Json
 import Vive.Surface.Token
 import Vive.Surface.Operations.Diagnostics
 import Vive.Surface.CoreRejection
@@ -14,39 +13,9 @@ abbrev Object := List (String × Json)
 
 def json (fields : Object) : Json := Json.mkObj fields
 
-def field? (obj : Json) (name : String) := (obj.getObjVal? name).toOption
-
 def string? (obj : Json) (name : String) := (field? obj name).bind (·.getStr?.toOption)
 
 def stringField (obj : Json) (name : String) : IO String := IO.ofExcept (obj.getObjValAs? String name)
-
-private def safeInteger : Int := 2^53-1
-
-/-- Surface uses decimal strings for values outside the JSON safe integer range. -/
-def integerJson (number : Int) : Json :=
-  if -safeInteger ≤ number && number ≤ safeInteger then toJson number else .str (toString number)
-
-/-- Accept the same unquoted inputs as package calls, or one JSON array. -/
-def inputArray (args : List String) : Except String (Array Json) := do
-  let values : List Json ← args.mapIdxM fun i arg => do
-    if let some n := Core.decimalInt? arg then return integerJson n
-    if arg.startsWith "hex:" || arg.startsWith "span:" || arg.startsWith "bits:" then return .str arg
-    let value ← (Json.parse arg).mapError fun reason =>
-      s!"--inputs argument {i+1} must be a number, true, false, hex:bytes, span:words, bits:word or JSON ({reason})"
-    -- JsonNumber's integer mantissa loses the sign of a decimal zero.
-    if let .num n := value then
-      if n.mantissa == 0 && arg.startsWith "-" then return .str arg
-    return value
-  match values with
-  | [.arr xs] => return xs
-  | _ => return values.toArray
-
-/-- A missing argument list denotes a call with no inputs. -/
-def requestInputs (r : Json) : Except String (Array Json) :=
-  match field? r "inputs" with
-  | none => .ok #[]
-  | some (.arr values) => .ok values
-  | some _ => .error "inputs must be a JSON array"
 
 def inputError (path : String) (site : Site) (message : String) : Except String α :=
   failAt path site "S_INPUT" message
@@ -54,19 +23,6 @@ def inputError (path : String) (site : Site) (message : String) : Except String 
 def inputResult (path : String) (site : Site) : Except String α → Except String α
   | .ok value => .ok value
   | .error reason => inputError path site reason
-
-/-- Decode a canonical integer before choosing the carrier from the declared type. -/
-def inputInteger? (v : Json) : Option Int := do
-  if let .str text := v then
-    let x ← text.toInt?
-    guard (toString x == text && (x < -safeInteger || safeInteger < x) &&
-      -(2^63 : Int) ≤ x && x < 2^64)
-    return x
-  let .num n := v | none
-  guard (n.exponent == 0)
-  let x := n.mantissa
-  guard (-safeInteger ≤ x && x ≤ safeInteger)
-  return x
 
 /-- A file name can start with S_ or contain separators. A diagnostic code
     follows a complete token location and occupies a field of its own. -/

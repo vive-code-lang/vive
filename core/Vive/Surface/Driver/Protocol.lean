@@ -43,7 +43,7 @@ private def errorRecord (input : Json) (e : IO.Error) : IO (UInt32 × Json) := d
   catch _ => return (code,record)
 
 def rpc (handle : Json → IO Json) (input : String) : IO (UInt32 × Json) := do
-  match Json.parse input with
+  match JsonInput.parse input with
   | .error msg => return (3,json [("error",toolError msg)])
   | .ok value =>
     try return (0,json [("result",← handle value)])

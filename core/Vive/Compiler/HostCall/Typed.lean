@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall
 import Vive.Core.Foreign.Storage
-import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.CallJson
 
 /-! File and package calls exchange logical JSON values. Reference stores a
     product once and a variant as its tag followed by only the active fields. -/
@@ -129,7 +129,7 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Opti
   bindInputs entry inputs.toList names (fun s v => Argument.ofJson s v names) Except.ok
 
 def bindPositional (entry : HostEntry) (inputs : List String) (names : String → Option String) :=
-  bindInputs entry inputs names (fun s text => Argument.prepare s text names) Json.parse
+  bindInputs entry inputs names (fun s text => Argument.prepare s text names) JsonInput.parse
 
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
 def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000)

@@ -182,8 +182,8 @@ pub fn other():word
                 self.assertEqual(run("replace", "hex:0123", "9"),
                                  dict(status="err", result=None, error=11, mutableBytes=[[42, 35]]))
                 self.assertEqual(run("write_then_fault", "hex:aa", code=1), dict(status="trap", mutableBytes=[[5]]))
-                label = "a\0é"
-                self.assertEqual(run("mark", json.dumps([{"labels": [label]}, "hex:aa", label])),
+                label = "a\0é🙂"
+                self.assertEqual(run("mark", json.dumps({"labels": [label]}), "hex:aa", json.dumps(label, ensure_ascii=False)),
                                  dict(status="ok", result=True, mutableBytes=[[1]]))
                 self.assertEqual(run("mark", '[{"labels":[]},"hex:aa",""]'),
                                  dict(status="err", result=None, mutableBytes=[[0]]))
@@ -202,8 +202,20 @@ pub fn other():word
         self.assertEqual(run('echo', json.dumps(hit)), dict(status='ok', result=hit))
         self.assertEqual(run('reset', '-0.0', 'false'),
                          dict(status='ok', result=0, edits={'x': 2**63}))
-        self.assertEqual(run('mark', '{"labels":["é"]}', 'hex:ff', '"é"'),
+        escaped = json.dumps({'labels': ['🙂']})
+        self.assertEqual(run('mark', escaped, 'hex:ff', '"🙂"'),
                          dict(status='ok', result=1, mutableBytes=[[1]]))
+
+    def test_serve_joins_surrogate_pairs_in_host_text(self):
+        r = dict(operation='run', path=str(CALLS), entry='mark',
+                 inputs=[dict(labels=['🙂']), 'hex:aa', '🙂'])
+        data = json.dumps(r, ensure_ascii=False)
+        requests = [data.replace('🙂', spelling, 1) for spelling in (r'\ud83d\ude42', r'\\ud83d\\ude42')]
+        replies = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
+                                          input='\n'.join(requests) + '\n')
+        for reply, match in zip(replies.splitlines(), [True, False], strict=True):
+            self.assertEqual(json.loads(reply)['result']['observation'],
+                             dict(status='ok', result=match, mutableBytes=[[int(match)]]))
 
     def test_json_cannot_open_an_opaque_result(self):
         text = "pub opaque record Hidden value:word derive copy forget\npub fn make():Hidden\n  return Hidden(7)\n"
