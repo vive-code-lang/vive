@@ -2909,6 +2909,8 @@ an unbound `true` or `false` is still a Boolean literal.
 
 In a braced module, semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
+Inside an indented procedure, an open parenthesis continues the statement across physical lines. The [clamp example](examples/clamp.vive) puts the two operands of `min` on separate lines. The inner `max` closes first. The line that closes `min` ends the return statement. The continuation lines do not open new scopes.
+
 ### Read the grammar
 
 Start at `program` and choose `value-program`, `frame-module` or `logical-program` for the source form you’re reading. See [precedence](#s-expr-001) for the grouping and evaluation order of expressions.
