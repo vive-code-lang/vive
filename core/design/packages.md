@@ -444,7 +444,11 @@ sources = ["rows.vive"]
 ```
 
 Run `vive signature schema.vpkg` or pass the source package directory
-to list its public templates. The consumer checks the expanded operations
+to list its public templates. For a re-exported signature, the query uses
+the publishing module’s names for input types. For example, after
+`pub import rows (StoreCell as Inventory, Update)`, the signature of
+`Update` shows `Inventory` as the type of a `StoreCell` input.
+The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
 retains its defining file’s bindings for nested invocations. A private

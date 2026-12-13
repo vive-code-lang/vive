@@ -115,10 +115,11 @@ def declaration_query(packages, images, entry, *, contract):
             break
         image = images.header(pkg)
         if templates:
-            for key, form in image.get("templates", ()):
-                if key in templates:
-                    request["templates"].append((key, form))
-                    templates.remove(key)
+            # Keep every definition of a selected key in this image. The
+            # compiler applies the same collision rule on import and query.
+            rows = [form for form in image.get("templates", ()) if form[0] in templates]
+            request["templates"].extend(rows)
+            templates.difference_update(key for key, _ in rows)
         if not needed:
             continue
         slices = [s for s in image["slices"] if s["source"]["name"] in needed]

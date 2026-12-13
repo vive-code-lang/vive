@@ -64,13 +64,16 @@ def frameInfos (r : SignatureRequest) (modules : List Interface) : Result (List 
 
 def forms (r : SignatureRequest) (modules : List Interface) : Result (List Surface.Driver.TemplateInfo) := do
   let defs := Std.HashMap.ofList (← readTemplates r.templates)
+  let scope := Surface.Package.signatureScope r.identity modules
+  let types := scope.modules.map fun _ m => Thunk.mk fun _ => Surface.Package.frameTypeNames scope m
   return (Surface.Package.exportedNames r.identity modules (·.exports.templates)).filterMap fun e => do
     let family ← defs[e.symbol]?
     guard (family.exported && !family.assembly)
     let label ← Source.templateName? e.localName family
     let name := {e with localName := label}.name
     guard (r.entry.all (· == name))
-    return {name, family, scope := "package", imported? := some e.source.qualifiedName}
+    let types := if family.inputs?.isSome then (types.getD e.source.origin (.pure {})).get else {}
+    return {name, family, types, scope := "package", imported? := some e.source.qualifiedName}
 
 def report (r : SignatureRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
