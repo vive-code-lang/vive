@@ -57,7 +57,7 @@ def _selections(src):
     return by_name
 
 
-def _name(tokens, i):
+def declaration_name(tokens, i):
     stop = i + 1
     while (stop < len(tokens) and tokens[stop - 1].end == tokens[stop].start
            and tokens[stop].text not in ("<", ":", "(", "[", "->", "!", "=", "=>")):
@@ -131,7 +131,7 @@ def headers(src):
         sites = {t.start for t in row if t.text in ("=", "=>")}
         selected = {s for s in choices.get(row[i].start, ())
                     if s.marker is None or s.marker in sites}
-        name = _name(row, i)
+        name = declaration_name(row, i)
         if not selected and kind in ("fn", "signature"):
             selected = _unexpanded(row, i, name)
         markers = {s.marker for s in selected if s.marker is not None}

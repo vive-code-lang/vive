@@ -1,0 +1,9 @@
+type Piece = u16
+signature Args<Fi rst:ord>():word
+fn size:Args => sizeof<First>()
+family Build(Name)
+  fn {Name}<Tag:`o` rd>():word => sizeof<Tag>()
+instantiate Build(read)
+fn main():word
+  first:wo rd := size<Pi ece>()?
+  return first +% read<u 8>()?

@@ -4,6 +4,7 @@ from itertools import pairwise
 import re
 
 from .assignments import local_sites
+from .signatures import declaration_name
 
 
 def _empty_frames(src):
@@ -39,17 +40,59 @@ def _empty_frames(src):
         src.replace(cut, cut, operands)
 
 
+def _whole_names(src, tokens):
+    """The draft concatenated neighboring words in types and bounds."""
+    for a, b in pairwise(tokens):
+        if not all(t.text[0].isalnum() or t.text[0] in "_`" for t in (a, b)):
+            continue
+        inputs = any((owner or file) == str(src.path) and row == a.line and
+                     (a.text in bindings or b.text in bindings)
+                     for file, rows in src.origins.items() for owner, row, _, _, bindings in rows)
+        if inputs or src.text[a.end:b.start].strip():
+            src.review(b.start, "spell the joined type name explicitly and preserve any template inputs")
+        else:
+            src.replace(a.end, b.start, "")
+            for t in (a, b):
+                if t.text.startswith("`"):
+                    src.replace(t.start, t.end, t.text[1:-1])
+
+
+def _type_reads(src):
+    """Recover checked annotations and the heads of generic declarations."""
+    names = {pos for pos, _ in src.trace("signatures")}
+    ts = src.tokens
+    for pos, (_, name) in src.trace("syntax_read"):
+        if "<" in name:
+            names.add(pos)
+        i = bisect_left(ts, pos, key=lambda t: t.start)
+        if i == len(ts) or ts[i].start != pos:
+            continue
+        j = i
+        while name and j < len(ts) and name.startswith(word := ts[j].text.strip("`")):
+            name = name[len(word):]
+            j += 1
+        if not name and j > i + 1:
+            _whole_names(src, ts[i:j])
+    return {t.start + len(declaration_name(ts, i)) for i, t in enumerate(ts) if t.start in names}
+
+
 def _applications(src):
     """An indexed place could turn balanced angles into two comparisons."""
     decisions = {}
     for pos, call in src.trace("applications"):
         if decisions.setdefault(pos, call) != call:
             src.review(pos, "one expansion uses < for type arguments and another for comparison")
-    if not decisions:
+    heads = _type_reads(src)
+    if not heads and not decisions:
         return
-    for left, right in pairwise(src.tokens):
+    ts = src.tokens
+    for i, (left, right) in enumerate(pairwise(ts), 1):
         pos = right.start
-        if right.text != "<" or pos not in decisions:
+        if right.text != "<":
+            continue
+        if decisions.get(pos, left.end in heads):
+            _whole_names(src, ts[i:after_type_args(ts, i)])
+        if pos not in decisions:
             continue
         if decisions[pos] and left.end < pos:
             if src.text[left.end:pos].strip():

@@ -272,7 +272,9 @@ derive `copy` or `forget`.
 - [Quoted import paths](../core/spec/SPEC.md#importing-files-modules-and-procedures)
   use Vive text escapes. Write `\\` for a literal backslash.
 - In an expression, attach type arguments to the name, as in
-  `first<u8>(rows)?`. Keep the two colons together in `Color::Red`.
+  `first<u8>(rows)?`. Keep each identifier in a parameter, bound or type
+  in one token. The converter joins [split literal names](../tests/migration/type_words.vive491)
+  where the draft read a declaration, annotation or application. Keep the colons together in `Color::Red`.
   A grouped call inside a fragment uses that fragment’s places. Pass
   any caller places it needs as arguments.
 - Export a [byte map](../core/spec/SPEC.md#packed-byte-maps) with `pub map`.
