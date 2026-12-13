@@ -39,17 +39,23 @@ private theorem actual_cell {j : Nat} (h : Valid codes fields m) (at_ : fields[j
 private theorem width_eq (w : WordWidth) : s!"u{w.bits}" = typeName (.unsigned w) := by
   cases w <;> decide
 
+def tableWords (exported : Bool) (words : List String) :=
+  if exported then words else "private" :: words
+
 /-- Every emitted numeric column has one table cell per data row. Its
     checked value and original source location are those of the corresponding
     field on that row. The schema occupies source index zero. -/
 theorem stored_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.width = some w) :
-    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned w)] ∧
+    ∃ table ∈ out.toList.tail, table.header = line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned w)]) ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
         ∃ text, Meaning codes c src.words.tail[j]! text ∧ table.body[k]? = some (line src [text]) := by
   obtain ⟨rows,valid,eq⟩ := materialized h read ok
-  let table : Declaration := {header := line d.header ["table",c.name,typeName (.unsigned w)],
-                               body := (rows.map (·.entry j)).toArray}
+  let table : Declaration := {header := line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned w)]),
+                               body := (rows.map (·.entry j)).toArray,
+                               tableType? := some (.column (match c.encoding with
+                                 | .floating p => p.spelling
+                                 | _ => typeName (.unsigned w)))}
   refine ⟨table,?_,rfl,?_,?_⟩
   · rw [eq,document,List.tail_cons]
     apply List.mem_filterMap.mpr
@@ -64,7 +70,7 @@ theorem stored_table {c : Column} {j : Nat} (h : Schema d layout) (read : column
 
 theorem numeric_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .unsigned w) :
-    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned w)] ∧
+    ∃ table ∈ out.toList.tail, table.header = line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned w)]) ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
         ∃ n, Value codes src.words.tail[j]! n ∧ n < 2^w.bits ∧
           table.body[k]? = some (line src [toString n]) := by
@@ -83,7 +89,7 @@ def carrier : Vive.IEEE.Precision → WordWidth
     the schema precision, including its sign, in the word table at that row. -/
 theorem floating_table {c : Column} {j : Nat} (h : Schema d layout) (read : columns d locate = .ok fields)
     (ok : elaborate codes d locate = .ok out) (col : fields[j]? = some c) (typed : c.encoding = .floating p) :
-    ∃ table ∈ out.toList.tail, table.header = line d.header ["table",c.name,typeName (.unsigned (carrier p))] ∧
+    ∃ table ∈ out.toList.tail, table.header = line d.header (tableWords d.exported ["table",c.name,typeName (.unsigned (carrier p))]) ∧
       table.body.size = d.body.size - 1 ∧ ∀ k src, d.body[k+1]? = some src →
         Literal src.words.tail[j]! ∧ table.body[k]? = some (line src [toString (encoded p src.words.tail[j]!).toNat]) := by
   have width : c.width = some (carrier p) := by cases p <;> simp [Column.width,typed,carrier]
@@ -116,12 +122,13 @@ theorem header_bytes {c : Column} {j : Nat} (h : Schema d layout) (read : column
 
 private theorem names_of_tables (d : Declaration) (rows : List Material) (cols : List Column) (start : Nat) :
     cols.filterMap (fun c => c.width.map fun _ => c.name) =
-      ((cols.zipIdx start).filterMap (proposedTable d rows)).map (fun t => t.header.words[1]!) := by
+      ((cols.zipIdx start).filterMap (proposedTable d rows)).map (fun t => t.words[1]!) := by
   induction cols generalizing start with
   | nil => rfl
   | cons c cs ih =>
     simp only [List.zipIdx_cons,List.filterMap_cons]
-    cases w : c.width <;> simp [proposedTable,Column.table,w,ih (start+1),Line.words,Vive.Source.Instruction.words]
+    cases w : c.width <;> cases e : d.exported <;>
+      simp [proposedTable,Column.table,w,e,ih (start+1),Declaration.words,Line.words,Vive.Source.Instruction.words]
 
 def kind (c : Column) : TableKind := match c.encoding with
   | .floating p => .floating p
@@ -143,7 +150,7 @@ private theorem names (fields : List Column) :
 /-- The names advertised during import preparation are exactly the numeric
     table names emitted during row elaboration, in schema order. -/
 theorem advertised (h : Schema d layout) (ok : elaborate codes d locate = .ok out) :
-    (tables d locate).map (List.map Prod.fst) = .ok (out.toList.tail.map fun t => t.header.words[1]!) := by
+    (tables d locate).map (List.map Prod.fst) = .ok (out.toList.tail.map fun t => t.words[1]!) := by
   obtain ⟨fields,read,_⟩ := bind_ok ok
   obtain ⟨rows,_,eq⟩ := materialized h read ok
   rw [offerings read,eq,document,List.tail_cons,←names_of_tables]

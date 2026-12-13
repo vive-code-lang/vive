@@ -17,20 +17,13 @@ structure Site where
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 
-/-- A family and field identify a column even when two generated table
-    names coincide. Keep the pair through name resolution. -/
+/-- Keep the family and field through lexical resolution. -/
 structure ColumnName where
   family : String
   field : String
   deriving Repr, DecidableEq
 
-def ColumnName.table (col : ColumnName) := col.family ++ "_" ++ col.field
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
-
-/-- The last underscore starts the label or, for a label with underscores,
-    its decimal length. An identifier cannot start with a digit. -/
-def ColumnName.worker (col : ColumnName) :=
-  if col.field.contains '_' then s!"{col.table}_{col.field.length}" else col.table
 
 /-- Resolved names retain their authored spelling, the lexical site of
     a qualified selector or the family and field of a declared column. -/
@@ -77,7 +70,7 @@ structure Token extends Site where
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
-  {site.token col.table with role := .column col}
+  {site.token col.family with role := .column col}
 
 /-- Exclusive end of the authored spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width

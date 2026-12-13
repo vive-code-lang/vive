@@ -18,7 +18,7 @@ open ViveProofs.CodeColumns (Field Shape Schema typeName)
 open Codes.Lookup (ByteField)
 
 private def matchColumn (fam field : String) (col : Column) :=
-  col.name == fam ++ "_" ++ field && (col.encoding matches .bytes)
+  col.name == fam ++ "." ++ field && (col.encoding matches .bytes)
 
 private theorem matches_iff (h : Field fam raw col) :
     matchColumn fam field col ↔ raw = field ++ ":bytes" := by

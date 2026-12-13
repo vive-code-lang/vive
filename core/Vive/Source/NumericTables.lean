@@ -47,8 +47,7 @@ def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String
   let mut tables := tables
   for col in ← columns decl do
     let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
-    let key := if let ["table",root] := decl.words then (Surface.ColumnName.mk root col.field).qualified else name
-    tables := tables.insert key kind
+    tables := tables.insert name kind
   return tables
 
 /-- Keep the original source row for every cell and the original visibility
@@ -69,21 +68,17 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
       contents := contents.modify j (·.push {row with content := .text bits})
   let mut result := #[]
   for (col,rows) in fields.zip contents do
-    let selector : Surface.ColumnName := ⟨decl.words[1]!,col.field⟩
-    let col := if flat then col else {col with name := selector.worker}
-    let some d := col.table decl.header rows | decl.header.problem "expected a numeric table"
-    let ty := match col.encoding with
-      | .floating p => p.spelling
-      | _ => d.words[2]!
-    let visibility := if decl.isPrivate then ["private"] else []
-    let sourceName? := if flat then none else some selector.qualified
-    result := result.push {d with header := {d.header with content := .text (visibility ++ d.words)},tableType? := some (.cell ty),sourceName?}
+    let some d := col.table decl.header (!decl.isPrivate) rows flat | decl.header.problem "expected a numeric table"
+    result := result.push d
   return result
 
-def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
+def authored (row : Rows.Row) (decl : Declaration) : Except String Declaration := do
   let (_,raw) ← Headers.codeBody row.slice.str row.after {header := decl.header}
   -- Keep type annotations from the lexical column defaults in the header.
   let rows := if let some schema := decl.body[0]? then raw.body.set! 0 schema else raw.body
-  expand {raw with body := rows}
+  return {raw with body := rows}
+
+def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do
+  expand (← authored row decl)
 
 end Vive.Source.NumericTables

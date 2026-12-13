@@ -35,7 +35,7 @@ def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Lin
 
 def Matrix.declarations (m : Matrix) (d : Declaration) (fields : Array Column) : Array Declaration :=
   Analysis.Zipped.foldlArray fields m.tables #[{d with body := m.rows}] fun result column values =>
-    match column.table d.header values with
+    match column.table d.header d.exported values with
     | none => result
     | some table => result.push table
 

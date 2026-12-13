@@ -52,7 +52,7 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
 
 def Field (family raw : String) (col : Column) : Prop :=
   ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ (storage spelling).1 = typeName col.encoding ∧
-    Grammar.Lexical.Name k ∧ (col.name,col.field) = (family ++ "_" ++ k,k)
+    Grammar.Lexical.Name k ∧ (col.name,col.field) = (family ++ "." ++ k,k)
 
 theorem field_iff (family : String) (site : Line) (raw : String) :
     Column.read family site raw = .ok col ↔ Field family raw col := by
@@ -77,7 +77,7 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
       simp only [empty,↓reduceIte,pure_bind]
       change (do
         let w ← Column.parseEncoding site (storage spelling).1
-        return (⟨family ++ "_" ++ key,key,w⟩ : Column)) = .ok _ ↔ _
+        return (⟨family ++ "." ++ key,key,w⟩ : Column)) = .ok _ ↔ _
       have keyOK := (Grammar.Lexical.name_iff key).mp valid
       simp only [shape,List.cons.injEq,and_true,← encoding_iff (site := site)]
       cases read : Column.parseEncoding site (storage spelling).1 <;>
@@ -137,10 +137,10 @@ private theorem delimiter {xs a ys b : List Char} (l : ':' ∉ a) (r : ':' ∉ b
   exact ⟨List.append_left_inj _ |>.mp same,rfl⟩
 
 theorem Field.bytes_iff (h : Field fam raw col) :
-    (col.name = fam ++ "_" ++ field ∧ col.encoding = .bytes) ↔ raw = field ++ ":bytes" := by
+    (col.name = fam ++ "." ++ field ∧ col.encoding = .bytes) ↔ raw = field ++ ":bytes" := by
   obtain ⟨k,spelling,split,enc,_,key⟩ := h
   obtain ⟨text,_,clean⟩ := (Text.splitOn_two raw ':').mp split
-  have named : col.name = fam ++ "_" ++ field ↔ k = field := by
+  have named : col.name = fam ++ "." ++ field ↔ k = field := by
     rw [(Prod.mk.inj key).1]
     change String.mk (_ ++ k.toList) = String.mk (_ ++ field.toList) ↔ _
     cases k; cases field; simp

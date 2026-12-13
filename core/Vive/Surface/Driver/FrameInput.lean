@@ -73,7 +73,9 @@ private def physicalModule (root : Source.Module) (program : Core.Program) (boun
   let origin := root.file.getD ""
   let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
-  let mut retainSource := bound || program.records.any (·.peer == some origin)
+  -- A lowered call alone loses the module that issued a private call.
+  let mut retainSource := bound || program.records.any (·.peer == some origin) ||
+    root.declarations.any (fun d => d.callSites.any (·.2 != origin))
   let mut members := false
   for p in program.procs do
     if p.origin == origin then

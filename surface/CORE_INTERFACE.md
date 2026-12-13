@@ -58,7 +58,9 @@ Each move consumes its source before either destination receives a value.
 
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
-An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+An emitted code family or positional table keeps its column schema and source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+
+When an imported template calls a private procedure or reads a private numeric column in its defining module, the emitted entry imports the original source. Keep that file and its imports available so the reader can identify the module that issued the call.
 
 A saved provider interface carries the same named type properties as a direct
 Core query. For example, `slice.equal` on elements of type `T` can require

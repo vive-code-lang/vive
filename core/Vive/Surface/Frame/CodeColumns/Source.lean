@@ -180,9 +180,13 @@ def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Exce
       (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
   return d
 
-def Column.table (column : Column) (site : Line) (values : Array Line) : Option Declaration :=
+def Column.table (column : Column) (site : Line) (exported : Bool) (values : Array Line) (flat := false) : Option Declaration :=
   column.width.map fun width =>
-    let header := {site with content := .text ["table",column.name,s!"u{width.bits}"]}
-    {header,body := values}
+    let words := ["table",column.name,s!"u{width.bits}"]
+    let header := {site with content := .text (if exported then words else "private" :: words)}
+    let ty := match column.encoding with
+      | .floating p => p.spelling
+      | _ => s!"u{width.bits}"
+    {header,body := values,tableType? := some (if flat then .cell ty else .column ty)}
 
 end Vive.Surface.Frame.CodeColumns

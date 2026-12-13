@@ -229,10 +229,12 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
   let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
   let product := fun written =>
     {entry,declarations := portable i written : Export.Product}
-  unless ds.any hasColumns do return product ds
-  let path := i.files.texts.head!.1
-  let scope := i.files.preparedFrames[path]!.localScope
-  let mut generated : Std.HashSet String := {}
+  unless ds.any (fun d => d.isColumn || hasColumns d) do return product ds
+  let (path,text) := i.files.texts.head!
+  let frame := i.files.preparedFrames[path]!
+  let scope := frame.localScope
+  let rows := Thunk.mk fun _ => Source.Rows.all (frame.expansion.elim text (·.source))
+  let mut emitted : Std.HashSet String := {}
   let mut written := #[]
   for d in ds do
     if hasColumns d then
@@ -240,11 +242,15 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
       let some attrs := (scope.codes.group? family).bind (·.attributes)
         | d.header.problem s!"missing source columns for '{family}'"
       written := written.push {d with body := attrs.declaration.body}
-      for (name,_) in ← Frame.CodeColumns.tables d do generated := generated.insert name
-    else
-      if let "table" :: name :: _ := d.words then
-        if generated.contains name then continue
-      written := written.push d
+      emitted := emitted.insert family
+    else if d.isColumn then
+      let (family,_) := (Identifier.qualified d.words[1]!).get!
+      if emitted.contains family then continue
+      let n := scope.calls.tables.sites[family]!
+      let decl := frame.interfaces[n]!.2.2[0]!
+      written := written.push (← Source.NumericTables.authored rows.get[n-1]! decl)
+      emitted := emitted.insert family
+    else written := written.push d
   return product written
 
 /-- Rename a declaration and references to it, retaining generic arguments. -/

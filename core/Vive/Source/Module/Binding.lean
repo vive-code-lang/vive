@@ -127,7 +127,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
         | none =>
           let [root,field] := n.splitOn "." | continue
           let some parent := ns.own.tables[root]? | continue
-          let id := (Surface.ColumnName.mk parent field).worker
+          let id := (Surface.ColumnName.mk parent field).qualified
           own := {own with tables := own.tables.insert n id}
           if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert n id}
           pure id
@@ -203,7 +203,8 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
       ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
     if templates then
       for (n,_) in (p.preparedFrames.getD file {}).privateTables do
-        if let some key := ns.own.tables[n]? then privateOrigins := privateOrigins.insert key file
+        -- Code columns already carry the family's module key.
+        privateOrigins := privateOrigins.insert (ns.own.tables.getD n n) file
       defs := defs.insert file (ns.definition env.calls.methods)
     if !entries.isEmpty then implementations := implementations.push (ns,env.calls)
   -- A generated implementation can use another file's private interface.

@@ -15,24 +15,6 @@ private def CodeGroup.columnKind? (group : CodeGroup) (name : String) : Except S
   if let some (_,kind) := field.numericTable? then return some kind
   return some (.bytes (ByteColumn.read attrs field j))
 
-/-- Bare table names can have several underscore splits. Numeric tables
-    take precedence. For bytes there must be a unique owning family. -/
-def Codes.column? (codes : Codes) (name : String) : Except String (Option TableKind) := do
-  let mut family := ""
-  let mut byteColumns := []
-  for c in name.toList do
-    if c == '_' then
-      if let some group := codes.group? family then
-        match ← group.columnKind? name with
-        | some (.bytes col) => byteColumns := col :: byteColumns
-        | some kind => return some kind
-        | none => pure ()
-    family := family.push c
-  match byteColumns with
-  | [] => return none
-  | [col] => return some (.bytes col)
-  | _ => throw s!"ambiguous byte column '{name}'. Write Family.column[index]"
-
 def tableBase? : Expr → Option (Token × Option String)
   | .name t =>
     if let .column col := t.role then some ({t with text := col.family},some col.field)
@@ -56,14 +38,11 @@ def TableRead.valueType (item : TableRead) : String :=
   let .index base .. := e | return false
   return (← lookup base).any fun item => item.kind matches .bytes _
 
-/-- Qualifiers select exactly one vocabulary. Keep that spelling in the
-    column cache even when two owners produce the same underscored name. -/
+/-- The qualified field is both the worker name and the column cache key. -/
 def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) : Except String (Option TableRead) := do
-  let some field := field? | do
-    if let some kind := known root.text then return some {target := root, kind}
-    let some kind ← codes.column? root.text | return none
-    return some {target := root, kind, cache? := some root.text}
+  let some field := field? |
+    return (known root.text).map fun kind => {target := root,kind}
   let bound := if root.isColumn then codes.provider? root.text else none
   let some group := bound <|> codes.groupAt? root | do
     let target := {root with text := (ColumnName.mk root.text field).qualified}
@@ -72,7 +51,7 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     return some {target,kind}
   let col : ColumnName := ⟨group.family,field⟩
   let key := col.qualified
-  let target := {root with text := col.table}
+  let target := {root with text := key}
   if let some kind := known key then return some {target,kind}
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}
@@ -81,17 +60,21 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     its defining file. Substituted operands retain their own module. -/
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
-  if !root.isColumn then
-    if let some scope := s.scopeAt? root.toSite then
-      if field?.isSome && scope.codes.contains root.text then
-        return ← codes.indexedTable? known root field?
-      let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
-      if let some id := scope.tables[name]? then
-        if let some kind := s.tables.workers[id]? then
-          return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
-      if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
-      return none
-    if place then return none
+  let scope? := s.scopeAt? root.toSite
+  if root.isColumn || (field?.isSome && scope?.any (·.codes.contains root.text)) then
+    let some read ← codes.indexedTable? known root field? | return none
+    let id := read.target.text
+    if s.tables.privateOrigins.contains id then
+      return some {read with target := {read.target with text := Source.Targets.bound id}}
+    return some read
+  if let some scope := scope? then
+    let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
+    if let some id := scope.tables[name]? then
+      if let some kind := s.tables.workers[id]? then
+        return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
+    if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
+    return none
+  if place then return none
   codes.indexedTable? known root field?
 
 end Vive.Surface.Frame

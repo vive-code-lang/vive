@@ -182,7 +182,7 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
         let name := token.toSite.token
         return result ++ #[col.token token.toSite,name "[",ordinal,name "]"]
       | some atRow =>
-        match atRow group col.table value with
+        match atRow group col.qualified value with
         | .ok digits => return result.push {token with text := digits}
         | .error msg => failAt path token.toSite "S_SYNTAX" msg
     | _ => return result.push ordinal

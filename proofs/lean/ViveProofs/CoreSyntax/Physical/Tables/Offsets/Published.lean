@@ -18,7 +18,7 @@ private theorem typed (src : Typed path d p) (known : HeaderForm d.header.words 
   rwa [e,eq] at h
 
 theorem title_form (valid : Name n) : HeaderForm (title d n w).words n w := by
-  refine ⟨spelling w,?_,.inl rfl,valid⟩
+  refine ⟨spelling w,?_,.inl rfl,.inl valid⟩
   change Tag (start d.isPrivate n w) _
   cases d.isPrivate
   · exact .inl rfl

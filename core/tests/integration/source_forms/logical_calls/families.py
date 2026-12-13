@@ -586,15 +586,17 @@ record Current cost:word derive copy forget
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"{file}:5:")
 
     def test_indexed_columns(self):
-        # The two byte columns share the flattened name DeviceBook_code_text.
-        (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 bits:u8=4
-  Red "A\0" 12
-  Blue "X" 21
-pub codes DeviceBook_code columns text:bytes
-  Red "abc"
-  Blue ""
+        (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 code_cost:u8 bits:u8=4
+  Red "A\0" 12 1
+  Blue "X" 21 2
+pub codes DeviceBook_code columns text:bytes cost:u16
+  Red "abc" 10
+  Blue "" 20
+pub table DeviceBook_code_cost u16
+  100 200
+end
 """)
-        fn = self.export("""import books (DeviceBook as Book, DeviceBook_code)
+        fn = self.export("""import books (DeviceBook as Book, DeviceBook_code, DeviceBook_code_cost)
 codes: Book::*
 places: word
 fn byte_length(data:bytes):word => data.len
@@ -607,6 +609,7 @@ pub fn caller(i) -> first second last
   guard Red.code_text.u16le[..][0] == 65
   guard byte_length(nameof(Book, Red)[1..])? == 2
   guard Book.bits[i] == 4
+  guard Book.code_cost[i] + DeviceBook_code.cost[i] + DeviceBook_code_cost[i] == 111 * (i + 1)
   left := byte_length(Book.code_text[step(edit n)?][..])?
   return left, DeviceBook_code.text[i].len, n + DeviceBook.u8[i]
 """, [WORD])
@@ -651,6 +654,7 @@ pub fn caller(input) -> ordinal selected both
         assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
         self.check_framed()
         file = self.source
+        self.assert_rejected([NATIVE, "export", file, "Attr.mask", "vive_mask"], "private procedure")
         file.write_text(source.replace("mask=63", "mask=64"))
         self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"],
                              "'Signal::mask' does not fit a word mask")

@@ -12,7 +12,7 @@ open Vive.Source (Declaration)
 open Vive.Frontend (parseModule declarations Inputs locatedLine)
 
 def Typed (path : String) (d : Declaration) (p : Proc) :=
-  ∃ name wd, HeaderForm d.header.words name wd ∧
+  ∃ name wd, HeaderForm d.header.words name wd d.isColumn ∧
     Declared name path (locatedLine path d.header).location d.isPrivate wd (body path d).toList p (d.sourceName?.getD name)
 
 theorem emitted (h : Plan ms files scope out) (unit : m ∈ ms) (mem : d ∈ m.declarations.toList)

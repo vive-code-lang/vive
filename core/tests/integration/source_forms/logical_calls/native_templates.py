@@ -1,5 +1,6 @@
 """Native template substitution and table lookup."""
 import ctypes as c
+import subprocess
 import unittest
 
 from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
@@ -268,6 +269,35 @@ pub fn caller() -> literal supplied flags:word
 """, [])
         assert observe(fn) == (28, 14, 39)
         self.check_framed("sourceProgram")
+
+    def test_private_columns(self):
+        (self.work / "cost.vive").write_text("""codes Price columns value:u8
+  Cheap 7
+  Dear 11
+pub family Build(name)
+  pub fn name(i:word):word => Price.value[i] + Price::Cheap.value
+pub fragment Add syntax i syntax dest
+  dest += Price.value[i] + Price::Cheap.value
+""")
+        fn = self.export("""import cost (Build, Add)
+codes Price columns value:u8
+  Cheap 2
+  Dear 1
+instantiate Build(issued)
+pub fn caller(i:word) -> first total own:word
+  base := issued(i)?
+  out := base
+  expand Add(i, out)
+  return base, out, Price.value[i]
+""", [WORD])
+        assert observe(fn, 0) == (14, 28, 2)
+        assert observe(fn, 1) == (18, 36, 1)
+        self.check_framed("sourceProgram")
+        emitted = self.work / "entry.vive"
+        subprocess.run([VIVE.with_name("surfaceCompiler"), "emit-core-export", self.source,
+                        "--entry", "caller", "--output", emitted], check=True)
+        expected = subprocess.check_output([VIVE, "run", self.source, "caller", "1"])
+        assert subprocess.check_output([VIVE, "run", emitted, "caller", "1"]) == expected
 
     def test_nested_template_call_origins(self):
         (self.work / "weigh.vive").write_text("""fn item_cost(x:word): word

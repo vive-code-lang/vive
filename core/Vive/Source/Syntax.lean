@@ -53,6 +53,7 @@ abbrev LabelCleanup := List (Bool × List String)
 /-- Source information that a physical word table cannot express. -/
 inductive TableType where
   | cell (ty : String)
+  | column (ty : String)
   | rows (offsets width : String)
 
 /-- A renamed place has a declaration site and a half-open visibility interval. -/
@@ -106,9 +107,11 @@ def Declaration.words (d : Declaration) : List String :=
   | "private" :: rest | "policy" :: rest => rest
   | words => words
 
+def Declaration.isColumn (d : Declaration) := d.tableType? matches some (.column _)
+
 def Declaration.tableHeader (d : Declaration) : List String :=
   match d.tableType? with
-  | some (.cell ty) => d.words.set 2 ty
+  | some (.cell ty) | some (.column ty) => d.words.set 2 ty
   | some (.rows offsets width) => d.words ++ ["offsets",offsets,width]
   | none => d.words
 

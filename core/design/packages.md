@@ -1106,11 +1106,12 @@ The type `u8<Event>` accepts members of the visible `Event` family,
 including an imported family. To use numbers or qualified names such
 as `Event::Start`, declare the column as `event:u8`. Either spelling checks the value against
 its declared width and exports the same number. Each unsigned column
-(`u8`, `u16`, `u32`, `u64` or `word`) becomes an indexed table named
-`Family_column`. Read it as `Family.column[i]` or `Family_column[i]`.
-The dotted form also selects the owner of a byte column when different
-families would have the same underscored name. A local place with the
-family name takes precedence. Both `word` and `u64` store all 64 bits.
+(`u8`, `u16`, `u32`, `u64` or `word`) becomes an indexed table.
+Read a numeric or byte column as `Family.column[i]`. Underscores belong
+to the name on each side of the dot. `A_B.cost`, `A.B_cost` and a
+table named `A_B_cost` can hold different values. A local place with
+the family name takes precedence. A private family's numeric workers
+cannot serve as host entries. Both `word` and `u64` store all 64 bits.
 An absent name or an out-of-range index refuses.
 
 Declare a floating column as `f32` or `f64`. Write a decimal such

@@ -95,7 +95,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "map" :: args | "private" :: "map" :: args =>
     problemAt loc (RawProc.mapping ln d.isPrivate d.sourceName? args)
   | "table" :: args | "private" :: "table" :: args =>
-    let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
+    let raw ← problemAt loc (RawProc.table ln d.isPrivate args d.isColumn)
     return {raw with sourceName? := d.sourceName?,body := d.body.map (locatedLine path)}
   | "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)

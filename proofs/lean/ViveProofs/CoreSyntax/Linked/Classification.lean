@@ -27,7 +27,7 @@ theorem physical (h : (d : Declaration).words.head? = some "proc") : Physical d.
     rw [eq]
     exact .exported
 
-private theorem table_special (h : RawProc.table line priv args = .ok r) : r.tableWidth ≠ none := by
+private theorem table_special (h : RawProc.table line priv args column = .ok r) : r.tableWidth ≠ none := by
   unfold RawProc.table at h
   split at h
   · repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h

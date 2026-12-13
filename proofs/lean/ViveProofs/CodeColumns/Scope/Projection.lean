@@ -77,13 +77,13 @@ theorem columnRows {fields : List Field} {j : Nat}
     (present : fields[j]? = some (ordinary k w,some (f,mask))) (col : Name k) (family : Name f)
     (origin : ∀ i src, (filled d).body[i+1]? = some src → ∃ next, result.body[i+1]? = some next ∧ Row fields src next)
     (ok : elaborate codes result locate = .ok out) :
-    ∃ t ∈ out.toList.tail, t.header = line result.header ["table",result.header.words[1]! ++ "_" ++ k,type_ w] ∧
+    ∃ t ∈ out.toList.tail, t.header = line result.header (tableWords result.exported ["table",result.header.words[1]! ++ "." ++ k,type_ w]) ∧
       t.body.size = result.body.size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, MemberValue codes f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨cols,read_,_⟩ := bind_ok ok
   let u := result.header.words[1]!
-  have entry_ : cols[j]? = some ⟨u ++ "_" ++ k,k,.unsigned w⟩ := by
+  have entry_ : cols[j]? = some ⟨u ++ "." ++ k,k,.unsigned w⟩ := by
     have hit : (fields.map Prod.fst)[j]? = some (ordinary k w) := by simp [present]
     simpa [u] using shape_at ((columns_iff schema).mp read_).1 hit (read w col)
   obtain ⟨t,member,head_,size,cells⟩ := numeric_table schema read_ ok entry_ rfl
@@ -103,7 +103,7 @@ theorem columnRows {fields : List Field} {j : Nat}
     of each completed cell in the importing file's scope. -/
 theorem table {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some (named k w f mask)) (col : Name k) (family : Name f)
     (qualified : qualify d find_ = .ok result) (ok : elaborate codes result locate = .ok out) :
-    ∃ t ∈ out.toList.tail, t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
+    ∃ t ∈ out.toList.tail, t.header = line d.header (tableWords result.exported ["table",d.header.words[1]! ++ "." ++ k,type_ w]) ∧
       t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, MemberValue codes f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by

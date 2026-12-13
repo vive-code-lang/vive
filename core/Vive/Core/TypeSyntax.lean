@@ -86,7 +86,7 @@ def TypeExpr.render : TypeExpr → String
 
 /-- Name and canonical argument spellings of a call, including nested types. -/
 def nameArg (source : String) : Result (String × List String) := do
-  if Vive.Identifier.valid source (allowHyphen := true) then return (source, [])
+  if Vive.Identifier.valid source true || SourceSlots.columnName source then return (source, [])
   let .app name args ← TypeExpr.read source | throw "expected a procedure name"
   return (name, args.map TypeExpr.render)
 

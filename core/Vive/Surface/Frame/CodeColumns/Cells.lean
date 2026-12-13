@@ -100,7 +100,7 @@ def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let some group := codes.group? family | throw s!"unknown code family '{family}'"
   let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs
-  columnToken attrs d (d.header.words[1]! ++ "_" ++ field) label
+  columnToken attrs d (d.header.words[1]! ++ "." ++ field) label
 
 /-- Use the ordinary qualified cell reader to resolve a named piece.
     A quoted piece and the current member spelling pass through. -/
@@ -109,7 +109,7 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   if Core.ByteLiterals.quoted token then return token
   let some key := CodeLabel.joined? token codes | return token
   let .column col := key.read | return token
-  let table := col.table
+  let table := col.qualified
   let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
   let index ← group.value key.family key.member
   let some attrs := group.attributes | throw s!"missing column '{table}'"

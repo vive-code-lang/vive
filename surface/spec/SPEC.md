@@ -2060,7 +2060,7 @@ For example,
 `Color::Blue.mask` is `maskof(Color, Blue)`. An active code selection also
 allows `::Blue.mask`. The code is checked against the same 64-bit bound
 before expansion. `Color::Blue` still denotes the assigned code, including
-when it indexes a column named `mask` as in `Color_mask[Color::Blue]`.
+when it indexes a column named `mask` as in `Color.mask[Color::Blue]`.
 
 A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
@@ -2193,8 +2193,8 @@ The same rule applies to floating-point and byte columns. Relative
 `::Begin.cost` selects its family under `codes:`, and `Begin.cost`
 works for an opened member. Resolve the member by name before selecting
 the column. A local binding takes precedence over an opened member name.
-Once the member resolves, its column belongs to that family even if a
-local place or a different family has the same generated table name.
+Once the member resolves, its family identifies the column even if a
+local place shares the family's name.
 If the member name is ambiguous, qualify it with its family. The
 `Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
 for a column called `mask`.
@@ -2263,7 +2263,7 @@ A local place named `Family` takes precedence. Otherwise the family follows
 the same visibility and short-name rules as a qualified member. The index
 is evaluated once. An out-of-range read refuses.
 
-Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [text or byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action.label[row].len`, `Action::End.label[0]` or `Action.label[row][1..]`. The row is selected before the next coordinate is evaluated. The spelling `Family_column[row]` also works. For that spelling, a place or numeric table of the same name takes precedence over a byte column. If two byte columns have that name, use the dotted form to select the family. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Each unsigned column generates a `Family.column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [text or byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action.label[row].len`, `Action::End.label[0]` or `Action.label[row][1..]`. The row is selected before the next coordinate is evaluated. Underscores are part of names. `A_B.cost[row]`, `A.B_cost[row]` and `A_B_cost[row]` select three distinct declarations. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 

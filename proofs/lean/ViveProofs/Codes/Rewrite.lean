@@ -90,7 +90,7 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
           match reader with
           | none => .ok [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
           | some get =>
-            match get group table.table i with
+            match get group table.qualified i with
             | .error e => failAt path t.toSite "S_SYNTAX" e
             | .ok n => .ok [{t with text := n}]
 
@@ -120,7 +120,7 @@ theorem expansion {family : String} (out : Array Token) :
         by_cases fits : i < 64 <;> cases mask <;>
           simp [fits,CodeGroup.bit,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
         all_goals cases reader <;> simp
-        all_goals rename_i tab read; cases read g tab.table i <;> simp
+        all_goals rename_i tab read; cases read g tab.qualified i <;> simp
 
 /-- The scanner preserves the full output prefix and pinpoints the first error. -/
 inductive RewriteCells (reader : Option ColumnReader) (codes : Codes) (path : String) :

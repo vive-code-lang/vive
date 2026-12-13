@@ -10,13 +10,19 @@ def emitted_result(work):
     source.write_text(r"""codes Bias columns amount:f32 label:bytes
   Half 1/2 "half"
   NegativeZero -0.0 b"\x00"
+table Prices
+  columns value:f32 id:u8
+  1/2 0
+  -0.0 1
+end
 static table Steps
   0
   1
 fn next(result:word, seed:word=0):word
   result_ := seed
   static for step in Steps
-    amount := Bias_amount[step]
+    amount := Bias.amount[step]
+    guard amount.bits == Prices.value[step].bits && Prices.id[step] == step
     result_ ^= amount.bits
   return result +% result_
 fn borrow<T>(src:&T):&T@src => &src

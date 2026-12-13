@@ -57,7 +57,7 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
   unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
   if ty == "" then site.problem s!"missing type for code column '{name}'"
   let encoding ← Column.parseEncoding site (storage ty).1
-  return ⟨family ++ "_" ++ name,name,encoding⟩
+  return ⟨family ++ "." ++ name,name,encoding⟩
 
 def constants : List String → List (String × Option String)
   | [] => []

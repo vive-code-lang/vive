@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Identifier.Qualified
 
 /-! Source names shared by type declarations, procedure headers and frame slots. -/
 namespace Vive.SourceSlots
@@ -18,6 +19,10 @@ def identifier (name : String) : Result String :=
       s!"unexpected qualified name '{name}'. Check the member and this file's imports. Declarations take plain names."
     else
       s!"invalid name '{name}'. Start with a letter or underscore, then use letters, digits, underscores or hyphens."
+
+/-- A column worker belongs to one schema and one field. -/
+def columnName (name : String) :=
+  (Identifier.qualified name).any (fun s => Identifier.valid s.1 true && Identifier.valid s.2)
 
 /-- Typed storage marks an initially vacant slot with a question mark after its name. -/
 def storageSlotName (spelling : String) : Result (String × Bool) := do

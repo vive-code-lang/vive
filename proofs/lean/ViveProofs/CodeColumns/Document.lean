@@ -12,30 +12,30 @@ def initial (d : Declaration) (fields : Array Column) : Matrix :=
   ⟨#[d.body[0]!],Array.replicate fields.size #[]⟩
 
 def proposedTable (d : Declaration) (rows : List Material) (field : Column × Nat) : Option Declaration :=
-  field.1.table d.header (rows.map (·.entry field.2)).toArray
+  field.1.table d.header d.exported (rows.map (·.entry field.2)).toArray
 
 def document (d : Declaration) (fields : Array Column) (rows : List Material) : List Declaration :=
   {d with body := (d.body[0]! :: rows.map Material.header).toArray} ::
     fields.toList.zipIdx.filterMap (proposedTable d rows)
 
-private theorem pushed (pairs : List (Column × Array Line)) (site : Line) (init : Array Declaration) :
+private theorem pushed (pairs : List (Column × Array Line)) (site : Line) (exported : Bool) (init : Array Declaration) :
     (pairs.foldl (fun result (col,rows) =>
-      match col.table site rows with
+      match col.table site exported rows with
       | none => result
       | some table => result.push table) init).toList =
-    init.toList ++ pairs.filterMap (fun p => p.1.table site p.2) := by
+    init.toList ++ pairs.filterMap (fun p => p.1.table site exported p.2) := by
   induction pairs generalizing init with
   | nil => simp
   | cons pair rest ih =>
     rcases pair with ⟨col,rows⟩
     rw [List.foldl_cons,ih,List.filterMap_cons]
-    cases h : col.table site rows <;> simp [h]
+    cases h : col.table site exported rows <;> simp [h]
 
 private theorem aligned (cols : List Column) (data : List (Array Line)) (start : Nat) (d : Declaration)
     (rows : List Material) (size : cols.length = data.length)
     (contents : ∀ j, j < cols.length → cols[j]!.width.isSome →
       data[j]!.toList = rows.map (·.entry (start+j))) :
-    (cols.zip data).filterMap (fun p => p.1.table d.header p.2) =
+    (cols.zip data).filterMap (fun p => p.1.table d.header d.exported p.2) =
       (cols.zipIdx start).filterMap (proposedTable d rows) := by
   induction cols generalizing data start with
   | nil => simp
@@ -43,7 +43,7 @@ private theorem aligned (cols : List Column) (data : List (Array Line)) (start :
     cases data with
     | nil => simp at size
     | cons tab data =>
-      have first : col.table d.header tab = proposedTable d rows (col,start) := by
+      have first : col.table d.header d.exported tab = proposedTable d rows (col,start) := by
         unfold proposedTable Column.table
         cases number : col.width with
         | none => rfl
@@ -77,7 +77,7 @@ theorem Effect.document (h : Effect fields (initial d fields) out rows) :
     simpa [repl] using x)
   unfold Matrix.declarations Vive.Analysis.Zipped.foldlArray
   rw [←Array.foldl_toList]
-  have push := pushed (fields.zip out.tables).toList d.header #[{d with body := out.rows}]
+  have push := pushed (fields.zip out.tables).toList d.header d.exported #[{d with body := out.rows}]
   refine push.trans ?_
   rw [Array.toList_zip,col,head]
   rfl

@@ -62,7 +62,7 @@ def Joined (codes : Codes) (label token : String) :=
   ∃ family field group attrs d, (label = family ++ "." ++ field ∧ '.' ∉ field.toList) ∧
     codes.group? family = some group ∧ group.attributes = some attrs ∧
     Vive.Surface.Frame.CodeColumns.readAttributes attrs = .ok d ∧
-    Rendered attrs d (d.header.words[1]! ++ "_" ++ field) token
+    Rendered attrs d (d.header.words[1]! ++ "." ++ field) token
 
 theorem joined {label token : String} (h : Vive.Surface.Frame.CodeColumns.joinedColumn codes label = .ok token) :
     Joined codes label token := by
@@ -112,7 +112,7 @@ def Part (codes : Codes) (raw token : String) :=
   else match CodeLabel.joined? raw codes with
     | none => token = raw
     | some key => match key.read with
-      | .column name => Indexed codes key name.table token
+      | .column name => Indexed codes key name.qualified token
       | _ => token = raw
 
 theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece codes raw = .ok token) :

@@ -62,7 +62,7 @@ private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok o
   repeat' first | split at read | obtain ⟨_,_,read⟩ := bind_ok read
   all_goals cases read; exact ⟨allowed.1,fun _ => allowed.2⟩
 
-private theorem table (read : RawProc.table h v ws = .ok out) : RawHeader out := by
+private theorem table (read : RawProc.table h v ws column = .ok out) : RawHeader out := by
   unfold RawProc.table at read
   split at read <;> try contradiction
   repeat' obtain ⟨_,_,read⟩ := bind_ok read

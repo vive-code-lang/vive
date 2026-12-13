@@ -38,9 +38,14 @@ def RawProc.mapping (header : Line) (isPrivate : Bool) (sourceName? : Option Str
   let h ← MapHeader.parse args
   return {header, name := h.name, sourceName?, sig := [], isPrivate, byteMap := some (← h.spec isPrivate)}
 
-def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
+/-- Only a column produced by a schema has a qualified worker name. -/
+def RawProc.tableName (column : Bool) (name : String) : Result String :=
+  if column && SourceSlots.columnName name then .ok name
+  else identifier name
+
+def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) (column := false) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
-  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← Core.tableWidth width) }
+  return { header := ln, name := ← RawProc.tableName column name, sig := [], isPrivate, tableWidth := some (← Core.tableWidth width) }
 
 def RawProc.ambient (header : Line) (name spelling : String) (expr : List String) : Result RawProc := do
   let op ← Source.Ambient.operation spelling expr
