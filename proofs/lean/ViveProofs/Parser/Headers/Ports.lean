@@ -70,7 +70,7 @@ theorem Results.valid (h : Results ty s ps t) :
   · rw [←h.1]; simp
 
 def ErrorGroup (types : ExitTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
-  ∃ ns u, Names ["=","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["=","=>","<eof>"] u ty v ∧
+  ∃ ns u, Names ["!","=","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["!","=","=>","<eof>"] u ty v ∧
     failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
 theorem errorGroup_iff : Reads (failureGroup types outs) s ps t ↔ ErrorGroup types outs s ps t := by
@@ -95,23 +95,33 @@ theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, Gram
   obtain ⟨n,mem,rfl⟩ := List.mem_map.mp hx
   exact ns.valid n mem
 
-def moreError (s : Cursor) := (token s).text ≠ "=" ∧ (token s).text ≠ "=>" ∧ (token s).text ≠ "<eof>"
+def moreError (s : Cursor) := (token s).text ≠ "!" ∧ (token s).text ≠ "=" ∧ (token s).text ≠ "=>" ∧ (token s).text ≠ "<eof>"
+
+def refusalMarker (s : Cursor) := (token s).text = "!" ∧ (token s 1).text ≠ "{"
 
 inductive Failure (types : ExitTypes) (outs : List Parameter) (s : Cursor) : List FailurePlace → Cursor → Prop
-  | absent (no : (token s).text ≠ "!") : Failure types outs s [] s
-  | listed (kw : (token s).text = "!") (first : ErrorGroup types outs (advance s) x u)
+  | absent (no : ¬refusalMarker s) : Failure types outs s [] s
+  | listed (kw : refusalMarker s) (first : ErrorGroup types outs (advance s) x u)
       (tail : Series moreError (ErrorGroup types outs) u xs t) : Failure types outs s (x ++ xs.flatten) t
 
 theorem failure_iff : Reads (failures types outs) s ps t ↔ Failure types outs s ps t := by
-  simp [failures,headerEnd,bodyMarkers,accept_bind,errorGroup_iff,manyWhile_iff errorGroup_iff,and_assoc,exists_and_left]
+  by_cases bound : (token s 1).text = "{"
+  · simp [failures,bound,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨rfl,rfl⟩; exact .absent (fun kw => kw.2 bound)
+    · intro h
+      cases h with
+      | absent _ => exact ⟨rfl,rfl⟩
+      | listed kw _ _ => exact False.elim (kw.2 bound)
+  simp [failures,bound,headerEnd,bodyMarkers,accept_bind,errorGroup_iff,manyWhile_iff errorGroup_iff,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,first,_,tail,rfl⟩)
-    · exact .absent no
-    · exact .listed kw first tail
+    · exact .absent (fun kw => no kw.1)
+    · exact .listed ⟨kw,bound⟩ first tail
   · intro h
     cases h with
-    | absent no => exact .inl ⟨no,rfl,rfl⟩
-    | @listed x u xs _ kw first tail => exact .inr ⟨kw,x,u,first,xs.toArray,tail,rfl⟩
+    | absent no => exact .inl ⟨fun kw => no ⟨kw,bound⟩,rfl,rfl⟩
+    | @listed x u xs _ kw first tail => exact .inr ⟨kw.1,x,u,first,xs.toArray,tail,rfl⟩
 
 theorem Failure.span (h : Failure types outs s vals t) : Span s t := by
   cases h with

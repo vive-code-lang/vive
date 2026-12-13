@@ -25,6 +25,11 @@ For native storage, `initialize via producer` lowers to
 input and fresh result. The [provider](../core/design/packages.md#keep-one-value-at-a-stable-address)
 supplies vacant, aligned storage that cannot overlap the input.
 
+The callable bound `!{spawn}` follows both exits in Surface and the `err`
+clause in Core. It introduces no places. A call through an interface keeps
+the declared bound even if the selected implementation needs less authority.
+[Worker launch authority](../core/spec/SPEC.md#worker-launch-authority)
+
 A fresh owner result is vacant on entry and refusal. On success
 it lives independently of the receiver. Returning a reference tied
 to `@self` instead keeps the ownership in the receiver.

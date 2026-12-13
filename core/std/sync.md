@@ -11,6 +11,8 @@ Use a joined scope when the parent needs results or resources back from its work
 
 ## Join two calls
 
+Add `!{spawn}` after the exits of each public caller of `parallel`, `task_pair` or `task_group`. A private helper infers the requirement and passes it on to its callers. [Spawn authority](../../surface/spec/SPEC.md#s-effect-001)
+
 The `outcomes` example starts with jobs 29 and 10. Each call to `arm` consumes its job and produces `Accepted` when its rejection flag is zero, or `Rejected` otherwise. From `core/`, after [setting up Core](../README.md#try-it), inspect the case where only the right worker rejects.
 
 ```sh

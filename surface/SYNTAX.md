@@ -111,6 +111,10 @@ fn pair(?low, val x, ?high) -> low high ! low high
 | Success (`->`) | Both outputs are live. At `x = 7`, they hold 7 and 8. |
 | Refusal (`!`) | Both outputs are also live because the assignments precede the guard. At `x = 8`, they hold 8 and 9. |
 
+A [public caller that can launch workers](../core/std/sync.md#join-two-calls)
+also needs `!{spawn}`. Write it after both exits. In `! left, right !{spawn}`,
+the names describe custody on refusal and the braces grant launch authority.
+
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
 In a logical signature, `view x:word` and `x:word` both give read access

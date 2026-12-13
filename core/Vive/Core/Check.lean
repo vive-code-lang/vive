@@ -2,6 +2,7 @@ import Vive.Core.Check.FloatFamily
 import Vive.Core.Check.Bodies
 import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities
+import Vive.Core.Check.Spawn
 import Vive.Core.CallEnvironment
 import Vive.Core.Check.Inputs
 import Vive.Core.ExclusiveSlices
@@ -154,6 +155,7 @@ def Admission.checkBindings (p : Program) (rechecking : Bool)
   CallEnvironment.checkLoans checked safety initial instances
   let requirements ← Requirements.infer safety instances imports.requirements
   checkTables checked
+  Spawn.check checked
   Capabilities.check checked
   return finish unit (if specialized then some safety else none) requirements
 

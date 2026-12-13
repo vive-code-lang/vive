@@ -32,6 +32,10 @@ The library's raw handle stays private. Find `cursor_try_destroy` in
 bits are `true`, `false` and `true`. Destruction consumes the handle on
 success and returns it to the caller on refusal.
 
+A public procedure with `"effects":["spawn"]` requires the caller to have
+[worker launch authority](../spec/SPEC.md#worker-launch-authority), even if
+the selected implementation never launches. The bound leaves both exit masks unchanged.
+
 | Invocation | Scope of the JSON reply |
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |

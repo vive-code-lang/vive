@@ -1630,7 +1630,7 @@ vtable-members = vtable-member, { "|", vtable-member } ;
 storage-vtable = [ "private" ], "record", NAME, "vtable", vtable-members, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = ( "in", TYPED-SLOTS | "(", GROUPED-SLOTS, ")" ),
-                    "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
+                    "ok", LIVE-NAMES, "err", LIVE-NAMES, [ "!{spawn}" | "!{}" ], NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
 storage-proc-header = [ "pub", [ "policy" ] ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
@@ -2214,6 +2214,14 @@ A framed `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...` p
 A worker can reach a scoped provider with the combined `threadsafe nounwind noescape` contract. Without `threadsafe` the restriction on concurrent use applies transitively. See [VC-013](#vc-013) for separate descriptor transfers.
 
 For a resolved call graph, `Checked.callPolicy_closed` proves that each permitted procedure passes the local policy and each of its callees remains permitted. The proof takes the checked call sites and local effect rules as given. It can rely on a linked worker's declared effect summary. It does not establish termination, fairness or native race freedom.
+
+#### Worker launch authority
+
+Append `!{spawn}` after the `err` clause of a public physical procedure that launches workers or calls a procedure requiring launch authority. It applies even when a total fork can fall back to serial execution. A public declaration without this bound forbids launch. An unannotated private procedure infers its requirement. Write `!{}` to forbid launch in a private body too. The bound adds no argument slots, protocol grants or exit duties.
+
+Core retains the requested callable’s bound when a fixed implementation is selected. The checker follows ordinary calls, callbacks and method bindings. Missing authority reports `S_EFFECT` at the caller. [Surface syntax](../../surface/spec/SPEC.md#s-effect-001)
+
+For the checked graph, [`Spawn.required_iff` and `check_spawn`](../Vive/Core/Check/Spawn/Closure.lean) show that the inferred names form the least set containing launch sites and declared requirements and closed under those dependencies. Every member admitted by Core has the required permission. A native provider’s own behavior remains part of its trusted contract.
 
 #### Task groups and result slots
 
