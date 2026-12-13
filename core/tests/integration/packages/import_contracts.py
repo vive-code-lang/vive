@@ -456,6 +456,20 @@ pub fragment Copy(v, place dest)
     assert forwarded["procedures"]["pick"]["definition"] == ["review@1/impl.vive", "choose"]
     assert forwarded["methods"]["Box"]["count"]["definition"] == ["review@1/impl.vive", "Schema_count"]
 
+    # The union of effects stays fixed when a second specialization calls tick.
+    def adjust(first):
+        source = ("pub method adjust<P> in val seed:word out?:word ok out err -\n"
+                  "extern c threadsafe fn tick(key:word) = custom nowait bump@key\n")
+        for ty, tick in (("u8", first), ("word", True)):
+            source += f"pub proc by_{ty} in val x:word y?:word ok y err -\n"
+            if tick:
+                source += "  call tick x ?\n"
+            source += f"  set y x\n  return ok\nend\nbind adjust<{ty}> by_{ty}\n"
+        (work / "impl.vive").write_text(source)
+        return capture("pub import impl (adjust)\n")["procedures"]["adjust"]["bindings"]
+
+    assert adjust(False) != adjust(True)
+
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)
   pub fn name(x:Digit):word => word(x)

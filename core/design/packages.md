@@ -4087,10 +4087,11 @@ its accessible shape under the checked identity. For example, a caller can
 read `row.child.n` through `pub type Row = Branch` even if the library
 keeps the names of both records private. A public alias for `bytes<P>`
 also exposes the field widths and byte order of the packed layout `P`.
-Procedure facts include
-the defining owner and name in `definition`. References in
-requirements and public binding targets use `owner::name`, so two
-files declaring the same method keep distinct obligations. A `methods` entry
+Procedure facts include the defining owner and name in `definition`.
+Each method binding reports the obligations, effects and guarantees of
+its own specialization. A public target also identifies its definition as
+`owner::name`, even if the module re-exports only the method. Requirements
+use the same spelling to distinguish methods in different files. A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish
 it. Numeric lookup tables report the stored width and values in `cells`.

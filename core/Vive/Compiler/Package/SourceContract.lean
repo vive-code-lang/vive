@@ -28,16 +28,16 @@ private def View.requirements (v : View) (m : Member) (name : String) : Json :=
     if u.selectedBody.isSome then toJson (Declarations.requirement false u) else Promises.requirement u
   Promises.unique (Promises.needs {m with requirements := []} ++ duties)
 
-/-- A binding can expose a specialization's obligations without exposing
-    its private implementation name. -/
+/-- A re-export can expose a specialization without selecting its worker.
+    Keep the obligations of each target, naming only public workers. -/
 private def View.target (v : View) (caller n : String) : Json :=
   let m := v.members[n]!
-  if !m.signature.isPrivate then toJson (reference m.signature) else
-    Json.mkObj [
-      ("requires",v.requirements m caller),("ensures",toJson (Promises.guarantees m)),
-      ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
-      ("readOnly",toJson m.abi.readOnly),("bankWrites",toJson m.abi.byteBankWrites),
-      ("defaultFP",toJson m.abi.fp),("clobbersFP",toJson m.abi.clobbersFP)]
+  let name := if m.signature.isPrivate then none else some (reference m.signature)
+  Json.mkObj <| Json.opt "definition" name ++ [
+    ("requires",v.requirements m caller),("ensures",toJson (Promises.guarantees m)),
+    ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
+    ("readOnly",toJson m.abi.readOnly),("bankWrites",toJson m.abi.byteBankWrites),
+    ("defaultFP",toJson m.abi.fp),("clobbersFP",toJson m.abi.clobbersFP)]
 
 private def View.bindings (v : View) (caller : String) (b : ProcedureBindings) : Json :=
   let target := v.target caller
