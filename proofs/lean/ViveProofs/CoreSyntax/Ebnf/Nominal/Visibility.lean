@@ -18,7 +18,7 @@ theorem stored (r : Rules g) (h : Modifiers.allowed m .record) (d : Written g bo
   | hidden => exact (keyword "private").seq (Written.absent.seq start)
   | mobile => exact Written.absent.seq ((keyword "mobile").seq start)
   | hiddenMobile => exact (keyword "private").seq ((keyword "mobile").seq start)
-  | sealed => cases h
+  | sealed | sealedMobile => cases h
 
 theorem resident (r : Rules g) (h : Modifiers.allowed m .resource) (d : Written g body words) :
     Written g (ref "storage-resource") (m.text .resource words) := by
@@ -28,17 +28,19 @@ theorem resident (r : Rules g) (h : Modifiers.allowed m .resource) (d : Written 
   | plain => exact Written.absent.seq start
   | hidden => exact (Written.lit "private").left.present.seq start
   | mobile => exact (Written.lit "mobile").right.present.seq start
-  | hiddenMobile | sealed => cases h
+  | hiddenMobile | sealed | sealedMobile => simp [Modifiers.allowed] at h
 
 theorem taggedHeader (r : Rules g) (h : Modifiers.allowed m .variant) (d : Written g options words) :
     Written g (ref "storage-variant") (m.text .variant words) := by
   apply Written.grant (link := r.forms _ variant (by simp [shapes]))
   have start := (Written.lit "variant").seq d
   cases m with
-  | plain => exact Written.absent.seq start
-  | hidden => exact (Written.lit "private").left.present.seq start
-  | sealed => exact (Written.lit "sealed").right.present.seq start
-  | mobile | hiddenMobile => simp [Modifiers.allowed] at h
+  | plain => exact Written.absent.seq (Written.absent.seq start)
+  | mobile => exact Written.absent.seq ((keyword "mobile").seq start)
+  | hidden => exact (Written.lit "private").left.present.seq (Written.absent.seq start)
+  | hiddenMobile => exact (Written.lit "private").left.present.seq ((keyword "mobile").seq start)
+  | sealed => exact (Written.lit "sealed").right.present.seq (Written.absent.seq start)
+  | sealedMobile => exact (Written.lit "sealed").right.present.seq ((keyword "mobile").seq start)
 
 theorem table (r : Rules g) (h : Modifiers.allowed m .record) (fixed : m.movable = false)
     (label : Written g name [n]) (fields : Written g (ref "vtable-members") ws) :
@@ -48,7 +50,7 @@ theorem table (r : Rules g) (h : Modifiers.allowed m .record) (fixed : m.movable
   cases m with
   | plain => exact Written.absent.seq start
   | hidden => exact (keyword "private").seq start
-  | sealed => cases h
+  | sealed | sealedMobile => cases h
   | mobile | hiddenMobile => cases fixed
 
 end ViveProofs.CoreSyntax.Ebnf.Nominal.Rules
