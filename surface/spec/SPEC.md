@@ -2730,6 +2730,12 @@ private names in `local`. If a primitive operation or physical call
 introduces a destination, list it in `local` or pass its name as a
 `syntax` input. This also applies to the places produced by `unpack`
 and `edit.call`.
+The formal names of a local function can shadow identically named
+fragment inputs or private places inside that function. Lender names
+in its result types refer to the same formals or captured places as
+in its body. A generated role `fn({name}:word)` binds `{name}`
+without capturing unrelated private names. A call through a shared
+function name forwards roles using the scope of the call.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, `try` conditions,
 and calls restricted by `isolated` or `permit`. Captured places

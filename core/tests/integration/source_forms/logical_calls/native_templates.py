@@ -194,6 +194,52 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
+    def test_fragment_workers_return_loans_from_a_formal_and_a_capture(self):
+        fn = self.export("""record Job value:word derive copy forget
+fragment Bind(place loan, syntax name, syntax f, syntax g)
+  f := fn(loan:&Job) -> current:&word@loan
+    return &loan.value
+  g := fn({name}:&Job) -> current:&word@loan
+    return &loan.value
+pub fn caller() -> a b c:word
+  first:Job := Job(11)
+  second:Job := Job(17)
+  held:&Job := &first
+  loan:&Job := &second
+  expand Bind(held, loan, chosen, saved)
+  p := chosen(..)?
+  q := saved(..)?
+  ref.word(a,p)
+  ref.word(b,q)
+  drop(p)
+  drop(q)
+  return a, b, first.value
+""", [])
+        self.assertEqual(observe(fn), (17, 11, 11))
+        self.check_framed("sourceProgram")
+
+    def test_fragment_worker_forwards_its_authored_names(self):
+        source = """fragment Bind(place x, syntax f)
+  f := fn(edit x y:word) -> result:word
+    x +%= y
+    result = x
+  y := 2
+  inner := f(..)?
+pub fn caller() -> a b c:word
+  base := 11
+  x := 3
+  y := 4
+  expand Bind(base, g)
+  a = g(..)?
+  return a, x, base
+"""
+        fn = self.export(source, [])
+        self.assertEqual(observe(fn), (7, 7, 13))
+        self.check_framed("sourceProgram")
+        self.source.write_text(source.replace("  x := 3\n", "").replace("return a, x, base", "return a, y, base"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "no visible place 'x' to forward")
+
     def test_fragment_worker_roles(self):
         fn = self.export("""fn next(x:word):word => x +% 1
 fragment Compute(place dst)

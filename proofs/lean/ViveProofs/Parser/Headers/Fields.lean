@@ -16,17 +16,17 @@ open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
 
 def Symbol (s : Cursor) (n : String) (t : Cursor) :=
-  ((token s).text ≠ "true" ∧ (token s).text ≠ "false" ∧ (token s).unquoted.text = n) ∧
+  ((token s).text ≠ "true" ∧ (token s).text ≠ "false" ∧ (token s).operandName.unquoted.text = n) ∧
     Name n true ∧ advance s = t
 
 theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
   simp [symbol,Vive.Surface.Frame.Logical.placeToken,Vive.Surface.Frame.bindingName,Vive.Surface.booleanWord,
     reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
-  by_cases eq : (token s).unquoted.text = n <;> simp [eq]
+  by_cases eq : (token s).operandName.unquoted.text = n <;> simp [eq]
 
 theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
 
-def hasMode (s : Cursor) := (Name (token s 1).unquoted.text true ∨ (token s 1).unquoted.text = "..") ∧ (token s).text ∈ ["edit","take","val","view"]
+def hasMode (s : Cursor) := (Name (token s 1).operandName.unquoted.text true ∨ (token s 1).operandName.unquoted.text = "..") ∧ (token s).text ∈ ["edit","take","val","view"]
 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with

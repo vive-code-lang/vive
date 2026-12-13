@@ -8,15 +8,16 @@ import Vive.Surface.Frame.Statements.Bindings
 namespace Vive.Surface.Frame.Closure
 
 private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens : Array Token) (storage : List String)
-    (editor? : Option EditTarget) : Compile (Logical.Header × State × List Capture) := do
+    (editor? : Option EditTarget) (aliases : List (String × NamedPlace)) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
-  let sig := h.declaration.procedure.get!.frame
-  let scope := Std.HashSet.ofList (sig.formals.map (·.name))
-  let logical := h.exits s.logical.arithmetic s.logical.qualifier
+  let scope := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage
+  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage aliases
+  let h := capturedLoans h fields
+  let sig := h.declaration.procedure.get!.frame
+  let logical := h.exits s.logical.arithmetic s.logical.qualifier
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
@@ -119,7 +120,7 @@ def read (run : Compile Unit) : Compile Token := do
   if b.selection?.isNone then liftM <| Callable.checkName site t.text
   let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
+  let (h,aliases) ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then do
       let ts ← syntaxP <| readBlock t.text
       if h.inputGroups.widths.isEmpty then pure ts
@@ -130,7 +131,7 @@ def read (run : Compile Unit) : Compile Token := do
     | none => pure []
     | some sel => do pure ((← resolveOperand sel.source).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
-  let (h,compiled,captures) ← body run b.fn.toSite h tokens storage editor?
+  let (h,compiled,captures) ← body run b.fn.toSite h tokens storage editor? aliases
   let decl := h.declaration
   let proc := decl.procedure.get!
   let (_,original) ← liftM <| Callable.ofProcedure decl.header proc

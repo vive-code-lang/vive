@@ -103,15 +103,63 @@ def binding : Parse Binding := do
   Surface.expect "fn"
   return ⟨t, spec, moveAll, fn, ← parameters [], none⟩
 
-/-- The header already resolved its own scoped inputs. Resolve remaining
+/-- Earlier names in a typed group have no colon of their own. -/
+private def groupName? (calls : Callables) (t : Token) : Option String := do
+  let row ← calls.bodySites[t.sourceLine-1]?
+  let local_ ← row.fragment
+  Replacement.lookup row.changes (t.sourceColumn-1) none fun first width offset => do
+    let key := (local_.source.drop first).take width
+    guard (offset == 0 && Identifier.valid key && (local_.keys[key]?).any (·.declared))
+    return key
+
+/-- The worker signature keeps its authored names, including when a
+    grouped formal shadows a private binding with the same spelling. -/
+private def workerRoles (b : Binding) (calls : Callables) : Binding × List (String × String) := Id.run do
+  if b.selection?.isSome || calls.bodySites.isEmpty then return (b,[])
+  let first := b.params.find? fun t => t.text == "=>" || privateName t.text
+  unless first.any (·.text != "=>") do return (b,[])
+  let mut params := b.params
+  let mut roles := []
+  let tokens := b.params.push (b.fn.toSite.token "<eof>")
+  let mut annotationEnd := 0
+  for i in [:params.size] do
+    let t := params[i]!
+    if t.text == "=>" then break
+    if t.text == ":" && i >= annotationEnd then
+      if let .ok _ end_ := Logical.annotation (")" :: "!" :: Logical.headerEnd) {path := "",tokens,pos := i} then
+        annotationEnd := end_.pos
+    unless privateName t.text do continue
+    let role? := if let .spelling name := t.role then some name else groupName? calls t
+    let some role := role? | continue
+    params := params.set! i {t with role := .spelling role}
+    -- An anchor using the same spelling as a generated name still
+    -- refers to the enclosing place. Only binders introduce aliases.
+    if i >= annotationEnd then roles := (t.text,role) :: roles
+  return ({b with params},roles)
+
+/-- References inside the worker still have the private spelling.
+    Only a formal can shadow the enclosing place. -/
+private def shadows (h : Logical.Header) (roles : List (String × String)) : List (String × NamedPlace) :=
+  roles.filterMap fun (key,role) => do
+    let f ← h.declaration.procedure.get!.frame.formals.find? (·.name == role)
+    return (key,⟨f.type.getD "word",role,[],[]⟩)
+
+/-- Lenders use the worker's own formal names. Resolve the remaining
     qualified lenders against the places still visible for capture. -/
-private def capturedLoans (groups : Source.InputGroups) (d : Source.Declaration) : Source.Declaration := Id.run do
-  let needs := fun (t : String) => t.contains '@' && t.contains '.'
-  unless !groups.widths.isEmpty && d.header.words.any needs do return d
-  let bind := fun t => if needs t then mapAnchors t (fun n => groups.members.getD n n) else t
+def capturedLoans (h : Logical.Header) (fields : List (String × NamedPlace)) : Logical.Header := Id.run do
+  let groups := h.inputGroups
+  if groups.widths.isEmpty && fields.isEmpty then return h
+  let needs := fun (t : String) => t.contains '@' && (!fields.isEmpty || t.contains '.')
+  let d := h.declaration
+  unless d.header.words.any needs do return h
+  let source := fun n =>
+    let name := groups.members.getD n n
+    ((fields.lookup name).map (·.root)).getD name
+  let bind := fun t => if needs t then mapAnchors t source else t
   let p := d.procedure.get!
   let frame := TypeNames.mapFrame p.frame bind bind
-  return {d with header := {d.header with content := .text (d.header.words.map bind)}, procedure := some {p with frame}}
+  let header := {d.header with content := .text (d.header.words.map bind)}
+  return {h with declaration := {d with header,procedure := some {p with frame}}}
 
 /-- An indexed worker always has one live editable input. Resolve its
     selection like a parameter opening and attach it like a capture.
@@ -131,10 +179,11 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
-    (worker : String) : Core.Result Logical.Header := do
+    (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
+  let (b,roles) := workerRoles b calls
   let enclose := fun h : Logical.Header =>
     let inputGroups := h.visibleInputs parent.inputGroups
-    {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
+    ({h with headers := parent.headers,inputGroups},shadows h roles)
   let mut scope := parent.headers
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
@@ -175,7 +224,9 @@ def captureTypes (types : Std.HashMap String String) (captures : Array Capture) 
 /-- Construct the places a child can name. A hidden place can satisfy
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
-def Enclosing.inputs (s : Enclosing) (shadow : String → Bool) (storage : List String) : Inputs := Id.run do
+def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
+    (aliases : List (String × NamedPlace) := []) : Inputs := Id.run do
+  let shadow := fun key => hide key || aliases.any (·.1 == key)
   let size := s.visible.length
   let mut captures : Array Capture := .mkEmpty size
   let mut names : Std.HashMap String String := .emptyWithCapacity size
@@ -214,7 +265,7 @@ def Enclosing.inputs (s : Enclosing) (shadow : String → Bool) (storage : List 
     let some parent := names[root]? | continue
     outer := outer.erase parent
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
-  return ⟨visible,captures,outer,calls,fields,projections⟩
+  return ⟨visible,captures,outer,calls,aliases ++ fields,projections⟩
 
 /-- Convert the inferred enclosing operands into a region driver with the
     worker's original exits. The resident itself remains live on both. -/

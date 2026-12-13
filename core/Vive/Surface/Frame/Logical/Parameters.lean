@@ -31,7 +31,7 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
 def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
-    let next := symbolText (← Surface.peekAt 1)
+    let next := symbolText (← Surface.peekAt 1).operandName
     if (Identifier.valid next true || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""

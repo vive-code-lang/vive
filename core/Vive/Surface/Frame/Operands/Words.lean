@@ -13,7 +13,7 @@ def bindingName (local_ : Bool) : Parse Token := do
   let t ← Surface.take
   if booleanWord t.text then
     Surface.syntaxError t s!"{t.text} is a Boolean literal. Quote the place name with backticks."
-  let name := t.unquoted
+  let name := (if local_ then t else t.operandName).unquoted
   unless Identifier.valid name.text (allowHyphen := true) || (local_ && privateName t.text) do
     Surface.syntaxError t "expected a place name or label"
   return name

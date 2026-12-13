@@ -3307,6 +3307,13 @@ opened by `with edit` or the collection in `edit rows[i] as row?`.
 When `bytes.load byte src 0 ?` creates `byte`, list `local byte` at
 the end of the header, or accept `syntax byte` and let the caller
 choose where the result goes. The same rule applies to `invoke`.
+An input `x` of a local function can shadow the fragment’s `x`.
+The function keeps the role name `x`, so `f(..)` takes the `x`
+visible where you call it. In `fn(x:&Job) -> current:&word@x`,
+the lender is the function's input. If the function has no input
+named `x`, it can borrow from a captured `x`.
+To generate a role name from `syntax name`,
+write `fn({name}:word)` and refer to that input as `{name}`.
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.
