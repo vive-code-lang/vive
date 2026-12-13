@@ -64,3 +64,17 @@
    return ⟨key,kind⟩
  
  def moreFormals (paren : Bool) : Parse Bool :=
+@@ -297,6 +307,13 @@
+     (i : Nat) : Parse (List Operand) := do
+   let args ← actuals paren false (provided fields i omitted.length)
+   let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
++  if let some g := args[i]? then
++    let path := (origin.bind (·.file)).getD g.begin_.path
++    let col := origin.elim g.site.column (·.column g.site.column)
++    let keys := (omitted.filter optional).map (·.key)
++    let site := Lean.Json.arr #[Lean.toJson g.site.line,Lean.toJson col,Lean.toJson paren,
++      Lean.toJson (keys.length != omitted.length),Lean.toJson keys]
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_ranges",Lean.toJson path,site]).compress)
+   return result
+ 
+ def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy := false) :=

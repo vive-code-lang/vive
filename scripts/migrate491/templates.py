@@ -18,6 +18,20 @@ def rewrite(src):
             src.review(pos, "This row calls a procedure in one expansion and a fragment in another")
         elif True in uses:
             src.replace(pos, pos, "expand ")
+    ranges = {}
+    for line, col, paren, required, keys in src.trace("template_ranges"):
+        # A trailing draft default was forwarded too. Preserve that choice
+        # with explicit operands, keeping the marker for any required prefix.
+        names = ([".."] if required else []) + keys
+        spelling = (", " if paren else " ").join(names) if keys else ".."
+        ranges.setdefault(src.offset(line, col), set()).add(spelling)
+    for pos, spellings in ranges.items():
+        if spellings == {".."}:
+            continue
+        if len(spellings) > 1 or src.text[pos:pos+2] != "..":
+            src.review(pos, "Supply each defaulted template argument forwarded at this expansion")
+        else:
+            src.replace(pos, pos+2, spellings.pop())
     _bindings(src)
 
 
