@@ -344,13 +344,10 @@ fn swap_first(edit rows:mutview<Pair>)
   row := rows[0]
   rows[0] = Pair(row.right, row.left)
 
-fn swap_halves(edit pairs:mutview<Pair>, cut:word) !{spawn}
-  invoke parallel swap_first(edit pairs[..cut]) | swap_first(edit pairs[cut..])?
-
 pub fn swap_pairs(edit data:mutbytes, i cut:word):word !{spawn}
   tables := byte_view_mut<PairRow>(data)?
   pairs := edit tables[i][..]
-  invoke swap_halves(edit pairs, cut)?
+  invoke parallel swap_first(edit pairs[..cut]) | swap_first(edit pairs[cut..])?
   return pairs.len
 
 fn edit_table(edit tables:array<PairRow,2>, i:word)

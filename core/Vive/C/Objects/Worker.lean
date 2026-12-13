@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Execution
 import Vive.C.Scalar.DefinitionIndex
+import Vive.C.Service.Body.Parser.Trampoline
 import Vive.C.Views.Packed.Element
 
 namespace Vive.C.Objects
@@ -57,8 +58,16 @@ def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (bound
     let sym := match t with | .symbol k => k | _ => ""
     packet rest (t::rev) (← delimiters sym open_) (sym == ";" || sym == "}")
 
+/-- Joined workers share a definition with their thread functions.
+    Consume every frame and trampoline before reading the labelled body. -/
+private def body (text : String) : Option String := do
+  unless text.startsWith "typedef " do return text
+  let [helpers,worker] := text.splitOn "\n\nstatic inline" | none
+  let (_,[]) ← Service.Body.Parser.trampolines (← Scalar.Lexer.tokenize helpers) | none
+  return "static inline" ++ worker
+
 def typedWorker (text : String) : Option (Bool × Worker) := do
-  let tokens ← Views.Packed.tokens text
+  let tokens ← Views.Packed.tokens (← body text)
   let w ← Scalar.Parser.readTokens declarations (Scalar.Parser.labelled (fun _ ts => packet ts)) tokens
   return (tokens[2]? == some (.name "int"),w)
 
