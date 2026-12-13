@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.ascii (ascii_radix_digit, ascii_skip_space, ascii_uint)
 import std.ascii_radix (AsciiUnsignedPrefix)
 
 places: word
