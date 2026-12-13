@@ -70,16 +70,17 @@ def ValueAt (ts : Array Token) (i : Nat) :=
 private theorem value_iff : valueSource ts i ↔ ValueAt ts i := by
   cases paren : word ts (i+1) "(" <;> simp [valueSource,ValueAt,← word_iff,paren,and_assoc]
 
-def FirstValue (ts : Array Token) (start i : Nat) :=
-  start ≤ i ∧ ValueAt ts i ∧ ∀ j, start ≤ j → j < i → ¬ValueAt ts j
+def FirstAt (P : Nat → Prop) (start i : Nat) :=
+  start ≤ i ∧ P i ∧ ∀ j, start ≤ j → j < i → ¬P j
 
-theorem valueIndex_iff (ts : Array Token) (start i : Nat) :
-    valueIndex? ts start = some i ↔ FirstValue ts start i := by
-  rw [valueIndex?]
+private theorem firstIndex_iff (ts : Array Token) {test : Nat → Token → Bool} {P : Nat → Prop}
+    (eq : ∀ i (h : i < ts.size), test i ts[i] ↔ P i) (bound : ∀ {i}, P i → i < ts.size) (start i : Nat) :
+    firstIndex? ts test start = some i ↔ FirstAt P start i := by
+  rw [firstIndex?]
   split
   · split
     · rename_i hit
-      have at_ := value_iff.mp hit
+      have at_ := (eq start (by assumption)).mp hit
       constructor
       · intro h; cases Option.some.inj h; exact ⟨by omega,at_,by intros; omega⟩
       · rintro ⟨lo,_,skip⟩
@@ -87,8 +88,8 @@ theorem valueIndex_iff (ts : Array Token) (start i : Nat) :
         · rw [same]
         · exact (skip start (by omega) (by omega) at_).elim
     · rename_i no
-      have miss := mt value_iff.mpr no
-      rw [valueIndex_iff ts (start+1) i]
+      have miss := mt (eq start (by assumption)).mpr no
+      rw [firstIndex_iff ts eq bound (start+1) i]
       constructor
       · rintro ⟨lo,hit,skip⟩
         refine ⟨by omega,hit,fun j left right => ?_⟩
@@ -101,9 +102,15 @@ theorem valueIndex_iff (ts : Array Token) (start i : Nat) :
   · constructor
     · simp
     · rintro ⟨lo,hit,_⟩
-      have := hit.1.index
+      have := bound hit
       omega
 termination_by ts.size-start
+
+def FirstValue (ts : Array Token) := FirstAt (ValueAt ts)
+
+theorem valueIndex_iff (ts : Array Token) (start i : Nat) :
+    valueIndex? ts start = some i ↔ FirstValue ts start i :=
+  firstIndex_iff ts (fun _ _ => value_iff) (fun h => h.1.index) start i
 
 def ValueMatch (ts : Array Token) := ∃ i, FirstValue ts 1 i
 
@@ -129,10 +136,12 @@ theorem pending_iff : pending ts deep ↔ Open ts deep := by
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc,and_assoc]
 
 def Recovery (ts : Array Token) (opens : Bool) (i : Nat) :=
-  opens = false ∧ First ts "or" i ∧ Has ts (i+1) "return"
+  opens = false ∧ FirstAt (fun n => Has ts n "or" ∧ Has ts (n+1) "return") 0 i
 
 theorem recovery_iff : recovery ts opens = some i ↔ Recovery ts opens i := by
-  cases opens <;> simp [recovery,Recovery,first_iff,word_iff]
+  cases opens <;> simp only [recovery,Recovery, Bool.false_eq_true, Bool.true_eq_false, true_and, false_and, ↓reduceIte]
+  · exact firstIndex_iff ts (by intro n h; simp [word_iff,Has,Array.getElem?_eq_getElem h]) (fun h => h.1.index) 0 i
+  · simp
 
 def exits (deep : Bool) := "then" :: if deep then ["return","fail","yield"] else transfers
 

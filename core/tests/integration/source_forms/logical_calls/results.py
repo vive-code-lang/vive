@@ -134,6 +134,17 @@ pub fn caller(k:word):word
         assert [observe(fn, k)[0] for k in (0, 1)] == [242, 149]
         self.check_framed()
 
+    def test_inline_handler_after_argument_named_or(self):
+        fn = self.export("""fn step(n:word):word => 6 / n
+pub fn caller(seed:word):word
+  or := seed
+  or = step(or)? or return 9
+  return or
+""", [WORD])
+        assert observe(fn, 0)[0] == 9
+        assert observe(fn, 2)[0] == 3
+        self.check_framed()
+
     def test_lexical_scope_without_a_worker(self):
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?

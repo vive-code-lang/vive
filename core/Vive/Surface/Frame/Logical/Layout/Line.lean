@@ -92,11 +92,13 @@ def valueSource (ts : Array Token) (i : Nat) :=
   word ts i "match" && ["return","fail","yield",":=","="].contains ts[i-1]!.text &&
     !(word ts (i+1) "(" && ts[i]!.endColumn == ts[i+1]!.column)
 
-def valueIndex? (line : Array Token) (i := 1) : Option Nat :=
-  if i < line.size then
-    if valueSource line i then some i else valueIndex? line (i+1)
+@[specialize] def firstIndex? (line : Array Token) (test : Nat → Token → Bool) (i : Nat) : Option Nat :=
+  if hit : i < line.size then
+    if test i line[i] then some i else firstIndex? line test (i+1)
   else none
 termination_by line.size-i
+
+def valueIndex? (line : Array Token) (i := 1) := firstIndex? line (fun n _ => valueSource line n) i
 
 def valueHeader (line : Array Token) := (valueIndex? line).isSome
 
@@ -112,7 +114,7 @@ def pending (line : Array Token) (indented : Bool) :=
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
 def recovery (line : Array Token) (opens : Bool) :=
-  if opens then none else (line.findIdx? (·.text == "or")).filter fun n => word line (n+1) "return"
+  if opens then none else firstIndex? line (fun i t => t.text == "or" && word line (i+1) "return") 0
 
 /-- With an indented body a transfer name can occur as a place in
     the condition. -/

@@ -40,7 +40,7 @@ def Bounded (ts : Array Token) : Form → Prop
 theorem Classified.bounded (h : Classified ts deep f) : Bounded ts f := by
   obtain ⟨opens,_,role⟩ := h
   rcases role with ⟨i,found,rfl⟩ | ⟨_,role⟩
-  · exact found.2.2.index
+  · exact found.2.2.1.2.index
   rcases role with ⟨i,found,rfl⟩ | ⟨_,role⟩
   · exact found.2.2.2.1
   · rw [←role]; trivial
