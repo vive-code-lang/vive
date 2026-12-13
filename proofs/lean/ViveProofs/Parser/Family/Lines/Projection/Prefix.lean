@@ -71,14 +71,6 @@ theorem Books.variant (old : Books env) (row : Line) (qualify : String → Strin
   split <;> try exact old
   apply overlay old (group (by assumption))
 
-private theorem Books.selected (old : Books env) (stem key : String) : Books (Vive.Surface.Frame.CodeProjection.localCode env stem key) := by
-  unfold Vive.Surface.Frame.CodeProjection.localCode
-  dsimp only [Id.run]
-  split <;> try exact old
-  split <;> try exact old
-  rename_i g found
-  exact overlay old (old (stem ++ key) g (by simp [Library.group?,found])) _
-
 theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem
   rw [Array.toList_map] at mem
@@ -98,35 +90,9 @@ private theorem physical {lines : Array String} (input : Written lines.toList) (
   | none => exact (by decide : Single "")
   | some s => exact input s (Array.mem_toList_iff.mpr (Array.mem_of_getElem? e))
 
-/-- Short names can only reach an otherwise visible code group. -/
-private theorem scoped_iff (codes : Library) (names : TypeNames) :
-    Books (Vive.Surface.Frame.Logical.CodeScope.withTypes codes names) ↔ Books codes := by
-  unfold Vive.Surface.Frame.Logical.CodeScope.withTypes
-  split
-  · rfl
-  constructor
-  · intro expanded k g found
-    apply expanded k g
-    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (names.lookup? k).bind codes.group?)) = some g
-    unfold Library.group? at found
-    cases d : codes.direct[k]? <;> simp [d] at found ⊢
-    · simp [found]
-    · exact found
-  · intro base k g found
-    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (names.lookup? k).bind codes.group?)) = some g at found
-    cases d : codes.direct[k]? with
-    | some value => exact base k g (by simpa [Library.group?,d] using found)
-    | none =>
-      cases imp : codes.indirect.bind (· k) with
-      | some value => exact base k g (by simpa [Library.group?,d,imp] using found)
-      | none =>
-        simp only [d,imp,Option.none_orElse] at found
-        obtain ⟨name,_,read⟩ := Option.bind_eq_some.mp found
-        exact base name g read
-
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous = .ok out) : Books out.codes := by
-  rw [Prefix.codes,scoped_iff] at old ⊢
+  unfold Prefix.codes at old ⊢
   unfold Prefix.advance at h
   dsimp only at h
   generalize e : (previous.extract p.stop previous.size).map ExpandedRow.text = lines at h
@@ -143,8 +109,6 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   split at step
   · cases step; exact inv
   split at step
-  · split at step <;> cases step <;> exact inv
-  split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv
   split at step
@@ -152,17 +116,14 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
     cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact inv
-  split at step
-  · obtain ⟨_,_,step⟩ := bind_ok step
-    cases step; exact (inv.variant _ _).selected _ _
+    cases step; exact inv.variant _ _
   split at step <;> try {cases step; exact inv}
   have valid := capture (path:=path) (pos:=i) (types:=Thunk.pure next.types) safe (catalogWords (physical safe i))
   generalize Vive.Surface.Frame.CodeLookup.capture path lines i (Vive.Source.catalogWords lines[i]!.toSubstring) (Thunk.pure next.types) = d at step valid
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact (declared inv (qualify_rows (located expanded valid) qual) dec).selected _ _
+  exact declared inv (qualify_rows (located expanded valid) qual) dec
 
 end Projection
 

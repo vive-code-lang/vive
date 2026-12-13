@@ -93,8 +93,7 @@ theorem codeDeclaration_rows (input : Written line.words)
     obtain ⟨⟨s,raw⟩,made,h'⟩ := Vive.Core.Result.bind_ok read
     cases h'; exact declaration_raw (form_written input) (fun _ => codeBody_rows (by simp [Raw]) made)
 
-open Vive.Source (codeHeaders FrameInterface Files)
-open Vive.Core.Result (bind_ok forIn_inv)
+open Vive.Source (codeHeaders)
 
 private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Source.Declaration)
     (ok : Raw d.body) : Raw (e.elim d (Vive.Source.locateDeclaration · d)).body := by
@@ -107,7 +106,7 @@ private theorem publicWords (row : Vive.Source.Headers.HeaderRow) :
   unfold Vive.Source.catalogWords
   exact fun _ mem => header_words row _ (List.mem_of_mem_drop mem)
 
-theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
+theorem codeHeaders_books : Books (codeHeaders file rows types expansion) := by
   unfold codeHeaders
   dsimp only
   apply Array.foldl_induction (fun _ (s : Vive.Surface.Frame.Codes × Vive.Surface.Frame.ColumnTypes) => Books s.1) init
@@ -118,7 +117,6 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   · split <;> exact inv
   split
   · split <;> exact inv
-  split <;> try exact inv
   split <;> try exact inv
   split
   · split
@@ -132,53 +130,5 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   apply remapped
   refine expandedMembers (annotated (codeDeclaration_rows ?_ read))
   exact publicWords row
-
-private theorem module_books {m : Vive.Source.Module}
-    (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)
-    (read : FrameInterface.ofModule m true = .ok out) : Books out.codes := by
-  unfold FrameInterface.ofModule at read
-  obtain ⟨⟨_,_,_,_⟩,loop,done⟩ := bind_ok read
-  cases done
-  rw [← Array.forIn_toList] at loop
-  apply forIn_inv loop (fun x => Books x.2.1) init
-  intro d mem x b inv run
-  dsimp only at run
-  split at run
-  · cases run; exact inv
-  simp only [pure_bind] at run
-  split at run
-  case' isTrue code =>
-    obtain ⟨q,qual,run⟩ := bind_ok run
-    obtain ⟨⟨_,_⟩,dec,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
-    have ok := declared inv (qualify_rows (raw d (by simpa using mem) (by simpa using code)) qual) dec
-  all_goals
-    simp only [pure_bind, ↓reduceIte] at run
-    obtain ⟨proc,_,run⟩ := bind_ok run
-    cases proc
-    case' some => obtain ⟨_,_,run⟩ := bind_ok run
-    all_goals
-      obtain ⟨_,_,run⟩ := bind_ok run
-      split at run
-      · cases run; assumption
-      obtain ⟨_,_,run⟩ := bind_ok run
-      obtain ⟨_,_,run⟩ := bind_ok run
-      split at run
-      · obtain ⟨_,_,run⟩ := bind_ok run
-        cases run; apply Books.variant; assumption
-      · split at run <;> (try split at run) <;> cases run <;> apply Books.variant <;> assumption
-
-theorem earlyProvider_books {files : Files}
-    (raw : ∀ m, files.declaredModule? file = some m →
-      ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body) :
-    Books (files.earlyProvider file rows needed).codes := by
-  unfold Files.earlyProvider
-  cases eq : files.declaredModule? file with
-  | none => exact codeHeaders_books
-  | some m =>
-    dsimp only
-    cases read : FrameInterface.ofModule m true with
-    | error _ => exact init
-    | ok _ => exact module_books (raw m eq) read
 
 end ViveProofs.Parser.Family.Lines.Projection

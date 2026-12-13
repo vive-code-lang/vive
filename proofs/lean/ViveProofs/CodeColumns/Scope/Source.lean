@@ -15,23 +15,23 @@ open Vive.Core.Result (bind_ok)
 
 namespace Scope
 
-/-- A column read by an importer uses the public binding selected when the
-    producer declared the family, even if the importer's short name differs. -/
-theorem owned_family (owner : Vive.Source.LocalNames.OwnedTypes) (active : owner.start ≠ 0)
-    (later : owner.start < number) (bound : owner.names[short]? = some key)
+/-- The defining file resolves the short name. Its provider can be private
+    even when the importing file has a different family by that name. -/
+theorem owned_family (owner : TypeNames) (bound : owner.bindings[short]? = some key)
     (raw : Thunk Vive.Source.Declaration) (codes : Vive.Surface.Frame.Codes) :
-    owner.name number short = key ∧
-      ((Vive.Surface.Frame.CodeGroup.Attributes.source raw owner.names).scope codes).group? short = codes.group? key := by
-  have present : ¬owner.names.isEmpty := by
+    owner.getD short short = key ∧
+      ((CodeGroup.Attributes.source raw owner.bindings).scope codes).group? short =
+        (codes.provider? key <|> codes.group? key) := by
+  have present : ¬owner.bindings.isEmpty := by
     intro empty
     rw [Std.HashMap.getElem?_of_isEmpty empty] at bound
     contradiction
-  have found : owner.names.getD short short = key := by
+  have found : owner.bindings.getD short short = key := by
     rw [Std.HashMap.getD_eq_getD_getElem?,bound]
     rfl
   constructor
-  · simp [Vive.Source.LocalNames.OwnedTypes.name,active,Nat.not_le_of_lt later,found]
-  · simp [Vive.Surface.Frame.CodeGroup.Attributes.scope,Vive.Surface.Frame.Codes.inOwner,present,
+  · simp [TypeNames.getD,TypeNames.lookup?,bound]
+  · simp [CodeGroup.Attributes.scope,Vive.Surface.Frame.Codes.inOwner,present,
       Vive.Surface.Frame.Codes.group?,found]
 
 /-- A file's selection can only annotate the schema. Every other row and
@@ -49,7 +49,7 @@ theorem selected_rows (types : ColumnTypes) (body : Array Line) :
   cases grouped <;> cases types.isEmpty <;> simp [Array.getElem?_modify,eq_comm]
 
 def bound (ctx : Vive.Source.Headers.Context) (d : Vive.Source.Declaration) :=
-  let resolve := fun n => ctx.types.getD n (ctx.owned.name d.header.number n)
+  let resolve := fun n => ctx.types.getD n n
   {d with header := Vive.Source.LocalNames.nameCodes resolve d.header}
 
 def visible (s : Vive.Source.Headers.Scope) (d : Vive.Source.Declaration) :=
