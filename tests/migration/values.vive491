@@ -1,0 +1,10 @@
+module values;
+record Pair { left right:word; }
+
+pair(a b:word) -> Pair => Pair(a, b);
+select(p:Pair) -> word {
+    if p.left == 0 { return p.right; }
+    return p.left;
+}
+
+pub main() -> word => select(pair(0, 27)) + select(pair(19, 3));
