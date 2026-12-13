@@ -7,7 +7,6 @@ import Vive.Core.Foreign.Origins
 import Vive.Core.Native.Callable
 import Vive.Core.Tabulate
 import Vive.JsonOutput
-import Vive.Surface.Driver.SignatureJson
 
 /-! Prepare an export and resolve the requested source instance before reporting its workers. -/
 namespace Vive.Compiler.LoopReport
@@ -79,7 +78,7 @@ def runChecked (input : Opt.Root) (r : Request) (policy : PolicyFile) (options :
   match instances input r policy options with
   | .error msg => failure r "export-error" msg
   | .ok all =>
-    let types : Surface.Frame.TypeNames := ⟨Surface.Driver.preferredNames input.types.bindings⟩
+    let types : Surface.Frame.TypeNames := ⟨Source.preferredNames input.types.bindings⟩
     let display := fun i : Instance => (i.label types).getD i.symbol
     let details := if r.json then
       [("preparedInstances",encode (all.map Instance.symbol)), ("sourceInstances",encode (all.map (·.json types)))]

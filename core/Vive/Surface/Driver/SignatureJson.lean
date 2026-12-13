@@ -5,14 +5,6 @@ import Vive.Surface.Token
 namespace Vive.Surface.Driver
 open Lean
 
-/-- Prefer the shortest visible spelling and break ties consistently. -/
-def preferredSpelling (a b : String) : String :=
-  if a.length < b.length || (a.length == b.length && a ≤ b) then a else b
-
-def preferredNames (bindings : Std.HashMap String String) : Std.HashMap String String :=
-  bindings.fold (init := {}) fun names source target =>
-    names.insert target ((names[target]?).elim source (preferredSpelling source))
-
 structure FrameSummary where
   entry : List String
   ok : List String

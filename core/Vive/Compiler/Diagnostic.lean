@@ -40,7 +40,7 @@ def file (files : Source.Files) (message : String) : String := Id.run do
   let mut known : Source.Symbols := {}
   for bindings in [scope.nominals,scope.procedures,scope.tables] do
     known := bindings.fold (init := known) fun ids label key =>
-      if ids[key]?.any (· < label) then ids else ids.insert key label
+      ids.insert key (Source.preferredSpelling label ids[key]?)
   let names := localNominals files.names scope.nominals known
   let location := site.getD ""
   return location ++ render names (message.drop location.length)

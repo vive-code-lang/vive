@@ -78,10 +78,7 @@ def Interface.nameTypes (i : Interface) (members : Source.FileExports) : Interfa
     methods.foldl (fun m label => m.insert (name ++ "_" ++ label) name) out
   if members.nominals.isEmpty && protocols.isEmpty && i.nominals.isEmpty && i.byteLayouts.isEmpty then return i
   let labels := members.nominals.labels
-  let names := members.nominals.fold (init := ({} : Source.Symbols)) fun names label key =>
-    let old := names.getD key label
-    let shorter := label.length < old.length || (label.length == old.length && label < old)
-    names.insert key (if shorter then label else old)
+  let names := Source.preferredNames members.nominals
   let ty := typeName (fun key => names.getD key key)
   let edges := Std.HashMap.ofList (i.nominals.map fun n => (n.name, n.references))
   let seen := Source.Reachable.visit edges {} (names.keys ++ i.procedures.flatMap Procedure.references)

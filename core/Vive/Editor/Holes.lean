@@ -12,7 +12,7 @@ open Identifier (short)
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) :
     Result (Std.HashMap (String × Nat × String) String × Surface.Frame.TypeNames) := do
-  let choose := fun n (previous : Option String) => some (previous.elim n (Surface.Driver.preferredSpelling n))
+  let choose := fun n previous => some (Source.preferredSpelling n previous)
   let mut names := {}
   let mut types := {}
   if let .file _ files := p.admission then

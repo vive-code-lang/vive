@@ -94,6 +94,9 @@ reexport is available, the package diagnostic uses that public name.
 For example, if you import only `std.words`, a result mismatch on
 `words.find` names `std@1/words.Option<word>`. The standalone
 runner uses the file’s local spelling, `words.Option<word>`.
+When two spellings select the same type, standalone diagnostics and
+signatures use the shortest visible name. Ties go to the first in
+lexicographic order.
 If the signature contains a type with no public name, the diagnostic
 can identify its defining file and declaration, as in `wire@1/lib.vive::Token`.
 

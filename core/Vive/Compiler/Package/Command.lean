@@ -38,7 +38,7 @@ structure RunRequest where
   deriving FromJson
 
 def RunRequest.reply (bytes : BytePayloads) (r : RunRequest) (units : List Unit) : Result Json :=
-  let label := fun key => (Surface.Driver.preferredNames (Std.HashMap.ofList (r.nominals.getD [])))[key]?
+  let label := fun key => (Source.preferredNames (Std.HashMap.ofList (r.nominals.getD [])))[key]?
   invokeReference units r.root r.inputs (bytes := bytes) (names := label)
 
 structure DataRequest where

@@ -44,7 +44,7 @@ private def entryDecl (m : Source.Module) (name : String) : Except String Source
   return m.declarations[pos]!
 
 private def Input.typeNames (i : Input) : Frame.TypeNames :=
-  preferredNames (i.files.names.getD i.root.file.get! {}).nominals
+  Source.preferredNames (i.files.names.getD i.root.file.get! {}).nominals
 
 private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
   i.typeNames.bindings[symbol]?
@@ -93,7 +93,7 @@ private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := 
     let stem := Source.FileNames.modulePrefix (Source.relativeImport file out)
     for (name,symbol) in ns.own.nominals do
       types := types.insert symbol (stem ++ name)
-  for (symbol,name) in preferredNames (i.files.exports.getD i.root.file.get! {}).nominals do
+  for (symbol,name) in Source.preferredNames (i.files.exports.getD i.root.file.get! {}).nominals do
     types := types.insert symbol ("_source." ++ name)
   return types
 
@@ -149,8 +149,8 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
   let grants := env.emptyOwners.insertMany (local_.getD {}).toList
   if imported.isEmpty && grants.isEmpty then return ds
   let names := i.files.names.getD file {}
-  let types : Frame.TypeNames := preferredNames names.nominals
-  let procedures := preferredNames (names.tables.insertMany names.procedures)
+  let types : Frame.TypeNames := Source.preferredNames names.nominals
+  let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
   let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
   let target := fun (app : String) =>
     let key := Source.Targets.name app

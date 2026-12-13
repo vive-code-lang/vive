@@ -39,8 +39,7 @@ def integerType? (place : String) : Compile (Option String) := do
 def visibleScalar (types : TypeNames) (ty : String) : String := Id.run do
   let mut best : Option String := none
   for (name,target) in types.bindings do
-    if target == ty && best.all (fun prev => name.length < prev.length || name.length == prev.length && name < prev) then
-      best := some name
+    if target == ty then best := some (Source.preferredSpelling name best)
   return best.getD ty
 
 /-- A tuple, nested call or shadowed local can receive a value in

@@ -45,8 +45,8 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMa
         let label := owner ++ name
         if id == Surface.Package.memberName m.package m.name name then
           names := names.insert id label
-        else if aliases[id]?.all (label < ·) then
-          aliases := aliases.insert id label
+        else
+          aliases := aliases.insert id (Source.preferredSpelling label aliases[id]?)
   names := Diagnostic.localNominals files {} (aliases.insertMany names)
   -- An imported signature can contain a type no public name selects.
   for dep in deps do

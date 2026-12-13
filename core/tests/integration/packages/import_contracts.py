@@ -27,9 +27,10 @@ pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
 
 
 def imported_result(work):
-    caller = package(work, "wrong_result", """import std.words
+    caller = package(work, "wrong_result", """import std.words as Search
+import std.words (Option as Slot)
 pub variant Other = Some item:word | None derive copy forget
-pub fn bad(data:span, key:word):Other => words.find(data, key)?
+pub fn bad(data:span, key:word):Other => Search.find(data, key)?
 """)
     with (caller / "vive.toml").open("a") as manifest:
         manifest.write('std={modules=["words"]}\n')
@@ -37,7 +38,7 @@ pub fn bad(data:span, key:word):Other => words.find(data, key)?
     proc = subprocess.run([ROOT/"vive", "run", caller/"lib.vive", "--entry", "bad"], capture_output=True)
     assert proc.returncode == 2, proc
     diagnostic = json.loads(proc.stderr)["diagnostic"]
-    assert diagnostic["line"] == 3 and "requires words.Option<word>" in diagnostic["message"], diagnostic
+    assert diagnostic["line"] == 4 and "requires Slot<word>" in diagnostic["message"], diagnostic
 
 
 def dependency_language(work):

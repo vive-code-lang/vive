@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Archive
-import Vive.Surface.Driver.SignatureJson
 
 namespace Vive.Surface.Package
 open Lean
@@ -25,7 +24,7 @@ def frameTypeNames (scope : Scope) (here? : Option Interface := none) : Frame.Ty
   let add := fun (types : Frame.TypeBindings) (qualifier : String) (m : Interface) =>
     m.nominals.fold (init := types) fun acc name symbol =>
       let label := qualifier ++ name
-      acc.insert symbol ((acc[symbol]?).elim label (Driver.preferredSpelling label))
+      acc.insert symbol (Source.preferredSpelling label acc[symbol]?)
   let own := here?.elim {} (add {} "")
   let mut others : Frame.TypeBindings := {}
   for (_,m) in scope.modules do
