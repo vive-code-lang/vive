@@ -1,5 +1,6 @@
-import ../../std/utf8.vive
-proc bad in text:Utf8String edit?:Utf8StrMut ok edit err text
+import std.utf8 (Utf8StrMut, Utf8String, utf8_string_as_mut_str)
+
+pub proc bad in text:Utf8String edit?:Utf8StrMut ok edit err text
   locals loan:ref<Utf8String>
   ref.local loan text
   call utf8_string_as_mut_str text edit -> opened refused

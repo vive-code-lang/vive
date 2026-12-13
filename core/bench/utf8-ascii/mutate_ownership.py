@@ -1,21 +1,24 @@
 """Attempt to forge, discard, alias, or use the absent owner of an exclusive text range."""
 from pathlib import Path
-import json,os,subprocess as sp,sys
+import json,subprocess as sp,sys
 here=Path(__file__).resolve().parent;issuer,out=map(Path,sys.argv[1:]);out.mkdir()
-core=here.parents[1];bins=issuer/'.lake/build/bin'
+bins=issuer/'.lake/build/bin'
 cases={
-'forged-range':('private',"""proc bad in text:Utf8String first:word stop:word view?:Utf8StrMut ok view err -
+'forged-range':('private',"""import std.utf8 (Utf8String, Utf8StrMut)
+pub proc bad in text:Utf8String first:word stop:word view?:Utf8StrMut ok view err -
   pack view text first stop
   return ok
 end
 """),
-'lost-owner':('no implicit disposer',"""proc bad in view:Utf8StrMut ok - err -
+'lost-owner':('no implicit disposer',"""import std.utf8 (Utf8StrMut)
+pub proc bad in view:Utf8StrMut ok - err -
   drop view
   return ok
 end
 """),
-'live-string-loan':('live read span or reference',(here/'live-string-loan.vive').read_text().split('\n',1)[1]),
-'moved-string':('\'text\' is not definitely live (possibly moved, dropped, or uninitialized)',"""proc bad in text:Utf8String length?:word ok text length err text
+'live-string-loan':('live read span or reference',(here/'live-string-loan.vive').read_text()),
+'moved-string':('\'text\' is not definitely live (possibly moved, dropped, or uninitialized)',"""import std.utf8 (Utf8String, Utf8StrMut, utf8_string_as_mut_str, utf8_string_len, utf8_mut_str_finish)
+pub proc bad in text:Utf8String length?:word ok text length err text
   locals edit:Utf8StrMut loan:ref<Utf8String>
   call utf8_string_as_mut_str text edit else refused
   ref.local loan text
@@ -32,7 +35,7 @@ end
 outcomes={}
 for name,(expected,body) in cases.items():
     path=out/(name+'.vive')
-    path.write_text('import '+os.path.relpath(core/'std/utf8.vive',out)+'\n'+body)
+    path.write_text(body)
     for label,args in [('check',[bins/'vive','check',path]),('reference',[bins/'nativeC','reference',path,'bad']),('export',[bins/'nativeC','export',path,'bad','vive_bad'])]:
         proc=sp.run(args,capture_output=True,text=True)
         outcomes[name+'-'+label]=dict(status=proc.returncode,message=proc.stderr.strip())
