@@ -1346,7 +1346,7 @@ For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot bef
 
 `edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
-In `edit.call`, `split.call` and `ranges.call`, a named frame such as `%State` supplies its members in declaration order after the index, cut or four endpoints. Group expansion preserves the target, store, coordinates and exit labels. Each file retains its own field visibility.
+In `edit.call`, `split.call` and `ranges.call`, a named frame such as `%State` supplies its members in declaration order after the index, cut or four endpoints. Group expansion preserves the target, store, coordinates and exit labels. When `..` covers an optional scalar, Surface passes the declared default. Each file retains its own field visibility.
 
 With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../tests/integration/objects/storage.vive)
 

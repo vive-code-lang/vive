@@ -168,11 +168,19 @@ private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range?
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let n := kind.extraBounds
   let fields := written.take n ++ signature.elim [] (fun t => (t.frameOperands (·.name)).drop kind.roles)
-  match h : forwarded written (rangeFields range? fields) id with
+  let defaults ← prepareDefaults signature n
+  match h : forwarded written (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
     if let some callee := signature then freshResults site callee (actual.drop n) (some (kind,store))
-    return ⟨fields,actual,forwarded_iff.mp h⟩
+    return ⟨fields,defaults,actual,forwarded_iff.mp h⟩
+where
+  prepareDefaults (signature : Option Callable) (n : Nat) : Read (Std.HashMap String String) := do
+    let some sig := signature | return {}
+    if (sig.frame.logical.bind (·.defaults?)).isNone then return {}
+    let .gap _ _ omitted _ := Surface.Frame.alignArguments (written.drop n) (sig.frame.formals.drop kind.roles) (· == "..")
+      | return {}
+    sig.handlerDefaults omitted fun ty v => do put site (some (← temporary ty)) v
 
 /-- Literal and substituted handlers can belong to different files on one line. -/
 def Operation.handler (op : Operation) (c : Context) (name : String) : Except String String :=

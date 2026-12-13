@@ -8,10 +8,17 @@ import Vive.Compiler.Correspondence.Framed.Names
     after the handler's first resident parameter. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 
+/-- Keep the declaration names for checking the selected worker. Only
+    omitted defaulted positions override a fragment's name bindings. -/
+def operands (range? : Option RangeScope) (fields : List String) (defaults : Std.HashMap String String) :=
+  let names := rangeFields range? fields
+  if defaults.isEmpty then names else fields.zipWith defaults.getD names
+
 structure Extra (range? : Option RangeScope) (written : List String) where
   fields : List String
+  defaults : Std.HashMap String String
   supplied : List String
-  expansion : Forward id written (rangeFields range? fields) supplied
+  expansion : Forward id written (operands range? fields defaults) supplied
 
 structure Plan where
   site : Surface.Site

@@ -54,6 +54,30 @@ pub fn measured(n:word) -> out:word
     assert error.returncode == 1 and b'expected =, found :=' in error.stderr, error.stderr
 
 
+def handler_defaults(work):
+    path = work / 'charges.vive'
+    path.write_text("""fn credit(edit item:word, edit total:word, fee:u8=9)
+  total +%= word(fee)
+fn charge(edit left right:mutslice<word>, edit total:word, fee:word=7, offset:i16=-3)
+  total +%= fee +% offset.bits
+pub fn go(seed:word):word
+  let rows:buffer<word>
+  buffer.init rows 1 ?
+  using rows
+  item := 1
+  buffer.put rows item ?
+  total := seed
+  fee := 90
+  offset := i16(30)
+  edit.call(credit, rows, 0, ..) ?
+  split.call(charge, rows, 1, ..) ?
+  ranges.call(charge, rows, 0, 1, 1, 1, .., fee, offset) ?
+  return total
+""")
+    run_cases(path, go=[(0, 133), (13, 146)])
+    check_framed(path, 'go')
+
+
 def qualified_inputs(work):
     path = work / 'groups.vive'
     source = """arithmetic wrapping
@@ -304,4 +328,4 @@ pub fn choices(`true`:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, boolean_names)
+    run(named_exits, handler_defaults, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, boolean_names)

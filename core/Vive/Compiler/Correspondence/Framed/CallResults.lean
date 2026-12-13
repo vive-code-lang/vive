@@ -225,7 +225,7 @@ private def relayPlan (site : Site) (target owner slot : String) (state : List S
     Core.Result EditCall.Plan :=
   if h : ∀ x ∈ state, x ≠ ".." then
     let op : Operation := ⟨.primitive,site.token "edit.call",target :: owner :: slot :: state,none,none,none⟩
-    .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,source⟩
+    .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],{},state,.explicit h⟩,{},at_,source⟩
   else .error "unexpanded resident forwarding"
 
 private def EditCall.Relay.command (r : EditCall.Relay) (child : Option EditCall.Plan)

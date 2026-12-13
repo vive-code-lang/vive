@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.Operands.Words
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
@@ -20,6 +21,20 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
       if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
+
+/-- Defaults belong to the declaration. A non-word literal needs a
+    slot of its declared type before a storage operation enters. -/
+def Callable.handlerDefaults [Monad m] (c : Callable) (omitted : List Source.Formal)
+    (prepare : String → String → m String) : m (Std.HashMap String String) := do
+  let defaults := inputDefaults c.frame.logical
+  if defaults.isEmpty then return {}
+  let mut slots := {}
+  for f in omitted do
+    if let some n := defaults[f.name]? then
+      let ty := f.type.getD "word"
+      let place ← if ty == "word" then pure (toString n) else prepare ty (toString n)
+      slots := slots.insert f.name place
+  return slots
 
 /-- Infer from the resident type or from the two same-typed children. -/
 def Callables.handlerEvidence [Monad m] (calls : Callables) (callee : Callable)

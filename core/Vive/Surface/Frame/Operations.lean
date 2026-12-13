@@ -66,11 +66,15 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 def State.checkDestination (s : State) (t : Token) : Parse Unit := do
   if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
 
-private def handlerActuals (site : Token) (tokens : List Token) (fields : List Source.Formal) :
+private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (fields : List Source.Formal) :
     Compile (List String) := do
   let s ← get
-  let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted =>
-    omitted.mapM fun f => s.forwardRole gap f.name f.live id
+  let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
+    let defaults ← c.handlerDefaults omitted fun ty v => do
+      Expressions.assignSlot site.toSite (some (← freshSlot ty)) v
+    omitted.mapM fun f => match defaults[f.name]? with
+      | some value => pure (gap.toSite.token value)
+      | none => s.forwardRole gap f.name f.live id
   for t in args, f in fields do
     if !f.live then syntaxP (s.checkDestination t)
   return args.map Token.text
@@ -87,9 +91,8 @@ def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     let gap := (written.find? (·.text == "..")).getD start
     forwardActuals gap args ((c.frameOperands (·.name)).drop skip) id (fun _ => false)
   let formals := slots.drop skip
-  let actuals ← if !written.isEmpty then handlerActuals start written formals
-    else if named then forwardActuals start args formals (·.name) (·.live)
-    else pure args
+  let operands := if named && written.isEmpty then args.map start.toSite.token else written
+  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands formals
   let (callee,fields) ← inferOutputStorage c formals actuals store
   let values ← if store.isSome then pure actuals else
     c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do

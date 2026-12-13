@@ -638,6 +638,8 @@ For a [named state argument](../tests/integration/source_forms/frame_places/inpu
 the check expands the group with the caller's field visibility to locate
 its slots. An editor's forwarded roles are checked against the selected
 handler's own field names.
+Within `..`, the replay takes optional inputs from the declaration and
+records any typed slot initialized for a default before dispatch.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`
