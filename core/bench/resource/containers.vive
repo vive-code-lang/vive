@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
 
 # An undischarged ticket has no heap allocation of its own.
-resource Ticket number:word
+pub resource Ticket number:word
 
-proc vector_case in marker:word out?:word ok marker out err marker
+pub proc vector_case(marker:word, out?:word) ok marker out err marker
   locals vec:Vector<Ticket> item:Ticket value:word cap:word
   set cap 1
   call vector_init<Ticket> vec cap else refused
@@ -29,7 +29,7 @@ refused:
   return err
 end
 
-proc slots_case in marker:word out?:word ok marker out err marker
+pub proc slots_case(marker:word, out?:word) ok marker out err marker
   locals cells:slots<Ticket> item:Ticket value:word
   slots.init cells 4 else refused
   set value marker

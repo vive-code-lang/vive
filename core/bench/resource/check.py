@@ -14,7 +14,7 @@ MAX = 2**64 - 1
 
 
 def check_refusals(temp):
-    header = f"import {os.path.relpath(LIBRARY, temp)}\n"
+    header = f'import "{os.path.relpath(LIBRARY, temp)}" (Pending, Receipt)\n'
     reflexive = temp / "same.vive"
     reflexive.write_text(header + """proc same in p:Pending key:word ok p key err p key
   value.eq key key -> yes impossible

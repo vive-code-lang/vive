@@ -43,8 +43,8 @@ tools = core/".lake/build/bin"
 run("check", [tools/"vive","check",source])
 bad = out/"lost.vive"
 code = source.read_text().splitlines()
-library = (here/code[0].split()[1]).resolve()
-code[0] = "import " + os.path.relpath(library, out)
+_, library, selections = code[0].split('"')
+code[0] = f'import "{os.path.relpath(here / library, out)}"{selections}'
 miss = code.index("missed:") + 1
 code[miss:miss + 1] = ["  drop wait", "  return err"]
 bad.write_text("\n".join(code) + "\n")

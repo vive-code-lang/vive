@@ -26,11 +26,11 @@ All three JSON responses have `status` equal to `ok`. The first `result` is `1` 
 The library declares the two types used across those retries as follows.
 
 ```vive
-resource Pending backing:owner instance:word request:word
-private record Receipt instance:word request:word
+pub resource Pending backing:owner instance:word request:word
+pub opaque record Receipt instance:word request:word
 ```
 
-A client may drop a receipt because settlement has finished. A private record restricts who can issue receipts. Clients can still compare and hash them because both fields are structural keys. Given the instance and the current word hash of a receipt, the request number can be recovered. [Structural keys](structural_keys.vive)
+A client may drop a receipt because settlement has finished. The library publishes an opaque record, so clients can name the type but only the library can issue a receipt. Clients can still compare and hash them because both fields are structural keys. Given the instance and the current word hash of a receipt, the request number can be recovered. [Structural keys](structural_keys.vive)
 
 Core checks custody while the value is wrapped. The defining module decides which adapter observations justify issuing a receipt. Eventual delivery of a definitive reply, process termination and arbitrary foreign faults are outside the synchronous example’s guarantee. Replacing the two resource declarations with private records produced identical instructions and relocations for the exported function in the recorded study. [Code-size study](../bench/resource/README.md)
 

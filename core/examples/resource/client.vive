@@ -1,8 +1,8 @@
-import transaction.vive
+import "transaction.vive" (Open, Pending, Receipt, acquire, project, reconcile, submit)
 
 # The result records whether the first reply settled this transaction or the
 # caller had to obtain a definitive reply carrying the original two tags.
-proc query in id:word req:word ack_id:word ack_req:word definitive:word out?:word ok id req ack_id ack_req definitive out err id req ack_id ack_req definitive
+pub proc query(id:word, req:word, ack_id:word, ack_req:word, definitive:word, out?:word) ok id req ack_id ack_req definitive out err id req ack_id ack_req definitive
   locals txn:Open pending:Pending receipt:Receipt yes:word
   call acquire id txn else refused
   call submit txn req pending -> issued issued
@@ -23,7 +23,7 @@ refused:
 end
 
 # Settle once. If projecting the response fails, retry with the same receipt.
-proc projected in id:word req:word first:word retry:word out?:word ok id req first retry out err id req first retry
+pub proc projected(id:word, req:word, first:word, retry:word, out?:word) ok id req first retry out err id req first retry
   locals txn:Open pending:Pending receipt:Receipt yes:word instance:word request:word
   call acquire id txn else refused
   call submit txn req pending -> issued issued

@@ -7,7 +7,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 LOSS = """
-proc discard_after_refusal in cursor:Cursor ok - err -
+pub proc discard_after_refusal(cursor:Cursor) ok - err -
   locals handle:word
   unpack cursor handle
   call raw_try_destroy handle else refused
@@ -21,8 +21,9 @@ end
 def client(name, module, resource, acquire, close, recovery=None):
     fail = "recover" if recovery else "failed"
     recover = f"recover: call {recovery} h -> failed failed\n" if recovery else ""
-    return f"""import {module}.vive
-proc {name} in start:word count:word out?:word ok start count out err start count
+    roles = ", ".join(x for x in (resource, acquire, close, recovery) if x)
+    return f"""import "{module}.vive" ({roles})
+pub proc {name}(start:word, count:word, out?:word) ok start count out err start count
   locals h:{resource}
   call {acquire} start count h else failed
   call {close} h -> done {fail}
@@ -33,8 +34,8 @@ end
 """
 
 
-READBACK = """import reader.vive
-proc readback in start:word count:word out?:word ok start count out err start count
+READBACK = """import "reader.vive" (Reader, reader_open, reader_next, reader_try_close, reader_close)
+pub proc readback(start:word, count:word, out?:word) ok start count out err start count
   locals r:Reader item:word
   call reader_open start count r else failed
   call reader_try_close r -> closed retained

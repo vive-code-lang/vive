@@ -1,8 +1,8 @@
-import cursor.vive
+import "cursor.vive" (Cursor, cursor_destroy, cursor_next, cursor_open, cursor_try_destroy)
 
-resource Reader inner:Cursor
+pub resource Reader inner:Cursor
 
-proc reader_open in start:word count:word reader?:Reader ok start count reader err start count
+pub proc reader_open(start:word, count:word, reader?:Reader) ok start count reader err start count
   locals inner:Cursor
   call cursor_open start count inner else refused
   pack reader inner
@@ -10,7 +10,7 @@ proc reader_open in start:word count:word reader?:Reader ok start count reader e
 refused: return err
 end
 
-proc reader_try_close in reader:Reader ok - err reader
+pub proc reader_try_close(reader:Reader) ok - err reader
   locals inner:Cursor
   unpack reader inner
   call cursor_try_destroy inner else retained
@@ -19,7 +19,7 @@ retained: pack reader inner
   return err
 end
 
-proc reader_close in reader:Reader ok - err -
+pub proc reader_close(reader:Reader) ok - err -
   locals inner:Cursor
   unpack reader inner
   call cursor_destroy inner else refused
@@ -27,7 +27,7 @@ proc reader_close in reader:Reader ok - err -
 refused: return err
 end
 
-proc reader_next in reader:Reader item?:word ok reader item err reader
+pub proc reader_next(reader:Reader, item?:word) ok reader item err reader
   locals inner:Cursor
   unpack reader inner
   call cursor_next inner item -> row eof
