@@ -3,7 +3,9 @@
 Use `./surface/vive core-api` to inspect the declarations that Core makes
 visible to a module. The [client](client.vive) imports two providers that
 each declare a private `helper`. Core checks nine procedures across the
-three files. The client can see seven, starting with its own procedure.
+three files. The client publishes its own procedure and re-exports six
+selected procedures. Inside the client, `--within` also shows the
+qualified spellings, such as `provider.issue`.
 The [independent expectations](facts.json) describe what the caller can
 observe, including the nominal types, parameter order, occupancy of each
 slot on entry and on both exits, and the source of each returned borrow.
@@ -33,12 +35,10 @@ tool, pass `--core-query interpreted` for the Lean script or
 See the [query timing study](../../authoring/declaration-query/README.md)
 for historical measurements of those two external engines.
 
-You can also name a standard library as you would in an import. For example,
-`./vive core-api std.search --select lower` selects the value module, and
-`./vive core-api std/search.vive --select lower_bound` selects the Core file.
-The running frontend resolves these names before the selected query engine
-checks the file. A project copy of `std/search.vive` takes precedence.
-Use `./std/search.vive` to require that local copy.
+Use `./vive core-api std.search --select lower_bound` to query the
+standard library. The dotted name still selects the SDK if the project
+contains a file named `std/search.vive`. Use `./std/search.vive` to
+require the local file.
 
 ## Selected declarations
 
@@ -77,10 +77,11 @@ tool invocation produces status 3 with `tool-error`.
 
 The [rejection cases](rejection-status/cases.json) exercise both engines.
 Their [runner](rejection-status/check.py) records raw Core and Surface
-diagnostics with process statuses. The earlier [full replay](replay.py)
-and [selection replay](selection.py) include historical error assertions
-that expect tool failures for rejected source. Use the rejection cases
-when checking current status codes. The [original query receipt](../../../docs/spec/results/surface-query.json)
+diagnostics with process statuses. The [full replay](replay.py)
+and [selection replay](selection.py) exercise the independent
+expectations against the current source. For example, a rejected
+`drop` identifies the imported `Envelope` that lacks a disposer.
+The [original query receipt](../../../docs/spec/results/surface-query.json)
 records the public and lexical projections, [cursor facts](../resources/interface-facts.json),
 four changes to the observed data that the comparison detected, and two
 later cases for disposal and provider edits.

@@ -44,6 +44,16 @@ def check_facts(interface, facts):
         assert bool(actual['fields']) == wanted['fields_exposed']
 
 
+def lexical_facts(facts):
+    def spellings(row):
+        n = row['name']
+        provider = 'other' if n == 'other_probe' else 'provider'
+        return [n] if n == 'client' else sorted((n, f'{provider}.{n}'))
+
+    return {kind: [dict(row, name=n) for row in facts[kind] for n in spellings(row)]
+            for kind in ('procedures', 'types')}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts', type=Path, required=True)
@@ -94,7 +104,7 @@ def main():
         public = query('public-client', HERE / 'client.vive')
         lexical = query('lexical-client', HERE / 'client.vive', True)
         for name, value in (('public-client', public), ('lexical-client', lexical)):
-            check_facts(value, facts)
+            check_facts(value, facts if name == 'public-client' else lexical_facts(facts))
             report['observations'].append({'id': name, 'procedures': len(value['procedures']),
                 'formals': sum(len(p['formals']) for p in value['procedures']), 'observed': value})
         own = query('lexical-provider', HERE / 'provider.vive', True)
@@ -119,13 +129,13 @@ def main():
             if within:
                 command += ['--within']
             error = json.loads(run(label, command, reject=True).stderr)
-            assert error['status'] == 'tool-error' and "'ticket' must be vacant" in error['message']
+            assert error['diagnostic']['code'] == 'S_CORE_REJECTED' and "'ticket' must be vacant" in error['diagnostic']['message']
             report['rejections'].append({'id': label, 'stdout_empty': True, 'diagnostic': 'ticket must be vacant'})
         for flag in ('--entry', '--inputs'):
             value = 'client' if flag == '--entry' else '[1]'
             error = json.loads(run('invalid-option-' + flag[2:], [ROOT / 'surface/vive', 'core-api',
                 HERE / 'client.vive', '--lake', lake, flag, value], reject=True).stderr)
-            assert 'accepts only' in error['message']
+            assert error['status'] == 'tool-error' and flag in error['message']
             report['rejections'].append({'id': 'invalid-option-' + flag[2:], 'stdout_empty': True})
 
         # Later holdouts are recorded separately from the original fact freeze.
@@ -135,7 +145,7 @@ def main():
                             'hostOwned': False, 'constructible': False, 'fields': [], 'anchor': None}
         refusal = json.loads(run('drop-box', [ROOT / 'surface/vive', 'core-api',
             HERE / 'holdouts/drop-box.vive', '--lake', lake], reject=True).stderr)
-        assert "'Envelope' has no implicit disposer" in refusal['message']
+        assert "'Envelope' has no implicit disposer" in refusal['diagnostic']['message']
         report['holdouts'] = [{'id': 'non-resource-record-still-owns',
             'nominal': envelope, 'drop_rejected': True, 'selected_after_implementation': True}]
 

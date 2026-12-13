@@ -89,15 +89,15 @@ class DeclarationSelection(unittest.TestCase):
                 data = subprocess.check_output([ROOT/'vive', 'core-api', name, '--select', entry], cwd=project)
                 self.assertEqual([p['name'] for p in json.loads(data)['procedures']], [entry])
 
-            query('std.search', 'lower')
+            query('std.search', 'lower_bound')
             query('std/search.vive', 'lower_bound')
             missing = subprocess.run([ROOT/'vive', 'core-api', './std/search.vive'],
                                      cwd=project, capture_output=True)
             self.assertNotEqual(missing.returncode, 0)
             local = Path(project)/'std/search.vive'
             local.parent.mkdir()
-            local.write_text('fn mine() -> n:word = 1\n')
-            query('std.search', 'mine')
+            local.write_text('pub fn mine():word => 1\n')
+            query('std.search', 'lower_bound')
             query('std/search.vive', 'mine')
 
     def test_selection_requires_core_api(self):

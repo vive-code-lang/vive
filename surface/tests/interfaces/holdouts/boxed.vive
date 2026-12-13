@@ -1,9 +1,9 @@
-import ../provider.vive
+import "../provider.vive" (Ticket, issue)
 
 # Postimplementation control: a plain private record can still own a resource.
-private record Envelope ticket:Ticket
+pub opaque record Envelope ticket:Ticket
 
-proc boxed in value:word box?:Envelope ok value box err value
+pub proc boxed in value:word box?:Envelope ok value box err value
   locals ticket:Ticket
   call issue value ticket else refused
   pack box ticket

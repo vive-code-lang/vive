@@ -32,7 +32,7 @@ def main():
     def save():
         path=out/'report.tmp'; path.write_text(json.dumps(report,indent=2)+'\n'); path.replace(out/'report.json')
 
-    def run(label,source,engine,selection=None,within=False,rejection=None,command='core-api'):
+    def run(label,source,engine,selection=None,within=False,rejection=None,command='core-api',invalid=False):
         argv=[ROOT/'surface/vive',command,source,'--lake',lake,'--core-query',engine]
         for name in selection or []: argv+=['--select',name]
         if within: argv+=['--within']
@@ -40,11 +40,15 @@ def main():
         norm=lambda s:s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
         report['commands'].append(dict(label=label,argv=[norm(str(s)) for s in argv],
             exit_code=result.returncode,stdout=norm(result.stdout),stderr=norm(result.stderr))); save()
-        assert result.returncode==(3 if rejection else 0),(label,result.stderr)
+        assert result.returncode==(2 if invalid else 3 if rejection else 0),(label,result.stderr)
         assert not (result.stdout if rejection else result.stderr),label
         if rejection:
             error=json.loads(result.stderr)
-            assert error['status']=='tool-error' and rejection in error['message'],(label,error)
+            if invalid:
+                assert error['diagnostic']['code']=='S_CORE_REJECTED', (label,error)
+                assert rejection in error['diagnostic']['message'],(label,error)
+            else:
+                assert error['status']=='tool-error' and rejection in error['message'],(label,error)
             return
         return json.loads(result.stdout)
 
@@ -71,7 +75,8 @@ def main():
                 exact_selection(selected,full[(case['source'],within)],case)
                 observations[(engine,case['id'])]=selected
             for case in corpus['negative']:
-                run(engine+'-'+case['id'],HERE/case['source'],engine,case['select'],rejection=case['message'])
+                run(engine+'-'+case['id'],HERE/case['source'],engine,case['select'],
+                    rejection=case['message'], invalid=case['id']=='invalid-provider')
             provider=ROOT/'core/bench/resource/owned-read/protocol.vive'
             all_operations=run(engine+'-full-operations',provider,engine)
             for case in operation_cases['cases']:
@@ -97,7 +102,8 @@ def main():
         expected=deepcopy(before); expected['procedures'][0]['formals'][0]['err']=False
         assert after==expected
         provider.write_text(altered+'\nthis is not a checked declaration\n')
-        run('invalid-provider-after-success',changed/'client.vive','compiled',['try_consume'],rejection='rejected the program')
+        run('invalid-provider-after-success',changed/'client.vive','compiled',['try_consume'],
+            rejection='expected an import', invalid=True)
         for command in ('check','api','emit-core','emit-core-export','emit-core-unit','run','build'):
             run('wrong-command-'+command,HERE/'client.vive','compiled',['client'],command=command,rejection='--select requires core-api')
         assert report['working_changes']==subprocess.check_output(status,cwd=ROOT,text=True).splitlines()

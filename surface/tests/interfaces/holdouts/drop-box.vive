@@ -1,6 +1,6 @@
-import boxed.vive
+import boxed (Envelope, boxed)
 
-proc invalid in value:word ok value err value
+pub proc invalid in value:word ok value err value
   locals box:Envelope
   call boxed value box else refused
   drop box
