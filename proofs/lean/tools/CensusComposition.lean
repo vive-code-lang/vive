@@ -19,7 +19,8 @@ private def category (ref : Reference s c) (path : String) (stage : Stage) (p : 
   else "logical"
 
 private def counts (ref : Reference s c) (path text : String) (stage : Stage) : Value :=
-  let tags := (partition (rows text)).map (category ref path stage)
+  let view := (Vive.Source.Comments.inspect text).render text
+  let tags := (partition (rows view)).map (category ref path stage)
   object (tags.eraseDups.map (fun tag => (tag,encode (tags.count tag))))
 
 private def failed (msg : String) := object [("status",encode "unrecognized"),("reason",encode msg)]

@@ -3,8 +3,8 @@ import ViveProofs.CoreSyntax.Composition.Emissions
 
 /-! A cover and a single derivation of the composite grammar are
     equivalent. Every token stretch has an emission witness for its
-    original interval. The outer grammar keeps the Surface program
-    and declaration sequence exactly as written. -/
+    interval after reading source comments. The outer grammar keeps
+    the Surface program and declaration sequence exactly as written. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Rules Closed Derives)
 open Grammar.Rule (ref many)
@@ -88,14 +88,15 @@ theorem derivation_iff : Derivation c r (ctx := ctx) (path := path) ps ↔ Cover
       exact env.named _ (.seq (embed d _) body)
 
 def Document (path text : String) (ctx : Context := {}) :=
-  Derivation c r (ctx := ctx) (path := path) (partition (rows text))
+  ∃ view, Vive.Source.Comments.read path text = .ok view ∧
+    Derivation c r (ctx := ctx) (path := path) (partition (rows view))
 
 include env in
-theorem document_iff : Document c r path text ctx ↔ Joined sg r.rules path text ctx :=
-  derivation_iff c env r
+theorem document_iff : Document c r path text ctx ↔ Composed sg r.rules path text ctx :=
+  exists_congr fun _ => and_congr Iff.rfl (derivation_iff c env r)
 
 def document (path text : String) (ctx : Context := {}) : Decidable (Document c r path text ctx) :=
-  letI := joined c r path text ctx
+  letI : Decidable (Composed sg r.rules path text ctx) := found _ _ (fun view => joined c r path view ctx)
   decidable_of_iff _ (document_iff c env r).symm
 
 end ViveProofs.CoreSyntax.Composition

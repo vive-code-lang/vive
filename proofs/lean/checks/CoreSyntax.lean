@@ -33,12 +33,14 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
-  let arm := "asm proc clear in n?:word ok n err -\n  target aarch64\n" ++
-    "  instructions value:!v1.4s\n    movi @value, #0\n    umov %[n], v1.d[0]\nend\n"
-  discard <| IO.ofExcept (pair.read "clear" arm)
-  discard <| IO.ofExcept (pair.prepare "clear" arm)
+  let arm := "asm/*λ*/proc clear in n?:word ok n err -\n  target aarch64\n" ++
+    "  instructions value:!v1.4s\n    movi @value, #0 // /*\n    umov %[n], v1.d[0]\nend/*\nasm fn hidden\n*/\n"
+  discard <| IO.ofExcept (pair.readModule "clear" arm)
+  if (pair.read "clear" (arm ++ "/*")).isOk then
+    throw (IO.userError "accepted an unclosed source comment")
   let leaf ← IO.ofExcept (Vive.Source.parse arm (some "clear"))
   unless (body leaf).contains ["clobber","v1"] do throw (IO.userError "missing vector clobber")
+  unless (body leaf).contains ["|","movi v1.4s, #0 // /*"] do throw (IO.userError "lost literal assembly punctuation")
   let choose := "family Select enabled\n  static if enabled\n    static for x in [0 7]\n" ++
     "      static if x != 0\n        asm fn value -> n:word\n          target x86_64\n          |> movq ${x}, %[n]\n        end\n" ++
     "  static else\n    asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"

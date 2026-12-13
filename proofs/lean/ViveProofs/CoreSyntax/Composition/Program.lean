@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Forms
 import ViveProofs.CoreSyntax.Composition.Partition
+import ViveProofs.CoreSyntax.Comments.Text
 
 /-! A composition has at least one declaration. Every interval
     contains a Surface logical program, a physical form, or only
@@ -93,7 +94,23 @@ theorem Joined.parts (h : Joined sg cg path text ctx) :
     ∃ ps, Cover sg cg ctx path ps ∧ ps.flatMap Part.source = rows text ∧ printRows (ps.flatMap Part.source) = text :=
   ⟨_,h,partition_rows _,reconstruct _⟩
 
+/-- Slash comments can cross a declaration boundary. Read them once
+    over the complete source before splitting it into intervals. -/
+def Composed (sg cg : Rules) (path text : String) (ctx : Context) :=
+  ∃ view, Vive.Source.Comments.read path text = .ok view ∧ Joined sg cg path view ctx
+
+theorem Composed.parts (h : Composed sg cg path text ctx) :
+    ∃ spans ps, Comments.Inventory text spans ∧ Cover sg cg ctx path ps ∧
+      Comments.Render 0 spans text.toList (printRows (ps.flatMap Part.source)).toList := by
+  obtain ⟨view,read,joined⟩ := h
+  simp only [Vive.Source.Comments.read] at read
+  split at read
+  · cases read
+  · obtain ⟨spans,inventory,render⟩ := Comments.render_iff.mp (Except.ok.inj read)
+    obtain ⟨ps,cover,_,same⟩ := joined.parts
+    exact ⟨spans,ps,inventory,cover,same.symm ▸ render⟩
+
 def Program (sg cg : Rules) (path text : String) (ctx : Context := {}) :=
-  Sentence sg "program" path text ∨ Joined sg cg path text ctx
+  Sentence sg "program" path text ∨ Composed sg cg path text ctx
 
 end ViveProofs.CoreSyntax.Composition
