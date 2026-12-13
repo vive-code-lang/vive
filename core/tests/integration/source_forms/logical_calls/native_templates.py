@@ -602,16 +602,16 @@ pub fn caller(n:word) -> before after last:word
 
     def test_static_masks(self):
         (self.work / "flags.vive").write_text("pub codes Role = Busy=3 Ready=9 Last=63\n")
-        fn = self.export("""import flags.vive
+        fn = self.export("""import flags (Role)
 static codes Summary =
-  static Busy := 1
+  static Busy := true
   static bits := maskof(Role)
   static low := maskof(Role, Busy: Busy)
   All=bits
   Low=low
-fn caller -> whole selected total:word
-  static Ready := 0
-  static bits := maskof(Role Busy Ready: Ready, Busy: maskof(Role Last), Last: 0 && maskof(Missing))
+pub fn caller() -> whole selected total:word
+  static Ready := false
+  static bits := maskof(Role Busy Ready: Ready, Busy: maskof(Role Last) != 0, Last: false && maskof(Missing) != 0)
   sum := 0
   static for i in ..(maskof(Role Busy))
     sum +%= i
@@ -619,8 +619,8 @@ fn caller -> whole selected total:word
 """, [])
         assert observe(fn) == (2**63 + 520, 8, 36)
         self.source.write_text("""codes Role = Wide=64
-fn caller -> :word
-  static bits := maskof(Role, Wide: 0)
+pub fn caller():word
+  static bits := maskof(Role, Wide: false)
   return bits
 """)
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Role::Wide")
