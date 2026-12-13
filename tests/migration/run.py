@@ -76,6 +76,24 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def value_library(work, draft, vive):
+    app = work / "text"
+    archived("core/tests/integration/packages/value_imports", app, ("vive.toml", "lib.vive"))
+    original = (app / "vive.toml").read_bytes()
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 1
+    assert (app / "vive.toml").read_bytes() == original
+
+    # A local provider with the same spelling must keep its own meaning.
+    work = work / "shadow"
+    (work / "std").mkdir(parents=True)
+    (work / "std/utf8.vive").write_text("module std.utf8; pub domain Limit = 0..77; "
+                                       "pub valid(x:Limit)->Limit => x;\n")
+    source = work / "client.vive"
+    source.write_text("module client; import std.utf8 as text; pub main()->text.Limit => text.valid(26);\n")
+    assert main(["--write", str(source)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", source, "--entry", "main") == {"status": "ok", "result": 26}
+
+
 def rounding(work, draft, vive):
     """Portable and native flushed_f32 workers need distinct qualifiers."""
     app = work / "rounding"
@@ -206,6 +224,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
+        value_library(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)

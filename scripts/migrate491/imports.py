@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import re
 
-from . import braced, collections, products
+from . import braced, collections, packages, products
 
 
 def _visible(root, exports, edges):
@@ -110,12 +110,27 @@ def _groups(src, lines):
     declarations = braced.declarations(src.tokens) if src.braced else lines.values()
     for tokens in declarations:
         line = tokens[0].line
-        if tokens[0].text == "import" and routes:
+        if tokens[0].text == "import" and (routes or src.labels):
             path = [t.text for t in tokens[1:] if t.text != ";"]
             split = path.index("as") if "as" in path else len(path)
             name = "".join(path[:split])
-            if module := routes.get(name):
-                alias = path[-1] if split != len(path) else name.rsplit(".", 1)[-1]
+            module = routes.get(name)
+            alias = path[-1] if split != len(path) else name.rsplit(".", 1)[-1]
+            if old := src.value_modules.get(name):
+                if provider := packages.VALUE_PROVIDERS.get(old):
+                    module = "std." + provider
+                    suggestion = "the checked workers in " + module
+                else:
+                    suggestion = packages.VALUE_EXPRESSIONS[old]
+                src.review(tokens[1].start, f"the draft {old} value wrapper is retired. Use {suggestion}. "
+                           "Check the old results and refusals. See docs/migration.md.")
+            elif not module and name.startswith("std."):
+                # A project file could shadow the bundled value module.
+                label = name.replace(".", "/") + ".vive"
+                if file := src.labels.get(label):
+                    yield tokens, [{"kind": "module", "path": file, "name": label, "alias": alias, "line": line}]
+                    continue
+            if module:
                 yield tokens, [{"kind": "module", "path": module, "module": module, "alias": alias, "line": line}]
                 continue
         if line not in physical:

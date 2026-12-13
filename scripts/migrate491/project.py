@@ -101,13 +101,16 @@ def import_dependencies(src, routes):
     return {key[4:] for key in selected if key.startswith("std.")}
 
 
-def qualify_imports(src, report):
+def qualify_imports(src, report, roots):
     for row in report["tree"]["imports"]:
         target = report["modules"].get(row["alias"]["text"])
         if not target:
             continue
         identity, module = target
         package = identity.split("@")[0]
+        if roots[identity] == src.draft / "surface/std":
+            src.value_modules[row["path"]["text"]] = module
+            continue
         name = module if package == "std" else package + "." + module
         src.dependency_names[row["alias"]["text"] + "."] = name + "."
         src.module_routes[row["path"]["text"]] = name
@@ -186,7 +189,7 @@ def observe_project(path: Path, draft: Path, features=()):
             if tree := info.get("migration"):
                 src.signatures.extend(tree.pop("api"))
                 tree["exports"] = package["exports"]
-                qualify_imports(src, tree)
+                qualify_imports(src, tree, roots)
             src.module_prefix = modules.get(file, "")
 
     # Relative filenames in a mixed module refer to the active package's root.

@@ -45,6 +45,8 @@ class Draft(Source):
         self._migration = report.get("migration")
         self.imports = report["imports"]
         self.labels = dict(report["labels"])
+        self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
+                              for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
         self.bindings = report["bindings"]
         self.origins = report["origins"]
         self.indents = {}

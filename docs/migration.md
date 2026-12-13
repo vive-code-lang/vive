@@ -65,6 +65,26 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A fragment argument was evaluated repeatedly | Check the number of evaluations and their side effects. An uninstantiated template may need a caller to reveal the old selection. |
 | An import, selector or alias chose a declaration implicitly | Check the selected provider and the public names visible to downstream callers. Two aliases of one draft value module still name the same declarations. Unpublished types stay private. |
 
+## Replace draft SDK value wrappers
+
+The draft could load a second standard library for braced source. Its
+wrappers defined their own domains, tags and behavior on refusal. If the
+reader finds one, it identifies the import and suggests the underlying
+operation. Review the patch and finish that conversion by hand. A local
+file that shadowed the SDK keeps its file import.
+
+- Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
+  and [sorted search](../examples/stdlib/search.vive). For example, failed
+  validation returns the valid prefix and the error length. Decide which
+  result the old caller should see.
+- Select `owned_vector`, `owned_deque`, `map`, `set` or `byte_ranges`
+  in the [manifest](../examples/stdlib/vive.toml). The
+  [vector](../examples/stdlib/vector.vive) and [map](../examples/stdlib/hashmap.vive)
+  callers show who owns the collection after each operation.
+- Replace the old order and word helpers with comparisons or a loop over
+  the span. For endian reads and writes, preserve the byte width, offset
+  and short-input behavior.
+
 ## Check native input modes
 
 A draft header such as `edit dst offset value` declared all three inputs

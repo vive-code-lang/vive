@@ -51,11 +51,23 @@ def _combine(section, table, keys, extra=()):
             yield start, stop, ""
 
 
+# A prefixed selector named a distinct draft value module. The physical
+# selectors (for example, "vector") keep their exact identity.
+VALUE_PROVIDERS = {
+    "std.bytes": "byte_ranges", "std.vector": "owned_vector", "std.deque": "owned_deque",
+    "std.hashmap": "map", "std.hashset": "set", "std.search": "search", "std.utf8": "utf8",
+}
+VALUE_EXPRESSIONS = {
+    "std.order": "min, max and comparisons", "std.words": "a loop over the word span",
+    "std.le": "little-endian byte fields", "std.be": "big-endian byte fields",
+}
+
+
 def _standard(section, std, inline, additions):
     before = std["modules"]
     names = before.split() if isinstance(before, str) else before
-    moved = {"std.hashmap": "map", "std.hashset": "set"}
-    after = list(dict.fromkeys(moved.get(n, n.removeprefix("std.").replace("/", ".")) for n in names))
+    after = list(dict.fromkeys(VALUE_PROVIDERS.get(n, n.removeprefix("std.").replace("/", "."))
+                               for n in names if n not in VALUE_EXPRESSIONS))
     after.extend(n for n in additions if n not in after)
     if after == names:
         return
