@@ -1,6 +1,5 @@
 """Bring the used declarations of a bundled draft value module into the patch."""
 from collections import defaultdict
-from pathlib import Path
 
 from . import braced, imports, values
 from .draft import load_file
@@ -39,10 +38,7 @@ def select(src, roots):
     src.bindings["used"] = [n for n in src.bindings["used"] if n in external]
 
 
-def attach(files, draft, directory, libraries):
-    providers = [Path(p).resolve() for p in libraries]
-    if any(not p.is_relative_to(draft / "core/std") for p in providers):
-        return
+def attach(files, draft, directory):
     users = defaultdict(list)
     for src in files.values():
         if not src.braced or not src.value_modules:
@@ -50,9 +46,9 @@ def attach(files, draft, directory, libraries):
         for imp in src.request({"operation": "migration"})["tree"]["imports"]:
             name, alias = imp["path"]["text"], imp["alias"]["text"]
             if module := src.value_modules.get(name):
-                users[module].append((src, name, imports.members(src, alias)))
+                users[module, tuple(src.libraries)].append((src, name, imports.members(src, alias)))
     occupied = {p.stem for p in directory.glob("*.vive")} if users else set()
-    for module, clients in users.items():
+    for (module, providers), clients in users.items():
         if all(imports.scalar_sdk(s, module, names) for s, _, names in clients):
             continue
         short = module.rpartition(".")[2]

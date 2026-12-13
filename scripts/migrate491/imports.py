@@ -132,6 +132,11 @@ def scalar_sdk(src, module, calls):
         return False
     if calls - members[module]:
         return False
+    if module == "std.order" and (names := calls & {"min", "max"}):
+        tree = src.request({"operation": "migration"})["tree"]
+        bound = {d["name"]["text"] for d in tree["declarations"]} | {s["name"] for s in src.signatures}
+        if names & bound:
+            return False
     # The package driver registers the SDK's own providers. Standalone
     # sources can select a different worker with --core-library.
     if module != "std.order" and not hasattr(src, "manifest"):
@@ -343,3 +348,5 @@ def rewrite(src):
         _insert(src, "\n".join(rows))
     for plan, role, member, path in references:
         plan[role] = written[path] + "." + member
+        if src.adapter and role == "qualified":
+            plan["bundled"] = Path(path).is_relative_to(src.draft / "core/std")

@@ -32,8 +32,7 @@ def reference(ref):
 
 
 class Module:
-    def __init__(self, report, signatures=(), *, adapter=False):
-        self.adapter = adapter
+    def __init__(self, report, signatures=()):
         tree = report["tree"]
         checked = report["checked"] or {}
         self.symbols = report.get("symbols", {})
@@ -184,7 +183,7 @@ class Module:
                 if name in self.backing:
                     # The bundled release worker drops the collection itself.
                     # Iterators and drains have separate consuming terminals.
-                    drop = self.adapter and self.resources[name] == "release"
+                    drop = self.resources[name] == "release" and self.plans["release"].get("bundled")
                     kind = "opaque record" if drop else "resource"
                     return f"{visibility}{kind} {name} backing:{self.backing[name]}"
                 ty = self.plans[self.resources[name]].get("resourceType", name)
@@ -708,7 +707,7 @@ class Function:
 def prepare(src):
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
-    module = Module(report, src.signatures, adapter=src.adapter)
+    module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}
     module.scalar_calls = src.scalar_calls
     if "valid" in module.scalar_calls.values():

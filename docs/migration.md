@@ -256,11 +256,14 @@ their nominal width types. A one-byte write of 256 returns `Err(1)`
 and leaves the bytes alone. The [draft vector caller](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/examples/stdlib/vector.vive)
 keeps its vector in the successful `Ok(vec)` arm until release.
 
-Packages that need these value declarations and callers that select
-custom providers still require review. If a user declaration publishes
-an iterator inside a stored result, changing its public exits also
-requires review. Use the following examples when adapting a call by
-hand or replacing a local wrapper.
+A local `min` or `max` keeps its own meaning. If you select a different
+UTF-8 validator with `--core-library`, the local wrapper calls that
+validator, including on inputs the SDK would accept.
+
+Packages that need these value declarations still require review.
+If a public declaration stores an iterator in its result, the tool
+asks you to review the change to its exits. Use the following examples
+when adapting a call by hand or replacing a local wrapper.
 
 - Replace [draft `byte_copy_into`](../tests/migration/byte_copy.vive491)
   with `byte_copy(src, dst)?` to discard the count. A physical call
