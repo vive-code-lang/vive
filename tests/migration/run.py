@@ -30,6 +30,7 @@ OUTCOMES = {
     "collections": 65,
     "columns": 2644,
     "conditions": 30,
+    "delayed_names": 1212,
     "delegation": 42,
     "domains": 28,
     "embedded": 56,

@@ -1,0 +1,9 @@
+codes Members = first second
+fragment Fill Names slot=field
+  static expand i, field in Names
+    slot := word(i) +% 1
+
+fn main():word
+  expand Fill Members
+  expand Fill Members value{i}
+  return first * 1000 + second * 100 + value0 * 10 + value1

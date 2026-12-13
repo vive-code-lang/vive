@@ -1,5 +1,8 @@
 """Preserve symbolic member selections and use-site table captures."""
 from collections import defaultdict
+from itertools import pairwise
+
+from .templates import defaults
 
 
 def _members(tokens):
@@ -29,14 +32,49 @@ def _replaced(t, changes):
     return False
 
 
+def _late_names(src, expansions, choices):
+    """Keep template operands that the draft expanded a second time in a static row."""
+    ts = src.tokens
+    for i, bindings in expansions.values():
+        if not bindings:
+            continue
+        t = ts[i]
+        split = next(j for j in range(i + 2, len(ts)) if ts[j].text == "in")
+        names = {b.text for b in ts[i + 2:split] if b.text.isidentifier()}
+        end = next((j for j in range(split, len(ts)) if ts[j].column <= t.column), len(ts))
+        body = {x.text for x in ts[split:end] if x.line != t.line}
+        late = set()
+        for formal, value in bindings:
+            if formal not in body:
+                continue
+            late.update(n for n in names if "{" + n + "}" in value)
+            if value in names:
+                for arg in defaults(ts, i, formal):
+                    if arg.text == value:
+                        choices[arg.start].add(True)
+                        late.add(value)
+        if not late:
+            continue
+        for j in range(i + 2, end):
+            x = ts[j]
+            if x.line == t.line and j > split:
+                continue
+            if x.text in late and ts[j - 1].text != "{" and x.start not in choices:
+                choices[x.start].add(True)
+
+
 def rewrite(src):
     members = _members(src.tokens)
     choices = defaultdict(set)
     captures = defaultdict(set)
+    expansions = {a.line: (i, set()) for i, (a, b) in enumerate(pairwise(src.tokens))
+                  if a.line == b.line and a.text == "static" and b.text == "expand"}
     for file, rows in src.origins.items():
         for owner, line, changes, declared, bindings in rows:
             if (owner or file) != str(src.path):
                 continue
+            if line in expansions:
+                expansions[line][1].update(bindings.items())
             for t in members.get(line, ()):
                 if t.text in bindings and not declared.get(t.text):
                     choices[t.start].add(_replaced(t, changes))
@@ -48,6 +86,7 @@ def rewrite(src):
         else:
             choices[start].add(decision)
 
+    _late_names(src, expansions, choices)
     for t in src.tokens:
         options = choices.get(t.start)
         if options and True in options and t.text.isidentifier():
