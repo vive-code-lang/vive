@@ -1,0 +1,2 @@
+pub domain Index = 0..=4
+pub fn identity(i:Index):Index => i

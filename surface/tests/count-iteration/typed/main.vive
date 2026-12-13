@@ -1,0 +1,84 @@
+module count_iteration
+pub domain Case = 0..=13
+pub domain N = 0..=4
+pub domain Total = 0..=255
+pub domain High = 0..=4294967295
+domain Tiny = 0..=1
+variant Read = Err | Ok value:N derive copy forget
+
+fn index_value(val i:N):Total
+  saved := i
+  i = 0
+  return Total(saved)
+
+fn sometimes(i:N, flag:bool):Read
+  if flag
+    return Read.Ok(i)
+  return Read.Err()
+
+pub fn run(which:Case, n m:N, flag:bool):Total
+  seen:Total := 0
+  if which == 8
+    i := word(m)
+    for i in ..i
+      seen += 1
+    return seen + Total(i) * 10
+  limit := word(n)
+  for i in ..limit
+    if which == 0
+      seen += Total(i)
+    else if which == 1
+      if i == 1
+        continue
+      seen += Total(i)
+    else if which == 2
+      seen += 1
+      continue
+    else if which == 3
+      if i == word(m)
+        break
+      seen += 1
+    else if which == 4
+      if i == word(m)
+        return Total(i) + 10
+    else if which == 5 || which == 6
+      for j in ..word(m)
+        if j == 1
+          if which == 5
+            continue
+          break
+        seen += 1
+      seen += 10
+    else if which == 7
+      limit = 0
+      seen += 1
+    else if which == 9
+      if flag
+        i := m
+        i += 0
+        seen += Total(i)
+      seen += 1
+    else if which == 10
+      seen += index_value(N(i))?
+    else if which == 11
+      reply := sometimes(N(i), flag)?
+      match reply
+        Err => continue
+        Ok(value) => seen += Total(value)
+    else
+      if which == 13
+        if flag
+          if i == word(m)
+            break
+        else if i >= 2
+          continue
+      checked := Tiny(i)
+      seen += Total(checked)
+  if which == 4
+    return 99
+  return seen
+
+pub fn high(n:High):High
+  for i in ..word(n)
+    return High(i)
+  return 7

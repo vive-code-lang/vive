@@ -1,0 +1,49 @@
+import units (Index, identity)
+pub domain Total = 0..=255
+pub domain Z = 0..=0
+pub domain Bytes = 0..=4
+pub domain Words = 0..=4
+pub domain Mode = 0..=1
+pub domain N = 0..=3
+
+fn scan(n:Index):Total
+  seen:Total := 0
+  for i in ..word(n)
+    seen += Total(identity(Index(i))?)
+  return seen
+
+pub fn body():Total => scan(3)?
+
+pub fn caller(n:Index):Total
+  seen:Total := 0
+  for i in ..word(n)
+    seen += 1
+  return seen
+
+pub fn singleton(n:Z):Z
+  for i in ..word(n)
+    return Z(i)
+  return 0
+
+pub fn imported(n:Index):Index
+  last:Index := 0
+  for i in ..word(n)
+    last = identity(Index(i))?
+  return last
+
+pub fn nominal(n:Bytes, m:Words):Bytes
+  last:Bytes := 0
+  for i in ..word(n)
+    last = Bytes(i)
+  for j in ..word(m)
+    copy := Words(j)
+  return last
+
+pub fn guards(mode:Mode, n z:N):N
+  if mode == 0
+    for i in ..word(n + n)
+      return N(i)
+    return 3
+  for i in ..word(n - z)
+    return N(i)
+  return 3
