@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Five chaining words and the last sixteen schedule words are observable.
+# Each step handles four rounds. Registers 4 to 7 hold the schedule
+# in a ring. Every fifth step starts a new phase.
 asm fn sha1_resident edit block:mutbytes
   target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA1.sha2 __AARCH64EL__
   clobber x9 x10 v[0..8] v[16..19]
@@ -16,40 +18,31 @@ asm fn sha1_resident edit block:mutbytes
   | rev32 v\r\().16b, v\r\().16b
   | .endr
   | adr x10, 8f
-  | .macro vv_s1arm op,a,b,c,d,advance
+  | .macro vv_s1arm step,a,b,c,d
+  | .if (\step) %% 5 == 0
+  | ld1r {v16.4s}, [x10], #4
+  | .endif
   | add v17.4s, v\a\().4s, v16.4s
   | sha1h s18, s0
-  | sha1\op q0, s1, v17.4s
+  | .if \step < 5
+  | sha1c q0, s1, v17.4s
+  | .elseif \step >= 10 && \step < 15
+  | sha1m q0, s1, v17.4s
+  | .else
+  | sha1p q0, s1, v17.4s
+  | .endif
   | mov v1.8b, v18.8b
-  | .if \advance
+  | .if \step < 16
   | sha1su0 v\a\().4s, v\b\().4s, v\c\().4s
   | sha1su1 v\a\().4s, v\d\().4s
   | .endif
   | .endm
-  | ld1r {v16.4s}, [x10], #4
-  | vv_s1arm c,4,5,6,7,1
-  | vv_s1arm c,5,6,7,4,1
-  | vv_s1arm c,6,7,4,5,1
-  | vv_s1arm c,7,4,5,6,1
-  | vv_s1arm c,4,5,6,7,1
-  | ld1r {v16.4s}, [x10], #4
-  | vv_s1arm p,5,6,7,4,1
-  | vv_s1arm p,6,7,4,5,1
-  | vv_s1arm p,7,4,5,6,1
-  | vv_s1arm p,4,5,6,7,1
-  | vv_s1arm p,5,6,7,4,1
-  | ld1r {v16.4s}, [x10], #4
-  | vv_s1arm m,6,7,4,5,1
-  | vv_s1arm m,7,4,5,6,1
-  | vv_s1arm m,4,5,6,7,1
-  | vv_s1arm m,5,6,7,4,1
-  | vv_s1arm m,6,7,4,5,1
-  | ld1r {v16.4s}, [x10], #4
-  | vv_s1arm p,7,4,5,6,1
-  | vv_s1arm p,4,5,6,7,0
-  | vv_s1arm p,5,6,7,4,0
-  | vv_s1arm p,6,7,4,5,0
-  | vv_s1arm p,7,4,5,6,0
+  | .irp base,0,4,8,12,16
+  | vv_s1arm \base,4,5,6,7
+  | vv_s1arm \base+1,5,6,7,4
+  | vv_s1arm \base+2,6,7,4,5
+  | vv_s1arm \base+3,7,4,5,6
+  | .endr
   | .purgem vv_s1arm
   | add v0.4s, v0.4s, v2.4s
   | add v1.2s, v1.2s, v3.2s
@@ -74,49 +67,31 @@ asm fn sha1_resident edit block:mutbytes
   | pshufb %%xmm9, %%xmm1
   | movdqa %%xmm0, %%xmm2
   | movdqa %%xmm1, %%xmm3
-  | movdqu 28(%[block]), %%xmm4
-  | pshufb %%xmm9, %%xmm4
-  | movdqu 44(%[block]), %%xmm5
-  | pshufb %%xmm9, %%xmm5
-  | movdqu 60(%[block]), %%xmm6
-  | pshufb %%xmm9, %%xmm6
-  | movdqu 76(%[block]), %%xmm7
-  | pshufb %%xmm9, %%xmm7
-  | .macro vv_s1x phase,a,b,c,d,first,expanded
-  | .if \expanded
+  | .irp r,4,5,6,7
+  | movdqu 28+16*(\r-4)(%[block]), %%xmm\r
+  | pshufb %%xmm9, %%xmm\r
+  | .endr
+  | .macro vv_s1x step,a,b,c,d
+  | .if \step >= 4
   | sha1msg1 %%xmm\b, %%xmm\a
   | pxor %%xmm\c, %%xmm\a
   | sha1msg2 %%xmm\d, %%xmm\a
   | .endif
-  | .if \first
+  | .if \step == 0
   | paddd %%xmm\a, %%xmm1
   | .else
   | sha1nexte %%xmm\a, %%xmm1
   | .endif
   | movdqa %%xmm0, %%xmm8
-  | sha1rnds4 $\phase, %%xmm1, %%xmm0
+  | sha1rnds4 $((\step)/5), %%xmm1, %%xmm0
   | movdqa %%xmm8, %%xmm1
   | .endm
-  | vv_s1x 0,4,5,6,7,1,0
-  | vv_s1x 0,5,6,7,4,0,0
-  | vv_s1x 0,6,7,4,5,0,0
-  | vv_s1x 0,7,4,5,6,0,0
-  | vv_s1x 0,4,5,6,7,0,1
-  | vv_s1x 1,5,6,7,4,0,1
-  | vv_s1x 1,6,7,4,5,0,1
-  | vv_s1x 1,7,4,5,6,0,1
-  | vv_s1x 1,4,5,6,7,0,1
-  | vv_s1x 1,5,6,7,4,0,1
-  | vv_s1x 2,6,7,4,5,0,1
-  | vv_s1x 2,7,4,5,6,0,1
-  | vv_s1x 2,4,5,6,7,0,1
-  | vv_s1x 2,5,6,7,4,0,1
-  | vv_s1x 2,6,7,4,5,0,1
-  | vv_s1x 3,7,4,5,6,0,1
-  | vv_s1x 3,4,5,6,7,0,1
-  | vv_s1x 3,5,6,7,4,0,1
-  | vv_s1x 3,6,7,4,5,0,1
-  | vv_s1x 3,7,4,5,6,0,1
+  | .irp base,0,4,8,12,16
+  | vv_s1x \base,4,5,6,7
+  | vv_s1x \base+1,5,6,7,4
+  | vv_s1x \base+2,6,7,4,5
+  | vv_s1x \base+3,7,4,5,6
+  | .endr
   | .purgem vv_s1x
   | paddd %%xmm2, %%xmm0
   | sha1nexte %%xmm3, %%xmm1
@@ -124,14 +99,10 @@ asm fn sha1_resident edit block:mutbytes
   | pshufb %%xmm9, %%xmm1
   | movdqu %%xmm0, (%[block])
   | movd %%xmm1, 16(%[block])
-  | pshufb %%xmm9, %%xmm4
-  | movdqu %%xmm4, 28(%[block])
-  | pshufb %%xmm9, %%xmm5
-  | movdqu %%xmm5, 44(%[block])
-  | pshufb %%xmm9, %%xmm6
-  | movdqu %%xmm6, 60(%[block])
-  | pshufb %%xmm9, %%xmm7
-  | movdqu %%xmm7, 76(%[block])
+  | .irp r,4,5,6,7
+  | pshufb %%xmm9, %%xmm\r
+  | movdqu %%xmm\r, 28+16*(\r-4)(%[block])
+  | .endr
   | jmp 9f
   | 8: .byte 15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0
   | 9:

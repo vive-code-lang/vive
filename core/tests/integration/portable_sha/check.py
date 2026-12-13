@@ -1,4 +1,4 @@
-"""Compare portable SHA compression and stream updates, including mutations on refusal."""
+"""Compare portable and accelerated SHA compression and stream updates, including mutations on refusal."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
@@ -71,14 +71,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-sha-frames-") as name, ThreadPoolExecutor() as pool:
         jobs = []
 
-        def schedule(file, worker, frames):
+        def schedule(file, worker, frames, *options):
             # Both readers finish before the next edit to sha_stream.vive.
             # Each C build sees only its own unit and recorded expectations.
             expected = reference(file, worker, frames)
             unit = file.with_suffix(".c")
             symbol = "vive_" + worker
             with unit.open("w") as output:
-                subprocess.run([compiler, "export", file, worker, symbol], cwd=CORE, stdout=output, check=True)
+                subprocess.run([compiler, "export", file, worker, symbol, *options], cwd=CORE, stdout=output, check=True)
             for opt in ("-O2", "-Os"):
                 jobs.append(pool.submit(check_native, unit, symbol, frames, expected, args.cc, opt))
             return expected
@@ -90,11 +90,19 @@ def main():
         stream.parent.mkdir()
         shutil.copy(CORE / "std/sha_stream.vive", stream)
         source = (HERE / "contexts.vive").read_text()
-        for family in ("sha1", "sha256"):
+        for family, resident in (("sha1", "sha1_try_resident"), ("sha256", "sha256_resident")):
+            frames = list(blocks(family))
             file = directory / (family + ".vive")
-            file.write_text(source + "\npub proc run_block in data:mutbytes ok = err =\n"
-                            f"  call {family}_compress_portable data ?\n  return ok\nend\n")
-            schedule(file, "run_block", list(blocks(family)))
+            header = "\npub proc run_block in data:mutbytes ok = err =\n"
+            portable = f"  call {family}_compress_portable data ?\n  return ok\nend\n"
+            file.write_text(source + header + portable)
+            expected = schedule(file, "run_block", frames)
+            file = directory / (family + "_accelerated.vive")
+            file.write_text(f"import std.native.{family} as isa\n" + source + header +
+                            f"  call isa.{resident} data -> done portable\ndone: return ok\nportable:\n" + portable)
+            provider = CORE / "std/native" / (family + ".vive")
+            accelerated = schedule(file, "run_block", frames, "--trust-asm-module", provider)
+            assert accelerated == expected
 
         template = stream.read_text()
         reset = "    pos = blockAt\n"
@@ -113,7 +121,7 @@ def main():
             job.result()
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")
-    print("Both portable compressions matched all 48 reference frames at -O2 and -Os.")
+    print("Portable and accelerated compressions matched all 48 reference frames at -O2 and -Os.")
     print("Three stream variants matched the reference on normal and refused updates.")
 
 
