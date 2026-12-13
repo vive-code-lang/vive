@@ -481,6 +481,10 @@ fragment Increment(place dst)
 After `import counter`, `expand counter.Update(total)` uses the
 private increment. `expand counter.Update(total, Increment)` selects
 the caller's own `Increment`, even through another expansion.
+In `static for op in [read callback]`, the two calls to `op(x)`
+use the template's `read` and the supplied `callback` respectively.
+The first part of a generated name determines its scope. For
+example, `{op}_native(x)` uses the scope of the selected cell.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules

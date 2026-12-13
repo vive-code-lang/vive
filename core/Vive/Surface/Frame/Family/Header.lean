@@ -7,9 +7,14 @@ import Vive.Surface.Frame.Origins
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
+abbrev RowSites := Std.HashMap String Site
+
 structure Family where
   names : Array String
   rows : Array (Array String)
+  sites : Array RowSites := #[]
+
+def Family.origins (f : Family) (i : Nat) := f.sites[i]?.getD {}
 
 namespace Family
 
@@ -71,7 +76,11 @@ def Binders.fresh (b : Binders) :=
   b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map unbraced)
 
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
-  ⟨b.names, if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows⟩
+  {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
+
+def Binders.located (b : Binders) (rows : Array (Array (String × Site))) : Family :=
+  {b.family (rows.map (·.map Prod.fst)) with
+    sites := rows.map fun row => Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd))}
 
 def binders (joined : Bool) : Parse Binders := do
   let tuple ← accept "("
@@ -142,9 +151,15 @@ def loopHead (joined splice : Bool) : Parse Binders := do
 
 end Family
 
-def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
-  let b ← Family.loopHead scope.isSome splice
+def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
+  let first ← peek
+  if scope.any (fun s => !s.sites.isEmpty) && first.text == "[" then
+    return b.located (← Family.readLiteral Family.locatedValue b.fields.size)
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.family rows
+
+def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
+  let b ← Family.loopHead scope.isSome splice
+  b.select scope
 
 end Vive.Surface.Frame

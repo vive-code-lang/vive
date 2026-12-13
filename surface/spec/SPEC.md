@@ -2202,7 +2202,13 @@ identifies the template. Literal template calls, procedure calls and constructor
 bindings of the defining file, including private helpers. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
-Forwarding that name preserves its origin. A literal in a default
+Forwarding a name or selecting it from an inline list preserves its origin.
+For example, in `static for task in [read callback]` each iteration
+of `task(x)` uses the binding of its own cell. The template can use
+a private `read` even if its client supplies a different `read` for
+`callback`. The first component of a generated name supplies its scope.
+For example, `{task}_native` uses the cell's scope and `native_{task}`
+uses the template's. A literal in a default
 belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.

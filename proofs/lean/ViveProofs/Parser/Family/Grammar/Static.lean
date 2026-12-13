@@ -55,7 +55,7 @@ private theorem appendCells (a : RowCells RowValue false flag s xs u) (b : RowCe
 
 private theorem adjacent (a : Row false n s xs u) (b : Row false m u ys t) :
     Row false (n+m) s (xs++ys) t := by
-  simp only [Row,Required,Bool.false_eq_true,↓reduceIte,Array.size_append,Array.toList_append] at a b ⊢
+  simp only [Row,ItemRow,Required,Bool.false_eq_true,↓reduceIte,Array.size_append,Array.toList_append] at a b ⊢
   obtain ⟨size,_,_,rfl,left,rfl⟩ := a
   obtain ⟨len,_,_,rfl,right,rfl⟩ := b
   exact ⟨by omega,_,_,rfl,appendCells left right rfl,rfl⟩

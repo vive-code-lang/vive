@@ -164,11 +164,13 @@ def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Par
     if comma && !out.isEmpty then expect ","
     cells read n (out.push (← read)) comma
 
-def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
+def readRow (cell : Parse α) (tuple : Bool) (arity : Nat) : Parse (Array α) := do
   if tuple then expect "("
-  let out ← cells rowValue arity #[] tuple
+  let out ← cells cell arity #[] tuple
   if tuple then expect ")"
   return out
+
+abbrev row := readRow rowValue
 
 def separator (multiline : Bool) (scalar := false) : Parse Bool := do
   if ← accept "]" then return false
@@ -179,13 +181,19 @@ def separator (multiline : Bool) (scalar := false) : Parse Bool := do
     if ← accept "]" then return false
   return true
 
-def literal (arity : Nat) : Parse (Array (Array String)) := do
+def readLiteral (cell : Parse α) (arity : Nat) : Parse (Array (Array α)) := do
   let opening ← peek
   expect "["
   if ← accept "]" then return #[]
   let first ← peek
   let tuple := first.text == "("
-  series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
+  series (readRow cell tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
+
+abbrev literal := readLiteral rowValue
+
+def locatedValue : Parse (String × Site) := do
+  let first ← peek
+  return (← rowValue,first.toSite)
 
 end Family
 

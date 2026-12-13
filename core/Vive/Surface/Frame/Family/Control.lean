@@ -44,7 +44,7 @@ inductive Action
   | binding (name value : String)
   | rows (selection : Family) (test : Option Bool)
 
-def whenEnabled (enabled : Bool) : Family := ⟨#[],if enabled then #[#[]] else #[]⟩
+def whenEnabled (enabled : Bool) : Family := {names := #[], rows := if enabled then #[#[]] else #[]}
 
 def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Action := do

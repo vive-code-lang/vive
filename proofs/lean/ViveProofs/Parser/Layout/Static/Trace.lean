@@ -49,6 +49,11 @@ theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : T
 
 def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
 
+private theorem located (sites env key t) : Located t (Frame.RowBinding.locate sites env key t) := by
+  unfold Frame.RowBinding.locate
+  dsimp only
+  repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
   obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
@@ -57,6 +62,8 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
     rw [getElem!_pos p.source i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
+  unfold Template.locatedCopy
+  refine Located.trans ?_ (located ..)
   unfold Template.copy
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩

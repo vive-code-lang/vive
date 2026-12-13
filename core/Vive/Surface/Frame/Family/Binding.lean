@@ -119,19 +119,35 @@ def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
     | some text => {t with column := t.column-removed,text,role := .ordinary}
   | _ => translate t removed (bindAt env ts i t.text)
 
+/-- The first part of a name supplies its scope. In `{provider}_read`
+    that is the selected cell, in `read_{kind}` it is the template. -/
+def locate (sites : RowSites) (env : Substitution.Bindings) (key : String) (t : Token) : Token := Id.run do
+  if sites.isEmpty then return t
+  let braced := key.front == '{'
+  let key := if braced then
+      let stem := (key.drop 1).takeWhile (· != '}')
+      let hole := "{" ++ stem ++ "}"
+      if env.contains hole then hole else stem
+    else key
+  let some origin := sites[key]? | return t
+  let some name := env[key]? | return t
+  if !braced && name != t.text then return t
+  return {t with sourceLine := origin.sourceLine,sourceColumn := origin.sourceColumn}
+
 /-- Bind in source order without saving an environment for each token. -/
 def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
-    (stack : List Scope) (out : Array Token) : Array Token :=
+    (stack : List Scope) (out : Array Token) (sites : RowSites := {}) : Array Token :=
   if h : i < ts.size then
     let t := ts[i]
     let next := step ts outer stack i t
-    walk ts outer removed (i+1) next.2 (out.push (token next.1 ts removed i t))
+    let emitted := token next.1 ts removed i t
+    walk ts outer removed (i+1) next.2 (out.push (locate sites next.1 t.text emitted)) sites
   else out
 termination_by ts.size-i
 
 end RowBinding
 
-def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
-  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size)
+def bindRow (names values : Array String) (removed : Nat) (template : Array Token) (sites : RowSites := {}) :=
+  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size) sites
 
 end Vive.Surface.Frame

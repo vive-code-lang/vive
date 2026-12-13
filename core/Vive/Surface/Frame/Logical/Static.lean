@@ -21,7 +21,7 @@ def alternative (tokens : Array Token) (i : Nat) :=
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if FamilyDirective.operation tokens i == "let" then
     let (key,v,next) ← StaticWord.read (Thunk.pure (.ok tables.codes)) path tokens i
-    return (.family ⟨#[key],#[#[v]]⟩,next)
+    return (.family {names := #[key],rows := #[#[v]]},next)
   if tokens[i+1]!.text == "if" then
     let (n,first) ← StaticWord.atLine (Thunk.pure (.ok tables.codes)) path tokens tokens[i]!.toSite (i+2)
     return (.condition (some (← n.condition path tokens[i+2]!.toSite)),first)
@@ -134,7 +134,7 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let outer := if splice then copyScope tables anchor.line source else none
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun acc (row,n) => do
-        let bound := bindRow selection.names row (body.shift+removed) template
+        let bound := bindRow selection.names row (body.shift+removed) template (selection.origins n)
         let nested ← expand tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer n) out
       walk tables path tokens body.stop active rows

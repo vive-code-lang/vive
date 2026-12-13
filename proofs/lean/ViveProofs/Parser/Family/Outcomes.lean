@@ -190,10 +190,10 @@ theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out :
 theorem cells_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) :
     Ends (Frame.Family.cells parser n out) := separated_end entry n out true
 
-private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
+private theorem row (entry : Ends parser) (tuple) (arity) : Ends (Frame.Family.readRow parser tuple arity) := by
   intro base term
-  have items := separated_end rowValue arity #[] tuple term
-  unfold Frame.Family.row
+  have items := separated_end entry arity #[] tuple term
+  unfold Frame.Family.readRow
   resolve Total.After.expect
 
 private theorem separator (lines scalar) : Ends (Frame.Family.separator lines scalar) := by
@@ -201,9 +201,10 @@ private theorem separator (lines scalar) : Ends (Frame.Family.separator lines sc
   unfold Frame.Family.separator
   resolve Total.After.expect
 
-private theorem contents (tuple arity lines) :
-    Ends (Frame.Family.series (Frame.Family.row tuple arity) (Frame.Family.separator lines (!tuple && arity == 1))) := by
-  apply series_progress (row tuple arity) (separator lines _)
+private theorem contents (entry : Ends parser) (tuple arity lines)
+    (progress : ∀ {s x t}, Reads (Frame.Family.readRow parser tuple arity) s x t → 0 < arity → Span s t ∧ s.pos < t.pos) :
+    Ends (Frame.Family.series (Frame.Family.readRow parser tuple arity) (Frame.Family.separator lines (!tuple && arity == 1))) := by
+  apply series_progress (row entry tuple arity) (separator lines _)
   intro s x u t marker one h
   have sep := separator_iff.mp h
   unfold Separator at sep
@@ -212,7 +213,7 @@ private theorem contents (tuple arity lines) :
   · split at sep
     · rename_i plain
       simp at plain
-      obtain ⟨span,lt⟩ := (row_iff.mp one).span (by omega)
+      obtain ⟨span,lt⟩ := progress one (by omega)
       have upper := (marker.next span).smaller plain.2 (Span.refl (s:=advance u))
       rw [←sep.2]
       unfold remaining at upper ⊢
@@ -221,14 +222,28 @@ private theorem contents (tuple arity lines) :
     · split at sep
       · cases sep.2.1
       · rw [←sep.2.2]
-        let span := (row tuple arity marker).start.span one
+        let span := (row entry tuple arity marker).start.span one
         exact Nat.lt_of_lt_of_le ((marker.next span).smaller (by simp [sep.1]) (Span.refl (s:=advance u))) span.available
 
-private theorem literal (arity) : Ends (Frame.Family.literal arity) := by
+private theorem readLiteral (entry : Ends parser) (arity)
+    (progress : ∀ {tuple s x t}, Reads (Frame.Family.readRow parser tuple arity) s x t → 0 < arity → Span s t ∧ s.pos < t.pos) :
+    Ends (Frame.Family.readLiteral parser arity) := by
   intro base term
-  have table (tuple lines) := contents tuple arity lines term
-  unfold Frame.Family.literal
+  have table (tuple lines) := contents entry tuple arity lines progress term
+  unfold Frame.Family.readLiteral
   resolve table
+
+private theorem literal (arity) : Ends (Frame.Family.literal arity) :=
+  readLiteral rowValue arity fun one => (row_iff.mp one).span
+
+private theorem located (arity) : Ends (Frame.Family.readLiteral Frame.Family.locatedValue arity) := by
+  have value : Ends Frame.Family.locatedValue := by
+    intro base term
+    have item := rowValue term
+    unfold Frame.Family.locatedValue
+    resolve item
+  intro base term
+  exact readLiteral value arity (fun one => ((readRow_iff locatedValue_iff).mp one).values.span) term
 
 private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope tuple arity) := by
   intro base term
@@ -290,7 +305,8 @@ theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) 
     unfold Frame.Family.binders
     resolve params, index
   have items (tuple) (n) := selection scope tuple n term
-  unfold Frame.familyHeader Frame.Family.loopHead
-  resolve bounds, items
+  have sites (n) := located n term
+  unfold Frame.familyHeader Frame.Family.loopHead Frame.Family.Binders.select
+  resolve bounds, items, sites
 
 end ViveProofs.Parser.Family

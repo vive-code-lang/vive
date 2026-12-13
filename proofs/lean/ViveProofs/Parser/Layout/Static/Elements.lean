@@ -28,7 +28,7 @@ theorem selection (ok : Frame.Logical.Static.Elements.read codes path ts i close
 def item (site : Site) (out body : List Token) : List Token :=
   out ++ (if out.isEmpty then [] else [site.token ","]) ++ [site.token "("] ++ body ++ [site.token ")"]
 
-inductive Items (p : Pattern) : List (Array String) → List Token → List Token → Prop
+inductive Items (p : Pattern) : List (Array String × Nat) → List Token → List Token → Prop
   | done : Items p [] out out
   | more (bind : p.Binds row cells) (tail : Items p rows (item p.anchor.toSite out cells.toList) result) :
       Items p (row :: rows) out result
@@ -38,10 +38,10 @@ private theorem append (site out cells) :
   unfold Frame.Logical.Static.Elements.append item
   cases out <;> simp [Array.isEmpty,List.isEmpty_iff] <;> split <;> simp_all [List.append_assoc]
 
-private theorem ordered (p : Pattern) (rows : List (Array String)) (acc : Array Token) :
+private theorem ordered (p : Pattern) (rows : List (Array String × Nat)) (acc : Array Token) :
     Items p rows acc.toList (rows.foldl (fun out row =>
       Frame.Logical.Static.Elements.append p.anchor.toSite out
-        (Frame.bindRow p.names row p.shift (Frame.rowTemplate p.source))) acc).toList := by
+        (Frame.bindRow p.selection.names row.1 p.shift (Frame.rowTemplate p.source) (p.selection.origins row.2))) acc).toList := by
   induction rows generalizing acc with
   | nil => exact .done
   | cons row more ih =>
@@ -51,9 +51,9 @@ private theorem ordered (p : Pattern) (rows : List (Array String)) (acc : Array 
     exact ih _
 
 theorem emission (head : Token) (f : Frame.Family) (source : Array Token) :
-    Items ⟨source,head,head,0,f.names,false⟩ f.rows.toList [] (emit head.toSite f source).toList := by
+    Items ⟨source,head,head,0,f,false⟩ f.rows.zipIdx.toList [] (emit head.toSite f source).toList := by
   simpa only [emit,←Array.foldl_toList,Array.toList_empty] using
-    ordered ⟨source,head,head,0,f.names,false⟩ f.rows.toList #[]
+    ordered ⟨source,head,head,0,f,false⟩ f.rows.zipIdx.toList #[]
 
 theorem Items.sites (h : Items p rows acc out) (prior : Traced p.origins acc) : Traced p.origins out := by
   have mark (text : String) : Traced p.origins [p.anchor.toSite.token text] :=

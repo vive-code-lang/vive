@@ -46,7 +46,7 @@ structure Writer where
   site : Option Nat := none
 
 /-- A namespace renders its body once without introducing a template binding. -/
-def once : Family := ⟨#[],#[#[]]⟩
+def once : Family := {names := #[],rows := #[#[]]}
 
 def dedent (number : Nat) : ExpandedRow := ⟨Source.Bodies.namespaceEnd,{number}⟩
 

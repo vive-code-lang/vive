@@ -88,25 +88,83 @@ theorem loopHead_iff : Reads (Frame.Family.loopHead joined splice) s b t ↔ Loo
   · rintro ⟨_,u,head,mark,next_,rfl⟩; exact ⟨u,head,mark,next_⟩
   · rintro ⟨u,head,mark,next_⟩; exact ⟨b,u,head,mark,next_,rfl⟩
 
+def capture (scope : Option Frame.Family.Scope) (s : Cursor) :=
+  scope.any (fun env => !env.sites.isEmpty) && (token s).text == "["
+
+def HeaderRows (scope : Option Frame.Family.Scope) (tuple : Bool) (n : Nat) (s : Cursor)
+    (rows : Array (Array String)) (t : Cursor) :=
+  if capture scope s then Literal n s rows t else SelectRows scope tuple n s rows t
+
+theorem HeaderRows.span (h : HeaderRows scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
+  unfold HeaderRows at h
+  split at h <;> exact h.span positive
+
+theorem HeaderRows.width (h : HeaderRows scope tuple n s rows t) (positive : 0 < n)
+    (present : xs ∈ rows.toList) : xs.size = n := by
+  unfold HeaderRows at h
+  split at h
+  · obtain ⟨_,_,row⟩ := h.row present
+    exact row.1
+  · exact h.width positive present
+
+theorem HeaderRows.kind (h : HeaderRows scope tuple n s rows t) :
+    Counted n s rows t scope ∨ Table scope tuple n s rows t := by
+  unfold HeaderRows at h
+  split at h
+  · exact .inr (.inl h)
+  · exact h.imp_right And.right
+
+def Delivered (scope : Option Frame.Family.Scope) (b : Binders) (s t : Cursor)
+    (rows : Array (Array String)) (f : Frame.Family) :=
+  if capture scope s then
+    ∃ cells, ItemLiteral LocatedValue b.fields.size s cells t ∧ rows = cells.map (·.map Prod.fst) ∧ f = b.located cells
+  else f = b.family rows
+
+theorem Delivered.value (h : Delivered scope b s t rows f) :
+    f.names = b.names ∧ f.rows = (b.family rows).rows := by
+  unfold Delivered at h
+  split at h
+  · obtain ⟨_,_,rfl,rfl⟩ := h
+    exact ⟨rfl,rfl⟩
+  · subst f; exact ⟨rfl,rfl⟩
+
+private theorem selected_iff (b : Binders) : Reads (b.select scope) s f t ↔
+    ∃ rows, HeaderRows scope b.tuple b.fields.size s rows t ∧ Delivered scope b s t rows f := by
+  unfold Binders.select HeaderRows Delivered
+  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  by_cases yes : capture scope s
+  · simp only [capture] at yes
+    simp only [capture,yes,↓reduceIte,reads_bind,readLiteral_iff locatedValue_iff,reads_pure]
+    constructor
+    · rintro ⟨cells,_,items,rfl,rfl⟩
+      exact ⟨_,items.values,cells,items,rfl,rfl⟩
+    · rintro ⟨_,_,cells,items,_,rfl⟩
+      exact ⟨cells,t,items,rfl,rfl⟩
+  · simp only [capture] at yes
+    simp [capture,yes,selectRows_iff,eq_comm,and_assoc,exists_and_left]
+
 def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ b v rows, Head scope.isSome (advance (advance s)) b v ∧ (token v).text = "in" ∧
-      SelectRows scope b.tuple b.fields.size (advance v) rows t ∧ f = b.family rows
+      HeaderRows scope b.tuple b.fields.size (advance v) rows t ∧ Delivered scope b (advance v) t rows f
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
-  simp only [Frame.familyHeader,reads_bind,loopHead_iff,selectRows_iff,reads_pure,Header,LoopHead]
+  simp only [Frame.familyHeader,reads_bind,loopHead_iff,selected_iff,Header,LoopHead]
   constructor
-  · rintro ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,_,table,rfl,rfl⟩
-    exact ⟨start,loop,b,v,rows,h,mark,table,rfl⟩
-  · rintro ⟨start,loop,b,v,rows,h,mark,table,rfl⟩
-    exact ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,t,table,rfl,rfl⟩
+  · rintro ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,table,made⟩
+    exact ⟨start,loop,b,v,rows,h,mark,table,made⟩
+  · rintro ⟨start,loop,b,v,rows,h,mark,table,made⟩
+    exact ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,table,made⟩
 
 theorem Header.names (h : Header scope s f t splice) : (f.names.toList.filter (· != "_")).Nodup ∧ 0 < f.names.size := by
-  obtain ⟨_,_,_,_,_,head,_,_,rfl⟩ := h
+  obtain ⟨_,_,_,_,_,head,_,_,made⟩ := h
+  rw [made.value.1]
   exact head.names
 
 theorem Header.width (h : Header scope s f t splice) (present : row ∈ f.rows.toList) : row.size = f.names.size := by
-  obtain ⟨_,_,b,_,rs,head,_,table,rfl⟩ := h
+  obtain ⟨_,_,b,_,rs,head,_,table,made⟩ := h
+  rw [made.value.1]
+  rw [made.value.2] at present
   obtain ⟨i,live,rfl⟩ := row_position b present
   have width := table.width head.fields (Array.mem_toList_iff.mpr (Array.getElem_mem live))
   cases val : b.index? <;> simp [Binders.family,Binders.names,val,width]

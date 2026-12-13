@@ -38,12 +38,12 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
     have marker : out.toList.getLast? = some ts.back! := by rw [eq]; simp
     simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
 
-def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
+def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (body : Array Token) :=
   ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
 
 def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String × Nat)) (xs : List Token) :=
   ∃ blocks : List ((Array String × Nat) × Array Token), blocks.map Prod.fst = rows ∧
-    xs = blocks.flatMap (fun b => p.block codes b.1.2 b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1.1 b.2
+    xs = blocks.flatMap (fun b => p.block codes b.1.2 b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1 b.2
 
 theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p rows xs := by
   induction rows generalizing xs with
@@ -59,7 +59,7 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
 theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (local_ : Frame.FamilyDirective.operation ts i = "let") :
     ∃ key t text, BindingPrefix path ts i key t ∧
       Initializer (Thunk.pure (.ok codes.codes)) path (ts.extract t.pos first) ts[i]!.toSite text ∧
-      f = ⟨#[key],#[#[text]]⟩ ∧
+      f = {names := #[key], rows := #[#[text]]} ∧
       Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0 := by
   have h := s.header
   rw [Header,if_pos local_] at h

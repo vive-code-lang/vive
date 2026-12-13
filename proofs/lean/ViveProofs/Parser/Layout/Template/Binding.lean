@@ -71,9 +71,13 @@ private theorem translate_eq (t : Token) (removed : Nat) (text : String) :
   unfold Frame.RowBinding.translate
   split <;> simp_all
 
-private theorem walk_eq (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
-    (Frame.RowBinding.walk ts env removed i (scopes env ts i) out).toList =
-      out.toList ++ (ts.toList.mapIdx (copy env ts removed)).drop i := by
+def locatedCopy (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
+    (ts : Array Token) (removed i : Nat) (t : Token) :=
+  Frame.RowBinding.locate sites (envAt env ts i) t.text (copy env ts removed i t)
+
+private theorem walk_eq (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
+    (Frame.RowBinding.walk ts env removed i (scopes env ts i) out sites).toList =
+      out.toList ++ (ts.toList.mapIdx (locatedCopy sites env ts removed)).drop i := by
   rw [Frame.RowBinding.walk]
   split
   · rename_i live
@@ -83,21 +87,21 @@ private theorem walk_eq (env : Frame.Substitution.Bindings) (ts : Array Token) (
     have here : Frame.RowBinding.token (envAt env ts i) ts removed i ts[i] = copy env ts removed i ts[i] := by
       simp only [Frame.RowBinding.token,Frame.bindAt,bind_name,translate_eq]
       rfl
-    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (copy env ts removed)).length by simpa)]
-    simp
+    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (locatedCopy sites env ts removed)).length by simpa)]
+    simp [locatedCopy]
   · rename_i end_
     rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]
 termination_by ts.size-i
 
-def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) :=
+def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := {}) :=
   ∃ template, Rejoin ts 0 template ∧
-    out.toList = template.mapIdx (copy (environment names values) template.toArray removed)
+    out.toList = template.mapIdx (locatedCopy sites (environment names values) template.toArray removed)
 
-theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instantiated names values removed ts out := by
-  have eq : (bindRow names values removed (rowTemplate ts)).toList =
-      (rowTemplate ts).toList.mapIdx (copy (environment names values) (rowTemplate ts) removed) := by
+theorem row_iff : bindRow names values removed (rowTemplate ts) sites = out ↔ Instantiated names values removed ts out sites := by
+  have eq : (bindRow names values removed (rowTemplate ts) sites).toList =
+      (rowTemplate ts).toList.mapIdx (locatedCopy sites (environment names values) (rowTemplate ts) removed) := by
     simpa [bindRow,scopes] using
-      walk_eq (environment names values) (rowTemplate ts) removed 0 (Array.mkEmpty (rowTemplate ts).size)
+      walk_eq sites (environment names values) (rowTemplate ts) removed 0 (Array.mkEmpty (rowTemplate ts).size)
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
@@ -105,10 +109,10 @@ theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instan
     rw [model.unique (source ts),Array.toArray_toList] at spelled
     exact Array.toList_inj.mp (eq.trans spelled.symm)
 
-theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit : t ∈ out.toList) :
+theorem Instantiated.origin (h : Instantiated names values removed ts out sites) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
-      t = copy (environment names values) (rowTemplate ts) removed k
+      t = locatedCopy sites (environment names values) (rowTemplate ts) removed k
         {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!} := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
@@ -119,12 +123,12 @@ theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit 
   refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using inside,fun _ => e.position,?_⟩
   rw [e.origin]
 
-theorem Instantiated.size (h : Instantiated names values removed ts out) : out.size = (rowTemplate ts).size := by
+theorem Instantiated.size (h : Instantiated names values removed ts out sites) : out.size = (rowTemplate ts).size := by
   obtain ⟨template,trace,copy_⟩ := h
   rw [trace.unique (source ts)] at copy_
   simpa using congrArg List.length copy_
 
-theorem Instantiated.bound (h : Instantiated names values removed ts out) : out.size ≤ ts.size := by
+theorem Instantiated.bound (h : Instantiated names values removed ts out sites) : out.size ≤ ts.size := by
   rw [h.size]
   exact Frame.rowTemplate_size ts
 

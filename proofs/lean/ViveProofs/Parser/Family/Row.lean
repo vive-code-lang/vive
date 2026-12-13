@@ -80,16 +80,41 @@ theorem Cells.span (h : Cells flag s xs t) : Span s t := RowCells.span h
 
 theorem Cells.moves (h : Cells flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := RowCells.moves h nonempty
 
-def Row (tuple : Bool) (arity : Nat) (s : Cursor) (xs : Array String) (t : Cursor) :=
-  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ RowCells RowValue tuple false u xs.toList v ∧ Required tuple ")" v t
+def ItemRow (item : Reading α) (tuple : Bool) (arity : Nat) (s : Cursor) (xs : Array α) (t : Cursor) :=
+  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ RowCells item tuple false u xs.toList v ∧ Required tuple ")" v t
 
-theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := by
-  simp only [Frame.Family.row,require_then,reads_bind,reads_pure,fields_iff rowValue_iff,Row]
+abbrev Row := ItemRow RowValue
+
+theorem readRow_iff {item : Reading α} (rule : ∀ {s x t}, Reads reader s x t ↔ item s x t) :
+    Reads (Frame.Family.readRow reader tuple n) s xs t ↔ ItemRow item tuple n s xs t := by
+  simp only [Frame.Family.readRow,require_then,reads_bind,reads_pure,fields_iff rule,ItemRow]
   constructor
   · rintro ⟨u,left,_,v,⟨cells,len⟩,_,right,rfl,rfl⟩
     exact ⟨len,u,v,left,cells,right⟩
   · rintro ⟨len,u,v,left,cells,right⟩
     exact ⟨u,left,xs,v,⟨cells,len⟩,t,right,rfl,rfl⟩
+
+theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := readRow_iff rowValue_iff
+
+def LocatedValue (s : Cursor) (x : String × Site) (t : Cursor) :=
+  RowValue s x.1 t ∧ x.2 = (token s).toSite
+
+theorem locatedValue_iff : Reads Frame.Family.locatedValue s x t ↔ LocatedValue s x t := by
+  obtain ⟨name,site⟩ := x
+  simp [Frame.Family.locatedValue,LocatedValue,rowValue_iff,eq_comm,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,item,rfl,eq⟩; exact ⟨item,eq⟩
+  · rintro ⟨item,eq⟩; exact ⟨name,item,rfl,eq⟩
+
+private theorem rowCellsValues (h : RowCells LocatedValue comma flag s xs t) :
+    RowCells RowValue comma flag s (xs.map Prod.fst) t := by
+  induction h with
+  | nil => exact .nil
+  | cons mark cell _ ih => exact .cons mark cell.1 ih
+
+theorem ItemRow.values (h : ItemRow LocatedValue tuple n s xs t) : Row tuple n s (xs.map Prod.fst) t := by
+  obtain ⟨len,u,v,left,items,right⟩ := h
+  exact ⟨by simpa using len,u,v,left,by simpa using rowCellsValues items,right⟩
 
 theorem Row.span (h : Row tuple n s xs t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨len,u,v,left,cells,right⟩ := h

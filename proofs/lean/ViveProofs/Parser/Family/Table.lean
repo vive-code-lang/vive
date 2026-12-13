@@ -154,7 +154,7 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     by_cases bracket : (token s).text = "["
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-      simp [bracket,ByName,Literal,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
+      simp [bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
       apply exists_congr
       intro name
       cases env.boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]

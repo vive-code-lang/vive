@@ -79,7 +79,7 @@ private theorem fieldsClosed (h : Fields s xs t) (first : ClosedAt s) (plain : s
 theorem Header.ends (h : Header scope s f t)
     (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
-  rcases tb with count | ⟨_,lit | ⟨_,rfl,_,_,path,_⟩⟩
+  rcases tb.kind with count | lit | ⟨_,rfl,_,_,path,_⟩
   · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
     exact boundClosed high
   · refine ⟨"]",?_,by decide⟩

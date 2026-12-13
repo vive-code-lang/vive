@@ -11,6 +11,8 @@ structure Site where
   ordinal : Nat := 0
   /-- Column before static blocks are dedented. Template origins use this position. -/
   sourceColumn : Nat := column
+  /-- A complete name supplied by a static row keeps the row cell's lexical site. -/
+  sourceLine : Nat := line
   deriving Inhabited, Repr, DecidableEq
 
 def Site.atPosition (line column : Nat) : Site := {line,column}

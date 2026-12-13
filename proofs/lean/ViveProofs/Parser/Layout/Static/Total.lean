@@ -20,8 +20,8 @@ private theorem copied (s : Selected codes path ts i (.family f) first body) (te
     (prior : Prior path ts.size) :
     Result path (copy codes path (pattern ts i levels f first body) acc row) := by
   let p := pattern ts i levels f first body
-  let bound := Frame.bindRow p.names row.1 p.shift (Frame.rowTemplate p.source)
-  have spec : p.Binds row.1 bound := Template.row_iff.mp rfl
+  let bound := Frame.bindRow p.selection.names row.1 p.shift (Frame.rowTemplate p.source) (p.selection.origins row.2)
+  have spec : p.Binds row bound := Template.row_iff.mp rfl
   have small := s.smaller spec
   have marker : EndMarker (bound.push ts.back!) := by simp [EndMarker,term.back]
   exact (prior small marker).bind (by intros; trivial)

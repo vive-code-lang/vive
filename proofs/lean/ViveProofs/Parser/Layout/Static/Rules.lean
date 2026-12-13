@@ -59,15 +59,15 @@ structure Pattern where
   marker : Token
   anchor : Token
   shift : Nat
-  names : Array String
+  selection : Frame.Family
   splice : Bool
 
 def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f.names,ts[i+1]!.text != "for"⟩
+   f,ts[i+1]!.text != "for"⟩
 
-def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
-  Template.Instantiated p.names values p.shift p.source out
+def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
+  Template.Instantiated p.selection.names row.1 p.shift p.source out (p.selection.origins row.2)
 
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
   if p.splice then Frame.Logical.Static.copyScope codes p.anchor.line p.source else none
@@ -115,7 +115,7 @@ inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List 
 
 inductive Copies : Frame.Family.Scope → String → Pattern → List (Array String × Nat) → List Token → Prop
   | nil : Copies codes path p [] []
-  | cons (bind : p.Binds row.1 bound)
+  | cons (bind : p.Binds row bound)
       (nested : Expansion codes path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :
       Copies codes path p (row :: rest) (p.block codes row.2 body ++ tail)
