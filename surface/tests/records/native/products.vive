@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "model.vive" (Count, Wide, Done, Pair, Bundle, Token, Raw)
+
+pub fn flip(value:Pair):Pair
+  current := value
+  saved := current
+  current = Pair(0, false)
+  return Pair(saved.left, !saved.ready)
+
+pub fn make(n:u8, flag:bool):Pair => Pair(Count(n), flag)
+
+pub fn expand(value:Pair, bonus:Count, stamp:u8):Bundle
+  return Bundle(value, Pair(bonus, !value.ready), stamp)
+
+pub fn project(value:Bundle):Pair => value.right
+pub fn reduce(value:Bundle):Wide
+  return Wide(value.left.left)*100 + Wide(value.right.left)*3 + Wide(value.stamp)
+
+pub fn token(value:Token):Token => value
+pub fn raw(value:Raw):Raw => value
+pub fn late(value:Pair, stamp:Wide):Bundle => Bundle(value, Pair(1, !value.ready), u8(stamp))

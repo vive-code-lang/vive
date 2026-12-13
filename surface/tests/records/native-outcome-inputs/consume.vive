@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "../native-outcomes/replies.vive" (Result, S, Negative, Code, Payload, Report)
+
+fn hold(reply:Result<Payload,Code>):Result<Payload,Code> => reply
+
+pub fn result_echo(value:Result<Payload,Code>):Result<Payload,Code>
+  item := value
+  saved := hold(item)?
+  item = Err(0)
+  return saved
+
+pub fn unused_result(value:Result<Payload,Code>):Code => 0
+
+pub fn named_echo(value:Report):Report
+  item := value
+  saved := item
+  item = Empty()
+  return saved
+
+pub fn unused_named(value:Report):Code => 0
+
+pub fn combine(reply:Result<Payload,Code>, amount:S, extra:Payload):Report
+  current := extra
+  saved := current
+  current = Payload(-2, 0, false)
+  selected := reply
+  match selected
+    Ok(item) => return Mixed(1, Payload(Negative(S(item.value) + amount), saved.raw, item.ready), saved.ready)
+    Err(code) => return Have(saved)

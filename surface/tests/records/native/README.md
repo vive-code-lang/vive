@@ -1,4 +1,22 @@
-# Native plain-record entry candidate (#411)
+# Pass a plain record to Vive
+
+The [client](products.vive) imports public products from
+[the model](model.vive). JSON uses their declared field names. Try the
+following commands from the repository root.
+
+```sh
+./vive run surface/tests/records/native/products.vive --entry flip --inputs '{"ready":true,"left":17}'
+python3 -m unittest surface.tests.component.test_native_records
+```
+
+The result keeps `left` at 17 and changes `ready` to false. The
+component test reconstructs the 17 original [cases](CASES.json) using
+their [logical layout](LAYOUT.json). Invalid input fields fail binding.
+Out-of-domain computed fields refuse during the call.
+
+## Original qualification
+
+The receipts and restrictions below apply to the earlier word-based interface.
 
 Independent packet:17 manual histories over eight pure callable entries, logical
 leaf paths/types, nominal/privacy refusals, exact full-u64 data and distinct

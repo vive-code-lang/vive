@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub domain Count = 0..=17
+pub domain Wide = 0..=4095
+pub domain Done = 0..=0
+pub record Pair left:Count ready:bool derive copy forget
+pub record Bundle left right:Pair stamp:u8 derive copy forget
+pub record Token done:Done derive copy forget
+pub record Raw raw:word derive copy forget

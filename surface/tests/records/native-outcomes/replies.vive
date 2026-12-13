@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import std.result (Result)
+pub domain S = -9..=9
+pub domain Negative = -9..=-2
+pub domain Code = 0..=3
+pub domain Mode = 0..=2
+
+pub record Payload value:Negative raw:word ready:bool derive copy forget
+pub variant Report = Empty | Have item:Payload | Mixed code:Code item:Payload flag:bool derive copy forget
+
+fn copy_payload(value:S, raw:word, ready:bool):Payload
+  built := Payload(Negative(value), raw, ready)
+  saved := built
+  built = Payload(-2, 0, false)
+  return saved
+
+fn reply(value:S, raw:word, ready ok:bool):Result<Payload,Code>
+  if ok return Ok(copy_payload(..)?)
+  return Err(0)
+
+pub fn produce_result(value:S, raw:word, ready ok:bool):Result<Payload,Code>
+  item := reply(..)?
+  saved := item
+  item = Err(0)
+  return saved
+
+pub fn produce_reverse(value:S, raw:word, ready ok:bool):Result<Code,Payload>
+  if ok return Ok(0)
+  return Err(copy_payload(..)?)
+
+pub fn produce_named(value:S, raw:word, ready:bool, mode:Mode):Report
+  if mode == 0 return Empty()
+  if mode == 1 return Have(copy_payload(..)?)
+  return Mixed(3, copy_payload(..)?, true)

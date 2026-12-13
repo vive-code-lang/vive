@@ -1,4 +1,23 @@
-# Pure copyable native input composition
+# Receive a variant with a record payload
+
+The [client](consume.vive) uses the same types as the
+[producers](../native-outcomes/replies.vive). Run these commands from
+the repository root.
+
+```sh
+./vive run surface/tests/records/native-outcome-inputs/consume.vive --entry named_echo --inputs '{"tag":"Empty","payload":[]}'
+python3 -m unittest surface.tests.component.test_native_record_outcome_inputs
+```
+
+The call returns the empty case. A malformed active field produces
+`S_INPUT` even when the worker ignores its argument. The component
+test replays the [twelve original cases](CASES.json). JSON has no
+inactive padding. The test supplies extra fields in the two malformed
+padding cases.
+
+## Original qualification
+
+The receipts and restrictions below apply to the earlier word-based interface.
 
 Pure public functions can compose scalar/Bool, plain records and copyable
 Result/named outcomes through the existing checked Core word ABI. A record-bearing

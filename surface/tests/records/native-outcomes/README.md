@@ -1,4 +1,23 @@
-# Callable record-bearing outcome producers
+# Return a record inside a variant
+
+The [producers](replies.vive) return a copyable result or report.
+`produce_named` only constructs a payload in the `Have` and `Mixed` cases.
+Run these commands from the repository root.
+
+```sh
+./vive run surface/tests/records/native-outcomes/replies.vive --entry produce_named --inputs -3 17 false 2
+python3 -m unittest surface.tests.component.test_native_record_outcomes
+python3 surface/tests/records/native-outcomes/typed.py
+```
+
+The first call returns `Mixed` with code 3, the record and a true flag.
+The component and Rust checks replay the same [eight histories](CASES.json).
+Rust matches the returned variant directly. A failed field conversion
+refuses the call without returning a payload.
+
+## Original qualification
+
+The receipts and restrictions below apply to the earlier word-based interface.
 
 The bounded producer profile exports pure public functions with scalar/Bool
 inputs and copyable record-bearing `Result` or named outcome outputs. It uses
