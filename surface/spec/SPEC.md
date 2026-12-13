@@ -940,7 +940,7 @@ Items separated by commas are introduced in order. A path starts at a typed
 root and follows fields and subscripts. A local binding evaluates each
 subscript expression once, from left to right, and captures the selected
 position. With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
-selects cell `i + 1`. `place y = row.u16le[2 * i + 1]` selects the
+selects cell `i + 1`. `place y = row.u16le[@2 * i + 1]` selects the
 word at byte offset `2 * i + 1`. A procedure header takes an integer
 literal or a named word for each subscript. After `place pending = storage[0].mail[slot].preparing`,
 assigning to `slot` or shadowing `storage` keeps `pending` attached to the
@@ -1171,7 +1171,7 @@ For `src:owner` or `src:&owner`, `for value in src` reads each
 word in index order. A transparent alias uses the same element
 type and permissions. The allocation remains in place.
 
-For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Write `for value in data.u24be` to leave the index private. Both forms leave a trailing partial cell unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls/traversal.py)
+For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.u24be.len` and the read is `data.u24be[i]`. The index counts complete cells from zero. Write `for value in data.u24be` to leave the index private. Both forms leave a trailing partial cell unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls/traversal.py)
 
 In `for i, cell in data.u24be over start..stop`, `i` is the absolute
 cell index. The loop evaluates both bounds once. It checks each
@@ -2704,8 +2704,8 @@ quotient `b / w`. In `src[i]` the index counts complete fields. The
 access requires `i < src.len`, including in a wrapping context, and
 starts at byte `i * w`. A window must fit in the complete-field count.
 `src.bytes` exposes the full byte extent, including any incomplete tail.
-Use `src.u24be` as a view value to choose a layout. In the explicit
-access `src.u24be[at]`, `at` is a byte offset. A mutable argument can
+Use `src.u24be` as a view value to choose a layout. The index in
+`src.u24be[i]` also counts complete fields. A mutable argument can
 be borrowed for reading under the same layout.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
@@ -2722,7 +2722,7 @@ and checks its windows, even when the element width is constant.
 A field declared on a record or packet takes precedence over an alias
 with the same spelling.
 
-For a fixed scalar byte layout, `@` at the start of a single index
+For a scalar byte layout, `@` at the start of a single index
 selects a byte offset for the whole expression. With `LE32` visible,
 `src.LE32[@pos + stride]` reads at byte `pos + stride`. With
 `row:LE32`, `row[@pos]` starts at byte `pos` and `row[pos]` at byte
@@ -2807,29 +2807,29 @@ indexing still returns the declared element type. A packed write requires an
 editable array, buffer or view. With no explicit window, an assignment
 evaluates its index and right side before borrowing the destination for writing.
 
-In `data[first,count].u16be[i]`, the caller first checks the entire
+In `data[first,count].u16be[@i]`, the caller first checks the entire
 `count`-byte window. Only if it fits does the caller evaluate `i` and
 check the field. The offset is measured in bytes from the start of the
 window. A compound assignment evaluates its coordinates once. The window
 stays borrowed through the access. The same rules apply to a field of an
 addressable record.
 
-In a logical procedure, `data.f32le[at]` reads a binary32 value at byte
-offset `at`, and `data.f64be[at] = value` stores a binary64 value in
+In a logical procedure, `data.f32le[@at]` reads a binary32 value at byte
+offset `at`, and `data.f64be[@at] = value` stores a binary64 value in
 big-endian order. Both precisions support either order. The packed field
 transfers the IEEE payload exactly, including signaling NaNs and negative
 zero, through the corresponding unsigned layout. Unaligned positions
 are allowed. The selector, byte offset and stored expression each run
 once in source order. A short field takes the current refusal edge.
 
-Use `data.f32(order)[offset]` for a runtime order, `for x in data.f32le`
+Use `data.f32(order)[@offset]` for a runtime order, `for x in data.f32le`
 to visit the complete four-byte fields, or `read data[at] f32le(x) f64be(y)`
 to read consecutive fields. The same layouts apply to `write`.
 The inferred locals have the precision of the selected field. Array
 fields named `f32le` or `f64be` keep their ordinary indexed access.
 [Packed float example](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
-A packed byte access can select its byte order at runtime with `src.u32(order)[offset]`. Zero selects little endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls/packed.py)
+A packed byte access can select its byte order at runtime with `src.u32(order)[i]` for a cell or `src.u32(order)[@i]` for a byte offset. Zero selects little endian and any other value selects big endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
 For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source order and returns the first unwritten offset. An offset past the end refuses before writing. A short destination retains the prefix that fit and takes the ordinary refusal edge. An empty source succeeds at any offset through the end of the view. Byte literals use their exact decoded bytes, including embedded zeroes.
 

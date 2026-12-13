@@ -245,7 +245,7 @@ fn caller(edit data:mutbytes, rows:Flags, first limit) -> sum last before
   for i, v in data.u24be over first..limit
     if !v break
     if i == 0 && data.len >= 6
-      data.u24be[3] = 4
+      data.u24be[1] = 4
     total += v
   n = 0
   for i, flag in rows
