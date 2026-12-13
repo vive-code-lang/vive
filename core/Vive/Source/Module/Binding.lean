@@ -140,7 +140,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
 
 /-- An explicit procedure parameter can be supplied by another root.
     Count identities, so re-exporting the same worker cannot create ambiguity. -/
-private def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
+def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except String Files := do
   let mut names := files.names
   for (file,env) in p.headers do
     if env.calls.bindings.isEmpty then continue

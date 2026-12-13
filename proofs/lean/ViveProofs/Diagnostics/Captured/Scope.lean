@@ -16,74 +16,121 @@ def Named (before after_ : Files) :=
 theorem Named.refl (fs : Files) : Named fs fs := ⟨rfl,rfl,rfl,fun _ x => x⟩
 
 def Installed (before after_ : Files) :=
-  Named before after_ ∧ after_.dependencies = before.dependencies ∧
-    ∀ k : String, after_.frames[k]?.isSome = before.frames[k]?.isSome
+  Named before after_ ∧ after_.dependencies = before.dependencies ∧ after_.frames = before.frames
 
-theorem Installed.refl (fs : Files) : Installed fs fs := ⟨.refl fs,rfl,fun _ => rfl⟩
+theorem Installed.refl (fs : Files) : Installed fs fs := ⟨.refl fs,rfl,rfl⟩
 
-private theorem update (h : Installed fs acc) (original : fs.frames[key]? = some p) :
-    Installed fs {acc with frames := acc.frames.insert key next} := by
-  obtain ⟨h,deps,frames⟩ := h
-  refine ⟨?_,deps,?_⟩
-  · refine ⟨h.1,h.2.1,h.2.2.1,?_⟩
-    intro k missing
-    have neq : key ≠ k := by rintro rfl;rw [original] at missing;contradiction
-    simp [Std.HashMap.getElem?_insert,neq,h.2.2.2 _ missing]
-  · intro k
-    by_cases same : key = k
-    · subst k; simp [original]
-    · simp [Std.HashMap.getElem?_insert,same,frames]
+/-- Publishing symbols can only replace the three declaration maps. -/
+def Published (before after_ : Files) :=
+  ∃ names exports units, after_ = {before with names, exports, moduleExports := units}
 
-theorem Installed.publicImports (h : Installed before after_) : after_.publicImports = before.publicImports := by
-  have declared (k : String) : (after_.declaredModule? k).isNone = (before.declaredModule? k).isNone := by
-    unfold Files.declaredModule?
-    have same := h.2.2 k
-    cases a : after_.frames[k]? <;> cases b : before.frames[k]? <;> simp_all
-  simp only [Files.publicImports,Files.publicEdges,Files.importOrder,h.1.1,h.2.1,declared]
+theorem exported (ok : Files.bindExports before own public_ complete = .ok out) :
+    Published before out := by
+  unfold Files.bindExports at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
+  dsimp only at ok
+  split at ok <;> repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
+  all_goals exact ⟨_,_,_,(Except.ok.inj ok).symm⟩
 
-theorem installed (ok : Files.bindFileNames start = .ok out) : Installed start out := by
+theorem installed (ok : Files.bindFileNames start symbol = .ok out) : Installed start out := by
   simp only [Files.bindFileNames,pure_bind] at ok
   split at ok
   · cases ok; exact .refl _
-  obtain ⟨_,iteration,ok⟩ := bind_ok ok
-  cases Except.ok.inj ok
-  refine forIn_inv iteration (Installed start) (.refl _) ?_
-  rintro ⟨file,src⟩ _ prev step kept ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-         | exact kept
-         | exact update kept (key := file) (by assumption))
-    | obtain ⟨_,_,ok⟩ := bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,_,rfl⟩ := exported ok
+  exact ⟨⟨rfl,rfl,rfl,fun _ x => x⟩,rfl,rfl⟩
 
-theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := (installed ok).1
+theorem named (ok : Files.bindFileNames start symbol = .ok out) : Named start out := (installed ok).1
+
+theorem Published.refl (fs : Files) : Published fs fs := ⟨_,_,_,rfl⟩
+
+theorem Published.trans (one : Published a b) (two : Published b c) : Published a c := by
+  obtain ⟨_,_,_,rfl⟩ := one
+  obtain ⟨_,_,_,rfl⟩ := two
+  exact ⟨_,_,_,rfl⟩
+
+/-- Dependency components commit their generated names in order. -/
+theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok out) :
+    Published start out.files := by
+  unfold Files.expandHeaders at ok
+  dsimp only at ok
+  split at ok
+  · cases Except.ok.inj ok; exact .refl _
+  obtain ⟨⟨fs,cat,prepared⟩,run,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  refine forIn_inv run (fun x => Published start x.1) (.refl _) ?_
+  rintro _ _ ⟨prev,idx,known⟩ b kept step
+  obtain ⟨⟨changes,_⟩,_,step⟩ := bind_ok step
+  simp only [pure_bind] at step
+  split at step
+  · cases Except.ok.inj step; exact kept
+  obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
+  obtain ⟨_,export_,step⟩ := bind_ok step
+  cases Except.ok.inj step
+  exact kept.trans (exported export_)
+
+theorem planned (ok : Files.planHeaders start callers templates codes types symbol = .ok plan) :
+    Published start plan.files := by
+  unfold Files.planHeaders at ok
+  obtain ⟨_,gen,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  exact generated gen
+
+theorem composed (ok : HeaderProviders.compose providers start = .ok out) :
+    ∃ names, out = {start with names} := by
+  unfold HeaderProviders.compose at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  exact ⟨_,(Except.ok.inj ok).symm⟩
 
 private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
     (ok : (if cond then l else r) = .ok v) : l = .ok v ∨ r = .ok v := by split at ok <;> simp [ok]
 
-/-- Header binding preserves the resolved lexical inputs, including
-    when a package supplies code families and retains editor inputs. -/
+/-- Names either survive the fast path or resolve against the providers
+    read from the planned sources, including explicit procedure imports. -/
+def Resolved (start out : Files) (calls : Vive.Surface.Frame.Callables)
+    (symbol : String → String → String) (types : String → Vive.Surface.Frame.TypeNames)
+    (codes : Vive.Surface.Frame.Codes) (templates : Vive.Surface.Frame.DeclarationFamilies) :=
+  out = start ∨ ∃ callers plan providers lexical final_,
+    start.planHeaders callers templates codes types symbol = .ok plan ∧
+    plan.files.readProviders (({} : Vive.Surface.Frame.Callables).publish calls)
+      symbol plan.sources plan.bindings = .ok providers ∧
+    plan.files.bindExports providers.own providers.public_ true = .ok lexical ∧
+    providers.compose lexical = .ok final_ ∧ out.names = final_.names
+
 theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types codes templates retain = .ok out) :
-    out.names = start.names ∧ out.texts = start.texts ∧
+    Resolved start out calls symbol types codes templates ∧ out.texts = start.texts ∧
       out.frames = start.frames ∧ out.aliases = start.aliases := by
   unfold Files.bindHeaders at ok
   rcases choice ok with done | ok
-  · cases Except.ok.inj done; exact ⟨rfl,rfl,rfl,rfl⟩
-  repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
+  · cases Except.ok.inj done; exact ⟨.inl rfl,rfl,rfl,rfl⟩
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨plan,prepare,ok⟩ := bind_ok ok
+  obtain ⟨providers,read_,ok⟩ := bind_ok ok
+  obtain ⟨lexical,publish,ok⟩ := bind_ok ok
+  obtain ⟨final_,link,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  exact ⟨rfl,rfl,rfl,rfl⟩
+  refine ⟨.inr ⟨_,plan,providers,lexical,final_,prepare,read_,publish,link,rfl⟩,?_⟩
+  obtain ⟨_,rfl⟩ := composed link
+  obtain ⟨_,_,_,rfl⟩ := exported publish
+  obtain ⟨_,_,_,eq⟩ := planned prepare
+  change plan.files.texts = start.texts ∧ plan.files.frames = start.frames ∧ plan.files.aliases = start.aliases
+  rw [eq]
+  exact ⟨rfl,rfl,rfl⟩
 
-theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types = .ok out) :
-    ∃ linked, start.bindFileNames = .ok linked ∧ out.names = linked.names ∧ out.texts = start.texts ∧
-      out.frames = linked.frames ∧ out.aliases = linked.aliases := by
+theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types codes templates retain = .ok out) :
+    ∃ linked, start.bindFileNames symbol = .ok linked ∧ Resolved linked out calls symbol types codes templates ∧
+      out.texts = start.texts ∧ out.frames = linked.frames ∧ out.aliases = linked.aliases := by
   unfold Files.bindFrameImports at ok
   obtain ⟨linked,names,ok⟩ := bind_ok ok
   obtain ⟨symbols,text,frames,modules⟩ := bound_headers ok
   exact ⟨linked,names,symbols,text.trans (named names).1,frames,modules⟩
 
-theorem bound (ok : Files.bindFrameImports start focus calls symbol types = .ok out) : out.texts = start.texts := by
+theorem bound (ok : Files.bindFrameImports start focus calls symbol types codes templates retain = .ok out) :
+    out.texts = start.texts := by
   obtain ⟨_,_,_,same,_⟩ := bound_scope ok
   exact same
 
