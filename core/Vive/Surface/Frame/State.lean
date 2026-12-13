@@ -85,48 +85,22 @@ abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
     product records the obligation to observe them along every ordinary path. -/
 abbrev Observation := Source.TaskObservation
 
-structure State where
-  observations : Std.HashMap String Observation := {}
-  observed : Option ObservedFrame := none
+structure State.Procedure where
   procedure : String := ""
   ambientArithmetic : Bool := false
-  localCalls : Std.HashMap String LocalCall := {}
-  helpers : Array Source.Declaration := #[]
-  generated : WorkerNames := {}
-  outer : Std.HashSet String := {}
-  workerFormals : Std.HashMap String (String × Nat) := {}
-  captures : Std.HashMap String CallMode := {}
-  placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
   tables : Tables := {}
-  blockValue? : Option BlockValue := none
-  editor? : Option EditTarget := none
-  matchGuards : Std.HashMap Nat (Array Source.Line) := {}
   logical : LogicalExits
   shapes : RecordShapes := {}
-  closing : List Close := []
-  lastClose : Nat := 0
-  projections : Std.HashMap String String := {}
-  cursor : Cursor
+  placeTypes : PlaceTypes := {}
   signature : Source.Signature
   file : Option String
-  lines : Array Source.Line := #[]
-  locals : Array String := #[]
-  bindings : Std.HashMap String String := {}
-  /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
-  slotLabels : List (String × String) := []
-  scopeNames : List Source.ScopedPlace := []
-  scopedPlaces : List Source.ScopedPlace := []
-  privateLabels : Std.HashMap String String := {}
-  labelPlaces : List (String × List (String × String)) := []
-  labelDuties : List (String × Source.LabelDuties) := []
-  types : Std.HashMap String String := {}
-  scope : Std.HashSet String := {}
-  nested : Bool := false
-  reserved : Std.HashSet String := {}
-  newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
-  pastLabel : Bool := false
+  codes : Codes := {}
+
+structure State.Control where
+  closing : List Close := []
+  lastClose : Nat := 0
   loopTargets : List (String × String × Nat) := []
   failureLabel : String := ""
   recoveryLabel : Option Recovery := none
@@ -134,8 +108,44 @@ structure State where
   cleanups : Std.HashMap (Nat × Recovery) String := {}
   cleanupBodies : Array (Array (String × Close) × String) := #[]
   faults : Array (Site × String) := #[]
+  labelDuties : List (String × Source.LabelDuties) := []
+  privateLabels : Std.HashMap String String := {}
+  labelPlaces : List (String × List (String × String)) := []
+  pastLabel : Bool := false
+  blockValue? : Option BlockValue := none
+  matchGuards : Std.HashMap Nat (Array Source.Line) := {}
+
+structure State.Scope where
+  bindings : Std.HashMap String String := {}
+  scope : Std.HashSet String := {}
+  nested : Bool := false
+  reserved : Std.HashSet String := {}
+  scopeNames : List Source.ScopedPlace := []
+  scopedPlaces : List Source.ScopedPlace := []
+  /-- Labels for fresh storage. Arm-specific names of an existing place stay lexical. -/
+  slotLabels : List (String × String) := []
+  observations : Std.HashMap String Observation := {}
+  localCalls : Std.HashMap String LocalCall := {}
+  projections : Std.HashMap String String := {}
+
+structure State.Workers where
+  editor? : Option EditTarget := none
+  captures : Std.HashMap String CallMode := {}
+  outer : Std.HashSet String := {}
+  workerFormals : Std.HashMap String (String × Nat) := {}
+  generated : WorkerNames := {}
+  helpers : Array Source.Declaration := #[]
+
+/-- Keep frequently updated fields together. Advancing the cursor or emitting a
+    line reuses the procedure, control, scope and worker records. -/
+structure State extends State.Procedure, State.Control, State.Scope, State.Workers where
+  cursor : Cursor
   serial : Nat := 0
-  codes : Codes := {}
+  lines : Array Source.Line := #[]
+  newlyDeclared : List String := (signature.formals.filter (!·.live)).map (·.name)
+  locals : Array String := #[]
+  types : Std.HashMap String String := {}
+  observed : Option ObservedFrame := none
 
 def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
   ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values.map (·.ticket)⟩
