@@ -37,10 +37,11 @@ fragment's default from `Tags_val` to `Tags.val`. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's
 literal list, migration updates the cells supplying the indexed name. The example's
 tuple becomes `(Tags.txt, Tags_txt)` because the second name selects
-a code member. A named static table can also supply both kinds of
-names. Migration copies its rows into a literal list at the loop
-that needs qualified columns. Other loops still use the original
-table. Later edits to that table will no longer affect the copied list.
+a code member. Code members, record fields and named static tables
+can supply indexed names too. Migration copies their rows into a
+literal list at each static loop or inline initializer that needs
+qualified columns. Later edits to the declaration will no longer
+affect those lists.
 If a single binder supplies both a code member and a column in the
 same loop, split it into two tuple fields as in the example before
 running migration.

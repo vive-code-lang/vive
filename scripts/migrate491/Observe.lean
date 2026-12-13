@@ -56,28 +56,43 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p}).getD #[]
   return .arr ((physical ++ values).map SignatureInfo.report)
 
+private structure ColumnInputs where
+  selector : Nat
+  fields : Array String
+  first : Nat
+  stop : Nat
+  cells : Array (Array Nat) := #[]
+  rows : Array (Array String) := #[]
+  deriving ToJson
+
 open Surface Surface.Frame in
-private def literalColumns (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
+private def columnInputs (files : Source.Files) (path : String) (tokens : Array Surface.Token) := Id.run do
   let cell : Parse Nat := do
     let pos := (← get).pos
     discard Family.rowValue
     return pos
   let env := (files.frameImports.getD path {}).includeProvider (files.preparedFrames.getD path {}).localScope
-  let mut columns := #[]
-  let mut named := #[]
+  let scope : Family.Scope := {codes := env.codes, fields? := env.shapes.product?}
+  let mut columns : Array ColumnInputs := #[]
   for t in tokens, i in [:tokens.size] do
     unless t.text == "static" do continue
     let splice := tokens[i+1]?.any (·.text == "expand")
     let .ok (b,c) := Pass.finish (Family.loopHead true splice) {path,tokens,pos:=i} | continue
-    if let some (.table table) := env.codes.namedRows? tokens[c.pos]!.text then
-      if b.fields.size == table.width && table.rows.any (·.any (·.contains '_')) then
-        named := named.push ((t.line,c.pos),b.fields.map Family.unbraced,table.rows)
+    let inputs (after : Nat) : ColumnInputs :=
+      let (first,stop) := match elementClose? tokens i with
+        | some close => (after+1,(elementEnd? tokens t.line (after+1) [close]).getD (after+1))
+        | none => (after,Logical.Static.limit tokens t.column after)
+      {selector := c.pos, fields := b.fields.map Family.unbraced,first,stop}
+    let width := b.fields.size
+    if tokens[c.pos]!.text != "[" then
+      let .ok rows := scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width | continue
+      if rows.any (·.any (·.contains '_')) then
+        columns := columns.push {inputs (c.pos+1) with rows}
       continue
-    let .ok (rows,_) := Pass.finish (Family.literalWith b.fields.size cell) c | continue
-    for (key,j) in b.fields.zipIdx do
-      let cells := (rows.map (·[j]!)).filter fun pos => tokens[pos]!.text.contains '_'
-      columns := columns.push (t.line,Family.unbraced key,cells)
-  return (columns,named)
+    let .ok (cells,last) := Pass.finish (Family.literalWith width cell) c | continue
+    if cells.any (·.any (fun pos => tokens[pos]!.text.contains '_')) then
+      columns := columns.push {inputs last.pos with cells}
+  return columns
 
 private def tokens (path source : String) : Except String (Array Surface.Token) := do
   let rows := (source.splitOn "\n").toArray
@@ -114,7 +129,7 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("bindings", bindings files path checked source label exports),
     ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
-    ("literalColumns",toJson (literalColumns files path ts)),
+    ("columnInputs",toJson (columnInputs files path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
 def report (root : String) (libraries : List String) : IO Json := do

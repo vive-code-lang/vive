@@ -2,37 +2,40 @@
 from itertools import groupby
 
 
-def _bind(src, index, names):
-    """Qualify only the cells supplying this binder."""
-    tokens = src.tokens
-    name = tokens[index].text
+def _defaults(tokens, index, name):
     lines = groupby((tokens[i] for i in range(index, -1, -1)), key=lambda t: t.line)
     _, line = next(lines)
     indent = list(line)[-1].column
-    for number, line in lines:
+    for _, line in lines:
         row = list(line)[::-1]
         if row[0].column >= indent or row[0].text == "]":
             continue
         indent = row[0].column
-        if shared := src.named_columns.get((number, name)):
-            pos, field, rows = shared
-            # Other consumers can use these very same spellings as code labels.
-            for r in rows:
-                if target := names.get(r[field]):
-                    r[field] = target
-                    src.static_lists[tokens[pos].start] = rows
-            return
-        if (number, name) in src.literal_columns:
-            cells = [tokens[i] for i in src.literal_columns[number, name]]
-            break
         words = [t.text for t in row]
         if "fragment" in words[:2] or "family" in words[:2]:
-            cells = [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
-            break
+            return [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
         if indent == 1:
-            return
+            break
+    return ()
+
+
+def _bind(src, index, names):
+    """Find the innermost static binding, including inline elements."""
+    tokens = src.tokens
+    name = tokens[index].text
+    for form in reversed(src.column_inputs):
+        if not (form["first"] <= index < form["stop"] and name in form["fields"]):
+            continue
+        field = form["fields"].index(name)
+        # Other consumers can still use these same spellings as code labels.
+        for row in form["rows"]:
+            if target := names.get(row[field]):
+                row[field] = target
+                src.static_lists[tokens[form["selector"]].start] = form["rows"]
+        cells = [tokens[r[field]] for r in form["cells"]]
+        break
     else:
-        return
+        cells = _defaults(tokens, index, name)
     for t in cells:
         if target := names.get(t.text):
             src.replace(t.start, t.end, target)

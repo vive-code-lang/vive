@@ -20,7 +20,7 @@ OUTCOMES = {
     "call_order": 11,
     "captures": 1561,
     "collections": 65,
-    "columns": 1135,
+    "columns": 2138,
     "conditions": 30,
     "delegation": 42,
     "domains": 28,

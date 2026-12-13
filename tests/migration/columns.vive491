@@ -6,7 +6,8 @@ codes Tags columns val:u8 txt:bytes hi_val:bytes
   A 3 "cat" "ABC"
 codes Tags_hi columns val:bytes
   A "12345"
-codes IndexNames = Tags_txt Tags_val Points_size_in
+codes IndexNames = Tags_txt
+codes Weights = Tags_val=1 Points_size_in=2
 static table Fields
   Tags_val
   Points_size_in
@@ -25,5 +26,7 @@ fn main():word
   static for column in Fields
     size += column[0]
   static for key in Fields
-    size += IndexNames::{key}
+    size += Weights::{key}
+  amounts:word[2] := [static for (column, weight) in Weights => weight * column[0]]
+  size += amounts[0] + amounts[1]
   return size + cost + shadow("X")?
