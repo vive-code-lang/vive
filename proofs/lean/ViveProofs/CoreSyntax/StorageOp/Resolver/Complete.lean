@@ -50,7 +50,7 @@ theorem resolve_iff : resolveOp p s ws = .ok op ↔ Meaning p.records s ws op :=
     · split at read
       · rename_i fn tag
         rw [Integer.parse_iff.mp tag]
-        exact .inl (.inl (.integer (Integer.resolve_iff.mp read)))
+        exact .inl (.inl (.integer (Integer.typed_iff.mp read)))
       · contradiction
     · split at read
       · rename_i fn tag

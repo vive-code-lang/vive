@@ -33,7 +33,7 @@ def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op
   match Vive.Source.StorageOp.group? (words.headD ""), words with
   | some .integer, name :: target :: args =>
     let some fn := IntFn.parse? name | malformedInstruction words
-    resolveInteger d fn target args
+    typedInteger d fn target args
   | some .lane, name :: target :: args =>
     let some op := IR.LaneOp.parse? name | malformedInstruction words
     resolveLane d target op args

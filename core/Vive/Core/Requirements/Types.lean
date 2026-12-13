@@ -27,8 +27,26 @@ def Property.ofName? (name : String) : Option Property :=
 theorem Property.ofName?_name (p : Property) : ofName? p.name = some p := by
   cases p <;> decide
 
+/-- A stored integer literal belongs to the nominal domain. An operand
+    literal need only fit its representation. Bit operations require all bits. -/
+inductive IntegerLimit where
+  | unrestricted
+  | operand (value : Int)
+  | stored (value : Int)
+  deriving DecidableEq, Inhabited, Repr, Hashable
+
+def IntegerLimit.check (limit : IntegerLimit) (ty : Ty) : Result Unit := do
+  let some domain := ty.intDomain? | throw s!"expected an integer, found {ty.spelling}"
+  match limit with
+  | .unrestricted =>
+    unless domain.unrestricted do throw "bit operations require an unrestricted integer result"
+  | .stored n | .operand n =>
+    let admitted := if limit matches .stored _ then domain else .full domain.rep
+    unless admitted.contains n do throw s!"'{n}' is outside {admitted.spelling}"
+
 inductive Predicate where
   | property (kind : Property) (type : Ty)
+  | integerLimit (type : Ty) (limit : IntegerLimit)
   | binding (call : ProcInstance)
   | workerSafe (call : ProcInstance)
   | isolated (call : ProcInstance)
@@ -42,6 +60,7 @@ inductive Predicate where
 /-- Transform the value types and procedure applications in a requirement. -/
 @[inline] def Predicate.map (type : Ty → Ty) (call : ProcInstance → ProcInstance) : Predicate → Predicate
   | .property kind ty => .property kind (type ty)
+  | .integerLimit ty limit => .integerLimit (type ty) limit
   | .bytePlain ty => .bytePlain (type ty)
   | .binding app => .binding (call app)
   | .workerSafe app => .workerSafe (call app)

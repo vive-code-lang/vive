@@ -8,8 +8,10 @@ def Ty.sliceElement? : Ty → Option Ty
   | _ => none
 
 /-- A parameter carries an inferred integer duty to all its applications. -/
+abbrev Ty.admitsInteger (t : Ty) := t.intDomain?.isSome || (t matches .var _)
+
 def Ty.isIntegerSlice : Ty → Bool
-  | .slice t => t.intDomain?.isSome || (t matches .var _)
+  | .slice t => t.admitsInteger
   | _ => false
 
 /-- Native integer equality also requires an unrestricted representation.

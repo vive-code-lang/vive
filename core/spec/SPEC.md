@@ -258,6 +258,14 @@ A signed decimal operand consists of an optional minus sign followed by one or m
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
 
+A generic procedure can use the same operations on a type parameter.
+The checked declaration reports an integer requirement on that parameter.
+An `int.set` literal must belong to the selected domain. An arithmetic
+operand need only fit the representation. For example, `int.add next x 2 ?`
+at `range<20,40,u8>` produces 22 when `x` is 20 and refuses at 39.
+The compiler substitutes the actual slot types and rechecks the operation
+before Reference or native execution. [Example](../tests/integration/integers/generic.vive)
+
 [Scalar bit selectors](../../surface/spec/SPEC.md#select-bits-of-a-scalar)
 use a word directly or obtain one with `int.bits` or `fp.bits`.
 An explicit start uses a logical word shift under the procedure's
