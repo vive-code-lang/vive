@@ -1,5 +1,4 @@
 import std.swap (Swap, swap)
-import std.owned_vector (Vector)
 import std.key_value (KeyValue)
 
 # The key may own storage. Payloads need no ordering and may require explicit
@@ -7,7 +6,7 @@ import std.key_value (KeyValue)
 
 places: word
 
-places vec:Vector<KeyValue<K,V>>
+places vec:buffer<KeyValue<K,V>>
 
 fn sort_compare<K,V> vec i j edit order
   a := &vec[i].key

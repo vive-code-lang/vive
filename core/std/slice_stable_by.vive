@@ -3,11 +3,10 @@ import std.swap (Swap, swap)
 import std.slice_child_order (slice_order_code_at, slice_view_order_code_at)
 import std.stable_sort (IndexedMerge, IndexedPermute, IndexedPlan, vector_key_permutation, vector_key_run_direction)
 import std.key_value (KeyValue)
-import std.owned_vector (Vector)
 
 places: word
 
-places plan:CachedPlan keys:Vector<KeyValue<word,CacheUnit>>
+places plan:CachedPlan keys:buffer<KeyValue<word,CacheUnit>>
 places child:mutslice<T> p:owner
 places policy:&P data:T[]
 
@@ -206,7 +205,7 @@ namespace
   arithmetic wrapping
   # A projection refusal leaves the collected prefix in keys. A refused insert
   # also returns the single new pair that was never placed in the buffer.
-  fn cache_project_all<P,T,K:ord> data policy edit keys:Vector<KeyValue<K,CacheUnit>>, n -> complete ! pending:KeyValue<K,CacheUnit>
+  fn cache_project_all<P,T,K:ord> data policy edit keys:buffer<KeyValue<K,CacheUnit>>, n -> complete ! pending:KeyValue<K,CacheUnit>
     let i, item:&T, key:K, unit:CacheUnit
     i = 0
     while i < n
@@ -227,7 +226,7 @@ namespace
 
   # Only mixed keys need an index array. An empty owner encodes a monotone run
   # and carries no backing allocation.
-  fn cached_order_plan<K>(keys:Vector<KeyValue<K,CacheUnit>>) -> plan
+  fn cached_order_plan<K>(keys:buffer<KeyValue<K,CacheUnit>>) -> plan
     let direction, indices:owner
     invoke vector_key_run_direction keys direction?
     if direction == 2
@@ -253,7 +252,7 @@ namespace
     fail
 
 pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
-  let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan
+  let data, complete, pending:KeyValue<K,CacheUnit>, keys:buffer<KeyValue<K,CacheUnit>>, plan
   n := child.len
   if n > 1
     data = child[..]
@@ -276,7 +275,7 @@ pub fn slice_sort_by_cached_key<P,T,K:ord> edit child, policy
 
 # Settle all acquired keys even if one settlement declines. Empty-only release
 # certifies that the buffer contains no outstanding resource.
-fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, policy)
+fn settle_cache<P,K:ord>(take keys:buffer<KeyValue<K,CacheUnit>>, policy)
   let pair:KeyValue<K,CacheUnit>, key:K, unit:CacheUnit
   accepted := 1
   next:
@@ -295,7 +294,7 @@ fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, policy)
 # Projection, scratch or settlement refusal preserves the complete original
 # child. All keys settle before the first resident moves.
 pub fn slice_sort_by_cached_key_with_settlement<P,T,K:ord> edit child, policy
-  let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
+  let data, complete, pending:KeyValue<K,CacheUnit>, keys:buffer<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
   n := child.len
   if n > 1
     data = child[..]

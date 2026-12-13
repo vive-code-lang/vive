@@ -473,7 +473,7 @@ saves `vec.copy_at(&joined, 2)?` and returns the displaced row from
 `vec.replace(edit joined, 1, saved)?`. Both operations require a copyable
 element. The saved and displaced rows remain independent of further edits.
 
-A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. [`slice_find(vec[..], &key)?`](slice_match.vive) returns the first matching position or `None`, in any order. On a subrange the index is relative to that window. [Sorted vector search](vector_search.vive) reports an index in the original vector. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
+A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. [`slice_find(vec[..], &key)?`](slice_match.vive) returns the first matching position or `None`, in any order. On a subrange the index is relative to that window. For sorted data, `import std.vector_search (vector_binary_search)` is enough. The [search](vector_search.vive) accepts `&buffer<T>` and returns an index in the original vector and a found flag. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
 
 ## Move or replace a range
 

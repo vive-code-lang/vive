@@ -1,17 +1,16 @@
 import std.slice_search (slice_binary_search, slice_lower_bound, slice_upper_bound)
-import std.owned_vector (Vector)
 import std.slice (vector_slice)
 
 # Vector results are absolute; slice results are relative to the borrowed window.
 places: word
 
 static for kind in [lower, upper]
-  pub fn vector_{kind}_bound<T> data:&Vector<T> first end, key:&T -> pos
+  pub fn vector_{kind}_bound<T> data:&buffer<T> first end, key:&T -> pos
     using view := vector_slice(..)?
     invoke slice_{kind}_bound view .. ?
     pos +%= first
 
-pub fn vector_binary_search<T> data:&Vector<T> first end, key:&T -> pos found
+pub fn vector_binary_search<T> data:&buffer<T> first end, key:&T -> pos found
   using view := vector_slice(..)?
   invoke slice_binary_search view .. ?
   pos +%= first

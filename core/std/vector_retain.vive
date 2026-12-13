@@ -1,11 +1,10 @@
-import std.owned_vector (Vector)
 import std.compaction (CompactRange, compact_finish)
 
 instantiate CompactRange vector_retain VectorRetain VectorRetainVisit vector_extract_if end
 
 places: word
 
-places item:T vec:Vector<T>
+places item:T vec:buffer<T>
 places scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
 pub fn vector_retain<T> take vec -> scan ! vec => vector_extract_if(move vec, 0, vec.len)?

@@ -1,4 +1,3 @@
-import std.owned_vector (Vector)
 import std.compaction (compact_finish)
 
 # The last kept element stays in the scan until the next adjacent comparison.
@@ -8,7 +7,7 @@ pub resource VectorDedupPair<T> cursor:compact<T>
 places: word
 
 places policy:P settlement:S
-places earlier later:T vec:Vector<T>
+places earlier later:T vec:buffer<T>
 places scan:VectorDedupBy<T> pair:VectorDedupPair<T>
 
 namespace vector_dedup
@@ -159,7 +158,7 @@ namespace vector_dedup
 # the length if the vector is unique. Alternate loan slots so each comparison
 # keeps the previous resident and borrows only one new element.
 
-fn first_shared_duplicate<P,T> edit data:&Vector<T> edit policy -> start
+fn first_shared_duplicate<P,T> edit data:&buffer<T> edit policy -> start
   let left right:&T, same
   buffer.borrow left data 0 else unique
   pos := 1

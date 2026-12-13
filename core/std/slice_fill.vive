@@ -1,4 +1,3 @@
-import std.owned_vector (Vector)
 import std.compaction (CompactRange, compact_finish)
 
 instantiate CompactRange slice_fill SliceFill SliceFillVisit slice_fill_with stop
@@ -6,7 +5,7 @@ instantiate CompactRange slice_fill SliceFill SliceFillVisit slice_fill_with sto
 places: word
 
 places scan:SliceFill<T> edit:SliceFillClone<T>
-places item:T vec:Vector<T>
+places item:T vec:buffer<T>
 
 namespace slice_fill
   pub fn remaining<T> scan:&SliceFill<T> -> left => scan.left
@@ -66,7 +65,7 @@ namespace slice_fill
       if left != 0 then invoke replace scan retired ?
       invoke finish .. either
 
-  pub fn words(edit vec:Vector<word>, first stop value)
+  pub fn words(edit vec:buffer<word>, first stop value)
     size := vec.len
     guard first <= stop, stop <= size
     pos := first
