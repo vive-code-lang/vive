@@ -21,7 +21,7 @@
       "id": "private-function",
       "source": "module entry\nimport units as u\npub fn run(n:u.N):u.N => u.step(n)?\n",
       "files": {},
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "u.step",
       "at": "entry.vive"
     },

@@ -233,10 +233,16 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
     return ← eval.convertInteger t.toSite a ty dest expected
   if let some result ← eval.callResult? t args context dest checked then return result
-  requireVisibleCall {t with text := ← callAt t}
-  let call := {target := t, args, callee := Callable.valueFrame args.size}
-  let results ← eval.callResults call (dest.map fun n => #[Destination.place n])
-  return results[0]!
+  requireVisibleCall t
+  let env ← get
+  let reason := match Core.nameArg t.text with
+    | .error why => why
+    | .ok (name,_) =>
+      let scope := if (env.calls.scopeAt? t.toSite).isSome then " in the template's defining scope" else ""
+      let hint := if env.shapes.direct.values.any (fun shape => (shape.case? name).isSome) then
+          ". To construct this case, annotate the destination with its variant type" else ""
+      s!"unknown procedure '{name}'{scope}{hint}"
+  syntaxP <| Surface.parseError t "S_NAME" reason
 
 def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := none)
     (expected : Option String := none) (checked := false) : Compile String := do

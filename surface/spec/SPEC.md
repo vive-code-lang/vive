@@ -1706,8 +1706,10 @@ the result. The inner `Ok` resolves in the context of `N`.
 Use `invoke` to select a procedure explicitly.
 A qualified case such as `Offset.Shift(first, last)` also names the
 family and can introduce a local with `:=`. The family uses the same
-visible type names and aliases as an annotation. A matching destination
-supplies any required borrow origin. When the qualifier names the
+visible type names and aliases as an annotation. For example, after
+`import remote as r`, write `r.Pick.Fresh(n)`. An unknown qualifier
+is an error at the call. [Imported variants](../../core/tests/integration/packages/interop_calls.py)
+A matching destination supplies any required borrow origin. When the qualifier names the
 destination's alias, the written type arguments also supply parameters
 that the alias body omits. Callable names and
 record constructors keep their ordinary precedence. A qualifier grants

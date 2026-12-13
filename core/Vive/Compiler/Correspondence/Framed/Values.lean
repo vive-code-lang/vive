@@ -244,14 +244,13 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return ← receiveNumber token.toSite ty dst expected fun out =>
         discard (floatConversion token.toSite ty arg (some out))
     return ← arg.convertInteger token.toSite ty dst expected
-  let invoke (callee : Callee) (want : Option String) : Read String := do
-    match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
+  if let some callee ← callee? token (terms.head?.map (·.term)) then
+    match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
     | [out] => return out
     | [] => return ""
     | _ => throw "expected one call result"
-  if let some callee ← callee? token (terms.head?.map (·.term)) then return ← invoke callee expected
   if let some out ← construct? token.toSite target args expected dst checked then return out
-  invoke (← valueCallee token target args.length) none
+  throw s!"unknown procedure '{target}'"
 
 private def named (n : Token) : Term :=
   let e := Expr.name n

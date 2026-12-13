@@ -4,7 +4,7 @@
       "id": "private-sum",
       "source": "import outcomes as a\npub fn run(n:a.N):a.Private => a.Private.Hidden(0)",
       "files": {},
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "a.Private",
       "at": "entry.vive"
     },
@@ -20,7 +20,7 @@
       "id": "private-helper",
       "source": "import outcomes as a\npub fn run(n:a.N):a.N => a.Value(n)?",
       "files": {},
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "a.Value",
       "at": "entry.vive"
     },
@@ -28,7 +28,7 @@
       "id": "qualified-tag",
       "source": "import outcomes as a\npub fn run(n:a.N):a.Report => a.Empty()",
       "files": {},
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "a.Empty",
       "at": "entry.vive"
     },
@@ -44,7 +44,7 @@
       "id": "untyped-constructor",
       "source": "import outcomes as a\npub fn run(n:a.N):a.Report\n  v := Empty()\n  return v",
       "files": {},
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "Empty",
       "at": "entry.vive"
     },
@@ -54,7 +54,7 @@
       "files": {
         "bad.vive": "pub domain N = 0..=7\npub variant Report = Value payload:N\npub fn next(n:N):Report => Report.Value(Value(n)?)"
       },
-      "diagnostic": "S_CORE_REJECTED",
+      "diagnostic": "S_NAME",
       "mentions": "Value",
       "at": "bad.vive"
     },
