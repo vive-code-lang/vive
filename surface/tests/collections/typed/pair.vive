@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.vector as v
+import std.vector_transfer (vector_append as append)
+domain Count = 0..=2
+domain Tiny = 0..=0
+opaque record Numbers storage:buffer<word>
+
+fn open(cap:word) -> result:Numbers
+  storage := v.init<word>(cap)?
+  return Numbers(move storage)
+
+fn join(edit vec donor:Numbers)
+  append(edit vec.storage, edit donor.storage)?
+
+fn drain(edit list:Numbers):word
+  code := 1
+  while try invoke v.pop list.storage item
+    code = code * 257 + item
+  return code
+
+pub fn run(n m spare test:word) -> tag appended receiver_code donor_code:word
+  count := Count(n)
+  incoming := Count(m)
+  room := Count(spare)
+  guard test <= 1
+  on fail return 1, 0, 0, 0
+  using vec := open(word(count) + word(room))?
+  using donor := open(word(incoming))?
+  on fail return 2, 0, 0, 0
+  for i in ..n
+    v.push(edit vec.storage, i + 1)?
+  for i in ..m
+    v.push(edit donor.storage, i + 101)?
+  moved := 0
+  if try invoke join vec donor
+    moved = 1
+  if test != 0
+    on fail fail
+    checked := Tiny(m)
+  left := drain(edit vec)?
+  right := drain(edit donor)?
+  on fail return 3, 0, 0, 0
+  if m != 0
+    v.push(edit donor.storage, 7)?
+    value := v.pop(edit donor.storage)?
+    guard value == 7
+  return 0, moved, left, right

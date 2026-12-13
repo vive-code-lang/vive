@@ -16,6 +16,13 @@ The [tests](../../component/test_collection_instances.py) compare 32
 They also check that a foreign module cannot manufacture, inspect or
 settle a different nominal owner with the same physical storage.
 
+The [append client](../typed/pair.vive) edits two independently owned
+vectors. Run `python3 -m unittest surface.tests.component.test_retained_collection_pair`
+to replay both formal orders against the ten original
+[allocation and sequence histories](../retained-pair/CASES.json).
+The [earlier qualification](../retained-pair/QUALIFIED.md) covers the
+draft provider syntax.
+
 ## Draft controls
 
 The [draft component tests](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/component/test_collection_instances.py)

@@ -1,60 +1,46 @@
-"""Real checked vector frames retain two distinct Source-owned collections."""
+"""Append retains both owners on success and on denied growth."""
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.core import BIN, collection_rows
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/collections/retained-pair'
-
-
-def edited(base, edits):
-    for edit in edits:
-        if base.count(edit['old']) != edit['count']:
-            raise AssertionError('frozen edit occurrence count differs')
-        base = base.replace(edit['old'], edit['new'])
-    return base
+COLLECTIONS = Path(__file__).resolve().parents[1] / 'collections'
+PAIR = COLLECTIONS / 'typed/pair.vive'
+CASES = json.loads((COLLECTIONS / 'retained-pair/CASES.json').read_text())['cases']
 
 
-class RetainedCollectionPair(CoreTestCase):
-    def test_statement_and_direct_calls_preserve_selected_API_and_Core(self):
+class RetainedCollectionPair(unittest.TestCase):
+    def test_both_formal_orders_preserve_sequences_and_reusable_donor(self):
         with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
-            control = load(PACKET / 'control.vive', provider)
-            candidate = load(PACKET / 'candidate.vive', provider)
-            api = control.api('run')
-            self.assertEqual(api['functions']['run']['parameters'],
-                [['n', 'Count'], ['m', 'Count'], ['spare', 'Count'], ['guard', 'Bool']])
-            self.assertEqual(candidate.api('run'), api)
-            self.check_exports(control, directory, 'control')
-            self.check_exports(candidate, directory, 'candidate')
+            reverse = Path(temporary) / 'reversed.vive'
+            source = PAIR.read_text().replace('edit vec donor:', 'edit donor vec:')
+            reverse.write_text(source.replace('invoke join vec donor', 'invoke join donor vec'))
+            for path in (PAIR, reverse):
+                rows = collection_rows(path, CASES, entry='run')
+                for case, row in zip(CASES, rows, strict=True):
+                    with self.subTest(order=path.stem, case=case['id']):
+                        self.assertEqual(row, case['reference_expected'])
 
-    def test_actual_alias_modes_nominals_and_exact_formal_mapping(self):
-        fences = json.loads((PACKET / 'FENCES.json').read_text())
-        base = (PACKET / fences['base']).read_text()
+    def test_grants_are_distinct_and_writable(self):
+        source = PAIR.read_text()
+        join = 'fn join(edit vec donor:Numbers)'
+        probes = (
+            ('invoke join vec donor', 'invoke join vec vec', 'duplicate slot'),
+            (join, 'fn join(edit vec:Numbers, donor:Numbers)', "declares 'edit donor:"),
+            (join, 'opaque record Other storage:buffer<word>\nfn join(edit vec:Numbers, edit donor:Other)',
+             'expected Other, found Numbers'),
+            ('edit donor.storage)', 'donor.storage)', "declares 'edit donor:"),
+            ('edit donor.storage)', 'edit donor)', 'expected buffer<word>, found Numbers'),
+            ('edit donor.storage)', 'edit donor.storage, 0)', 'append expects 2 inputs'),
+        )
         with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
-            for row in fences['refusals']:
-                with self.subTest(case=row['id']):
-                    path = directory / (row['id'] + '.vive')
-                    load(path, provider, source=edited(base, row['control_edits']))
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(path, provider, source=edited(base, row['candidate_edits']))
-                    local_errors = {'nonedit-owner-input': 'S_LIBRARY', 'third-owner-input': 'S_LIBRARY',
-                                    'public-owner-prototype': 'S_VISIBILITY'}
-                    self.assertEqual(caught.exception.code, local_errors.get(row['id'], row['expected_code']))
-                    if row['id'] == 'duplicate-actual':
-                        self.assertIn('must be distinct', caught.exception.message)
-            for row in fences['positive_controls']:
-                path = directory / (row['id'] + '.vive')
-                checked = load(path, provider, source=edited(base, row['edits']))
-                self.check_exports(checked, directory, row['id'])
-
-
-if __name__ == '__main__':
-    unittest.main()
+            path = Path(temporary) / 'pair.vive'
+            for old, new, reason in probes:
+                with self.subTest(operation=new):
+                    path.write_text(source.replace(old, new, 1))
+                    checked = subprocess.run([BIN / 'vive', 'check', path], capture_output=True, text=True)
+                    self.assertNotEqual(checked.returncode, 0)
+                    self.assertIn(reason, checked.stderr)
