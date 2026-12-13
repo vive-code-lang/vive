@@ -45,10 +45,11 @@ def FileRequest.read (name : String) (r : Json) (rootOnly := false) : IO FileReq
   let source ← (field? r "source").mapM fun v => IO.ofExcept v.getStr?
   let requested := FilePath.mk name
   let direct := source <|> files[name]? <|> requested.fileName.bind (files[·]?)
-  -- Reading an edited outline or token stream needs no filesystem or dependency resolution.
+  -- Dotted names keep their installed origin even when their text is edited.
+  let path ← if direct.isSome && !name.startsWith "std." then pure requested
+    else ModuleGraph.entryPath requested files
   if rootOnly then
-    if let some text := direct then return ⟨requested,requested,text,{},r⟩
-  let path ← if direct.isSome then pure requested else ModuleGraph.entryPath requested files
+    if let some text := direct then return ⟨path,path,text,{},r⟩
   let absolute := (← IO.currentDir) / path
   let entry ← ModuleGraph.overlayPath absolute
   let dir := entry.parent.getD "."

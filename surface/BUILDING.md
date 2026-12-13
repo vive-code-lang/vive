@@ -678,9 +678,12 @@ you omit it, a file or context query looks in `files` under the
 requested path, then its basename, then the resolved file path
 before reading from disk. For example, if `path` is
 `/project/app.vive`, the query can use `files["app.vive"]`. A
-dotted name such as `std.bit_count` selects the installed module. Use
-absolute paths or keys relative to the entry directory for edited
-dependencies, including indirect imports and provider files.
+dotted name such as `std.bit_count` selects the installed module.
+Editing its text preserves its name and resolves relative imports
+beside the installed file.
+
+For dependency edits, use absolute paths or keys relative to the
+entry directory. This applies to edited indirect imports and providers too.
 
 Use `authoring-parse` for an outline of the entry's declarations
 and body spans while a body still has errors. It uses the same

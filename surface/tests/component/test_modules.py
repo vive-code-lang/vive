@@ -240,10 +240,16 @@ pub fn copy(x:word) -> y:word => x
         std = request('run', path='std.bit_count', entry='bits_count_ones', **fields)
         self.assertEqual(std['observation']['result'], 2)
         view = request('authoring-context', path='std.bit_count', entry='bits_count_ones', files=files)
-        self.assertEqual(view['files'][0]['source'], entry_path('std.bit_count', Path.cwd()).read_text())
+        installed = entry_path('std.bit_count', Path.cwd()).read_text()
+        self.assertEqual(view['files'][0]['source'], installed)
+        self.assertEqual(request('api', path='std.bit_count', source=installed),
+                         request('api', path='std.bit_count'))
         source = 'import std.bit_count (bits_count_ones)\npub fn run(n:word):word => bits_count_ones(n)?'
         named = request('run', path='entry.vive', source=source, entry='run', **fields)
         self.assertEqual(named['observation']['result'], 2)
+        sibling = source.replace('std.bit_count', '"bit_count.vive"')
+        edited = request('run', path='std.utf8', source=sibling, entry='run', **fields)
+        self.assertEqual(edited['observation']['result'], 2)
         quoted = source.replace('std.bit_count', '"std/bit_count.vive"')
         local = request('run', path='entry.vive', source=quoted, entry='run', **fields)
         self.assertEqual(local['observation']['result'], 30)
