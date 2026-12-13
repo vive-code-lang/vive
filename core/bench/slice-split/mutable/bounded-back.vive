@@ -1,6 +1,7 @@
-import probe.vive
+import "probe.vive" (PredicateTrace, VisitTrace)
+import std.slice_split_mut (MutableSplitLimit, SliceSplitMut, slice_split_mut_next_back)
 
-proc wrong in iter:SliceSplitMut<PredicateTrace,word,MutableSplitLimit> visitor:VisitTrace ok = err =
+pub proc wrong(iter:SliceSplitMut<PredicateTrace,word,MutableSplitLimit>, visitor:VisitTrace) ok = err =
   call slice_split_mut_next_back iter visitor ?
   return ok
 end

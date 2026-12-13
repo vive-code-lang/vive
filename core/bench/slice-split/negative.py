@@ -1,5 +1,4 @@
 """Reject a crossed root, a forged position, and reversing a bounded cursor."""
-import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
@@ -8,29 +7,31 @@ HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
-    lib=os.path.relpath(CORE/"std/slice_split_predicate.vive",root)
+    lib=("std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, SplitBounds, "
+         "SplitProbe, SplitScan, slice_split, slice_split_answer, slice_split_finish, "
+         "slice_split_next, slice_split_next_back)")
     tests={
         "bounded_back":("expected SliceSplit<word,SplitBothEnds>", """
-proc bad in data:slice<word> it:SliceSplit<word,SplitAtMost>@data ok = err =
+pub proc bad(data:slice<word>, it:SliceSplit<word,SplitAtMost>@data) ok = err =
   locals scan:SplitScan<word,SplitBothEnds>@data
   call slice_split_next_back<word> data it scan -> issue issue
 issue:
   fault
 end"""),
         "crossed_probe":("different view", """
-proc bad in a:slice<word> b:slice<word> probe:SplitProbe<word,SplitBothEnds>@a yes:word ok = err =
+pub proc bad(a:slice<word>, b:slice<word>, probe:SplitProbe<word,SplitBothEnds>@a, yes:word) ok = err =
   locals scan:SplitScan<word,SplitBothEnds>@b
   call slice_split_answer<word,SplitBothEnds> b probe yes scan -> issue issue
 issue:
   fault
 end"""),
         "forge_probe":("private to its module", """
-proc bad in data:slice<word> bounds:SplitBounds i:word b:word probe?:SplitProbe<word,SplitBothEnds>@data ok data probe err =
+pub proc bad(data:slice<word>, bounds:SplitBounds, i:word, b:word, probe?:SplitProbe<word,SplitBothEnds>@data) ok data probe err =
   pack probe bounds i b
   return ok
 end"""),
         "live_chunk":("live read span or reference", """
-proc bad in vec:buffer<word> n:word ok = err =
+pub proc bad(vec:buffer<word>, n:word) ok = err =
   locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data scan:SplitScan<word,SplitBothEnds>@data part:slice<word>
   slice.open data vec 0 n else no_view
   call slice_split<word> data it else no_iter
@@ -38,6 +39,7 @@ proc bad in vec:buffer<word> n:word ok = err =
   call slice_split_finish<word,SplitBothEnds> data scan it part else no_part
   drop it
   drop data
+  drop part
   fault
 no_view:
   fault

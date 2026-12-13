@@ -1,12 +1,15 @@
-import ../../../std/slice_split_mut.vive
-import borrowed_groups.vive
-import ../../../std/slice_take_mut.vive
+import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, slice_rsplit_mut, slice_rsplitn_mut, slice_split_inclusive_mut, slice_split_mut, slice_split_mut_close, slice_split_mut_next, slice_split_mut_next_back, slice_splitn_mut, split_mut_separator)
+import std.slice_chunk_by_mut (SliceChunkByMut, chunk_mut_together, slice_chunk_by_mut, slice_chunk_by_mut_close, slice_chunk_by_mut_next, slice_chunk_by_mut_next_back)
+import std.slice_edit (edit_mut_item)
+import std.slice_chunks_mut (visit_mut_chunk)
+import "borrowed_groups.vive" (visit_group_window)
+import std.slice_take_mut (SliceOneSided, SliceTakeMut, slice_range_from, slice_range_to, slice_range_to_inclusive, slice_split_off_first_mut, slice_split_off_last_mut, slice_split_off_mut, slice_take_mut, slice_take_mut_close, slice_take_mut_len)
 
-private foreign trusted nounwind proc meter c rotation_meter in active:word ok = err =
-private record Every mask:word probes:word
-private record Counter visits:word
+extern c proc meter = rotation_meter in active:word ok = err =
+pub opaque record Every mask:word probes:word
+pub opaque record Counter visits:word
 
-private proc match_word in policy:Every item:ref<word> yes?:word ok = yes err =
+proc match_word(policy:Every, item:ref<word>, yes?:word) ok = yes err =
   locals mask:word probes:word x:word
   unpack policy mask probes
   ref.word x item
@@ -18,7 +21,7 @@ private proc match_word in policy:Every item:ref<word> yes?:word ok = yes err =
 end
 bind split_mut_separator<Every,word> match_word
 
-private proc adjacent_word in policy:Every left:ref<word> right:ref<word> yes?:word ok = yes err =
+proc adjacent_word(policy:Every, left:ref<word>, right:ref<word>, yes?:word) ok = yes err =
   locals mask:word probes:word lhs:word rhs:word next:word bits:word keep:word
   unpack policy mask probes
   ref.word lhs left
@@ -33,7 +36,7 @@ private proc adjacent_word in policy:Every left:ref<word> right:ref<word> yes?:w
 end
 bind chunk_mut_together<Every,word> adjacent_word
 
-private proc reverse_part in child:mutslice<word> state:Counter ok = err =
+proc reverse_part(child:mutslice<word>, state:Counter) ok = err =
   locals visits:word
   slice.reverse child ?
   unpack state visits
@@ -43,7 +46,7 @@ private proc reverse_part in child:mutslice<word> state:Counter ok = err =
 end
 bind visit_mut_chunk<Counter,word> reverse_part
 
-private proc edit_taken in state:Counter item:word ok = err =
+proc edit_taken(state:Counter, item:word) ok = err =
   locals visits:word
   unpack state visits
   add visits visits 1
@@ -53,7 +56,7 @@ private proc edit_taken in state:Counter item:word ok = err =
 end
 bind edit_mut_item<Counter,word> edit_taken
 
-private proc walk_edges in data:buffer<word> state:Counter kind:word width:word limit:word ok = err =
+proc walk_edges(data:buffer<word>, state:Counter, kind:word, width:word, limit:word) ok = err =
   locals cursor:SliceTakeMut<word> range:SliceOneSided step:word len:word take:word index:word side:word first:word end:word
   call slice_take_mut data cursor ?
   set step 0
@@ -107,7 +110,7 @@ refused:
   return err
 end
 
-private proc walk_both in data:buffer<word> policy:Every state:Counter kind:word alternate:word ok = err =
+proc walk_both(data:buffer<word>, policy:Every, state:Counter, kind:word, alternate:word) ok = err =
   locals iter:SliceSplitMut<Every,word,MutableSplitEnds> back:word
   eq kind 0 -> forward other
 other:
@@ -136,7 +139,7 @@ refused:
   return err
 end
 
-private proc walk_groups in data:buffer<word> policy:Every state:Counter alternate:word ok = err =
+proc walk_groups(data:buffer<word>, policy:Every, state:Counter, alternate:word) ok = err =
   locals iter:SliceChunkByMut<Every,word> back:word
   call slice_chunk_by_mut data policy iter else refused
   set back 0
@@ -156,7 +159,7 @@ refused:
   return err
 end
 
-private proc walk_child in data:buffer<word> policy:Every state:Counter kind:word interior:word ok = err =
+proc walk_child(data:buffer<word>, policy:Every, state:Counter, kind:word, interior:word) ok = err =
   locals n:word edge:word end:word back:word
   buffer.len n data
   shr edge n 2
@@ -167,7 +170,7 @@ private proc walk_child in data:buffer<word> policy:Every state:Counter kind:wor
   return ok
 end
 
-private proc walk_bounded in data:buffer<word> policy:Every state:Counter kind:word limit:word ok = err =
+proc walk_bounded(data:buffer<word>, policy:Every, state:Counter, kind:word, limit:word) ok = err =
   locals iter:SliceSplitMut<Every,word,MutableSplitLimit>
   eq kind 3 -> forward reverse
 forward:
@@ -183,7 +186,7 @@ refused:
   return err
 end
 
-proc split_words in n:word mask:word kind:word alternate:word limit:word result?:word ok = result err =
+pub proc split_words(n:word, mask:word, kind:word, alternate:word, limit:word, result?:word) ok = result err =
   locals data:buffer<word> policy:Every state:Counter i:word word:word probes:word visits:word bits:word digest:word
   buffer.init data n ?
   set i 0

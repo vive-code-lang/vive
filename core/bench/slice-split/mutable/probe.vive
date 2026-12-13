@@ -1,11 +1,14 @@
-import ../../../std/slice_split_mut.vive
-import borrowed_groups.vive
-import ../../../std/slice_take_mut.vive
+import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, slice_rsplit_mut, slice_rsplitn_mut, slice_split_inclusive_mut, slice_split_mut, slice_split_mut_close, slice_split_mut_next, slice_split_mut_next_back, slice_splitn_mut, split_mut_separator)
+import std.slice_chunk_by_mut (SliceChunkByMut, chunk_mut_together, slice_chunk_by_mut, slice_chunk_by_mut_close, slice_chunk_by_mut_next, slice_chunk_by_mut_next_back, slice_chunk_by_mut_size_hint)
+import std.slice_edit (edit_mut_item)
+import std.slice_chunks_mut (visit_mut_chunk)
+import "borrowed_groups.vive" (visit_group_window)
+import std.slice_take_mut (SliceOneSided, SliceTakeMut, slice_range_from, slice_range_to, slice_range_to_inclusive, slice_split_off_first_mut, slice_split_off_last_mut, slice_split_off_mut, slice_take_mut, slice_take_mut_close, slice_take_mut_len, slice_take_mut_range)
 
-record PredicateTrace history:buffer<word> calls:word mask:word fail:word stateful:word
-record VisitTrace history:buffer<word> calls:word fail:word
+pub record PredicateTrace history:buffer<word> calls:word mask:word fail:word stateful:word
+pub record VisitTrace history:buffer<word> calls:word fail:word
 
-private proc mark in state:PredicateTrace item:ref<word> yes?:word ok = yes err =
+proc mark(state:PredicateTrace, item:ref<word>, yes?:word) ok = yes err =
   locals tape:buffer<word> calls:word mask:word fail:word stateful:word value:word saved:word shift:word
   unpack state tape calls mask fail stateful
   ref.word value item
@@ -30,7 +33,7 @@ refused:
 end
 bind split_mut_separator<PredicateTrace,word> mark
 
-private proc same_group in state:PredicateTrace left:ref<word> right:ref<word> yes?:word ok = yes err =
+proc same_group(state:PredicateTrace, left:ref<word>, right:ref<word>, yes?:word) ok = yes err =
   locals tape:buffer<word> calls:word mask:word fail:word stateful:word lhs:word rhs:word pair:word shift:word
   unpack state tape calls mask fail stateful
   ref.word lhs left
@@ -58,7 +61,7 @@ refused:
 end
 bind chunk_mut_together<PredicateTrace,word> same_group
 
-private proc edit in part:mutslice<word> state:VisitTrace ok = err =
+proc edit(part:mutslice<word>, state:VisitTrace) ok = err =
   locals tape:buffer<word> calls:word fail:word n:word saved:word i:word value:word
   unpack state tape calls fail
   add calls calls 1
@@ -92,7 +95,7 @@ success:
 end
 bind visit_mut_chunk<VisitTrace,word> edit
 
-private proc event in out:mutbytes i:word status:word ok = err =
+proc event(out:mutbytes, i:word, status:word) ok = err =
   locals at:word
   add at i 3
   shl at at 3
@@ -101,7 +104,7 @@ private proc event in out:mutbytes i:word status:word ok = err =
 end
 
 
-private proc edit_taken_word in state:VisitTrace item:word ok = err =
+proc edit_taken_word(state:VisitTrace, item:word) ok = err =
   locals tape:buffer<word> calls:word fail:word saved:word
   unpack state tape calls fail
   add calls calls 1
@@ -120,7 +123,7 @@ refused:
 end
 bind edit_mut_item<VisitTrace,word> edit_taken_word
 
-private proc take_edge_steps in out:mutbytes data:buffer<word> visitor:VisitTrace trim:word limit:word commands:word steps:word vary:word result:word ok = err =
+proc take_edge_steps(out:mutbytes, data:buffer<word>, visitor:VisitTrace, trim:word, limit:word, commands:word, steps:word, vary:word, result:word) ok = err =
   locals cursor:SliceTakeMut<word> range:SliceOneSided n:word first:word end:word tail:word i:word op:word at:word len:word status:word
   buffer.len n data
   and first trim 15
@@ -192,7 +195,7 @@ invalid:
   return ok
 end
 
-private proc grouped in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace pattern:word steps:word ok = err =
+proc grouped(out:mutbytes, data:buffer<word>, policy:PredicateTrace, visitor:VisitTrace, pattern:word, steps:word) ok = err =
   locals iter:SliceChunkByMut<PredicateTrace,word> i:word bit:word hint:word low:word high:word
   call slice_chunk_by_mut data policy iter ?
   set i 0
@@ -226,7 +229,7 @@ release:
   return err
 end
 
-private proc borrowed_groups in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace first:word end:word kind:word ok = err =
+proc borrowed_groups(out:mutbytes, data:buffer<word>, policy:PredicateTrace, visitor:VisitTrace, first:word, end:word, kind:word) ok = err =
   locals back:word
   sub back kind 6
   call visit_group_window data policy visitor first end back -> visited refused
@@ -238,7 +241,7 @@ refused:
   return ok
 end
 
-private proc both_ends in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace kind:word pattern:word steps:word ok = err =
+proc both_ends(out:mutbytes, data:buffer<word>, policy:PredicateTrace, visitor:VisitTrace, kind:word, pattern:word, steps:word) ok = err =
   locals iter:SliceSplitMut<PredicateTrace,word,MutableSplitEnds> i:word bit:word
   eq kind 0 -> forward other
 other:
@@ -277,7 +280,7 @@ failed:
   return err
 end
 
-private proc bounded in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace kind:word limit:word steps:word ok = err =
+proc bounded(out:mutbytes, data:buffer<word>, policy:PredicateTrace, visitor:VisitTrace, kind:word, limit:word, steps:word) ok = err =
   locals iter:SliceSplitMut<PredicateTrace,word,MutableSplitLimit> i:word
   eq kind 3 -> forward reverse
 forward:
@@ -306,7 +309,7 @@ failed:
   return err
 end
 
-private proc emit_buffer in out:mutbytes data:buffer<word> start:word ok out start err out start
+proc emit_buffer(out:mutbytes, data:buffer<word>, start:word) ok out start err out start
   locals i:word at:word value:word
 next:
   buffer.take data value else done
@@ -324,7 +327,7 @@ failed:
   return err
 end
 
-proc split_history in out:mutbytes n:word mask:word kind:word limit:word pattern:word steps:word pred_fail:word visit_fail:word stateful:word result?:word ok = result err =
+pub proc split_history(out:mutbytes, n:word, mask:word, kind:word, limit:word, pattern:word, steps:word, pred_fail:word, visit_fail:word, stateful:word, result?:word) ok = result err =
   locals data:buffer<word> probes:buffer<word> visits:buffer<word> pred:PredicateTrace visitor:VisitTrace i:word value:word pred_cap:word visit_cap:word calls:word m:word f:word toggle:word entries:word trigger:word base:word count:word edge_bounds:word
   buffer.init data n ?
   add pred_cap steps 1

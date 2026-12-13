@@ -36,7 +36,7 @@ back:
               for name, kind, step in [("visit_all","SplitBothEnds",direction),
                                        ("visit_limited","SplitAtMost","jump forward")]]
     source = tmp/"probe.vive"
-    src = (HERE/"trace.vive.in").read_text().replace("@STD@", os.path.relpath(CORE/"std/slice_split_predicate.vive", tmp))
+    src = (HERE/"trace.vive.in").read_text()
     source.write_text(src.replace("@VISITORS@", "\n".join(guests)))
     return source
 

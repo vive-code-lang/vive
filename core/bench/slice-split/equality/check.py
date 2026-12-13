@@ -19,21 +19,22 @@ def tape(rows):
 
 
 def negative(bins, out):
-    lib = os.path.relpath(CORE / 'std/slice_split_predicate.vive', out)
+    lib = ('std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, '
+           'slice_split, slice_split_next_back_equal, slice_split_next_equal)')
     fixtures = {
-        'bounded-back': ('expected SliceSplit<word,SplitBothEnds>', '''proc bad in data:slice<word> it:SliceSplit<word,SplitAtMost>@data k:ref<word> ok = err =
+        'bounded-back': ('expected SliceSplit<word,SplitBothEnds>', '''pub proc bad(data:slice<word>, it:SliceSplit<word,SplitAtMost>@data, k:ref<word>) ok = err =
   locals part:slice<word>
   call slice_split_next_back_equal<word> data it k part -> bad bad
 bad:
   fault
 end'''),
-        'crossed-view': ('different view', '''proc bad in a:slice<word> b:slice<word> it:SliceSplit<word,SplitBothEnds>@a k:ref<word> ok = err =
+        'crossed-view': ('different view', '''pub proc bad(a:slice<word>, b:slice<word>, it:SliceSplit<word,SplitBothEnds>@a, k:ref<word>) ok = err =
   locals part:slice<word>
   call slice_split_next_equal<word,SplitBothEnds> b it k part -> bad bad
 bad:
   fault
 end'''),
-        'held-subslice': ('live read span or reference', '''proc bad in vec:buffer<word> k:ref<word> n:word ok = err =
+        'held-subslice': ('live read span or reference', '''pub proc bad(vec:buffer<word>, k:ref<word>, n:word) ok = err =
   locals data:slice<word> it:SliceSplit<word,SplitBothEnds>@data part:slice<word>
   slice.open data vec 0 n else failed
   call slice_split<word> data it else failed_open

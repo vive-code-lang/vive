@@ -1,9 +1,9 @@
-import ../../std/slice_split_predicate.vive
-import ../../std/owned_vector.vive
+import std.slice_split_predicate (SliceSplit, SplitBothEnds, SplitProbe, SplitScan, slice_split, slice_split_answer, slice_split_finish, slice_split_next, slice_split_probe)
+import std.owned_vector (Vector, vector_init, vector_pop, vector_push, vector_release_empty)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc append_duty in vec:Vector<Duty> value:word ok = err =
+proc append_duty(vec:Vector<Duty>, value:word) ok = err =
   locals box:owner duty:Duty tail:word
   xor tail value 90
   owner.from box value tail else failed
@@ -17,7 +17,7 @@ failed:
   return err
 end
 
-private proc observe in item:ref<Duty> h:word ok = err =
+proc observe(item:ref<Duty>, h:word) ok = err =
   locals payload:ref<owner> word:word
   ref.field payload item payload
   ref.load word payload 0 else bad
@@ -32,7 +32,7 @@ end
 
 # Keep the first predicate reference and first output slice through the second
 # split. Read them again after consuming the final cursor and final output.
-private proc retained in data:slice<Duty> h:word ok = err =
+proc retained(data:slice<Duty>, h:word) ok = err =
   locals it:SliceSplit<Duty,SplitBothEnds>@data scan:SplitScan<Duty,SplitBothEnds>@data probe:SplitProbe<Duty,SplitBothEnds>@data held:ref<Duty> item:ref<Duty> a:slice<Duty> b:slice<Duty> yes:word
   call slice_split<Duty> data it else failed
   call slice_split_next<Duty,SplitBothEnds> data it scan else bad_it
@@ -101,7 +101,7 @@ failed:
   return err
 end
 
-proc held_split in x:word y:word z:word result?:word ok = result err =
+pub proc held_split(x:word, y:word, z:word, result?:word) ok = result err =
   locals vec:Vector<Duty> data:slice<Duty> duty:Duty box:owner h:word good:word cap:word
   set h 7
   set good 0

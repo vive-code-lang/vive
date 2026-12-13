@@ -1,6 +1,6 @@
-import ../../../std/slice_split_predicate.vive
+import std.slice_split_predicate (SliceSplit, SplitAtMost, SplitBothEnds, slice_rsplit, slice_rsplitn, slice_split, slice_split_next_back_equal, slice_split_next_equal, slice_splitn)
 
-private proc consume in part:slice<owner> h:word ok = err =
+proc consume(part:slice<owner>, h:word) ok = err =
   locals n:word i:word r:ref<owner> tag:word
   slice.len n part
   mul h h 33
@@ -24,7 +24,7 @@ refused:
   return err
 end
 
-private proc walk_equal<D> in data:slice<owner> it:SliceSplit<owner,D>@data needle:ref<owner> stop:word h:word ok data needle stop h err data needle stop h
+proc walk_equal<D>(data:slice<owner>, it:SliceSplit<owner,D>@data, needle:ref<owner>, stop:word, h:word) ok data needle stop h err data needle stop h
   locals i:word part:slice<owner>
   set i 0
 next:
@@ -43,7 +43,7 @@ failed:
   return err
 end
 
-private proc walk_both in data:slice<owner> it:SliceSplit<owner,SplitBothEnds>@data needle:ref<owner> stop:word order:word h:word ok data needle stop order h err data needle stop order h
+proc walk_both(data:slice<owner>, it:SliceSplit<owner,SplitBothEnds>@data, needle:ref<owner>, stop:word, order:word, h:word) ok data needle stop order h err data needle stop order h
   locals i:word back:word part:slice<owner>
   set i 0
 next:
@@ -73,7 +73,7 @@ failed:
   return err
 end
 
-proc equal_trace in n:word first:word amount:word key:word shape:word kind:word limit:word order:word stop:word h?:word ok = h err =
+pub proc equal_trace(n:word, first:word, amount:word, key:word, shape:word, kind:word, limit:word, order:word, stop:word, h?:word) ok = h err =
   locals vec:buffer<owner> data:slice<owner> box:owner separator:owner needle:ref<owner> cap:word i:word tag:word tail:word half:word all:SliceSplit<owner,SplitBothEnds>@data bounded:SliceSplit<owner,SplitAtMost>@data
   add cap n 1
   buffer.init vec cap else refused

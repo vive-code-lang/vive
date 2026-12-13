@@ -1,12 +1,15 @@
-import ../../../std/slice_split_mut.vive
-import borrowed_groups.vive
-import ../../../std/slice_take_mut.vive
+import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, slice_rsplit_mut, slice_rsplitn_mut, slice_split_inclusive_mut, slice_split_mut, slice_split_mut_close, slice_split_mut_next, slice_split_mut_next_back, slice_splitn_mut, split_mut_separator)
+import std.slice_chunk_by_mut (SliceChunkByMut, chunk_mut_together, slice_chunk_by_mut, slice_chunk_by_mut_close, slice_chunk_by_mut_next, slice_chunk_by_mut_next_back)
+import std.slice_edit (edit_mut_item)
+import std.slice_chunks_mut (visit_mut_chunk)
+import "borrowed_groups.vive" (visit_group_window)
+import std.slice_take_mut (SliceOneSided, SliceTakeMut, slice_range_from, slice_range_to, slice_range_to_inclusive, slice_split_off_first_mut, slice_split_off_last_mut, slice_split_off_mut, slice_take_mut, slice_take_mut_close)
 
-resource SplitTicket box:owner
-resource SplitSwap spare:SplitTicket entries:word halt:word
-resource SplitGate gate:owner calls:word fail:word
+pub resource SplitTicket box:owner
+pub resource SplitSwap spare:SplitTicket entries:word halt:word
+pub resource SplitGate gate:owner calls:word fail:word
 
-private proc swap_first in child:mutslice<SplitTicket> state:SplitSwap ok = err =
+proc swap_first(child:mutslice<SplitTicket>, state:SplitSwap) ok = err =
   locals spare:SplitTicket entries:word halt:word n:word
   unpack state spare entries halt
   add entries entries 1
@@ -26,7 +29,7 @@ refused:
 end
 bind visit_mut_chunk<SplitSwap,SplitTicket> swap_first
 
-private proc swap_taken_ticket in state:SplitSwap item:SplitTicket ok = err =
+proc swap_taken_ticket(state:SplitSwap, item:SplitTicket) ok = err =
   locals spare:SplitTicket old:SplitTicket entries:word halt:word
   unpack state spare entries halt
   add entries entries 1
@@ -43,7 +46,7 @@ refused:
 end
 bind edit_mut_item<SplitSwap,SplitTicket> swap_taken_ticket
 
-private proc take_ticket_step in cursor:SliceTakeMut<SplitTicket> visitor:SplitSwap val kind:word val bound:word ok = err =
+proc take_ticket_step in cursor:SliceTakeMut<SplitTicket> visitor:SplitSwap val kind:word val bound:word ok = err =
   locals range:SliceOneSided
   eq kind 8 -> before test_through
 test_through:
@@ -71,7 +74,7 @@ rear:
   return ok
 end
 
-private proc take_ticket_edges in data:buffer<SplitTicket> visitor:SplitSwap kind:word back:word bound:word code:word ok = err =
+proc take_ticket_edges(data:buffer<SplitTicket>, visitor:SplitSwap, kind:word, back:word, bound:word, code:word) ok = err =
   locals cursor:SliceTakeMut<SplitTicket> first:word end:word next:word
   call slice_take_mut data cursor ?
   call take_ticket_step cursor visitor kind bound -> yes second
@@ -92,7 +95,7 @@ close:
   return ok
 end
 
-private proc count_probe in state:SplitGate ok = err =
+proc count_probe(state:SplitGate) ok = err =
   locals gate:owner calls:word fail:word
   unpack state gate calls fail
   add calls calls 1
@@ -106,7 +109,7 @@ refused:
   return err
 end
 
-private proc ticket_tag in item:ref<SplitTicket> tag?:word ok = tag err =
+proc ticket_tag(item:ref<SplitTicket>, tag?:word) ok = tag err =
   locals box:ref<owner>
   ref.field box item box
   ref.load tag box 0 else release
@@ -117,7 +120,7 @@ release:
   return err
 end
 
-private proc mark_ticket in state:SplitGate item:ref<SplitTicket> yes?:word ok = yes err =
+proc mark_ticket(state:SplitGate, item:ref<SplitTicket>, yes?:word) ok = yes err =
   locals tag:word
   call count_probe state ?
   call ticket_tag item tag ?
@@ -126,7 +129,7 @@ private proc mark_ticket in state:SplitGate item:ref<SplitTicket> yes?:word ok =
 end
 bind split_mut_separator<SplitGate,SplitTicket> mark_ticket
 
-private proc group_ticket in state:SplitGate left:ref<SplitTicket> right:ref<SplitTicket> yes?:word ok = yes err =
+proc group_ticket(state:SplitGate, left:ref<SplitTicket>, right:ref<SplitTicket>, yes?:word) ok = yes err =
   locals lhs:word rhs:word
   call count_probe state ?
   call ticket_tag left lhs ?
@@ -136,7 +139,7 @@ private proc group_ticket in state:SplitGate left:ref<SplitTicket> right:ref<Spl
 end
 bind chunk_mut_together<SplitGate,SplitTicket> group_ticket
 
-private proc visit_ends in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word back:word code:word ok = err =
+proc visit_ends(data:buffer<SplitTicket>, pred:SplitGate, visitor:SplitSwap, kind:word, back:word, code:word) ok = err =
   locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitEnds> i:word dir:word
   eq kind 0 -> forward other
 other:
@@ -172,7 +175,7 @@ failed:
   return err
 end
 
-private proc visit_groups in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap back:word code:word ok = err =
+proc visit_groups(data:buffer<SplitTicket>, pred:SplitGate, visitor:SplitSwap, back:word, code:word) ok = err =
   locals iter:SliceChunkByMut<SplitGate,SplitTicket> i:word dir:word
   call slice_chunk_by_mut data pred iter else failed
   set i 0
@@ -199,7 +202,7 @@ failed:
   return err
 end
 
-private proc borrowed_tickets in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word interior:word code:word ok = err =
+proc borrowed_tickets(data:buffer<SplitTicket>, pred:SplitGate, visitor:SplitSwap, kind:word, interior:word, code:word) ok = err =
   locals n:word edge:word end:word back:word
   buffer.len n data
   shr edge n 2
@@ -215,7 +218,7 @@ refusal:
   return ok
 end
 
-private proc visit_bounded in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word limit:word code:word ok = err =
+proc visit_bounded(data:buffer<SplitTicket>, pred:SplitGate, visitor:SplitSwap, kind:word, limit:word, code:word) ok = err =
   locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitLimit> i:word
   eq kind 3 -> forward reverse
 forward:
@@ -241,7 +244,7 @@ failed:
   return err
 end
 
-private proc drain_tickets in data:buffer<SplitTicket> ok - err -
+proc drain_tickets(data:buffer<SplitTicket>) ok - err -
   locals item:SplitTicket box:owner
 next:
   buffer.take data item else empty
@@ -254,7 +257,7 @@ done:
   return ok
 end
 
-proc owner_split in n:word kind:word back:word limit:word pred_fail:word visit_fail:word result?:word ok = result err =
+pub proc owner_split(n:word, kind:word, back:word, limit:word, pred_fail:word, visit_fail:word, result?:word) ok = result err =
   locals data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap i:word tag:word box:owner gate:owner item:SplitTicket calls:word pf:word entries:word vf:word code:word
   buffer.init data n ?
   set i 0

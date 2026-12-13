@@ -1,7 +1,7 @@
-import ../../../std/slice_split_predicate.vive
+import std.slice_split_predicate (SliceSplit, SplitBothEnds, slice_split, slice_split_next_equal)
 
 # Hold the first resident as the separator and consume every returned slice.
-private proc traverse<T:key> in data:slice<T> mode:word h?:word ok = h err =
+proc traverse<T:key>(data:slice<T>, mode:word, h?:word) ok = h err =
   locals n:word len:word needle:ref<T> it:SliceSplit<T,SplitBothEnds>@data part:slice<T>
   eq mode 2 else refused
   slice.len n data
@@ -35,7 +35,7 @@ refused:
   return err
 end
 
-proc split_word in n:word mode:word h?:word ok = h err =
+pub proc split_word(n:word, mode:word, h?:word) ok = h err =
   locals vec:buffer<word> i:word id:word item:word data:slice<word>
   buffer.init vec n else refused
   set i 0
@@ -64,7 +64,7 @@ bad_item:
   jump discard
 end
 
-proc split_owner in n:word mode:word h?:word ok = h err =
+pub proc split_owner(n:word, mode:word, h?:word) ok = h err =
   locals vec:buffer<owner> i:word id:word item:owner data:slice<owner> tail:word
   buffer.init vec n else refused
   set i 0
