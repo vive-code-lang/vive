@@ -11,6 +11,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.migrate491.build import REVISION
 from scripts.migrate491.driver import main, observer
+import scopes
 
 
 OUTCOMES = {
@@ -124,6 +125,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         projected_task(Path(tmp), draft, vive)
+        scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)

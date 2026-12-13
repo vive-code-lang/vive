@@ -139,6 +139,7 @@ pub fn run():word !{spawn}
             self.native(form, rows, '-DPARTITION')
         bounded = 'pub domain Cut = 0..=63\n' + source.replace('low high:word', 'low high:Cut')
         self.native(bounded, [((0, 1, 3), 'LLLJJJ 71223338 1 0 123')], '-DPARTITION')
+        self.reject(source.replace('edit data[..low]', 'data[..low]'), "Prefix the window with 'edit'")
         overlap = source.replace('[low..high]', '[low..]')
         self.native(overlap, [((0, 1, 3), '70000008 0 99 99')], '-DPARTITION')
 
@@ -174,6 +175,24 @@ pub fn run(n d:word) -> tag value high:word !{spawn}
 """
         self.native(source, [((0,), 'LLJJ 7 1 0 42'), ((2,), 'LXJ 0 1 1 0')], '-DPAIR')
         self.reject(source.replace('Pair(await a, await b)', 'Pair(await b, await a)'), 'expects u8')
+
+    def test_imported_workers_receive_private_nominal_values(self):
+        worker = self.path / 'events_worker.vive'
+        worker.write_text((CASES / worker.name).read_text())
+        source = (CASES / 'events.vive').read_text()
+        self.native(source, [
+            ((1, 0, 7, 3, 4), '1 2 7'),        # early return with refusal armed
+            ((0, 1, 2, 3, 4), 'LJ 1 0 673'),   # two private edits and the saved input
+            ((0, 1, 2, 3, 0), 'LJ 1 0 603'),   # returned Skip
+            ((0, 1, 2, 3, 99), 'LJ 0 99 99'),  # worker refusal
+        ])
+        worker.write_text(worker.read_text().replace('+= delta', '+= delta + delta'))
+        self.assertEqual(self.result(1, 2, 3, 4), {'status': 'ok', 'result': [0, 1013]})
+
+        self.reject(source.replace(' !{spawn}', ''), '!{spawn}')
+        self.reject(source.replace('    Skip => return 0', ''), 'missing Skip')
+        wrong = source.replace('fn score', 'record Wrong first:word last:u8 derive copy forget\nfn score')
+        self.reject(wrong.replace('Next(Row(', 'Next(Wrong('), 'Wrong')
 
     def test_three_readers_share_an_incoming_view(self):
         source = """fn read(data:span i:word):word

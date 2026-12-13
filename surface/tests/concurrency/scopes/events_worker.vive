@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub record Row first:word last:u8 derive copy forget
+pub variant Event = Skip | Next row:Row derive copy forget
+
+pub fn add(val item:Event delta:word):Event
+  guard delta != 99
+  if delta == 0
+    return Skip()
+  match item
+    Skip => return Skip()
+    Next(row) =>
+      row.first += delta
+      return Next(row)
