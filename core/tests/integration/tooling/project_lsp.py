@@ -295,6 +295,18 @@ pub fn choose(value:word):word
       if value
         return 3
   return value
+
+pub fn offset(n:word):word
+  if n > 0
+    n := n +% 1
+    return n
+  return n
+
+pub record Row<T> item:T derive copy forget
+pub fn shadow<T:integer>(x:T):T
+  before := T.max
+  T := Row<T>(x)
+  return T.item
 """
     (project / "scopes.vive").write_text(scoped)
     rows = scoped.splitlines()
@@ -305,11 +317,20 @@ pub fn choose(value:word):word
         ask(4, "definition", "scopes", 8, rows[8].index("branch")),
         ask(5, "hover", "scopes", 10, rows[10].index("value")),
         ask(6, "definition", "scopes", 12, rows[12].index("value")),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "definition", "scopes", 16, rows[16].rindex("n")),
+        ask(8, "definition", "scopes", 17, rows[17].rindex("n")),
+        ask(9, "definition", "scopes", 22, rows[22].index("T")),
+        ask(10, "definition", "scopes", 23, rows[23].rindex("T")),
+        ask(11, "definition", "scopes", 24, rows[24].index("T")),
+        message("shutdown", id=12), message("exit"),
     ]):
         for id, line, name in [(2, 0, "value"), (3, 6, "value"), (4, 7, "branch"), (6, 4, "value")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(name)), values[id]
         assert values[5]["contents"]["value"] == "value: bool", values[5]
+        # Initializers read the enclosing scope before the new name is bound.
+        for id, line, spelling in [(7, 14, "n:word"), (8, 16, "n :="),
+                                   (9, 21, "T:integer"), (10, 21, "T:integer"), (11, 23, "T :=")]:
+            assert values[id]["range"]["start"] == at(line, rows[line].index(spelling)), values[id]
 
     # Short procedure names shadow the enclosing file only in their namespace.
     manifest.write_text('[package]\nlanguage = "1"\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')

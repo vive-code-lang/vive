@@ -61,14 +61,18 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := I
   let mut out := #[]
   for x in places do
     let some slot := slots[x.slot]? | continue
-    let t := (Surface.Site.atPosition x.start.1 x.start.2).token x.name
+    let t := (Surface.Site.atPosition x.site.1 x.site.2).token x.name
+    let start := (Surface.Site.atPosition x.start.1 x.start.2).token ""
     let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
     let sym := match p.awaitName? slot with
       | some expr => idx.doc.symbol t .variable s!"Use '{expr}' exactly once on each path."
       | none =>
         let detail := t.text ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames slot.ty.spelling
         (idx.doc.symbol t .variable detail).withPlace slot.ty
-    out := out.push ⟨sym,idx.doc.span (t,stop)⟩
+    -- The initializer still sees the outer binding. Only the name
+    -- being declared and the uses after initialization select this slot.
+    out := out.push ⟨sym,sym.range⟩
+    out := out.push ⟨sym,idx.doc.span (start,stop)⟩
   return out
 
 /-- Index the source spellings visible in this procedure. -/

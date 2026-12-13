@@ -55,10 +55,11 @@ inductive TableType where
   | cell (ty : String)
   | rows (offsets width : String)
 
-/-- A branch-local spelling, its physical slot and the half-open source interval. -/
+/-- A renamed place has a declaration site and a half-open visibility interval. -/
 structure ScopedPlace where
   name : String
   slot : String
+  site : Nat × Nat
   start : Nat × Nat
   stop : Nat × Nat
   deriving Inhabited, DecidableEq
