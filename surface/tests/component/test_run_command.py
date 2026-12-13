@@ -136,6 +136,15 @@ pub fn other():word
                          ["S_INPUT", "S_INPUT", "S_ENTRY"])
         self.assertEqual(good["result"]["observation"]["result"], 1)
 
+    def test_malformed_query_does_not_select_the_whole_module(self):
+        module = dict(path="functions.vive", source="pub fn a():word => 1\npub fn b():word => 2")
+        for op, field in (("api", "functions"), ("signature", "signatures")):
+            query = dict(module, operation=op)
+            bad, selected, whole = serve([dict(query, entry=["a"]), dict(query, entry="a"), query])
+            self.assertEqual(bad["error"]["diagnostic"]["code"], "S_ENTRY")
+            self.assertEqual([f["name"] for f in selected["result"][field]], ["a"])
+            self.assertEqual({f["name"] for f in whole["result"][field]}, {"a", "b"})
+
     def test_floating_calls_preserve_precision_and_payloads(self):
         with tempfile.TemporaryDirectory() as cwd:
             source = Path(cwd) / "pair.vive"

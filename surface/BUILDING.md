@@ -591,7 +591,7 @@ If Core refuses a captured frame, the Surface command exits 2 with `status` set 
 
 An unresolved imported file reports `S_IMPORT` at the import in a normal source request. In an external `core-api` declaration query, process status 65 identifies a rejected source. A failed tool invocation or a query that could not read its inputs reports `tool-error` with exit 3 and a top-level `message`. A session stays open after either failure.
 
-Use `check` to verify the source. Use `api` to read its checked public contract. Omit `entry` for the whole module.
+Use `check` to verify the source. Use `api` to read its checked public contract. For `api` and `signature`, omit `entry` for the whole module. An explicit selector must be a string or the service returns `S_ENTRY`.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request

@@ -41,6 +41,6 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
 
 def signatures (path source : String) (r : Json) : IO Json := do
   let (files,_) ← FrameRequest.capture path source r
-  IO.ofExcept (fileSignatures files (string? r "entry"))
+  IO.ofExcept (fileSignatures files (← selectedEntry r))
 
 end Vive.Surface.Driver

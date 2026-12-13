@@ -4,13 +4,16 @@ import Vive.Surface.Authoring.Graph
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-/-- Only an omitted selector defaults to the program's main entry. -/
-def callEntry (r : Json) : IO String :=
+/-- Only an omitted selector requests the default entry or the whole file. -/
+def selectedEntry (r : Json) : IO (Option String) :=
   match field? r "entry" with
-  | none => pure "main"
-  | some (.str name) => pure name
+  | none => pure none
+  | some (.str name) => pure (some name)
   | some _ => IO.ofExcept <| failAt "<source>" (Site.atPosition 1 1) "S_ENTRY"
-      "entry must be a string. Omit it to select main."
+      "entry must be a string"
+
+def callEntry (r : Json) : IO String := do
+  return (← selectedEntry r).getD "main"
 
 /-- Emitted imports are relative to the destination, or to the working directory for stdout. -/
 def outputDir (r : Json) : IO FilePath := do
