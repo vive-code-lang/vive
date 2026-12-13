@@ -830,7 +830,7 @@ Surface lowers `data[first..=last]` to a counted window. It checks
 A failing check follows the caller’s refusal path before any later
 argument runs. The ordinary range and loan checks still precede entry.
 
-A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
+An array or buffer of `u8`, a reference to either, or a `slice<u8>` can lend its initialized octets as `bytes` for a call. A directly held exclusive array or buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
 A read-only `bytes` result may name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way. A local byte window can also name a shared local reference initialized before it lends. Releasing an intermediate projection preserves the declared lender. Ending the named reference while the window remains live is an error.
 
@@ -894,8 +894,9 @@ callee. The temporary descriptor cannot anchor a result.
 
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
-requires the actual array and cannot use a copy of a shared field. No
-result may name the temporary array view as its loan origin. On return
+requires the actual array and cannot use a copy of a shared field.
+A byte descriptor returned from an octet array keeps the lender live
+until its last use. A temporary typed array view cannot anchor a result. On return
 or refusal the array retains all completed edits, including a prefix
 written before a later bounds failure.
 [Array call examples](../tests/integration/object_views/access.vive)

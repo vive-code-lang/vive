@@ -26,11 +26,12 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
   | .step (.openWindow ⟨i,h,a,n,none⟩) .. => if i = dst then some (h,.bytes a n) else none
-  | ins => (Siblings.Call.candidate? dst ins).map fun t => (t.parent,t.method)
+  | _ => none
 
 private def candidate (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : Nat) (path : Core.PlacePath)
-    (dst operand holder : Nat) (method : Method) (ins : Instr) : Option (PLift (Carrier g q actuals slot path dst operand (some method))) := do
-  if let some b := Siblings.Call.candidate? dst ins then
+    (dst operand holder : Nat) (method : Method) (worker? : Option Siblings.Call := none) :
+    Option (PLift (Carrier g q actuals slot path dst operand (some method))) := do
+  if let some b := worker? then
     if ok : path = {} ∧ b.parent = slot ∧ b.dst = dst ∧ b.method = method then
       let checked ← b.check g q actuals
       return ⟨ok.2.2.2 ▸ .sibling b ok.1 ok.2.1 ok.2.2.1 checked.down⟩
@@ -57,12 +58,13 @@ def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (path : C
     (method view : Option Method) : Bool :=
   match view with
   | none => true
-  | some (.view ..) =>
+  | some (.view ..) | some (.bytes ..) =>
     let source := if path == {} then some (Check.slotAt q.decl owner).ty
       else ((Typing.env g q.decl default).project owner path).map Ty.ref
     let target := (Check.slotAt q.decl full).ty
     source.any fun ty => match method with
       | some .shared => ty.sharesOctets target
+      | some .dense => ty.lendsOctets target
       | some (.elements n t) => decide (ty.elementLoan? target g.records = some (n,t))
       | _ => false
   | _ => false
@@ -85,15 +87,16 @@ private def supply (g : Checked) (q : CheckedProc) (actuals : List Nat) (slot : 
     Option (Supply g q actuals slot path dst) :=
   if same : slot = dst ∧ path = {} then some (Supply.direct (.same same.1 same.2))
   else q.code.findSome? fun ins => do
-    let (full,method) ← source? dst ins
-    if let some proof := candidate g q actuals slot path dst dst full method ins then
+    let worker? := Siblings.Call.candidate? dst ins
+    let (full,method) ← source? dst ins <|> worker?.map (fun b => (b.parent,b.method))
+    if let some proof := candidate g q actuals slot path dst dst full method worker? then
       return Supply.direct proof.down
     unless method matches .view .. | .bytes .. do none
-    let cut ← candidate g q actuals full {} dst dst full method ins
+    let cut ← candidate g q actuals full {} dst dst full method worker?
     q.code.findSome? fun loan => do
       let (holder,initial) ← source? full loan
       if shape : typedProjection g q slot full path (some initial) (some method) then
-        let owner ← candidate g q actuals slot path full dst holder initial loan
+        let owner ← candidate g q actuals slot path full dst holder initial
         return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
       none
 

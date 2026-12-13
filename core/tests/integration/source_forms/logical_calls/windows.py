@@ -2,7 +2,7 @@
 import ctypes as c
 import unittest
 
-from caller import BYTE, Caller, NATIVE, OUT, WORD, observe
+from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
@@ -150,12 +150,13 @@ pub fn caller(src:bytes, width i:word) -> accepted value returned:word
         self.check_framed()
 
     def test_disjoint_windows_with_error_output(self):
-        fn = self.export("""fn copy(left:bytes, edit right:mutbytes) -> used:word ! reason:word
+        copy = """fn copy(left:bytes, edit right:mutbytes) -> used:word ! reason:word
   on fail fail 8
   right[0] = left[0]
   guard right.len > 1
   return left.len
-pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
+"""
+        fn = self.export(copy + """pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
   on fail return 0, 0, 0
   match try copy(data[..width], edit data[width,width])
     ok(n) => return 1, n, 0
@@ -170,6 +171,37 @@ pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
             assert observe(fn, data, len(data), width) == result
             assert list(data) == changed
         self.check_framed()
+
+        # Both kinds of stored octets regain their edited contents on refusal.
+        for storage in ["data:u8[4] := ..0", """let data:buffer<u8>
+  zero := u8(0)
+  buffer.repeat data 4 zero?
+  using data"""]:
+            fn = self.export(copy + f"""pub fn caller(width:word) -> status first second:word
+  {storage}
+  data[0] = 7
+  status = 0
+  on fail goto finished
+  if try invoke copy(data[..width], edit data[width,width], n, reason)
+    status = n
+  else
+    status = reason
+  finished:
+  return status, word(data[1]), word(data[2])
+""", [WORD])
+            assert observe(fn, 1) == (8, 7, 0)
+            assert observe(fn, 2) == (2, 0, 7)
+            assert observe(fn, 3) == (0, 0, 0)
+            self.check_framed("sourceOwnership")
+
+    def test_returned_byte_view_of_local_array(self):
+        self.source.write_text("""fn borrow(edit src:mutbytes) -> out:mutbytes@src
+  return edit src[..]
+pub fn caller(edit src:mutbytes) -> out:mutbytes@src
+  data:u8[4] := ..0
+  return borrow(edit data[..])?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'src'")
 
     def test_partial_window(self):
         fn = self.export("""places: word

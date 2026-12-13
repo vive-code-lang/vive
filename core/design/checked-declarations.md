@@ -668,7 +668,8 @@ follows the element through every inline dimension. An array of buffers
 still needs to be transferred or disposed of.
 
 A tested call can read `data[..n]` and edit `data[n,n]` when
-`data` is a mutable byte view. A private worker lends the two disjoint
+`data` is a mutable byte view, an octet array or a byte buffer.
+A private worker lends the two disjoint
 ranges together. The [projection proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
 checks that the worker returns each requested descriptor and that it reaches
 the caller’s next invocation intact. In the [matched copy](../tests/integration/source_forms/logical_calls/windows.py),

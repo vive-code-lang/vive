@@ -4835,7 +4835,7 @@ The durable key-value server uses anchors to enforce two different application r
 
 #### Lending bytes to a call
 
-A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes`. Of these three, only a directly held exclusive buffer can lend `mutbytes`. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
+An array or buffer of `u8`, a reference to either, or a `u8[]` can lend its initialized octets as `bytes`. A directly held exclusive array or buffer can lend `mutbytes`. The lender must stay live through the last use of any returned byte view. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
 
 A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
 The view covers initialized elements and keeps the buffer borrowed

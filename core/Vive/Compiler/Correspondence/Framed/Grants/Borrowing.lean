@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Projection
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Compiler.Correspondence.WindowCalls
 
 /-! Identify the instruction that converted the supplied sequence
     or reference into a descriptor. A slice is available only on the
@@ -73,11 +74,35 @@ def op (r : Route) := r.method.operation r.target r.holder
 def keys (r : Route) := (.reg r.slot : Arg) :: r.method.coordinates
 def fixed (r : Route) (op : Op) := r.keys.all (Frame.Lifetime.stable op)
 
-def flow (r : Route) (q : CheckedProc) (operand : Nat) : Consumer (Bool × Bool) :=
+/-- An ordinary worker receives a child and returns the saved parent.
+    With repeated actuals the last formal restores the slot. -/
+private def retains (g : Checked) (i : Nat) (op : Op) : Bool :=
+  Frame.Homes.stable op i || match op with
+    | .call name _ ids ws =>
+      ws.any (fun w => decide (Analysis.ListCounts.Last ids i w.position)) &&
+        (g.findProc? name).any (·.decl.nativeLeaf.isNone)
+    | _ => false
+
+private theorem retained {op : Op} (took : Performs g dec policy s op event ok t)
+    (room : i < s.size) (keep : retains g i op) : liveAt t i = liveAt s i := by
+  simp only [retains,Bool.or_eq_true] at keep
+  rcases keep with stable|held
+  · exact Frame.Lifetime.unchanged (key:=.reg i) took stable
+  split at held
+  · rename_i name ts ids ws
+    simp only [Bool.and_eq_true,List.any_eq_true,decide_eq_true_eq] at held
+    obtain ⟨⟨w,hit,pos,last⟩,lookup⟩ := held
+    cases target : g.findProc? name <;> simp only [target,Option.any] at lookup
+    · contradiction
+    · have same := took.parent target (Option.isNone_iff_eq_none.mp lookup) hit pos last room
+      simp only [liveAt,same]
+  · contradiction
+
+def flow (r : Route) (g : Checked) (q : CheckedProc) (operand : Nat) : Consumer (Bool × Bool) :=
   let n := q.decl.slots.length
   ⟨operand,(decide r.toPlace.bare,false),fun op tag (source,prior) =>
     (r.toPlace.follow n op source, r.fixed op &&
-      ((source && r.method.issued tag && decide (op = r.op)) || (prior && Frame.Homes.stable op r.target))),Prod.snd⟩
+      ((source && r.method.issued tag && decide (op = r.op)) || (prior && retains g r.target op))),Prod.snd⟩
 
 abbrev Available (r : Route) (s t : Slots) := ∀ key ∈ r.keys, Frame.Lifetime.content s key = Frame.Lifetime.content t key
 
@@ -93,8 +118,8 @@ def Issued (r : Route) (g : Checked) (q : CheckedProc) (policy : RunPolicy) (sta
     runOp policy before m r.op = .ok effect ∧ effect.ok = true ∧ (old++[.primitive m effect]) <+: log ∧
     r.toPlace.Holds before ∧ r.Available out before ∧ liveAt out r.target = liveAt effect.slots r.target
 
-private theorem follows (start_ : start.size = q.decl.slots.length) (run : Actual g q policy start pc s log) :
-    ∃ mode, (r.flow q operand).Seen g q pc mode ∧ (mode.1 = true → r.toPlace.Holds s) ∧
+private theorem follows (start_ : start.size = q.decl.slots.length) (bound : r.target < start.size) (run : Actual g q policy start pc s log) :
+    ∃ mode, (r.flow g q operand).Seen g q pc mode ∧ (mode.1 = true → r.toPlace.Holds s) ∧
       (mode.2 = true → r.Issued g q policy start s log) := by
   induction run with
   | start => exact ⟨_,.initial,fun h => .inl (of_decide_eq_true h),fun no => (by contradiction)⟩
@@ -113,22 +138,22 @@ private theorem follows (start_ : start.size = q.decl.slots.length) (run : Actua
         exact ⟨i,slots,events,y,n,m,effect,past,hit,ran,ok,by simp,src base,steady,rfl⟩
       · obtain ⟨pc,before,old,l,v,m,eff,path,at_,ran,ok,pref,ref,source,parent⟩ := out prev
         exact ⟨pc,before,old,l,v,m,eff,path,at_,ran,ok,pref.trans (List.prefix_append ..),ref,
-          fun k p => (steady k p).trans (source k p),(Frame.Lifetime.unchanged (key:=.reg r.target) perform saved).trans parent⟩
+          fun k p => (steady k p).trans (source k p),(retained perform (past.size.symm ▸ bound) saved).trans parent⟩
   | localTransfer _ no => contradiction
 
 abbrev Valid (r : Route) (g : Checked) (q : CheckedProc) (operand := r.target) :=
-  r.target < q.decl.slots.length ∧ (r.flow q operand).Valid g q
+  r.target < q.decl.slots.length ∧ (r.flow g q operand).Valid g q
 
 def check (r : Route) (g : Checked) (q : CheckedProc) (operand := r.target) : Option (PLift (r.Valid g q operand)) := do
   if h : r.target < q.decl.slots.length then
-    let ok ← ((r.flow q operand).check g q "missing sequence loan").toOption
+    let ok ← ((r.flow g q operand).check g q "missing sequence loan").toOption
     return ⟨h,ok.down⟩
   none
 
 theorem Valid.issued {pc : Nat} (h : r.Valid g q operand) (width : start.size = q.decl.slots.length)
     (run : Actual g q policy start pc s log) (call : q.code[pc]? = some (.step (.call name ts args ws) y n)) (use_ : operand ∈ args) :
     r.Issued g q policy start s log := by
-  obtain ⟨_,seen,_,ready⟩ := follows (operand:=operand) width run
+  obtain ⟨_,seen,_,ready⟩ := follows (operand:=operand) width (width.symm ▸ h.1) run
   exact ready (h.2.accepts seen call use_)
 
 end Route
