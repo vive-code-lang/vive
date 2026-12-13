@@ -10,6 +10,7 @@ CORE = Path(__file__).resolve().parents[2]
 BIN = CORE / ".lake/build/bin"
 
 DRIVER = r'''
+mod ascii { include!("ascii.rs"); }
 mod order { include!("order.rs"); }
 mod find { include!("find.rs"); }
 mod prefix { include!("prefix.rs"); }
@@ -18,6 +19,7 @@ mod diff { include!("diff.rs"); }
 mod fill { include!("fill.rs"); }
 mod at { include!("at.rs"); }
 extern "C" {
+    fn vive_ascii(a: *const u8, n: usize, out: &mut u64) -> bool;
     fn vive_order(a: *const u8, n: usize, b: *const u8, m: usize, out: &mut u64) -> bool;
     fn vive_prefix(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
     fn vive_rfind(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
@@ -25,6 +27,16 @@ extern "C" {
     fn vive_at(a: *const u8, n: usize, start: u64, b: *const u8, m: usize, out: &mut u64) -> bool;
 }
 fn main() {
+    for n in [0, 3, 7, 8, 9, 63, 64, 65, 127, 128, 129, 319, 320, 321, 1025] {
+        let mut data = vec![127u8; n];
+        for first in (0..=n).rev() {
+            if first < n { data[first] = 128; }
+            let mut end = u64::MAX;
+            assert!(unsafe { vive_ascii(data.as_ptr(), n, &mut end) });
+            assert_eq!(end, first as u64);
+            assert_eq!(ascii::evaluate(&data), Some(end));
+        }
+    }
     for n in [0usize,1,3,7,8,9,16,31,32,33,63] {
         let a: Vec<_> = (0..n).map(|i| (23*i+51) as u8).collect();
         for i in (0..=n+1).chain([usize::MAX]) {
@@ -99,6 +111,7 @@ def main():
         out = Path(tmp)
         check_packed(CORE, out)
         roots = {
+            "byte_scans": [("ascii_prefix_length", "ascii")],
             "byte_order": [("byte_compare", "order")],
             "byte_io": [("bytes_at", "at")],
             "byte_search": [("byte_find", "find"), ("byte_rfind", "rfind"), ("byte_trim_start", "prefix")],
