@@ -1,152 +1,66 @@
 import "fixture.vive" (packed_build_map, packed_build_set)
-import std.owned_map_storage (HashMap, map_put, map_remove)
-import std.owned_hash_set (HashSet, set_erase, set_erase_bytes, set_get_bytes, set_insert_if_absent, set_take_bytes)
+import std.owned_hash_map (map_get_bytes, map_get_key_value_bytes, map_put, map_remove, map_remove_bytes, map_remove_entry_bytes)
+import std.owned_hash_set (set_erase, set_erase_bytes, set_get_bytes, set_insert_if_absent, set_take_bytes)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_get, packed_len)
-import std.owned_hash_map (map_get_bytes, map_get_key_value_bytes, map_remove_bytes, map_remove_entry_bytes)
 
-proc change_query in query:mutbytes offset:word count:word ok = err =
-  locals b:word
-  eq count 0 -> done change
-change:
-  bytes.load b query offset ?
-  xor b b 255
-  bytes.store query offset b ?
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
+signature Window keys:bytes query:mutbytes offset count reserve -> result
 
-proc read_packed in key:ref<PackedBytes> h:word ok = err =
-  locals n:word i:word b:word
-  call packed_len key n ?
-  mul h h 33
-  add h h n
-  set i 0
-read:
-  lt i n else done
-  call packed_get key i b ?
-  mul h h 33
-  add h h b
-  drop b
-  add i i 1
-  jump read
-done:
-  return ok
-end
+# Change the query while the collection still lends its original key.
+fn read_packed(key:&PackedBytes, query:mutbytes, offset count):word
+  if count != 0 then query[offset] ^= 255
+  n := packed_len(key)?
+  h := 33 * 7 + n
+  for i in ..n
+    h = 33 * h + packed_get(key, i)?
+  return h
 
-pub proc window_map in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
-  locals table:HashMap<PackedBytes,owner> view:ref<HashMap<PackedBytes,owner>> key:ref<PackedBytes> value:ref<owner> again:ref<owner> first:word second:word x:word
-  call packed_build_map keys reserve table else refused
-  ref.local view table
-  call map_get_key_value_bytes<owner> view query[offset,count] key value else miss
-  call map_get_bytes<owner> view query[offset,count] again else invalid
-  ref.load x again 0 else invalid_again
-  drop again
-  call change_query query offset count else invalid
-  set result 7
-  call read_packed key result else invalid
-  ref.load first value 0 else invalid
-  ref.load second value 1 else invalid
-  mul result result 33
-  add result result first
-  mul result result 33
-  add result result second
-  mul result result 33
-  add result result x
-  drop key
-  drop value
-  jump done
-miss:
-  set result 31
-done:
-  drop view
-  drop table
-  return ok
-invalid_again:
-  drop again
-invalid:
-  fault
-refused:
-  return err
-end
+pub fn window_map:Window
+  using table := packed_build_map(keys, reserve)?
+  on fail return 31
+  window := query[offset,count]
+  invoke map_get_key_value_bytes(&table, window, key, value)?
+  on fail fault()
+  again := map_get_bytes(&table, window)?
+  x := again[0]
+  h := read_packed(..)?
+  h = 33 * h + value[0]
+  h = 33 * h + value[1]
+  return 33 * h + x
 
-pub proc window_set in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
-  locals table:HashSet<PackedBytes> view:ref<HashSet<PackedBytes>> key:ref<PackedBytes>
-  call packed_build_set keys reserve table else refused
-  ref.local view table
-  call set_get_bytes view query[offset,count] key else miss
-  call change_query query offset count else invalid
-  set result 7
-  call read_packed key result else invalid
-  drop key
-  jump done
-miss:
-  set result 31
-done:
-  drop view
-  drop table
-  return ok
-invalid:
-  fault
-refused:
-  return err
-end
+pub fn window_set:Window
+  using table := packed_build_set(keys, reserve)?
+  on fail return 31
+  window := query[offset,count]
+  key := set_get_bytes(&table, window)?
+  on fail fault()
+  return read_packed(..)?
 
-# Compare the complete raw-window hash to independent host calculations.
-pub proc window_hash in src:bytes offset:word count:word result?:word ok = result err =
-  call packed_bytes_hash src[offset,count] result ?
-  return ok
-end
+pub fn window_hash src:bytes offset count -> result => packed_bytes_hash(src[offset,count])?
 
-# A second lookup with the resident key must miss, even in a full-hash
-# collision chain. Reinserting it makes the same byte-window query hit again.
-pub proc remove_window_map in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
-  locals table:HashMap<PackedBytes,owner> stored:PackedBytes value:owner q:ref<PackedBytes> duplicate:owner
-  call packed_build_map keys reserve table ?
-  call map_remove_entry_bytes<owner> table query[offset,count] stored value else miss
-  ref.local q stored
-  call map_remove<PackedBytes,owner> table q duplicate -> duplicate_hit removed
-removed:
-  call map_put<PackedBytes,owner> table stored value else insert_failed
-  call map_remove_bytes<owner> table query[offset,count] value else lost
-  owner.load result value 0 else bad_value
-  drop value
-  jump done
-miss:
-  set result 31
-done:
-  drop table
-  return ok
-duplicate_hit:
-  fault
-insert_failed:
-  fault
-lost:
-  fault
-bad_value:
-  fault
-end
+# Removing the resident key again must miss even in a full-hash collision
+# chain. Reinsertion must make the original byte window hit again.
+pub fn remove_window_map:Window
+  using table := packed_build_map(keys, reserve)?
+  on fail return 31
+  window := query[offset,count]
+  invoke map_remove_entry_bytes(table, window, stored, value)?
+  on fail fault()
+  if try invoke map_remove(table, &stored, duplicate) then fault()
+  if !try map_put(edit table, move stored value) then fault()
+  using found := map_remove_bytes(edit table, window)?
+  return found[0]
 
-pub proc remove_window_set in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
-  locals table:HashSet<PackedBytes> stored:PackedBytes q:ref<PackedBytes> inserted:word
-  call packed_build_set keys reserve table ?
-  call set_take_bytes table query[offset,count] stored else miss
-  ref.local q stored
-  call set_erase<PackedBytes> table q -> duplicate_hit removed
-removed:
-  call packed_len q result else bad_key
-  call set_insert_if_absent<PackedBytes> table stored inserted else bad_key
-  eq inserted 1 else lost
-  call set_erase_bytes table query[offset,count] else lost
-  jump done
-miss:
-  set result 31
-done:
-  drop table
-  return ok
-duplicate_hit:
-  fault
-bad_key:
-  fault
-lost:
-  fault
-end
+pub fn remove_window_set:Window
+  using table := packed_build_set(keys, reserve)?
+  on fail return 31
+  window := query[offset,count]
+  stored := set_take_bytes(edit table, window)?
+  on fail fault()
+  if try set_erase(edit table, &stored) then fault()
+  n := packed_len(&stored)?
+  inserted := set_insert_if_absent(edit table, move stored)?
+  if inserted != 1 then fault()
+  if !try set_erase_bytes(edit table, window) then fault()
+  return n

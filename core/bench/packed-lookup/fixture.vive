@@ -1,58 +1,36 @@
-import std.owned_hash_map (HashMap, map_init, map_insert_if_absent)
-import std.packed_bytes (PackedBytes, packed_from)
+import std.owned_map_storage (HashMap, map_init, map_insert_if_absent)
 import std.owned_hash_set (HashSet, set_init, set_insert_if_absent)
+import std.packed_bytes (PackedBytes, packed_from)
 
-# A stream of byte-length-prefixed keys. Keep the first value of each binding.
-pub proc packed_build_map in keys:bytes reserve:word table?:HashMap<PackedBytes,owner> ok = table err =
-  locals endpos:word pos:word n:word id:word tag:word key:PackedBytes value:owner inserted:word
-  call map_init<PackedBytes,owner> table reserve else refused
-  bytes.len endpos keys
-  set pos 0
-  set id 0
-fill:
-  lt pos endpos else done
-  bytes.load n keys pos else bad
-  add pos pos 1
-  call packed_from keys pos n key else bad
-  xor tag id 90
-  owner.from value id tag else bad_key
-  call map_insert_if_absent<PackedBytes,owner> table key value inserted else bad_pair
-  drop inserted
-  add pos pos n
-  add id id 1
-  jump fill
-done:
-  return ok
-bad_pair:
-  drop value
-bad_key:
-  drop key
-bad:
-  drop table
-refused:
-  return err
-end
+type Map = HashMap<PackedBytes,owner>
+type Set = HashSet<PackedBytes>
 
-pub proc packed_build_set in keys:bytes reserve:word table?:HashSet<PackedBytes> ok = table err =
-  locals endpos:word pos:word n:word key:PackedBytes inserted:word
-  call set_init<PackedBytes> table reserve else refused
-  bytes.len endpos keys
-  set pos 0
-fill:
-  lt pos endpos else done
-  bytes.load n keys pos else bad
-  add pos pos 1
-  call packed_from keys pos n key else bad
-  call set_insert_if_absent<PackedBytes> table key inserted else bad_key
-  drop inserted
-  add pos pos n
-  jump fill
-done:
-  return ok
-bad_key:
-  drop key
-bad:
-  drop table
-refused:
-  return err
-end
+pub signature LookupMap map:&Map, query:bytes -> key:&PackedBytes, value:&owner
+pub signature LookupSet set:&Set, query:bytes -> key:&PackedBytes
+
+places: word
+arithmetic wrapping
+signature Build keys:bytes reserve
+
+# Lend one length-prefixed key and advance past its payload.
+pub fn next_key(stream:bytes, edit pos) -> key:bytes
+  n := stream[pos]
+  key = stream[pos + 1,n]
+  pos += n + 1
+
+# A duplicate keeps the first value.
+pub fn packed_build_map ..Build -> table:Map
+  using on fail table = map_init(reserve)?
+  pos := 0
+  id := 0
+  while pos < keys.len
+    key := next_key(keys, edit pos)?
+    map_insert_if_absent(edit table, packed_from(key, 0, key.len)?, owner.from(id, id ^ 90)?)?
+    id++
+
+pub fn packed_build_set ..Build -> table:Set
+  using on fail table = set_init(reserve)?
+  pos := 0
+  while pos < keys.len
+    key := next_key(keys, edit pos)?
+    set_insert_if_absent(edit table, packed_from(key, 0, key.len)?)?

@@ -1,15 +1,9 @@
-import "fixture.vive"
-import std.owned_map_storage (HashMap)
-import std.owned_hash_set (HashSet, set_get_bytes)
-import std.packed_bytes (PackedBytes)
+import "fixture.vive" (LookupMap, LookupSet)
 import std.owned_hash_map (map_get_key_value_bytes)
+import std.owned_hash_set (set_get_bytes)
 
-pub proc lookup_map in map:ref<HashMap<PackedBytes,owner>> query:bytes key?:ref<PackedBytes>@map value?:ref<owner>@map ok = key value err =
-  call map_get_key_value_bytes<owner> map query key value ?
-  return ok
-end
+pub fn lookup_map:LookupMap
+  invoke map_get_key_value_bytes .. ?
 
-pub proc lookup_set in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
-  call set_get_bytes set query key ?
-  return ok
-end
+pub fn lookup_set:LookupSet
+  invoke set_get_bytes .. ?
