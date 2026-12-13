@@ -44,6 +44,15 @@ def check_language(path, package):
             raise ValueError(f"{path} requires Vive {minimum} or later, found {release}.")
 
 
+def public_names(identity, logical, field):
+    """Pair each public spelling with its defining symbol, including reexports."""
+    for m in logical.values():
+        if m["package"] == identity:
+            prefix = m["module"] + "." if m["module"] else ""
+            for label, symbol in m[field].items():
+                yield prefix + label.removeprefix(".."), symbol
+
+
 def exported_member(pkg, image, name):
     module, _, label = name.rpartition(".")
     api = image.get("logical", {}).get(pkg.identity + "/" + module)

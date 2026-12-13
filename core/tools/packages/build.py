@@ -21,7 +21,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import declaration_name, public_contracts
-from .manifest import SDK_ROOT, lock, manifest_path, exported_member, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, exported_member, public_names, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -105,19 +105,28 @@ def declaration_query(packages, images, entry, *, contract):
     root = packages[-1]
     logical = images.logical_interfaces(packages)
     request = dict(identity=root.identity, logical=logical, entry=entry, frames=[])
-    needed = set()
-    for m in logical.values():
-        if m["package"] == root.identity:
-            prefix = m["module"] + "." if m["module"] else ""
-            needed.update(s for n, s in m["core"].items() if entry is None or entry == prefix + n)
+
+    def symbols(field):
+        return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
+
+    needed = symbols("core")
     if contract:
         request.update(members=[], slices=[])
+        templates = set()
     else:
-        request["templates"] = images.header(root).get("templates", [])
+        request["templates"] = []
+        templates = symbols("templates")
     for pkg in reversed(packages):
-        if not needed:
+        if not needed and not templates:
             break
         image = images.header(pkg)
+        if templates:
+            for key, form in image.get("templates", ()):
+                if key in templates:
+                    request["templates"].append((key, form))
+                    templates.remove(key)
+        if not needed:
+            continue
         slices = [s for s in image["slices"] if s["source"]["name"] in needed]
         names = needed.intersection(m["signature"]["name"] for m in image["members"])
         names.update(s["source"]["name"] for s in slices)
