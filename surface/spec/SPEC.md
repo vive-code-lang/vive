@@ -5397,14 +5397,14 @@ preserve the defining identities and required generic bodies.
 `dynamic Reader` to declare its interface and bind `dynamic Reader = Reader`.
 The same visibility applies to both declarations. In an inline open
 contract the first input defaults to `&Self` by position. An explicit
-type or a named place type takes precedence. A vacant `ref<T>` or
-`slice<T>` with an omitted origin borrows from that first input,
+type or a named place type takes precedence. A vacant `&T` or
+`T[]` with an omitted origin borrows from that first input,
 including when an alias supplies the result type or another input
 is borrowed. The frontend resolves the type before applying this rule.
 It checks explicit origins and slot modes as declared. Use a separate
 named interface to fix associated types on an open receiver.
 
-**Open host table.** `pub dynamic Decoder = Decode<word>` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
+**Open host table.** `pub dynamic Decoder = Decode<word>` fixes the associated types and leaves the implementation to the host. Each method takes `&Self`. An input of type `&Decoder` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -5416,17 +5416,17 @@ a table from an inline export.
 
 An open method can return a shared reference or slice on success.
 The exact lender must be the receiver, for example
-`fn samples(self:ref<Self>) -> data:slice<u32>@self`.
+`fn samples(self:&Self) -> data:u32[]@self`.
 For a public C object, the host writes a pointer through `const T **`
 and, for a slice, an element count through `size_t *`. It must supply
 valid storage and keep the data immutable for the full borrow, including during other
 calls through the table. An ordinary C object must admit all bit
-patterns. A `slice<bytes>` can lend a table of `vv_bytes` descriptors.
+patterns. A result of type `bytes[]` can lend a table of `vv_bytes` descriptors.
 The same lifetime applies to the bytes each one names.
 A reference to a private mobile owner uses the
 [read-only descriptor](#native-wrapper-and-target-admission) for that type.
 
-A shared `ref<I>` or `slice<I>` can borrow open interface descriptors,
+A shared `&I` or `I[]` can borrow open interface descriptors,
 including the receiver type itself. This applies to host inputs,
 scoped foreign calls and open method results. The callee can invoke
 a method through `&items[i]` without copying the descriptor. The host
@@ -5435,7 +5435,7 @@ derived loan. A captured address cannot bypass a live Vive loan.
 Pass any edits to such places explicitly. See the [callable list
 example](../../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 
-A `ref<slots<T>>` or `ref<buffer<T>>` result uses a pointer to the
+A result of type `&slots<T>` or `&buffer<T>` uses a pointer to the
 original read-only host handle. Its residents must be disposable.
 Refusal must leave all outputs vacant. A null, faulted or differently
 bound handle refuses before any result is published. Only a host
@@ -5534,7 +5534,7 @@ and its disposer out of the transfer or dispose of it before returning.
 Keep the library loaded until the last owner is disposed.
 
 A host method can also return an owner of any of these types. Use the
-type itself as a success-only result. A returned `ref<T>@self` still
+type itself as a success-only result. A returned `&T@self` still
 borrows from the receiver. An owner result has no lender.
 
 A method returning an owner can refuse only with all its outputs vacant.
@@ -5567,16 +5567,15 @@ function and registers `using task` after construction. The variant
 `using on fail task:Read := fn` registers cleanup only on refusal.
 The callable and its captures must permit disposal and remain live
 on every exit that runs the cleanup.
-Both forms allow `=` in place of `:=`. An indented function body belongs
-to the stored callable. Subsequent statements in the enclosing block
-can use the callable until its scope ends.
+An indented function body belongs to the stored callable. Later
+statements in the enclosing block can use it until its scope ends.
 If an expression on the declaration line supplies the complete
 function body, indent the caller's statements to limit the cleanup
 scope to those statements.
 
 With no explicit parameter list, `fn =>` inherits the stored callable's
 method inputs and exits. For example, `using read:Sample := fn => input`
-can implement `fn get(self:ref<Self>, input:u8) -> value:u8` without a
+can implement `fn get(self:&Self, input:u8) -> value:u8` without a
 `places:` default. A single fresh result is anonymous, so the method's
 result name does not hide a captured place. A returned input keeps its
 name. Supply multiple results in method order, as in
@@ -5589,13 +5588,13 @@ For a method with one fresh result, an explicit input list such as
 in declaration order. Written annotations and named place types take
 precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
-For a method returning `ref<word>@first`, the example borrows the first
+For a method returning `&word@first`, the example borrows the first
 input `x`. Borrowing `y` fails the origin check.
 The input list expands named signatures before binding the result's
-lenders. Given `signature Loan data:ref<word>` and
+lenders. Given `signature Loan data:&word` and
 `signature Pair ..left:Loan ..right:Loan`, write
 `fn(..Pair) => &left.data` or put `return &left.data` in a block
-after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
+under `fn`. If the method takes `..Pair`, its inherited
 input names include the same qualified paths in both body forms.
 An input group of the method shadows the enclosing group of the same name.
 For example, the method can borrow `left.box.data` while its caller uses

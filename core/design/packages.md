@@ -2979,11 +2979,11 @@ on each invocation. Binding remembers the address without taking ownership.
 An open host method can lend the owner during a call.
 
 ```vive
-interface Gallery
-  fn current(self:ref<Self>) -> image:ref<Image>@self
-dynamic Album = Gallery
+pub interface Gallery
+  fn current(self:&Self) -> image:&Image@self
+pub dynamic Album = Gallery
 
-fn first_pixel(album:ref<Album>) -> pixel:u32
+pub fn first_pixel(album:&Album) -> pixel:u32
   image := album.current()?
   return image.pixels[0]
 ```
@@ -3264,16 +3264,15 @@ any loans of the buffer first. The host can keep the allocation
 without copying its elements or supplying an owner up front.
 
 ```vive
-interface ImagePublisher
-  type Pixel
-  fn publish(self:ref<Self>, take data:buffer<Pixel>)
-dynamic ImagePort = ImagePublisher<u32>
+pub interface ImagePublisher<Pixel>
+  fn publish(self:&Self, take data:buffer<Pixel>)
+pub dynamic ImagePort = ImagePublisher<u32>
 
-private fn make_frame(count:word) -> pixels:buffer<u32>
+fn make_frame(count:word) -> pixels:buffer<u32>
   black := u32(0)
   buffer.repeat pixels count black ?
 
-fn send(port:ref<ImagePort>, count:word)
+pub fn send(port:&ImagePort, count:word)
   port.publish(make_frame(count)?)?
 ```
 
@@ -3315,9 +3314,9 @@ qualifies as a move-only owner. The [print example](../tests/integration/package
 uses an image buffer and a ticket with a C disposer.
 
 ```vive
-interface PrintShop
-  fn submit(self:ref<Self>, page:word, take job:Print)
-dynamic Printer = PrintShop
+pub interface PrintShop
+  fn submit(self:&Self, page:word, take job:Print)
+pub dynamic Printer = PrintShop
 ```
 
 If the caller has an `on fail drop(job)` handler, finish preparing
@@ -3363,11 +3362,11 @@ from the method. The caller receives a fresh owner on success.
 It can use or move that owner without holding a loan on the receiver.
 
 ```vive
-interface PrintDesk
-  fn next(self:ref<Self>, edit image:Image) -> job:Print
-dynamic Desk = PrintDesk
+pub interface PrintDesk
+  fn next(self:&Self, edit image:Image) -> job:Print
+pub dynamic Desk = PrintDesk
 
-fn collect_print(desk:ref<Desk>, edit image:Image) -> n:word
+pub fn collect_print(desk:&Desk, edit image:Image) -> n:word
   using job := desk.next(edit image)?
   return job.ticket.id
 ```
@@ -3857,12 +3856,12 @@ worker at each call. The [queue example](../tests/integration/packages/queue/lib
 shares the signature between the method and its worker.
 
 ```vive
-signature Update(edit dst:Request, offset:word, src:slice<Request>)
-interface Writer
-  fn put(self:ref<Self>, ..Update)
-dynamic Sink = Writer
+signature Update(edit dst:Request, offset:word, src:Request[])
+pub interface Writer
+  fn put(self:&Self, ..Update)
+pub dynamic Sink = Writer
 
-fn put(..Update, key:ref<Key>)
+pub fn put(..Update, key:&Key)
   dst.mode = src[offset].mode + word(key.index)
 ```
 
@@ -3910,15 +3909,15 @@ An edit of a `mutview` element lends a temporary. To lend the original
 object, pass a one-element range to the method.
 
 ```vive
-interface Copier
-  fn copy_row(self:ref<Self>, edit dst:mutview<Request>, src:slice<Request>)
-dynamic CopyRows = Copier
+pub interface Copier
+  fn copy_row(self:&Self, edit dst:mutview<Request>, src:Request[])
+pub dynamic CopyRows = Copier
 
-fn copy_row(edit dst:Request, src:ref<Request>)
+pub fn copy_row(edit dst:Request, src:&Request)
   dst.mode = src.mode
 
-fn forward_rows(rows:ref<CopyRows>, edit dst:mutview<Request>, src:slice<Request>, index:word)
-  invoke Copier.copy_row rows dst[index,1] src[index,1] ?
+pub fn forward_rows(rows:&CopyRows, edit dst:mutview<Request>, src:Request[], index:word)
+  rows.copy_row(edit dst[index,1], src[index,1])?
 ```
 
 List both `dst` and `src` under `vive_copy_row` in `native.reborrow`.
