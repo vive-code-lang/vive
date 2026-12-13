@@ -5,12 +5,18 @@ namespace Vive.Source
 
 /-- Bind an embedded root followed by its sibling files using the same import rows and
     lexical scopes as the file loader. Snapshots keep edges in reverse order. -/
-def Files.embedded (texts : Texts) : Except String Files :=
-  let dependencies := Std.HashMap.ofList <| texts.map fun (file,src) =>
+def Files.embedded (texts : Texts) : Except String Files := do
+  let mut files : Files := {sourceTexts := texts}
+  for (file,raw) in texts do
+    let src ← Comments.read file raw
+    let header ← ImportHeader.read file src
     let dir := (System.FilePath.mk file).parent
-    let imports := (fileImports src none).toList.reverse.map fun dep =>
+    let deps := header.items.toList.reverse.map fun dep =>
       dir.elim dep.label fun parent => (parent / dep.label).toString
-    (file,imports)
-  ({texts,dependencies} : Files).bindFrameImports
+    files := {files with
+      texts := (file,src) :: files.texts,
+      preambles := files.preambles.insert file header,
+      dependencies := files.dependencies.insert file deps}
+  ({files with texts := files.texts.reverse} : Files).bindFrameImports
 
 end Vive.Source

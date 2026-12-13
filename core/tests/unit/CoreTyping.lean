@@ -10,6 +10,15 @@ open Vive.Core
   return ok
 end").isOk
 
+private def embeddedImport : Result Bool := do
+  let raw := [("root.vive","pub/* β */import sibling (add)\npub fn run():word => add(6)?"),
+              ("sibling.vive","pub fn add(a:word):word => a +% 1")]
+  let fs ← Vive.Source.Files.embedded raw
+  let checked ← Vive.Compiler.fromFiles fs
+  return fs.sourceTexts == raw && (checked.findProc? "run").isSome
+
+#guard embeddedImport.toOption == some true
+
 /-- A forged restoration freed the materialized region before the read.
     Both operands were live, so occupancy alone admitted this program. -/
 private def forgedRestoration : Bool := Id.run do

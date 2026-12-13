@@ -18,6 +18,7 @@ def definitions (path source : String) : Except String (Std.HashMap (Nat × Nat)
 
 /-- Locate handwritten bodies without requiring unrelated declarations to type check. -/
 def outline (path source : String) : Except String Json := do
+  let source ← Source.Comments.read path source
   let header ← Source.ImportHeader.read path source
   let bodies ← definitions path source
   let functions := bodies.toList.mergeSort (fun x y => x.1.1 < y.1.1)
