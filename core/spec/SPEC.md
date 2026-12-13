@@ -176,6 +176,9 @@ one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+For the import scope, [`stable_type` and `exact_type`](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
+show that a unique short selection binds the provider's nominal identity
+and that changes to unrelated exports leave its lookup unchanged.
 
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
 `rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
