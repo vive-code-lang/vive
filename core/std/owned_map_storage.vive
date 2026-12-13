@@ -26,7 +26,7 @@ pub proc map_init<K,V>(?map:HashMap<K,V>, reserve) -> map
 
 places map:HashMap<K,V> cells:slots<HmBucket<K,V>> key stored:K entry:MapEntry<K,V>
 signature: value:V
-places query:ref<K>
+places query:&K
 
 namespace map
   pub fn len<K,V> map:&HashMap<K,V> -> size => map.cells.len
@@ -102,7 +102,7 @@ namespace hm
 pub method map_merge_values<P,V>(resident:ref<V> proposal:V) ok = err =
 
 pub fn map_merge<P,K,V> edit map take key value ! key value
-  let old:ref<V>
+  let old:&V
   with edit map as ..
     if try invoke hm_probe(..)
       old = &bucket.value

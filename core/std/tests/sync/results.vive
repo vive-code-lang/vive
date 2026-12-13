@@ -42,14 +42,14 @@ pub fn outcomes(left, right) -> state !{spawn}
 # Two incoming aliases can read the same octet through separate views.
 type Bias = u8
 
-fn read(cell:ref<u8>, delta:Bias) -> out
+fn read(cell:&u8, delta:Bias) -> out
   let value:u8, n offset:word
   dup value cell
   u8.to_word n value
   u8.to_word offset delta
   out = n +% offset
 
-fn read_pair(first second:ref<u8>, bias:Bias) -> total
+fn read_pair(first second:&u8, bias:Bias) -> total
   invoke parallel read(first, bias, x) | read(second, bias, y) ?
   total = x +% y
 
@@ -62,7 +62,7 @@ pub fn sum_byte(input) -> count !{spawn}
   invoke read_pair a b bias count ?
 
 record Point x:word y:word derive copy forget
-fn point_sum(p:ref<Point>) -> n:word
+fn point_sum(p:&Point) -> n:word
   n = p.x +% p.y
 pub fn sum_point(val x:word, val y:word) -> sum:word !{spawn}
   let p:Point

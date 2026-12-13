@@ -19,16 +19,16 @@ fn head edit src:mutbytes -> out:mutbytes@src
 pub mobile record Chunk payload:buffer<u8>
 pub mobile record Packet chunk:Chunk
 
-fn compare(a b:bytes, items:slice<u8>)
+fn compare(a b:bytes, items:u8[])
   guard a[1] == b[0]
   byte := first(items)?
   guard byte == a[1]
 
-fn probe(p:ref<Packet>, size:word)
+fn probe(p:&Packet, size:word)
   compare(p.chunk.payload, p.chunk.payload[1,size], p.chunk.payload[1,1])?
 
 pub fn run val size -> answer
-  let data:buffer<u8>, part:slice<u8>
+  let data:buffer<u8>, part:u8[]
   invoke byte_buffer_copy "abcd" data ?
   let c:Chunk, p:Packet
   pack c data

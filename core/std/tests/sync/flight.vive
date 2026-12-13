@@ -41,7 +41,7 @@ pub fn run(keep) -> result
       buffer.put pool item or retry
   retry
     invoke pool_reserve(pool, spare, 3, batch) or retry
-  let see:slice<Page>
+  let see:Page[]
   owner := &batch
   retry
     invoke pool_items(owner, see) or retry
