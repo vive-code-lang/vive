@@ -1,228 +1,83 @@
-import std.slice_chunks (SliceChunks, SliceChunksExact, slice_chunks, slice_chunks_exact, slice_chunks_exact_next, slice_chunks_exact_next_back, slice_chunks_exact_remainder, slice_chunks_next, slice_chunks_next_back, slice_rchunks, slice_rchunks_exact)
-import std.owned_vector (Vector)
+import "../../hash-set-replace/key.vive" (make_key)
+import std.slice_chunks (
+  SliceChunks, slice_chunks, slice_rchunks, slice_chunks_next, slice_chunks_next_back,
+  SliceChunksExact, slice_chunks_exact, slice_rchunks_exact, slice_chunks_exact_next,
+  slice_chunks_exact_next_back, slice_chunks_exact_remainder
+)
 import std.slice_windows (SliceWindows, slice_windows, slice_windows_next, slice_windows_next_back)
 
-proc read_range<T:key>(data:slice<T>, h:word) ok = err =
-  locals n:word last:word first:ref<T> final:ref<T> equal:word
-  slice.len n data
-  mul h h 33
-  add h h n
-  eq n 0 -> done nonempty
-nonempty:
-  sub last n 1
-  slice.get first data 0 else bad
-  slice.get final data last else release
-  ref.eq equal first final
-  drop final
-  drop first
-  mul h h 33
-  add h h equal
-done:
-  return ok
-release:
-  drop first
-bad:
-  return err
-end
+places: word
+arithmetic wrapping
 
-proc walk_windows<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
-  locals iter:SliceWindows<T>@data view:slice<T> back:word
-  call slice_windows<T> data width iter -> ready zero
-ready:
-  set back 0
-next:
-  eq back 0 -> front tail
-front:
-  call slice_windows_next<T> data iter view -> consume finish
-tail:
-  call slice_windows_next_back<T> data iter view -> consume finish
-consume:
-  call read_range<T> view h else bad_view
-  drop view
-  xor back back mixed
-  jump next
-finish:
-  drop iter
-  return ok
-bad_view:
-  drop view
-  jump failed
-failed:
-  drop iter
-zero:
-  return err
-end
+fn read_range<T:key>(data:T[], h) -> total
+  n := data.len
+  sum := h * 33 + n
+  if n == 0 return sum
+  first := &data[0]
+  last := &data[n - 1]
+  let equal
+  ref.eq equal first last
+  return sum * 33 + equal
 
-proc walk_chunks<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
-  locals iter:SliceChunks<T>@data view:slice<T> back:word
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks<T> data width iter -> ready zero
-reversed:
-  call slice_rchunks<T> data width iter -> ready zero
-ready:
-  set back 0
-next:
-  eq back 0 -> front tail
-front:
-  call slice_chunks_next<T> data iter view -> consume finish
-tail:
-  call slice_chunks_next_back<T> data iter view -> consume finish
-consume:
-  call read_range<T> view h else bad_view
-  drop view
-  xor back back mixed
-  jump next
-finish:
-  drop iter
-  return ok
-bad_view:
-  drop view
-  jump failed
-failed:
-  drop iter
-zero:
-  return err
-end
+family Walk name Cursor front reversed exact
+  fn name<T:key>(data:T[], width, mixed reverse:bool) -> h
+    let iter:Cursor<T>@data, view:T[]
+    if reverse
+      iter = reversed(data, width)?
+    else
+      iter = front(data, width)?
+    using iter
+    total := 7
+    back:bool := false
+    while true
+      if back
+        if !try invoke {front}_next_back(data, edit iter, view) break
+      else
+        if !try invoke {front}_next(data, edit iter, view) break
+      total = read_range(view, total)?
+      drop view
+      back ^= mixed
+    static if exact
+      tail := slice_chunks_exact_remainder(data, iter)?
+      total = read_range(tail, total)?
+    return total
 
-proc walk_exact<T:key>(data:slice<T>, width:word, mixed:word, reverse:word, h:word) ok = err =
-  locals iter:SliceChunksExact<T>@data view:slice<T> back:word
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_exact<T> data width iter -> ready zero
-reversed:
-  call slice_rchunks_exact<T> data width iter -> ready zero
-ready:
-  set back 0
-next:
-  eq back 0 -> front tail
-front:
-  call slice_chunks_exact_next<T> data iter view -> consume finish
-tail:
-  call slice_chunks_exact_next_back<T> data iter view -> consume finish
-consume:
-  call read_range<T> view h else bad_view
-  drop view
-  xor back back mixed
-  jump next
-finish:
-  call slice_chunks_exact_remainder<T> data iter view else failed
-  call read_range<T> view h else bad_view
-  drop view
-  drop iter
-  return ok
-bad_view:
-  drop view
-  jump failed
-failed:
-  drop iter
-zero:
-  return err
-end
+instantiate Walk windows SliceWindows slice_windows slice_windows false
+instantiate Walk chunks SliceChunks slice_chunks slice_rchunks false
+instantiate Walk exact_chunks SliceChunksExact slice_chunks_exact slice_rchunks_exact true
 
-proc traverse<T:key>(data:slice<T>, mode:word, h?:word) ok = h err =
-  locals width:word mixed:word reverse:word
-  set h 7
-  eq mode 0 -> baseline windows
-baseline:
-  call read_range<T> data h else refused
-  return ok
-windows:
-  lt mode 4 -> window_shape chunks
-window_shape:
-  set width 3
-  select.eq width mode 1 1 width
-  select.eq width mode 3 8 width
-  select.eq mixed mode 3 1 0
-  set reverse 0
-  jump do_windows
-chunks:
-  lt mode 8 -> chunk_shape exact
-chunk_shape:
-  set width 3
-  select.eq width mode 4 1 width
-  select.eq width mode 6 8 width
-  select.lt mixed mode 6 0 1
-  select.eq reverse mode 7 1 0
-  call walk_chunks<T> data width mixed reverse h else refused
-  return ok
-exact:
-  eq mode 11 -> empty_windows exact_shape
-exact_shape:
-  set width 3
-  select.eq width mode 9 8 width
-  select.eq width mode 10 18446744073709551615 width
-  select.eq mixed mode 9 1 0
-  select.eq reverse mode 9 1 0
-  call walk_exact<T> data width mixed reverse h else refused
-  return ok
-empty_windows:
-  set width 18446744073709551615
-  set mixed 0
-  set reverse 0
-do_windows:
-  call walk_windows<T> data width mixed reverse h else refused
-  return ok
-refused:
-  drop h
-  return err
-end
+fn traverse<T:key>(data:T[], mode) -> h
+  if mode == 0 return read_range(data, 7)?
+  if mode < 4 || mode == 11
+    width := match mode
+      1 => 1
+      3 => 8
+      11 => word.max
+      _ => 3
+    return windows(data, width, mode == 3, false)?
+  if mode < 8
+    width := match mode
+      4 => 1
+      6 => 8
+      _ => 3
+    return chunks(data, width, mode >= 6, mode == 7)?
+  width := match mode
+    9 => 8
+    10 => word.max
+    _ => 3
+  return exact_chunks(data, width, mode == 9, mode == 9)?
 
-pub proc traversal_word(n:word, mode:word, h?:word) ok = h err =
-  locals vec:Vector<word> i:word id:word item:word data:slice<word>
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else view
-  mul id i 33
-  add id id 7
-  set item id
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-view:
-  slice.open data vec 0 n else discard
-  call traverse<word> data mode h else bad_view
-  drop data
-  drop vec
-  return ok
-bad_view:
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-bad_item:
-  drop item
-  jump discard
-end
+fn word_key id -> item => id
 
-pub proc traversal_owner(n:word, mode:word, h?:word) ok = h err =
-  locals vec:Vector<owner> i:word id:word item:owner data:slice<owner> tail:word
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else view
-  mul id i 33
-  add id id 7
-  xor tail id 90
-  owner.from item id tail else discard
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-view:
-  slice.open data vec 0 n else discard
-  call traverse<owner> data mode h else bad_view
-  drop data
-  drop vec
-  return ok
-bad_view:
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-bad_item:
-  drop item
-  jump discard
-end
+family Traversal K key_of
+  pub fn traversal_{K} n mode -> h
+    let vec:buffer<K>
+    buffer.init vec n ?
+    using vec
+    for i in ..n
+      using on fail item := key_of(i * 33 + 7)?
+        buffer.put vec item ?
+    return traverse(vec[..], mode)?
+
+instantiate Traversal word word_key
+instantiate Traversal owner make_key

@@ -1,154 +1,62 @@
-import std.slice_chunks (SliceChunks, SliceChunksExact, slice_chunks, slice_chunks_exact, slice_chunks_exact_len, slice_chunks_exact_next, slice_chunks_exact_next_back, slice_chunks_exact_remainder, slice_chunks_len, slice_chunks_next, slice_chunks_next_back, slice_rchunks, slice_rchunks_exact)
-import std.owned_vector (Vector)
+import "../hash-set-replace/key.vive" (make_key)
+import std.slice_chunks (
+  SliceChunks, slice_chunks, slice_rchunks, slice_chunks_len, slice_chunks_next, slice_chunks_next_back,
+  SliceChunksExact, slice_chunks_exact, slice_rchunks_exact, slice_chunks_exact_len,
+  slice_chunks_exact_next, slice_chunks_exact_next_back, slice_chunks_exact_remainder
+)
 
-proc chunk_sum(w:slice<owner>, h:word) ok = err =
-  locals i:word n:word item:ref<owner> id:word tail:word
-  slice.len n w
-  mul h h 33
-  add h h n
-  set i 0
-next:
-  lt i n else done
-  slice.get item w i else bad
-  ref.load id item 0 else held
-  ref.load tail item 1 else held
-  drop item
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h tail
-  add i i 1
-  jump next
-held:
-  drop item
-bad:
-  return err
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc drain(data:slice<owner>, width:word, reverse:word, bits:word, h:word) ok = err =
-  locals iter:SliceChunks<owner>@data view:slice<owner> count:word back:word
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks<owner> data width iter -> ready zero
-reversed:
-  call slice_rchunks<owner> data width iter -> ready zero
-ready:
-loop:
-  call slice_chunks_len<owner> data iter count else bad_iter
-  mul h h 33
-  add h h count
-  drop count
-  and back bits 1
-  shr bits bits 1
-  eq back 0 -> next previous
-next:
-  call slice_chunks_next<owner> data iter view -> fold exhausted
-previous:
-  call slice_chunks_next_back<owner> data iter view -> fold exhausted
-fold:
-  call chunk_sum view h else bad_view
-  drop view
-  jump loop
-exhausted:
-  call slice_chunks_next_back<owner> data iter view -> bad_view finish
-finish:
-  drop iter
-  return ok
-bad_view:
-  drop view
-  jump bad_iter
-bad_iter:
-  drop iter
-zero:
-  return err
-end
+fn chunk_sum(data:owner[], h) -> total
+  sum := h * 33 + data.len
+  for item in &data
+    sum = (sum * 33 + item[0]) * 33 + item[1]
+  return sum
 
-proc drain_exact(data:slice<owner>, width:word, reverse:word, bits:word, h:word) ok = err =
-  locals iter:SliceChunksExact<owner>@data view:slice<owner> count:word back:word held:slice<owner> tail:slice<owner>
-  eq reverse 0 -> forward reversed
-forward:
-  call slice_chunks_exact<owner> data width iter -> ready zero
-reversed:
-  call slice_rchunks_exact<owner> data width iter -> ready zero
-ready:
-  call slice_chunks_exact_remainder<owner> data iter held else bad_iter
-loop:
-  call slice_chunks_exact_len<owner> data iter count else bad_held
-  mul h h 33
-  add h h count
-  drop count
-  and back bits 1
-  shr bits bits 1
-  eq back 0 -> next previous
-next:
-  call slice_chunks_exact_next<owner> data iter view -> fold exhausted
-previous:
-  call slice_chunks_exact_next_back<owner> data iter view -> fold exhausted
-fold:
-  call chunk_sum view h else bad_view
-  drop view
-  jump loop
-exhausted:
-  call slice_chunks_exact_next_back<owner> data iter view -> bad_view finish
-finish:
-  call slice_chunks_exact_remainder<owner> data iter tail else bad_held
-  drop iter
-  call chunk_sum held h else bad_pair
-  drop held
-  call chunk_sum tail h else bad_tail
-  drop tail
-  return ok
-bad_view:
-  drop view
-  jump bad_held
-bad_held:
-  drop held
-  jump bad_iter
-bad_pair:
-  drop held
-bad_tail:
-  drop tail
-  return err
-bad_iter:
-  drop iter
-zero:
-  return err
-end
+family Drain name Cursor front reversed exact
+  fn name(data:owner[], width reverse, val bits) -> h
+    let iter:Cursor<owner>@data, view:owner[]
+    if reverse == 0
+      iter = front(data, width)?
+    else
+      iter = reversed(data, width)?
+    total := 7
+    static if exact
+      let held tail:owner[]
+    scope
+      using iter
+      static if exact
+        held = slice_chunks_exact_remainder(data, iter)?
+      while true
+        total = total * 33 + {front}_len(data, iter)?
+        if bits & 1 == 0
+          if !try invoke {front}_next(data, edit iter, view) break
+        else
+          if !try invoke {front}_next_back(data, edit iter, view) break
+        total = chunk_sum(view, total)?
+        drop view
+        bits >>= 1
+      if try invoke {front}_next_back(data, edit iter, view)
+        drop view
+        fail
+      static if exact
+        tail = slice_chunks_exact_remainder(data, iter)?
+    static if exact
+      total = chunk_sum(held, total)?
+      total = chunk_sum(tail, total)?
+    return total
 
-pub proc chunks_trace(n:word, first:word, length:word, width:word, kind:word, pattern:word, h?:word) ok = h err =
-  locals vec:Vector<owner> item:owner i:word tail:word data:slice<owner> reverse:word
-  buffer.init vec n else refused
-  set i 0
-fill:
-  lt i n else open
-  xor tail i 90
-  owner.from item i tail else discard
-  buffer.put vec item else bad_item
-  add i i 1
-  jump fill
-open:
-  slice.open data vec first length else discard
-  set h 7
-  and reverse kind 1
-  lt kind 2 -> ordinary exact
-ordinary:
-  call drain data width reverse pattern h -> done bad
-exact:
-  call drain_exact data width reverse pattern h -> done bad
-done:
-  drop data
-  drop vec
-  return ok
-bad:
-  drop h
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-bad_item:
-  drop item
-  jump discard
-end
+instantiate Drain drain SliceChunks slice_chunks slice_rchunks false
+instantiate Drain drain_exact SliceChunksExact slice_chunks_exact slice_rchunks_exact true
+
+pub fn chunks_trace n first length width kind pattern -> h
+  let vec:buffer<owner>
+  buffer.init vec n ?
+  using vec
+  for i in ..n
+    using on fail item := make_key(i)?
+      buffer.put vec item ?
+  data:owner[] := vec[first,length]
+  if kind < 2 return drain(data, width, kind & 1, pattern)?
+  return drain_exact(data, width, kind & 1, pattern)?
