@@ -346,6 +346,11 @@ constructors with their exact representability checks.
     visited indexes under arbitrary choices of ends. `State.fixed`
     preserves both physical run lengths for indexed edits.
 
+    `DequeKeys.Member.run` follows the checked calls to split the deque
+    and search its two physical runs. It returns 1 exactly when a logical
+    resident and the query have equal structural key streams. Both views
+    and memory survive the search, including a hit after the wrap.
+
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is
     unique in original order for any choice of ends, including empty

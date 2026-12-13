@@ -42,6 +42,7 @@ import ViveProofs.Libraries.Authored.Catalog.Storage
 import ViveProofs.Libraries.Authored.Catalog.Collection
 import ViveProofs.Libraries.Authored.Catalog.Hash
 import ViveProofs.Libraries.Authored.Catalog.Deque
+import ViveProofs.Libraries.Authored.Catalog.DequeKeys
 import ViveProofs.Libraries.Authored.Catalog.Vector
 
 /-! Select an independent specification by authored procedure
@@ -82,7 +83,8 @@ private def families : List Registry :=
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
-    Catalog.Separator.registry rs :: Catalog.Decision.registry rs :: Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
+    Catalog.Separator.registry rs :: Catalog.Decision.registry rs :: Catalog.SliceSearch.registry rs ::
+    Catalog.DequeSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
 def registry : Registry := declared []
 /-- Keep the original module spelling when an import renames a procedure. -/

@@ -75,7 +75,7 @@ def sequences(programs):
     for name, vector in [('vector', True), ('deque', False)]:
         assert growth(programs, name, sequence(root, vector), sequence(root, vector, refuse=True),
                       DENY_SEQUENCE_GROWTH) == 1
-    for name in ('orders', 'indices', 'list_membership'):
+    for name in ('orders', 'indices', 'deque_keys', 'list_membership'):
         check(programs, name, (HERE / (name + '.vive')).read_text())
     check_rejected(root)
     print('Vector and deque model traces, allocation refusals, list membership, orders, indices and use after drop passed')

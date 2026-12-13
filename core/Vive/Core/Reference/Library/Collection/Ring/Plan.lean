@@ -34,9 +34,12 @@ def start (range_ : Bool) : Contract :=
   let no := refuse before
   if range_ then ⟨before,.branch (.cmp .le low high) (.branch (.cmp .le high len) ok no) no⟩
   else ⟨[ring,none],success [none,queue ring 0 len]⟩
-def paired (a : Scalar) := success [none,queue ring a (len-a)]
 def capacity_ := cap-head
-def runs : Contract := ⟨[ring,none],.branch (.cmp .lt len capacity_) (paired len) (paired capacity_)⟩
+def split (before : Fields) (after_ : Scalar → Fields) : Contract :=
+  ⟨before,.branch (.cmp .lt len capacity_) (success (after_ len)) (success (after_ capacity_))⟩
+def runs := split [ring,none] fun a => [none,queue ring a (len-a)]
+def piece (i n : Scalar) := tuple [bits i,bits n]
+def shared := split [ring.ref,none,none] fun a => [ring.ref,piece head a,piece 0 (len-a)]
 def size (pair : Bool) := readOnly [(queue ring low high).ref] (if pair then 2 else 1)
   (yes (if pair then [bits low,bits high] else [bits (high-low)]))
 def close : Contract := ⟨[queue ring low high,none],success [none,ring]⟩

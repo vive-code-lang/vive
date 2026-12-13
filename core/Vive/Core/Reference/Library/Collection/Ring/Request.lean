@@ -80,6 +80,10 @@ def start (range_ : Bool) :=
   let out := r.range range_
   r.call ([some r.ring.value]++input++[none]) (if !range_ || decide r.bounded then some ([none]++input++[some (r.full out.1 out.2)]) else none)
 def pair := r.call [r.ring.value,none] (some [none,some (r.full r.ring.first r.ring.second)])
+def piece (i n : Nat) := Value.record [val i,val n]
+def shared :=
+  let root := Value.reference r.ring.value
+  r.call [root,none,none] (some [root,piece r.ring.head r.ring.first,piece 0 r.ring.second])
 def close := r.call [r.token .iter,none] (some [none,some r.ring.value])
 def size (paired : Bool) :=
   let orig := some (Value.reference (r.token .iter))

@@ -48,7 +48,9 @@ private theorem selected (b : Bool) : (Plan.start b).spec e=r.start b := by
       simp [a,z,bounded,success,refuse,Adapter.Diagram.eval,interpret,Option.map,queue,call,lo,hi,token_,full,token] <;> rfl
 private theorem capacity_ : Collection.index e Plan.capacity_=r.ring.cap-r.ring.head := by
   rw [Plan.capacity_,Laws.sub _ (by rw [cap,head];exact r.valid.head_le),cap,head]
-private theorem runs : Plan.runs.spec e=r.pair := by
+private theorem split (before : Fields) (after_ : Scalar → Fields) :
+    ∃ a, Collection.index e a = r.ring.first ∧ Collection.index e (Plan.len-a) = r.ring.second ∧
+      (Plan.split before after_).answer e = ⟨true,after_ a,[]⟩ := by
   let a := if r.len<r.ring.cap-r.ring.head then Plan.len else Plan.capacity_
   have idx : Collection.index e a=r.ring.first := by
     unfold a Data.first;split
@@ -56,10 +58,23 @@ private theorem runs : Plan.runs.spec e=r.pair := by
     · rename_i h; rw [capacity_,Nat.min_eq_right (Nat.le_of_not_gt h)]
   have width : Collection.index e (Plan.len-a)=r.ring.second := by
     rw [Laws.sub _ (by rw [idx,length];exact Nat.min_le_left ..),idx,length];rfl
-  have c : Plan.runs.answer e=⟨true,[none,Plan.queue Plan.ring a (Plan.len-a)],[]⟩ := by
-    simp only [Plan.runs,Contract.answer,Adapter.Diagram.eval,Laws.lt,length,capacity_,decide_eq_true_eq,a];split <;> rfl
+  refine ⟨a,idx,width,?_⟩
+  simp only [Plan.split,Contract.answer,Adapter.Diagram.eval,Laws.lt,length,capacity_,decide_eq_true_eq,a]
+  split <;> rfl
+private theorem runs : Plan.runs.spec e=r.pair := by
+  obtain ⟨a,idx,width,c⟩ := r.split [Plan.ring,none] fun a => [none,Plan.queue Plan.ring a (Plan.len-a)]
+  unfold Plan.runs
   rw [Contract.spec,c]
-  simp only [Plan.runs,interpret,List.map_cons,Option.map,queue,idx,width,ring_];rfl
+  simp only [Plan.split,interpret,List.map_cons,Option.map,queue,idx,width,ring_];rfl
+private theorem shared_ : Plan.shared.spec e=r.shared := by
+  have root : value e Plan.ring.ref=Value.reference r.ring.value := congrArg Value.reference r.ring_
+  have run (i n) : value e (Plan.piece i n)=piece (Collection.index e i) (Collection.index e n) := by
+    simp [Plan.piece,piece,Collection.index,val]
+  obtain ⟨a,idx,width,c⟩ := r.split [Plan.ring.ref,none,none] fun a =>
+    [Plan.ring.ref,Plan.piece Plan.head a,Plan.piece 0 (Plan.len-a)]
+  unfold Plan.shared
+  rw [Contract.spec,c]
+  simp only [Plan.split,interpret,List.map_cons,Option.map,root,run,head,idx,width];rfl
 private theorem closed : Plan.close.spec e=r.close := by
   simp only [Plan.close,Contract.spec,Contract.answer,success,Adapter.Diagram.eval,interpret,List.map_cons,Option.map,token_,ring_];rfl
 private theorem measured (b : Bool) : (Plan.size b).spec e=r.size b := by
@@ -71,6 +86,7 @@ private theorem measured (b : Bool) : (Plan.size b).spec e=r.size b := by
 end Request
 def open? (b) := Delegate.lift (opened b) Request.input (fun r=>r.selected b)
 def runs? := Delegate.lift Request.pair Request.input Request.runs
+def shared? := Delegate.lift Request.shared Request.input Request.shared_
 def size? (b) := Delegate.lift (Ring.size b) Request.input (fun r=>r.measured b)
 def close? := Delegate.lift Request.close Request.input Request.closed
 end Ring

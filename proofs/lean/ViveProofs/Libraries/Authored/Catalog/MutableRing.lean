@@ -20,6 +20,9 @@ def start (range_ : Bool) := op "Request.start" domain
   (if range_ then "acquires the half-open logical interval" else "acquires the full logical sequence")
   (if range_ then "invalid endpoints retain the deque" else full) (opened range_) (open? range_)
 def both := op "Request.pair" domain "acquires two contiguous runs split at the physical wrap" full Request.pair runs?
+def shared := rule "Collection.Ring.Request.shared" domain
+  "Returns both physical runs in logical order, splitting at the end of storage" full
+  "Retains the shared deque and memory" "constant" Request.shared shared?
 def measure (pair : Bool) := op "Request.size" domain
   (if pair then "returns the two run lengths" else "returns the remaining iterator length") full (size pair) (size? pair)
 def pick (q : Reference.Library.Collection.Ring.Query) := op "Request.spec" domain
@@ -29,6 +32,7 @@ def put (k : Kind) := op "Request.put" "an acquired vacancy and a replacement re
   "fills the selected logical slot and restores the deque or traversal role" full (store k) (put? k)
 def close := op "Request.close" domain "recovers the current deque" full Request.close close?
 def registry : Registry
+  | "deque_runs",[_]=>some shared
   | "deque_open",[_]=>some (pick .index)
   | "deque_close",[_]=>some (put .entry)
   | "deque_range_mut",[_]=>some (start true)
