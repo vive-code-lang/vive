@@ -46,7 +46,7 @@ private def openingPattern : Compile Pattern := do
 
 private def openFields (site : Token) (root : String) (p : Pattern) (consume : Bool) : Compile Unit := do
   let some ty ← placeType root | problem site "expected a typed place"
-  if ty.startsWith "ref<" then problem site "a shared reference cannot be opened for edit or move"
+  if (← get).calls.reborrows ty then problem site "a shared reference cannot be opened for edit or move"
   let shapes := (← get).shapes
   let fields ← liftM <| shapes.fields ty p.tag
   let bindings ← match p.labels with

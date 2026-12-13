@@ -154,7 +154,7 @@ def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
 /-- A bare reference names its referent. The new loan retains the
     original reference just like a projection with a nonempty path. -/
 def reborrows (calls : Callables) (ty : String) : Bool :=
-  calls.storageType? ty matches some (.ref _)
+  ty.startsWith "ref<" || (calls.storageType? ty matches some (.ref _))
 
 def residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with

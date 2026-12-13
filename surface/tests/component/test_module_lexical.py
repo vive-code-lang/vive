@@ -159,6 +159,24 @@ pub fn report(n:u16):word
             report(source.replace('Pair<Fixed,T>', 'Pair<Fixed,u16>'), [65535])
         self.assertIn("cannot infer 'T' for 'Both'", caught.exception.message)
 
+    def test_imported_shared_alias_can_lend_one_indexed_field_and_edit_its_sibling(self):
+        files = {'fields.vive': """pub record Pair first:word second:word derive copy forget
+type Shared = &word
+pub fn collect(src:Shared, edit dst:word)
+  dst = src
+"""}
+        source = """import fields (Pair, collect)
+pub fn report(i:word):word
+  let rows:Pair[2]
+  p := Pair(42,1)
+  array.fill rows p
+  collect(&rows[i].first, edit rows[i].second)?
+  return rows[i].second
+"""
+        self.assertEqual(report(source, [1], files=files), 42)
+        with self.assertRaises(Diagnostic):
+            report(source.replace('&rows[i].first', '&rows[i].second'), [1], files=files)
+
     def test_shared_variant_alias_keeps_the_payload_width(self):
         source = """variant Event = Value n:u16 | Done derive copy forget
 type Loan = &Event

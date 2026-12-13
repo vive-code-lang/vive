@@ -21,8 +21,9 @@ namespace Expressions
 private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
     (site : Site) (arg : Expr) (mode : String) : Compile (Option (Token × List String)) := do
   let contract := callee.mode f
-  let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
-  let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
+  let loan := mode == "&" &&
+    (contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (← get).calls.reborrows))
+  let marker := if !callee.logical || loan then mode else contract.argument
   if arg matches .window .. then
     let v := (← get).inputViews
     if (marker == "edit" || (f.type.bind v.calls.storageType?).any Core.Ty.isExclusiveView) &&
@@ -203,7 +204,7 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     return ← eval.value a none hint
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
-      let refType := f.type.filter (·.startsWith "ref<")
+      let refType := f.type.filter (← get).calls.reborrows
       let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
       return ← (← resolvePlace n arg).borrow n expected
     return ← resolveOperand {n with text := ".".intercalate (n.text :: fields)}
@@ -329,7 +330,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
             continue
           range := some (.window (.name (site.token view)) site first count)
           indexed := false
-    let shared := mode == "&" && f.type.any (·.startsWith "ref<")
+    let shared := mode == "&" && f.type.any (← get).calls.reborrows
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
       args.any (editsResident arg shared)
     if (indexed && mode == "edit") || sibling then
