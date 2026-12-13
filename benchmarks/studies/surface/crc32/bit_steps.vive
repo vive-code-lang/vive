@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Portable reflected IEEE bit recurrence. The caller supplies the initial state.
-proc update_bits in data:bytes val seed:word result?:word ok = result err =
+pub proc update_bits in data:bytes val seed:word result?:word ok = result err =
   locals i:word n:word byte:word bit:word count:word
   bytes.len n data
   set i 0

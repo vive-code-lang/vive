@@ -12,7 +12,7 @@ from core.tests.integration.reference_cases import Frame, check_native, load_fra
 
 MASK = (1 << 64) - 1
 POLYNOMIALS = {"castagnoli": 0x82f63b78, "feedback16": 0xa6bc}
-FOLDED = ("update_bits", "packed", *POLYNOMIALS, "wide")
+FOLDED = ("ieee_bits", "packed", *POLYNOMIALS, "wide")
 SCALAR = ("short", "live", "refusal", "nonlinear")
 
 

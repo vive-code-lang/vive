@@ -53,7 +53,7 @@ private def instances (input : Opt.Root) (r : Request) (policy : PolicyFile) (op
     Result (List Instance) := do
   let (graph,renamed) ← input.concrete.get
   checkForeignOrigins graph r.trusted
-  let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
+  let entry ← Native.prepareCallable graph input.name "vive_loop_entry" false false policy options
   let plan := entry.lowering.planWorkers (PreparedTables.empty.words entry.lowering.graph) (fun _ => none)
   let origin := InstanceNames.reader renamed
   return plan.workers.map fun w =>
@@ -80,7 +80,8 @@ def runChecked (input : Opt.Root) (r : Request) (policy : PolicyFile) (options :
     let details := if r.json then
       [("preparedInstances",encode (all.map Instance.symbol)), ("sourceInstances",encode (all.map Instance.json))]
       else []
-    let rows := r.instanceName.elim all fun name => all.filter (·.matchesName name)
+    let rows := r.instanceName.elim all fun name =>
+      all.filter (·.matchesName (if name == r.root then input.name else name))
     if let some n := r.instanceName then
       if rows.isEmpty then
         let names := String.intercalate ", " (all.map Instance.display)
@@ -96,13 +97,18 @@ def runChecked (input : Opt.Root) (r : Request) (policy : PolicyFile) (options :
     return 0
 
 def run (path : String) (r : Request) : IO UInt32 := do
-  let program ← try CommandSource.load path catch e => return ← failure r "input-error" (toString e)
+  let (files,program) ← try
+      let files := (← CommandSource.capture path).files
+      pure (files, ← checkFiles files)
+    catch e => return ← failure r "input-error" (toString e)
   let trusted ← try r.trusted.mapM fun (file : String) => do
       if file.startsWith "asm:" || file.startsWith "region:" then return file
       System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
   let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
-  runChecked {program,name := r.root} {r with trusted} policy
+  match Entries.inspectFile program files files.texts.head!.1 r.root with
+  | .error msg => failure r "export-error" msg
+  | .ok name => runChecked {program,name} {r with trusted} policy
 
 def command (args : List String) : IO UInt32 := do
   let path :: root :: options := args | IO.eprintln usage; return 2

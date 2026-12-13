@@ -12,6 +12,8 @@ lake exe vive loops tests/fixtures/media/pcm.vive pcm_packet --proc pcm_16_ll --
 
 Find the loop for `pcm_16_ll`. The cursor advances two bytes per sample. The planner selects an element-counted map and prints the guards needed to use it, including that the input byte length is divisible by two and the destination fits every sample. Its identity arm requires a zero context. A short destination must still expose the writes completed before the first refusal. Read the source locations beside the refusal edges to see where this can happen. The reported saving, break-even point and code growth are estimates used in selection. [PCM worker](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/pcm/linear.vive)
 
+A public alias can name both the root and its worker. For example, `lake exe vive loops tests/integration/loop_qualification/linear_fold.vive ieee_bits --proc ieee_bits --json` inspects the reexported `update_bits`. The report retains the requested name and identifies the defining procedure in `sourceInstances`.
+
 Omit `--proc` to inspect all prepared workers. Use a source name, concrete symbol or typed instance such as `'copy<word>'` to narrow the report. Keep the export root, target and goal from the build you are diagnosing. These two smaller fixtures show the JSON for a size-oriented scan and a loop that writes multiple fields.
 
 ```sh
