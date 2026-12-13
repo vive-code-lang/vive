@@ -72,7 +72,7 @@ def static_refusals(out,bins):
          'proc wrong in boxed:BoxedSlice<BoxDuty> ok - err -\n  drop boxed\n  return ok\nend\n')]
     records=[]
     for name,reason,body in bodies:
-        f=out/(name+'.vive');f.write_text('import '+os.path.relpath(SOURCE,out)+'\n'+body)
+        f=out/(name+'.vive');f.write_text(SOURCE.read_text() + '\n' + body)
         run=sp.run([bins/'vive','check',f],capture_output=True,text=True)
         (out/(name+'.stderr')).write_text(run.stderr)
         assert run.returncode==1 and reason in run.stderr,(name,run.stderr)

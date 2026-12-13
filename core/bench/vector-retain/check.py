@@ -18,7 +18,7 @@ from core.tests.integration.reference_cases import Call, check_calls, native_row
 
 
 def checked_refusals(out):
-    lib=os.path.relpath(CORE/'std/vector_retain.vive',out)
+    lib='std.vector_retain (VectorRetain, vector_retain_probe, vector_retain_keep)'
     cases=[('borrowed', '''proc bad in scan:VectorRetain<owner> ok = err =
   locals view:ref<VectorRetain<owner>> item:ref<owner>
   ref.local view scan

@@ -1,8 +1,10 @@
-import ../../std/boxed_slice.vive
+import std.boxed_slice (BoxedSlice, boxed_slice_into_vec, boxed_slice_view, vector_into_boxed_slice)
+import std.owned_vector (Vector, vector_init, vector_push)
+import std.slice (vector_slice)
 
 resource BoxDuty payload:owner
 
-private proc make_duty in tag:word duty?:BoxDuty ok = duty err =
+proc make_duty in tag:word duty?:BoxDuty ok = duty err =
   locals tail:word payload:owner
   xor tail tag 90
   owner.from payload tag tail ?
@@ -10,7 +12,7 @@ private proc make_duty in tag:word duty?:BoxDuty ok = duty err =
   return ok
 end
 
-private proc settle in duty:BoxDuty h:word ok h err h
+proc settle in duty:BoxDuty h:word ok h err h
   locals payload:owner tag:word
   unpack duty payload
   owner.load tag payload 0 else bad
@@ -24,7 +26,7 @@ bad:
 end
 
 # Inspect actual borrowed residents at each side of the two conversions.
-private proc scan in view:slice<BoxDuty> phase:word h:word ok = err =
+proc scan in view:slice<BoxDuty> phase:word h:word ok = err =
   locals n:word i:word duty:ref<BoxDuty> payload:ref<owner> tag:word
   slice.len n view
   mul h h 33
@@ -52,7 +54,7 @@ done:
   return ok
 end
 
-private proc scan_vec in vec:ref<Vector<BoxDuty>> phase:word h:word ok = err =
+proc scan_vec in vec:ref<Vector<BoxDuty>> phase:word h:word ok = err =
   locals len:word cap:word zero:word view:slice<BoxDuty>
   buffer.len len vec
   buffer.capacity cap vec
@@ -68,7 +70,7 @@ bad:
   return err
 end
 
-private proc drain in vec:Vector<BoxDuty> h:word ok h err h
+proc drain in vec:Vector<BoxDuty> h:word ok h err h
   locals duty:BoxDuty
 next:
   buffer.take vec duty else close
@@ -79,7 +81,7 @@ done:
   return ok
 end
 
-proc boxed_round_trip in n:word spare:word refill:word base:word result?:word ok = result err =
+pub proc boxed_round_trip in n:word spare:word refill:word base:word result?:word ok = result err =
   locals vec:Vector<BoxDuty> boxed:BoxedSlice<BoxDuty> root:ref<Vector<BoxDuty>> box:ref<BoxedSlice<BoxDuty>> view:slice<BoxDuty> duty:BoxDuty cap:word i:word tag:word phase:word h:word
   set h 7
   add cap n spare
@@ -143,7 +145,7 @@ failed:
 end
 
 # Ordinary cost roots exclude the ownership observer and the intermediate scans.
-proc boxed_word_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+pub proc boxed_word_cost in n:word spare:word base:word unused:word result?:word ok = result err =
   locals vec:Vector<word> boxed:BoxedSlice<word> cap:word i:word tag:word h:word
   add cap n spare
   call vector_init<word> vec cap ?
@@ -173,7 +175,7 @@ failed:
   return err
 end
 
-proc boxed_duty_cost in n:word spare:word base:word unused:word result?:word ok = result err =
+pub proc boxed_duty_cost in n:word spare:word base:word unused:word result?:word ok = result err =
   locals vec:Vector<BoxDuty> boxed:BoxedSlice<BoxDuty> duty:BoxDuty cap:word i:word tag:word h:word
   add cap n spare
   call vector_init<BoxDuty> vec cap ?

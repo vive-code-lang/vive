@@ -1,6 +1,7 @@
-import ../../std/vector_retain.vive
+import std.vector_retain (VectorRetain, vector_retain, vector_retain_finish, vector_retain_keep, vector_retain_probe, vector_retain_remove)
+import std.owned_vector (Vector)
 
-private proc snapshot in vec:ref<Vector<owner>> h:word ok = err =
+proc snapshot in vec:ref<Vector<owner>> h:word ok = err =
   locals len:word cap:word view:slice<owner>
   buffer.len len vec
   buffer.capacity cap vec
@@ -13,7 +14,7 @@ private proc snapshot in vec:ref<Vector<owner>> h:word ok = err =
   return ok
 end
 
-private proc decide in item:ref<owner> mode:word step:word keep?:word ok = keep err =
+proc decide in item:ref<owner> mode:word step:word keep?:word ok = keep err =
   locals id:word test:word
   ref.load id item 0 else failed
   and test id 1
@@ -32,7 +33,7 @@ failed:
   return err
 end
 
-proc vector_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
+pub proc vector_trace in n:word shape:word limit:word mode:word h?:word ok = h err =
   locals vec:Vector<owner> scan:VectorRetain<owner> borrowed:ref<Vector<owner>> view:ref<VectorRetain<owner>> item:ref<owner> box:owner i:word id:word tail:word cap:word keep:word
   add cap n 2
   buffer.init vec cap ?
