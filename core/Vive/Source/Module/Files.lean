@@ -247,7 +247,21 @@ def Files.bindFileNames (files : Files)
     published := published.insert file public_
   ({files with catalogs} : Files).bindExports declarations published
 
-/-- Dependency-first components of the captured file graph. -/
+abbrev ImportComponents := List (List Nat)
+
+/-- Keep component order and publish the open batch before any dependent. -/
+def importBatches (graph : Array (List Nat)) : ImportComponents → List ImportComponents
+  | [] => []
+  | g :: gs => go gs (.ofList g) [g] []
+where
+  go : ImportComponents → Std.HashSet Nat → ImportComponents → List ImportComponents → List ImportComponents
+    | [], _, active, done_ => (active.reverse :: done_).reverse
+    | g :: gs, seen, active, done_ =>
+      if g.any fun i => graph[i]!.any seen.contains then
+        go gs (.ofList g) [g] (active.reverse :: done_)
+      else go gs (seen.insertMany g) (g :: active) done_
+
+/-- Dependency-first batches of the captured file graph. -/
 def Files.importOrder (files : Files) : List (List String) :=
   let groups := files.texts.foldl (init := ({} : Std.HashMap String (List String))) fun index (path,_) =>
     let owner := files.owner path
@@ -256,7 +270,8 @@ def Files.importOrder (files : Files) : List (List String) :=
   let ids := Std.HashMap.ofList owners.toList.zipIdx
   let graph := owners.map fun owner => groups[owner]!.flatMap fun file =>
     (files.dependencies.getD file []).filterMap fun dep => ids[files.owner dep]?
-  (ControlFlow.components? graph).get!.map fun group => group.flatMap fun i => groups[owners[i]!]!
+  let batches := importBatches graph (ControlFlow.components? graph).get!
+  batches.map fun batch => batch.flatten.flatMap fun i => groups[owners[i]!]!
 
 /-- Resolve template IDs once. Local declarations take effect in the reader,
     while a nested invocation retains its defining file's complete scope. -/
