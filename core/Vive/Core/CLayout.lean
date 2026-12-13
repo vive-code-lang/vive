@@ -176,8 +176,9 @@ def Layout.linkedImports? (l : Layout) :=
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
     | .array .. | .arrayPrefix .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
+      let product := if let .named n _ := t then (l.products[n]?).any (·.reprC) else false
       l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
-        (t.dropParams p.records).isSome && (l.hostBinding t).isNone
+        (product || (t.dropParams p.records).isSome) && (l.hostBinding t).isNone
     | _ => false
 
 /-- A storage descriptor has a fixed layout. Checked loans and reads
