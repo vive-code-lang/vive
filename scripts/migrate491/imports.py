@@ -114,6 +114,30 @@ def _local(src, lines, directives, local):
             src.replace(token.start, token.end, target)
 
 
+def _scalar_sdk(src, module, alias):
+    """Only erase a value wrapper if all uses keep their original scalar meaning."""
+    members = {
+        "std.order": {"min", "max", "same", "less", "within"},
+        "std.utf8": {"valid"},
+        "std.bytes": {"equal"},
+    }
+    if module not in members:
+        return False
+    calls = {b.text for a, dot, b in zip(src.tokens, src.tokens[1:], src.tokens[2:])
+             if a.text == alias and dot.text == "."}
+    if calls - members[module]:
+        return False
+    # The package driver registers the SDK's own providers. Standalone
+    # sources can select a different worker with --core-library.
+    if module != "std.order" and not hasattr(src, "manifest"):
+        worker, file = ("utf8_validate", "utf8") if module == "std.utf8" else ("byte_equal", "byte_order")
+        owners = {Path(p) for p, names in src.bindings["exports"] if worker in names}
+        if owners != {src.draft / "core/std" / (file + ".vive")}:
+            return False
+    src.scalar_calls.update((alias + "." + n, n) for n in calls)
+    return True
+
+
 def _groups(src, lines):
     physical = {n: list(rs) for n, rs in groupby(src.imports, key=lambda r: r["line"])}
     routes = getattr(src, "module_routes", {})
@@ -126,7 +150,16 @@ def _groups(src, lines):
             name = "".join(path[:split])
             module = routes.get(name)
             alias = path[-1] if split != len(path) else name.rsplit(".", 1)[-1]
-            if old := src.value_modules.get(name):
+            old = src.value_modules.get(name)
+            if old and _scalar_sdk(src, old, alias):
+                if old != "std.utf8":
+                    src.replace(tokens[0].start, tokens[-1].start, "")
+                    end = tokens[-1].end
+                    if src.text[end:end + 1] == "\n":
+                        src.replace(end, end + 1, "")
+                    continue
+                module = old
+            elif old:
                 if provider := packages.VALUE_PROVIDERS.get(old):
                     module = "std." + provider
                     suggestion = "the checked workers in " + module
@@ -171,6 +204,7 @@ def qualify(src, path, member, names):
 
 def rewrite(src):
     written = src.qualifiers = {}
+    src.scalar_calls = {}
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     bindings, directives = _selections(src, lines)
     collections.rewrite(src, bindings)

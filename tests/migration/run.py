@@ -52,6 +52,7 @@ OUTCOMES = {
     "scoped_codes": 139,
     "scopes": 19,
     "sdk_fragments": 354,
+    "sdk_predicates": 8,
     "search_reads": 311131,
     "sequence_copy": 21,
     "sequence_growth": 17,
@@ -157,8 +158,28 @@ def value_library(work, draft, vive):
     app = work / "text"
     archived("core/tests/integration/packages/value_imports", app, ("vive.toml", "lib.vive"))
     original = (app / "vive.toml").read_bytes()
-    assert main(["--write", str(app)], draft=draft, vive=vive) == 1
-    assert (app / "vive.toml").read_bytes() == original
+    source = app / "lib.vive"
+    caller = source.read_text()
+    # Keep the published validation tag and a locally named min distinct.
+    for extra in ("pub inspect(view src:Bytes)->utf8.Validation => utf8.validate(src);",
+                  "pub min(a b:Limit)->Limit => b;"):
+        source.write_text(caller + extra)
+        assert main(["--write", str(app)], draft=draft, vive=vive) == 1
+        assert (app / "vive.toml").read_bytes() == original
+        assert source.read_text() == caller + extra
+    source.write_text(caller)
+    assert main(["--write", str(app)], draft=draft, vive=vive) == 0
+    for data, expected in (("hex:41e282ac", 3), ("hex:ff", 0)):
+        result = run(vive, "run", app, "--entry", "text.length", "--inputs", data, "3")
+        assert result["result"] == expected, result
+
+    archived("core/tests/integration/typed_modules", app / "query", ("selected.vive",))
+    archived("surface/tests/libraries/utf8/controls", app / "custom", ("error-zero.vive",))
+    target = app / "query/selected.vive"
+    options = ["--core-library", str(app / "custom/error-zero.vive")]
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", target, "--entry", "valid", "--inputs", "hex:41", *options)["value"] is False
+    assert main(["--write", str(target), *options], draft=draft, vive=vive) == 1
 
     # A local provider with the same spelling must keep its own meaning.
     work = work / "shadow"

@@ -1,0 +1,17 @@
+module predicates;
+import std.order as o;
+import std.bytes as b;
+import std.utf8 as u;
+pub domain Limit = word;
+
+pub allowed(view left right:Bytes, limit:Limit) -> Bool {
+  return u.valid(left) && b.equal(left,right) && o.within(Limit(left.len),Limit(1),limit);
+}
+
+pub fn main() -> n:word {
+  a = allowed("a","a",1)?;
+  b = allowed("ab","ac",2)?;
+  c = allowed("\xff","\xff",1)?;
+  d = allowed("ab","ab",1)?;
+  n = ((a * 2 + b) * 2 + c) * 2 + d;
+}

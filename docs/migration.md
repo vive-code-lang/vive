@@ -151,10 +151,16 @@ derive `copy` or `forget`.
 ## Replace draft SDK value wrappers
 
 The draft could load a second standard library for braced source. Its
-wrappers defined their own domains, tags and behavior on refusal. If the
-reader finds one, it identifies the import and suggests the underlying
-operation. Review the patch and finish that conversion by hand. A local
-file that shadowed the SDK keeps its file import.
+wrappers defined their own domains, tags and behavior on refusal.
+Migration replaces bundled `std.order` calls with `min`, `max`,
+comparisons and inclusive membership tests. If the caller only needs
+[byte equality or UTF-8 validity](../tests/migration/sdk_predicates.vive491),
+the patch uses `==` or tests the success of `utf8_validate`.
+A local file that shadowed the SDK keeps its own import.
+
+If the caller needs the wrapper’s domains, tags or a custom worker,
+the tool identifies the import and suggests the underlying operation.
+Review the patch and finish that conversion by hand.
 
 - Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
   and [sorted search](../examples/stdlib/search.vive). For example, failed
@@ -180,9 +186,8 @@ file that shadowed the SDK keeps its file import.
   For [structural keys](../tests/migration/structural_reads.vive491),
   keep the edit on the accumulator or result. For example,
   `equal_ref_owner(edit a b same)?` becomes `equal_ref_owner(a b, edit same)?`.
-- Replace the old order and word helpers with comparisons or a loop over
-  the span. For endian reads and writes, preserve the byte width, offset
-  and short-input behavior.
+- Replace the old word helpers with a loop over the span. For endian
+  reads and writes, preserve the byte width, offset and short-input behavior.
 
 ## Distinguish refusal from a trap
 

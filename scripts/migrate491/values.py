@@ -73,6 +73,7 @@ class Module:
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
         self.workers = {}
+        self.scalar_calls = {}
         self.needs_result = False
 
     def target(self, name):
@@ -205,6 +206,17 @@ class Function:
         name = e["name"]["text"]
         key = m.target(name)
         result = self.expr_type(e)
+        if op := m.scalar_calls.get(name):
+            args = [self.expr(arg, nested=True) for arg in e["args"]]
+            if op == "valid":
+                return f"{m.validator}({args[0]})?"
+            if op in ("min", "max"):
+                if op in m.modes or op in m.frames or op in m.domains:
+                    raise Review(f"rename {op} to keep the imported ordering operation")
+                return f"{op}({', '.join(args)})"
+            if op == "within":
+                return f"({args[0]} in {args[1]}..={args[2]})"
+            return f"({args[0]} {'<' if op == 'less' else '=='} {args[1]})"
         if name.startswith("lane.") and "lane" not in m.imports:
             call = self.lane(e)
             return f"{result}({call})" if result in m.domains else call
@@ -572,6 +584,14 @@ def prepare(src):
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}
+    module.scalar_calls = src.scalar_calls
+    if "valid" in module.scalar_calls.values():
+        module.validator = fresh(module.names, "utf8_valid")
+        worker = src.qualifiers["std.utf8"] + ".utf8_validate"
+        src.replace(len(src.text), len(src.text),
+                    f"\nfn {module.validator}(input:bytes):bool\n"
+                    f"  if try invoke {worker}(input, count, error) return true\n"
+                    "  return false\n")
     module.foregrounds = {tuple(point) for point in src.trace("foreground")}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     functions = {i for i, d in decls.items() if d["kind"] == "function"}
