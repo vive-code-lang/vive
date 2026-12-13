@@ -1,6 +1,6 @@
-import ../../../../core/std/owned_vector.vive
+import std.owned_vector (vector_init, vector_push, vector_pop, vector_drop)
 
-proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
+pub proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
   locals values:buffer<word> item:word
   call vector_init<word> values cap -> ready refused
 ready:
