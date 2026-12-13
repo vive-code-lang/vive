@@ -87,6 +87,16 @@ pub fn choose(x:word) -> result:word
         app.write_text(row + "\n")
         result = subprocess.run([BIN / "vive", "check", app], capture_output=True, text=True)
         assert result.returncode == 1 and error in result.stderr, result
+    (work / "schema.vive").write_text("pub host Row value:word\n")
+    app.write_text("""import schema as s (Row as Item)
+pub proc first in rows:slice.Item value?:word ok = value err =
+  locals row:Item
+  get row rows 0 ?
+  field value row s.Row.value
+  return ok
+end
+""")
+    subprocess.run([BIN / "vive", "check", app], check=True, capture_output=True)
 
 
 def typed_template_paths(work):

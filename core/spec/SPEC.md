@@ -172,6 +172,11 @@ one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+
+Physical procedures use the same names. After `import schema as s (Row as Item)`,
+`rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
+`field amount row Item.amount` resolves the record and keeps the field name.
+
 Use the same selection or re-export for a code family or table.
 For example, `import sensor (Field as Channel)` gives `Channel`
 the original member order and column values. Names used to define
