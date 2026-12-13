@@ -85,3 +85,10 @@ class NumericPredicates(PackageCase):
             self.assertEqual(row['result'], expected)
         for name in ('fixed-domain-result', 'unused-private-predicate', 'unused-public-predicate'):
             request('check', path=CONTROLS / (name + '.vive'))
+
+    def test_computed_arguments_keep_their_width_under_name_shadowing(self):
+        path = CONTROLS / 'lexical-width.vive'
+        for entry in ('run', 'typed'):
+            for inputs, expected in (([1, 255], True), ([255, 1], False)):
+                row = request('run', path=path, entry=entry, inputs=inputs)['observation']
+                self.assertIs(row['result'], expected)

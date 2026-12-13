@@ -33,6 +33,17 @@ The predicate’s result gives no evidence about `T`. The
 default to `word`. When [no input supplies a type](controls/only-bool-auxiliary.vive),
 supply it explicitly, as in `flag<u8>(true)?`.
 
+In the [width example](controls/lexical-width.vive), a domain and a
+type parameter share the name `Bool`. The two conversions to `i16`
+determine the type of the comparison. The enabling flag and result
+have type `bool`.
+
+```sh
+./vive run surface/tests/inference/numeric-predicates/controls/lexical-width.vive --entry run --inputs '[1,255]'
+```
+
+The signed difference is −254, so the result is true.
+
 A [match](controls/match-anchor.vive) can infer `bool` from two different
 predicates. Here the payload and limit give both calls type `Count`.
 
