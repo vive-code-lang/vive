@@ -17,7 +17,7 @@ private def emptyFields (records : List Record) (ty : Ty) : Result (List (PlaceS
   match ty with
   | .boolean | .word | .octet | .fp _ | .buf _ | .slots _ => return []
   | .integer d =>
-    unless d.contains 0 do throw (missing ())
+    unless d.storage.contains 0 do throw (missing ())
     return []
   | .array count e => return if count == 0 then [] else [(.each count,e,none)]
   | .named name args =>

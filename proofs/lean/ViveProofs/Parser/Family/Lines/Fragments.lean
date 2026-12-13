@@ -59,9 +59,14 @@ private theorem binding (env : Environment e) (fallback : Single d) : Single (e.
 open Vive.Surface.Frame.FamilyFragment in
 private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single nm) : Single (bindingHead nm e v) := by
   unfold bindingHead
-  cases v.type? with
-  | none => exact n.append (by decide)
-  | some ty =>
+  cases v.binding with
+  | place => exact ((by decide : Single "place ").append n).append (by decide)
+  | constant => exact ((by decide : Single "static ").append n).append (by decide)
+  | value ty =>
+    cases ty
+    · exact ((by decide : Single "").append n).append (by decide)
+    rename_i ty
+    simp only [introducer,String.empty_append]
     have valid : Vive.Identifier.valid ty.val := (Bool.and_eq_true_iff.mp ty.property).1
     have written := name ((Grammar.Lexical.name_iff ty.val).mp valid)
     apply Single.append _ (by decide : Single " := ")
@@ -71,10 +76,27 @@ private theorem binder {e : Inputs} (env : Environment e.bindings) (n : Single n
     · exact written
 
 open Vive.Surface.Frame.FamilyFragment in
+private theorem default_saved {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u)
+    (mem : v ∈ u.values.toList) (eq : (withDefault u v).supplied? = some (text,roles)) : Single text := by
+  unfold withDefault at eq
+  split at eq
+  · exact values v mem text roles eq
+  · cases yes : v.supplied? with
+    | none => simp [yes] at eq
+    | some pair =>
+      rw [yes] at eq
+      have spelled := congrArg Prod.fst (Option.some.inj eq)
+      simp only [marking] at spelled
+      rw [←spelled]
+      apply substituted_text (values v mem pair.1 pair.2 yes)
+      exact List.foldlRecOn (motive := Environment) _ _ env (fun _ prev _ _ => prev.erase _)
+
+open Vive.Surface.Frame.FamilyFragment in
 private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindings) (values : Saved u) (h : Single r.text) :
     OutputRows (initializers u r) := by
   intro row hit
-  obtain ⟨v,mem,rfl⟩ := List.mem_map.mp hit
+  obtain ⟨raw,mem,rfl⟩ := List.mem_map.mp hit
+  let v := withDefault u raw
   have body : Single ((r.text.drop v.start).take (v.stop-v.start)) := by
     unfold Single
     rw [take_eq,show (r.text.drop v.start).toList = r.text.toList.drop v.start from Text.drop_eq ..]
@@ -84,12 +106,13 @@ private theorem assigned {u : DeclarationFamily.Use} (env : Environment u.bindin
     rw [take_eq]; exact fun m => h (List.mem_of_mem_take m)
   have begin_ (xs : Thunk (Std.HashSet String)) := (indentation_ (r:={r with text:=r.text.take v.start}) cut).append
     (binder (v:=v) (e:=⟨u.bindings,xs⟩) env (binding (key:=v.formal) env (by decide : Single "")))
+  change Single (captured r _ v).text
   rw [captured_text]
   cases eq : v.supplied? with
   | none => exact ((begin_ _).append body).append (by decide : Single "")
   | some pair =>
     obtain ⟨text,roles⟩ := pair
-    exact ((begin_ _).append (values v mem text roles eq)).append (by decide : Single "")
+    exact ((begin_ _).append (default_saved env values mem eq)).append (by decide : Single "")
 
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Prepared fs) (line : Single r.text) :
     OutputRows kids := by

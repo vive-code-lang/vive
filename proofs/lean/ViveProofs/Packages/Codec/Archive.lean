@@ -29,6 +29,7 @@ payload_codec EarlySuccess
 record_codec CallSummary
 payload_codec CallSummary
 variant_codec Requirements.Property
+variant_codec Requirements.IntegerLimit
 record_codec ProcInstance
 payload_codec ProcInstance
 variant_codec Requirements.Predicate

@@ -68,8 +68,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
       | .ok xs => pure xs.toArray
       | .error why => problem t why
     | .forwarded => do
-      let s ← get
-      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+      let mode := (← get).inputViews.forwardedMode callee
       let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
       pure expanded.toArray
   -- Several source groups can cover just the required prefix.

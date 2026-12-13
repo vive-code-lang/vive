@@ -259,6 +259,15 @@ The scalar C validator checks both assignments when the compiler emits an adjace
 
 **Fixed integers.** The types `i8`, `i16`, `i32` and `i64` are signed. Their unsigned counterparts use `u`, including the octet `u8`. `word` remains distinct. `range<low,high>` selects the narrowest containing integer, signed when low is negative. `range<low,high,i32>` selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.
 
+A [nominal integer domain](../../surface/spec/SPEC.md#fixed-integers-and-ranges)
+carries its defining name through slot typing, transparent aliases and
+specialization. `domain T = u8` uses an unsigned eight-bit scalar. For
+`domain T = lo..hi` the last legal value is `hi - 1`. For `lo..=hi`
+it is `hi`. These intervals use signed or unsigned 64-bit storage according
+to the sign of `lo`. Bit operations, shifts and wrapping arithmetic need a
+destination with a declared width. The native ABI uses the scalar's storage
+representation and checks interval bounds.
+
 A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. [Integer operations and examples](../tests/integration/integers/README.md)
 
 A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare `-` is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as `0` or `-0`. [Reader](../Vive/Core/Decimal.lean) · [Exact signed grammar](../../proofs/lean/ViveProofs/Text/Signed.lean)
@@ -1237,7 +1246,7 @@ the last two hold owners. All four start vacant. A type applies back to
 the preceding untyped names on the same row. An initializer such as
 `table:bytes=palette` binds only the named slot. [Division example](examples/literal-divmod.vive)
 
-Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits structural key operations, while `T:ord` permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in `call vector_push<Reading> vec item -> yes no`, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type `buffer<word>` can determine `T` for a formal `buffer<T>`. A parameter absent from all formals needs an explicit argument, as in the [byte-window `read_pair<word>` call](../bench/byte-windows/native.vive). Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.
+Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits structural key operations, `T:ord` permits comparison through shared references, and `T:integer` requires an integer type even when the procedure only forwards it. A call supplies its physical arguments. It can spell the entire type list, as in `call vector_push<Reading> vec item -> yes no`, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type `buffer<word>` can determine `T` for a formal `buffer<T>`. A parameter absent from all formals needs an explicit argument, as in the [byte-window `read_pair<word>` call](../bench/byte-windows/native.vive). Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.
 
 In a checked storage procedure header, `val name:word` accepts a live word. At entry, the body receives a private copy under the declared name. The body may overwrite or drop the copy. A jump back to the first source label continues with the current copy. On `return ok` and `return err`, the caller keeps the original word even when the exit list omits it. Other formals follow their declared write-back and occupancy rules on each exit.
 
@@ -1682,9 +1691,9 @@ byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 layout-entry = NAME, ":", byte-layout ;
 storage-layouts = "layouts", NAME, layout-entry, { layout-entry }, NL ;
 layout-use = byte-layout | NAME | NAME, ":", NAME ;
-storage-map = [ "private" ], "map", LAYOUT-NAME, [ "reverse" ],
+storage-map = [ "pub" ], "map", LAYOUT-NAME, [ "reverse" ],
               ( layout-use, layout-use | "inplace", layout-use ),
-              NAME, [ "with", ( "word" | "bytes" ) ], NL ;
+              NAME, [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -4368,10 +4377,16 @@ A map applies a mapper to unsigned elements in a declared byte layout.
 
 | Declaration | Arguments | Visitation |
 | --- | --- | --- |
-| `[private] map name [reverse] input-layout output-layout mapper` | Read-only `src:bytes`, writable `dst:mutbytes`, vacant word result | Destination advances from the start. With `reverse`, source starts at the last element. |
-| `[private] map name inplace layout mapper` | Exclusive `plane:mutbytes`, vacant word result | Each element replaces its own input in forward order. |
+| `[pub] map name [reverse] input-layout output-layout mapper` | Read-only `src:bytes`, writable `dst:mutbytes`, vacant word result | Destination advances from the start. With `reverse`, source starts at the last element. |
+| `[pub] map name inplace layout mapper` | Exclusive `plane:mutbytes`, vacant word result | Each element replaces its own input in forward order. |
 
-Both forms declare a nongeneric procedure. Add `with word` or `with bytes`
+Both forms declare a private nongeneric procedure. Use `pub map` to export it.
+The generated loop calls the mapper and follows the same spawn rules as a
+written procedure. A public map whose mapper requires authority must end in
+`!{spawn}`, after any context option. A private map infers the requirement
+unless the declaration ends in `!{}` or `!{spawn}`.
+
+Add `with word` or `with bytes`
 after the mapper name to place a live context argument immediately before
 the result. The mapper must be nongeneric and retain the element word and
 any context on both ordinary exits. It can allocate, refuse or fault.

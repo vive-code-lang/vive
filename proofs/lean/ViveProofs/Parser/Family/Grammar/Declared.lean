@@ -13,7 +13,7 @@ open Declared (Signature UseSpec Document)
 
 namespace Form
 
-private theorem headSyntax (valid : Schema g) (src : Input s) (h : Signature kind s pair t) :
+private theorem headSyntax (valid : Schema g) (src : Input s) (h : Signature kind assembly s pair t) :
     Syntax g (ref "template-head") (advance s) t := by
   obtain ⟨⟨_,id⟩,_,ns⟩ := h
   have word_ := Syntax.ident (g:=g) (src.plain.advance _ id)
@@ -26,7 +26,7 @@ private theorem headSyntax (valid : Schema g) (src : Input s) (h : Signature kin
   next =>
     exact (word_.seq (plain_names valid src.advance.advance ns)).grant (valid.forms _ _ (by simp [named]))
 
-theorem signature (valid : Schema g) (src : Input s) (h : Signature kind s pair t) :
+theorem signature (valid : Schema g) (src : Input s) (h : Signature kind assembly s pair t) :
     Syntax g (ref (definitionName kind)) s t := by
   have hd := headSyntax valid src h
   have tag := Syntax.literal (g:=g) h.1.1
@@ -99,7 +99,7 @@ theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :
   simpa [pos,List.dropLast_eq_take] using h.slice end_
 
 theorem header_syntax (valid : Schema g) (h : readLine (header kind) path text n = .ok pair) :
-    ∃ ts, Scanned path text n ts ∧ Whole (Signature kind) path ts pair ∧
+    ∃ ts, Scanned path text n ts ∧ Whole (Signature kind false) path ts pair ∧
       Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,sig,end_⟩ := Declared.header_iff.mp h
   exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan) sig) end_⟩

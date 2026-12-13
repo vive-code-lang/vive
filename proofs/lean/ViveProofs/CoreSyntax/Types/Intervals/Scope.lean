@@ -9,22 +9,36 @@ open Arithmetic (Representable)
 
 open Vive.Frontend
 
-def Sources (aliases : List Alias) := ∀ a ∈ aliases, Parsed a.rhs
+def Sources (aliases : List Alias) := ∀ a ∈ aliases, Target a.rhs
 
-private theorem raw (ok : parseAlias loc words = .ok a) : Parsed a.rhs := by
-  unfold parseAlias at ok
-  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
-  dsimp only at ok
-  split at ok
-  · obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
-    dsimp only at ok
-    split at ok
-    · cases ok
+theorem declared (ok : IntType.declared n spec = .ok ty) : Representable ty.storage := by
+  unfold IntType.declared at ok
+  split at ok <;> try contradiction
+  · split at ok <;> try contradiction
+    cases ok; exact full _
+  · split at ok <;> try contradiction
+    split at ok <;> try contradiction
     simp only [pure_bind] at ok
+    split at ok <;> try contradiction
+    split at ok <;> try contradiction
+    cases ok
+    simp_all [Representable,IntType.storage]
+
+private theorem raw (ok : parseAlias loc words = .ok a) : Target a.rhs := by
+  unfold parseAlias at ok
+  split at ok <;> try contradiction
+  · obtain ⟨⟨_,_⟩,_,eq⟩ := bind_ok ok
+    cases eq; exact .packedBytes
+  · obtain ⟨_,_,ok⟩ := bind_ok ok
+    simp only [pure_bind] at ok
+    split at ok <;> try contradiction
     obtain ⟨_,read,eq⟩ := bind_ok ok
-    cases eq
-    exact parsed read
-  cases ok
+    cases eq; exact .integer (declared read)
+  · obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
+    simp only [pure_bind] at ok
+    split at ok <;> try contradiction
+    obtain ⟨_,read,eq⟩ := bind_ok ok
+    cases eq; exact parsed read
 
 theorem assembled (start : Templates scope) (src : Sources aliases) (run : scope.bindAliases aliases = .ok out) :
     Templates out := by

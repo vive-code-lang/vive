@@ -1,4 +1,4 @@
-import Vive.Source.Signature.Types
+import Vive.Source.Signature.Modes
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Source.Ambient
@@ -45,6 +45,7 @@ structure MapHeader where
   mapper : String
   capture : Option MapCapture
   reverseInput : Bool
+  spawn? : Option Bool
 
 def MapHeader.readCapture : List String → Result (Option MapCapture)
   | [] => pure none
@@ -57,14 +58,17 @@ def MapHeader.parse (args : List String) : Result MapHeader := do
   let name :: layouts := args | throw message
   let reverseInput := layouts.head? == some "reverse"
   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
+  let (spawn?,opts) := Source.splitSpawn opts
   let capture ← readCapture opts
   let mapper ← identifier mapper
-  return {name, src, dst, mapper, capture, reverseInput}
+  return {name, src, dst, mapper, capture, reverseInput, spawn?}
 
 def MapHeader.worker (h : MapHeader) (ln : Line) (isPrivate : Bool)
     (variant : String × ByteLayout × Option ByteLayout) : RawProc :=
   let (name, input, separateOutput) := variant
-  let spec := { input, separateOutput, mapper := h.mapper, capture := h.capture, reverseInput := h.reverseInput : MapSpec }
+  let spec : MapSpec := {
+    input, separateOutput, mapper := h.mapper, capture := h.capture
+    reverseInput := h.reverseInput, spawn? := Source.spawnPermission isPrivate h.spawn?}
   { header := ln, name, sig := [], isPrivate, byteMap := some spec }
 
 def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do

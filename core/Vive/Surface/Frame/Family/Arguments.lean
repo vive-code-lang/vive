@@ -13,15 +13,6 @@ def moreParameters : Parse Bool := do
   let next := (← peek).text
   return next != "local" && next != "<eof>"
 
-def annotation (statements : Bool) : Parse Bool :=
-  if statements then accept ":" else pure false
-
-def input (marked : Bool) : Parse TemplateInput := do
-  if !marked then return .text
-  let t ← take
-  let some item := TemplateInput.annotated? t.text | syntaxError t "expected expr or a type name"
-  return item
-
 /-- Mark tokens in the resulting value, including the spaces retained
     between cells of a compact table row. -/
 def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks := Id.run do
@@ -75,20 +66,18 @@ def valueSpan (bare : Bool) : Parse Unit := do
   if i == s.pos then syntaxError (← peek) "expected a fragment input"
   set {s with pos := i}
 
-structure Operand where
-  key : String
+structure Operand extends TemplateFormal where
   text : String
   begin_ : Cursor
   last : Cursor
-  input : TemplateInput
   supplied? : Option LocalMarks := none
 
 def Operand.capture? (x : Operand) : Option Capture :=
-  if let .capture ty := x.input then
+  if let .capture binding := x.input then
     let ts := x.begin_.tokens
-    let last := ts[x.last.pos-1]!
-    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.endColumn - 1,
-      x.supplied?.map (x.text,·),ty⟩
+    let start := (atToken ts x.begin_.pos).column-1
+    let stop := if x.last.pos == x.begin_.pos then start else ts[x.last.pos-1]!.endColumn-1
+    some ⟨x.key,start,stop,x.supplied?.map (x.text,·),binding⟩
   else none
 
 /-- Keep each token and its adjacency. A single separating space also
@@ -107,20 +96,39 @@ def textual : Parse String := do
   else valueSpan true
   return tokenText s (← get).pos
 
-/-- Both kinds of template can default text. Only fragments capture runtime values. -/
-def formalInput (statements : Bool) : Parse TemplateInput := do
-  if ← accept "=" then return .fallback (← textual)
-  if statements then input (← annotation statements) else return .text
+def mode? : String → Option TemplateInput
+  | "syntax" => some .text
+  | "place" => some (.capture .place)
+  | "static" => some (.capture .constant)
+  | _ => none
 
-def formal (statements : Bool) : Parse TemplateFormal := do
+def mode (runtime : Bool) : Parse (Option TemplateInput) := do
+  if !runtime then return some .text
+  let chosen := mode? (← peek).text
+  if chosen.isSome then discard take
+  return chosen
+
+/-- Only the ordinary runtime binder takes a type annotation. -/
+def formalInput (chosen : Option TemplateInput) : Parse TemplateInput := do
+  if let some input := chosen then return input
+  unless ← accept ":" do return .capture (.value none)
+  let t ← take
+  if h : validName t.text then return .capture (.value (some ⟨t.text,h⟩))
+  syntaxError t "expected a fragment input type"
+
+def fallback : Parse (Option String) := do
+  if ← accept "=" then return some (← textual)
+  return none
+
+def formal (runtime : Bool) : Parse TemplateFormal := do
+  let chosen ← mode runtime
   let key ← Family.parameter false
-  let kind ← formalInput statements
-  return ⟨key,kind⟩
+  return ⟨key,← formalInput chosen,← fallback⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
   if paren then accept "," else moreParameters
 
-def optional (f : TemplateFormal) := f.input matches .fallback _
+def optional (f : TemplateFormal) := f.default?.isSome
 
 def trailing (fields : List TemplateFormal) :=
   (fields.dropWhile fun f => !optional f).all optional
@@ -142,9 +150,9 @@ def formals (statements : Bool) : Parse (Array TemplateFormal) := do
     unless ← moreParameters do return #[]
     listFormals statements false
 
-def header (statements : Bool) : Parse (Token × Array TemplateFormal) := do
+def header (statements : Bool) (assembly := false) : Parse (Token × Array TemplateFormal) := do
   expect (if statements then "fragment" else "family")
-  return (← identifier,← formals statements)
+  return (← identifier,← formals (statements && !assembly))
 
 def localName : Parse String := do
   if ← accept ".." then return ".."
@@ -155,8 +163,8 @@ def moreLocals : Parse Bool := do
   discard (accept ",")
   return true
 
-def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
-  let (name,args) ← header statements
+def definition (statements assembly : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+  let (name,args) ← header statements assembly
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
   let keys ← Family.series localName moreLocals
@@ -167,7 +175,7 @@ def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Opt
 def reader (statements assembly exported : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
   if exported then expect "pub"
   if assembly then expect "asm"
-  definition statements
+  definition statements assembly
 
 def spelling (capture bare : Bool) : Parse String :=
   if capture then do
@@ -178,7 +186,7 @@ def spelling (capture bare : Bool) : Parse String :=
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
   let text ← spelling f.input.captured (bare || f.key == "..")
-  return ⟨f.key,text,start,← get,f.input,none⟩
+  return ⟨f,text,start,← get,none⟩
 
 def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
   | [] => pure []
@@ -214,10 +222,10 @@ def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
   let (raw,roles) := binding origin f.key
   let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
-  return {gap with key := f.key, text, input := f.input, supplied? := some roles}
+  return {gap with toTemplateFormal := f, text, supplied? := some roles}
 
 def provided (fields : List TemplateFormal) (i n : Nat) :=
-  fields.take i ++ [⟨"..",.capture none⟩] ++ fields.drop (i+n)
+  fields.take i ++ [⟨"..",.capture (.value none),none⟩] ++ fields.drop (i+n)
 
 def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : List TemplateFormal) : Option (List Operand) := do
   let gap ← args[i]?
@@ -241,12 +249,12 @@ def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
 def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateFormal → Option (List Operand)
   | [] => some []
   | f::fs => do
-    let .fallback src := f.input | none
-    let value := Substitution.text src env
+    let some src := f.default? | none
+    let value := if f.input.captured then src else Substitution.text src env
     -- Imported declarations also supply defaults. Keep the expansion on one row.
     guard (!value.contains '\n')
     let rest ← fillDefaults s (env.insert f.key value) fs
-    return ⟨f.key,value,s,s,f.input,none⟩ :: rest
+    return ⟨f,value,s,s,some []⟩ :: rest
 
 def explicitCount (paren : Bool) (s : Cursor) :=
   (suffix paren s s.tokens.size).length

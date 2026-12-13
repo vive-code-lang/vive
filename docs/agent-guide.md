@@ -133,7 +133,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 ## 3. Choose arithmetic before writing expressions
 
-`word` is unsigned 64-bit. Use `u8 u16 u32 u64 i8 i16 i32 i64 bool f32 f64`. Conditions require `bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds and storage. `type Index = word` aliases word.
+`word` is unsigned 64-bit. Use `u8` through `u64`, `i8` through `i64`, `bool f32 f64`. Conditions require `bool`. Test integers with `n != 0`. `type Delta = range<-60,60,i16>` fixes inclusive bounds. `domain Port = u16` requires explicit conversion. `domain Rank = 1..10` ends at 9, `1..=10` at 10. Convert intervals before bit operations.
 
 ### Range, width and order of evaluation
 
@@ -483,16 +483,15 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 
 | Expression | Meaning |
 | --- | --- |
-| `src[first,count]` | Start and **length**. Empty windows may start at the end. |
-| `src[first..stop]` | Start and **exclusive end**. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
-| `edit dst[offset,size]` | Lend an exclusive window. |
+| `src[first,count]` | Start and length. Empty windows may start at the end. `edit` lends exclusively. |
+| `src[first..stop]` | Exclusive end. Either bound can be omitted. |
 | `src.u32le[i]`, `src.u32le[@i]` | Read at byte `4*i` or byte `i`. |
-| `dst.u16be[@at] = value` | Field and value must fit. |
-| `s:bytes<u24be>` | `s[i]` starts at byte `3*i`, `s[@i]` at byte `i`. `.len` counts whole cells, `.stride` is 3, `.bytes` includes tails. |
-| `for i, v in src.u32le` | Cell index and decoded word. Check tails first. |
+| `dst.u16(order)[@at] += n` | Zero selects little endian, otherwise big endian. Field and result must fit. |
+| `s:bytes<u24be>` | Same indexing. `s.stride` is 3, `s.len` counts whole cells, `s.bytes` includes tails. |
+| `for i, v in src.u32le` | Cell index and word. Skips tails. |
 | `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells, respectively. |
 
-Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Aliases like `type LE32 = bytes<u32le>` keep the same units. `[@a + b]` counts bytes. Read `i16.from_bits(src.u16le[i])`. Store `dst.u16le[i] = u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
+Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Aliases like `type LE32 = bytes<u32le>` keep these units. Read `i16.from_bits(src.u16le[i])`. Store `u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
 
 `layout.vive`
 
@@ -1102,7 +1101,7 @@ fn compare(start count stride) -> a b high
   return history[0].reads history[0].writes history[0].peak
 ```
 
-Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors use the same forwarding rules as calls.
+`Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors forward like calls.
 
 Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
 
@@ -1111,15 +1110,15 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | Context | Meaning of the range |
 | --- | --- |
 | `f(..)?` | Forward required names. Optional inputs use defaults. Write `item: move item` for a transfer. |
-| `f(a, .., z)?` | Fill the middle gap. Use the comma after bare `..` before a positional value. |
-| `f(..row, n: limit)?` | Read fields by path, e.g. `row.group.x`. Use defaults for missing options. Override n. |
-| `f(..0)?`, `return ..0` | Repeat a checked literal for the missing inputs or results. Different from defaults. |
+| `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
+| `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. Labels override. Name frame destinations. |
+| `f(..0)?`, `return ..0` | Initialize each missing place independently. |
 | `signature Pair(edit a b:word)` | Splice `..Pair` into another input list. |
 | `signature Read(x:word): word` | Reuse with `fn peek: Read = x`. |
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(.., b: 9)?` uses 1 for a even if a is visible. Write `a: a` to use that local. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(.., b: 9)?` uses 1 for a. Write `a: a` to override. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
@@ -1184,7 +1183,7 @@ Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit
 
 ### Specialize an algorithm by type
 
-Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations or specialize as `first<u8>(rows)?`. Typed arguments determine literal widths. Widen before arithmetic. Use `T:key`, `T:ord` or `T:float` for key, order or float operations.
+Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations or specialize as `first<u8>(rows)?`. Typed arguments determine literal widths. `fn advance<T:integer>(x:T):T => x + 2` refuses outside the caller’s range. Widen before arithmetic. Other bounds include `T:key`, `T:ord` and `T:float`.
 
 `weight.vive`
 
@@ -1338,7 +1337,7 @@ fn rgb(i:word): word
 `lanes.vive`
 
 ```vive
-fragment Clamp(dst, input:word, ceiling:word) local ..
+fragment Clamp(place dst, input, ceiling:word) local ..
   capped := min(input, ceiling)
   dst = capped
 
@@ -1357,12 +1356,12 @@ pub family Caps(rows)
 
 instantiate Caps(Limits)
 
-fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
+pub fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a template. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
+Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and share the caller’s refusal path.
 
-- Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
+- `x` or `x:T` saves one value. `place dst` binds one path. Both initialize in order before the body. `static n` binds a constant. `syntax term` passes a name or repeated, possibly skipped expression. Group compound arguments. Defaults can read earlier inputs. `local ..` hides simple declarations and loop binders. List private destinations written only by calls.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
@@ -1552,7 +1551,7 @@ pub distance(a b:N) -> N {
 }
 ```
 
-Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Use `v:Choice := Both(pair);` or `v := Choice.Both(pair);`. Imported sums take the qualifier, e.g. `r.Choice.Both(pair)`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. `T.min` and `T.max` use the caller’s interval. Bounds allow limits, e.g. `domain NonZero = 1..word.max;`. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and byte or word views. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
+Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Use `v:Choice := Both(pair);` or `v := Choice.Both(pair);`. Imported sums take the qualifier, e.g. `r.Choice.Both(pair)`. Bounds allow limits, e.g. `domain NonZero = 1..word.max;`. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and byte or word views. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
 
 ## 14. Borrow data and bind operations in value modules
 

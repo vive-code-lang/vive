@@ -103,7 +103,7 @@ structure Projection where
 /-- Byte loans expose every bit of the selected object. -/
 def bytePlain : ObjectShape → Bool
   | .scalar .word | .scalar .octet | .scalar (.fp _) => true
-  | .scalar (.integer d) => d.unrestricted
+  | .scalar (.integer d) => d.storage.unrestricted
   | .scalar _ => false
   | .array _ elem => elem.bytePlain
   | shape@(.product _ fields) => fields.attach.all (fun f => f.val.bytePlain) &&

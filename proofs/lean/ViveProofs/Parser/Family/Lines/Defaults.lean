@@ -47,7 +47,7 @@ private theorem original (h : Single (Substitution.text src env)) : Single src :
   | some v => exact parts_clean _ _ mem pick non
 
 private def SingleDefault (x : Operand) :=
-  ∀ src, x.input = .fallback src → x.begin_.pos = x.last.pos → Single src
+  ∀ src, x.default? = some src → x.begin_.pos = x.last.pos → Single src
 
 private theorem given (h : Declared.Chosen p sep params s xs t) : ∀ x ∈ xs, SingleDefault x := by
   induction h with
@@ -65,9 +65,11 @@ private theorem defaults (h : Declared.Defaults s env fs xs) : ∀ x ∈ xs, Sin
     obtain ⟨src,eq,one,_,more,rfl⟩ := h
     refine List.forall_mem_cons.mpr ⟨?_,ih more⟩
     intro value v _
-    have same : value = src := TemplateInput.fallback.inj (v.symm.trans eq)
+    have same : value = src := Option.some.inj (v.symm.trans eq)
     subst value
-    exact original one
+    split at one
+    · exact one
+    · exact original one
 
 private theorem inserts (h : Declared.Inserts origin gap fs xs) (wide : gap.last.pos = gap.begin_.pos + 1) :
     ∀ x ∈ xs, SingleDefault x := by
@@ -107,16 +109,16 @@ theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) p
   split at m
   · simp at m
   · obtain ⟨v,have_,hit⟩ := List.mem_filterMap.mp m
-    cases b : v.input <;> simp [b] at hit
+    cases b : v.default? <;> simp [b] at hit
     obtain ⟨pos,rfl⟩ := hit
-    exact arranged hs v have_ _ b pos
+    exact arranged hs v have_ _ b pos.2
 
 theorem Omitted.scoped (h : Omitted u) : Omitted (u.scoped n active) := by
   unfold Omitted DeclarationFamily.Use.scoped
   dsimp only
   split <;> exact h
 
-private theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :
+theorem marking (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :
     (DeclarationFamily.markedDefault src env keys).1 = Substitution.text src env := by
   simp only [DeclarationFamily.markedDefault,Substitution.text,Diagnostics.Substitution.scan_eq]
   apply String.ext

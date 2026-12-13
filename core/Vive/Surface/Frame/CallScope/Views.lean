@@ -283,13 +283,15 @@ private def sliceInput (s : Callables) (ty : String) : Bool := Id.run do
   let head := ty.takeWhile fun c => c != '<' && c != '@'
   return (scope.alias? head).isSome && (s.storageType? ty matches some (.slice _))
 
-structure BufferWindows where
-  slice : String → Bool := fun _ => false
-  buffer : Expr → Bool := fun _ => false
+/-- The caller's place types govern both record projections and implicit
+    whole-buffer windows. The independent source reader supplies its own lookup. -/
+structure InputViews where
+  calls : Callables := {}
+  shapes : RecordShapes := {}
+  lookup : String → Option String := fun _ => none
 
-def bufferWindows (s : Callables) (shapes : RecordShapes) (lookup : String → Option String) : BufferWindows :=
-  ⟨s.sliceInput, fun e =>
-    ((shapes.placeEvidence lookup e).bind s.storageType?).any fun ty => ty.referent matches .buf _⟩
+def InputViews.slice (v : InputViews) := v.calls.sliceInput
+def InputViews.fields (v : InputViews) := v.shapes.shapeOf? v.lookup
 
 /-- Assigning a shared descriptor borrows its full range. -/
 def wholeRead? (s : Callables) (ty : String) : Option (String × String) :=
@@ -301,11 +303,12 @@ def wholeRead? (s : Callables) (ty : String) : Option (String × String) :=
 
 /-- A bare or explicitly shared buffer place supplies its initialized
     elements. Work through the ordinary window so its length is read here. -/
-def BufferWindows.cut? (windows : BufferWindows) (formal : Option String) (arg : Expr) : Option Expr := do
-  guard (formal.any windows.slice)
+def InputViews.cut? (views : InputViews) (formal : Option String) (arg : Expr) : Option Expr := do
+  guard (formal.any views.slice)
   let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
   guard (src matches .name .. | .field .. | .index ..)
-  guard (windows.buffer src)
+  let ty ← views.calls.storageType? (← views.shapes.placeEvidence views.lookup src)
+  guard (ty.referent matches .buf _)
   return fullWindow src
 
 structure ViewReads where

@@ -13,7 +13,7 @@ namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
   ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
-    x = {gap with key:=f.key, text, input:=f.input, supplied?:=some (binding origin f.key).2}
+    x = {gap with toTemplateFormal:=f, text, supplied?:=some (binding origin f.key).2}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
@@ -93,15 +93,15 @@ theorem expanded_iff : Reads (readRange origin p fs omitted i) s xs t ↔ Expand
     occupies no tokens. A required argument cannot be supplied here. -/
 def Defaults (s : Cursor) (env : Frame.Substitution.Bindings) : List TemplateFormal → List Operand → Prop
   | [], xs => xs = []
-  | f::fs, xs => ∃ src, f.input = .fallback src ∧
-      let value := Frame.Substitution.text src env
-      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f.key,value,s,s,f.input,none⟩ :: ys
+  | f::fs, xs => ∃ src, f.default? = some src ∧
+      let value := if f.input.captured then src else Frame.Substitution.text src env
+      '\n' ∉ value.toList ∧ ∃ ys, Defaults s (env.insert f.key value) fs ys ∧ xs = ⟨f,value,s,s,some []⟩ :: ys
 
 theorem defaults_iff : Frame.DeclarationFamily.fillDefaults s env fs = some xs ↔ Defaults s env fs xs := by
   induction fs generalizing env xs with
   | nil => simp [Frame.DeclarationFamily.fillDefaults,Defaults,eq_comm]
   | cons f fs ih =>
-    cases h : f.input <;> simp [Frame.DeclarationFamily.fillDefaults,Defaults,h,
+    cases h : f.default? <;> simp [Frame.DeclarationFamily.fillDefaults,Defaults,h,
       Option.bind_eq_bind,Option.bind_eq_some,ih,eq_comm (a:=xs),guard,Bool.eq_false_iff,Text.contains_iff]
 
 theorem Defaults.keys (h : Defaults s env fs xs) : xs.map (·.key) = fs.map (·.key) := by

@@ -116,7 +116,7 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   -- Sibling binary imports may carry the same transitive type header.
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
-  let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
+  let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
   return {s with aliases,hostNames,typeOrigins}
 
@@ -143,11 +143,11 @@ def bindAliases (s : Callables) : Callables :=
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
     {s with aliasScope := some scope}
 
-def enter (s : Callables) (name : String) : Callables := Id.run do
-  if !name.contains '<' then return s
-  let .ok proc := Core.declaredProc name | return s
+def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables × RecordShapes := Id.run do
+  if !name.contains '<' then return (s,shapes)
+  let .ok proc := Core.declaredProc name | return (s,shapes)
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
-  return {s with nominals,parameters := proc.params}
+  return ({s with nominals,parameters := proc.params},{shapes with procedure? := some proc})
 
 private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
   match s.fileScope, c.modulePath with

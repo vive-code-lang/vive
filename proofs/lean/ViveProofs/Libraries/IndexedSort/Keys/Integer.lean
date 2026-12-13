@@ -33,8 +33,8 @@ inductive Plain : Value → Prop
 theorem loaded (h : Loaded (.scalar (.integer d)) x) : Plain x := by
   obtain ⟨bs,off,h⟩ := h
   rw [Objects.Scalar.read] at h
-  let z := d.rep.decode (Objects.Scalar.gather (Objects.Scalar.width (.integer d)) bs off)
-  change (guard (d.contains z) : Option Unit).bind (fun _ => some (integerValue d (intWord z))) = _ at h
+  let z := d.storage.rep.decode (Objects.Scalar.gather (Objects.Scalar.width (.integer d)) bs off)
+  change (guard (d.storage.contains z) : Option Unit).bind (fun _ => some (integerValue d.storage (intWord z))) = _ at h
   obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp h
   cases eq
   unfold integerValue
@@ -130,10 +130,10 @@ theorem compare (body : Body q (code r) 3) (left : Plain x) (right : Plain y) :
     refine At.write (body.site 6) 2 (Words.rank (SignedWord.bias (bits r x)) (SignedWord.bias (bits r y))) rfl ?_
     exact At.finish (body.site 7) (pair x y _) rfl ⟨rfl,rfl,rfl⟩
 
-theorem means (body : Body q (code d.rep) 3) : Means p q (.scalar (.integer d)) (integerOrder d.rep) := by
+theorem means {d : IntType} (body : Body q (code d.storage.rep) 3) : Means p q (.scalar (.integer d)) (integerOrder d.storage.rep) := by
   intro pol m x y left right
   obtain ⟨fuel,run_⟩ := compare (p := p) (pol := pol) (m := m) body (loaded left) (loaded right)
-  exact ⟨fuel,_,run_,Rank.integerKeys _ _ (order d.rep x y) (order d.rep y x)⟩
+  exact ⟨fuel,_,run_,Rank.integerKeys _ _ (order d.storage.rep x y) (order d.storage.rep y x)⟩
 
 end Keys.Integer
 

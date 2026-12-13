@@ -50,11 +50,11 @@ def SatisfiesBounds (p : Checked) (q : CheckedProc) (i : ProcInstance) :=
 private theorem concrete_bounds (ok : check raw = .ok p) (mem : q ∈ p.procs) (params : q.decl.params = []) :
     SatisfiesBounds p q i := by
   have valid := (check_signatures ok q mem {}).2.2.2.1
-  change ∀ n ∈ q.decl.keyParams ++ q.decl.orderParams, n ∈ q.decl.params at valid
+  change ∀ n ∈ q.decl.boundNames, n ∈ q.decl.params at valid
   rw [params] at valid
   have both := List.eq_nil_iff_forall_not_mem.mpr (fun n m => List.not_mem_nil (valid n m))
-  obtain ⟨key,order⟩ := List.append_eq_nil_iff.mp both
-  simp [SatisfiesBounds,Requirements.checkArguments,Requirements.bounds,key,order,pure,Except.pure]
+  have none : q.decl.bounds = [] := List.map_eq_nil_iff.mp both
+  simp [SatisfiesBounds,Requirements.checkArguments,Requirements.bounds,none,pure,Except.pure]
 
 private theorem selected_bounds (checked_ : Requirements.checkInstances p all = .ok ()) (m : i ∈ all)
     (known : p.findProc? i.name = some q) : SatisfiesBounds p q i := by

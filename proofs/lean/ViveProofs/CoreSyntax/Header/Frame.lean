@@ -63,6 +63,21 @@ def authority? (words : List String) : Option Bool :=
 
 def refusal (words : List String) := if (authority? words).isSome then words.dropLast else words
 
+def authorityWords : Option Bool → List String
+  | none => []
+  | some true => ["!{spawn}"]
+  | some false => ["!{}"]
+
+theorem splitSpawn_eq : Vive.Source.splitSpawn ws = (authority? ws,refusal ws) := rfl
+
+theorem suffix (ws : List String) : refusal ws ++ authorityWords (authority? ws) = ws := by
+  cases last : ws.getLast? with
+  | none => simp [refusal,authority?,authorityWords,last]
+  | some w =>
+    obtain ⟨xs,rfl⟩ := List.getLast?_eq_some_iff.mp last
+    by_cases grant : w = "!{spawn}" <;> by_cases empty : w = "!{}" <;>
+      simp [refusal,authority?,authorityWords,grant,empty]
+
 /-- The grammar fixes the whole sequence, including order and mode.
     A clause must have content even when it denotes an empty list. -/
 inductive Frame : List String → Signature → Prop
@@ -80,14 +95,14 @@ theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
   | @frame raw yes tokens items ok no err noOk noErr names places success failure =>
     have a := splitClause_iff.mpr (show Split "ok" (raw ++ "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl, noOk⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl, noErr⟩)
-    simp [Signature.parse, Signature.readEntry, authority?, a, b, items_iff.mpr names, places.read,
+    simp [Signature.parse,splitSpawn_eq, Signature.readEntry, authority?, a, b, items_iff.mpr names, places.read,
       exit_iff.mpr success, bind, Except.bind, pure, Except.pure]
     change (Signature.exit (refusal no) >>= fun e => pure ({entry := items,ok,err := e,spawn? := authority? no} : Signature)) = _
     rw [exit_iff.mpr failure]; rfl
   | @grouped raw yes formals ok no err noClose noErr places success failure =>
     have a := splitClause_iff.mpr (show Split ")" (raw ++ ")" :: "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl,noClose⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl,noErr⟩)
-    simp [Signature.parse, Signature.readEntry, authority?, a, b, grouped_iff.mpr places,
+    simp [Signature.parse,splitSpawn_eq, Signature.readEntry, authority?, a, b, grouped_iff.mpr places,
       exit_iff.mpr success, bind, Except.bind, pure, Except.pure]
     change (Signature.exit (refusal no) >>= fun e => pure ({entry := formals.map Field.slot,ok,err := e,spawn? := authority? no} : Signature)) = _
     rw [exit_iff.mpr failure]; rfl
@@ -95,7 +110,7 @@ theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
 theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
   refine ⟨?_,Frame.read⟩
   intro read
-  simp only [Signature.parse,bind_iff,pure,Except.pure,Except.ok.injEq] at read
+  simp only [Signature.parse,splitSpawn_eq,bind_iff,pure,Except.pure,Except.ok.injEq] at read
   obtain ⟨⟨args,rest⟩,entry,⟨yes,no⟩,exits,_,ok,_,err,rfl⟩ := read
   obtain ⟨rfl,last⟩ := splitClause_iff.mp exits
   unfold Signature.readEntry at entry

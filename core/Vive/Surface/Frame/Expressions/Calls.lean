@@ -304,7 +304,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       -- The temporary denotes the result. Calling the producer may have
       -- changed a cut captured by an earlier window argument.
       saved := {}
-    a := ((← get).bufferWindows.cut? f.type a).getD a
+    a := ((← get).inputViews.cut? f.type a).getD a
     let (arg,mode) := inputOperand a
     -- An unspecified physical input lends storage, including writeback.
     if complete && callee.mode f == .frame then
@@ -573,7 +573,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
 def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArguments := do
   let args ← syntaxP (scopedCallOperands (← get).operand)
   let known ← lookupCall target
-  let buffers := (← get).bufferWindows
+  let buffers := (← get).inputViews
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let selected := !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
     args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..))

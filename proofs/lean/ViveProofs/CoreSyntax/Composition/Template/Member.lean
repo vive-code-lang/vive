@@ -24,7 +24,7 @@ def stream (lines : List String) :=
 def rule (p : Part) : Option String :=
   match words false p.head with
   | "table"::_ | "private"::"table"::_ => some "storage-table"
-  | "map"::_ | "private"::"map"::_ => some "storage-map"
+  | "map"::_ | "pub"::"map"::_ => some "storage-map"
   | "layouts"::_ => some "storage-layouts"
   | "bind"::_ => some "storage-binding"
   | _ => none

@@ -19,11 +19,16 @@ def OperandScope.integerRegister? (scope : OperandScope) (text : String) : Optio
   guard (intLiteral? text).toOption.join.isNone
   return i
 
+def widthAllowed (t : Ty) (op : IntFn) : Bool :=
+  !(t matches .integer (.interval ..)) || (Requirements.IntegerLimit.bits? op).isNone
+
 def integerTarget (scope : OperandScope) (op : IntFn) (i : Nat) : Result IntDomain := do
   if op.compares then
     expectTy (scope.slot i) .boolean
     return .word
-  integerDomain (scope.slot i).ty
+  let ty := (scope.slot i).ty
+  unless widthAllowed ty op do throw (Requirements.noWidth ty)
+  integerDomain ty
 
 def integerSource (scope : OperandScope) (op : IntFn) (target : Ty) (args : List String) : Result Ty := do
   if op.compares || op == .cast || op == .bits then

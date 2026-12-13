@@ -16,32 +16,22 @@ structure Callee where
   signature : Callable
   receiver : Option (Expr × String) := none
   fieldNames : Surface.NamedPlaces
-  sourceFields : Expr → Option Surface.Frame.RecordShape
-  forwardedMode : Source.Formal → Expr → String
+  views : Surface.Frame.Callables.InputViews
   indexedMode : String := ""
   inputGroups : Source.InputGroups := {}
 
 def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
-  let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
-  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence lookup,(·.typeHint true)⟩
+  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence (scope.inputViews ctx).lookup,(·.typeHint true)⟩
 
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
-def sourceFields (ctx : Context) (s : Environment) :=
-  let types := s.types
-  let names := s.scope.names
-  ctx.source.environment.shapes.shapeOf? (fun n => types[names.place n]?)
-
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
-  let fields := s.scope.fieldNames
-  let names := s.scope.names
-  let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c),
-    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx⟩
+    s.scope.fieldNames,inputViews ctx s,"",inputGroups ctx⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
@@ -158,11 +148,11 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   if form matches .named then
     return ← c.signature.namedInputs c.target.toSite fields given Input.term
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
-  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode
+  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) (c.views.forwardedMode c.signature)
 
 private def Callee.inferredInputs (c : Callee) (grouped : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite c.signature.frame.logical
-  c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
+  let field := Input.inferred c.fieldNames c.views.fields grouped c.target.toSite c.signature.frame.logical
+  c.signature.inputs.map (fun f => field f.name (c.views.forwardedMode c.signature f) f.byValue)
 
 private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
@@ -459,7 +449,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
-    let buffers := ctx.calls.bufferWindows scope.shapes (fun n => scope.shapes.placeType? scope.types (scope.names.place n))
+    let buffers := scope.inputViews ctx
     let authored := args.map Input.term
     let original := bufferArguments buffers fields authored
     let st ← get

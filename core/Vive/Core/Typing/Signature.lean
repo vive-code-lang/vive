@@ -66,7 +66,7 @@ def Signature (g : Env) : Prop :=
   let d := g.caller
   let args := d.args.map (·.name)
   d.params.Nodup ∧ (g.slots.toList.map (·.name)).Nodup ∧
-  (d.keyParams ++ d.orderParams).Nodup ∧ (∀ n ∈ d.keyParams ++ d.orderParams, n ∈ d.params) ∧
+  d.boundNames.Nodup ∧ (∀ n ∈ d.boundNames, n ∈ d.params) ∧
   d.yes.Nodup ∧ d.no.Nodup ∧ (∀ name ∈ d.yes ++ d.no, name ∈ args) ∧
   ∀ a ∈ g.slots.toList.zipIdx, let s := a.1
     SlotType g.records d.params s.ty ∧ RootsMatch g s ∧

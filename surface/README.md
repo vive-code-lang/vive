@@ -39,7 +39,7 @@ Use `signature` in the file where you are writing the call. It reports the decla
 ./vive signature core/tests/integration/source_forms/logical_calls.vive --entry pair
 ```
 
-In [this example](../core/tests/integration/source_forms/logical_calls.vive), `low, high = pair(x)` binds the results in their declared order. The explicit form `invoke pair(low, x, high) else refused` passes the places in frame order and branches to `refused` on failure. See [querying a file or package](BUILDING.md#inspect-a-call) for imports and generic procedures.
+In [this example](../core/tests/integration/source_forms/logical_calls.vive), `low, high := pair(x)?` binds the results in their declared order. The explicit form `invoke pair(low, x, high) else refused` passes the places in frame order and branches to `refused` on failure. See [querying a file or package](BUILDING.md#inspect-a-call) for imports and generic procedures.
 
 To read the checked body and its callees in a checkout, use
 [`./vive context FILE --entry NAME --dependencies`](EDITING.md#selected-function-context).

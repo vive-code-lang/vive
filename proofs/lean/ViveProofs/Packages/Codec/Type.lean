@@ -10,6 +10,12 @@ theorem domain (d : IntDomain) : fromJson? (toJson d) = .ok d := by
   cases d with
   | mk r lo hi => cases r with | mk signed_ width => cases width <;> cases signed_ <;> rfl
 
+private theorem integerType (i : IntType) : fromJson? (toJson i) = .ok i := by
+  cases i with
+  | structural d => cases d with | mk r lo hi => cases r with | mk s w => cases w <;> cases s <;> rfl
+  | fixed n r => cases r with | mk s w => cases w <;> cases s <;> rfl
+  | interval => rfl
+
 theorem host (kind : HostView.Kind) : fromJson? (toJson kind) = .ok kind := by
   cases kind <;> try rfl
   rename_i e; cases e <;> rfl
@@ -40,7 +46,7 @@ private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
   case cons t ts ht hs => rw [List.map_cons,List.mapM_cons,ht,hs]; rfl
   case packedBytes w f => exact packedType w f
   all_goals rw [Vive.Compiler.Package.TreeCodec.Reader.decode,write]
-  case integer d => exact structure_ Ty.integer (domain d)
+  case integer d => exact structure_ Ty.integer (integerType d)
   case host k => exact structure_ Ty.host (host k)
   case fp p => cases p <;> rfl
   case array n t ih =>

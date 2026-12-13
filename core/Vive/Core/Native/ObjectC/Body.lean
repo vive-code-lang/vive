@@ -12,7 +12,7 @@ def restrictions (d : IntDomain) :=
 
 def tests : Ty → List Test
   | .boolean => [.flag]
-  | .integer d => restrictions d
+  | .integer d => restrictions d.storage
   | _ => []
 
 def scalar (t : Ty) : Atom := ⟨t,(ObjectShape.scalar t).layout.size,tests t⟩

@@ -46,9 +46,9 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   return ⟨pick,body.down,
     ← RankKey.inspect p pick.proc key⟩
 
-def args (x : Needle v) (node pos : Nat) (hit : UInt64) := #[some v.table,some v.entries,ref x.needle,reg node,reg pos,word hit]
+def args (x : Needle v) (node pos : Nat) (hit : UInt64) := #[ref v.table,ref v.entries,ref x.needle,reg node,reg pos,word hit]
 def base (x : Needle v) (node pos : Nat) (hit : UInt64) (u : Bank) :=
-  (((((u.set 0 (some v.table)).set 1 (some v.entries)).set 2 (ref x.needle)).set 3 (reg node)).set 4 (reg pos)).put 5 hit
+  (((((u.set 0 (ref v.table)).set 1 (ref v.entries)).set 2 (ref x.needle)).set 3 (reg node)).set 4 (reg pos)).put 5 hit
 def midway (x : Needle v) (t : Node v a l h) (pos : Nat) (hit order : UInt64) (u : Bank) :=
   ((base x a pos hit u).set 6 (reg (t.count-1))).put 8 order
 def post (x : Needle v) (t : Node v a l h) (m : Memory) : Post :=

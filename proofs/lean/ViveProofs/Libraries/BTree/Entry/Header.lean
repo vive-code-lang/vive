@@ -50,7 +50,7 @@ def hasShape (op : Method) (rs : List Record) (s : Schema rs) (map : Ty) (args :
   let held := fun t => match layout rs t with | .product [m,.word,k] => m==s.mapTy && k==s.keyTy | _ => false
   let absent := fun t => match layout rs t with | .product [m,.word,.word,k] => m==s.mapTy && k==s.keyTy | _ => false
   match op,args with
-  | .contains,[m,k,.word] | .containsSet,[m,k,.word] => m==map && k==s.keyTy
+  | .contains,[.ref m,.ref k,.word] | .containsSet,[.ref m,.ref k,.word] => m==map && k==s.keyTy
   | .occupied,[t,v,m] => held t && v==s.valueTy && m==map
   | .vacant,[t,m,k] => absent t && k==s.keyTy && m==map
   | .entry,[m,k,a,v,b] | .recover,[m,k,a,v,b] => m==map && k==s.keyTy && held a && v==s.valueTy && absent b
@@ -65,7 +65,8 @@ structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method
 
 def header? (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method) : Option (Header rs p q op) := do
   let ts := q.decl.args.map (·.ty)
-  let m ← ts[op.index]?
+  let receiver ← ts[op.index]?
+  let m := match receiver with | .ref ty => ty | ty => ty
   let s ← Schema.receiver? rs p (op == .containsSet) m
   if eq : hasShape op rs s.val m ts then
     return ⟨s.val,m,s.property,eq,← op.read p q s.val.projection⟩
