@@ -163,6 +163,14 @@ restore the same word at the same index without changing the directory
 or allocating memory. Set `is_empty` borrows the set and returns 1
 exactly when its resident count is zero.
 
+Run the same command with `subset` in place of `find` to check a shared
+set relation. The [word-set model](../Vive/Core/Reference/Library/WordSet/Relation/Model.lean)
+also covers `is_superset` and `is_disjoint`. For two valid sets it proves
+the answer and that both sets and memory stay unchanged. The instruction
+bound uses the larger high water mark (`top`) and the smaller resident
+count (`len`). Vacancies consume scan steps, but only live keys trigger
+lookups in the other set.
+
 `new_map` and `new_set` retain the requested reserve and return the
 new owner on success. Their contracts account for allocation denial
 and release of partial storage. `finish` releases an empty map's

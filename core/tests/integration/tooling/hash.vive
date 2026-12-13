@@ -36,6 +36,9 @@ pub fn shrink(edit set:members.Set<word>, minimum:word)
 pub fn fit(edit set:members.Set<word>)
   members.shrink_to_fit(edit set)?
 
+pub fn subset(left right:&members.Set<word>) -> yes:word
+  yes = members.is_subset(left,right)
+
 pub fn present(set:&members.Set<word> key:&word) -> yes:word
   yes = members.contains(set,key)
 

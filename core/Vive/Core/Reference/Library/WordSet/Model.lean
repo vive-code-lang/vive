@@ -20,7 +20,7 @@ theorem resident (s : Cells) : w∈values s ↔ ∃ i : Nat, s[i]? = some (some 
   · rintro ⟨_,h,rfl⟩; obtain ⟨i,lt,e⟩ := List.getElem_of_mem h
     exact ⟨i,by rw [getElem?_pos s i lt,e]⟩
   · rintro ⟨i,h⟩; exact ⟨some w,List.mem_of_getElem? h,rfl⟩
-private theorem length_le (xs ys : List Nat) (h : xs.Nodup) (s : xs⊆ys) : xs.length ≤ ys.length := by
+private theorem length_le [BEq α] [LawfulBEq α] (xs ys : List α) (h : xs.Nodup) (s : xs⊆ys) : xs.length ≤ ys.length := by
   induction xs generalizing ys with
   | nil => simp
   | cons i is ih =>
@@ -65,6 +65,8 @@ theorem initial (h : c≤limit) (id) : (blank c id).Valid :=
     change (Forest.blank c id).Valid (placeAt c []); rw [e]; exact Forest.initial ..⟩
 theorem length (t : Table) : t.len ≤ t.top := List.length_filterMap_le ..
 theorem Valid.inside (h : t.Valid) : t.len ≤ t.cap := Nat.le_trans t.length h.extent
+theorem Valid.subsetSize (h : t.Valid) {u : Table} (sub : t.items ⊆ u.items) : t.len ≤ u.len :=
+  length_le _ _ h.unique sub
 theorem Valid.index (h : t.Valid) (a : i∈t.path r) : i<t.top := by
   have k := (h.paths.mem r i).mp a
   apply Classical.byContradiction

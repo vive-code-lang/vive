@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Projection
-import Vive.Core.Reference.Library.WordSet.Read.Reader
+import Vive.Core.Reference.Library.WordSet.Relation.Reader
 import Vive.Core.Reference.Library.WordSet.Init.Reader
 import Vive.Core.Reference.Library.WordSet.Clear.Reader
 import Vive.Core.Reference.Library.WordSet.Shrink.Reader
@@ -11,7 +11,8 @@ namespace Vive.Core.Reference.Library.WordSet.Methods
 open Adapter Adapter.Raw
 variable [DecidableEq Instr]
 
-def model := "A consistent word set with distinct residents, valid bucket and free-list links, and 3×capacity<2^64"
+private def invariant := "distinct residents, valid bucket and free-list links, and 3×capacity<2^64"
+def model := "A consistent word set with "++invariant
 private def raw := "Vive.Core.Reference.Library.WordSet."
 def init := rule (raw++"Init.spec") "A word reserve"
   "Returns an empty set at the least legal width covering the request"
@@ -57,6 +58,16 @@ def read (q : WordSet.Read.Query) (success : String) :=
     | _ => "Retains all inputs and memory"
   rule (raw++"Read.spec") model success refusal frame "slots below high water mark"
     (WordSet.Read.spec q) (WordSet.Read.certify? q)
+def relation (q : Relation.Query) :=
+  let condition := match q with
+    | .subset => "every left resident belongs to the right set"
+    | .superset => "every right resident belongs to the left set"
+    | .disjoint => "the sets have no common resident"
+  rule (raw++"Relation.spec") ("Two shared word sets, each with "++invariant)
+    ("Returns 1 if "++condition++", and 0 otherwise") "Always succeeds"
+    "Retains both sets and memory" "max(left.top, right.top) × (1 + min(left.len, right.len))"
+    (Relation.spec q) (Relation.certify? q)
+
 def get : Registry
   | "set_init",[.word] => some init
   | "set_clear",[.word] => some clear
@@ -72,6 +83,9 @@ def get : Registry
   | "set_len",[.word] => some (read .len "Returns the number of resident keys")
   | "set_capacity",[.word] => some (read .cap "Returns the sparse capacity")
   | "set_drop",[.word] => some (read .drop "Releases the set")
+  | "set_is_subset",[.word] => some (relation .subset)
+  | "set_is_superset",[.word] => some (relation .superset)
+  | "set_is_disjoint",[.word] => some (relation .disjoint)
   | "set_contains",[.word] => some (read .contains "Returns 1 iff the key is present")
   | "set_get",[.word] => some (read .get "Borrows the resident matching the query")
   | "set_take",[.word] => some (read .take "Removes and returns the exact resident")

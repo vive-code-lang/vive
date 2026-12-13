@@ -490,7 +490,7 @@ def owned_collections():
                            ("find", "map_get"), ("pop", "map_remove"), ("replace", "set_replace"),
                            ("close", "map_drain_close"), ("finish", "map_release_empty"),
                            ("shrink", "set_shrink_to"), ("fit", "set_shrink_to_fit"),
-                           ("present", "set_contains")):
+                           ("subset", "set_is_subset"), ("present", "set_contains")):
         assert proofs[caller]["status"] == "proved" and proofs[caller]["operation"] == worker
     assert proofs["absent"] is None and proofs["held"] is None
     # The interpreted hash calls follow their key setup in newly allocated PCs.
