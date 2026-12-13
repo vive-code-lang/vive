@@ -5561,26 +5561,24 @@ A record contains all its fields at once. A sum contains the fields of one selec
 In a typed procedure, write `record` for a product and `variant` for a choice of cases. The store example declares an item with a revision and a generic payload. A change either supplies a replacement item or requests deletion. [Typed store](../../core/tests/integration/typed_modules/store.vive)
 
 ```vive
-pub record Item<T> {
-  revision:word;
-  payload:T;
-}
+pub record Item<T>
+  revision:word
+  payload:T
 
-pub variant Change<T> {
-  Set(item:Item<T>),
+pub variant Change<T>
+  Set item:Item<T>
   Delete
-}
 ```
+
+You can also put the cases on one line after `=`, as in `pub variant Change<T> = Set item:Item<T> | Delete`. Both forms number Set as 0 and Delete as 1. The case order also governs static iteration. Any trailing group of payload names takes the current `places:` type. Put `derive` after the last case.
 
 Supply each field once in declaration order. Here `Item<owner>` carries one owner in its payload. In the store's `round_trip` procedure, `Set(move item)` takes the entire item. Matching `event` transfers the item to `replacement` in the `Set` arm. The `Delete` arm has no payload to transfer.
 
 ```vive
-let event:Change<owner>;
-event = Set(move item);
-match event {
-  Set(replacement) => { item = move replacement; }
-  Delete => { goto no_value; }
-}
+event:Change<owner> := Set(move item)
+match event
+  Set(replacement) => item = move replacement
+  Delete => goto no_value
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)

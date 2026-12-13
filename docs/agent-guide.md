@@ -854,7 +854,9 @@ Only its defining module constructs or unpacks a `resource`. Containers holding 
 
 ```vive
 imports std/box
-private variant Chain = Empty | Node key:word rest:Box<Chain>
+opaque variant Chain
+  Empty
+  Node key:word rest:Box<Chain>
 
 fn newest(n:word): word
   using chain:Chain := Empty()
