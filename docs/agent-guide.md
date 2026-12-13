@@ -2,7 +2,7 @@
 
 Design and test **both** exits. Match the compiler revision. Named blocks are complete files.
 
-Sections 2–4 cover procedures, 5 loans, 6–7 bytes and sequences, 8–9 owners and collections, 10–11 interfaces and templates, 12 I/O and workers, 13–14 domains and exits, 15 Core, 16 packages and C/C++, 17 diagnostics.
+Start with the project below. Find storage and collections in §§5–9, native bindings in §16 and compiler diagnostics in §17.
 
 ## 1. Choose a source form and run it
 
