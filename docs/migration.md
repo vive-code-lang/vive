@@ -658,10 +658,10 @@ a new consumer alone cannot restore the missing slot descriptions.
 
 ### Avoid runtime symbols in C
 
-When any linked method needs the [frame runtime](../core/runtime/runtime.h),
-its C declarations reserve names across the bundle. Rename a conflicting
-export such as `vive_init` to `vive_app_init` and update the caller.
-For a conflicting foreign function, rename the C provider and its binding.
+Regenerate C with the matching [frame runtime](../core/runtime/runtime.h).
+If your C code calls that runtime directly, replace its `vive_` prefix with
+`vv_rt_`, as in `vv_rt_init(rows, count)`. Keep your public `vive_` exports.
+Rename a raw provider that uses `vv_rt_` and update its binding.
 
 For a plugin table named `vive_scale`, rename any provider called
 `vive_scale_type`, `VV_PLUGIN_vive_scale` or `VV_HOST_TYPES`.

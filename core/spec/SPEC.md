@@ -2717,9 +2717,10 @@ typed backing for all nested descriptors throughout the call.
 [Entry admission](../Vive/Core/HostEntry.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
 
 The wrapper symbol MUST be an ASCII C identifier beginning with `vive_`.
-Banked wrappers and copied-owner wrappers must also avoid runtime symbols
-such as `vive_allocation_policy`. Choose the exported C name independently
-of the Core procedure name.
+Choose this name independently of the Core procedure name. The frame
+runtime uses `vv_rt_` for its functions and globals. Linking a frame
+worker cannot reserve a public wrapper name such as `vive_init`.
+Raw C providers must avoid `vv_rt_` and `main`.
 
 For a public `repr C` product or a fixed array with a C object representation,
 the parameter mode determines how the caller supplies the object. The status

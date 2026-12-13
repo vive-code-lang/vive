@@ -136,7 +136,7 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
     (request : Request) : Result Outputs := do
   let decl := proc.decl
-  HostABI.checkSymbol symbol m.frames.runtime
+  HostABI.checkSymbol symbol
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let vacant ← decl.hostEntryResults (borrowOwner := true)
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph

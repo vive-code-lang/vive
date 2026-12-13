@@ -114,7 +114,7 @@ structure Wrapper extends Interface where
 private def acquisition (banked workspace : Bool) : String × List String :=
   let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
   if banked then
-    ("!vive_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
+    ("!vv_rt_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
   else if workspace then
     ("!vv_admits_allocation(0, 0) || !" ++ acquire, ["#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"])
   else ("!vv_copy_entry_owner(&x0, data, count)", [])
@@ -240,7 +240,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
   checkEdits module proc
-  checkSymbol symbol (copied || module.frames.runtime)
+  checkSymbol symbol
   if copied then
     let target := module.symbol entry.name
     let mayFault := module.faulty.contains entry.name
