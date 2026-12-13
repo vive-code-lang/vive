@@ -148,7 +148,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
-  let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot graph.records ·))
+  let owned := Std.HashSet.ofList (Foreign.ownerRoots graph.records snaps)
   let windows ← checkLenders graph.records entry owned
   let (objects,rustObjects) ← Snapshot.objects graph layout entry owned byValue snaps exposed
   let objects := objects ++ opaqueDeclarations layout opaqueElems

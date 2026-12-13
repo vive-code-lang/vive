@@ -119,7 +119,12 @@ shows that the host admits a snapshot exactly when the type permits both
 copying and forgetting and has an inline host layout. In the same file,
 `NativeLayout.layouts_iff` shows that a list of Rust input or result
 layouts is admitted exactly when each type passes these checks under
-the corresponding visibility rule.
+the corresponding visibility rule. For C, `NativeLayout.ownerRoots_eq`
+shows that sharing these checks across a signature selects the same types
+for move-only carriers in the same order. `NativeLayout.privateOwners_eq`
+gives the corresponding result for linked packages. `NativeLayout.checkOwners_eq`
+shows that checking layout, mobility and disposal together preserves
+the result of checking each type in order, including the first refusal.
 [`NativeLayout.withDisposers_eq`](ViveProofs/Cost/NativeLayout/Slots.lean)
 proves that checking a group of types selects the same disposer helpers
 in the same order as checking each type separately.

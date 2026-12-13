@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Postorder.Closure
-import Vive.Core.Native.BorrowedValues
+import Vive.Core.Native.HostABI.Snapshot
+import Vive.Core.Result.Lists
 import Vive.Core.Requirements.StructuralProof
 
 /-! The host checks a snapshot in one walk. Each accepted node must admit
@@ -115,5 +116,92 @@ theorem layouts_iff (rs : List Record) (input : Bool) (roots : List Ty) :
       (ParamStep.children (headerStep (snapshotRecords rs input) false true)) with
     | error _ => simp
     | ok pair => exact ⟨fun _ => ⟨pair.1,pair.2,rfl⟩,fun _ => ⟨pair.1,rfl⟩⟩
+
+/-- Sharing visits preserves the order of the roots that need owners. -/
+theorem ownerRoots_eq (rs : List Record) (roots : List Ty) :
+    ownerRoots rs roots = roots.filter (!admitsSnapshot rs ·) := by
+  let next := ParamStep.children (headerStep rs false (snapshot := true))
+  let add := ownerRoots.visit rs
+  have every (ts : List Ty) :
+      let result := ts.foldr add ({}, [])
+      Closed next result.1 ∧ result.2 = ts.filter (!admitsSnapshot rs ·) := by
+    induction ts with
+    | nil => simp [Closed]
+    | cons t ts ih =>
+      simp only [List.foldr_cons,List.filter_cons]
+      let st := ts.foldr add ({},[])
+      change Closed next st.1 ∧ st.2 = _ at ih
+      change Closed next (add t st).1 ∧ (add t st).2 = _
+      have knows : (∃ cache, extendFromRoots [t] next st.1 = .ok cache) ↔ admitsSnapshot rs t :=
+        (extendFromRoots_iff ih.1).trans Ty.collectParams_iff.symm
+      cases hit : extendFromRoots [t] next st.1 with
+      | error _ =>
+        have no : ¬ admitsSnapshot rs t := by rw [← knows];simp [hit]
+        simp [add,ownerRoots.visit,next,hit,no,ih]
+      | ok more =>
+        have ok := knows.mp ⟨_,hit⟩
+        have valid := (extendFromRoots_closed ih.1 hit).1
+        simp [add,ownerRoots.visit,next,hit,ok,ih,valid]
+  exact (every roots).2
+
+/-- Linked packages select the same private disposer dependencies in order. -/
+theorem privateOwners_eq (rs : List Record) (types : List Ty) :
+    Native.HostABI.Snapshot.privateOwners rs types =
+      types.eraseDups.filter (fun t => Foreign.privateObject rs t && !admitsSnapshot rs t) := by
+  rw [Native.HostABI.Snapshot.privateOwners,ownerRoots_eq,List.filter_filter]
+  apply List.filter_congr
+  intro t _
+  exact Bool.and_comm ..
+
+private theorem empty_at (step : Ty → Option ParamStep) (mem : t ∈ roots)
+    (group : (collectFromRoots roots step ParamStep.expand ParamStep.names).toOption = some []) :
+    t.collectParams step = some [] := by
+  have collected : collectFromRoots roots step ParamStep.expand ParamStep.names = .ok [] := by
+    cases h : collectFromRoots roots step ParamStep.expand ParamStep.names <;> simp_all [Except.toOption]
+  obtain ⟨xs,many,names⟩ := collectFromRoots_ok.mp collected
+  change reachableFromRoots roots (ParamStep.children step) = .ok xs at many
+  have empty : ∀ x ∈ xs, ParamStep.parameters step x = [] := List.flatMap_eq_nil_iff.mp names.symm
+  obtain ⟨_,reach,closed⟩ := reachableFromRoots_exact many
+  have seen := (reach _).mpr (.root mem)
+  obtain ⟨ys,read⟩ := (admits_iff_finite_solution (roots := [t])).mpr ⟨xs,by simpa using seen,closed⟩
+  have inside : ys ⊆ xs := by
+    intro u hu
+    have path := ((reachableFromRoots_exact read).2.1 _).mp hu
+    apply (reach _).mpr
+    clear hu
+    induction path with
+    | root h => cases List.mem_singleton.mp h; exact .root mem
+    | step _ called child ih => exact .step ih called child
+  have done_ : ys.flatMap (ParamStep.parameters step) = [] :=
+    List.flatMap_eq_nil_iff.mpr fun u hu => empty u (inside hu)
+  unfold Ty.collectParams
+  rw [ParamStep.collected]
+  cases h : step t with
+  | none =>
+    obtain ⟨_,ok,_⟩ := closed _ seen
+    simp [ParamStep.children,h] at ok
+  | some s =>
+    cases s
+    case done => simpa [ParamStep.parameters,h] using empty t seen
+    all_goals simp [read,done_,Except.toOption] <;> rfl
+
+/-- C owner admission preserves the first refusal as well as all successes. -/
+theorem checkOwners_eq (rs : List Record) (roots : List Ty) :
+    Foreign.checkOwners rs roots = roots.forM (fun t =>
+      unless admitsOwner rs t do throw (ownerRefusal rs t)) := by
+  unfold Foreign.checkOwners
+  dsimp only
+  split
+  · rename_i group
+    simp only [ownerRules,List.all_cons,List.all_nil,Bool.and_true,Bool.and_eq_true,beq_iff_eq] at group
+    obtain ⟨_,layout,transfer,drop⟩ := group
+    symm
+    apply Result.forM_ok_iff.mpr
+    intro t mem
+    have yes : admitsOwner rs t := by
+      simp [admitsOwner,headerValue,Ty.dropParams,empty_at _ mem layout,
+        empty_at _ mem transfer,empty_at _ mem drop]
+    simp [yes];rfl
+  · rfl
 
 end ViveProofs.Cost.NativeLayout

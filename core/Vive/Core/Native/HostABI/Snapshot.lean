@@ -38,7 +38,7 @@ def restore (d : Proc) (s : Slot) (fault : Bool) : Option String :=
 /-- Give each linked constructor and its readers the same drop function.
     Public objects and copyable snapshots have no such dependency. -/
 def privateOwners (records : List Record) (types : List Ty) : List Ty :=
-  types.eraseDups.filter fun t => Foreign.privateObject records t && !Foreign.admitsSnapshot records t
+  Foreign.ownerRoots records (types.eraseDups.filter (Foreign.privateObject records))
 
 def ownerTypes (records : List Record) (d : Proc) : List Ty :=
   privateOwners records (d.args.filterMap aggregate?)
@@ -77,8 +77,7 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
         throw s!"'{s.name}' must produce its owner only on success"
   unless owned.isEmpty do
     let owners := roots.filter owned.contains
-    for t in owners do
-      unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
+    Foreign.checkOwners p.records owners
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
   let (types,values) ← if byValue then do

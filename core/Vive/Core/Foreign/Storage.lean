@@ -29,18 +29,40 @@ def snapshotRecords (records : List Record) (input : Bool) :=
 def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
   (t.collectParams (headerStep records false (snapshot := true))).isSome
 
+/-- Return the roots that need owners, in declaration order. Only a
+    successful snapshot walk contributes to the shared set. -/
+def ownerRoots (rs : List Record) (roots : List Ty) : List Ty :=
+  (roots.foldr visit ({}, [])).2
+where
+  visit (t : Ty) (prior : Std.HashSet Ty × List Ty) :=
+    let next := ParamStep.children (headerStep rs false (snapshot := true))
+    match Analysis.Reachable.extendFromRoots [t] next prior.1 with
+    | .ok more => (more, prior.2)
+    | .error _ => (prior.1, t :: prior.2)
+
 def admitsOwner (records : List Record) (t : Ty) : Bool :=
   headerValue records t true && t.collectParams (ThreadAccess.transfer.step records) == some [] &&
     t.dropParams records == some []
 
-/-- On refusal, name the component whose declaration needs attention.
-    Successful admission does not build diagnostic paths. -/
+/-- Host ownership rules in diagnostic order. -/
+def ownerRules (rs : List Record) :=
+  [("has no inline host layout", headerStep rs true),
+   ("is not mobile", ThreadAccess.transfer.step rs), ("has no disposer", Ty.dropStep rs)]
+
+/-- On refusal, name the component whose declaration needs attention. -/
 def ownerRefusal (records : List Record) (t : Ty) : String := Id.run do
-  for (reason, step) in [("has no inline host layout", headerStep records true),
-      ("is not mobile", ThreadAccess.transfer.step records), ("has no disposer", Ty.dropStep records)] do
+  for (reason, step) in ownerRules records do
     let children := fun ty => (ParamStep.children step ty).mapError fun _ =>
       s!"cannot expose '{t.spelling}' because '{ty.spelling}' {reason}"
     if let .error why := Analysis.Reachable.reachableFromRoots [t] children then return why
   return s!"'{t.spelling}' needs a closed, move-only owner"
+
+/-- Shared subtrees need one walk per permission. On failure, diagnose
+    the first unsupported root in declaration order. -/
+def checkOwners (rs : List Record) (roots : List Ty) : Result Unit :=
+  let closed := fun step =>
+    (Analysis.Reachable.collectFromRoots roots step ParamStep.expand ParamStep.names).toOption == some []
+  if !roots.tail.isEmpty && (ownerRules rs).all (closed ·.2) then .ok ()
+  else roots.forM fun t => unless admitsOwner rs t do throw (ownerRefusal rs t)
 
 end Vive.Core.Foreign
