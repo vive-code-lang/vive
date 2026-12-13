@@ -13,8 +13,6 @@ def main (args : List String) : IO Unit := do
   let lowered ← IO.ofExcept (lowerKeys p entry)
   let workers := lowered.procs.zipIdx
   for callee in first :: rest do
-    let some decl := p.findProc? callee
-      | throw (IO.userError s!"unknown source procedure {callee}")
-    let [(_, index)] := workers.filter (fun x => x.1.decl.location == decl.decl.location)
+    let [(_, index)] := workers.filter (fun x => x.1.decl.sourceName == callee)
       | throw (IO.userError s!"expected one reachable specialization of {callee}")
     IO.println s!"vv_p_{index}"
