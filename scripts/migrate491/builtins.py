@@ -59,6 +59,8 @@ def rewrite_types(src):
             comma, end = span
             if (comma is not None) != (name.text == "array"):
                 continue
+            if comma is not None and src.text[comma+1:end].strip() == "prefix":
+                continue
             src.replace(name.start, end + 1, spell(name.text, opening.end, comma, end))
 
 
