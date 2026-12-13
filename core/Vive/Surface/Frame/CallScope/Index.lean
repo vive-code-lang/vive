@@ -12,42 +12,26 @@ import Vive.Surface.Frame.TypeNames
 /-! Declarations, imports and the lexical names visible to a caller. -/
 namespace Vive.Surface.Frame
 
-/-- The first method names the whole interface under this qualifier. -/
-structure InterfaceAlias where
-  qualifier : String
-  first : String
-
+/-- The visible declaration qualifier identifies one ordered group. -/
 structure MemberNames where
-  protocols : Std.HashMap String (List InterfaceAlias) := {}
+  protocols : Std.HashMap String (List String) := {}
   privateProtocols : Std.HashSet String := {}
   deriving Inhabited
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
-  let some id := c.frame.member | return ns
-  if id.siblings.head? != some id.name then return ns
-  let qualifier := name.dropRight (id.name.length + 1)
-  let names := ns.protocols.getD id.protocol []
-  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
+  let some m := c.frame.member | return ns
+  if m.siblings.head? != some m.name then return ns
+  let owner := name.dropRight (m.name.length + 1)
+  return {ns with protocols := ns.protocols.insert owner m.siblings}
 
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
-  let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  {own with protocols}
-
-/-- Scope updates share the package lookups. A function field
-    directly on the scope can capture the previous scope on each update. -/
-structure PackageResolver where
-  resolve : String → Option Callable
-  hidden : String → Option Source.Line
-  members : Thunk MemberNames
-  qualifier : String → Bool
-  typeName? : String → Option String
+  {own with protocols := shared.protocols.insertMany own.protocols}
 
 structure FileScope where
   paths : Source.ImportPaths
   packageTypes : Std.HashMap String (List Source.Line)
   qualifiers : Std.HashMap String String := {}
   names : Std.HashMap String String := {}
-  protocols : Std.HashMap String (List String) := {}
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -73,7 +57,6 @@ structure Callables where
   methods : Source.Targets.Methods := {}
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
-  package : Option PackageResolver := none
   members : MemberNames := {}
   associated : Associations := {}
   packetKeys : Std.HashSet String := {}
@@ -156,19 +139,9 @@ private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).jo
 def nominalsAt (s : Callables) (site : Site) : TypeNames :=
   ((s.module? site).bind (s.definitions[·]?)).elim s.nominals (fun ns => ns.nominals)
 
-def methodAt? (s : Callables) (file stem : String) : Option String := do
-  let scope ← s.definitions[file]?
-  return Source.Targets.bound (← scope.methods[stem]?)
-
 def find? (s : Callables) (name : String) : Option Callable :=
   if let some id := Source.Targets.bound? name then s.privateCalls[id]? <|> s.shared[id]? else
-  let own := s.own[name]?
-  let shared := fun _ : Unit => (s.sharedName? name).bind fun key => s.shared[key]?
-  match s.package with
-  | none => own <|> shared () <|> s.fromPeer? name
-  | some pkg =>
-    if own.any (fun c => c.origin.words.head? == some "private") then own
-    else pkg.resolve name <|> own <|> shared () <|> s.fromPeer? name
+  s.own[name]? <|> ((s.sharedName? name).bind fun key => s.shared[key]?) <|> s.fromPeer? name
 
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
@@ -192,13 +165,12 @@ def reservedValue (name : String) :=
   wordBuiltin name || reflectionBuiltin name || name == "static" || (Source.LayoutQuery.fromCall? name).isSome
 
 def get! (s : Callables) (name : String) := (s.find? name).get!
-def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
 
 def privateReason? (s : Callables) (name : String) : Option String := do
   let stem := Source.Targets.name name
   if (s.peerCalls[stem]?).any Option.isNone && !s.contains stem then return Source.ambiguousPeerMessage stem
   if let some reason := s.missingImport? stem then return reason
-  let origin ← s.hidden? stem
+  let origin ← s.hidden[stem]?
   if s.contains stem then none else
     let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
     if let "private" :: "extern" :: kind :: _ := origin.words then
@@ -223,23 +195,11 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
   if s.lexical qualified then return (qualifier ++ name,none)
   return (name,some qualified)
 
-def memberNames (s : Callables) (select : MemberNames → List α) : List α :=
-  let names := select s.members
-  match s.package with
-  | none => names
-  | some pkg => names ++ select pkg.members.get
-
-def interfaceNames (s : Callables) (protocol : String) : List InterfaceAlias :=
-  s.memberNames (·.protocols.getD protocol [])
-
-def firstMember? (s : Callables) (protocol : String) : Option Callable :=
-  let first := s.fileScope.bind fun f => f.protocols[protocol]?.bind List.head?
-  first.bind (fun m => s.find? (protocol ++ "_" ++ m)) <|>
-  (s.interfaceNames (protocol.splitOn ".").getLast!).findSome? fun entry => do
-    guard (entry.qualifier == protocol)
-    let c ← s.find? (protocol ++ "_" ++ entry.first)
-    guard (c.frame.member.any (·.name == entry.first))
-    return c
+def firstMember? (s : Callables) (protocol : String) : Option Callable := do
+  let member ← s.members.protocols[protocol]?.bind List.head?
+  let c ← s.find? (protocol ++ "_" ++ member)
+  guard (c.frame.member.any (·.name == member))
+  return c
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target

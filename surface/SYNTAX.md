@@ -1680,6 +1680,12 @@ declarations have the same name. Importing another implementation
 cannot displace either selection. An interface-typed closure or open
 host table already designates its interface.
 
+Inside an exported fragment, a literal `row.size()?` uses the defining
+file's selections. It can also call that file's private inherent method
+on its own type. For a caller-selected operation, declare `syntax op`
+and write `row.op()?`. The [packed client](../core/tests/integration/packages/import_methods.py)
+exercises both forms in one nested fragment.
+
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
 
