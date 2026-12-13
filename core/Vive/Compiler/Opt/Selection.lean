@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Entries
 import Vive.Compiler.SiteSelector
 import Vive.Core.KeyLower
 
@@ -18,8 +19,19 @@ structure Selection where
 structure Root where
   program : Checked
   name : String
+  spelling : String := name
+  types : Surface.Frame.TypeNames := {}
   concrete : Thunk (Result NamedGraph) :=
     Thunk.mk fun _ => program.reachableNamed name
+
+/-- Resolve worker type arguments in the same file that names the root. -/
+def Root.inFile (program : Checked) (files : Source.Files) (root : String) : Result Root := do
+  let file := files.texts.head!.1
+  let name ← Entries.inspectFile program files file root
+  return {program,name,spelling := root,types := ⟨(files.names.getD file {}).nominals⟩}
+
+def Root.selector (entry : Root) (worker : String) : String :=
+  if worker == entry.spelling then entry.name else entry.types.call worker
 
 def matchesInstance (name : String) (i : ProcInstance) :=
   i.name == name || i.spelling == name
@@ -37,7 +49,7 @@ private def authored (graph : Checked) (names : InstanceNames.Rows) (name : Stri
 def Root.select (entry : Root) (worker : Option String := none) : Result Selection := do
   let root := entry.name
   let (graph,names) ← entry.concrete.get
-  let name := worker.getD root
+  let name := worker.elim root entry.selector
   let resolved ← if (graph.findProc? name).isSome then pure name else
     let linked := names.filter fun (i,_) => matchesInstance name i
     match (if linked.isEmpty then authored graph names name else linked) with

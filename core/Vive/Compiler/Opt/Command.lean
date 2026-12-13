@@ -13,7 +13,7 @@ def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) 
 
 private def loops (entry : Root) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
-  let request : LoopReport.Request := {root := entry.name, instanceName := r.worker, json := r.json, trusted := r.trusted}
+  let request : LoopReport.Request := {root := entry.spelling, instanceName := r.worker, json := r.json, trusted := r.trusted}
   let status ← LoopReport.runChecked entry request r.policy options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList

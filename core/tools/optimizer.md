@@ -112,6 +112,8 @@ Use `--at` with a zero-based program counter (PC), `line:N`, a source location o
 
 To select one worker, use `--proc` with its concrete symbol, linked name or name in the defining module, in that order of precedence. For example, [`calculate`](../tests/integration/tooling/middle.vive) calls `a.increment` through a module alias. Use `--proc increment` to inspect or edit the imported worker. If a name matches several workers, choose one of the reported symbols or a unique typed spelling such as `'copy<word>'`.
 
+For a reexported root, `--proc` accepts the public alias or the defining name, including during replay. Write nominal type arguments as they appear in the root file. For instance, in [this hash policy comparison](../bench/hash-bound/dual.vive), `--proc 'policy_find<word,word,RotateBuilder>'` selects one of two policy workers. The loop report uses the shortest visible name of each type and breaks ties by spelling.
+
 When specialization assigns new symbols, the graph report pairs them with the original linked instances. The loop report can show several call contexts for the same worker. To inspect a helper with facts from its caller, keep the caller as the root.
 
 To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.

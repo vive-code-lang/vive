@@ -191,6 +191,10 @@ def imported_workers(tmp):
     run = json.loads(opt('probe', saved, '--', '3'))
     assert run['match'] and run['native']['result'] == 14
 
+    src = CORE/'tests/integration/loop_qualification/linear_fold.vive'
+    opt('repro', src, 'ieee_bits', '--out', saved)
+    assert worker(saved, 'ieee_bits') == worker(saved, 'update_bits')
+
     src = CORE/'tests/integration/typed_modules/consumer.vive'
     inspect = ('inspect', src, 'exercise', '--through', 'input', '--proc')
     chosen = json.loads(opt(*inspect, 'init<owner>', '--json'))

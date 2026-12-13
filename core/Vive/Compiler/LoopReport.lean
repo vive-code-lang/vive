@@ -7,6 +7,7 @@ import Vive.Core.Foreign.Origins
 import Vive.Core.Native.Callable
 import Vive.Core.Tabulate
 import Vive.JsonOutput
+import Vive.Surface.Driver.SignatureJson
 
 /-! Prepare an export and resolve the requested source instance before reporting its workers. -/
 namespace Vive.Compiler.LoopReport
@@ -38,14 +39,15 @@ private structure Instance where
   linked : Option ProcInstance
 
 private def Instance.symbol (i : Instance) := i.worker.proc.decl.name
-private def Instance.display (i : Instance) := (i.source.map ProcInstance.spelling).getD i.symbol
+private def Instance.label (i : Instance) (types : Surface.Frame.TypeNames) :=
+  i.source.map (types.call ∘ ProcInstance.spelling)
 
 private def Instance.matchesName (i : Instance) (n : String) :=
   n == i.symbol || i.source.any (Opt.matchesInstance n) || i.linked.any (Opt.matchesInstance n)
 
-private def Instance.json (i : Instance) :=
+private def Instance.json (i : Instance) (types : Surface.Frame.TypeNames) :=
   object [("symbol",encode i.symbol), ("source",encode (i.source.map (·.name))),
-    ("typeArguments",encode (i.source.map (fun s => s.types.map Ty.spelling)))]
+    ("typeArguments",encode (i.source.map (fun s => s.types.map (types.resolve ∘ Ty.spelling))))]
 
 /-- Resolve the type and call-context origin once, before expanding the
     requested worker into its ordinary and guarded profiles. -/
@@ -77,23 +79,26 @@ def runChecked (input : Opt.Root) (r : Request) (policy : PolicyFile) (options :
   match instances input r policy options with
   | .error msg => failure r "export-error" msg
   | .ok all =>
+    let types : Surface.Frame.TypeNames := ⟨Surface.Driver.preferredNames input.types.bindings⟩
+    let display := fun i : Instance => (i.label types).getD i.symbol
     let details := if r.json then
-      [("preparedInstances",encode (all.map Instance.symbol)), ("sourceInstances",encode (all.map Instance.json))]
+      [("preparedInstances",encode (all.map Instance.symbol)), ("sourceInstances",encode (all.map (·.json types)))]
       else []
     let rows := r.instanceName.elim all fun name =>
-      all.filter (·.matchesName (if name == r.root then input.name else name))
+      let selector := input.selector name
+      all.filter (·.matchesName selector)
     if let some n := r.instanceName then
       if rows.isEmpty then
-        let names := String.intercalate ", " (all.map Instance.display)
+        let names := String.intercalate ", " (all.map display)
         return ← failure r "missing-instance" s!"'{n}' is absent from export root '{r.root}'. Prepared instances: {names}" details
     if r.json then
       let profiles := rows.flatMap fun i =>
-        (workerViews i.worker r.goal).map (·.json (i.source.map ProcInstance.spelling))
+        (workerViews i.worker r.goal).map (·.json (i.label types))
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
       write s!"C export {r.root}, {r.goal.name}"
       for i in rows do
-        for v in workerViews i.worker r.goal do v.write i.display write
+        for v in workerViews i.worker r.goal do v.write (display i) write
     return 0
 
 def run (path : String) (r : Request) : IO UInt32 := do
@@ -106,9 +111,9 @@ def run (path : String) (r : Request) : IO UInt32 := do
       System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
   let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
-  match Entries.inspectFile program files files.texts.head!.1 r.root with
+  match Opt.Root.inFile program files r.root with
   | .error msg => failure r "export-error" msg
-  | .ok name => runChecked {program,name} {r with trusted} policy
+  | .ok entry => runChecked entry {r with trusted} policy
 
 def command (args : List String) : IO UInt32 := do
   let path :: root :: options := args | IO.eprintln usage; return 2

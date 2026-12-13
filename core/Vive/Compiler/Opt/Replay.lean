@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Tables
 import Vive.Compiler.Load
-import Vive.Compiler.Entries
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Opt.Frame
 import Vive.Compiler.Opt.Request
@@ -30,10 +29,7 @@ def Snapshot.withProbe (s : Snapshot) (input : ProbeInput) (failure : Option Pro
   {s with probe? := some {toProbeInput := input, failure}}
 
 private def Root.read (files : Source.Files) (root : String) : Result Root := do
-  let program ← Compiler.fromFiles files
-  let file := files.texts.head!.1
-  let name ← Entries.inspectFile program files file root
-  return {program,name}
+  Root.inFile (← Compiler.fromFiles files) files root
 
 private def Snapshot.source (s : Snapshot) : Result Root := do
   let sourceTexts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
@@ -96,7 +92,7 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
       let other ← reader.procedure p.decl.name
       unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
-  return {program := result, name := linked.entry.name}
+  return {program := result, name := linked.entry.name, spelling := linked.entry.spelling, types := linked.entry.types}
 
 /-- A saved graph uses concrete symbols, even for requests that name
     the original generic worker. Resolve that name before applying edits. -/
