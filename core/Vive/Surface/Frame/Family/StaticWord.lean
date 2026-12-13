@@ -298,12 +298,15 @@ def applyCall (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     byteMember path (← arg ⟨0, by omega⟩) args[1]
   else applyWord path op args.size arg
 
-def callContext (op : Token) (t : Integer) (i : Nat) : Option Integer :=
-  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some t
-  else none
+def choiceArm (op : Token) (i : Nat) := op.text == "if word" && i != 0
 
-def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
-  if op.text == "in []" then value >>= checkRep path e.site r else value
+def callContext (op : Token) (t : Integer) (i : Nat) : Option Integer :=
+  if (inclusiveRange? op.text).isSome || choiceArm op i then some t else none
+
+/-- A set uses its subject's full carrier. A choice stores its selected
+    arm in the result domain, which can be a restricted range. -/
+def argumentLimit (path : String) (op : Token) (i : Nat) (e : Expr) (r : Integer) (value : Except String Int) :=
+  if op.text == "in []" || choiceArm op i then value >>= r.check path e.site else value
 
 /-- Determine operand widths once, then evaluate only selected paths. -/
 structure Plan where
@@ -367,7 +370,7 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     ⟨h,fun ctx => do
       let r ← (inputHint scope op args hints h).resolve path op ctx
       applyCall scope path op args fun i =>
-        memberLimit path op args[i.val] r.rep ((inputs.get i).run (callContext op r i))⟩
+        argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))⟩
 
 def Hint.stored? : Hint → Option Core.Ty
   | .fixed t => some t.ty

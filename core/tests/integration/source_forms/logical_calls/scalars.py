@@ -465,6 +465,17 @@ pub fn caller(flag:word) -> wide small ok:word
         assert observe(fn, 0) == (0, 7, 0)
         self.check_framed()
 
+    def test_static_choice_keeps_the_refined_domain(self):
+        source = """type Band = range<20,40,u8>
+pub fn caller():word
+  static lower := Band(21) == (if true then 1 else 21)
+  return lower
+"""
+        fn = self.export(source.replace("Band(21)", "u8(Band(21))"), [])
+        assert observe(fn)[0] == 0
+        self.source.write_text(source)
+        self.assert_rejected([VIVE, "check", self.source], "outside Band")
+
     def test_inferred_choices(self):
         fn = self.export("""pub fn caller(flag raw:word, small:i8) -> wide low bits:word
   left := if flag != 0 then small else -2
