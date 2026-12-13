@@ -2876,12 +2876,12 @@ to the range from −16 through 15. The literals inherit the type of
 `n`. You can also give the operands different integer types when
 one contains the full range of the other. See the [nested example](../core/tests/integration/integers/kernels.vive).
 
-For unsigned inputs, `min` and `max` yield a word by default. A typed
-destination can receive the selected value when it admits both input
-ranges. For instance, a loop with `best:u32` and `key:u16` can update
-`best = max(best key)`. An inner sum keeps its own arithmetic domain.
-For a `u8` field, `set level(value: min(x y))?` checks the **selected**
-word. It can succeed even when only one operand fits.
+A selection keeps the common operand width. For `x:u8`,
+`max(x, 255) +% 1` yields zero. Use `word(max(x, 255)) + 1`
+to get 256. In `if keep then x else 255 +% 1`, the alternative
+wraps at eight bits, even if the receiver is a word.
+For a `u8` field and two words `x` and `y`,
+`set level(value: min(x y))?` checks the **selected** word.
 
 In an ambient scope, `max(a,b)` selects the second floating value when
 `a < b`. For `min(a,b)`, the test is `b < a`. Both preserve the first

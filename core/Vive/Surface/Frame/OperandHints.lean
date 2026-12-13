@@ -19,7 +19,7 @@ structure OperandHints (m : Type → Type) (α : Type) where
     elements or the surrounding constructor supplies one. -/
 private def contextualLiteral : Expr → Bool
   | .call t args | .propagate _ (.call t args) =>
-    t.text == "." || (t.text == "[]" && args.attach.all fun elt => contextualLiteral elt.1)
+    t.text == "." || contextualInteger (.call t args) || (t.text == "[]" && args.attach.all fun elt => contextualLiteral elt.1)
   | e => contextualInteger e || (decimalAtom? e).isSome
 decreasing_by
   all_goals

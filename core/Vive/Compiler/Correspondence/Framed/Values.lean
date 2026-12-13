@@ -22,11 +22,11 @@ private def floatInputType (args : List Input) : Read String := do
       if let some ty ← floatName? (← arg.typeHint true) then return ty
   return "f64"
 
-private def extremumType? (target : String) (args : List Input) : Read (Option String) := do
+private def extremumType? (target : String) (args : List Input) (context : Option String := none) : Read (Option String) := do
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
   let shapes := (← read).source.environment.shapes
-  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
+  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true) context
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -81,7 +81,7 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
       let yes := literal key.toSite value
       let no := literal key.toSite 0
       let choice := Expr.call (key.toSite.token "if word") #[test.term,yes.term,no.term]
-      tests := tests.push (scalar choice (conditional key.toSite test yes.toInput no.toInput))
+      tests := tests.push (scalar choice fun dst => do conditional key.toSite test yes.toInput no.toInput (← result dst))
     else fixed := fixed ||| value
   let mut acc := literal t.toSite fixed
   let op := t.toSite.token "|"
@@ -265,7 +265,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return d
     return ← put token.toSite dest x
   if intrinsic ctx target then
-    if let some ty ← extremumType? target args then
+    if let some ty ← extremumType? target args ((← dst.mapM typeOf).join <|> expected) then
       let [a,b] := args | throw "expected two operands"
       if (ctx.source.environment.shapes.floatName? ty).isSome then
         let (x,y) ← a.pair b dst
@@ -273,28 +273,14 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
       let s := token.toSite
       return ← receiveNumber s ty dst expected fun out => do
-        let (x,y) ← a.pair b (some out) (compared := true)
+        let (x,y) ← a.pair b (some out)
+        let x ← if Surface.Frame.integerAtom a.term && Surface.Frame.integerAtom b.term then
+          put a.term.site (some (← temporary ty)) x else pure x
         let (y,x) ← integerOperands s y x
         let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
         let (u,v) := if target == "min" then (x,y) else (y,x)
         let test := fun route => let (yes,no) := successors route; effect s op [l,r] (.branch yes no)
         alternatives s test (put s (some out) u) (put s (some out) v)
-    if Surface.Frame.extremum target then
-      let shapes := ctx.source.environment.shapes
-      if let some ty := (← dst.mapM typeOf).join.filter shapes.fixedInteger then
-        let [a,b] := args | throw "expected two operands"
-        let (x,y) ← a.pair b
-        let widen := fun (e : Input) (src : String) => do
-          let from_ ← typeOf src
-          unless shapes.extremumFits ty src from_ do throw "extremum operand outside the result domain"
-          if !from_.any shapes.fixedInteger then return src
-          let w ← temporary
-          integerInto e.term.site (some .word) w src
-          return w
-        let word ← builtin token.toSite target [← widen a x, ← widen b y] none
-        let out ← result dst ty
-        castInto token.toSite out word
-        return out
     return ← builtin token.toSite target (← inputValues args) dst
   let invoke (callee : Callee) (want : Option String) : Read String := do
     match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
@@ -451,19 +437,22 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let [_,a,b] := inputs | throw "expected a ternary conditional"
       let shapes := (← read).source.environment.shapes
       return shapes.choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
-    let receive := fun (checked : Bool) (dst : Option String) => do
+    let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
+      let context := (← dst.mapM typeOf).join <|> expected
+      let shapes := (← read).source.environment.shapes
+      if context.any shapes.isInteger && !Surface.Frame.contextualInteger e then
+        if let some ty := shapes.selectionType? false yes.term no.term (← yes.toInput.typeHint true) (← no.toInput.typeHint true) then
+          return ← receiveNumber t.toSite ty dst expected fun out =>
+            discard (conditional t.toSite test yes.toInput no.toInput out)
       let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
-      conditional t.toSite test yes.toInput no.toInput (some out) checked
+      conditional t.toSite test yes.toInput no.toInput out
     let acquire := do
       let some ty ← heldDescriptor? e | return none
       let dst ← temporary (← initialType ty.spelling e)
-      return some (← receive false (some dst))
+      return some (← receive none (some dst))
     let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
-    {scalar e (receive false) with
-      checked? := some (fun dst => receive true (some dst))
-      hint? := some (fun _ => hint)
-      path? := some path}
+    {contextualScalar e receive with hint? := some (fun _ => hint), path? := some path}
   else
     let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none

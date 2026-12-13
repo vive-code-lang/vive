@@ -1354,18 +1354,14 @@ expands to `min(min(min(a b), c), d)`. Each binary call uses the ordinary
 promotion and selection rules below. A refusal stops evaluation before
 the next operand. A visible procedure takes its declared arguments.
 
-For integers, `min(a,b)` and `max(a,b)` evaluate both operands
-once, in source order. If either operand has a type that admits
-negative values, use the common domain of an integer comparison.
-Here a bare literal must fit the typed operand’s domain. Two integer
-literals use `i64` if either is negative. The result can
-widen to fit a destination as in an ordinary assignment. If both
-types admit only nonnegative values, select in the word domain.
-A fixed integer destination can receive the result directly when its
-domain contains each operand’s entire domain or the value of a bare
-literal. Without such a destination the result is a word. A checked
-field initializer converts that word and refuses if it does not fit.
-A visible procedure with the same name takes precedence.
+Integer `min(a,b)`, `max(a,b)` and `if test then a else b` use the
+common integer type of `a` and `b`. A bare literal must fit that type.
+Two literal operands can take the receiver's type. Without a receiver
+they use `i64` if either is negative, otherwise `word`. A typed
+operand fixes the width of a literal expression in the other position.
+The selected value can widen afterward. For `x:u8`, `max(x, 255) +% 1`
+always yields 0. A conditional evaluates only the selected arm.
+An extremum evaluates both operands once, in source order.
 
 In ambient arithmetic the two-operand `min(a,b)` and `max(a,b)` also accept a pair of the same concrete floating precision. Each operand is evaluated once in source order. The minimum selects `b` exactly when `b < a`, and the maximum selects `b` exactly when `a < b`. Equal operands (including opposite signed zeros) and unordered operands (including either quiet or signaling NaN) select the first operand's exact bits. The corresponding private ambient leaves are `f32.min_first`, `f32.max_first`, `f64.min_first` and `f64.max_first`. Their comparisons observe the caller's environment, including sticky exception flags. A visible callable of the same name wins. [Signed zeros, NaN payloads and flags](../../core/tests/integration/ambient_f32/wide.c)
 
