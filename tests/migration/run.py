@@ -36,11 +36,24 @@ def packages(work, draft, vive):
         raise RuntimeError("sibling dependency needs migration review")
     assert run(vive, "run", app, "--entry", "main") == {"status": "ok", "result": 74}
 
+def packed_family(path, draft, vive):
+    family = ("family Read name\n"
+              "  fn name(src:bytes, i:word):word => src.u16le[i] + src.u16(1)[i]\n")
+    args = ["--write", str(path)]
+    path.write_text(family)
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == family
+    path.write_text(family + "instantiate Read both\nfn main():word\n"
+                    "  data:u8[4] := [1 2 3 4]\n  return both(data[..], 1)?\n")
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["value"] == 0x0302 + 0x0203
+
 
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
+        packed_family(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in OUTCOMES.items():
             shutil.copyfile(HERE / (name + ".vive491"), path)
