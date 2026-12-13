@@ -19,6 +19,25 @@ pub fn caller(n:word):word
         assert [observe(fn, n)[0] for n in range(3)] == [11, 22, 33]
         self.check_framed()
 
+    def test_matched_worker_temporaries(self):
+        fn = self.export("""mobile record Job id:word
+fn finish(take j:Job):word
+  unpack j x
+  return x
+pub fn caller(n:word):word !{spawn}
+  match parallel finish(Job(n)) | finish(Job(n + 1))
+    unstarted => return 0
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    ok(a), ok(b) => return a +% b
+""", [WORD])
+        assert observe(fn, 4)[0] == 9
+        out = WORD(99)
+        assert not fn(2**64 - 1, c.byref(out), None, None)
+        assert out.value == 99
+        self.check_framed()
+
     def test_matched_refusal(self):
         source = """resource Job id:word
 

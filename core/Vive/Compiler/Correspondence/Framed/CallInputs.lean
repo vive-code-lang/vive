@@ -348,14 +348,22 @@ private def keepUntilTaken (site : Surface.Site) (place : String) : Read Unit :=
     let id := s.lastClose + 1
     {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],false,site⟩}
 
-/-- Restore the caller's refusal route before publishing success values. -/
-def Arguments.invoke (args : Arguments) (op : Read α) : Read α := do
-  let some returned := args.onRefusal | return ← op
+private def withClosing (steps : List Surface.Frame.Close) (op : Read α) : Read α := do
   let outer := (← get).scope.rescue.closing
-  closing returned
+  closing steps
   let result ← op
   closing outer
   return result
+
+/-- Until both workers enter, failure of a sibling operand still has to
+    dispose of the computed inputs of the first worker. -/
+def Arguments.preparing (args : Arguments) (op : Read α) : Read α := do
+  if args.untilEntry.isEmpty then return ← op
+  withClosing (args.untilEntry ++ (← get).scope.rescue.closing) op
+
+/-- After entry only the returned inputs still need refusal cleanup. -/
+def Arguments.invoke (args : Arguments) (op : Read α) : Read α :=
+  args.onRefusal.elim op (fun steps => withClosing steps op)
 
 private def residentBounds (w : WindowRead) (p : PlacePath) (owner : String) (indices : Array String)
     (later : Bool) (saved : Windows.Saved) : Read (Grant × Windows.Saved) := do
@@ -498,6 +506,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let dst ← openWholeView c.target.toSite v.actual ty
       actual := actual.set! pos {v with actual := dst}
     consumes held.reads.toList
+    let untilEntry := (← get).scope.rescue.closing.take owners.size
     let mut onRefusal := none
     if !owners.isEmpty then
       let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
@@ -516,7 +525,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,untilEntry⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
