@@ -12,7 +12,8 @@ def filtered_catalog(tmp):
     app.mkdir()
     (book / 'vive.toml').write_text('[package]\nlanguage="1"\nname="lanes"\nversion="1"\n')
     manifest = '[package]\nlanguage="1"\nname="operations"\nversion="1"\n[dependencies]\nlanes={path="../lanes"}\n'
-    (app / 'lib.vive').write_text("""static codes Parts =
+    (app / 'lib.vive').write_text("""import lanes (Operation, Lane, Route)
+static codes Parts =
   static for member in Operation
     static let lane = Operation::{member}.lane
     static if lane == Lane::Single
@@ -22,31 +23,31 @@ def filtered_catalog(tmp):
         static let span = nameof(Lane, lane)
         (lo_{member}_{span} hi_{member}_{span})
 
-family PairEnd name
+family PairEnd(name)
   static let position = Parts::hi_{name}_Pair
-  fn end_{name} -> :word = position
+  fn end_{name}():word => position
 
 static for key in Operation
   static if Operation::{key}.lane == Lane::Pair
-    instantiate PairEnd key
+    instantiate PairEnd(key)
   static else
-    fn end_{key} -> :word = 0
+    fn end_{key}():word => 0
 
-fn last -> :word = end_Scale()? + end_Move()?
-fn route -> :word
+pub fn last():word => end_Scale()? + end_Move()?
+pub fn route():word
   static let selected = Route::Pair.lane + Route::Single.lane
   return selected
-fn flags -> :word
+pub fn flags():word
   static let selected = Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
   return selected
 """)
     for mode, expected in (("Hidden", 2), ("Single", 3)):
-        (book / 'lib.vive').write_text(f"""codes Lane = Hidden Single Pair=9
-codes Operation columns lane:u8<Lane>={mode} bits:u16<Lane.mask>=0
+        (book / 'lib.vive').write_text(f"""pub codes Lane = Hidden Single Pair=9
+pub codes Operation columns lane:u8<Lane>={mode} bits:u16<Lane.mask>=0
   Copy Single {mode}
   Move
   Scale Pair Pair
-codes Route columns lane:u8<Lane>=..
+pub codes Route columns lane:u8<Lane>=..
   (Single Pair)
 """)
         invoke(book, cache, 'pack', '-o', tmp/'lanes.vpkg')
@@ -207,32 +208,33 @@ def literal_row_templates(tmp):
     app.mkdir()
     policy = tmp / 'policy'
     policy.mkdir()
-    (policy / "vive.toml").write_text('[package]\nlanguage="1"\nname="policy"\nversion="1"\ntemplates=["lib.vive"]\n')
-    (policy / "lib.vive").write_text("family RowPolicy\n  places: word\n")
+    (policy / "vive.toml").write_text('[package]\nlanguage="1"\nname="policy"\nversion="1"\nsources=["lib.vive"]\n')
+    (policy / "lib.vive").write_text("pub family RowPolicy\n  places: word\n")
     table = api / 'rules.vive'
-    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="rules"\nversion="1"\ntemplates=["rules.vive"]\n'
+    (api / 'vive.toml').write_text('[package]\nlanguage="1"\nname="rules"\nversion="1"\nsources=["rules.vive"]\n'
                                   '[dependencies]\npolicy={path="../policy"}\n')
-    table.write_text('''static table Factors =
+    table.write_text('''import policy (RowPolicy)
+pub static table Factors =
   left 2
   static for key coefficient in [left 3, right 5]
     (key, coefficient)
-static table Shape
+pub static table Shape
   left 7, right 0
-static table Single
+pub static table Single
   left 1
-static table Main
+pub static table Main
   score Factors
-static table Extra
+pub static table Extra
   scalar Single
-static table Groups =
+pub static table Groups =
   static for name in [Main, Extra]
     name
 instantiate RowPolicy
 arithmetic wrapping
-family Scorer name collection
-  fn name val left:word -> result:word
+pub family Scorer(name, collection, ordinal)
+  pub fn name(left:word) -> result:word
     right := left + 1
-    result = Ordinal::name
+    result = ordinal::name
     static for value factor in collection
       result +%= value *% factor
 ''')
@@ -247,20 +249,19 @@ rules={path="../rules"}
 score="vive_score"
 position="vive_position"
 ''')
-    (app / 'lib.vive').write_text('''static codes Ordinal
+    (app / 'lib.vive').write_text('''import rules (Scorer, Shape, Groups, Main, Extra, Single, Factors)
+static codes Ordinal
   static for rows in Groups
     static for name _ in rows
       name
 end
 static for rows in Groups
   static for name rows in rows
-    instantiate Scorer name rows
+    instantiate Scorer(name, rows, Ordinal)
 codes Tail = last=6 endmark=2
-struct Pair
-  ..Shape:word
-  ..Tail:u8
-fn position -> :word
-  p := Pair(10 20 3 4)
+record Pair ..Shape:word ..Tail:u8 derive copy forget
+pub fn position():word
+  p := Pair(10, 20, 3, 4)
   return p.right + p.last
 ''')
 
