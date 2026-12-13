@@ -719,6 +719,9 @@ addition and leaves it at 12. The guard in arm 2 refuses a zero count.
 An unmatched integer falls through to the addition.
 [Complete example](../core/tests/integration/source_forms/match_calls.vive)
 
+For a variant, give each tag one arm. The compiler points to `match`
+when a tag is missing and to the label when a tag is unknown or repeated.
+
 ### Get a value from a match
 
 ```vive

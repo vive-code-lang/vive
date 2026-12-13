@@ -1301,6 +1301,10 @@ In an `if`, `while` or `until` condition, `try` runs the operation once and test
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
+A variant match names each tag once. The compiler reports an unknown or
+duplicate tag at its label and a missing tag at the start of the match.
+[Payload scopes and diagnostics](../tests/component/test_matching.py)
+
 A selector can be a call, as in `match choose(edit count, key)?`. The declared result type determines the patterns. The call runs once and refusal skips every arm. [Variant selector](../../core/tests/integration/source_forms/logical_calls/results.py)
 
 In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)

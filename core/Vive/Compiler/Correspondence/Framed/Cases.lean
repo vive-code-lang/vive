@@ -175,17 +175,17 @@ private def payload : Parse (String × List String) := do
   if (← Surface.peek).text != "(" then return (tag, [])
   return (tag, ← Surface.Frame.parseArguments)
 
-private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (done_ : String) :
+private def variantArm (site : Site) (v : Surface.Frame.VariantShape) (arm : Arm) (done_ : String) :
     Read (List String × Bool) := nested do
   let (tag, bindings) ← liftM (arm.pattern.read (← syntaxContext) payload)
   let shapes := (← read).source.environment.shapes
-  let fields ← liftM (shapes.fields ty (some tag))
+  let fields ← liftM (v.fields tag)
   let bindings ← liftM (forwarded bindings (fields.map Prod.fst) id)
   unless fields.length = bindings.length do throw "wrong variant payload length"
   let target ← label
   mark site target
   let args ← (fields.zip bindings).mapM fun ((_, field), key) => do
-    let t := shapes.caseType ty shared field
+    let t := shapes.caseType v.value v.shared field
     if key != "_" then return ← introduce key t
     let dst ← temporary t
     effect site "drop" [dst]
@@ -193,12 +193,12 @@ private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (
   scopedBody arm.body
   return (tag :: args ++ ["->", target], ← joinArm site done_)
 
-private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : List Arm) : Read Unit := do
+private def variantCases (site : Site) (x : String) (v : Surface.Frame.VariantShape) (arms : List Arm) : Read Unit := do
   let done_ ← label
   let entry := (← get).program.commands.size
-  unless shared do request x .take
+  unless v.shared do request x .take
   effect site "match" [x]
-  let cases ← arms.mapM fun arm => variantArm site ty shared arm done_
+  let cases ← arms.mapM fun arm => variantArm site v arm done_
   let header := Command.effect "match" (x :: List.intercalate ["|"] (cases.map Prod.fst)) .next
   modify fun s => {s with program := {s.program with commands := s.program.commands.set! entry (site, header)}}
   if cases.any Prod.snd then mark site done_
@@ -287,8 +287,8 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false)
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
   let ty := Surface.Frame.unanchored (← (term expr).toInput.typeHint true)
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
-  if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
-    return ← variantCases site (← word expr) record shared arms
+  if let some v := (← read).source.environment.shapes.variant? ty then
+    return ← variantCases site (← word expr) v arms
   if total && family.isNone && (← read).source.environment.shapes.boolean ty then
     return ← booleanCases site expr arms
   wordCases site expr family arms

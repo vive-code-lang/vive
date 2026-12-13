@@ -154,9 +154,9 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
       | _ => none
     return [(if shape matches .loan then .ref elem else elem : Core.Ty).spelling]
   | .payload tag =>
-    let (value, shared) ← records.variant? spelling
-    let fields ← (records.fields value (some tag)).toOption
-    return fields.map fun (_,t) => records.caseType value shared t
+    let v ← records.variant? spelling
+    let fields ← (v.fields tag).toOption
+    return fields.map fun (_,t) => records.caseType v.value v.shared t
 
 /-- Copies made at dispatch can be forgotten. Private worker inputs
     that need explicit disposal are captured with their cleanup earlier. -/

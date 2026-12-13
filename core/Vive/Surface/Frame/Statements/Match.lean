@@ -169,28 +169,43 @@ private def booleanMatch (site : Site) (subject : String) (block : Compile Unit)
   let branch := ["eq",subject,"0","->",no,yes]
   modify fun s => {s with lines := s.lines.modify entry fun l => {l with content := .text branch}}
 
-private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
+@[specialize] private def exhaustive (site : Site) (kind : String) (keys : Array String)
+    (written : Array (Token × α)) (keyOf : Token → α → String) : Compile Unit := do
+  let types := (← get).calls.nominals
+  let mut seen : Std.HashSet String := {}
+  for (tag,payload) in written do
+    let key := keyOf tag payload
+    if seen.contains key then problem tag s!"duplicate {Expressions.visibleScalar types kind} arm '{key}'"
+    seen := seen.insert key
+  for key in keys do
+    unless seen.contains key do problem (site.token "match") s!"missing {Expressions.visibleScalar types kind} arm '{key}'"
+
+private def variantMatch (site : Site) (subject : String) (v : VariantShape)
     (block : Compile Unit) : Compile Unit := do
   let shapes := (← get).shapes
   let at_ := (← get).lines.size
-  unless shared do captureUse subject .take
+  unless v.shared do captureUse subject .take
   emit site ["match",subject]
+  let types := (← get).calls.nominals
   let arms ← closedArms site block name fun tag => do
-    let fields ← liftM <| shapes.fields ty (some tag.text)
+    let fields ← match v.fields tag.text (Expressions.visibleScalar types) with
+      | .ok fields => pure fields
+      | .error reason => problem tag reason
     let target ← freshLabel
     mark tag.toSite target
     let mut payload := #[]
     let bindings ← matchLabels tag fields
     for ((_,field),binding) in fields.zip bindings do
-      let field := shapes.caseType ty shared field
+      let field := shapes.caseType v.value v.shared field
       let dst ← if binding.text == "_" then do
           let temp ← freshSlot field
           emit binding.toSite ["drop",temp]
           pure temp
         else declare binding field
       payload := payload.push dst
-    return tag.text :: payload.toList ++ ["->",target]
-  let dispatch := ["match",subject] ++ List.intercalate ["|"] arms.toList
+    return (tag,tag.text :: payload.toList ++ ["->",target])
+  exhaustive site v.name v.cases.keysArray arms fun tag _ => tag.text
+  let dispatch := ["match",subject] ++ List.intercalate ["|"] (arms.toList.map Prod.snd)
   modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
 
 open Expressions (PreparedCall)
@@ -245,12 +260,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
       if label.text == "_" then emit label.toSite ["drop",slot]
       else nameLocal label slot false
     return (first,key)
-  let mut seen := #[]
-  for (tag,key) in written do
-    if seen.contains key then problem tag s!"duplicate exit arm '{key}'"
-    seen := seen.push key
-  for key in order do
-    unless seen.contains key do problem (site.token "match") s!"missing exit arm '{key}'"
+  exhaustive site "exit" order written fun _ key => key
 
 private def readCase (t : Token) (ctx : MatchContext) (block : Compile Unit) : Compile MatchContext := do
   if ctx.fallback.isSome then problem t "unreachable case after default"
@@ -301,8 +311,8 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
   let ty := unanchored input
   if ty == "bytes" || ty == "mutbytes" then
     return ← byteMatch t.toSite (← expressionValue source) block total
-  if let some (record,shared) := (← get).shapes.variant? input then
-    return ← variantMatch t.toSite (← expressionValue source) record shared block
+  if let some v := (← get).shapes.variant? input then
+    return ← variantMatch t.toSite (← expressionValue source) v block
   let family ← if ← accept "as" then do
       let label ← syntaxP Surface.reference
       pure (some (label.text, ← findFamily label))

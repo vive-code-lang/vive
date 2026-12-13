@@ -165,13 +165,29 @@ def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : Li
     if path.getLast?.any (fun name => descriptorField name || (EncodingPart.ofName? name).isSome || layout name) then .ok none
     else .error msg
 
-def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
+/-- Resolve the selector once for all its arms. Bind field types only
+    when the arm opens, retaining the enclosing loan for nested positions. -/
+structure VariantShape where
+  name : String
+  value : String
+  shared : Bool
+  cases : Std.HashMap String (List (String × String))
+  bindings : List (String × String)
+
+def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option VariantShape := do
   let app ← (shapes.application (unanchored ty)).toOption
   let shared := app.1 == "ref"
   let value := if shared then app.2.head! else ty
-  let shape ← shapes.lookup? (← (shapes.dereference app).toOption).1
-  guard (shape.layout matches .variant _)
-  return (value,shared)
+  let (name,args) ← (shapes.dereference app).toOption
+  let shape ← shapes.lookup? name
+  let .variant cases := shape.layout | none
+  let bindings ← (bindTypeArguments name shape.parameters args).toOption
+  return {name,value,shared,cases,bindings}
+
+def VariantShape.fields (v : VariantShape) (tag : String) (display : String → String := id) :
+    Except String (List (String × String)) := do
+  let some fields := v.cases[tag]? | throw s!"unknown {display v.name} alternative '{tag}'"
+  specializeFields v.bindings fields
 
 /-- An opened nested position retains the same root as its enclosing case.
     A plain reference instead gets its origin from the checked match edge. -/
