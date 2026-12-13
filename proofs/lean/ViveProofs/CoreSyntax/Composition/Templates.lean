@@ -309,7 +309,7 @@ def Fragment (sg cg : Rules) (path hd : String) (src : List String) (normalized 
     if (kindWords hd).head? == some "asm" then Staged.Payload sg cg path src xs (fragmentNames path hd)
     else (normalized.Valid sg cg path ∧ Indented (active true xs) ∧ active true xs ≠ [] ∧
       ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v) ∨
-      Sentence sg "logical-declaration" path (printRows (hd::src)) (.logical (fragmentNames path hd))
+      Sentence sg "logical-declaration" path (printRows (hd::src)) (.logical (some (fragmentNames path hd)))
 
 def fragment (c : Closed sg) (cg : Rules) (path hd src normalized) : Decidable (Fragment sg cg path hd src normalized) := by
   let xs := fragmentRows hd src normalized.rows
@@ -317,7 +317,7 @@ def fragment (c : Closed sg) (cg : Rules) (path hd src normalized) : Decidable (
   letI := sentence c "fragment-header" path hd .mixed
   letI : DecidablePred (Item sg cg path) := item c cg path
   letI := Staged.payload c cg path src xs (fragmentNames path hd)
-  letI := sentence c "logical-declaration" path (printRows (hd::src)) (.logical (fragmentNames path hd))
+  letI := sentence c "logical-declaration" path (printRows (hd::src)) (.logical (some (fragmentNames path hd)))
   unfold Fragment
   dsimp only
   split <;> infer_instance

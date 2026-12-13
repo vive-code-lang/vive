@@ -72,6 +72,17 @@ private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : 
     if (pair.read "selected" (text.replace before after)).isOk then
       throw <| IO.userError s!"accepted unbound statement keyword with '{after}'"
 
+private def checkSelectedFunction (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let text := "signature Step(x:u8)\nfamily Make(head, Name, Shape, Sig)\n" ++
+    "  head {Name}<{Shape}:integer>:{Sig}:word => word(x) +% sizeof<{Shape}>()\n" ++
+    "instantiate Make(fn, plus, T, Step)\npub fn caller():word\n  n := 0\n" ++
+    "  static for {tail} Sig in [\n    (n, Step)\n  ]\n" ++
+    "    run_{tail} := f{tail}:Sig:word => plus<u16>(x)?\n    n = run_{tail}(8)?\n  return n\n"
+  discard <| IO.ofExcept (pair.readModule "worker" text)
+  let outside := text.replace "  return n" "  g := f{tail}:Step:word => word(x)\n  return n"
+  if (pair.read "worker" outside).isOk then
+    throw <| IO.userError "local worker keyword escaped its loop"
+
 private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
@@ -217,6 +228,7 @@ instantiate Bind lookup"
       throw <| IO.userError s!"accepted malformed assembly template in {name}"
   checkAssemblyChoice pair
   checkSelectedWord pair
+  checkSelectedFunction pair
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

@@ -32,6 +32,12 @@ def memberOf (c : Closed sg) (path : String) (valid : ∀ hd xs, Decidable (core
   letI := sentence c "logical-program" path p.text .logical
   inferInstanceAs (Decidable (_ ∨ _))
 
+/-- Procedure-local loops survive declaration expansion. Derive them
+    in their own interval, including inside a prepared namespace. -/
+private def selects (rows : List String) :=
+  rows.any fun row => (Vive.Surface.Frame.FamilyDirective.keyword? row.toSubstring.trimLeft).any
+    (fun key => key == "for" || key == "expand")
+
 /-- Each level consumes a closing row and derives every enclosed
     declaration. A static row can select no declarations. -/
 private def Grouped (sg cg : Rules) (ctx : Context) (path : String) : Nat → String → List String → Prop
@@ -39,7 +45,8 @@ private def Grouped (sg cg : Rules) (ctx : Context) (path : String) : Nat → St
   | n+1, hd, rest => Block sg cg ctx path hd rest ∨
       (ctx.stage = .prepared ∧ rest.getLast? = some Vive.Source.Bodies.namespaceEnd ∧
         Sentence sg "namespace-header" path hd .mixed ∧
-        Intervals path (MemberOf sg path (Grouped sg cg ctx path n)) (partition rest.dropLast))
+        Intervals path (MemberOf sg path (Grouped sg cg ctx path n)) (partition rest.dropLast)) ∨
+      (selects rest ∧ Sentence sg "logical-declaration" path (printRows (hd::rest)) (.logical (some #[])))
 
 private def grouped (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
     (n : Nat) → (hd : String) → (rest : List String) → Decidable (Grouped sg r.rules ctx path n hd rest)
@@ -48,7 +55,8 @@ private def grouped (c : Closed sg) (r : Reference md) (ctx : Context) (path : S
     letI := block c r ctx path hd rest
     letI := sentence c "namespace-header" path hd .mixed
     letI := memberOf c path (grouped c r ctx path n)
-    inferInstanceAs (Decidable (_ ∨ (_ ∧ _ ∧ _ ∧ _)))
+    letI := sentence c "logical-declaration" path (printRows (hd::rest)) (.logical (some #[]))
+    inferInstanceAs (Decidable (_ ∨ (_ ∧ _ ∧ _ ∧ _) ∨ (_ ∧ _)))
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
   Grouped sg cg ctx path rest.length hd rest

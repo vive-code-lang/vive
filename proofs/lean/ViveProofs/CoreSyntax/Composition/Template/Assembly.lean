@@ -176,7 +176,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
             else outer = false ∧
               ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
-                nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical names))
+                nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical (some names)))
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -221,7 +221,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             infer_instance
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
-            letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical names)
+            letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical (some names))
             split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

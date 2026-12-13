@@ -3496,13 +3496,14 @@ arithmetic apply through that body. Dedenting restores the instantiating
 scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
 [Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
 
-The first word of a statement can come from a family parameter or a
-fragment's `syntax` input. If `issue` is `expand`, then `issue Add(n)`
-invokes the fragment `Add`. Write `{issue}` for a parameter declared
-in braces. When joining pieces such as `ex{suffix}`, keep the pieces
-adjacent. The [paired grammar reader](../../proofs/lean/ViveProofs/Grammar/Layout/Template.lean)
-tracks each piece of the word and checks the selected statement after
-expansion.
+A family parameter, a fragment's `syntax` input or a local static loop
+binder can supply a keyword. If `issue` is `expand`, then `issue Add(n)`
+invokes the fragment `Add`. Inside `static for {tail} in [n]`,
+`f := f{tail}(x:word):word => x` binds a local function. A braced
+binder requires braces at each use. Keep joined pieces adjacent.
+A loop binder is visible only in its indented body. The [paired grammar reader](../../proofs/lean/ViveProofs/Grammar/Layout/Template.lean)
+tracks each keyword in the authored source and rechecks the source after
+declaration expansion. Procedure-local loops expand later during lowering.
 
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
@@ -4105,11 +4106,12 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
-(* A syntax input can supply the first word of a template statement.
+(* A syntax input can supply a statement keyword or introduce a function.
    A bare name or a single word with bound {name} pieces qualifies.
    KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
-   The prepared source must derive the selected statement. *)
-template-statement = { KEYWORD-PART }, KEYWORD-END, [ template-use | logical-values ] ;
+   Local loop binders are visible only inside their indented body. *)
+template-keyword = { KEYWORD-PART }, KEYWORD-END ;
+template-statement = template-keyword, [ template-use | logical-values ] ;
 (* A bare fragment parameter captures one value. A place parameter
    names storage, a static parameter supplies compile-time data and
    a syntax parameter substitutes text. FRAGMENT-TOKEN excludes
@@ -4193,8 +4195,9 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 authority = "!", "{", [ "spawn" ], "}" ;
-procedure-signature = ( logical-signature | ":", place-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
-function-header = procedure-visibility, "fn", place-name, [ "cold" ], [ "open", "in", frame-word ],
+procedure-signature = ( logical-signature | ":", role-path, [ logical-exits | anonymous-exits ] ), [ authority ] ;
+function-keyword = "fn" | template-keyword ;
+function-header = procedure-visibility, function-keyword, place-name, [ "cold" ], [ "open", "in", frame-word ],
                   [ progress ], [ "[", arithmetic-mode, "]" ], [ procedure-signature | authority ] ;
 logical-procedure = function-header, logical-body ;
 (* In the token stream of a logical body, a physical line break inside
@@ -4420,7 +4423,7 @@ place-type-base = integer-type | range-type | object-view
                 | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
-place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
+place-parameter = name-part, [ ":", name-part ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", [ "clobbers_fp" ], ( "c" | "via" ), CORE-NAME ] ;
@@ -4475,8 +4478,8 @@ c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
-scoped-function = "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ), [ "move" ], "fn" ;
-lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":=" ), [ "move" ], "fn"
+scoped-function = "using", [ "on", "fail" ], name-part, ":", place-type, ":=", [ "move" ], function-keyword ;
+lexical-binding = name-part, [ ":", place-type ], ":=", [ "move" ], function-keyword
                 | scoped-function ;
 lexical-head = lexical-binding, [ procedure-signature ] ;
 lexical-value-body = [ procedure-signature ], "=>", logical-body-results ;

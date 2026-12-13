@@ -11,12 +11,12 @@ open Vive.Surface (Token)
 
 inductive Profile where
   | mixed
-  | logical (names : Array String := #[])
+  | logical (names : Option (Array String) := none)
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
   | .mixed => Angles.Derives g Lexical.vocabulary rule xs
-  | .logical names => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g (Layout.Template.scope names xs) rule ys
+  | .logical names => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g (Layout.Template.scope names ys) rule ys
 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
     A captured payload starts at its opening source line. -/
@@ -34,7 +34,7 @@ private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
   | .mixed => angles g Lexical.vocabulary rule xs
   | .logical names => do
     let placed ← (Layout.read xs).toOption
-    let valid ← angles g (Layout.Template.scope names xs) rule placed.val
+    let valid ← angles g (Layout.Template.scope names placed.val) rule placed.val
     return ⟨placed.val, placed.property, valid.down⟩
 
 private theorem angles_complete (closed : Closed g) (d : Angles.Derives g v (.ref name) xs) :
