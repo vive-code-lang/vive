@@ -180,6 +180,16 @@ scalar calculation. In 1.0 the first input refuses and the second
 faults. Choose `[checked]` on the function if the calculation should
 refuse. Exercise failing inputs on the target your application uses.
 
+A slot caller could handle a numeric refusal even when the value entry
+trapped. In [this example](../tests/migration/checked_slots.vive491),
+`next(4)` traps in Reference. The slot call `try invoke next(4, high)`
+refuses, so `main` continues. Migration shares the body with a private
+`[checked]` function and routes nested calls through their checked
+entries. Conversions check domain bounds and preserve signed word bits.
+If the required entry belongs to another module, the tool asks for
+review. In the proposed 1.0 source, choose whether to publish that
+checked entry and select it in each slot caller.
+
 ## Check native input modes
 
 A retained input can no longer silently modify owned storage. If

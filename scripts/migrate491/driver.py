@@ -11,7 +11,7 @@ import tempfile
 import tomllib
 
 from . import (assignments, braced, builtins, byte_index, call_order, calls, captures, conditions, forwarding, imports,
-               interfaces, literals, loops, methods, names, namespaces, native, numbers, packages, parallel, policies,
+               interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, parallel, policies,
                products, returns, sdk_fragments, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import observe_files
@@ -24,11 +24,9 @@ LINE_RULES = (assignments, builtins, interfaces, loops, native, policies, produc
               templates, namespaces)
 
 
-def rewrite(src):
-    for rule in FRAME_RULES:
-        rule.rewrite(src)
+def rewrite(src, module):
     if src.braced:
-        return values.rewrite(src)
+        return values.rewrite(src, module)
     braced.indented(src)
     for rule in LINE_RULES:
         rule.rewrite(src)
@@ -48,9 +46,15 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         return current(vive, ["signature", ROOT / path])
 
     captures.rewrite(files, sdk_fragments.bind(files, standard))
+    # Resolve storage and provider names before reading each value signature.
     for src in files.values():
         src.standard = standard
-        modules = rewrite(src)
+        for rule in FRAME_RULES:
+            rule.rewrite(src)
+    bodies = {path: values.prepare(src) for path, src in files.items() if src.braced}
+    mixed.frame_entries(files, bodies)
+    for src in files.values():
+        modules = rewrite(src, bodies.get(src.path))
         if manifests and modules:
             manifests[src.manifest].modules.update(modules)
             if "result" in modules:

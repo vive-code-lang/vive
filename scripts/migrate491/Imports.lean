@@ -129,7 +129,11 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       (env.templates.lookup? name).map (·.file) <|>
       (env.inputTemplates.lookup? (".." ++ name)).map (·.file)
     return (name,origin)
+  let callees := checked.procs.filterMap fun p =>
+    if used.contains p.decl.name && p.decl.origin != label then
+      some (p.decl.name,(p.decl.location,p.decl.sourceName)) else none
   return Json.mkObj [("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
+    ("callees",toJson callees),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("origins",toJson origins), ("workers",Json.mkObj workers),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true))]

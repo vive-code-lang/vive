@@ -19,6 +19,7 @@ OUTCOMES = {
     "braced": 83,
     "byte_queries": 11,
     "call_order": 11,
+    "checked_slots": 3,
     "captures": 1561,
     "workers": 63202,
     "collections": 65,
@@ -269,6 +270,16 @@ def value_results(work, draft, vive):
     assert call("run", "0", "1") == {"status": "err", "result": None}
     expect_trap(vive, path, "run", "0", "2")
 
+    # Exporting a second entry would change the imported public interface.
+    caller, provider = folder / "caller.vive", folder / "step.vive"
+    provider.write_text("module step; pub lower(x:word) -> word => x - 1;\n")
+    caller.write_text("module caller; import step as s; pub pass(x:word) -> word => s.lower(x);\n"
+                      "pub fn main() -> n:word { if try invoke pass(0, bad) { fail; } invoke pass(8, n)?; }\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", caller, "--entry", "main")["value"] == 7
+    original = caller.read_bytes(), provider.read_bytes()
+    assert main(["--write", str(caller)], draft=draft, vive=vive) == 1
+    assert (caller.read_bytes(), provider.read_bytes()) == original
+
 
 def projected_task(work, draft, vive):
     """Each worker must see Other(0) as a value after the exit map is removed."""
@@ -446,6 +457,8 @@ def check(draft, vive):
                 run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
+                if name == "checked_slots":
+                    expect_trap(compiler, path, "next", "4")
                 if name == "permit":
                     client = path.with_name("client.vive")
                     run(compiler, "build", client, "-o", binary, "--entry", "score", *options, "--inputs", "3")

@@ -152,10 +152,24 @@ def propagates(expr):
     return isinstance(expr, list) and any(map(propagates, expr))
 
 
+def fresh(names, name):
+    # An unnamed provider result has an internal Core slot name.
+    if not name.isidentifier():
+        name = "result"
+    trial = name
+    i = 0
+    while trial in names:
+        i += 1
+        trial = f"{name}_{i}"
+    names.add(trial)
+    return trial
+
+
 class Function:
     def __init__(self, module, decl):
         self.module, self.decl = module, decl
         self.name = decl["name"]["text"]
+        self.worker = module.workers.get(self.name)
         self.binders = [t["text"] for t in decl.get("type_parameters", ())]
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
@@ -164,16 +178,7 @@ class Function:
         self.duties = providers.Duties(self)
 
     def fresh(self, name):
-        # An unnamed provider result has an internal Core slot name.
-        if not name.isidentifier():
-            name = "result"
-        trial = name
-        i = 0
-        while trial in self.names:
-            i += 1
-            trial = f"{name}_{i}"
-        self.names.add(trial)
-        return trial
+        return fresh(self.names, name)
 
     def emit(self, depth, text):
         self.lines.append("  " * depth + text)
@@ -231,6 +236,8 @@ class Function:
             pass
         elif name not in {"word", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"}:
             raise Review(f"identify the checked target of {name}")
+        if self.worker and key in self.worker.callees:
+            name, _ = self.worker.callees[key]
         return f"{name}({', '.join(args)}){suffix}"
 
     def operator(self, e, nested):
@@ -548,15 +555,14 @@ class Function:
                 return f"{header} => {target}({', '.join(args)})?"
             case "statements":
                 self.statements(1, d["body"]["statements"])
+                if self.worker:
+                    return self.worker.render(header, list(declared or in_types), self.lines[1:])
             case _:
                 raise Review(f"bind {self.name} to its checked implementation")
         return "\n".join(self.lines)
 
 
-def rewrite(src):
-    if not src.braced:
-        return
-    assignments.initializers(src, braced.statements(src.tokens))
+def prepare(src):
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
@@ -567,21 +573,30 @@ def rewrite(src):
     traps = {i for i in functions if decls[i]["body"]["kind"] == "statements"
              and not any(held for _, held in module.owners.get(decls[i]["name"]["text"], ()))
              and f"{src.path}:{src.position(i)[0]}" not in src.refusals}
-    default = min(traps) if traps and functions == traps and not report["frames"] else None
+    module.decls = decls
+    module.traps = traps
+    module.default = min(traps) if traps and functions == traps and not report["frames"] else None
+    module.workers = {}
+    return module
+
+
+def rewrite(src, module):
+    assignments.initializers(src, braced.statements(src.tokens))
+    report = src.request({"operation": "migration"})
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end
         if ts[0].text == "module" or [t.text for t in ts[:2]] == ["frame", "module"]:
             name = report["tree"]["module"]["text"]
             src.replace(start, end, lambda _: "module " + name +
                         ("\nimport std.result (Result)" if module.needs_result else ""))
-        elif d := decls.get(start):
+        elif d := module.decls.get(start):
             try:
-                policy = " [trap]" if start in traps and default is None else ""
+                policy = " [trap]" if start in module.traps and module.default is None else ""
                 text = module.declaration(d, f"{src.path}:{ts[0].line}" in src.spawn, policy)
             except Review as exc:
                 src.review(start, str(exc))
             else:
-                if start == default:
+                if start == module.default:
                     text = "arithmetic trap\n" + text
                 src.replace(start, end, braced.comments(src, ts) + text)
         else:

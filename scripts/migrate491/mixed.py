@@ -1,12 +1,21 @@
-"""Keep a mixed package's shared value roles and private physical calls."""
+"""Preserve value signatures and refusal through their physical callers."""
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
+from . import braced
 from .providers import Review
-from .values import Module, reference
+from .values import Module, fresh, reference
 
 
-def _convert(value, original, destination):
+def _convert(module, value, original, destination):
+    def signed(ty):
+        return ty in ("i8", "i16", "i32", "i64") or module.domains.get(ty, (0,))[0] < 0
+
+    if original == "word" and signed(destination):
+        return f"{destination}(i64.from_bits({value}))"
+    if destination == "word" and signed(original):
+        return f"i64({value}).bits"
     if destination == original:
         return value
     if destination == "bool":
@@ -14,8 +23,8 @@ def _convert(value, original, destination):
     return f"{destination}({value})"
 
 
-def _bridge(module, decl, proc, physical, frame):
-    name = decl["name"]["text"]
+def _bridge(module, decl, proc, physical, frame, *, local=None):
+    name = local or decl["name"]["text"]
     result = module.type(reference(decl["result"]))
     labels, args, params, roles = [], [], [], []
     lines = []
@@ -32,7 +41,7 @@ def _bridge(module, decl, proc, physical, frame):
         src, dest = (ty, slot["type"]) if physical else (slot["type"], ty)
         if dest == "bool" and src != dest:
             lines.append(f"  guard {label} <= 1")
-        args.append(_convert(label, src, dest))
+        args.append(_convert(module, label, src, dest))
     header = f"fn {frame}({', '.join(params)})"
     caller, callee = (name, frame) if physical else (frame, name)
     lines.insert(0, f"implements {caller}({', '.join(labels)})")
@@ -54,7 +63,7 @@ def _bridge(module, decl, proc, physical, frame):
                 raise Review(f"adapt the {side} slot order of {name}")
             pattern = side + (f"({', '.join(live)})" if live else "")
             types = dict(zip(live, (slots[n] for n in outputs[side])))
-            parts = [_convert(n, types[n], module.type(t, checked=True))
+            parts = [_convert(module, n, types[n], module.type(t, checked=True))
                      for n, t in zip(fields, module.tags[result][tag], strict=True)]
             lines.append(f"    {pattern} => return {result}.{tag}({', '.join(parts)})")
     else:
@@ -64,7 +73,10 @@ def _bridge(module, decl, proc, physical, frame):
         src, dest = (slots[output], result) if physical else (result, slots[output])
         if args == labels and src == dest:
             return None, None, roles, result
-        lines.append("  return " + _convert(call + "?", src, dest))
+        lines.append("  return " + _convert(module, call + "?", src, dest))
+        if local:
+            header = f"fn {frame}({', '.join(params)}):{dest}"
+            lines.pop(0)
     return header, "\n".join(lines), roles, result
 
 
@@ -116,10 +128,7 @@ def bind(package, files):
             physical = not src.braced
             if not physical and not uses:
                 continue
-            frame = name + "_frame"
-            while frame in names:
-                frame += "_"
-            names.add(frame)
+            frame = fresh(names, name + "_frame")
             try:
                 header, body, roles, result = _bridge(module, decl, proc, physical, frame)
             except Review as err:
@@ -148,3 +157,143 @@ def bind(package, files):
             report = client.request({"operation": "migration"})
             symbols = report["symbols"]
             report.setdefault("projections", set()).update(symbols[n] for n in projections & symbols.keys())
+
+
+@dataclass
+class Worker:
+    """Use one body and select the matching entries of nested value calls."""
+    name: str
+    fragment: str
+    callees: dict[str, tuple[str, str]]
+
+    def render(self, header, labels, body):
+        params = ["place " + n for n in labels]
+        params.extend("syntax " + n for n, _ in self.callees.values())
+        fragment = f"fragment {self.fragment}({', '.join(params)})"
+        checked = "fn " + self.name + " [checked](" + header.partition("(")[2]
+
+        def expand(calls):
+            args = ", ".join([*labels, *calls]) if calls else ".."
+            return f"  expand {self.fragment}({args})"
+
+        return "\n".join([fragment, *body, header, expand(list(self.callees)),
+                          checked, expand([n for _, n in self.callees.values()])])
+
+
+def _frame_target(src, tokens, op, target, frame):
+    # The draft Core row contains the resolved target. Restrict the rewrite
+    # to calls in the authoring frame, even on a line with other declarations.
+    path, _, line = op["location"].rpartition(":")
+    sites = [t for a, t, b in zip(tokens, tokens[1:], tokens[2:])
+             if t.line == int(line) and t.text == target and a.text != "."
+             and (b.text == "(" or a.text == "call")]
+    if path != str(src.path) or not sites:
+        src.review(tokens[0].start, f"route the physical call to {target} through {frame}")
+    for site in sites:
+        src.replace(site.start, site.end, frame)
+
+
+def _slot_graph(files, modules, typed):
+    """Use the identity the draft selected even for qualified or linked calls."""
+    def key(location, name):
+        path = Path(location.rpartition(":")[0])
+        return path, modules[path].lexical(name) if path in modules else name
+
+    edges = defaultdict(set)
+    uses = defaultdict(list)
+    procs = {}
+    for path, src in files.items():
+        # Scalar scope and span workers also have local physical signatures.
+        # Only an authored fn or proc consumes the original physical ABI.
+        headers = {(t.line, t.column) for t in src.tokens if t.text in ("fn", "proc")}
+        slots = {s["name"]: site for s in src.signatures
+                 if s["scope"] == "local" and s["kind"] in ("logical", "physical")
+                 if (site := s["declaration"]) and (site["line"], site["column"]) in headers}
+        targets = {n: key(*s) for n, s in src.bindings["callees"]}
+        targets.update((p["name"], key(p["location"], p["sourceName"])) for p in src.procedures)
+        for p in src.procedures:
+            caller = targets[p["name"]]
+            if caller[0] != path:
+                continue
+            physical = slots.get(caller[1])
+            if caller in typed:
+                procs[caller] = p
+            elif not physical:
+                continue
+            for op in p["body"]:
+                for name in op["targets"]:
+                    target = targets.get(name)
+                    if target not in typed:
+                        continue
+                    edges[caller].add(target)
+                    if physical:
+                        uses[target].append((src, physical, op))
+
+    return procs, uses, edges
+
+
+def frame_entries(files, modules):
+    """Keep the refusal edge of a slot caller distinct from a value fault."""
+    typed = {(path, d["name"]["text"]): (at, d)
+             for path, module in modules.items() for at, d in module.decls.items()
+             if d["kind"] == "function" and d["body"]["kind"] != "signature"}
+    if not typed:
+        return
+
+    procs, uses, edges = _slot_graph(files, modules, typed)
+    reachable = set(uses)
+    pending = list(reachable)
+    while pending:
+        for child in edges[pending.pop()] - reachable:
+            reachable.add(child)
+            pending.append(child)
+
+    # Draft scalar lowering routed failed checks to _refused. An ordinary
+    # call can propagate refusal without performing a numeric check itself.
+    split = {k for k in reachable if typed[k][0] in modules[k[0]].traps
+             and any(not op["targets"] and "_refused" in op["words"] for op in procs[k]["body"])}
+    while parents := {k for k in reachable - split if edges[k] & split}:
+        split.update(parents)
+    for path, name in sorted(split):
+        module = modules[path]
+        at, d = typed[path, name]
+        if d["body"]["kind"] != "statements" or d.get("type_parameters"):
+            files[path].review(at, f"preserve a checked entry of {name} for slot callers")
+            continue
+        module.workers[name] = Worker(fresh(module.names, name + "_checked"),
+                                      fresh(module.names, name + "_body"), {})
+    for path, name in sorted(split):
+        module = modules[path]
+        if worker := module.workers.get(name):
+            for provider, child in sorted(edges[path, name] & split):
+                if provider != path:
+                    files[path].review(typed[path, name][0], f"select a checked entry of {child} from {provider.name}")
+                elif child in module.workers:
+                    worker.callees[child] = fresh(module.names, child + "_call"), module.workers[child].name
+
+    for k, clients in uses.items():
+        path, name = k
+        module = modules[path]
+        at, d = typed[k]
+        target = module.workers[name].name if name in module.workers else name
+        frame = fresh(module.names, name + "_frame")
+        try:
+            if not d["result"] or any(not p["type"] for p in d["params"]):
+                raise Review(f"supply the value and slot types of {name}")
+            header, body, _, _ = _bridge(module, d, procs[k], False, frame, local=target)
+        except Review as err:
+            files[path].review(at, str(err))
+            continue
+        if header:
+            src = files[path]
+            src.replace(len(src.text), len(src.text), "\n" + header + "\n" + body + "\n")
+            target = frame
+        if target == name:
+            continue
+        for src, site, op in clients:
+            offset = src.offset(site["line"], site["column"])
+            if src.path != path:
+                src.review(offset, f"select a checked slot entry of {name} from {path.name}")
+            else:
+                tokens = next(ts for ts in braced.declarations(src.tokens) if ts[0].start <= offset < ts[-1].end)
+                _frame_target(src, tokens, op, name, target)

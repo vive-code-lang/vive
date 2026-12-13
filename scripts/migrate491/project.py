@@ -211,6 +211,8 @@ def observe_project(path: Path, draft: Path, features=()):
                         slot["at"] = locate(slot["at"])
                 for op in proc["body"]:
                     op["location"] = locate(op["location"])
+            for _, callee in info["bindings"]["callees"]:
+                callee[0] = locate(callee[0])
             for origin in info["bindings"]["origins"]:
                 origin[1] = locate(origin[1])
             for sig in info["signatures"]:

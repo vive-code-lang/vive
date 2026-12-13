@@ -1,0 +1,11 @@
+module crossing;
+pub domain Delta = -4..4;
+pub step(x:Delta) -> Delta => x + 1;
+pub next(x:Delta) -> Delta => step(x);
+pub fn main() -> answer:word {
+  if try invoke next(4, high) { fail; }
+  if try invoke next(5, invalid) { fail; }
+  invoke next(18446744073709551614, negative)?;
+  invoke next(3, positive)?;
+  return negative +% positive;
+}
