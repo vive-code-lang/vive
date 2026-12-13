@@ -1,11 +1,10 @@
-import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
 
 def trace(directory, kind, *, cost=False):
-    values = {"T": kind, "MAP": os.path.relpath(HERE.parents[1] / "std/owned_hash_map.vive", directory)}
+    values = {"T": kind}
     if kind == "word":
         values.update(NEW_KEY="set key tag", NEW_VALUE="set value head", READ_KEY_REF="ref.word read view",
                       TAKEN_KEY="set read key", TAKEN_VALUE="set read value", DRAIN_KEY="set read key", VISIT_VALUE="set read value", DRAIN_VALUE="set read value", EDIT_VALUE="set value head",

@@ -1,4 +1,4 @@
-proc held_mut in n:word limit:word replace:word result?:word ok = result err =
+pub proc held_mut in n:word limit:word replace:word result?:word ok = result err =
   locals map:HashMap<word,Duty> iter:HashMapIterMut<word,Duty,MapOnlyValues> visit:HashMapMutEntry<word,Duty,MapOnlyValues> item:Duty fresh:Duty key:word i:word total:word seen:word cap:word
   set total 0
   set cap 0

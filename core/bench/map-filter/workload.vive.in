@@ -1,6 +1,10 @@
-import @MAP@
+import std.owned_map_core (
+  HashMap, HashMapFilter, HashMapFilterVisit, HashMapIntoIter, map_init, map_put,
+  map_filter, map_filter_close, map_filter_keep, map_filter_key, map_filter_next, map_filter_take,
+  map_into_iter, map_into_next, map_into_release_empty
+)
 
-private proc fill in table:HashMap<@T@,@T@> n:word salt:word ok = err =
+proc fill in table:HashMap<@T@,@T@> n:word salt:word ok = err =
   locals i:word tag:word head:word tail:word key:@T@ value:@T@
   set i 0
 next:
@@ -23,7 +27,7 @@ done:
   return ok
 end
 
-private proc choose in tag:word predicate:word selected?:word ok = selected err =
+proc choose in tag:word predicate:word selected?:word ok = selected err =
   locals lane:word
   eq predicate 0 -> none all_test
 all_test:
@@ -48,7 +52,7 @@ end
 # Keep the original or supply a newly owned replacement, independently of
 # whether this visit ultimately extracts the entry. On allocation refusal
 # refill with the original value and close the map.
-private proc apply in table:HashMap<@T@,@T@> predicate:word limit:word change:word seen:word removed:word changed:word interrupted:word ok = err =
+proc apply in table:HashMap<@T@,@T@> predicate:word limit:word change:word seen:word removed:word changed:word interrupted:word ok = err =
   locals scan:HashMapFilter<@T@,@T@> visit:HashMapFilterVisit<@T@,@T@> root:ref<HashMapFilterVisit<@T@,@T@>> view:ref<@T@> key:@T@ value:@T@ fresh:@T@ read:word tag:word bit:word overlap:word count:word selected:word head:word tail:word
   call map_filter<@T@,@T@> table scan else refused
   set count 0
@@ -128,7 +132,7 @@ refused:
   return err
 end
 
-proc map_filter_trace in reserve:word n:word salt:word predicate:word limit:word change:word report:word result?:word ok = result err =
+pub proc map_filter_trace in reserve:word n:word salt:word predicate:word limit:word change:word report:word result?:word ok = result err =
   locals table:HashMap<@T@,@T@> seen:word removed:word changed:word interrupted:word remains:word tag:word head:word read:word bit:word overlap:word tail:word key:@T@ value:@T@ iter:HashMapIntoIter<@T@,@T@>
   call map_init<@T@,@T@> table reserve else refused
   call fill table n salt else discard

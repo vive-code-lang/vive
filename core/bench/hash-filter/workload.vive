@@ -1,13 +1,13 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, HashSetFilter, HashSetIntoIter, HashSetProbe, set_drop, set_filter, set_filter_close, set_filter_item, set_filter_keep, set_filter_next, set_filter_take, set_init, set_insert_if_absent, set_into_iter, set_into_next, set_into_release_empty, set_take)
 
-private proc make_key in id:word key?:owner ok = key err =
+proc make_key in id:word key?:owner ok = key err =
   locals tail:word
   xor tail id 90
   owner.from key id tail ?
   return ok
 end
 
-private proc fill in set:HashSet<owner> n:word holes:word ok = err =
+proc fill in set:HashSet<owner> n:word holes:word ok = err =
   locals i:word key:owner old:owner added:word lane:word
   set i 0
 insert:
@@ -44,7 +44,7 @@ broken:
 end
 
 # This procedure sees the address returned by the real borrowed predicate API.
-private proc choose in item:ref<owner> predicate:word visited:word selected?:word ok = selected err =
+proc choose in item:ref<owner> predicate:word visited:word selected?:word ok = selected err =
   locals id:word bit:word lane:word
   ref.load id item 0 else broken
   set bit 1
@@ -79,7 +79,7 @@ broken:
   fault
 end
 
-private proc extract in set:HashSet<owner> predicate:word limit:word removed:word visited:word ok = err =
+proc extract in set:HashSet<owner> predicate:word limit:word removed:word visited:word ok = err =
   locals scan:HashSetFilter<owner> probe:HashSetProbe<owner> root:ref<HashSetProbe<owner>> item:ref<owner> key:owner taken:word choice:word tag:word bit:word
   call set_filter<owner> set scan else failed
   set taken 0
@@ -123,7 +123,7 @@ end
 
 # Report each observable separately. A refill tests reuse of a freed link and
 # an equal insertion verifies that retained residents are still in their chain.
-proc filter_owner in reserve:word n:word holes:word predicate:word limit:word refill:word report:word result?:word ok = result err =
+pub proc filter_owner in reserve:word n:word holes:word predicate:word limit:word refill:word report:word result?:word ok = result err =
   locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner i:word removed:word visited:word remains:word added:word inserts:word bit:word tag:word
   call set_init<owner> set reserve ?
   call fill set n holes else discard

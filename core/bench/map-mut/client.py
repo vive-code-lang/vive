@@ -19,7 +19,11 @@ def fixture(directory,kind):
                         EDIT_VALUE='xor tail head 90\n  owner.store value 0 head else bad_visit\n  owner.store value 1 tail else bad_visit',
                         NEW_VALUE='xor tail head 90\n  owner.from fresh head tail else bad_visit',
                         DRAIN_KEY='owner.load id key 0 else bad_pair',DRAIN_VALUE='owner.load payload value 0 else bad_pair')
-    source=path.read_text()
+    source = """import std.owned_map_core (
+  HashMapIterMut, HashMapMutEntry, MapKeyValues, MapOnlyValues, map_iter_mut, map_values_mut,
+  map_iter_mut_key, map_iter_mut_next, map_iter_mut_len, map_iter_mut_put, map_iter_mut_close
+)
+""" + path.read_text()
     key_check='''ref.local entry visit
   call map_iter_mut_key<@T@,@T@> entry key else bad_entry
   @KEY_PAYLOAD@

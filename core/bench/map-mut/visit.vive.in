@@ -1,4 +1,4 @@
-private proc @STEP@ in table:HashMap<@T@,@T@> out:mutbytes n:word salt:word limit:word change:word seen:word ok = err =
+proc @STEP@ in table:HashMap<@T@,@T@> out:mutbytes n:word salt:word limit:word change:word seen:word ok = err =
   locals it:HashMapIterMut<@T@,@T@,@MODE@> visit:HashMapMutEntry<@T@,@T@,@MODE@> current:ref<HashMapIterMut<@T@,@T@,@MODE@>> entry:ref<HashMapMutEntry<@T@,@T@,@MODE@>> key:ref<@T@> value:@T@ fresh:@T@ remain:word expected:word read:word id:word tag:word pos:word head:word tail:word
   call @OPEN@<@T@,@T@> table it else refused
 next:

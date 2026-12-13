@@ -36,8 +36,13 @@ end"""),
   return ok
 end""")}
 result={}
+imports = """import std.owned_map_core (
+  HashMapFilter, HashMapFilterVisit, HashMapIterMut, HashMapMutEntry, MapKeyValues, MapOnlyValues,
+  map_filter_take, map_iter_mut_key, map_iter_mut_next, map_iter_mut_put
+)
+"""
 for name,(reason,body) in cases.items():
-    src=out/(name+'.vive');src.write_text('import '+os.path.relpath(core/'std/owned_hash_map.vive',out)+'\n'+body+'\n')
+    src=out/(name+'.vive');src.write_text(imports+body+'\n')
     bins=issuer/'.lake/build/bin'
     for mode,args in [('check',[bins/'vive','check',src]),('export',[bins/'nativeC','export',src,'bad','vive_bad'])]:
         p=sp.run(args,text=True,capture_output=True)

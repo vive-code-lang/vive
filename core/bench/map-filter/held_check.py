@@ -75,7 +75,7 @@ for i,(c,line) in enumerate(zip(trials,raw.splitlines(),strict=True)):
         assert row==dict(status="ok" if expect[0] else "err",result=expect[1] if expect[0] else None)
         refs.append((c,row))
 (out/"reference.json").write_text(json.dumps(refs)+"\n")
-lib=os.path.relpath(core/"std/owned_hash_map.vive",out)
+lib = "std.owned_map_core (HashMapFilter, HashMapFilterVisit, map_filter_key, map_filter_take)"
 negatives={
     "abandon-scan":("disposer","""proc bad in scan:HashMapFilter<word,word> ok - err -
   drop scan

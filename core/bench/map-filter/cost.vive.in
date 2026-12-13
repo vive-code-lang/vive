@@ -1,5 +1,5 @@
 # Time a complete filter separately from constructing and draining its map.
-private proc filter_region in table:HashMap<@T@,@T@> mode:word n:word visited:word erased:word sum:word ok = err =
+proc filter_region in table:HashMap<@T@,@T@> mode:word n:word visited:word erased:word sum:word ok = err =
   locals scan:HashMapFilter<@T@,@T@> visit:HashMapFilterVisit<@T@,@T@> root:ref<HashMapFilterVisit<@T@,@T@>> view:ref<@T@> key:@T@ value:@T@ read:word tag:word head:word tail:word limit:word lane:word
   add limit n 1
   eq mode 3 -> one zero_test
@@ -66,7 +66,7 @@ refused:
   return err
 end
 
-proc filter_cost in n:word mode:word sparse:word result?:word ok = result err =
+pub proc filter_cost in n:word mode:word sparse:word result?:word ok = result err =
   locals table:HashMap<@T@,@T@> it:HashMapIntoIter<@T@,@T@> key:@T@ value:@T@ salt:word reserve:word visited:word erased:word sum:word read:word tag:word h:word count:word
   set reserve n
   eq sparse 0 -> init more

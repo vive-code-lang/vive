@@ -1,4 +1,4 @@
-proc edited in out:mutbytes cap:word n:word salt:word limit:word mode:word change:word result?:word ok = result err =
+pub proc edited in out:mutbytes cap:word n:word salt:word limit:word mode:word change:word result?:word ok = result err =
   locals table:HashMap<@T@,@T@> drain:HashMapIntoIter<@T@,@T@> key:@T@ value:@T@ id:word part:word payload:word pos:word seen:word
   call map_init<@T@,@T@> table cap else refused
   call fill table n salt else release

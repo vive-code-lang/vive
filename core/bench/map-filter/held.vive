@@ -1,8 +1,8 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapFilter, HashMapFilterVisit, HashMapIntoIter, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_filter, map_filter_close, map_filter_keep, map_filter_next, map_filter_take, map_init, map_into_iter, map_into_next, map_into_release_empty, map_vacant_close, map_vacant_insert)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc make_duty in tag:word duty?:Duty ok = duty err =
+proc make_duty in tag:word duty?:Duty ok = duty err =
   locals data:owner tail:word
   xor tail tag 90
   owner.from data tag tail ?
@@ -10,7 +10,7 @@ private proc make_duty in tag:word duty?:Duty ok = duty err =
   return ok
 end
 
-private proc settle in duty:Duty total:word ok total err total
+proc settle in duty:Duty total:word ok total err total
   locals data:owner tag:word
   unpack duty data
   owner.load tag data 0 else malformed
@@ -24,7 +24,7 @@ malformed:
 end
 
 # A vacant entry can accept a mandatory value without ever disposing another.
-private proc insert_new in map:HashMap<word,Duty> key:word value:Duty ok map err map value
+proc insert_new in map:HashMap<word,Duty> key:word value:Duty ok map err map value
   locals occupied:MapEntry<word,Duty> old:Duty vacant:MapVacant<word,Duty> selection:HashMapLookup<word,Duty>
   call map_entry<word,Duty> map key selection ?
   match selection Occupied occupied old -> occupied_slot | Vacant vacant -> vacant_slot
@@ -40,7 +40,7 @@ restore:
   return err
 end
 
-private proc settle_map in map:HashMap<word,Duty> total:word ok total err total
+proc settle_map in map:HashMap<word,Duty> total:word ok total err total
   locals it:HashMapIntoIter<word,Duty> key:word item:Duty
 open:
   call map_into_iter<word,Duty> map it else open
@@ -56,7 +56,7 @@ end
 
 # Keep an extracted or replaced original obligation alive through close and
 # a later allocation. Every refused allocation has a settlement path.
-proc held_filter in n:word mode:word refill:word result?:word ok = result err =
+pub proc held_filter in n:word mode:word refill:word result?:word ok = result err =
   locals map:HashMap<word,Duty> scan:HashMapFilter<word,Duty> visit:HashMapFilterVisit<word,Duty> item:Duty held:Duty extra:Duty i:word key:word reserve:word total:word
   set reserve 0
   set i 0

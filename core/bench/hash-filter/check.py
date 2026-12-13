@@ -28,9 +28,10 @@ def parse(line):
 checked=run(bins/'vive','check',source);(out/'checked.stdout').write_text(checked)
 unit=run(bins/'nativeC','export',source,'filter_owner','vive_hash_filter')
 (out/'pristine.c').write_text(unit)
-worker=here.parent/'slice-match/query-only/Worker.lean';symbols={}
-for name in ('set_filter','set_filter_item','set_filter_keep','set_filter_take','set_filter_close','set_unlink_at'):
-    symbols[name]=run_lean(issuer, worker, source, 'filter_owner', name)
+worker = here.parent / 'slice-match/query-only/Worker.lean'
+names = ('set_filter', 'set_filter_item', 'set_filter_keep', 'set_filter_take', 'set_filter_close', 'set_unlink_at')
+workers = run_lean(issuer, worker, source, 'filter_owner', *names)
+symbols = dict(zip(names, workers.splitlines(), strict=True))
 def body(sym):return re.search(r'^static inline (?:bool|int) '+sym+r'\([^\n]+\) \{\n.*?^\}',unit,re.M|re.S)[0]
 signature=body(symbols['set_unlink_at']).splitlines()[0]
 pred,link_cell=[('*' if pointer else '')+name for pointer,name in
@@ -38,8 +39,8 @@ pred,link_cell=[('*' if pointer else '')+name for pointer,name in
 unlink=f'unlink_position(a1,{pred},{link_cell},observed_dirs);'
 set_type=re.search(r'\((vv_type_\d+) \*restrict a0,',body(symbols['set_filter']))[1]
 header=f'\n#define SET_RECORD {set_type}\n#include "observe.inc"\n\n'
-unit,insertions=re.subn(r'(?m)^(?=static inline (?:bool|int) vv_p_0\()',lambda _:header,unit,count=1)
-assert insertions==1
+end = max(m.end() for m in re.finditer(r"^} vv_type_\d+;\n", unit, re.M))
+unit = unit[:end] + header + unit[end:]
 for proc,hook,entry in [('set_filter','begin_scan(a0);',True),('set_filter_item','borrowed_item(*a1);',False),
                         ('set_filter_keep','kept_item();',False),('set_filter_take','took_item(a2);',False),
                         ('set_filter_close','end_scan(a1);',False),('set_unlink_at',unlink,True)]:
@@ -104,7 +105,7 @@ negative={
  'unsettled-probe':('no implicit disposer','resource Pending payload:owner\nproc wrong in p:HashSetProbe<Pending> ok - err -\n  drop p\n  return ok\nend\n')}
 refusals={}
 for name,(reason,text) in negative.items():
-    f=out/(name+'.vive');f.write_text('import '+os.path.relpath(source,out)+'\n'+text)
+    f=out/(name+'.vive');f.write_text('import std.owned_hash_set (HashSetProbe, HashSetFilter, set_filter_item, set_filter_take)\n'+text)
     p=sp.run([bins/'vive','check',f],capture_output=True,text=True)
     assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
     (out/(name+'.stderr')).write_text(p.stderr);refusals[name]=p.stderr.strip()
