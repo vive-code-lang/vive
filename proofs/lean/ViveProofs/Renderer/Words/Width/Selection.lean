@@ -19,7 +19,7 @@ def raw (e : Emitter) := Vive.C.word e.place
 def cut (s : String) := "(uint32_t)(" ++ s ++ ")"
 
 def Form.spelling (v : Form) (e : Emitter) (op : Bin) (x y : Arg) : String :=
-  let prefix_ := e.layout.namePrefix
+  let prefix_ := e.helperPrefix
   match v with
   | .scalar => Vive.C.binary op (e.arg x) (e.arg y) prefix_
   | .truncated => Vive.C.binary op (cut (raw e x)) (cut (raw e y)) prefix_

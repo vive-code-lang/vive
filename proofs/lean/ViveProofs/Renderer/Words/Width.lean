@@ -19,7 +19,7 @@ structure Issued (graph : Checked) (e : Emitter) (pc dst : Nat) (f : Bin) (x y :
   operands : (v.homes e).operands x y dst = some args
   captured : ∀ uses, Captured (plain uses stmt) (v.fragment f args yes)
 
-theorem emitted (h : Scoped graph e.toProcedure) (prefix_ : Prefix e.layout.namePrefix)
+theorem emitted (h : Scoped graph e.toProcedure) (prefix_ : Prefix e.helperPrefix)
     (alone : single e dst f x y yes) : ∃ stmt v args,
       Instructions.emitOp e plans pc (.bin f dst x y) yes no body gate fp window = .ok stmt ∧
       Issued graph e pc dst f x y yes v args stmt := by
@@ -28,7 +28,7 @@ theorem emitted (h : Scoped graph e.toProcedure) (prefix_ : Prefix e.layout.name
   exact ⟨_,v,args,chosen,h,applies,link,parse⟩
 
 theorem lowered (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (member : worker_ ∈ l.workerFrames) (prefix_ : Prefix (l.emitter worker_).layout.namePrefix)
+    (member : worker_ ∈ l.workerFrames) (prefix_ : Prefix (l.emitter worker_).helperPrefix)
     (alone : single (l.emitter worker_) dst f x y yes) : ∃ stmt v args,
       Instructions.emitOp (l.emitter worker_) plans pc (.bin f dst x y) yes no body gate fp window = .ok stmt ∧
       Issued l.graph (l.emitter worker_) pc dst f x y yes v args stmt :=

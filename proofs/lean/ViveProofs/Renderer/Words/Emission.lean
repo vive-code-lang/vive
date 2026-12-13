@@ -22,7 +22,7 @@ theorem read_line (place_ : Renderer.Operands.Simple dest (.load dst_)) (expr_ :
   simpa only [line,Statement.append,Statement.append_text,Statement.text,Statement.jump,Vive.C.go,
     IntegerSource.jump,String.append_assoc] using body
 
-theorem captures (prefix_ : Prefix e.layout.namePrefix) :
+theorem captures (prefix_ : Prefix e.helperPrefix) :
     ∃ args, (homes e).operands x y dst = some args ∧
       ∀ uses, Captured (plain uses (assignment e f dst x y yes)) (fragment args f yes) := by
   obtain ⟨a,b,ax,by_,text⟩ := Readback.operands prefix_ f e x y
@@ -31,7 +31,7 @@ theorem captures (prefix_ : Prefix e.layout.namePrefix) :
   intro uses
   exact read_line place_.simple text (Readback.positive f) yes
 
-theorem issued (prefix_ : Prefix e.layout.namePrefix) (path : ordinary e pc dst f x y yes) :
+theorem issued (prefix_ : Prefix e.helperPrefix) (path : ordinary e pc dst f x y yes) :
     ∃ stmt args, Instructions.emitOp e plans pc (.bin f dst x y) yes no body gate fp window = .ok stmt ∧
       (homes e).operands x y dst = some args ∧ ∀ uses, Captured (plain uses stmt) (fragment args f yes) := by
   obtain ⟨args,link,text⟩ := captures prefix_
@@ -42,7 +42,7 @@ variable {store : Store} {addr : Address} {slots : Slots}
 
 /-- The destination may be one of the two source registers. The
     input values are read from the original store before the write. -/
-theorem step (prefix_ : Prefix e.layout.namePrefix) (path : ordinary e pc dst f x y yes)
+theorem step (prefix_ : Prefix e.helperPrefix) (path : ordinary e pc dst f x y yes)
     (site : e.proc.code[pc]? = some (.step (.bin f dst x y) yes no))
     (live : OperandValues (homes e) ((State.enter [] store).lookup addr) slots (.binary f x y))
     (loc : (homes e).place dst = some out) (dest : Writable store addr out IntDomain.word.rep)

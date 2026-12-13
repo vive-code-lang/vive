@@ -40,7 +40,7 @@ theorem narrow (a : Simple s t) : Simple (cut s) (small t) := by
   simp only [String.append_assoc,cut] at cast ⊢
   exact cast
 
-theorem Form.read (v : Form) (prefix_ : Prefix e.layout.namePrefix)
+theorem Form.read (v : Form) (prefix_ : Prefix e.helperPrefix)
     (a : Simple (v.operand e x) left) (b : Simple (v.operand e y) right) (f : Bin) :
     ∃ n, 1 ≤ n ∧ Phrase n (v.spelling e f x y) (v.term f left right) := by
   cases v with
@@ -60,7 +60,7 @@ def Form.fragment (v : Form) (f : Bin) (args : ScalarC.Operands) (yes : Nat) : F
 
 theorem Form.place (v : Form) (e : Emitter) : (v.homes e).place = (ScalarC.homes e).place := by cases v <;> rfl
 
-theorem Form.captures (v : Form) (prefix_ : Prefix e.layout.namePrefix) :
+theorem Form.captures (v : Form) (prefix_ : Prefix e.helperPrefix) :
     ∃ args, (v.homes e).operands x y dst = some args ∧
       ∀ uses, Captured (plain uses (v.statement e f dst x y yes)) (v.fragment f args yes) := by
   obtain ⟨a,ax,readX⟩ := v.arg e x
