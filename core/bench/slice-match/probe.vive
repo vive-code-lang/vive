@@ -1,276 +1,98 @@
-import std.slice_match (slice_contains, slice_ends_with, slice_equal, slice_is_sorted, slice_starts_with, slice_strip_prefix, slice_strip_suffix)
-import std.owned_vector (Vector)
+import "../hash-set-replace/key.vive" (make_key)
+import std.slice_match (
+  slice_contains, slice_ends_with, slice_equal, slice_is_sorted, slice_starts_with, slice_strip_prefix, slice_strip_suffix
+)
 import std.slice (slice_first, slice_is_empty, slice_last)
 
-proc rank(n:word, i:word, shape:word, value?:word) ok = value err =
-  locals last_i:word
-  shr value i 1
-  eq shape 1 -> reverse late
-reverse:
-  sub value n i
-  shr value value 1
-  return ok
-late:
-  eq shape 2 -> last equal
-last:
-  sub last_i n 1
-  select.eq value i last_i 0 value
-  return ok
-equal:
-  eq shape 3 else done
-  set value 2
-done:
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc fill(buf:Vector<owner>, n:word, count:word, offset:word, shape:word, change:word) ok = err =
-  locals i:word at:word last_i:word value:word second:word box:owner
-  set i 0
-  sub last_i count 1
-next:
-  lt i count else done
-  add at offset i
-  call rank n at shape value ?
-  eq change 1 -> first late
-first:
-  eq i 0 -> flip make
-late:
-  eq change 2 -> last make
-last:
-  eq i last_i -> flip make
-flip:
-  xor value value 1024
-make:
-  xor second value 90
-  owner.from box value second else refused
-  drop value
-  buffer.put buf box else held
-  add i i 1
-  jump next
-held:
-  drop box
-refused:
-  return err
-done:
-  return ok
-end
+fn rank n i shape -> value
+  if shape == 1 return (n - i) >> 1
+  if shape == 2 && i == n - 1 return 0
+  if shape == 3 return 2
+  return i >> 1
 
-proc digest(rest:slice<owner>, h?:word) ok = h err =
-  locals size:word i:word item:ref<owner> a:word b:word
-  slice.len size rest
-  add h size 97
-  set i 0
-next:
-  lt i size else done
-  slice.get item rest i else bad
-  ref.load a item 0 else held
-  ref.load b item 1 else held
-  drop item
-  mul h h 33
-  add h h a
-  mul h h 33
-  add h h b
-  add i i 1
-  jump next
-done:
-  return ok
-held:
-  drop item
-bad:
-  drop h
-  return err
-end
+fn build n count offset shape change -> vec:buffer<owner>
+  buffer.init vec count ?
+  using on fail vec
+  for i in ..count
+    tag := rank(n, offset + i, shape)?
+    if (change == 1 && i == 0) || (change == 2 && i == count - 1)
+      tag ^= 1024
+    using on fail box := make_key(tag)?
+      buffer.put vec box ?
 
-proc strip(data:slice<owner>, pat:slice<owner>, op:word, rest?:slice<owner>@data) ok = rest err =
-  eq op 3 -> prefix suffix
-prefix:
-  call slice_strip_prefix<owner> data pat rest ?
-  return ok
-suffix:
-  call slice_strip_suffix<owner> data pat rest ?
-  return ok
-end
+fn digest(rest:owner[]) -> h
+  total := rest.len + 97
+  for item in &rest
+    total = (total * 33 + item[0]) * 33 + item[1]
+  return total
 
-proc query(data:slice<owner>, pat:slice<owner>, op:word, h?:word) ok = h err =
-  locals needle:ref<owner> rest:slice<owner> flag:word
-  eq op 0 -> contains prefix
-contains:
-  slice.get needle pat 0 else no_key
-  call slice_contains<owner> data needle flag else bad_key
-  drop needle
-  jump boolean
-no_key:
-  set h 31
-  return ok
-prefix:
-  eq op 1 -> starts suffix
-starts:
-  call slice_starts_with<owner> data pat flag else bad
-  jump boolean
-suffix:
-  eq op 2 -> ends ordered
-ends:
-  call slice_ends_with<owner> data pat flag else bad
-  jump boolean
-ordered:
-  eq op 5 -> sorted extra
-sorted:
-  call slice_is_sorted<owner> data flag else bad
-boolean:
-  add h flag 13
-  return ok
-extra:
-  eq op 9 -> equal endpoints
-equal:
-  call slice_equal<owner> data pat flag else bad
-  jump boolean
-endpoints:
-  eq op 6 -> first after_first
-first:
-  call slice_first<owner> pat needle else absent
-  jump read
-after_first:
-  eq op 7 -> last after_last
-last:
-  call slice_last<owner> pat needle else absent
-read:
-  ref.load h needle 0 else bad_key
-  drop needle
-  return ok
-absent:
-  set h 18446744073709551615
-  return ok
-after_last:
-  eq op 8 -> empty strip
-empty:
-  call slice_is_empty<owner> pat h ?
-  return ok
-strip:
-  call strip data pat op rest else missing
-  call digest rest h else bad_rest
-  drop rest
-  return ok
-missing:
-  set h 47
-  return ok
-bad_key:
-  drop needle
-bad:
-  return err
-bad_rest:
-  drop rest
-  return err
-end
+fn strip(data pat:owner[], op) -> rest:owner[]@data
+  if op == 3 return slice_strip_prefix(data, pat)?
+  return slice_strip_suffix(data, pat)?
 
-proc external(data:slice<owner>, n:word, k:word, offset:word, shape:word, mode:word, op:word, h?:word) ok = h err =
-  locals vec:Vector<owner> pat:slice<owner> rest:slice<owner>
-  buffer.init vec k else refused
-  call fill vec n k offset shape mode else discard
-  slice.open pat vec 0 k else discard
-  eq op 3 -> stripping other
-other:
-  eq op 4 -> stripping boolean
-boolean:
-  call query data pat op h else bad_pat
-  drop pat
-  drop vec
-  return ok
-stripping:
-  call strip data pat op rest else missing
-  drop pat
-  drop vec
-  call digest rest h else bad_rest
-  drop rest
-  return ok
-missing:
-  drop pat
-  drop vec
-  set h 47
-  return ok
-bad_rest:
-  drop rest
-  return err
-bad_pat:
-  drop pat
-discard:
-  drop vec
-refused:
-  return err
-end
+fn query(data pat:owner[], op) -> h
+  match op
+    0 =>
+      if pat.len == 0 return 31
+      return 13 + slice_contains(data, &pat[0])?
+    1 => return 13 + slice_starts_with(data, pat)?
+    2 => return 13 + slice_ends_with(data, pat)?
+    5 => return 13 + slice_is_sorted(data)?
+    6 =>
+      if try invoke slice_first(pat, needle) return needle[0]
+      return word.max
+    7 =>
+      if try invoke slice_last(pat, needle) return needle[0]
+      return word.max
+    8 => return slice_is_empty(pat)?
+    9 => return 13 + slice_equal(data, pat)?
+    _ =>
+      if try invoke strip(data, pat, op, rest) return digest(rest)?
+      return 47
 
-pub proc match_trace(n:word, k:word, offset:word, shape:word, mode:word, op:word, h?:word) ok = h err =
-  locals vec:Vector<owner> data:slice<owner> pat:slice<owner> zero:word count:word kind:word
-  buffer.init vec n else refused
-  set zero 0
-  set count n
-  set kind 0
-  call fill vec n count zero shape kind else discard
-  slice.open data vec 0 n else discard
-  eq mode 3 -> alias separate
-alias:
-  slice.open pat data offset k else bad
-  call query data pat op h else bad_pat
-  drop pat
-  jump done
-separate:
-  call external data n k offset shape mode op h else bad
-done:
-  drop data
-  drop vec
-  return ok
-bad_pat:
-  drop pat
-bad:
-  drop data
-discard:
-  drop vec
-refused:
-  return err
-end
+# Destroy the independent pattern before the caller reads the returned slice.
+fn strip_owned(data:owner[], take vec:buffer<owner>, op) -> rest:owner[]@data
+  using vec
+  return strip(data, vec[..], op)?
+
+pub fn match_trace n k offset shape mode op -> h
+  using vec := build(n, n, 0, shape, 0)?
+  data:owner[] := vec[..]
+  if mode == 3
+    return query(data, data[offset,k], op)?
+  pattern := build(n, k, offset, shape, mode)?
+  if op == 3 || op == 4
+    if try invoke strip_owned(data, pattern, op, rest) return digest(rest)?
+    return 47
+  using pattern
+  return query(data, pattern[..], op)?
 
 pub resource Ticket order rank:word payload:owner
 
-proc settle(buf:Vector<Ticket>) ok - err -
-  locals item:Ticket rank:word box:owner
-next:
-  buffer.take buf item else empty
-  unpack item rank box
-  drop box
-  jump next
-empty:
-  buffer.release_empty buf else next
-  return ok
-end
-
-# Equal priority records own distinct payloads. The query only reads their ranks.
-pub proc ticket_order(n:word, shape:word, h?:word) ok = h err =
-  locals buf:Vector<Ticket> data:slice<Ticket> i:word priority:word check:word box:owner item:Ticket
-  buffer.init buf n else refused
-  set i 0
-fill:
-  lt i n else view
-  call rank n i shape priority else bad
-  xor check i 90
-  owner.from box i check else bad
-  pack item priority box
-  buffer.put buf item else held
-  add i i 1
-  jump fill
-view:
-  slice.open data buf 0 n else bad
-  call slice_is_sorted<Ticket> data h else bad_view
-  drop data
-  call settle buf -> done done
-done:
-  return ok
-held:
+fn release_ticket(take item:Ticket)
   unpack item priority box
   drop box
-  jump bad
-bad_view:
-  drop data
-bad:
-  call settle buf -> refused refused
-refused:
-  return err
-end
+
+fn settle(take buf:buffer<Ticket>)
+  let item:Ticket
+  while true
+    if try buffer.take(buf, item)
+      release_ticket(move item)?
+    else
+      if try buffer.release_empty(buf) return
+
+# Equal ranks own distinct payloads. Sorting only reads their ranks.
+pub fn ticket_order n shape -> h
+  let buf:buffer<Ticket>
+  buffer.init buf n ?
+  scope
+    on fail settle(move buf)?
+    for i in ..n
+      item := Ticket(rank(n, i, shape)?, make_key(i)?)
+      on fail release_ticket(move item)?
+      buffer.put buf item ?
+    h = slice_is_sorted(buf[..])?
+  settle(move buf)?

@@ -9,6 +9,10 @@ checks a borrowed suffix with duplicate keys. The
 [Reference proof](../../../proofs/lean/ViveProofs/Libraries/Slices/Contains.lean)
 uses the same traversal invariant for both results.
 
+The [probe](probe.vive) uses either an overlapping pattern or a separate buffer of equal keys. For a separate pattern, `strip_owned` destroys that buffer before the caller reads the returned window. `ticket_order` settles every ticket after the sortedness query or a refused allocation.
+
+The [workload](workload.vive) shares one construction and query sequence for words and owners. It sums `data[i]` for words and `data[i][0]` for [two-word keys](../hash-set-replace/key.vive). Only the last key changes in the inversion and mismatch cases.
+
 At the D39 compiler, both GCC 13 and Clang 18 sanitizer runs checked 11,329 stock Rust cases, 11,376 native match histories, 148 mandatory-resource histories and 109 Reference executions each. Each host checked 1,025 successful returned views, 5,466 original payload pointers and 626 nonempty overlapping pattern loans. A positive case frees a separately allocated pattern before reading the returned haystack. The checker rejects dropping a parent with a live result and returning that result under the pattern’s origin. [Conformance driver](check.py)
 
 The finite forward scan checks each position in the requested prefix or suffix. `Match.lean` proves its interval condition, then proves the actual Reference `openSlice` returns the bounded haystack subrange and preserves both inputs and memory. [Lean proof](Match.lean)
