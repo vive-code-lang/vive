@@ -1,18 +1,19 @@
 """Exercise the private UTF-16 representation and both the owner and identity of an encoder's loan."""
 from pathlib import Path
-import json, os, subprocess as sp, sys
-stdlib=Path(__file__).resolve().parents[2]/'std'
+import json, subprocess as sp, sys
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 bins=issuer/'.lake/build/bin'
-imports='import '+os.path.relpath(stdlib/'utf16.vive',out)+'\n'
 cases={
-'forged-unit':('private', """proc bad in lo:u8 hi:u8 unit?:Utf16Unit ok unit err -
+'forged-unit':('private', """import std.utf16_unit (Utf16Unit)
+pub proc bad in lo:u8 hi:u8 unit?:Utf16Unit ok unit err -
   pack unit lo hi
   return ok
 end
 """),
-'crossed-text':('different view', (Path(__file__).resolve().parent/'crossed-text.vive').read_text().split('\n',1)[1]),
-'crossed-clone':('different view', """proc bad in a:ref<Utf8String> b:ref<Utf8String> original:Utf16Encoding@a result?:word ok = result err =
+'crossed-text':('different view', (Path(__file__).resolve().parent/'crossed-text.vive').read_text()),
+'crossed-clone':('different view', """import std.utf8 (Utf8String)
+import std.utf8_view (Utf16Encoding, utf16_encode_clone)
+pub proc bad in a:ref<Utf8String> b:ref<Utf8String> original:Utf16Encoding@a result?:word ok = result err =
   locals copy:Utf16Encoding@b
   call utf16_encode_clone a original copy else refused
   drop copy
@@ -22,7 +23,9 @@ refused:
   return err
 end
 """),
-'dropped-owner':('live read span or reference', """proc bad in text:Utf8String result?:word ok result err text
+'dropped-owner':('live read span or reference', """import std.utf8 (Utf8String)
+import std.utf8_view (Utf16Encoding, Utf8Str, utf8_as_str, utf8_str_encode_utf16)
+pub proc bad in text:Utf8String result?:word ok result err text
   locals root:ref<Utf8String> view:Utf8Str@root iter:Utf16Encoding@root
   ref.local root text
   call utf8_as_str root view else empty
@@ -42,7 +45,7 @@ end
 """)}
 rows={}
 for name,(reason,body) in cases.items():
-    path=out/(name+'.vive');path.write_text(imports+body)
+    path=out/(name+'.vive');path.write_text(body)
     for role,args in [('check',[bins/'vive','check',path]),('reference',[bins/'nativeC','reference',path,'bad']),('export',[bins/'nativeC','export',path,'bad','vive_bad'])]:
         r=sp.run(args,capture_output=True,text=True);message=r.stderr.strip()
         rows[name+'-'+role]=dict(status=r.returncode,message=message)

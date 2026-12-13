@@ -1,8 +1,12 @@
-import ../../std/utf16.vive
+import std.utf16 (utf8_string_from_utf16, utf8_string_from_utf16_lossy)
+import std.utf8_view (Utf16Encoding, Utf8Str, utf16_encode_clone, utf16_encode_next, utf16_encode_size_hint, utf8_as_str, utf8_str_encode_utf16)
+import std.utf16_unit (Utf16Unit, utf16_unit_from_word, utf16_unit_value)
+import std.utf8_scalar (Utf8Scalar, utf8_scalar_encode, utf8_scalar_from_word)
+import std.utf8 (Utf8String, utf8_string_byte, utf8_string_len)
 
 # The longest four-unit input produces twelve UTF-8 bytes. Return all bytes,
 # round-tripped code units and every size hint, including the exhausted cursor.
-proc utf16_sample in n:word a:word b:word c:word d:word lossy:word valid?:word size?:word bytes_lo?:word bytes_hi?:word count?:word units?:word hints?:word ok = valid size bytes_lo bytes_hi count units hints err =
+pub proc utf16_sample in n:word a:word b:word c:word d:word lossy:word valid?:word size?:word bytes_lo?:word bytes_hi?:word count?:word units?:word hints?:word ok = valid size bytes_lo bytes_hi count units hints err =
   locals values:buffer<Utf16Unit> held:ref<buffer<Utf16Unit>> input:slice<Utf16Unit> text:Utf8String shared:ref<Utf8String> view:Utf8Str@shared iter:Utf16Encoding@shared clone:Utf16Encoding@shared unit:Utf16Unit peek:Utf16Unit i:word value:word compared:word shift:word piece:word lower:word upper:word hint:word
   le n 4 else denied
   buffer.init values n else denied
@@ -135,7 +139,7 @@ late_end:
   fault
 end
 
-proc utf16_digest in n:word a:word b:word c:word d:word lossy:word result?:word ok = result err =
+pub proc utf16_digest in n:word a:word b:word c:word d:word lossy:word result?:word ok = result err =
   locals valid:word size:word bytes_lo:word bytes_hi:word count:word units:word hints:word
   call utf16_sample n a b c d lossy valid size bytes_lo bytes_hi count units hints ?
   set result valid
@@ -154,7 +158,7 @@ proc utf16_digest in n:word a:word b:word c:word d:word lossy:word result?:word 
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals n:word a:word b:word c:word d:word lossy:word
   set n 4
   set a 55357
@@ -166,7 +170,7 @@ proc main in result?:word ok result err -
   return ok
 end
 
-proc scalar_wire in val code:word wire?:word width?:word ok = wire width err =
+pub proc scalar_wire in val code:word wire?:word width?:word ok = wire width err =
   locals scalar:Utf8Scalar
   call utf8_scalar_from_word code scalar ?
   call utf8_scalar_encode scalar wire width else refused
