@@ -45,11 +45,10 @@ private theorem reader : Catalog.Capacity.borrowed.spec r.input=view r := by
   change boxedView.spec r.input=_
   have owner : value r.input (store cells)=vector r := by change Store.raw (r.input.store cells)=_; rw [load]; rfl
   have data : cells.view r.input=r.source.items.toSubarray := by unfold Source.view; rw [load]; rfl
-  have hi : index r.input (count-0)=r.source.len := by rw [Laws.sub r.input (by simp)]; simp
-  have yes_ : Question.test r.input (.range cells 0 (count-0)) := by
-    simp [hi,data,Array.toSubarray,Subarray.size,State.len]
-  have loan : value r.input (part cells 0 (count-0))=contents r := by
-    simp [hi,descriptor,data,Array.toSubarray,contents]
+  have yes_ : Question.test r.input (.range cells 0 count) := by
+    simp [data,Array.toSubarray,Subarray.size,State.len]
+  have loan : value r.input (part cells 0 count)=contents r := by
+    simp [descriptor,data,Array.toSubarray,contents]
   have ref : value r.input (tuple [store cells]).ref = .reference (shape (vector r)) := by rw [←owner]; rfl
   simp [boxedView,read,Sequence.openAt,Adapter.Diagram.eval,yes_,yes,loan,observed,fill,interpret,ref,view]
 private theorem recover : Catalog.Capacity.recover.spec r.input=return_ r := by
