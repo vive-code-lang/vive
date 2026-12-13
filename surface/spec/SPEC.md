@@ -3078,6 +3078,8 @@ A `place` declaration can name several private aliases. For example,
 A field range in `place row(..)`, `let .. row`, a match arm or
 `with edit row as ..` names only the fragment's inputs and locals.
 Inside a local function, its formals take precedence in that range.
+Static copies of a fragment invocation get fresh private bindings even
+when field projections or ranges supply every occurrence of a name.
 An opening keeps the other fields accessible through the record.
 An explicit opening label must also have a binding before it can
 reuse a caller place.

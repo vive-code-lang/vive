@@ -67,7 +67,10 @@ def scope (i : Nat) (active : List Level) := active.dropWhile (·.stop <= i)
 /-- A copy needs new identities only if it contains private bindings.
     Names in scope at the selector still belong to their enclosing invocation. -/
 def copyScope (tables : Family.Scope) (line : Nat) (ts : Array Token) : Option PrivateRoots :=
-  if ts.any (fun t => privateName t.text) then some (tables.privateRoots line)
+  -- A range or field projection can select a private name absent from the tokens.
+  let indirect := fun (t : Token) =>
+    roleMarker t.text && !(tables.privateRoots t.sourceLine).get.isEmpty
+  if ts.any (fun t => privateName t.text || indirect t) then some (tables.privateRoots line)
   else none
 
 /-- Registered symbols are prefix-free (see `privateIndexed_address`).

@@ -273,6 +273,26 @@ pub fn caller() -> acc existing chosen:word
         self.assertEqual(observe(fn), (524, 16, 246))
         self.check_framed("sourceProgram")
 
+    def test_static_copies_of_implicit_fragment_roles(self):
+        source = """record Cell x:word derive copy forget
+fn combine(x:word, edit sum:word)
+  sum +%= x
+fragment Accumulate(syntax arg, syntax sum) local x
+  place arg(..)
+  combine(..)?
+pub fn caller() -> a b c:word
+  x := 93
+  value := Cell(5)
+  total := 0
+  static expand k in [0 1]
+    expand Accumulate(value,total)
+  return total, x, value.x
+"""
+        for projection in ("arg(..)", "arg.x"):
+            fn = self.export(source.replace("arg(..)", projection), [])
+            self.assertEqual(observe(fn), (10, 93, 5))
+            self.check_framed("sourceProgram")
+
     def test_fragment_field_ranges_use_inputs_and_locals(self):
         fn = self.export("""record Pair x y:word derive copy forget
 fragment Read(place row, place dst) local x

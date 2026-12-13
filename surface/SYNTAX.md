@@ -3375,6 +3375,10 @@ as `x`. The other field remains available as `row.y`. To give the caller
 an alias for `row.y` with `place row(..)`, declare `syntax y` and
 supply the alias at the expansion.
 
+With `local x`, you can write `place row(..)` and pass `x` to
+`combine(..)?` without spelling it in the body. Each static copy
+gets its own private alias.
+
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.
