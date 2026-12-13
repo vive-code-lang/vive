@@ -11,11 +11,8 @@ def caller_signature(signature, frames):
     s = dict(signature)
     frame = frames.get(s["name"], {})
     if logical := frame.get("logical"):
-        s["logicalCall"] = logical
-    if frame and s["linkageOrigin"] is not None:
-        # Module workers number their physical slots. Named arguments and
-        # forwarding still bind against the published source entry.
-        s["sourceEntry"] = frame["entry"]
+        # Shared signatures already carry the public roles and defaults.
+        s.setdefault("logicalCall", logical)
     for field in ("body", "labels", "locals", "location", "cold"):
         s.pop(field, None)
     s["args"] = [dict(a, location=None) for a in s["args"]]

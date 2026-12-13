@@ -22,12 +22,12 @@ def schema (g : Rules) : Except String (PLift (Schema g)) := do
 private def acceptable (s : Cursor) (t : Token) : Bool :=
   (!s.acceptsName t.text || vocabulary.token "CORE-NAME" t) &&
   (!Vive.Core.ByteLiterals.quoted t.text || vocabulary.token "BYTE-STRING" t) &&
-  (t.text != "spawn" || s.hasPlace t.text)
+  t.text != "spawn"
 
 private theorem acceptable_cases (h : acceptable s t) :
     (Named s t.text → vocabulary.token "CORE-NAME" t) ∧
     (Vive.Core.ByteLiterals.quoted t.text → vocabulary.token "BYTE-STRING" t) ∧
-    (t.text = "spawn" → s.hasPlace t.text) := by
+    t.text ≠ "spawn" := by
   simp [acceptable] at h
   obtain ⟨⟨name,quote⟩,spawn⟩ := h
   constructor
@@ -38,8 +38,7 @@ private theorem acceptable_cases (h : acceptable s t) :
   constructor
   · intro q
     exact quote.resolve_left (by simp [q])
-  · intro kw
-    exact spawn.resolve_left (by simp [kw])
+  · exact spawn
 
 private def adjacent (a b : Token) :=
   !["<",","].contains a.text || ![",",">",">>"].contains b.text

@@ -4,8 +4,7 @@ import ViveProofs.Parser.Decimal
 import ViveProofs.Parser.Pattern
 import ViveProofs.Grammar.Integer
 
-/-! Located primary expressions in ordinary source. A place or procedure
-    with a contextual name shadows the keyword spelling at its use. -/
+/-! The first written token selects a primary expression. -/
 namespace ViveProofs.Parser
 open Vive.Surface
 open Vive.Surface.Parser (primary)
@@ -13,13 +12,7 @@ open Grammar.Lexical (Integer)
 
 abbrev BlockRule := ReadRule (Array Stmt)
 
-def keyword (s : Cursor) : String :=
-  let name := (token s).text
-  if s.hasPlace name then "" else name
-
-theorem keyword_text (h : keyword s = name) (nonempty : name ≠ "") : (token s).text = name := by
-  simp only [keyword] at h
-  split at h <;> simp_all
+def keyword (s : Cursor) : String := (token s).text
 
 def Choice (logical : Bool) (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   ∃ cond u, child 1 (advance s) cond u ∧ (token u).text = "then" ∧

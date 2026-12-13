@@ -153,9 +153,9 @@ def grouped_cut(work):
     source = """frame State data:word held:word
   expose data
 end
-fn adjust(%State)
+proc adjust(%State)
   data +%= held
-fn via(%State)
+proc via(%State)
   invoke adjust(..)?
 pub fn placed(seed:word):word
   held := seed
@@ -196,5 +196,24 @@ pub fn shadowed(edit:word):word
     check_framed(source, 'shadowed')
 
 
+def boolean_names(work):
+    path = work / 'names.vive'
+    source = """fn marked(`true`:word, on:bool):word
+  if on return `true`
+  return 4
+pub fn choices(`true`:word):word
+  `false` := marked(true: `true`, on: true)?
+  invoke marked(`false`, false, tail)?
+  `false` +%= tail
+  return `false`
+"""
+    path.write_text(source)
+    run_cases(path, choices=[(0, 4), (9, 13)])
+    for role in ('true', 'false'):
+        path.write_text(source.replace(f'`{role}`', role, 1))
+        error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert error.returncode == 1 and b'Boolean literal' in error.stderr, error.stderr
+
+
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes)
+    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, scoped_modes, boolean_names)

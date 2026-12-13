@@ -111,7 +111,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := h.arithmetic)
     pure (if d.floatFamily then d.params.head? else none)
     else pure none
   return {
-    floatParam, qualifier
+    floatParam, qualifier, masked := h.masked
     arithmetic := h.declaration.wordArithmetic.getD arithmetic
     success := h.outputs.map (·.name), failure := h.failure
     resultDefaults := h.outputs.filterMap (·.defaultValue?)

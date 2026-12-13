@@ -8,6 +8,7 @@ import Vive.Surface.Frame.Codes.Data
 namespace Vive.Surface.Frame
 
 structure LogicalExits where
+  masked : Bool := false
   qualifier : String := ""
   floatParam : Option String := none
   arithmetic : Source.ArithmeticMode := .checked

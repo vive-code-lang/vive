@@ -70,14 +70,14 @@ def Request.context (r : Request) : Result SourceContext := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
   let env ← imported [combined]
-  return ⟨r.identity,preparedSource source.program combined r.dataSymbols r.origins r.edits,env,r.memoRecords⟩
+  return ⟨r.identity,preparedSource source.program combined r.dataSymbols r.origins,env,r.memoRecords⟩
 
 def SourceContext.descriptor (s : SourceContext) := (s.identity,s.program,visible s.env)
 
 def Request.descriptor (r : Request) := r.context.map SourceContext.descriptor
 
 private def dispatch (s : SourceContext) : Result Job := do
-  let b ← bindBodies s.program false s.env (some (packageMemo s.identity {} plain))
+  let b ← bindBodies s.program false s.env (some (packageMemo s.identity {}))
   return ⟨s.identity,s.program,s.env,b,s.memoRecords⟩
 
 theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
@@ -114,7 +114,7 @@ theorem History.edit (h : History r prev) (same : r.descriptor = q.descriptor) :
   h.transport (carries r q same)
 
 theorem edit {q : Request} (prev : History r xs) (same : r.descriptor = q.descriptor) (ready : q.prepare = .ok job) :
-    (job.check xs plain).map observed = (job.check [] plain).map observed :=
+    (job.check xs).map observed = (job.check []).map observed :=
   independent (prev.edit same) .empty ready
 
 end ViveProofs.Cost.Cache

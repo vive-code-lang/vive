@@ -61,7 +61,7 @@ The Surface call returns the same `Bounds(1,3)` value as the standalone
 client. Replace `surface run` with `package run` to see the physical
 `result` of `[0,1,3]`, the tag followed by its two indices.
 The generated header declares `vive_search` and the other five
-exports. See [standard value modules in packages](../core/design/packages.md#select-standard-value-modules)
+exports. See [standard value modules in packages](../core/design/packages.md#select-standard-modules)
 for a smaller example.
 
 ## Reproduce a numeric experiment

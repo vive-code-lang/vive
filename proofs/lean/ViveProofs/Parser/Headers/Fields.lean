@@ -16,15 +16,18 @@ open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
 
-def Symbol (s : Cursor) (n : String) (t : Cursor) := (token s).text = n ∧ Name n true ∧ advance s = t
+def Symbol (s : Cursor) (n : String) (t : Cursor) :=
+  ((token s).text ≠ "true" ∧ (token s).text ≠ "false" ∧ (token s).unquoted.text = n) ∧
+    Name n true ∧ advance s = t
 
 theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
-  simp [symbol,Vive.Surface.Frame.Logical.placeToken,reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
-  by_cases eq : (token s).text = n <;> simp [eq]
+  simp [symbol,Vive.Surface.Frame.Logical.placeToken,Vive.Surface.Frame.bindingName,Vive.Surface.booleanWord,
+    reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
+  by_cases eq : (token s).unquoted.text = n <;> simp [eq]
 
 theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
 
-def hasMode (s : Cursor) := (Name (token s 1).text false ∨ (token s 1).text = "..") ∧ (token s).text ∈ ["edit","take","val","view"]
+def hasMode (s : Cursor) := (Name (token s 1).unquoted.text true ∨ (token s 1).unquoted.text = "..") ∧ (token s).text ∈ ["edit","take","val","view"]
 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
@@ -41,7 +44,7 @@ theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
     by_cases q : (token s).text = "?" <;> simp [parameterMode,mode,accept_bind,q,eq_comm,and_comm]
   | inputs =>
     by_cases q : (token s).text = "?" <;>
-      simp [parameterMode,mode,accept_bind,reads_ite,q,name_iff,hasMode,and_assoc,exists_and_left]
+      simp [parameterMode,mode,accept_bind,reads_ite,q,Vive.Surface.Frame.symbolText,name_iff,hasMode,and_assoc,exists_and_left]
     all_goals simp only [eq_comm,and_comm,and_assoc,and_left_comm]
 
 theorem mode.span (h : mode part s m t) : Span s t := by

@@ -17,13 +17,23 @@ theorem callable_issued {entry : Vive.Core.Native.Callable}
   unfold Native.prepareCallable at prepared
   obtain ⟨q,found,prepared⟩ := Result.bind_ok prepared
   refine ⟨q,found,?_⟩
-  cases binding <;> cases host <;> simp only [needs,pure_bind] at prepared
-  all_goals
-    repeat' first
-      | obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
-      | (cases Except.ok.inj prepared; exact host_issued (q := q) (by assumption))
-      | (cases Except.ok.inj prepared; exact borrowed_issued (q := q) (by assumption))
-      | (change Except.error _ = .ok entry at prepared; cases prepared)
-      | split at prepared
+  cases binding with
+  | some req =>
+    cases host with
+    | some _ => contradiction
+    | none =>
+      simp only [needs,pure_bind,Option.isNone_some,Bool.false_and,Bool.false_eq_true,if_false] at prepared
+      repeat' obtain ⟨_,wrapped,prepared⟩ := Result.bind_ok prepared
+      cases Except.ok.inj prepared
+      exact borrowed_issued wrapped
+  | none =>
+    simp only [needs,pure_bind] at prepared
+    obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+    split at prepared
+    case' isTrue => split at prepared <;> try contradiction
+    all_goals
+      repeat' obtain ⟨_,wrapped,prepared⟩ := Result.bind_ok prepared
+      cases Except.ok.inj prepared
+      exact host_issued wrapped
 
 end ViveProofs.Protocols.Native

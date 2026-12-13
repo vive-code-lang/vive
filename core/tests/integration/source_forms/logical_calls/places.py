@@ -55,7 +55,7 @@ fn Inbox_receive(edit inbox:Inbox, take msg:buffer<u8>) -> first:word ! msg
   first = word(msg[0])
   drop(msg)
 
-pub fn caller(index:word) -> attempts accepted value:word
+pub fn caller(index:word) -> attempts status value:word
   lanes:Lane[2] := ..0
   lanes[0].inbox.capacity = 1
   let msg:buffer<u8>
@@ -63,15 +63,22 @@ pub fn caller(index:word) -> attempts accepted value:word
   seed := u8(37)
   buffer.repeat msg one seed ?
   let first:word
-  if !try invoke Inbox_receive(edit lanes[index].inbox, move msg, first)
-    using msg
-      return lanes[1].inbox.attempts, 0, word(msg[0])
+  using on fail msg
+    on fail
+      v := word(msg[0])
+      drop(msg)
+      return 0, 2, v
+    if !try invoke Inbox_receive(edit lanes[index].inbox, move msg, first)
+      v := word(msg[0])
+      n := lanes[1].inbox.attempts
+      drop(msg)
+      return n, 0, v
   return lanes[0].inbox.attempts, 1, first
 """, [WORD])
         assert observe(fn, 0) == (1, 1, 37)
         assert observe(fn, 1) == (1, 0, 37)
-        assert observe(fn, 2) == (0, 0, 37)
-        self.check_framed()
+        assert observe(fn, 2) == (0, 2, 37)
+        self.check_framed("sourceResidentEdit", "sourceOwnership")
 
     def test_signed_coordinates(self):
         for policy in ("checked", "wrapping"):
@@ -316,9 +323,9 @@ pub fn caller mode -> present found used
 arithmetic wrapping
 record Pair repr C points derive copy forget
 mobile record Cache rows:slots<Pair> edits:word
-fragment Bonus rows local {row}
+fragment Bonus place rows bonus local {row}
   edit rows[0] as {row}_0?
-    {row}_0.points += row_0
+    {row}_0.points += bonus
 
 pub fn caller mode -> total edits_seen last
   using cache:Cache := ..0
@@ -336,7 +343,7 @@ pub fn caller mode -> total edits_seen last
     guard mode == 2
     return points + index
   row_0 := 2
-  expand Bonus cache.rows
+  expand Bonus cache.rows row_0
   return rows[0].points, edits, score
   refused:
   return rows[0].points, edits, index

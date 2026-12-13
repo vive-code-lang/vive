@@ -1,22 +1,22 @@
-private foreign trusted nounwind proc raw_start c vive_provider_publish in data:buffer<word> gen:word handle?:word ok gen handle err data gen
-private foreign trusted nounwind proc raw_cancel c vive_provider_cancel in handle:word ok = err =
-private foreign trusted nounwind proc raw_ack c vive_provider_ack in handle:word ok = err =
-private foreign trusted nounwind proc raw_target c vive_provider_target in handle:word data?:buffer<word> bytes?:word io_error?:word ok handle data bytes io_error err handle
+extern c proc raw_start = vive_provider_publish in data:buffer<word> gen:word handle?:word ok gen handle err data gen
+extern c proc raw_cancel = vive_provider_cancel in handle:word ok = err =
+extern c proc raw_ack = vive_provider_ack in handle:word ok = err =
+extern c proc raw_target = vive_provider_target in handle:word data?:buffer<word> bytes?:word io_error?:word ok handle data bytes io_error err handle
 
-record Target
-record Ack
-record Submitted
-record Both
-record AfterAck
-record LateAck
-resource Permit gen:word
-resource Job permit:Permit handle:word
-private record Ready anchored slice<word> permit:Permit
-private record Pending<P> anchored slice<word> job:Job
-private record Settled anchored slice<word> permit:Permit
-private record Receipt<K> anchored slice<word> gen:word
+pub record Target
+pub record Ack
+pub record Submitted
+pub record Both
+pub record AfterAck
+pub record LateAck
+pub resource Permit gen:word
+pub resource Job permit:Permit handle:word
+pub opaque record Ready anchored slice<word> permit:Permit
+pub opaque record Pending<P> anchored slice<word> job:Job
+pub opaque record Settled anchored slice<word> permit:Permit
+pub opaque record Receipt<K> anchored slice<word> gen:word
 
-private proc issue in slot:slice<word> gen:word ready?:Ready@slot ok = ready err =
+proc issue in slot:slice<word> gen:word ready?:Ready@slot ok = ready err =
   locals p:Permit n:word
   set n gen
   pack p n
@@ -24,14 +24,14 @@ private proc issue in slot:slice<word> gen:word ready?:Ready@slot ok = ready err
   return ok
 end
 
-private proc observe<K> in slot:slice<word> gen:word event?:Receipt<K>@slot ok = event err =
+proc observe<K> in slot:slice<word> gen:word event?:Receipt<K>@slot ok = event err =
   locals n:word
   set n gen
   pack event n
   return ok
 end
 
-proc submit in slot:slice<word> ready:Ready@slot data:buffer<word> q?:Pending<Submitted>@slot ok slot q err slot ready data
+pub proc submit in slot:slice<word> ready:Ready@slot data:buffer<word> q?:Pending<Submitted>@slot ok slot q err slot ready data
   locals p:Permit h:word n:word j:Job
   buffer.len n data
   lt 0 n else refused
@@ -49,7 +49,7 @@ refused:
   return err
 end
 
-proc cancel in slot:slice<word> q:Pending<Submitted>@slot both?:Pending<Both>@slot ok slot both err slot q
+pub proc cancel in slot:slice<word> q:Pending<Submitted>@slot both?:Pending<Both>@slot ok slot both err slot q
   locals j:Job p:Permit h:word
   unpack q j
   unpack j p h
@@ -63,7 +63,7 @@ refused:
   return err
 end
 
-private proc matches in p:Permit received:word ok = err =
+proc matches in p:Permit received:word ok = err =
   locals gen:word
   unpack p gen
   eq received gen else stale
@@ -74,7 +74,7 @@ stale:
   return err
 end
 
-private proc receive_ack<P> in slot:slice<word> state:Pending<P>@slot ack:Receipt<Ack>@slot job?:Job ok slot job err slot state
+proc receive_ack<P> in slot:slice<word> state:Pending<P>@slot ack:Receipt<Ack>@slot job?:Job ok slot job err slot state
   locals j:Job p:Permit h:word recv:word
   unpack ack recv
   unpack state j
@@ -89,7 +89,7 @@ wrong:
   return err
 end
 
-private proc receive_target<P> in slot:slice<word> state:Pending<P>@slot target:Receipt<Target>@slot job?:Job data?:buffer<word> bytes?:word io_error?:word ok slot job data bytes io_error err slot state
+proc receive_target<P> in slot:slice<word> state:Pending<P>@slot target:Receipt<Target>@slot job?:Job data?:buffer<word> bytes?:word io_error?:word ok slot job data bytes io_error err slot state
   locals j:Job p:Permit h:word recv:word
   unpack target recv
   unpack state j
@@ -104,7 +104,7 @@ wrong:
   return err
 end
 
-proc ack_first in slot:slice<word> both:Pending<Both>@slot ack:Receipt<Ack>@slot after?:Pending<AfterAck>@slot ok slot after err slot both
+pub proc ack_first in slot:slice<word> both:Pending<Both>@slot ack:Receipt<Ack>@slot after?:Pending<AfterAck>@slot ok slot after err slot both
   locals j:Job
   call receive_ack<Both> slot both ack j else wrong
   pack after j
@@ -113,7 +113,7 @@ wrong:
   return err
 end
 
-proc target_first in slot:slice<word> both:Pending<Both>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word late?:Pending<LateAck>@slot ok slot data bytes io_error late err slot both
+pub proc target_first in slot:slice<word> both:Pending<Both>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word late?:Pending<LateAck>@slot ok slot data bytes io_error late err slot both
   locals j:Job
   call receive_target<Both> slot both ev j data bytes io_error else wrong
   pack late j
@@ -122,7 +122,7 @@ wrong:
   return err
 end
 
-proc late_ack in slot:slice<word> late:Pending<LateAck>@slot ack:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
+pub proc late_ack in slot:slice<word> late:Pending<LateAck>@slot ack:Receipt<Ack>@slot done?:Settled@slot ok slot done err slot late
   locals j:Job p:Permit h:word
   call receive_ack<LateAck> slot late ack j else wrong
   unpack j p h
@@ -132,7 +132,7 @@ wrong:
   return err
 end
 
-proc target_alone in slot:slice<word> q:Pending<Submitted>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot q
+pub proc target_alone in slot:slice<word> q:Pending<Submitted>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot q
   locals j:Job p:Permit h:word
   call receive_target<Submitted> slot q ev j data bytes io_error else wrong
   unpack j p h
@@ -142,7 +142,7 @@ wrong:
   return err
 end
 
-proc target_after_ack in slot:slice<word> after:Pending<AfterAck>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot after
+pub proc target_after_ack in slot:slice<word> after:Pending<AfterAck>@slot ev:Receipt<Target>@slot data?:buffer<word> bytes?:word io_error?:word done?:Settled@slot ok slot data bytes io_error done err slot after
   locals j:Job p:Permit h:word
   call receive_target<AfterAck> slot after ev j data bytes io_error else wrong
   unpack j p h
@@ -152,7 +152,7 @@ wrong:
   return err
 end
 
-proc recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
+pub proc recycle in slot:slice<word> done:Settled@slot next?:Ready@slot ok slot next err slot
   locals p:Permit gen:word
   unpack done p
   unpack p gen
@@ -165,7 +165,7 @@ retired:
   return err
 end
 
-private proc close_ready in slot:slice<word> ready:Ready@slot generation?:word ok slot generation err slot
+proc close_ready in slot:slice<word> ready:Ready@slot generation?:word ok slot generation err slot
   locals p:Permit
   unpack ready p
   unpack p generation
@@ -173,13 +173,13 @@ private proc close_ready in slot:slice<word> ready:Ready@slot generation?:word o
 end
 
 # The observer releases its interest. The operation survives to accept a later target.
-proc stop_observing in slot:slice<word> after:Pending<AfterAck>@slot ok = err =
+pub proc stop_observing in slot:slice<word> after:Pending<AfterAck>@slot ok = err =
   return ok
 end
 
 # Mode 0 forces an ordinary provider refusal. Other modes exercise the two receipt
 # orders, stale events, lifetime of a late ID, exhaustion and stopped observation.
-proc probe in mode:word gen:word initial:word value?:word bytes?:word io_error?:word noted?:word advanced?:word following?:word ok = value bytes io_error noted advanced following err =
+pub proc probe in mode:word gen:word initial:word value?:word bytes?:word io_error?:word noted?:word advanced?:word following?:word ok = value bytes io_error noted advanced following err =
   locals home:buffer<word> slot:slice<word> data:buffer<word> ready:Ready@slot q:Pending<Submitted>@slot both:Pending<Both>@slot after:Pending<AfterAck>@slot late:Pending<LateAck>@slot done:Settled@slot ev:Receipt<Target>@slot ack:Receipt<Ack>@slot tmp:word stale:word mark:word moved:word nextgen:word seen:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else no_slot

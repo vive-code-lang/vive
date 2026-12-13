@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature
 import Vive.Source.Signature.Render
+import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Logical.Schema
 import Vive.Surface.Frame.Codes.Data
 
@@ -14,6 +15,7 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
+  masked : Bool := false
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
@@ -36,18 +38,23 @@ def stateClause (kw : String) : Parse (List String) := do
   if ← Surface.accept kw then return ← frameStates
   return ["="]
 
-def stateHeader (file : Option String) (site : Token) (vis : List String) (n : String) (cold : Bool) : Parse Header := do
+def stateWords : Parse (List String) := do
+  Surface.expect "("
   let entry ← frameStates
   Surface.expect ")"
   let ok ← stateClause "->"
   let err ← stateClause "!"
+  return ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
+
+def physicalHeader (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold masked : Bool) : Parse Header := do
+  let words ← (if masked then readMasks else stateWords)
   let spawn? ← spawnBound
   Surface.expect "<eof>"
-  let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
   let frame ← liftM <| Source.Signature.parse words
   let frame := {frame with spawn?}
   return {declaration := sourceDeclaration file site vis n cold frame.render frame,
-          inputs := [], outputs := [], failure := [], expression := #[]}
+          masked, inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
   if bodyMarkers.contains (← Surface.peek).text then
@@ -81,10 +88,12 @@ def parseHeader (file : Option String) (defaults : PlaceTypes) (exported := fals
   let vis ← access exported
   let kind ← Surface.take
   let (n,cold) ← procedureName
-  Surface.expect "("
-  if (← Surface.peek).text == "%" then
+  let c ← get
+  let masked := kind.text != "fn" && hasMasks c.tokens c.pos
+  if masked || (← Surface.peekAt 1).text == "%" then
     checkKind kind true
-    return ← stateHeader file site vis n cold
+    return ← physicalHeader file site vis n cold masked
+  Surface.expect "("
   portHeader file site vis n cold defaults kind
 
 end Vive.Surface.Frame.Logical

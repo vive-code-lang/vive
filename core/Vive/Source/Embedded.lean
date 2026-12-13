@@ -9,7 +9,7 @@ def Files.embedded (texts : Texts) : Except String Files :=
   let dependencies := Std.HashMap.ofList <| texts.map fun (file,src) =>
     let dir := (System.FilePath.mk file).parent
     let imports := (fileImports src none).toList.reverse.map fun dep =>
-      dir.elim dep.name fun parent => (parent / dep.name).toString
+      dir.elim dep.label fun parent => (parent / dep.label).toString
     (file,imports)
   ({texts,dependencies} : Files).bindFrameImports
 

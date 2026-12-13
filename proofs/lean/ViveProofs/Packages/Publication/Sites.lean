@@ -55,7 +55,7 @@ theorem Issued.internal {hidden : Std.HashSet String} (h : Issued ms scope hidde
   rw [flag]
   exact ⟨Or.inr,fun h => h.resolve_left unmarked⟩
 
-theorem local_image (ran : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
+theorem local_image (ran : admit identity modules deps prev origins hidden symbols = .ok product) :
     ∃ scope, ∀ m ∈ product.image.members, Issued modules scope hidden m.signature := by
   obtain ⟨_,_,_,_,read,roles⟩ := published ran
   obtain ⟨plan⟩ := Linked.package read
@@ -70,7 +70,7 @@ theorem local_image (ran : admit identity modules deps prev origins hidden refin
     used for this admission, including any unsaved overlays. -/
 theorem source_image (ran : Returned (admitSources req deps old overlay) s out t) :
     ∃ scope, ∀ m ∈ out.product.image.members,
-      Issued out.modules scope (Loader.hidden out.sources) m.signature :=
+      Issued out.modules scope out.sources.hidden m.signature :=
   local_image (Loader.admitted_product ran)
 
 end ViveProofs.Packages.Publication.Naming

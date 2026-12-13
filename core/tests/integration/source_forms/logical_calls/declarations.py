@@ -13,6 +13,29 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_defaults_before_required_places(self):
+        rates = """signature Rate(base:word, fee:u8=3)
+fn add(..cost:Rate, edit total:word, factor:u8=2)
+  total +%= (cost.base +% word(cost.fee)) *% word(factor)
+"""
+        self.source.write_text(rates)
+        call = self.signature("add")["calls"][0]["text"]
+        source = rates + f"""fn client(..cost:Rate, edit total:word)
+  {call}
+pub fn caller(seed:word) -> a b c:word
+  a = 0
+  add(seed, total: edit a)?
+  b = 1
+  add(seed, 0, edit b)?
+  c = 2
+  client(seed, 9, edit c)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (16, 11, 18)
+        self.check_framed()
+        self.source.write_text(source.replace("add(seed, 0, edit b)", "add(seed, 0)"))
+        self.assert_rejected([VIVE, "check", self.source], "missing required input 'total'")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
@@ -36,9 +59,14 @@ pub fn sample(n:word):word
 pub fn caller(n:word) -> a b c:word
   t := Stats(n)
   z:Counter := ..0
-  return t.x, t.y, z.n
+  let bias:word
+  invoke __vive_empty_Counter(bias)?
+  return t.x, t.y, z.n + bias
 """, [WORD])
-        assert observe(fn, 41) == (41, 2, 7)
+        assert observe(fn, 41) == (41, 2, 47)
+        self.source.write_text(self.source.read_text().replace(
+            "z:Counter := ..0", "let z:Counter\n  invoke __vive_empty_Counter_(z)?"))
+        self.assert_rejected([VIVE, "check", self.source], "private to its module")
 
     def test_type_limits_fill_omitted_inputs_and_fields(self):
         source = """struct Meter initial:word=u16.max
@@ -227,6 +255,26 @@ pub fn caller n -> count echoed err
         self.check_framed()
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
+
+    def test_shared_masks_stage_writes_and_close_resources(self):
+        source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
+proc exchange:Exchange
+  using scratch:slots<word> := ..0
+  if n == 0
+    return err(a = 7)
+  return ok(a = b, b = u8(n)?)
+
+pub fn caller(n:word) -> x y flag:word
+  a:u8 := 11
+  b:u8 := 12
+  if try invoke exchange(a, b, n)
+    return word(a), word(b), 1
+  return word(a), word(b), 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (12, 5, 1)
+        assert observe(fn, 0) == (7, 12, 0)
+        assert observe(fn, 256) == (11, 12, 0)
 
     def test_interleaved_result_and_returned_take(self):
         source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old

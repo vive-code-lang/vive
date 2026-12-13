@@ -245,7 +245,7 @@ mutual
         (logical.isNone || !Logical.Layout.Line.exitWord t.text || (← get).cursor.hasPlace t.text) then
       store
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
-    else if logical.isSome && Logical.Layout.Line.exitWord t.text then
+    else if logical.any (!·.masked) && Logical.Layout.Line.exitWord t.text then
       logicalExit (← take) logical.get!
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite

@@ -38,31 +38,20 @@ theorem picked (xs : List (String × α)) (hit : (Std.HashMap.ofList xs)[name]? 
   rw [eq] at hit
   exact (inserted xs _ hit).resolve_left (by simp)
 
-def Keeps (f : Refine) := ∀ q quiet output, f q quiet = .ok output →
-  output.decl.name = q.decl.name ∧ payload output = payload q
-
-theorem plain_keeps : Keeps plain := by
-  intro q _ _ eq
-  cases Except.ok.inj eq
-  exact ⟨rfl,rfl⟩
-
-private theorem captured (source_ : Genuine c saved read_) (keeps : Keeps f)
-    (done : c.cached (packageMemo identity saved f) sig read_ = .ok r) :
+private theorem captured (source_ : Genuine c saved read_)
+    (done : c.cached (packageMemo identity saved) sig read_ = .ok r) :
     ∃ b q, read_ = .ok b ∧ c.admit b (c.plan b) = .ok q ∧
       r.member.checked.decl.name = b.decl.name ∧ payload r.member.checked = payload q := by
   cases read_ with
   | error msg => contradiction
   | ok b =>
-    rw [issued] at done
-    cases hit : refined c saved f b with
+    rw [issued,obtained source_] at done
+    cases hit : c.admit b (c.plan b) with
     | error msg => rw [hit] at done; contradiction
     | ok last =>
       rw [hit] at done
       cases Except.ok.inj done
-      obtain ⟨first,got,ran⟩ := Result.bind_ok hit
-      rw [obtained source_] at got
-      obtain ⟨name_,payload_⟩ := keeps _ _ _ ran
-      exact ⟨b,first,rfl,got,name_.trans (congrArg Proc.name (source got).decl),payload_⟩
+      exact ⟨b,last,rfl,hit,congrArg Proc.name (source hit).decl,rfl⟩
 
 private theorem named (h : body bound env d = .ok b) : b.decl.name = d.name := by
   unfold body at h
@@ -120,8 +109,8 @@ theorem Complete.authentic (all : Complete b env saved) (unique : (b.locals.map 
 def Written (rows_ : List Row) (archive : Archive) := ∀ pair ∈ archive,
   ∃ r ∈ rows_, pair.1 = r.member.checked.decl.name ∧ retained pair.2 = payload r.member.checked
 
-theorem complete (auth : Authentic (b.batch env) b.locals saved) (keeps : Keeps f)
-    (done : rows (b.batch env) b.locals (packageMemo identity saved f) = .ok output)
+theorem complete (auth : Authentic (b.batch env) b.locals saved)
+    (done : rows (b.batch env) b.locals (packageMemo identity saved) = .ok output)
     (emitted : Written output archive) : Complete b env archive := by
   intro pair mem
   obtain ⟨r,hr,name,match_⟩ := emitted pair mem
@@ -129,7 +118,7 @@ theorem complete (auth : Authentic (b.batch env) b.locals saved) (keeps : Keeps 
   have valid := auth x hx
   rw [entries] at hx
   obtain ⟨d,found,rfl⟩ := List.mem_map.mp hx
-  obtain ⟨item,q,read_,fresh,same,data⟩ := captured valid keeps checked_
+  obtain ⟨item,q,read_,fresh,same,data⟩ := captured valid checked_
   exact ⟨d,found,item,read_,name.trans (same.trans (named read_)),q,fresh,match_.trans data⟩
 
 end ViveProofs.Cost.Cache

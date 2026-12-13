@@ -56,15 +56,16 @@ int main(void) {
     struct vive_named_value_result named = vive_named_value();
     assert(named.ok && named.out_switch == 3 && named.out1 == 5 && named.out_field_name == 7);
     struct vive_frame_value_result frame = vive_frame_value(src, 1, dst, 1, 2, 48000, 16, 512);
-    assert(frame.ok && frame.out_pcm == UINT64_C(0x100000001) && frame.out_consumed == UINT64_C(0x200000202));
+    assert(frame.ok && !frame.refused && frame.out_pcm == UINT64_C(0x100000001) && frame.out_consumed == UINT64_C(0x200000202));
     for (uint64_t rate = 0; rate < 2; ++rate) {
         dst[0] = 9;
         frame = vive_frame_value(src, 1, dst, 1, 2, rate, 16, 512);
-        assert(!frame.ok && !frame.out_pcm && !frame.out_consumed && dst[0] == 2);
+        assert(!frame.ok && frame.refused == (rate == 0) && !frame.out_consumed && dst[0] == 2);
+        assert(frame.out_pcm == (rate == 0 ? UINT64_C(0x100000001) : 0));
     }
     src[0] = 7;
     frame = vive_frame_value(src, 1, src, 1, 2, 48000, 16, 512);
-    assert(!frame.ok && !frame.out_pcm && !frame.out_consumed && src[0] == 7);
+    assert(!frame.ok && !frame.refused && !frame.out_pcm && !frame.out_consumed && src[0] == 7);
     frame = vive_frame_value(NULL, 0, NULL, 0, 2, 48000, 16, 512);
     assert(frame.ok && frame.out_pcm == UINT64_C(0x100000001));
 }

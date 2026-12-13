@@ -29,7 +29,7 @@ pub fn test_score()
 
 `places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`.
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 and puts any payload in `error`. Check `edits` for scalars, `mutableBytes` for bytes.
 
 ### Smallest useful project
 
@@ -104,11 +104,12 @@ fn settle(val balance, amount) -> left short
 
 ### Spell the types and modes once
 
-- `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Types end groups, e.g. `fn mix(x:u8 y:word)`. Header parentheses are optional. Separate complex expressions with commas.
-- For one unnamed result, put the type after the input parentheses, as in `fn read(src:bytes):bytes@src`. After `->` and `!`, list places. Under `places: word`, `-> bytes` names a word result. `-> left.item` returns a taken group member.
-- In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8. A comma ends a group.
-- `places row:Row done:bool` sets file defaults. For headers alone use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
-- With outputs filled, end the body or `return`. `return a, b + 1` supplies results in order. `fail code` supplies a refusal result. Bare `fail`, false guards and bounds failures must satisfy that exit.
+- `fn f(a b:word, edit row:Row, val step:u8)` groups names by type and mode. Types and commas end groups. Use commas between complex expressions.
+- `true` and `false` are literals. Quote a conflicting role, as in `` fn read(`true`:word):word => `true` ``.
+- One unnamed result follows the inputs, e.g. `fn read(src:bytes):bytes@src`. List places after `->` and `!`. Under `places: word`, `-> bytes` names a word result. `-> left.item` returns a taken group member.
+- In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8.
+- `places row:Row done:bool` sets file defaults. For headers use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
+- End the body with filled outputs or `return a, b + 1` in order. `fail code` supplies a refusal result. Bare `fail`, false guards and bounds failures must satisfy that exit.
 
 ### Bind, assign or alias
 
@@ -656,7 +657,7 @@ fn shifted(dx:i16): word
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
-- **Name the slice** `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
+- Name the slice `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. In `table.rows[key]`, indices start at zero within that row.
 - `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
@@ -873,26 +874,28 @@ Box recursive values. `box_new` returns the chain on refusal. `box_ref(&box)?` b
 ```vive
 record Bucket hits:word bytes:buffer<u8>
 
-private fn visit(edit bucket:Bucket, index:word): word
+fn visit(edit bucket:Bucket, index:word):word
   bucket.hits++
   return word(bucket.bytes[index])
 
-fn probe(cell index:word) -> seen value:word
+pub fn probe(cell index:word) -> seen value:word
   let table:slots<Bucket>
   slots.init table 2 ?
   using table
-  let raw:buffer<u8>, initial:u8 = 65
+  let raw:buffer<u8>
+  initial:u8 := 65
   count := 3
   buffer.repeat raw count initial ?
   row := Bucket(0, move raw)
   using on fail row
     slots.put table 0 row ?
-  if try edit.call(visit, table, cell, index, octet)
-    return table[0].hits, octet
-  return table[0].hits, 0
+  on fail return 0, 0
+  match try visit(edit table[cell], index)
+    ok(octet) => return table[0].hits, octet
+    err => return table[0].hits, 0
 ```
 
-`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot gives `0,0`. `visit(edit table[cell], index)?` propagates refusal. Failed selection drops any inputs the handler consumes on refusal.
+`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot takes `on fail` and gives `0,0`. Failed selection keeps named offers with the caller.
 
 | Primitive | Effect on success |
 | --- | --- |
@@ -909,7 +912,7 @@ Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer.
 
 ## 9. Use the standard collections
 
-**Standalone** `imports std/NAME` searches locally then in the installed library. Group paths as `imports helper "my files/rows.vive"`. For **Core packages**, put `std = { modules = ["NAME"] }` under `[dependencies]` and **remove corresponding imports**. Named, word and generic collections differ in signature.
+Use `import std.NAME` for the installed module. For a local file, write `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Only listed names are short. `pub import` re-exports the list. Packages also select dependencies in `vive.toml`.
 
 ### Vector and set
 
@@ -1118,7 +1121,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(.., b: 9)?` uses 1 for a. Write `a: a` to override. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Read or `val` integers allow defaults, including `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(x: n)?` uses both defaults. `f(.., b: 9)?` uses 1 for a and forwards x. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
@@ -1707,6 +1710,8 @@ pub fn length(src:bytes) -> n:word {
 
 **Primitives take slots or literals.** Stage computed arguments first.
 
+For `proc split(val x:word, a? b?:word) ok(=, a, b) err(=, a)`, indent the body. Write `return ok(a = x, b = x >> 4)` or `return err(a = 7)`. Both retain `x`. Refusal leaves `b` vacant.
+
 `ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
 
 ## 15. Read or write a physical Core procedure
@@ -1892,7 +1897,7 @@ int main() {
 - Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
 - In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
-- For typed calls, list braced files under `surface` in a named `[[module]]`. An `interface` is optional. Quote dotted `[exports]` names.
+- A named `[[module]]` lists ordinary source files under `sources`. Quote dotted `[exports]` names. To share declarations across implementations, add an `interface` file.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
 - For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - For either form, `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Print C with `./vive export low.vive e vive_f`.
@@ -1911,8 +1916,7 @@ version = "1"
 [[module]]
 name = "rate"
 interface = "interface.vive"
-surface = ["policy.vive"]
-core = ["divide.vive"]
+sources = ["divide.vive", "policy.vive"]
 
 [exports]
 "rate.bounded" = "vive_rate"
@@ -1921,12 +1925,8 @@ core = ["divide.vive"]
 `ratio/interface.vive`
 
 ```vive
-module rate;
-pub domain Word = word;
-sum Division { Quotient(Word), Invalid }
-divide(n d:Word) -> Division
-    exits ok(q) = Quotient(q), err() = Invalid;
-pub bounded(n d cap:Word) -> Word;
+fn divide(n d:word) -> q:word
+pub fn bounded(n d cap:word):word
 ```
 
 `ratio/divide.vive`
@@ -1942,19 +1942,13 @@ end
 `ratio/policy.vive`
 
 ```vive
-module rate;
-implements bounded(n, d, cap) {
-    match divide(n, d) {
-        Quotient(q) => {
-            if q > cap return cap;
-            return q;
-        }
-        Invalid => { return cap; }
-    }
-}
+implements bounded(value, divisor, cap)
+  match try divide(value, divisor)
+    ok(q) => return min(q, cap)
+    err => return cap
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `./vive surface run` takes typed arguments and reports `value`. The interface maps exits to alternatives. Implementations inherit types. Export with `pub`.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The private declaration of `divide` is visible inside `rate`. A caller in another package imports `rates.rate`. It can name the inputs to `bounded` as `n`, `d` and `cap`. Implementations inherit types, permissions, defaults, both exits and loan origins from the declaration.
 
 ### Call existing C code
 

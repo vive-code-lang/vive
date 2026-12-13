@@ -41,7 +41,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition","CensusCommands"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -63,7 +63,6 @@ root = "CensusProviders"
     staged = {
         'CensusTasks': ['sourceTasks (_ : Vive.Compiler.Coverage.FileInput)'],
         'CensusText': ['fileText (_ : α)', 'clientText (_ : α) (_ : β)', 'packageText (_ : α) (_ : String)'],
-        'CensusCommands': ['sourceCommands (_ : α) (_ : String)'],
     }
     for module, signatures in staged.items():
         implementation = lib / f'tools/{module}.lean'
