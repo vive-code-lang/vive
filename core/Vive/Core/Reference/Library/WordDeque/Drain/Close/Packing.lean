@@ -6,12 +6,13 @@ import Vive.Core.Reference.Library.WordDeque.Hole.Width
     vacant run inserted after the retained prefix. Its width
     equals the length of the original selected range. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Drain
 open Adapter
 
 namespace Cursor
-variable {d : Cursor}
+variable {d : Cursor α}
 
 private theorem survivor (h : d.Valid) (i) :
     d.survivors[i]? = if i<d.selected.first then d.v.items[i]? else d.v.items[i+d.width]? := by

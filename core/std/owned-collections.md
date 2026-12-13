@@ -92,6 +92,13 @@ wraps. For a copyable item, `deque_resize_copy(edit deq, target, item)?`
 keeps the prefix and fills any new positions with that item. Native
 allocation is outside these proofs.
 
+The [drain model](../Vive/Core/Reference/Library/WordDeque/Drain/Model.lean)
+tracks the unread interval as either end yields an original resident.
+Closing releases the unread items from the front and
+[keeps the survivors in order](../Vive/Core/Reference/Library/WordDeque/Drain/Close/Model.lean)
+at the original capacity. Discard then releases the resulting ring.
+The Reference model accounts for each release, including nested owners.
+
 Use [`std.sequence_resize`](sequence_resize.vive) to grow with an owned
 seed or generate items one at a time. The [opening proof](../Vive/Core/Reference/Library/WordDeque/Producer/Model.lean)
 shows that the retained length plus the quota equals the target and fits

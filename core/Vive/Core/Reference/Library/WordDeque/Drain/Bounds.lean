@@ -5,12 +5,13 @@ import Vive.Core.Reference.Library.WordDeque.Drain.Cursor
     by a word-sized valid ring. The remaining count is its unsigned
     endpoint difference. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Drain
 open Adapter
 
 namespace Cursor.Valid
-variable {d : Cursor}
+variable {d : Cursor α}
 
 theorem stop_fit (h : d.Valid) : d.selected.stop < 2^64 := Nat.lt_of_le_of_lt h.bound h.ring.length
 theorem first_fit (h : d.Valid) : d.selected.first < 2^64 := Nat.lt_of_le_of_lt h.selected.order h.stop_fit

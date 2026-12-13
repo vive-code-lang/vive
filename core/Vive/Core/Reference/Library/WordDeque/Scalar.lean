@@ -36,6 +36,14 @@ theorem rendered (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.objec
 theorem loaned (e : Env W V) (x : α) (n : e.scalar i = number x) (h : e.object v = value x) :
     e.structured.value (loan α i v) = some (.reference (value x)) :=
   congrArg (some ∘ Value.reference) (denotes e x n h)
+
+def settle (xs : List α) (m : Memory) :=
+  xs.foldl (fun mem x => Reference.release (value x) mem) m
+theorem settle_words (xs : List UInt64) (m : Memory) : settle xs m = m := by
+  change xs.foldl (fun mem x => Reference.release (.word x) mem) m = m
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => rw [List.foldl_cons,Reference.release]; exact ih
 end Resident
 
 export Adapter (Arity)

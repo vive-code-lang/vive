@@ -431,12 +431,9 @@ namespace deque_drain
     invoke finish_empty .. ?
 
   pub fn discard<T> take drain
-    let item, deq:Deque<T>
-    round:
-    while try invoke deque_drain_next(..)
-      drop item
-    invoke finish_empty .. else round
-    drop deq
+    retry
+      invoke close(move drain, deq) or retry
+      drop deq
 
 pub opaque record DequeSearch<T> anchored Deque<T> base size back found start offset:word
 pub opaque record DequeSearchProbe<T> anchored Deque<T> base middle remaining back start offset:word

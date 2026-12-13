@@ -30,7 +30,7 @@ open WordDeque
 
 private def ring := "A valid word ring with capacity at most 2^63 and a valid head"
 private def residents := "A valid ring of arbitrary residents with capacity at most 2^63"
-private def cursor := "A valid drain of a word ring with a selected window and two active endpoints"
+private def cursor := "A valid drain of arbitrary residents with an unread interval inside the selected window"
 private def always := "Always succeeds"
 private def bad := "Refuses an invalid index, retaining the ring"
 private def exhausted := "Refuses when empty, retaining the receiver"
@@ -130,23 +130,23 @@ def intoLen : Layout :=
 def drainLayout : Layout := {packed [some 0,some 1,some 2,none] 3 with
   refusal := [(Layout.Place.output 3).field 1,.output 1,.output 2,.vacant]}
 def drain := project (model "Drain.start" "Creates a drain over the selected half-open interval"
-  "Refuses reversed or out-of-range endpoints, returning the original ring" "Transfers the ring on success, with memory retained")
-  drainLayout Drain.start Drain.Open.paths
+  "Refuses reversed or out-of-range endpoints, returning the original ring" "Transfers the ring on success, with memory retained" (input:=residents))
+  drainLayout (Drain.start (α:=Reference.Value)) Drain.Open.paths
 def drainLen := project (model "Drain.length" "Returns the number of remaining selected items" always readOnly (input:=cursor))
-  (scalar 1 true) Drain.length Drain.Read.lenPaths
+  (scalar 1 true) (Drain.length (α:=Reference.Value)) Drain.Read.lenPaths
 def drainNext (s : Side) : Rule :=
-  ⟨model "Drain.advanceRaw" ("Returns the "++s.name++" selected word, advancing that endpoint") exhausted local_ (input:=cursor),
-    _,.counted,Drain.advanceRaw s,fun p proc => Drain.Read.next? p proc s true⟩
+  ⟨model "Drain.advanceRaw" ("Returns the "++s.name++" unread resident, advancing that endpoint") exhausted local_ (input:=cursor),
+    _,.counted,Drain.advanceRaw (α:=Reference.Value) s,fun p proc => Drain.Read.next? p proc s true⟩
 def finish : Rule :=
   ⟨model "Drain.Close.spec" "Closes the gap and returns the ring with the entire selected interval removed"
     "Refuses a drain with live items, retaining the drain" "Transfers custody of the ring. Preserves capacity and memory" cost cursor,
-    _,.counted,Drain.Close.spec,Drain.Close.raw?⟩
+    _,.counted,Drain.Close.spec (α:=Reference.Value),Drain.Close.raw?⟩
 def closeAll : Rule :=
-  ⟨model "Drain.Dispose.closeAll" "Disposes every unread selected item and returns the survivor ring"
-    always "Transfers the ring with its original capacity and preserves memory"
-    "remaining items and shorter side of the gap" cursor,_,.counted,Drain.Dispose.closeAll,Drain.Dispose.closeAll?⟩
+  ⟨model "Drain.Dispose.closeAll" "Releases unread items from the front and returns the ordered survivors"
+    always "Preserves capacity and accounts for each release"
+    "remaining items and shorter side of the gap" cursor,_,.counted,Drain.Dispose.closeAll (α:=Reference.Value),Drain.Dispose.closeAll?⟩
 def discard := project (model "Drain.discard" "Consumes remaining items, closes the gap and drops the ring" always dispose
-  "remaining items and shorter side of the gap" cursor) (scalar 1) Drain.discard Drain.Dispose.releasePaths
+  "remaining items and shorter side of the gap" cursor) (scalar 1) (Drain.discard (α:=Reference.Value)) Drain.Dispose.releasePaths
 
 def base : String → Option Rule
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
@@ -155,16 +155,16 @@ def base : String → Option Rule
   | "deque_is_empty" => some isEmpty
   | "deque_runs" => some runs
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
-  | "deque_drain" => some drain
-  | "deque_drain_len" => some drainLen
-  | "deque_drain_next" => some (drainNext .front)
-  | "deque_drain_next_back" => some (drainNext .back)
-  | "deque_drain_finish_empty" => some finish
-  | "deque_drain_close" => some closeAll
-  | "deque_drain_discard" => some discard
   | _ => none
 
 def get : Registry
+  | "deque_drain",[_] => some drain
+  | "deque_drain_len",[_] => some drainLen
+  | "deque_drain_next",[_] => some (drainNext .front)
+  | "deque_drain_next_back",[_] => some (drainNext .back)
+  | "deque_drain_finish_empty",[_] => some finish
+  | "deque_drain_close",[_] => some closeAll
+  | "deque_drain_discard",[_] => some discard
   | "deque_make_contiguous",[_] => some contiguous
   | "deque_rotate_left",[_] => some (rotate .left "left")
   | "deque_rotate_right",[_] => some (rotate .right "right")

@@ -8,7 +8,7 @@ open ViveProofs.Libraries.Authored
 
 private def libraries : List String :=
   ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "vector_resize", "sequence_resize", "fixed_rows",
-   "deque_storage", "deque_into_iter", "deque_iter_mut", "deque_mut_slices",
+   "deque_storage", "owned_deque", "deque_into_iter", "deque_iter_mut", "deque_mut_slices",
    "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
    "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "slice_clone",
    "compaction", "vector_retain", "slice_fill", "utf16_unit", "utf8_scalar", "byte_buffer",
@@ -21,7 +21,7 @@ private def checkLibrary (family : String) : IO Unit := do
   let requests := Requests.withTypes lib fun e =>
     let name := e.val.proc.sourceName
     if name.startsWith "resize_clone_" then [Vive.Core.Ty.buf .owner,.owner] else
-      let ty := if ["vector_extend_copy_within","slice_join_copy"].contains name then Vive.Core.Ty.word else .owner
+      let ty := if ["deque_resize_copy","vector_extend_copy_within","slice_join_copy"].contains name then Vive.Core.Ty.word else .owner
       e.val.proc.params.map (fun _ => ty)
   discard <| IO.ofExcept (certifyModule lib requests)
 
@@ -73,16 +73,9 @@ run_cmd
 
   let deque ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/owned_deque.vive"))
   discard <| IO.ofExcept (DequeTransfer.certify deque .owner)
-  for (name,ty) in [("deque_clear",Vive.Core.Ty.owner),
-                    ("deque_make_contiguous",.owner),
-                    ("deque_rotate_left",.owner),("deque_rotate_right",.owner),
-                    ("deque_swap",.owner),("deque_swap_remove_front",.owner),("deque_swap_remove_back",.owner),
-                    ("deque_front",.owner),("deque_back",.owner),("deque_run_get",.owner),
-                    ("deque_range",.owner),("deque_iter_next",.owner),("deque_iter_next_back",.owner),
-                    ("deque_resize_copy",.word),("deque_resize_copy",pair)] do
-    let req ← IO.ofExcept (deque.query name [ty])
-    let some model := chooseRule deque.rules req | throwError "missing model for {name}"
-    discard <| IO.ofExcept (model.certify req)
+  let req ← IO.ofExcept (deque.query "deque_resize_copy" [pair])
+  let some model := chooseRule deque.rules req | throwError "missing deque_resize_copy model"
+  discard <| IO.ofExcept (model.certify req)
 
   let src ← Vive.Source.load "../../core/std/tests/collections/intervals.vive"
   let client ← IO.ofExcept (discover src)

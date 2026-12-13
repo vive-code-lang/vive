@@ -5,6 +5,7 @@ import Vive.Core.Reference.Library.WordDeque.Drain.Close.Phase
     the final head already selected. The unused range endpoints
     and arithmetic temporaries are private scratch. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Drain.Close
 open Adapter
@@ -39,20 +40,20 @@ def target : Phase → Flow.Target Frame Nat
   | .loop _ false => .done ⟨true,output true .moved,0⟩
   | .loop _ true => .more ⟨23,mid true .moved .src' .dst' .sub (.ref .stride),0⟩
 
-def image : (k : Phase) → Input k → Bool → Image
+def image : (k : Phase) → Input α k → Bool → Image α
   | .start _,x,_ => x.val.d.image
   | .loop ..,x,b => if b then x.val.after else x.val.image
-def gap : (k : Phase) → Input k → Nat
+def gap : (k : Phase) → Input α k → Nat
   | .start _,x => x.val.d.selected.first
   | .loop ..,x => x.val.k
-def fromArg : (k : Phase) → Input k → UInt64
+def fromArg : (k : Phase) → Input α k → UInt64
   | .start t,x => startSrc x.val.d (Phase.start t).dir
   | .loop ..,x => (x.val.v.pos x.val.source+x.val.speed).toUInt64
-def toArg : (k : Phase) → Input k → UInt64
+def toArg : (k : Phase) → Input α k → UInt64
   | .start t,x => startDst x.val.d (Phase.start t).dir
   | .loop ..,x => (x.val.v.pos x.val.target+x.val.speed).toUInt64
 
-def values (k : Phase) (x : Input k) : Env Mark Bool :=
+def values (k : Phase) (x : Input α k) : Env Mark Bool :=
   let d := (ctx k x).d
   let v := d.v
   let i := gap k x
@@ -72,39 +73,39 @@ def values (k : Phase) (x : Input k) : Env Mark Bool :=
    policy := (ctx k x).policy
    memory _ := (ctx k x).mem
    saved := saved k x}
-abbrev env (s : Phase) := World.structured (values s)
-def scheme : Flow.Scheme Input Mark (Payload Mark Bool) where
+abbrev env (s : Phase) := World.structured (values (α:=α) s)
+def scheme : Flow.Scheme (Input α) Mark (Payload Mark Bool) where
   world := env
   site := site
   target := target
   result := goal
   potential := potential
 
-def view (x : Context) (store : Value) (h src dst n st : UInt64) (slots : Slots) : Flow.Site Slots Memory :=
+def view (x : Context α) (store : Value) (h src dst n st : UInt64) (slots : Slots) : Flow.Site Slots Memory :=
   ⟨23,#[none,none,slots[2]!,word x.d.v.cap.toUInt64,word src,word dst,word n,word st,some store,word h,
     slots[10]!,slots[11]!,slots[12]!,slots[13]!,slots[14]!,slots[15]!,slots[16]!],x.mem⟩
-theorem render (k : Phase) (x : Input k) (o : Bool) (h a b n : Mark) (st : Number Mark) (slots : Slots) :
+theorem render (k : Phase) (x : Input α k) (o : Bool) (h a b n : Mark) (st : Number Mark) (slots : Slots) :
     let e := env k x
     (Flow.Site.mk 23 (mid o h a b n st) 0).eval (e.withSaved slots) =
       view (ctx k x) (image k x o).storage (e.scalar h) (e.scalar a) (e.scalar b) (e.scalar n) (e.number st) slots := by
   simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil]
   cases st <;> rfl
 
-theorem present (t : Trip s) :
-    scheme.invariant.state ⟨_,node t⟩ =
+theorem present (t : Trip α s) :
+    (scheme (α:=α)).invariant.state ⟨_,node t⟩ =
       view t.x t.image.storage t.finish.head.toUInt64 (t.v.pos t.source).toUInt64
         (t.v.pos t.target).toUInt64 t.count.toUInt64 t.speed.toUInt64 t.saved :=
   render _ (node t) false .moved .src .dst .count (.ref .stride) t.saved
 
-abbrev Before (s : Side) (b : Bool) := Input (.start (.travel s b))
-abbrev old (s : Side) (b : Bool) := env (.start (.travel s b))
-theorem going (x : Before s b) : Going x.val.d s b := holds x.property
-theorem position (x : Before s b) : (old s b x).scalar (head s) = (destHead x.val.d s).toUInt64 := by cases s <;> rfl
-theorem amount (x : Before s b) : (old s b x).scalar (sizeKey s) = (count x.val.d s).toUInt64 := by
+abbrev Before (α : Type) [Resident α] (s : Side) (b : Bool) := Input α (.start (.travel s b))
+abbrev old (s : Side) (b : Bool) := env (α:=α) (.start (.travel s b))
+theorem going (x : Before α s b) : Going x.val.d s b := holds x.property
+theorem position (x : Before α s b) : (old s b x).scalar (head s) = (destHead x.val.d s).toUInt64 := by cases s <;> rfl
+theorem amount (x : Before α s b) : (old s b x).scalar (sizeKey s) = (count x.val.d s).toUInt64 := by
   cases s
   · rfl
   · rw [suffix x.val.valid]; rfl
-theorem rate (x : Before s b) : (old s b x).number (speed s) = (stride x.val.d.v s).toUInt64 := by cases s <;> rfl
+theorem rate (x : Before α s b) : (old s b x).number (speed s) = (stride x.val.d.v s).toUInt64 := by cases s <;> rfl
 
 end Drain.Close
 

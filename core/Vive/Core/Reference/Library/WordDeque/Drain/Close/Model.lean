@@ -8,19 +8,20 @@ import Vive.Core.Reference.Library.Adapter.Flow.Reader
     vacancy between the prefix and suffix. Closing moves the
     shorter side, advancing the head only for a moved prefix. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Drain
 open Adapter
 
 namespace Cursor
-variable {d : Cursor}
+variable {d : Cursor α}
 
-def width (d : Cursor) := d.selected.left
-def base (d : Cursor) := {d.v with items := d.survivors}
-def shift (v : Ring) (n : Nat) : Side → Ring | .front => v.shift n v.items | .back => v
-def side (d : Cursor) := if d.selected.first < d.excess then Side.front else .back
-def finish (d : Cursor) := if d.width=0 then d.v else shift d.base d.width d.side
-def cost (d : Cursor) := if d.active ∨ d.width=0 then 0 else min d.selected.first d.excess
+def width (d : Cursor α) := d.selected.left
+def base (d : Cursor α) := {d.v with items := d.survivors}
+def shift (v : Ring α) (n : Nat) : Side → Ring α | .front => v.shift n v.items | .back => v
+def side (d : Cursor α) := if d.selected.first < d.excess then Side.front else .back
+def finish (d : Cursor α) := if d.width=0 then d.v else shift d.base d.width d.side
+def cost (d : Cursor α) := if d.active ∨ d.width=0 then 0 else min d.selected.first d.excess
 
 theorem Valid.span (h : d.Valid) : d.selected.first+d.width=d.selected.stop := Nat.add_sub_of_le h.selected.order
 theorem Valid.survivors (h : d.Valid) : d.base.len = d.selected.first+d.excess := by

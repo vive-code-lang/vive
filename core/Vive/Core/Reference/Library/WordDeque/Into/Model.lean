@@ -30,11 +30,7 @@ def disposed (r : Request α) :=
   {m with held := m.held - r.deq.cap}
 
 theorem disposed_word (r : Request) : disposed r = r.deq.disposed r.mem := by
-  have passive (xs : List UInt64) : xs.foldl (fun m x => Reference.release (.word x) m) r.mem = r.mem := by
-    induction xs with
-    | nil => rfl
-    | cons x xs ih => rw [List.foldl_cons,Reference.release]; exact ih
-  have h : settled r = r.mem := passive r.deq.items
+  have h : settled r = r.mem := Resident.settle_words r.deq.items r.mem
   simp only [disposed,h,Ring.disposed]
 
 def Operation.final (q : Operation) (r : Request α) := if q = .discard then disposed r else r.mem

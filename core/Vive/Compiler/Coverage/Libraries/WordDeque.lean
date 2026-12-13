@@ -193,7 +193,8 @@ private def dequeDrain (p : Checked) (proc : CheckedProc) : Option Value := do
         | .finishEmpty => "Returns the ordered survivors on the original capacity when exhausted. Returns the original drain when words remain"
         | .release => "Settles unread words and releases the entire backing, including unselected survivors"
       let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
-        "Vive.Core.Reference.Library.WordDeque.Drain.Cursor.Valid.result"] [meaning] (if q = .create then dequeAssumptions else dequeAssumptions ++
+        "Vive.Core.Reference.Library.WordDeque.Drain.Cursor.Valid.result",
+        "Vive.Core.Reference.Library.WordDeque.Drain.release_word"] [meaning] (if q = .create then dequeAssumptions else dequeAssumptions ++
           ["The selected interval lies within the original ring and contains the unread interval. Only the visited positions are vacant within the original live run"])
       let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per unread or moved word"
       return operation "S-LIBRARY-030" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))

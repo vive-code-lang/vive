@@ -30,12 +30,12 @@ def more (r : Offer α) := {r.toRequest with a := (need r).toUInt64}
 def reserve (r : Offer α) := Reserve.result (more r) false
 def shrunk (r : Offer α) := r.deq.retain (target r)
 def settle (v : Ring α) (i : Nat) (m : Memory) :=
-  (v.items.drop i).foldl (fun mem x => Reference.release (Resident.value x) mem) m
+  Resident.settle (v.items.drop i) m
 theorem settled {v : Ring α} (h : v.len ≤ i) : settle v i m = m := by
   rw [settle,List.drop_of_length_le h]; rfl
 theorem settle_next {v : Ring α} (h : i < v.len) :
     settle v i m = settle v (i+1) (Reference.release (Resident.value (v.get i)) m) := by
-  rw [settle,List.drop_eq_getElem_cons h,List.foldl_cons,Ring.get,getElem?_pos v.items i h]; rfl
+  rw [settle,List.drop_eq_getElem_cons h,Resident.settle,List.foldl_cons,Ring.get,getElem?_pos v.items i h]; rfl
 
 def prefixState (r : Offer α) : Reserve.Outcome α := ⟨true,shrunk r,settle r.deq (target r) r.mem⟩
 def enlarged (r : Offer α) := {(reserve r).deq with items := r.deq.items ++ List.replicate (need r) r.item}

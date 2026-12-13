@@ -2,27 +2,28 @@
 import Vive.Core.Reference.Library.WordDeque.Drain.Cursor
 
 /-! Each visited endpoint of the drain becomes vacant. The
-    selected range, the head and surviving words keep their
+    selected range, the head and surviving residents keep their
     physical positions until the drain closes. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Drain
 open Adapter
 
 namespace Cursor
-variable {d : Cursor}
+variable {d : Cursor α}
 
-def gap (d : Cursor) (i : Nat) := d.selected.first ≤ i ∧ i < d.unread.first ∨ d.unread.stop ≤ i ∧ i < d.selected.stop
-instance (d : Cursor) (i) : Decidable (gap d i) := inferInstanceAs (Decidable (_ ∨ _))
-def image (d : Cursor) : Image := ⟨d.v.cap,d.count,fun p => if d.gap (d.v.offset p) then none else d.v.image.cell p⟩
-def owner (d : Cursor) := Value.record [d.image.storage,.word d.v.head.toUInt64,.word d.selected.first.toUInt64,
+def gap (d : Cursor α) (i : Nat) := d.selected.first ≤ i ∧ i < d.unread.first ∨ d.unread.stop ≤ i ∧ i < d.selected.stop
+instance (d : Cursor α) (i) : Decidable (gap d i) := inferInstanceAs (Decidable (_ ∨ _))
+def image (d : Cursor α) : Image α := ⟨d.v.cap,d.count,fun p => if d.gap (d.v.offset p) then none else d.v.image.cell p⟩
+def owner (d : Cursor α) := Value.record [d.image.storage,.word d.v.head.toUInt64,.word d.selected.first.toUInt64,
   .word d.selected.stop.toUInt64,.word d.unread.first.toUInt64,.word d.unread.stop.toUInt64]
 def ty := Ty.named "DequeDrain" [.word]
 
 theorem Valid.atIndex (h : d.Valid) (lt : i < d.v.cap) :
     d.image.cell (d.v.pos i) = if d.gap i then none else d.v.items[i]? := by simp [image,h.ring.index lt,h.ring.indexed lt]
 
-theorem open_storage (v : Ring) {w : Window} (valid : w.Valid v) : (create v w).image.storage = v.image.storage := by
+theorem open_storage (v : Ring α) {w : Window} (valid : w.Valid v) : (create v w).image.storage = v.image.storage := by
   apply Image.congr_storage
   · rfl
   · have bound := valid.bound
@@ -46,7 +47,7 @@ theorem Valid.closed (h : d.Valid) (done : ¬d.active) :
     simp [image,Ring.gapAt,eq]
 
 theorem Valid.live (h : d.Valid) (ok : d.active) (s : Side) :
-    d.image.cell (d.v.pos (d.pos s)) = some (d.wordAt s) := by
+    d.image.cell (d.v.pos (d.pos s)) = some (d.itemAt s) := by
   have pos := h.position ok s
   have here : ¬d.gap (d.pos s) := by
     unfold active at ok
