@@ -1,35 +1,36 @@
-import std.owned_deque (Deque, deque_pop_back, deque_pop_front, deque_push_back)
+import std.deque_storage (Deque, deque_init, deque_pop_back, deque_pop_front, deque_push_back)
+
+places: word
+arithmetic wrapping
 
 # Rotate the full ring before the push that will double its capacity.
-pub proc wrap_rotate<T> in q:Deque<T> n:word mode:word ok = err =
-  locals count:word item:T
-  shr count n 2
-  mul count count mode
-again:
-  eq count 0 -> done one
-one:
-  call deque_pop_front<T> q item else failed
-  call deque_push_back<T> q item else held
-  sub count count 1
-  jump again
-done:
-  return ok
-held:
-  drop item
-failed:
-  return err
-end
+pub fn wrap_rotate<T> edit q:Deque<T>, n mode
+  repeat (n >> 2) * mode
+    deque_push_back(edit q, deque_pop_front(edit q)?)?
 
-pub proc wrap_pop<T> in q:Deque<T> step:word item?:T ok q step item err q step
-  locals side:word
-  and side step 1
-  eq side 0 -> front back
-front:
-  call deque_pop_front<T> q item else empty
-  return ok
-back:
-  call deque_pop_back<T> q item else empty
-  return ok
-empty:
-  return err
-end
+pub fn wrap_pop<T> edit q:Deque<T>, step -> item:T
+  if step & 1 == 0 return deque_pop_front(edit q)?
+  return deque_pop_back(edit q)?
+
+# The phase clock and complete lifecycle use the same four intervals.
+pub family WrappedWords mark
+  arithmetic wrapping
+  pub fn wrap_words_phase n mode phase:word -> result:word
+    mark(phase, 0)?
+    h := 0
+    using q := deque_init<word>(n)?
+      for i in ..n
+        item := i
+        deque_push_back(edit q, move item)?
+      mark(phase, 1)?
+      wrap_rotate(edit q, n, mode)?
+      mark(phase, 2)?
+      last := n
+      deque_push_back(edit q, move last)?
+      mark(phase, 3)?
+      i := 0
+      while try invoke wrap_pop(edit q, i, item)
+        h = h * 33 + item
+        i += 1
+    mark(phase, 4)?
+    return h

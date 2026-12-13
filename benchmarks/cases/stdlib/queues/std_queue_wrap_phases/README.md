@@ -1,6 +1,6 @@
 # Wrapped word deque phases
 
-Use these cases to locate the cost of a change to the word deque. Each call runs the same history as `wrap-words-head-quarter`. It fills a deque, rotates it by a quarter of its capacity, pushes once more and drains it. The phase cases start and stop the clock around one interval of that history, so each operation sees the state produced by its predecessors. [Whole case](../std_queue_wrap_words/case.toml) · [Core workload](../../../../../core/bench/deque-gap/wrap_words.vive)
+Use these cases to locate the cost of a change to the word deque. Each call runs the same history as `wrap-words-head-quarter`. It fills a deque, rotates it by a quarter of its capacity, pushes once more and drains it. The phase cases start and stop the clock around one interval of that history, so each operation sees the state produced by its predecessors. [Whole case](../std_queue_wrap_words/case.toml) · [Shared history](../../../../../core/bench/deque-gap/wrap.vive)
 
 From the repository root, select the four phases explicitly and include the complete lifecycle to measure the overall effect. [Suite setup](../../../../README.md)
 
@@ -20,6 +20,6 @@ Rotation exercises the head update and slot reuse. In a full ring the old head b
 
 ## Read the phase timings
 
-The harness checks the same final digest for every phase before timing. In `results.json`, `ns_per_call` gives nanoseconds for the selected interval of one lifecycle. `ns_per_unit` divides by the count in the table. The phase samples are independent and each interval includes clock overhead, which matters most for the single push. Use the uninstrumented `wrap-words-head-quarter` result for the total. [Phase markers](source.py) · [Digest check](workload.cpp) · [Units](case.toml)
+The harness checks the same final digest for every phase before timing. In `results.json`, `ns_per_call` gives nanoseconds for the selected interval of one lifecycle. `ns_per_unit` divides by the count in the table. The phase samples are independent and each interval includes clock overhead, which matters most for the single push. Use the uninstrumented `wrap-words-head-quarter` result for the total. [Clock instantiation](phase.vive) · [Phase boundaries](clock.c) · [Digest check](workload.cpp) · [Units](case.toml)
 
 An earlier 65,536-word experiment varied occupancy reads, flag stores and storage layout across the complete lifecycle. [Occupancy study](../../../../../core/bench/deque-gap/occupancy/README.md)

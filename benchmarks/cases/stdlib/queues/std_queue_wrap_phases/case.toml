@@ -1,5 +1,4 @@
-source = "core/bench/deque-gap/wrap_words.vive"
-source_builder = "source.py"
+source = "benchmarks/cases/stdlib/queues/std_queue_wrap_phases/phase.vive"
 procedure = "wrap_words_phase"
 description = "Time fill, rotation, full push or alternating drain in the wrapped word deque lifecycle."
 evidence = "benchmarks/cases/stdlib/queues/std_queue_wrap_phases/README.md"

@@ -1,41 +1,8 @@
-import wrap (wrap_pop, wrap_rotate)
-import std.deque_storage (Deque, deque_init, deque_push_back)
+import wrap (WrappedWords)
 
-pub proc wrap_words_run in n:word mode:word result?:word ok n mode result err n mode
-  locals q:Deque<word> i:word item:word
-  # phase fill
-  call deque_init<word> q n else refused
-  set i 0
-fill:
-  lt i n else rotate
-  set item i
-  call deque_push_back<word> q item else bad_item
-  add i i 1
-  jump fill
-rotate:
-  # phase rotate
-  call wrap_rotate<word> q n mode else bad
-  # phase grow
-  set item n
-  call deque_push_back<word> q item else bad_item
-  # phase drain
-  set result 0
-  set i 0
-drain:
-  call wrap_pop<word> q i item else done
-  mul result result 33
-  add result result item
-  drop item
-  add i i 1
-  jump drain
-done:
-  drop q
-  # phase done
-  return ok
-bad_item:
-  drop item
-bad:
-  drop q
-refused:
-  return err
-end
+fn untimed(phase boundary:word)
+  return
+
+instantiate WrappedWords untimed
+
+pub fn wrap_words_run(n mode:word):word => wrap_words_phase(n, mode, 0)?

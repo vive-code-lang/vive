@@ -1,0 +1,4 @@
+import "../../../../../core/bench/deque-gap/wrap.vive" (WrappedWords)
+import clock (wrap_words_mark)
+
+instantiate WrappedWords wrap_words_mark

@@ -1,51 +1,22 @@
 import wrap (wrap_pop, wrap_rotate)
-import std.deque_storage (Deque, deque_init, deque_push_back)
+import std.deque_storage (deque_init, deque_push_back)
 
-proc push_id in q:Deque<owner> id:word ok = err =
-  locals item:owner check:word
-  xor check id 90
-  owner.from item id check else refused
-  call deque_push_back<owner> q item else held
-  return ok
-held:
-  drop item
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
 
-pub proc wrap_owners_run in n:word mode:word result?:word ok n mode result err n mode
-  locals q:Deque<owner> i:word item:owner value:word
-  call deque_init<owner> q n else refused
-  set i 0
-fill:
-  lt i n else rotate
-  call push_id q i else bad
-  add i i 1
-  jump fill
-rotate:
-  call wrap_rotate<owner> q n mode else bad
-  call push_id q n else bad
-  set result 0
-  set i 0
-drain:
-  call wrap_pop<owner> q i item else done
-  owner.load value item 0 else bad_item
-  mul result result 33
-  add result result value
-  owner.load value item 1 else bad_item
-  mul result result 33
-  add result result value
-  drop item
-  add i i 1
-  jump drain
-done:
-  drop q
-  return ok
-bad_item:
-  drop item
-  drop result
-bad:
-  drop q
-refused:
-  return err
-end
+fn item id -> data:owner
+  return owner.from(id, id ^ 90)?
+
+pub fn wrap_owners_run n mode -> result
+  using q := deque_init<owner>(n)?
+  for i in ..n
+    deque_push_back(edit q, item(i)?)?
+  wrap_rotate(edit q, n, mode)?
+  deque_push_back(edit q, item(n)?)?
+  h := 0
+  i := 0
+  while try invoke wrap_pop(edit q, i, data)
+    using data
+    h = (h * 33 + data[0]) * 33 + data[1]
+    i += 1
+  return h
