@@ -40,15 +40,13 @@ def main():
     channel = CORE / 'std/owned_channel.vive'
     cursor = HERE.parent / 'mobile-buffer/cursor.vive'
     run('source', [args.bin / 'vive', 'check', source])
-    base = source.read_text().replace('../../../std/buffer_session.vive',
-        os.path.relpath(CORE / 'std/buffer_session.vive', out)).replace('../mobile-buffer/cursor.vive',
-        os.path.relpath(cursor, out))
+    base = source.read_text().replace('../mobile-buffer/cursor.vive', os.path.relpath(cursor, out))
     variants = [
         ('wrong-send-layout', 'session_send<Body,CursorPacket,SessionEnd>', 'session_send<Body,word,SessionEnd>', 'expected'),
         ('wrong-receive-layout', 'session_receive<Body,CursorPacket,SessionEnd>', 'session_receive<Body,word,SessionEnd>', 'expected'),
         ('retired-sender', 'session_send<Body,CursorPacket,SessionEnd> mid b', 'session_send<Body,CursorPacket,SessionEnd> tx b', 'expected'),
         ('early-finish', 'session_abort_receiver<Tail> peer', 'session_finish_receiver peer', 'expected'),
-        ('affine-body', 'record CursorPacket cursor:', 'resource CursorPacket cursor:', "call 'session_send': 'CursorPacket' is not mobile"),
+        ('affine-body', 'record CursorPacket cursor:', 'resource CursorPacket cursor:', "session_send': 'CursorPacket' is not mobile"),
     ]
     for name, old, replacement, diagnostic in variants:
         assert old in base
@@ -56,7 +54,8 @@ def main():
         variant.write_text(base.replace(old, replacement))
         run(name, [args.bin / 'vive', 'check', variant], 1, diagnostic)
     variant = out / 'forge.vive'
-    variant.write_text(base + '\nproc forge in id:word tx?:WireSender<Tail> ok tx err id\n  pack tx id\n  return ok\nend\n')
+    variant.write_text('import std.owned_channel (WireSender)\n' + base +
+                       '\nproc forge(id:word, tx?:WireSender<Tail>) ok tx err id\n  pack tx id\n  return ok\nend\n')
     run('forge', [args.bin / 'vive', 'check', variant], 1, 'private to its module')
 
     units = []

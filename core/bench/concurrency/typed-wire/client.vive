@@ -1,13 +1,13 @@
-import ../../../std/buffer_session.vive
-import ../mobile-buffer/cursor.vive
+import std.buffer_session (SessionEnd, SessionMessage, SessionNext, SessionReceiver, SessionSender, session_abort_receiver, session_abort_sender, session_finish_receiver, session_finish_sender, session_message, session_open, session_payload, session_receive, session_send)
+import "../mobile-buffer/cursor.vive" (DbCursor, close_cursor, new_cursor, next_cursor)
 
-record Header
-record Body
-record CursorPacket cursor:DbCursor marker:word
-type Tail = SessionNext<Body,CursorPacket,SessionEnd>
-type Wire = SessionNext<Header,word,Tail>
+pub record Header
+pub record Body
+pub record CursorPacket cursor:DbCursor marker:word
+pub type Tail = SessionNext<Body,CursorPacket,SessionEnd>
+pub type Wire = SessionNext<Header,word,Tail>
 
-private proc word_message<Tag> in value:word msg?:SessionMessage<Tag,word> ok = msg err =
+proc word_message<Tag>(value:word, msg?:SessionMessage<Tag,word>) ok = msg err =
   locals data:buffer<word> x:word
   buffer.init data 1 ?
   set x value
@@ -19,7 +19,7 @@ failed:
   return err
 end
 
-private proc take_word<Tag> in msg:SessionMessage<Tag,word> value?:word ok value err value
+proc take_word<Tag>(msg:SessionMessage<Tag,word>, value?:word) ok value err value
   locals data:buffer<word>
 open:
   call session_payload<Tag,word> msg data else open
@@ -32,7 +32,7 @@ empty:
   return err
 end
 
-private proc finish_cursor in cursor:DbCursor marker:word value?:word ok value err value
+proc finish_cursor(cursor:DbCursor, marker:word, value?:word) ok value err value
   locals sample:word
   set value marker
   drop marker
@@ -46,7 +46,7 @@ close:
   return ok
 end
 
-private proc cursor_message in start:word msg?:SessionMessage<Body,CursorPacket> ok = msg err =
+proc cursor_message(start:word, msg?:SessionMessage<Body,CursorPacket>) ok = msg err =
   locals data:buffer<CursorPacket> cursor:DbCursor packet:CursorPacket count:word marker:word sum:word
   buffer.init data 1 ?
   set count 1
@@ -69,7 +69,7 @@ empty:
   return err
 end
 
-private proc take_cursor in msg:SessionMessage<Body,CursorPacket> value?:word ok value err value
+proc take_cursor(msg:SessionMessage<Body,CursorPacket>, value?:word) ok value err value
   locals data:buffer<CursorPacket> packet:CursorPacket cursor:DbCursor marker:word sum:word
 open:
   call session_payload<Body,CursorPacket> msg data else open
@@ -87,7 +87,7 @@ empty:
   return ok
 end
 
-private proc write_session in tx:SessionSender<Wire> first:word second:word ok first second err first second
+proc write_session(tx:SessionSender<Wire>, first:word, second:word) ok first second err first second
   locals mid:SessionSender<Tail> last:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word unused:word
   set wait 1
   call word_message<Header> first h else abort_first
@@ -113,7 +113,7 @@ abort_second:
   return err
 end
 
-private proc read_session in rx:SessionReceiver<Wire> first?:word second?:word ok first second err -
+proc read_session(rx:SessionReceiver<Wire>, first?:word, second?:word) ok first second err -
   locals mid:SessionReceiver<Tail> last:SessionReceiver<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word x:word y:word
   set wait 1
   call session_receive<Header,word,Tail> rx wait mid h else abort_first
@@ -134,7 +134,7 @@ abort_second:
   return err
 end
 
-proc typed_wire in first:word second:word a?:word b?:word ok = a b err =
+pub proc typed_wire(first:word, second:word, a?:word, b?:word) ok = a b err = !{spawn}
   locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> x:word y:word
   call session_open<Wire> tx rx ?
   parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted
@@ -154,7 +154,7 @@ end
 
 # Close the receiver after the first phase. The sender still owns the second
 # phase and the original CursorPacket when the send is refused.
-proc typed_wire_closed in seed:word out?:word ok = out err =
+pub proc typed_wire_closed(seed:word, out?:word) ok = out err =
   locals tx:SessionSender<Wire> rx:SessionReceiver<Wire> mid:SessionSender<Tail> peer:SessionReceiver<Tail> end:SessionSender<SessionEnd> h:SessionMessage<Header,word> b:SessionMessage<Body,CursorPacket> wait:word sum:word
   set wait 0
   call session_open<Wire> tx rx ?

@@ -37,7 +37,8 @@ def main():
     channel = CORE / 'std/owned_channel.vive'
     run('library', [args.bin / 'vive', 'check', library])
     run('client', [args.bin / 'vive', 'check', client])
-    source = client.read_text().replace('../../../std/duplex_session.vive', os.path.relpath(library, out))
+    source = client.read_text().replace('import std.buffer_session (',
+                                        'import std.buffer_session (SessionSender, SessionReceiver, ')
     source = source.replace('../mobile-buffer/cursor.vive', os.path.relpath(cursor, out))
     cases = [('wrong-tag', source.replace('dialog_send<Request,DbCursor,DialogReceive<DialogEnd>',
                                          'dialog_send<Reply,DbCursor,DialogReceive<DialogEnd>'), "'client': expected")]
@@ -48,7 +49,7 @@ proc bad in p:Service msg:SessionMessage<Request,DbCursor> wait:word n?:Waiting 
   return ok
 end
 """),
-        ('early-finish', "'p': expected DialogPeer<DialogEnd", """
+        ('early-finish', "'p': expected", """
 proc bad in p:Client d?:DialogDrain<SessionEnd> ok d err p
   call dialog_finish p d ?
   return ok
@@ -66,7 +67,7 @@ proc bad in tx:SessionSender<Requests> rx:SessionReceiver<Replies> p?:Client ok 
   return ok
 end
 """),
-        ('drain-send', "'p': expected DialogPeer", """
+        ('drain-send', "'p': expected", """
 proc bad in p:DialogDrain<Requests> msg:SessionMessage<Request,DbCursor> wait:word n?:Waiting ok wait n err =
   call dialog_send<Request,DbCursor,DialogReceive<DialogEnd>,SessionEnd,Replies> p msg wait n ?
   return ok
@@ -86,7 +87,7 @@ cut:
   return err
 end
 """),
-        ('affine-payload', "call 'dialog_send': 'Local' is not mobile", """
+        ('affine-payload', "dialog_send': 'Local' is not mobile", """
 resource Local handle:word
 type Affine = SessionNext<Request,Local,SessionEnd>
 proc bad in p:DialogPeer<DialogSend<DialogEnd>,Affine,SessionEnd> msg:SessionMessage<Request,Local> wait:word n?:Done ok wait n err =

@@ -2,21 +2,23 @@
 """Compare protocol phases with element-typed queues for the same receiver transfer."""
 import argparse
 import csv
-import os
 from pathlib import Path
 import subprocess
 
-from delegation import CORE, SOURCE, WIRE, emit, observe
+from delegation import CORE, SOURCE, emit, observe
 
 
 def erase_phases(out):
-    text = SOURCE.read_text().replace("../../../std/owned_channel.vive", os.path.relpath(WIRE, out))
+    text = SOURCE.read_text()
+    imports = next(line for line in text.splitlines() if line.startswith("import std.owned_channel "))
+    text = text.replace(imports, "import std.owned_channel (BufferSender, BufferReceiver, buffer_channel, "
+                                "buffer_sender_close, buffer_receiver_close, buffer_send, buffer_receive)")
     text = text.replace("WireSender<", "BufferSender<").replace("WireReceiver<", "BufferReceiver<")
     text = text.replace("wire_open<", "buffer_channel<").replace("wire_abort_sender<", "buffer_sender_close<")
     text = text.replace("wire_abort_receiver<", "buffer_receiver_close<")
     # The raw send and receive leave the original endpoint in its input slot.
     for before, after in [
-        ("record Payload\nrecord Grant\n", ""),
+        ("pub record Payload\npub record Grant\n", ""),
         ("type Words = WireStep<Payload,word,WireEnd>", "type Words = word"),
         ("type Courier = WireStep<Grant,BufferReceiver<Words>,WireEnd>", "type Courier = BufferReceiver<Words>"),
         ("courierDone:BufferSender<WireEnd> dataDone:BufferSender<WireEnd> ", ""),

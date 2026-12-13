@@ -35,7 +35,10 @@ def main():
     channel = CORE / 'std/owned_channel.vive'
     cursor = HERE.parent / 'mobile-buffer/cursor.vive'
     run('client', [args.bin / 'vive', 'check', source])
-    prelude = 'import ' + os.path.relpath(source, out) + '\n'
+    prelude = (f'import "{os.path.relpath(source, out)}" (Granted, Grant, Decision)\n'
+               f'import "{os.path.relpath(cursor, out)}" (DbCursor)\n'
+               'import std.owned_channel (WireEnd, WireOffered, WireReceiver, WireSender, '
+               'wire_offer, wire_receive, wire_send)\n')
     invalid = {
         'forge-offer': ('private to its module', """
 proc bad in id:word bit:word o?:WireOffered<Grant,WireEnd> ok o err =
