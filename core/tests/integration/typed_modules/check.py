@@ -127,7 +127,8 @@ fragment Default(place item)
 """)
     (work / "reader.vive").write_text("""pub import inputs (Read as Options)
 pub signature Params ..Options
-instantiate inputs.Read(Box)
+namespace rows
+  instantiate inputs.Read(Box)
 fragment Send(place item)
   item +%= 8
 pub fn read(..Params) -> result:Box

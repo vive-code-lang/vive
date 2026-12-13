@@ -77,7 +77,8 @@ structure ExpandedFiles where
   catalog : Thunk Surface.Frame.Codes
 
 private def declarations (row : Substring) :=
-  projectedCollection row || Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row
+  Bodies.isNamespace row || projectedCollection row ||
+    Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row
 
 /-- Files in one component see the same imported literals and earlier
     projections. Commit their generated names together before expanding
