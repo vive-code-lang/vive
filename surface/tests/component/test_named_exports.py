@@ -50,6 +50,19 @@ class NamedExports(unittest.TestCase):
             emit('advance')
         self.assertEqual(self.replay(emit('hidden'), 7)['result'], 8)
 
+    def test_relocated_match_can_infer_an_unpublished_result_type(self):
+        (self.base / 'dep.vive').write_text('import std.result (Result)\n'
+            'pub fn reply<T>(val x:T):Result<T,word> => Result.Ok(x)\n')
+        client = self.base / 'nested' / 'client.vive'
+        client.parent.mkdir()
+        client.write_text('import "../dep.vive" (reply)\n'
+                          'pub fn go(x:word):word\n'
+                          '  match reply(x)?\n'
+                          '    Ok(value) => return value\n'
+                          '    Err(error) => return error\n')
+        unit = request('emit-core-export', path=client, entry='go', outputDir=self.base)
+        self.assertEqual(self.replay(unit, 7)['result'], 7)
+
     def test_frame_groups_replay_in_the_working_directory(self):
         path = self.base / 'steps #1.vive'
         path.write_text('pub fn plus(x:word):word\n  return x + 1\n'

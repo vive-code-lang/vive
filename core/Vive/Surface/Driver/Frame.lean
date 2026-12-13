@@ -110,18 +110,18 @@ private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declar
     let words := ["import",Source.relativeImport path out,"as",s!"_provider{n}"]
     {header := ⟨1,words,i.root.file,1⟩}
 
-/-- Imported identities are relative to the generated file. Use the root's
-    public spellings for types it exports, and relocate physical symbols
-    for other types in scalar locals. -/
-private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := Id.run do
-  let mut types := {}
+/-- Prefer names visible from the generated file. An inferred slot can
+    mention a constructor the source never imported by name. -/
+private def Input.outputTypes (i : Input) (out : FilePath) (linked : Bool) : Frame.TypeNames := Id.run do
+  let root := i.root.file.get!
+  let mut types := if linked then
+      (Source.preferredNames (i.files.exports.getD root {}).nominals).map fun _ name => "_source." ++ name
+    else i.typeNames.bindings
   for (file,ns) in i.files.names do
-    if ns.own.nominals.isEmpty then continue
+    if ns.own.nominals.isEmpty || (!linked && file == root) then continue
     let stem := Source.FileNames.modulePrefix (Source.relativeImport file out)
     for (name,symbol) in ns.own.nominals do
-      types := types.insert symbol (stem ++ name)
-  for (symbol,name) in Source.preferredNames (i.files.exports.getD i.root.file.get! {}).nominals do
-    types := types.insert symbol ("_source." ++ name)
+      if !types.contains symbol then types := types.insert symbol (stem ++ name)
   return types
 
 private def Input.rootPath (i : Input) (out : FilePath) :=
@@ -143,18 +143,6 @@ private def Input.launchImports (i : Input) (out : FilePath) (d : Source.Declara
       if needed then ds := ds.push (dep lib.name)
   return ds
 
-/-- Re-admission needs both the selected file and any explicit qualifier
-    that gave its public procedures their module identity. -/
-private def relocated (i : Input) (out : FilePath) (decls : Array Source.Declaration) : Array Source.Declaration := Id.run do
-  let (file,src) := i.files.texts.head!
-  let mut ds := decls
-  let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
-  for (d,index) in imports, (dep,path) in i.files.importsAt file src do
-    let alias := dep.alias.elim [] fun name => ["as",name]
-    let header := {d.header with content := ["import",Source.relativeImport path out] ++ alias}
-    ds := ds.set! index {d with header}
-  return ds
-
 private def importWords (dep : Source.FileImport) (label : String) : List String :=
   let installed := !dep.relative && dep.name.startsWith "std."
   let path := if installed then dep.name else label
@@ -167,8 +155,7 @@ private def importWords (dep : Source.FileImport) (label : String) : List String
 
 /-- Captured worker IDs depend on the entry file. Text instead names
     imports and empty-value grants as the next reader will bind them. -/
-private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.Declaration := Id.run do
-  if i.physical.get.retainSource then return ds
+private def portable (i : Input) (out : FilePath) (ds : Array Source.Declaration) : Array Source.Declaration := Id.run do
   let (file,src) := i.files.texts.head!
   let imported := i.files.importsAt file src
   let env := (i.files.frameImports.getD file {}).calls
@@ -176,7 +163,7 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
   let grants := env.emptyOwners.insertMany (local_.getD {}).toList
   if imported.isEmpty && grants.isEmpty then return ds
   let names := i.files.names.getD file {}
-  let types : Frame.TypeNames := Source.preferredNames names.nominals
+  let types := i.outputTypes out false
   let procedures := Source.preferredNames (names.tables.insertMany names.procedures)
   let factories := Std.HashMap.ofList (grants.toList.map Prod.swap)
   let target := fun (app : String) =>
@@ -190,8 +177,9 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
   let mut result := #[]
   let mut next := 0
   for d in ds do
-    if let some dep := Source.FileImport.parse? d.header.number d.words then
-      let words := importWords imported[next]!.1 dep.name
+    if (Source.FileImport.parse? d.header.number d.words).isSome then
+      let (dep,path) := imported[next]!
+      let words := importWords dep (Source.relativeImport path out)
       next := next + 1
       result := result.push {d with header := {d.header with content := .text words}}
     else
@@ -203,10 +191,10 @@ private def portable (i : Input) (ds : Array Source.Declaration) : Array Source.
 /-- Loading source columns rounds decimal cells, decodes bytes and creates
     lookup tables. Keep the compiled declarations for in-memory admission
     and print the source cells for the file reader. -/
-private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
+private def render (i : Input) (out : FilePath) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
   let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
   let product := fun written =>
-    {entry,declarations := portable i written : Export.Product}
+    {entry,declarations := portable i out written : Export.Product}
   unless ds.any (fun d => d.isColumn || hasColumns d) do return product ds
   let (path,text) := i.files.texts.head!
   let frame := i.files.preparedFrames[path]!
@@ -268,13 +256,13 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let alias ← alias.elim (pure name) (exportName root)
   if i.symbol name != name || i.physical.get.retainSource then return i.linked out root alias
   let physical := i.physical.get
-  let declarations := relocated i out physical.root.declarations
-  if alias == name then return ← render i name declarations
+  let declarations := physical.root.declarations
+  if alias == name then return ← render i out name declarations
   let key := Source.Targets.name alias
   if physical.occupied key || (i.files.names.getD i.root.file.get! {}).procedures.contains key then
     failAt i.root.file.get! (Site.atPosition root.header.number root.header.column)
       "S_DUPLICATE" s!"export name {key} is already in the module or its public imports"
-  render i alias (← rename declarations (Source.Targets.name name) key)
+  render i out alias (← rename declarations (Source.Targets.name name) key)
 
 /-- Admit the caller beside the already resolved source declarations. Its
     printed form names the same worker through a lexical import if needed. -/
@@ -294,9 +282,9 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let captured := ds.push (main (if symbol == "main" then inner else symbol))
   return ({i.root with declarations := captured}, fun out =>
     if physical.retainSource || symbol != name then
-      let wrapper := (i.linkedTypes out).coreBody (main ("_source." ++ name))
+      let wrapper := (i.outputTypes out true).coreBody (main ("_source." ++ name))
       .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
-    else render i "main" (relocated i out captured))
+    else render i out "main" captured)
 
 /-- Body inspection also works before a faulty body has been repaired. -/
 private def graph (path : FilePath) (text : String) (r : Json) : IO Json := do
