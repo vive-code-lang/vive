@@ -81,9 +81,10 @@ private def booleanError (e : Expr) (dest : Option String) (ty : String) : Compi
   conversionError (e.site.token arg) (dest.getD anonymousResult) ty "The value has type bool" arg
 
 private def booleanPeer (e other : Expr) (dest : Option String) : Compile (Option (String × Core.IntDomain)) := do
-  let peer ← if contextualInteger other || booleanSyntax other then pure "bool" else numberType other
+  let sign := literalSign? other
+  let peer ← if sign.isSome || booleanSyntax other then pure "bool" else numberType other
   let target ← if peer == "bool" then pure (← dest.mapM placeType).join else pure (some peer)
-  let some name := target <|> if negativeAtom other then some "i64" else none | return none
+  let some name := target <|> if sign == some true then some "i64" else none | return none
   let some ty := (← get).shapes.scalar? name | return none
   if ty.intDomain?.isNone then return none
   let some domain := (scalarFit .boolean ty false).promotion? |
@@ -259,7 +260,7 @@ def Evaluator.booleanValue (eval : Evaluator) (e : Expr) (dest expected : Option
   let target := (← dest.mapM placeType).join <|> expected
   let shapes := (← get).shapes
   if !explicit then
-    if let some ty := target.filter shapes.needsConstructor then
+    if let some ty := target.filter shapes.booleanNeedsConstructor then
       booleanError e dest ty
   if let .boolean s b := e then return ← assignBoolean s dest b
   let some ty := target | eval.selectWord e dest 1 0

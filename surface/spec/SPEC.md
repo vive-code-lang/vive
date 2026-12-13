@@ -4618,7 +4618,11 @@ A Boolean operand takes the type of a structural integer peer that
 admits both 0 and 1. For `x:u8` equal to 255 and `on:bool` true,
 `x +% on` yields 0 and `x +% word(on)` yields 256. A literal, a
 comparison, a call result and a shared Boolean supply the same value.
-Use `T(on)` for a nominal domain or a generic integer `T`.
+Use `T(on)` for a nominal domain, a generic integer parameter or a
+range that excludes either Boolean value. This also applies to a
+Boolean literal. With `type Positive = range<1,127,i8>`, write
+`Positive(true)` or `1`. A signed literal expression still supplies
+a signed width in `word((-1 + 2) + on)` before conversion to a word.
 Interval membership resolves its subject and bounds together before
 the result takes an integer width. In `u8(255) +% (-1 in -2..=1)`,
 the interval uses signed values and the sum wraps to zero.

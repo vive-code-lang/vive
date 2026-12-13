@@ -229,13 +229,18 @@ pub fn caller(on:Flag) -> narrow delta first:word
         self.check_framed()
 
     def test_interval_values_have_their_own_width(self):
-        fn = self.export("""pub fn caller(on:bool):word
+        text = """type Positive = range<1,127,i8>
+pub fn caller(on:bool) -> matched total valid:word
   static start := u8(255) +% (-1 in -2..=1)
-  return start + ((on == true) in -1..=0)
-""", [c.c_bool])
-        assert observe(fn, False)[0] == 1
-        assert observe(fn, True)[0] == 0
+  x := word((-1 + 2) + on)
+  return start + ((on == true) in -1..=0), x, Positive(true) in Positive.min..=Positive.max
+"""
+        fn = self.export(text, [c.c_bool])
+        assert observe(fn, False) == (1, 1, 1)
+        assert observe(fn, True) == (0, 2, 1)
         self.check_framed()
+        self.source.write_text(text.replace("Positive(true)", "true"))
+        self.assert_rejected([VIVE, "check", self.source], "has type bool")
 
     def test_literal_extrema_take_the_peer_width(self):
         fn = self.export("""fn max(a b:word):word => a + b + 256

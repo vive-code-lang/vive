@@ -351,7 +351,10 @@ enters the operation at that integer width. Surface reads a shared
 Boolean before conversion. The unrestricted case uses `bool-word`
 and, for smaller or signed widths, `int.bits`.
 An interval with a Boolean subject and a signed integer bound
-compares the subject's 0 or 1 at the signed width.
+compares the subject's 0 or 1 at the signed width. If the receiving
+range excludes either value, even a Boolean literal needs an explicit
+conversion. In `word((-1 + 2) + on)` both sums select signed operands
+before conversion of the result.
 
 Byte membership uses the subject’s canonical word encoding.
 Sign extension keeps every negative subject distinct from every byte.

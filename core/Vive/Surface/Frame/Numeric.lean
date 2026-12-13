@@ -54,13 +54,6 @@ private def nominalInteger : Core.Ty → Bool
   | .integer i => i.name?.isSome
   | _ => false
 
-/-- An integer parameter can be instantiated with a nominal domain. -/
-def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
-  match shapes.scalar? ty with
-  | some (.var n) => shapes.integerParam n
-  | some t => nominalInteger t
-  | none => false
-
 @[inline] def scalarFit (a b : Core.Ty) (explicit : Bool) : IntegerFit := Id.run do
   if a == b then return .identity
   if !explicit && (nominalInteger a || nominalInteger b) then return .checked
@@ -72,6 +65,14 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
     if explicit || (src.rep.signed == dst.rep.signed && src.rep.bits ≤ dst.rep.bits && src != dst) then
       return .wider dst
   return .checked
+
+/-- Boolean promotion must preserve both values, even for a literal.
+    A generic integer parameter may instantiate to a nominal domain. -/
+def RecordShapes.booleanNeedsConstructor (shapes : RecordShapes) (ty : String) : Bool :=
+  match shapes.scalar? ty with
+  | some (.var n) => shapes.integerParam n
+  | some t@(.integer ..) => (scalarFit .boolean t false).promotion?.isNone
+  | _ => false
 
 @[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String)
     (explicit := false) :

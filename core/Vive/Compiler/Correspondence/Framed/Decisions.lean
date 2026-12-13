@@ -37,10 +37,10 @@ def Input.coordinateInput (x : Input) : Read String := do
   return dst
 
 private def booleanPeer (other : Input) (dst : Option String) : Read (Option (String × Core.IntDomain)) := do
-  let peer ← if Surface.Frame.contextualInteger other.term || Surface.Frame.booleanSyntax other.term
-    then pure "bool" else other.numberType
+  let sign := Surface.Frame.literalSign? other.term
+  let peer ← if sign.isSome || Surface.Frame.booleanSyntax other.term then pure "bool" else other.numberType
   let target ← if peer == "bool" then pure (← dst.mapM typeOf).join else pure (some peer)
-  let some name := target <|> if Surface.Frame.negativeAtom other.term then some "i64" else none | return none
+  let some name := target <|> if sign == some true then some "i64" else none | return none
   let some t := (← read).source.environment.shapes.scalar? name | return none
   if t.intDomain?.isNone then return none
   let some domain := (Surface.Frame.scalarFit .boolean t false).promotion? | throw "incompatible Boolean peer"
