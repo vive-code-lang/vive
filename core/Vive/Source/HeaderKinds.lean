@@ -8,25 +8,45 @@ private def startsWord (row : Substring) (word : String) : Bool :=
   (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
 def publicImport (row : Substring) : Bool :=
-  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import"
 
 def fileGroupDirective (row : Substring) : Bool :=
-  startsWord row "imports" || startsWord row "providers" || publicImport row
+  (startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
-  RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
+  RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
 def Bodies.isSignatureDeclaration (s : Substring) :=
   RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
 
 def Bodies.assemblyWords := ["private","asm","fn"]
 
+/-- Source visibility is explicit. Internal declarations carry a marker
+    on private members so generated and authored workers link alike. -/
+def visibilityWords : List String → List String
+  | "pub" :: rest => rest
+  | words => "private" :: words
+
+def usesPublicMarker (words : List String) :=
+  words.head?.any (["proc","method","extern","asm","ambient","table"].contains ·) ||
+    words.take 2 == ["policy","proc"]
+
+def visibleHeader (words : List String) :=
+  let bare := if words.head?.any (["pub","private"].contains ·) then words.tail else words
+  if usesPublicMarker bare then visibilityWords words else words
+
+def sourceHeader (words : List String) :=
+  if words.head? == some "private" && usesPublicMarker words.tail then words.tail
+  else if usesPublicMarker words then "pub" :: words else words
+
+def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
+
 namespace Headers
 
-def physicalHeads :=
+def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
-   ["frame"],["method"],["private","method"],["import","proc"]]
+   ["foreign"],["private","foreign"],["table"],["private","table"],
+   ["frame"],["method"],["pub","method"],["import","proc"]]
 
 def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
 

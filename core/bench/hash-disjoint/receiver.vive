@@ -24,7 +24,7 @@ insert:
   add tag rank 700
   xor check tag 90
   owner.from value tag check else failed
-  call map_insert<word,owner> map key value inserted else bad_item
+  call map_insert_if_absent<word,owner> map key value inserted else bad_item
   drop inserted
   add i i 1
   jump fill

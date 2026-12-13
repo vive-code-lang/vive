@@ -22,7 +22,7 @@ def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e :
   | "match" => False
   | "[" => Bracket child s e t
   | "!" | "-" | "~" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
-  | _ => if (token s).text.startsWith "\"" then e = .name (token s) ∧ t = advance s
+  | _ => if Vive.Core.ByteLiterals.quoted (token s).text then e = .name (token s) ∧ t = advance s
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then
       ∃ n, Integer (token s).text n ∧ e = .literal (token s) n ∧ t = advance s
@@ -43,7 +43,7 @@ theorem head_lifts (f : Substitution child other body body' lo hi) (word) :
   · contradiction
   · exact bracket_lifts f.full h
   all_goals try solve | exact f.initial _ h
-  by_cases quoted : (token s).text.startsWith "\"" = true
+  by_cases quoted : Vive.Core.ByteLiterals.quoted (token s).text = true
   · simp only [quoted,↓reduceIte] at h ⊢
     obtain ⟨eq,rfl⟩ := h
     exact .known .advance ⟨eq,rfl⟩

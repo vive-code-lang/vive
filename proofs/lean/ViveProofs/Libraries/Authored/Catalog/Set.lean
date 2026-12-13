@@ -43,10 +43,10 @@ def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
 def set : Registry
   | "set_init",[.word] => some setInit
   | "set_clear",[.word] => some setClear
-  | "set_insert",[.word] => some (setWrite true)
+  | "set_insert_if_absent",[.word] => some (setWrite true)
   | "set_reserve",[.word] => some (setWrite false)
   | "set_len",[.word] => some (setRead .len "Returns the number of resident keys")
-  | "set_capacity_ref",[.word] => some (setRead .cap "Returns the sparse capacity")
+  | "set_capacity",[.word] => some (setRead .cap "Returns the sparse capacity")
   | "set_drop",[.word] => some (setRead .drop "Releases the set")
   | "set_contains",[.word] => some (setRead .contains "Returns 1 iff the key is present")
   | "set_get",[.word] => some (setRead .get "Borrows the resident matching the query")

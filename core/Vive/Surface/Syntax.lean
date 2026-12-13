@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.IntegerOp
 import Vive.Surface.Lexer
 import Vive.Surface.Syntax.Lists
@@ -190,7 +191,7 @@ mutual
       expect "("
       return .call t (← Parser.arguments (Parser.argument logical))
     | _ => do
-      if logical && t.text.startsWith "\"" then discard take; pure (.name t)
+      if logical && Core.ByteLiterals.quoted t.text then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)
       else if t.text.front.isDigit then discard take; pure (.literal t (← number t))
       else
@@ -268,7 +269,7 @@ mutual
   partial_fixpoint
 
   def Parser.membership (op : Token) (lhs : Expr) : Parse Expr := do
-    if (← peek).text.startsWith "\"" then
+    if Core.ByteLiterals.quoted (← peek).text then
       return .call {op with text := "in bytes"} #[lhs,.name (← take)]
     if ← accept "[" then
       let mut args := #[lhs]

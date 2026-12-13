@@ -139,7 +139,7 @@ private theorem defaults (h : Declared.Defaults s env fs xs) : Written (xs.map (
     obtain ⟨_,_,line,_,rest,rfl⟩ := h
     exact List.forall_mem_cons.mpr ⟨line,ih rest⟩
 
-private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) (h : Stream s) :
+private theorem arranged (values : Declared.Arranged origin p fs s xs t) (h : Stream s) :
     Written (xs.map (·.text)) := by
   unfold Declared.Arranged at values
   split at values
@@ -158,9 +158,9 @@ private theorem arranged (values : Declared.Arranged origin p fs s xs t policy) 
 
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
   rw [eq]
-  exact environment _ (arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span)))
+  exact environment _ (arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span)))
 
 /-- Captures created by a forwarded name contain a complete operand
     from the same grammar as the caller's explicit arguments. -/
@@ -169,8 +169,8 @@ def Saved (u : DeclarationFamily.Use) :=
 
 theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
-  have all := arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span))
+  obtain ⟨_,_,_,name,_,_,_,xs,⟨_,hs,_⟩,eq⟩ := spec
+  have all := arranged hs ((stream scan).advance.span (name.span.1.trans Declared.opening_span))
   intro v mem text roles got
   rw [eq] at mem
   change v ∈ (xs.filterMap DeclarationFamily.Operand.capture?).toArray.toList at mem

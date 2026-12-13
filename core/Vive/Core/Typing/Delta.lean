@@ -142,6 +142,8 @@ theorem changes_get : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
 
 @[simp] theorem changes_fromWords : changes (.fromWords d xs) w t = [(d,w d)] := by delta_facts
 
+@[simp] theorem changes_openInteger : changes (.openInteger d fn xs ns) w t = [(d,w d)] := by delta_facts
+
 @[simp] theorem changes_call : changes (.call n ts xs windows) w t = [] := by delta_facts
 
 @[simp] theorem changes_scalar : changes (.scalar d expr) w t = [(d,w d)] := by

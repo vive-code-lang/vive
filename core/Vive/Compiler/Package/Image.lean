@@ -9,6 +9,7 @@ open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.InstructionCodec
 
 deriving instance ToJson, FromJson for Core.Requirements.Property
+deriving instance ToJson, FromJson for Core.Requirements.IntegerLimit
 deriving instance ToJson, FromJson for Core.ProcInstance
 deriving instance ToJson, FromJson for Core.Requirements.Predicate
 deriving instance ToJson, FromJson for Core.Requirements.Origin

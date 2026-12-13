@@ -11,7 +11,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     Except String (Module × Surface.Frame.Callables) := do
   let unit := p.unit.bindCounts imports.calls.nominals
   let env := imports.includeProvider (← FrameInterface.ofModule unit)
-  let calls := env.calls.indexProviders
+  let calls := env.calls
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
   for d in unit.declarations do
@@ -37,28 +37,25 @@ def hasEmbedded (src : String) :=
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
-  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
-   tables,codes := interface.codes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
+   tables,codes := interface.codes,shapes := interface.shapes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
-  let hasCall := fun name => prepared.scope.calls.contains name || imports.calls.contains name
+  let hasCall := fun name =>
+    prepared.scope.calls.contains name || imports.calls.contains name ||
+    (prepared.scope.calls.memberTarget? name).isSome || (imports.calls.memberTarget? name).isSome
   let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
   prepared.localNames.check imports.knowsType hasCall hasCode
-
-/-- Child projections use the imported layout and the current file's
-    names for the nested record. -/
-def Bodies.Context.initialShapes (ctx : Bodies.Context) (imports : FrameInterface) (prepared : FrameSource) :=
-  imports.shapes.withChildNames (ctx.calls.childNames prepared.scope.calls)
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   prepared.checkNames imports
   let ctx := bodyContext file imports prepared retain
-  ctx.read source (ctx.initialShapes imports prepared)
+  ctx.read source ctx.shapes
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
@@ -94,7 +91,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
         else parse text (some path)
       pure (m,none)
   if let some env := files.frameImports[path]? then
-    if origin.isNone || env.calls.fileScope.any (fun s => !s.opened.isEmpty) then
+    if origin.isNone then
       let calls := match lowered with
         | some calls => calls
         | none =>
@@ -104,7 +101,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
         for ln in d.body do
           for target in Targets.ofInstruction ln.content do
             if let some reason := calls.missingImport? target origin.isNone then ln.problem reason
-  let m := (files.names[path]?).elim m (·.link m)
+  let m ← (files.names[path]?).elim (pure m) (·.link m)
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some name := origin | return m
   let label := some (name path)

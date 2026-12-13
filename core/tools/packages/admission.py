@@ -107,12 +107,10 @@ def source_request(p, deps, project, *, full):
 
 def source_inputs(pkg, driver):
     inputs = dict(driver=driver, sources=pkg.sources, providers=pkg.providers,
-                  dependencies=[d.key for d in pkg.dependencies], templates=pkg.templates,
+                  dependencies=[d.key for d in pkg.dependencies], dependencyNames=pkg.dependency_names,
                   modules=pkg.modules, contract=file_stamps([pkg.path.parent / pkg.contract]) if pkg.contract else None)
     if symbols := pkg.data_symbols:
         inputs["dataSymbols"] = symbols
-    if pkg.standard_values:
-        inputs["standardValues"] = pkg.standard_values
     return inputs
 
 

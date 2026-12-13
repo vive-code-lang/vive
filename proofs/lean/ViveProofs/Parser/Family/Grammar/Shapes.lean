@@ -42,11 +42,9 @@ def bareDefinition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
 def definition (kind : Bool) := optional (literal "pub") ⋅ bareDefinition kind
-def templateUse := ident ⋅ ref "template-arguments"
+def templateUse := ident ⋅ many (literal "." ⋅ ident) ⋅ ref "template-arguments"
 
-def use (kind : Bool) := literal (Declared.invocation kind) ⋅ (if kind then ref "template-use" else templateUse)
-def arithmeticMode := Rule.alt (literal "checked") (.alt (literal "wrapping") (literal "trap")) ⋅ optional (literal "ambient")
-def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ .optional (ref "arithmetic-mode")
+def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ref "template-use"
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
@@ -70,7 +68,6 @@ def named : Rules := ValueShapes.operators ++ [
   ("fragment-part", brackets "{" "}"), ("fragment-input", adjacentItems inputPart), ("template-argument", ref "fragment-input"),
   ("template-arguments", arguments), ("template-arguments", many actual),
   (definitionName true, definition true), (definitionName false, definition false),
-  ("arithmetic-mode", arithmeticMode), (useName false, familyPolicy),
   (useName true, use true), ("template-use", templateUse), (useName false, use false)]
 
 structure Schema (g : Rules) : Prop where

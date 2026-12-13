@@ -12,7 +12,7 @@ structure BytePool where
 
 /-- Pack each word's low bytes in little-endian order for a literal load. -/
 def BytePool.words (values : Array Nat) (width : Nat) : String :=
-  (values.foldl (fun out n => put width n.toUInt64 out) "\"").push '"'
+  (values.foldl (fun out n => put width n.toUInt64 out) "b\"").push '"'
 where
   put : Nat → UInt64 → String → String
     | 0, _, out => out

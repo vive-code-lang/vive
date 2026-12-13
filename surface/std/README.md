@@ -2,7 +2,7 @@
 
 The checkout and wheel include value modules for numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone file, `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory.
 
-In a [package Surface unit](../../core/design/packages.md#select-standard-value-modules), keep the import and add `std = { modules = ["std.order"] }` under `[dependencies]` in `vive.toml`. The dotted name selects the value module and any required provider. For the [Core library](../../core/std/README.md), select a name such as `"utf8"` or `"native/crc32"` and call its public procedures directly.
+In a [package Surface unit](../../core/design/packages.md#select-standard-modules), keep the import and add `std = { modules = ["std.order"] }` under `[dependencies]` in `vive.toml`. The dotted name selects the value module and any required provider. For the [Core library](../../core/std/README.md), select a name such as `"utf8"` or `"native/crc32"` and call its public procedures directly.
 
 ## Import a value module
 

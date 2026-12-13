@@ -57,7 +57,6 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
     ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
   facts.mergeObj <| Json.mkObj <|
     Json.opt "bindings" methods ++ Json.opt "provider" provider ++
-    Json.opt "providerMethod" (frame.bind (·.providerMethod?)) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("retained",toJson m.retained.mergeSort),("defaultFP",toJson m.abi.fp),

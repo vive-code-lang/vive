@@ -5,7 +5,7 @@ private proc first_put in map:HashMap<owner,owner> key:owner value:owner via:wor
   locals added:word selection:HashMapLookup<owner,owner> occupied:MapEntry<owner,owner> vacant:MapVacant<owner,owner> old:owner
   eq via 0 -> direct entry
 direct:
-  call map_insert<owner,owner> map key value added else refused
+  call map_insert_if_absent<owner,owner> map key value added else refused
   drop added
   return ok
 entry:
@@ -36,7 +36,7 @@ stored:
   return ok
 inspect:
   ref.local view map
-  call map_capacity_ref<owner,owner> view cap else release_view
+  call map_capacity<owner,owner> view cap else release_view
   drop view
   call map_len<owner,owner> map length else both
   set h 13

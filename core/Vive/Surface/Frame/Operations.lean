@@ -148,8 +148,10 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
 private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
   let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
   let op ← callTarget target
-  if worker || !(policy matches .infer) || ((← get).logical.isSome && (← hasCall (Source.Targets.name op))) then
+  if worker || !(policy matches .primitive) then
     return (start.toSite, ← invocation start op policy worker callArgs)
+  if op == "call" || op.startsWith "call." then
+    problem start "use 'invoke' for a physical call"
   let raw ← primitiveOperands start op (← arguments)
   let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
@@ -189,8 +191,7 @@ private def workerCall (callArgs : Token → Compile CallArguments) : Compile (L
   return workerWords (← workerFrame site target c args)
 
 def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
-  if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
-  let site := (← take).toSite
+  let some site ← syntaxP parallelHead | singleOperation callArgs
   let left ← workerCall callArgs
   expect "|"
   let right ← workerCall callArgs

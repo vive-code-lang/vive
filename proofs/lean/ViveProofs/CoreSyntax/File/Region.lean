@@ -18,19 +18,19 @@ def addRows (opening : Declaration) (file : Option String) (rows : List Row) :=
 def Unfinished (rows : List Row) := ∀ r ∈ rows, written r ≠ ["end"]
 
 def InProgress (types : TypeNames) (file : Option String) (rows : List Row) (d : Declaration) :=
-  ∃ pre head body first, rows = pre ++ head :: body ∧ Names.Started types (lineAt file head) first ∧
+  ∃ pre head body first, rows = pre ++ head :: body ∧ Names.Started types (headerAt file head) first ∧
     Unfinished body ∧ d = addRows first file body
 
 def Region (types : TypeNames) (file : Option String) (rows : List Row) (d : Declaration) :=
   ∃ pre head body last rest first, rows = pre ++ head :: (body ++ last :: rest) ∧
-    Names.Started types (lineAt file head) first ∧ Unfinished body ∧ written last = ["end"] ∧
+    Names.Started types (headerAt file head) first ∧ Unfinished body ∧ written last = ["end"] ∧
     d = types.coreBody (addRows first file body)
 
 theorem Region.append (h : Region types file rows d) (extra : List Row) : Region types file (rows ++ extra) d := by
   obtain ⟨pre,head,body,last,rest,first,rfl,start,span,en,done⟩ := h
   exact ⟨pre,head,body,last,rest++extra,first,by simp,start,span,en,done⟩
 
-theorem InProgress.first (h : Names.Started types (lineAt file r) d) : InProgress types file (seen ++ [r]) d := by
+theorem InProgress.first (h : Names.Started types (headerAt file r) d) : InProgress types file (seen ++ [r]) d := by
   refine ⟨seen,r,[],d,rfl,h,by simp [Unfinished],?_⟩
   change d = {d with body := #[]}
   rw [←h.empty]
@@ -82,7 +82,7 @@ private theorem History.step (h : History types file seen s) (auth : Authored te
     rw [cur] at words next
     rw [←words.start] at next
     simp only [pure_bind,bind_pure] at next
-    have begin_ := Names.admits cur (line := lineAt file r) next
+    have begin_ := Names.admits cur (line := headerAt file r) next
     refine ⟨?_,fun d mem p => old d (begin_.members d mem p) p⟩
     intro d owner p
     exact InProgress.first (begin_.owner d owner p)

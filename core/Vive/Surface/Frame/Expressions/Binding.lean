@@ -24,22 +24,17 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let calls := (← get).calls
-  let observe (receiver : Core.Ty) (method : String) : Compile Unit :=
-    modify fun s => {s with memberLookups := s.memberLookups.insert (receiver,method)}
-  let findCall (name : String) : Compile (Option String) := do
-    let target ← callTarget name
-    return if ← hasCall (Source.Targets.name target) then some target else none
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
     let some path ← indexedPath? place | return none
-    let some target ← calls.methodTarget? (← get).cursor.path t.toSite path.ty method true findCall observe | return none
+    let target ← liftM <| calls.requireMethod (← get).cursor.path t.toSite path.ty method
     let token := {t with text := target}
     return (← lookupCall token).map fun c =>
       let mode := calls.receiverMode c path.ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
   let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
-  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType findCall observe | return none
+  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType | return none
   let token := {t with text := target}
   return (← lookupCall token).map fun c =>
     let (recv,mode) := calls.receiverInput c receiver

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Reachable
+import Vive.Source.Signature.Labels
 import Vive.Frontend.Body
 import Vive.Frontend.Bindings
 import Vive.Frontend.Inputs
@@ -205,9 +206,10 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
       let line := {d.header with content := .text ["table",d.words[1]!,ty]}
       return some {header := line}
     let some p ← d.procedure? | return none
-    return some {d with
+    let call := {d with
       procedure := some p, body := #[], labelCleanup? := none
-      missingCalls? := none, memberLookups? := none}
+      missingCalls? := none}
+    return some call.publicLabels
   let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 

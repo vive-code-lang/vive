@@ -156,11 +156,12 @@ fn caller(data:bytes, side index) -> first last size
     def test_filtered_layout(self):
         (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
         fn = self.export("""import byte_layouts.vive
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 private choose(edit count:word, width:word) =>
   count++
-  width
+  return width
 
 fn caller width -> calls, filtered, plain
   count a b = ..0

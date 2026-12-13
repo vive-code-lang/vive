@@ -27,6 +27,7 @@ structure Context where
   calls : Surface.Frame.Callables
   tables : Surface.Frame.Tables
   codes : Surface.Frame.Codes
+  shapes : Surface.Frame.RecordShapes
   retain : Bool
   surfaceNotes : Bool := false
   sites : Array Surface.Frame.RowOrigin := #[]
@@ -100,7 +101,8 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
   return ({state.appendFrame group with blocks.current := none,embedded},row.after.extent last.after)
 
 def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
-  if header.declaration.isTypedAssembly then
+  if header.declaration.isTypedAssembly || (RowHead.begins row.slice ["implements"] &&
+      (lineTokens row.slice)[2]? == some "in") then
     ctx.requirePlain row.number row.number
     return ({state with blocks.current := some header.declaration},{})
   if header.declaration.words.head? == some "foreign" then
@@ -112,13 +114,12 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : S
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
-  let shapes := state.blocks.shapes.declare d
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
-    else Surface.Frame.elaborateDeclaration ctx.calls shapes d
-  return {state.append ds with blocks.shapes := shapes}
+    else Surface.Frame.elaborateDeclaration ctx.calls state.blocks.shapes d
+  return state.append ds
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
   match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with
@@ -126,18 +127,12 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
       Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
         "file imports must be written outside templates"
-    let some imports := fileGroup? row
-      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
-          (if lineTokens row.slice matches "pub" :: "import" :: _ then "expected a file path after 'pub import'"
-           else if lineTokens row.slice matches "providers" :: _ then "expected provider files after 'providers'"
-           else "expected one or more file names or relative paths after 'imports'")
-    let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
-    return (state.append group,{})
-  | some .quotedImport =>
-    ctx.requirePlain row.number row.number
-    match PathLiteral.read (lineTokens row.slice) with
-    | .error reason => Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" reason
-    | .ok words => return (state.append #[{header := ⟨row.number,words,ctx.file,1⟩}],{})
+    let (imports,extent) ← FileImport.readRow ctx.path row
+    let group := imports.map fun d => ({header := ⟨d.line,d.words,ctx.file,1⟩} : Declaration)
+    return (state.append group,extent)
+  | some .moduleHeader =>
+    let (_,extent) ← FileImport.moduleRow ctx.path row
+    return (state,extent)
   | none =>
     ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
@@ -154,8 +149,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let qualifier ← namespacePrefix ctx.path row.number row.slice
     return ({state with qualifier},{})
   | some .places =>
-    let (defaults,mode) ← Surface.Frame.Logical.readPlaceSettings ctx.path row.number row.slice.toString state.defaults
-    return ({state with defaults, arithmetic := mode.getD state.arithmetic},{})
+    let defaults ← Surface.Frame.Logical.placeTypes ctx.path row.number row.slice.toString state.defaults
+    return ({state with defaults},{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
   | some (.logical header) => ctx.logical row state header
 

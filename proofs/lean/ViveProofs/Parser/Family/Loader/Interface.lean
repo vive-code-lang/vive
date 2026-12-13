@@ -66,7 +66,7 @@ def view (h : FrameInterface) (n : String) (d : Vive.Surface.Frame.DeclarationFa
 
 theorem imported {files : Files} (aligned : Aligned headers env) (loaded : files.availableFamilies = .ok env) :
     view {FrameInterface.importProviders calls (files.dependencies.getD k []) headers origins paths
-       with published := files.publishedTemplates env (Thunk.mk fun _ => files.publicImports) k} = Scope.Visible files k := by
+       with published := files.publishedTemplates env (file:=k)} = Scope.Visible files k := by
   funext n d
   unfold view FrameInterface.templates Vive.Surface.Frame.TemplateScope.lookup?
   dsimp only

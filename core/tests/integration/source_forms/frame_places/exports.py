@@ -9,7 +9,7 @@ def emitted_result(work):
     source = work / 'anonymous.vive'
     source.write_text(r"""codes Bias columns amount:f32 label:bytes
   Half 1/2 "half"
-  NegativeZero -0.0 "\x00"
+  NegativeZero -0.0 b"\x00"
 static table Steps
   0
   1

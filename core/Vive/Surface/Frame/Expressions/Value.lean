@@ -18,7 +18,7 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   let length ← freshWord
   emit s ["bytes.len",length,dst]
   emit s ["le",at_,length,"?"]
-  let count ← if src.startsWith "\"" then do
+  let count ← if Core.ByteLiterals.quoted src then do
     let data ← liftM <| Core.ByteLiterals.decode src
     let window ← freshSlot "mutbytes"
     emit s ["bytes.window",window,dst,at_,toString data.size,"else",slow]
@@ -172,7 +172,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if let [receiver,method] := t.text.splitOn "." then
       let root ← resolve receiver
       if let some ty ← placeType root then
-        if ty == "mutbytes" && method == "write" then
+        if (← get).calls.writesBytes ty method then
           let #[offset,source] := args | problem t "write expects an offset and a byte view"
           let (pos,src) ← eval.pair offset source
           return ← writeBytes t root pos src dest

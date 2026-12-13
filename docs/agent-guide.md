@@ -30,10 +30,10 @@ pub fn main() => score(5)?
 pub fn test_score()
   guard score(0)? == 1
   guard score(5)? == 16
-  if try score(word.max, unexpected) fail
+  if try score(word.max) fail
 ```
 
-`places: word` defaults types to word. `=>` takes the final expression as one anonymous result. `?` propagates refusal. The last test detects unexpected success.
+`places: word` defaults types to word. `=>` gives an expression body. `?` propagates refusal. The last test detects unexpected success.
 
 `./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
 
@@ -100,7 +100,7 @@ private fn charge(edit balance, amount) -> before ! deficit
   return old
 
 fn settle(val balance, amount) -> left short
-  if try charge(edit balance, amount, before, deficit)
+  if try invoke charge(edit balance, amount, before, deficit)
     return balance 0
   else
     return balance deficit
@@ -135,7 +135,7 @@ fn settle(val balance, amount) -> left short
 
 **Assignment makes an output live.** For success-only `-> total`, accumulate into `acc := 0` across fallible steps, then `return acc`. For partial progress initialize `total` and declare `-> total ! total`.
 
-Read only places live on every path. Restore loans and owners before looping. Fresh scalar x in `if try f(src, x)` starts vacant each visit, even after a refusal writes it. For an existing x, `drop x` on live back edges. Join owners with a variant or exit separately.
+Read only places live on every path. Restore loans and owners before looping. Fresh scalar x in `if try invoke f(src, x)` starts vacant each visit, even after a refusal writes it. For an existing x, `drop x` on live back edges. Join owners with a variant or exit separately.
 
 ## 3. Choose arithmetic before writing expressions
 
@@ -145,7 +145,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 | Need | Expression or rule |
 | --- | --- |
-| Checked conversion | `T(x)`. Widening into a containing integer domain can be implicit. |
+| Checked conversion | `T(x)`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. |
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
@@ -157,7 +157,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
-`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
+`+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
 Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 
@@ -238,13 +238,13 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
 | `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
-| `if try parse(src, y)` | Supply the frame. `else` handles refusal. |
-| `if !try parse(src, y) return 0` | Continue with `y` on success. |
+| `if try parse(src)` | Test success. Ignore fresh results that permit forgetting. |
+| `if !try invoke parse(src, y) return 0` | Continue with `y` on success. |
 | `invoke parse src y ?` | Supply places in declaration order. |
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **result call** supplies live inputs. A **frame call** supplies parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
+A **logical call** supplies live inputs. Use `invoke` for a **frame call**. Supply parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try invoke read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
 
 `bounds.vive`
 
@@ -256,7 +256,7 @@ private fn interval(?first, start, count) -> first past
   return start stop
 
 fn span_length(start, count) =>
-  if !try interval(lo, start, count, hi) return 0
+  if !try invoke interval(lo, start, count, hi) return 0
   return hi - lo
 
 fn endpoints(start, count) -> a b = interval(start, count)?
@@ -264,7 +264,7 @@ fn endpoints(start, count) -> a b = interval(start, count)?
 private fn peek(src:bytes, i) => src[i]
 
 fn following(src:bytes, n index) =>
-  if try peek(src[..n], index + 1, octet) return octet
+  if try invoke peek(src[..n], index + 1, octet) return octet
   return 256
 ```
 
@@ -291,17 +291,16 @@ fn mode(name:bytes) =>
     "w" | "write" => return 2
     _ => fail
 
-fn width(n) =>
-  n <= u8.max => 1
-  n <= u16.max => 2
-  n <= u32.max => 4
-  8
+pub fn width(n:word):word
+  if n <= u8.max return 1
+  if n <= u16.max return 2
+  if n <= u32.max return 4
+  return 8
 
-fn priority(urgent ready) -> rank
-  rank =
-    urgent => 3
-    ready => 2
-    _ => 1
+pub fn priority(urgent ready:word) -> rank:word
+  if urgent != 0 then rank = 3
+  else if ready != 0 then rank = 2
+  else rank = 1
 
 fn gcd(val a b) =>
   while b != 0
@@ -320,8 +319,8 @@ private fn clear(edit n)
 
 private fn tick(edit n, k)
   match k
-    0 => invoke clear(..)?
-    1 => clear(..)?
+    0 => clear(edit n)?
+    1 => return clear(edit n)?
   n++
 
 fn ticks(k) =>
@@ -331,9 +330,9 @@ fn ticks(k) =>
 ```
 
 - Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
-- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
-- `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
-- `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
+- `if test then x else y` selects a value. Write `if test return a, b` for an early exit. Write `return` on the last line too. `return f(x)?` drops partial results on refusal.
+- `if active then dst[i] |= mask` skips both index and value when false. Use `else if` to select the first matching update.
+- An inline arm and its indented spelling behave alike. In `tick`, arm 0 continues to the increment. Arm 1 returns after clearing. So `ticks(0)` gives 1 and `ticks(1)` gives 0. Unmatched integers and bytes fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
@@ -342,7 +341,7 @@ fn ticks(k) =>
 
 ### Products, field names and edits
 
-`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
+Types can follow their callers. `pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
 
 `region.vive`
 
@@ -424,7 +423,7 @@ Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&op
 
 ## 6. Parse and write bytes
 
-Borrow `bytes` or write through `edit dst:mutbytes`. Pass a literal directly or bind `src := "A\x00é"`. Here `src.len` is four bytes, no terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
+Borrow `bytes` or write through `edit dst:mutbytes`. `"\u{ff}"` is UTF-8 (C3 BF) and `b"\xff"` is one byte (FF). `.len` counts bytes without a terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
 
 ### Separate validation from commitment
 
@@ -611,7 +610,7 @@ fn check_quote(src expected:bytes): word
 
 | Module | Operations |
 | --- | --- |
-| `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
+| `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try invoke uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
 | `leb128` | `next value := uleb64_read(src, at)?` reads a canonical word. Require `next == src.len` to forbid trailing bytes. `end := uleb64_write(dst, at, n)?` can leave a prefix. Reserve one byte plus one per nonzero successive `n >> 7`. |
 | `serialization` | `frame_read` checks a canonical unsigned LEB128 length and payload. `frame_write(src, edit dst, at)?` checks space for both before writing and returns the end. |
 | `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, edit dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |
@@ -697,7 +696,7 @@ imports std/segments std/slice_search
 
 fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
   expand OffsetsFrom i at base count stride
-    src[at] => i, 1
+    if src[at] != 0 return i, 1
   return count
 
 fn nonempty_blocks(src:bytes width:word): word
@@ -839,7 +838,7 @@ fn cancel(take work:Pending)
 
 fn completed(id reply:word): word
   work := begin(id)?
-  if try confirm(move work, reply, receipt)
+  if try invoke confirm(move work, reply, receipt)
     drop receipt
     return 1
   cancel(move work)?
@@ -915,7 +914,7 @@ Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer.
 
 ## 9. Use the standard collections
 
-**Standalone** `imports std/NAME` searches locally then in the installed library. Group paths as `imports helper "my files/rows.vive"`. For **Core packages**, put `std = { modules = ["NAME"] }` under `[dependencies]` and **remove corresponding imports**. Named, word and generic collections differ in signature.
+Use `import std.NAME` for the installed module. For a local file, write `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Only listed names are short. `pub import` re-exports the list. Packages also select dependencies in `vive.toml`.
 
 ### Vector and set
 
@@ -928,7 +927,7 @@ fn distinct(input:word[]) -> values:Vector<word>
   using seen:HashSet<word> := set_init(0)?
   using on fail out:Vector<word> = vector_init(0)?
   for x in input
-    inserted := set_insert(edit seen, word(x))?
+    inserted := set_insert_if_absent(edit seen, word(x))?
     if inserted then vector_push(edit out, move x)?
   return move out
 
@@ -939,7 +938,7 @@ fn last(): word
   return vector_pop(edit xs)?
 ```
 
-The set consumes duplicates. The vector keeps first occurrences, so popping gives 4. Popping an empty vector refuses.
+The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_insert` refuses duplicates. `set_replace` yields `None` or `Some(old)`. Both return the offer on refusal.
 
 | Generic vector operation | Contract |
 | --- | --- |
@@ -973,7 +972,7 @@ fn remember(label:bytes n:word): word
   return map_copy_bytes(&dict, label)?
 ```
 
-Use `HashMap<PackedBytes,V>` for byte keys. `map_put_bytes(edit m, label, move value)?` copies embedded zeroes too. Refusal returns the value. `map_remove_bytes(edit m, edit label)?` transfers V on a hit.
+For byte keys, `map_put_bytes(edit m, label, move value)?` preserves embedded zeroes. Refusal returns the value. `map_remove_bytes(edit m, edit label)?` takes V.
 
 With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends `&V`. For its buffer field, `return resident.data[..]` lends `u8[]@m`. A window of an input byte view uses `bytes@src`.
 
@@ -982,12 +981,12 @@ With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends 
 | Call | Behavior |
 | --- | --- |
 | `map_try_insert` | Refuse duplicates. Accepts linear values. |
-| `map_insert` | 1 if inserted. Drop duplicate offers and return 0. |
+| `map_insert_if_absent` | 1 if inserted. Drop duplicate offers and return 0. |
 | `map_put` | Insert or replace the value, keeping the resident key. |
 | `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
 | `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
 | `map_remove(edit m, edit k)?` | Take V. `map_take_entry` also returns the stored key. |
-| `map_get_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
+| `map_copy_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
 | `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
 
@@ -1075,7 +1074,7 @@ fn find(t:word): word
   return value
 ```
 
-Use `btree_try_insert`, `btree_insert_if_absent`, `btree_put`, `btree_get` and `btree_copy` for the same five policies. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
+The first five map operations also exist with the `btree_` prefix. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
 
 ## 10. Share a contract without hiding effects
 
@@ -1095,7 +1094,7 @@ private fn blocks(..Runs, width:word=8) -> reads writes
 
 fn measure(edit history:slots<Stats>, i, ..Runs)
   edit history[i] as ..row ?
-    blocks(..)?
+    reads writes = blocks(..)?
     peak .= max(reads writes)
 
 fn compare(start count stride) -> a b high
@@ -1109,7 +1108,7 @@ fn compare(start count stride) -> a b high
 
 Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..0` zeroes even peak. Constructors use the same forwarding rules as calls.
 
-Groups flatten in order. `source.origin` selects one place, `..source` three. `blocks(..)?` forwards names, defaults width to 8 and binds both results by name. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
+Groups flatten in order. `source.origin` selects one place, `..source` three. `reads writes = blocks(..)?` forwards inputs, defaults width to 8 and writes both results. `x .= f(y)?` evaluates x once as the first input and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
 
 `affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
 
@@ -1126,7 +1125,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 
 Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(.., b: 9)?` uses 1 for a even if a is visible. Write `a: a` to use that local. Keep labels in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
-Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
+Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
 ### Share a group and an opaque type
 
@@ -1228,7 +1227,7 @@ fn total(mode n:word): word
   return twice(&plan, n, 1)?
 ```
 
-The receiver keeps its mode on `Self` or `&Self`. In generic `twice`, qualify the method or declare `calls Weight: cost` to use `policy.cost(a)?`. Dispatch is static for Rate. Plan selects between two implementations with `Item = word` at runtime.
+`methods Weight.cost` enables `policy.cost(a)?` in this file. `methods bill as cost` would select `bill` even if Rate gained an inherent method. Rate dispatches statically. Plan chooses at runtime.
 
 In this open host table `source` defaults to `&Self`. `Catalog_labels` lends `bytes[]@source`. Shared references and aliases also inherit the receiver’s lifetime.
 
@@ -1369,7 +1368,7 @@ Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a templa
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
-- Iterate rows, tables or codes. Use `static if`, `static else`, `static x := expr`. `instantiate Family(word)` emits declarations. `defaults ..Family word checked` imports defaults and sets arithmetic. Omit `checked` to inherit the policy.
+- Iterate rows, tables or codes. Use `static if`, `static else`, `static x := expr`. `instantiate Family(word)` emits declarations and preserves the caller’s arithmetic policy.
 - `namespace wire` publishes `fn read` as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
 
 ## 12. Write a native command and join work
@@ -1711,12 +1710,12 @@ In a braced `proc`, try `a b:u8 := 0;`. **Primitives take slots or literals.** S
 
 ## 15. Read or write a physical Core procedure
 
-Core specifies slots, continuations and overflow. Repeat a method’s `read` on each implementation.
+Use `proc` within the file and `pub proc` for importers. Repeat a method’s `read` on each implementation.
 
 `charge.vive`
 
 ```vive
-private proc multiply(n rate cost?:word) ok = cost err =
+proc multiply(n rate cost?:word) ok = cost err =
   locals hi:word
   mulhi hi n rate
   eq hi 0 ?
@@ -1724,7 +1723,7 @@ private proc multiply(n rate cost?:word) ok = cost err =
   return ok
 end
 
-proc budget(units rate credit left?:word) ok = left err =
+pub proc budget(units rate credit left?:word) ok = left err =
   locals cost:word
   call multiply units rate cost ?
   le cost credit ?
@@ -1732,7 +1731,7 @@ proc budget(units rate credit left?:word) ok = left err =
   return ok
 end
 
-fn available(units rate credit:word): word = budget(units, rate, credit)?
+pub fn available(units rate credit:word):word => budget(units, rate, credit)?
 ```
 
 Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficient credit. `budget` returns 7 for `4 3 19`, refuses `4 3 9`.
@@ -1892,7 +1891,7 @@ int main() {
 - Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
 - In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
-- For typed calls, list braced files under `surface` in a named `[[module]]`. An `interface` is optional. Quote dotted `[exports]` names.
+- A named `[[module]]` lists ordinary source files under `sources`. Quote dotted `[exports]` names. To share declarations across implementations, add an `interface` file.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
 - For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - For either form, `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Print C with `./vive export low.vive e vive_f`.
@@ -1911,8 +1910,7 @@ version = "1"
 [[module]]
 name = "rate"
 interface = "interface.vive"
-surface = ["policy.vive"]
-core = ["divide.vive"]
+sources = ["divide.vive", "policy.vive"]
 
 [exports]
 "rate.bounded" = "vive_rate"
@@ -1921,12 +1919,8 @@ core = ["divide.vive"]
 `ratio/interface.vive`
 
 ```vive
-module rate;
-pub domain Word = word;
-sum Division { Quotient(Word), Invalid }
-divide(n d:Word) -> Division
-    exits ok(q) = Quotient(q), err() = Invalid;
-pub bounded(n d cap:Word) -> Word;
+fn divide(n d:word) -> q:word
+pub fn bounded(n d cap:word):word
 ```
 
 `ratio/divide.vive`
@@ -1942,19 +1936,13 @@ end
 `ratio/policy.vive`
 
 ```vive
-module rate;
-implements bounded(n, d, cap) {
-    match divide(n, d) {
-        Quotient(q) => {
-            if q > cap return cap;
-            return q;
-        }
-        Invalid => { return cap; }
-    }
-}
+implements bounded(value, divisor, cap)
+  match try divide(value, divisor)
+    ok(q) => return min(q, cap)
+    err => return cap
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `./vive surface run` takes typed arguments and reports `value`. The interface maps exits to alternatives. Implementations inherit types. Export with `pub`.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The private declaration of `divide` is visible inside `rate`. A caller in another package imports `rates.rate`. It can name the inputs to `bounded` as `n`, `d` and `cap`. Implementations inherit types, permissions, defaults, both exits and loan origins from the declaration.
 
 ### Call existing C code
 
@@ -2008,9 +1996,9 @@ fn test_codes()
   guard read_code(19)? == 3
   fp := reader_address()?
   guard indirect(fp, 34)? == 2
-  if try indirect(0, 34, unexpected) fail
-  guard channel("\x00")? == 0
-  if try channel("ab", value) fail
+  if try indirect(0, 34) fail
+  guard channel("\0")? == 0
+  if try channel("ab") fail
 ```
 
 Run `./vive test foreign`. Grant the defining package, version and source path. Link external implementations with `--provider-object FILE`. Match the C declaration. `value` accepts zero as data, `zero` requires status zero. `nonnegative` checks signed status, `nonnull` an address. Without a return convention use Vive’s Boolean outcome and staged outputs.
@@ -2049,7 +2037,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive signature "$D/distinct.vive" --entry 'vector_push<word>'
 ./vive signature "$D/data/lib.vive" --entry ReadMask
 ./vive signature std.search --entry lower
-./vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try charge(..)'
+./vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try invoke charge(..)'
 ./vive package calls "$D/demo" --entry test_score
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```

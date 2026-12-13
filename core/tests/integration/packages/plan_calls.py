@@ -119,7 +119,8 @@ def loop_keys(work):
     """Two comparisons per lap can share the same key calculation."""
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="ordering"\nversion="1"\n'
                                     '[exports]\ncount="vive_count"\n[native]\nmembers="source"\n')
-    program = """defaults word wrapping
+    program = """places: word
+arithmetic wrapping
 fn key x shift mask keep =>
   rank = {prefix}
   static for bit in ..4
@@ -145,7 +146,8 @@ def traversal_calls(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="rows"\nversion="1"\nsources="lib op"\n'
                                    '[exports]\nscan="vive_scan"\nwalk="vive_walk"\n[native]\nmembers="source"\n')
     (work / "lib.vive").write_text("""imports op
-defaults word wrapping
+places: word
+arithmetic wrapping
 fn walk n mode -> total
   total = 0
   for i in ..n
@@ -160,7 +162,7 @@ fn scan n =>
 """)
     for stage, costly in enumerate((False, True, False)):
         op = "x ^ (x >> 2) ^ 7" if costly else "x ^ 7"
-        (work / "op.vive").write_text(f"defaults word wrapping\nfn transform x => {op}\n")
+        (work / "op.vive").write_text(f"places: word\narithmetic wrapping\nfn transform x => {op}\n")
         plan = build(work, f"steps{stage}")
         imported = any(s.endswith("_walk") for s in plan["imported_bodies"]["vive_scan"])
         assert imported != costly
@@ -173,7 +175,8 @@ def literal_family(work):
     (work / "vive.toml").write_text('[package]\nlanguage="1"\nname="shapes"\nversion="1"\n'
                                     'sources=["lib.vive","step.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
-    (work / "step.vive").write_text("""defaults word wrapping
+    (work / "step.vive").write_text("""places: word
+arithmetic wrapping
 fn scaled value width =>
   result = value * width + 7
   for i in ..value
@@ -186,7 +189,8 @@ fn choose value width =>
   value + width
 """)
     template = """imports step
-defaults word wrapping
+places: word
+arithmetic wrapping
 fn first value => choose(value {width})?
 fn other value => {other}
 """
@@ -219,7 +223,8 @@ local = ["vive_run"]
 separate = ["lib.vive#one two"]
 together = ["lib.vive#one two"]
 """)
-    source = """defaults word wrapping
+    source = """places: word
+arithmetic wrapping
 private fn one(edit sum:word, i a b c d e f g h:word)
   guard i < 12
   sum += i + a + b + c + d + e + f + g + h

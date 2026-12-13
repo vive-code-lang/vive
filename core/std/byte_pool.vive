@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 imports byte_words byte_index owned_vector splitmix64 swap
+methods vector_extend_bytes_reserved, vector_reserve
 defaults word wrapping
 signature edit: policy:&BytePool<P>
 signature: ..table:&ByteTable<P> ..pool:&BytePool<P> query:bytes
@@ -27,7 +28,7 @@ private mobile record BytePool<P> derive zero
   data:buffer<u8>
   rows:buffer<ByteEntry<P>>
 
-namespace byte_pool for BytePool
+namespace byte_pool
 type BytePoolIndex<P> = ByteIndex<BytePool<P>>
 
 fn index<P> reserve -> index:BytePoolIndex<P>
@@ -82,7 +83,7 @@ private mobile record ByteTable<P> derive zero
   pool:BytePool<P>
 
 static for root Type in [table ByteTable, pool BytePool]
-  namespace byte_{root} for Type
+  namespace byte_{root}
   fn new<P>() -> result:Type<P> = ..0
   fn len<P> root => pool.rows.len
 
@@ -90,7 +91,7 @@ static for root Type in [table ByteTable, pool BytePool]
     row(start size) := &pool.rows[id]
     return pool.data[start,size], &row.value
 
-namespace byte_table for ByteTable
+namespace byte_table
 fn finish<P> take table:ByteTable<P> -> pool:BytePool<P>
   unpack table index pool
   drop index
@@ -108,12 +109,12 @@ fn edit<P,A> edit table:ByteTable<P> id, edit args:A
 signature PoolInput query:bytes
 signature HashedInput ..PoolInput val hash:word
 static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
-  namespace byte_pool for BytePoolIndex
+  namespace byte_pool
   fn {intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
     byte_index_{intern} .. unused ?
     drop unused
 
-  namespace byte_table for ByteTable
+  namespace byte_table
   fn {intern}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
     byte_pool_{intern} index pool .. ?
 

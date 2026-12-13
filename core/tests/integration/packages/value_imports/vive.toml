@@ -4,11 +4,11 @@ name = "text"
 version = "1"
 
 [dependencies]
-std = { modules = ["std.order", "std.utf8"] }
+std = { modules = ["utf8"] }
 
 [[module]]
 name = "text"
-surface = ["lib.vive"]
+sources = ["lib.vive"]
 
 [exports]
 "text.length" = "vive_length"
