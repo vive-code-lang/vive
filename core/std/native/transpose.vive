@@ -7,25 +7,33 @@ signature Matrix dst src dp sp rows columns size
 
 # Each pass exchanges a column bit for a row bit. SSE requires an
 # explicit copy, AVX operates on three registers, and NEON uses TRN.
-pub asm fragment ExchangePair width unit left right low high
+asm fragment ExchangePass width unit
+  .macro exchange left,right,low,high
   static for size suffix lanes cell in [1 bw 16 b, 2 wd 8 h, 4 dq 4 s, 8 qdq 2 d]
     static if size == unit
       static if width == 0
-        trn1 {low}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
-        trn2 {high}.{lanes}{cell}, {left}.{lanes}{cell}, {right}.{lanes}{cell}
+        trn1 \low\().{lanes}{cell}, \left\().{lanes}{cell}, \right\().{lanes}{cell}
+        trn2 \high\().{lanes}{cell}, \left\().{lanes}{cell}, \right\().{lanes}{cell}
       static if width == 16
-        movdqa %{left}, %{low}
-        movdqa %{left}, %{high}
-        punpckl{suffix} %{right}, %{low}
-        punpckh{suffix} %{right}, %{high}
+        movdqa %\left, %\low
+        movdqa %\left, %\high
+        punpckl{suffix} %\right, %\low
+        punpckh{suffix} %\right, %\high
       static if width >= 32
-        vpunpckl{suffix} %{right}, %{left}, %{low}
-        vpunpckh{suffix} %{right}, %{left}, %{high}
+        vpunpckl{suffix} %\right, %\left, %\low
+        vpunpckh{suffix} %\right, %\left, %\high
   static if unit >= 16
     static for vector permute lo hi in [32 vperm2i128 32 49, 64 vshufi64x2 136 221]
       static if vector == width
-        {permute} ${lo}, %{right}, %{left}, %{low}
-        {permute} ${hi}, %{right}, %{left}, %{high}
+        {permute} ${lo}, %\right, %\left, %\low
+        {permute} ${hi}, %\right, %\left, %\high
+  .endm
+  ..body
+  .purgem exchange
+
+pub asm fragment ExchangePair width unit left right low high
+  expand ExchangePass ..
+    exchange {left}, {right}, {low}, {high}
 
 # Each pass doubles the group of contributing rows. Insert a zero
 # column bit at the selected stride, then add that bit for its partner.
@@ -37,15 +45,16 @@ pub asm fragment ExchangeRows width vec count cell bank
     static if step < count
       static unit := step * cell
       static gap := if width != 0 && unit < 16 then 1 else step
-      # Sixteen rows share v24..31 between two windows of volatile
-      # registers. Read that half first when moving the window up.
-      static for pair in ..pairs
-        static i := if count == 16 && input < output then (pair + 4) % 8 else pair
-        static a := (input + i + (i / step) * step) % 32
-        static b := (a + step) % 32
-        static low := (output + i + (i / gap) * gap) % 32
-        static high := (low + gap) % 32
-        expand ExchangePair .. {vec}{a} {vec}{b} {vec}{low} {vec}{high}
+      expand ExchangePass ..
+        # Sixteen rows share v24..31 between two windows of volatile
+        # registers. Read that half first when moving the window up.
+        static for pair in ..pairs
+          static i := if count == 16 && input < output then (pair + 4) % 8 else pair
+          static a := (input + i + (i / step) * step) % 32
+          static b := (a + step) % 32
+          static low := (output + i + (i / gap) * gap) % 32
+          static high := (low + gap) % 32
+          exchange {vec}{a}, {vec}{b}, {vec}{low}, {vec}{high}
 
 # Sixteen rows fit in eight registers using two stripes. Word
 # stripes are four rows apart, and halfword stripes eight apart.
@@ -312,29 +321,38 @@ pub asm fragment SeparatePlanes stripe planes groups masks permute active packs
     static if i + 1 < packs
       lea (%r9,%[dp],{planes}), %r9
 
-# Shuffle each input separately, or permute a pair and fill from the third.
+# A byte shuffle zeros positions owned by another stripe. A second
+# permute keeps the first result or selects an entry from the third stripe.
 pub asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
   static width := item / unit
   static length := span / unit
+  .macro column_mask column,mask,offset
+  .set .Lcell, 0
+  .rept {length}
+  .set .Lsource, (.Lcell / {width} * {parts} + \column) * {width} + .Lcell % {width}
+  static if masks == 3
+    .if .Lsource / {stripe} == \mask
+    .byte .Lsource % {stripe}
+    .else
+    .byte 128
+    .endif
+  static else
+    .if \mask == 0
+    .{entry} .Lsource
+    .elseif .Lsource >= 2 * {stripe}
+    .{entry} .Lsource - {stripe}
+    .else
+    .{entry} \offset + .Lcell
+    .endif
+  .set .Lcell, .Lcell + 1
+  .endr
+  .endm
   static for part in ..packs
     static for mask in ..masks
       static for plane in ..planes
         static column := part * planes + plane
-        # The first whole-cell permute selects a field from each record.
-        static if width == 1 && masks != 3 && mask == 0
-          static for i in ..length
-            static source := i * parts + column
-            .{entry} {source}
-        static else
-          static for i in ..length
-            static source := (i / width * parts + column) * width + i % width
-            static if masks == 3
-              static shuffle := if source / stripe == mask then source % stripe else 128
-              .byte {shuffle}
-            static else
-              static third := if source >= 2 * stripe then source - stripe else plane * span + i
-              static pair := if mask != 0 then third else source
-              .{entry} {pair}
+        column_mask {column}, {mask}, ({plane} * {span})
+  .purgem column_mask
 
 # The two-source permute gathers pairs or quads in 128-byte groups.
 # Triples split into three groups. A short final tile overlaps its predecessor.
