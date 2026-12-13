@@ -102,7 +102,9 @@ pub fn probe(n:word):word => forward(n)?
   pub fn output(import:word):word
     return (
   import +% (0
-| amount))
+| /* ))
+  )) */
+amount))
 pub fragment Finish(
   syntax value
 )
@@ -117,7 +119,7 @@ pub fn keep(x:word):word
   expand Finish(shifted(x)?)
 """)
     templates = json.loads(subprocess.check_output([BIN/'surfaceCompiler', 'signature', provider]))['templates']
-    assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 8}
+    assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 10}
     run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
     report = json.loads(subprocess.check_output([BIN/'vive', 'coverage', source, 'shifted']))
     entry, = report['exports']

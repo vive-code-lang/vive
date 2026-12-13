@@ -26,12 +26,16 @@ open Surface.Frame
 open Surface.Lexer (CommentRange)
 
 structure Region where
-  template? : Option Rows.Row := none
+  template : List Substring := []
+  heading : Bool := false
   instructions? : Option Nat := none
+  depth : Nat := 0
 
 /-- A template syntax parameter can spell a Surface branch keyword. -/
-private def bindsInstructions (row : Rows.Row) : Bool :=
-  (Surface.lex "" row.slice.toString row.number).toOption.any fun tokens =>
+private def bindsInstructions (rows : List Substring) : Bool :=
+  if rows.isEmpty then false else
+  let text := String.intercalate "\n" (rows.reverse.map (·.toString))
+  (Surface.lex "" text 1).toOption.any fun tokens =>
     tokens.zipIdx.any fun (t,i) => t.text == "instructions" &&
       tokens[i-1]?.any fun prev => ["(", ",", "syntax"].contains prev.text
 
@@ -42,13 +46,20 @@ structure Plan where
 /-- GNU instruction bodies and pipe rows carry literal assembler text.
     All other rows use the same source comment syntax. -/
 def plan (reg : Region) (r : Rows.Row) : Plan :=
-  if reg.instructions?.any (AssemblyText.inside r.slice) then ⟨reg,false⟩ else
-  let head := if Rows.topLevel r.slice then
-      if FamilyDirective.defines r.slice then some r else none
-    else reg.template?
-  let literal := if AssemblyText.header r.slice && !head.any bindsInstructions then
+  let inside := reg.instructions?.any (AssemblyText.inside r.slice)
+  if reg.depth != 0 || inside && AssemblyText.usesSource r.slice then
+    let depth := Rows.nesting r.slice reg.depth
+    let template := if reg.heading then r.slice :: reg.template else reg.template
+    ⟨{reg with depth,template,heading := reg.heading && depth != 0},true⟩
+  else if inside then ⟨reg,false⟩ else
+  let source := r.slice.trimLeft.front != '|'
+  let depth := if source then Rows.nesting r.slice 0 else 0
+  let top := Rows.topLevel r.slice
+  let starts := top && FamilyDirective.defines r.slice
+  let template := if starts then [r.slice] else if top then [] else reg.template
+  let literal := if AssemblyText.header r.slice && !bindsInstructions template then
       some (AssemblyText.width r.slice) else none
-  ⟨⟨head,literal⟩,r.slice.trimLeft.front != '|'⟩
+  ⟨⟨template,starts && depth != 0,literal,depth⟩,source⟩
 
 def blank (c : Char) := if c == '\n' then c else ' '
 

@@ -71,9 +71,11 @@ def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Arr
   else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
 
 /-- Only source selections and calls open a group among literal instructions. -/
+def usesSource (row : Substring) :=
+  Surface.Frame.FamilyDirective.invokes row || Surface.Frame.FamilyDirective.control row.trimLeft
+
 def selectorDepth (row : Substring) (depth : Nat) :=
-  if depth != 0 || Surface.Frame.FamilyDirective.invokes row || Surface.Frame.FamilyDirective.control row.trimLeft
-  then Rows.nesting row depth else 0
+  if depth != 0 || usesSource row then Rows.nesting row depth else 0
 
 structure TemplateRows where
   instructions : Std.HashSet Nat := {}

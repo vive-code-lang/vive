@@ -11,7 +11,8 @@ pub asm fragment NarrowLane(width)
   instructions width spare:%r[8..10]
     movq $(8 | 0), @width /* width */
     0: movq @width, @spare
-    expand IncludeBits(
+    expand IncludeBits( /* )
+      ) */
 width)
       static if width != 0
         movq @spare, %[width]
@@ -26,7 +27,9 @@ pub asm fragment WideLane(wide, steps)
     static else
       ..body
     instructions
-      static wide := wide / divisor
+      static wide := ( /* )
+          ) */
+wide / divisor)
       addq ${wide}, %[width]
 
 pub family LaneProbe(instruction, wide, registers)

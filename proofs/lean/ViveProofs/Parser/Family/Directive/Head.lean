@@ -84,32 +84,23 @@ theorem keyword_iff (h : Suffix src i (row ++ rest)) :
 theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest := by
   simp only [selection,beq_iff_eq,keyword_iff h,Selection]
 
-def BindingDirective (row : List Char) :=
-  ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan "" (.atPosition 1 1) row (.ok ts.toList) ∧
-    ∃ marker, ts[if ts[1]!.text = "{" then 4 else 2]? = some marker ∧
-      marker.text = ":=" ∧ marker.line = ts[0]!.line
-
-private theorem binding_form (row : List Char) :
-    BindingDirective row ↔ ∃ ts, Vive.Surface.lex "" (String.mk row) 1 = .ok ts ∧ isBinding ts 0 := by
-  unfold BindingDirective
-  have scan (ts : Array Vive.Surface.Token) :
-      Vive.Surface.lex "" (String.mk row) 1 = .ok ts ↔ Grammar.Lexer.Scan "" (.atPosition 1 1) row (.ok ts.toList) :=
-    Grammar.Lexer.lex_ok_iff
-  simp only [scan,isBinding,anyWord,Bool.and_eq_true,beq_iff_eq,Nat.zero_add]
-
 def Control (row rest : List Char) :=
-  ∃ k, Pair "static" k row rest ∧ (k = "for" ∨ k ∈ ["let","if","else"] ∨ BindingDirective row)
+  ∃ k, Pair "static" k row rest ∧ (k = "for" ∨ k ∈ ["let","if","else"] ∨
+    WordAt (row ++ rest) (width row) (if k = "{" then 4 else 2) ":=")
 
 theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row) ↔ Control row rest := by
   unfold Vive.Surface.Frame.FamilyDirective.control control? Control
-  simp only [←keyword_iff h,h.window_string,binding_form]
+  simp only [←keyword_iff h]
   cases keyword? (window src i row) with
   | none => simp
   | some key =>
+    have mark := next_iff (word:=":=") h (width row) (markerIndex key)
+    rw [←unwrapped] at mark
+    simp only [markerIndex,beq_iff_eq] at mark
     by_cases known : key = "for" ∨ key ∈ ["let","if","else"]
     all_goals simp only [List.mem_cons,List.not_mem_nil,or_false,←or_assoc] at known
     · simp [staged,←or_assoc,known]
-    · cases Vive.Surface.lex "" (String.mk row) 1 <;> simp [staged,←or_assoc,known,guard,Except.toOption] <;> split <;> simp_all
+    · simpa [staged,←or_assoc,known,window,markerIndex] using mark
 
 open CoreSyntax.Headers.Prefix (Word)
 

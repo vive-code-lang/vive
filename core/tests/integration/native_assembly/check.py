@@ -290,7 +290,8 @@ pub fn main():word => mark()?
         # A fragment outside an assembly procedure still substitutes the name.
         ordinary = tmp / "ordinary.vive"
         ordinary.write_text("""places: word
-fragment Select(place result, syntax instructions)
+fragment Select(place result, syntax
+instructions)
   if result != 0
     result = 7
   instructions
