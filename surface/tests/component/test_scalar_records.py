@@ -1,194 +1,128 @@
-"""Independent closed private scalar-record checks; execution unrun by author.
-
-Source-only: no Core/provider/runtime calls.
-"""
-from contextlib import contextmanager
-import hashlib
+"""Replay the independent scalar-record cases through the typed reader."""
+import ctypes as c
 import json
-from pathlib import Path
+import os
 import tempfile
+from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, check, export, load
-from surface.tools import context
+from core.tests.integration.native_workers import load_workers
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/records'
+TESTS = Path(__file__).resolve().parents[1]
+CORE = TESTS.parents[1] / "core"
+PACKET = TESTS / "records" / "CASES.json"
+
+DOMAINS = """domain Wide = 0..=63
+domain Count = 0..=17
+arithmetic trap
+"""
+PAIR = DOMAINS + """record Pair left:Count ready:bool derive copy forget
+fn echo(val value:Pair):Pair
+  saved := value
+  value = Pair(0, false)
+  return saved
+pub fn run(n:Wide, flag:bool):Wide
+  original := Pair(Count(n), flag)
+  copied := original
+  original = Pair(0, false)
+  returned := echo(copied)?
+  if returned.ready return Wide(returned.left) + 1
+  return Wide(returned.left)
+"""
+GUARDED = PAIR.replace('Count(n), flag)', 'Count(n), checked_ready(n, flag)?)') + """
+domain Tiny = 0
+fn checked_ready(n:Wide, flag:bool):bool
+  if flag
+    checked := Tiny(n)
+  return flag
+"""
+QUAD = DOMAINS + """record Quad left:Count ready:bool bonus:Count live:bool derive copy forget
+fn echo(value:Quad):Quad => value
+pub fn run(n:Wide, flag:bool):Wide
+  val := echo(Quad(Count(n), true, 1, flag))?
+  total := Wide(val.left) + Wide(val.bonus) + Wide(val.bonus)
+  if val.ready
+    total += 1
+  if val.live
+    total += 2
+  return total
+"""
+SOURCES = {'source.vive': PAIR, 'argument-order.vive': GUARDED, 'four-fields.vive': QUAD}
 
 
-def fixture(row):
-    text = (PACKET / row['source']).read_text()
-    for old, new in row.get('replace_once', []):
-        if text.count(old) != 1:
-            raise ValueError('literal replacement must match once: ' + repr(old))
-        text = text.replace(old, new)
-    return text + row.get('append', '')
-
-
-def expected_run_api(*, selected=False, four=False):
-    value = {
-        'profile': 'scalar-0', 'module': 'records_four' if four else 'records',
-        'domains': {'Wide': [0, 63]},
-        'functions': {'run': {
-            'parameters': [['n', 'Wide'], ['flag', 'Bool']], 'result': 'Wide'}},
-    }
-    if not selected:
-        value['domains']['Count'] = [0, 17]
-        if not four:
-            value['domains']['Tiny'] = [0, 0]
-    wire = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
-    return {**value, 'fingerprint': hashlib.sha256(wire).hexdigest()}
+def run(source, number, flag):
+    return request("run", path="<source>", source=source, entry="run",
+                   inputs=[number, bool(flag)])["observation"]
 
 
 class ScalarRecords(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = json.loads((PACKET / 'CASES.json').read_text())
+    def test_retained_outcomes(self):
+        for case in json.loads(PACKET.read_text())['behaviors']:
+            with self.subTest(case=case['id']):
+                expected = case['expected']
+                observed = run(SOURCES[case['source']], *case['inputs'])
+                self.assertEqual(observed['status'], 'trap' if expected['status'] == 'trap' else 'ok')
+                self.assertEqual(observed.get('result'), expected['value'])
 
-    @contextmanager
-    def checked(self, text):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'source.vive'
-            path.write_text(text)
-            yield load(path)
+    def test_native_snapshot_publication(self):
+        cases = json.loads(PACKET.read_text())['behaviors']
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, source in SOURCES.items():
+                path = Path(tmp) / name
+                path.write_text(source)
+                for mode in ('-O0', '-O2'):
+                    lib = load_workers(CORE, os.environ.get('CC', 'clang'), tmp, path,
+                                       names=['run'], flags=('-std=c11', mode))
+                    fn = lib.vive_run
+                    fn.argtypes = [c.c_uint64, c.c_bool, c.POINTER(c.c_uint64)]
+                    fn.restype = c.c_bool
+                    for row in cases:
+                        if row['source'] != name:
+                            continue
+                        with self.subTest(case=row['id'], mode=mode):
+                            out = c.c_uint64(987654321)
+                            ok = fn(*row['inputs'], c.byref(out))
+                            self.assertEqual(ok, row['expected']['status'] == 'returned')
+                            self.assertEqual(out.value, row['expected']['physical_output'])
 
-    def assert_refused(self, identity):
-        row = next(r for r in self.cases['refused'] if r['id'] == identity)
-        expected = self.cases['diagnostic_code_adoption']['codes'][identity]
-        if identity == 'N06-public-record-input':
-            # Public Source records adopt the ordinary privacy diagnosis;
-            # the original private Pair still rejects. Keep old CASES intact.
-            expected = 'S_VISIBILITY'
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(fixture(row)):
-                pass
-        self.assertEqual(caught.exception.code, expected)
-        site = caught.exception.token
-        self.assertEqual(site.source, 'source.vive')
-        self.assertGreaterEqual(site.line, 1)
-        self.assertGreaterEqual(site.column, 1)
-        # Checking the same anonymous source retains the token and its location.
-        with self.assertRaises(Diagnostic) as anonymous:
-            check(fixture(row))
-        token = anonymous.exception.token
-        self.assertIsNone(token.source)
-        self.assertEqual((token.text, token.line, token.column), (site.text, site.line, site.column))
-        self.assertEqual(anonymous.exception.code, expected)
+    def test_constructor_checks_the_first_argument_before_calling_the_second(self):
+        # Give the two failures distinct outcomes so their order is observable.
+        source = GUARDED.replace('arithmetic trap', '').replace('pub fn run(', 'pub fn run [trap](')
+        self.assertEqual(run(source, 18, True)['status'], 'trap')
+        self.assertEqual(run(source, 3, True)['status'], 'err')
 
-    def test_literal_recipes_and_eleven_manual_oracles_remain_frozen(self):
-        self.assertEqual(len(self.cases['behaviors']), 11)
-        self.assertEqual(len(self.cases['refused']), 6)
-        self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
-                         [0, 8, 7, 18, None, None, None, 1, 10, 12, 22])
-        for row in [*self.cases['behaviors'], *self.cases['refused']]:
-            self.assertTrue(fixture(row))
-        for row in self.cases['behaviors']:
-            expected = row['expected']
-            self.assertEqual(expected['physical_output'],
-                             987654321 if expected['status'] == 'trap' else expected['value'])
-        # Guard-site forecasts are deliberately separate from native words.
-        sites = {r['id']: r['first_failure'] for r in self.cases['behaviors'] if 'first_failure' in r}
-        self.assertEqual(sites, {
-            'B05-constructor-narrowing-trap': 'argument1 Count(n) in run',
-            'B06-first-argument-precedes-second-guard': 'argument1 Count(n) in run; checked_ready must not begin',
-            'B07-second-argument-guard': 'argument2 checked_ready -> Tiny(n), after successful Count(n)'})
-        self.assertEqual(self.cases['abi']['word_outputs'], 1)
+    def test_replacing_one_field_preserves_a_prior_copy(self):
+        source = PAIR.replace('original = Pair(0, false)', 'original.left = Count(0)')
+        self.assertEqual(run(source, 7, True), {'status': 'ok', 'result': 8})
 
-    def test_primary_and_guard_variant_admit_exact_scalar_public_api(self):
-        for name in ('source.vive', 'argument-order.vive'):
-            with self.subTest(source=name), self.checked((PACKET / name).read_text()) as checked:
-                self.assertEqual(checked.api(), expected_run_api())
-                self.assertEqual(checked.api('run'), expected_run_api(selected=True))
-                self.assertEqual(set(checked.observation['resources']), set())
+    def test_record_shapes_and_projections(self):
+        twin = 'record Twin left:Count ready:bool derive copy forget\n'
+        cases = [
+            (twin + PAIR.replace('Pair(Count(n), flag)', 'Twin(Count(n), flag)'), 'Pair.*Twin|Twin.*Pair'),
+            (PAIR.replace('Count(n), flag)', 'Count(n))'), 'expects 2 fields'),
+            ('record Pair n:word n:word derive copy forget\npub fn run():word => 1', 'duplicate record field'),
+            (PAIR.replace('returned.left', 'returned.missing'), "no field 'missing'"),
+        ]
+        for source, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', path='<source>', source=source)
 
-    def test_both_emitters_preserve_standalone_line_maps(self):
-        for name in ('source.vive', 'argument-order.vive', 'four-fields.vive'):
-            with self.subTest(source=name), self.checked((PACKET / name).read_text()) as checked:
-                for strategy in ('inline', 'shared'):
-                    with self.subTest(strategy=strategy):
-                        core, mapping = export(checked, 'run', calls=strategy)
-                        self.assertIsInstance(core, str)
-                        self.assertTrue(core)
-                        self.assertTrue(mapping)
-                        for position in mapping:
-                            self.assertIs(type(position['core_line']), int)
-                            self.assertGreaterEqual(position['core_line'], 1)
-                            self.assertLessEqual(position['core_line'], len(core.splitlines()))
-                            self.assertGreaterEqual(position['line'], 1)
-                            self.assertGreaterEqual(position['column'], 1)
-                            self.assertIsNone(position.get('source'))
-                        # No Core instruction spelling, representation, tag or
-                        # heap-allocation guess is used as a semantic oracle.
+    def test_private_helper_is_visible_to_author_but_has_no_host_entry(self):
+        for source, record in ((PAIR, 'Pair'), (GUARDED, 'Pair'), (QUAD, 'Quad')):
+            with self.subTest(record=record):
+                args = dict(path='<source>', source=source)
+                api = request('api', **args)
+                self.assertEqual([fn['name'] for fn in api['functions']], ['run'])
+                self.assertEqual(api['domains']['Wide']['bounds'], [0, 63])
+                sig, = request('signature', entry='echo', **args)['signatures']
+                self.assertEqual(sig['parameters'][0]['type'], record)
+                self.assertEqual(sig['success'][0]['type'], record)
+                with self.assertRaisesRegex(Diagnostic, 'private procedure'):
+                    request('run', entry='echo', **args)
 
-    def test_nominality_and_constructor_arity_are_checked(self):
-        for identity in ('N01-equal-shape-wrong-nominal', 'N02-constructor-arity'):
-            with self.subTest(case=identity):
-                self.assert_refused(identity)
-
-    def test_duplicate_fields_and_unknown_projection_are_checked(self):
-        for identity in ('N03-duplicate-field', 'N04-unknown-projection'):
-            with self.subTest(case=identity):
-                self.assert_refused(identity)
-
-    def test_old_field_refusal_is_adopted_without_changing_frozen_packet(self):
-        # S-RECORD-009 adds copyable field replacement. Preserve original N05
-        # and its refusal receipt; the old private public boundary still fails.
-        row = next(r for r in self.cases['refused'] if r['id'] == 'N05-field-assignment')
-        with self.checked(fixture(row)) as checked:
-            self.assertTrue(export(checked, 'run')[0])
-            self.assertTrue(export(checked, 'run', calls='shared')[0])
-        self.assert_refused('N06-public-record-input')
-
-    def test_private_record_helper_has_no_public_or_native_record_entry(self):
-        with self.checked((PACKET / 'source.vive').read_text()) as checked:
-            self.assertEqual(set(checked.api()['functions']), {'run'})
-            for operation in (lambda: checked.api('echo'),
-                              lambda: export(checked, 'echo'),
-                              lambda: export(checked, 'echo', calls='shared')):
-                with self.assertRaises(Diagnostic) as caught:
-                    operation()
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
-
-    def test_four_fields_transport_through_private_helper_without_three_limit(self):
-        with self.checked((PACKET / 'four-fields.vive').read_text()) as checked:
-            self.assertEqual(checked.api(), expected_run_api(four=True))
-            self.assertEqual(checked.api('run'), expected_run_api(selected=True, four=True))
-            self.assertEqual(set(checked.observation['resources']), set())
-            self.assertEqual(checked.api('run')['functions']['run'], {
-                'parameters': [['n', 'Wide'], ['flag', 'Bool']], 'result': 'Wide'})
-        # The record's four-field helper transport is Source-only; native run
-        # still exposes exactly two scalar inputs and one scalar output.
-
-
-    def test_private_helper_context_closes_record_fields_and_numeric_domains(self):
-        with self.checked((PACKET / 'source.vive').read_text()) as checked:
-            view = context.describe(checked, 'echo')
-        self.assertEqual(view['records'], {'Pair': [['left', 'Count'], ['ready', 'Bool']]})
-        self.assertEqual(view['domains'], {'Count': [0, 17]})
-        self.assertEqual(set(view['functions']), {'echo'})
-        self.assertEqual(view['functions']['echo']['parameters'], [['value', 'Pair']])
-        self.assertEqual(view['functions']['echo']['result'], 'Pair')
-        self.assertNotIn('Wide', view['domains'])
-        self.assertNotIn('Tiny', view['domains'])
-        self.assertIsInstance(json.dumps(view), str)
-
-    def test_public_dependency_context_includes_record_and_guard_contracts(self):
-        for name, with_guard in (('source.vive', False), ('argument-order.vive', True)):
-            with self.subTest(source=name), self.checked((PACKET / name).read_text()) as checked:
-                view = context.describe(checked, 'run', dependencies=True)
-                expected_functions = {'run', 'echo'}
-                expected_domains = {'Wide': [0, 63], 'Count': [0, 17]}
-                if with_guard:
-                    expected_functions.add('checked_ready')
-                    expected_domains['Tiny'] = [0, 0]
-                self.assertEqual(set(view['functions']), expected_functions)
-                self.assertEqual(view['records'], {'Pair': [['left', 'Count'], ['ready', 'Bool']]})
-                self.assertEqual(view['domains'], expected_domains)
-                self.assertEqual(view['functions']['echo']['parameters'], [['value', 'Pair']])
-                self.assertEqual(view['functions']['echo']['result'], 'Pair')
-                self.assertIsInstance(json.dumps(view), str)
-
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_explicit_public_record_input(self):
+        source = PAIR + "pub fn left(value:Pair):Wide => Wide(value.left)\n"
+        observed = request('run', path='<source>', source=source, entry='left',
+                           inputs=[{'left': 13, 'ready': True}])['observation']
+        self.assertEqual(observed, {'status': 'ok', 'result': 13})

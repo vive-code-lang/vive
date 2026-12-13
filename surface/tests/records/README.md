@@ -1,7 +1,8 @@
 # Closed private scalar records
 
-In the [private record fixture](source.vive), a helper receives a copy of a
-record. Assigning to the helper's parameter must preserve the caller's fields.
+In the [current test programs](../component/test_scalar_records.py), a helper
+receives a copy of a record. Assigning to its parameter must preserve the
+caller's fields.
 The [contract](CONTRACT.md) defines how construction in declaration order,
 field reads, assignment and calls preserve snapshots of typed values. The
 [literal cases](CASES.json) include guard failures and a four-field record
@@ -11,29 +12,17 @@ for the current language rules.
 ## Run the private record tests
 
 From the repository root, with the [pinned toolchain](../../../core/README.md#try-it),
-check source diagnostics, typed declarations and lowering.
+check typed declarations, diagnostics and execution.
 
 ```sh
 ./dev check surface --test component.test_scalar_records
 ```
 
-To test the values observed by callers, build the tools and use the
-[runtime replay](runtime.py). Set `LAKE` to the absolute path to the pinned
-Lake executable and put the system `clang` on `PATH`.
-
-```sh
-./dev build
-run_dir=$(mktemp -d)
-python3 -B surface/tests/records/runtime.py "$run_dir/records" --lake "$LAKE"
-```
-
-The replay creates `$run_dir/records`, lowers each accepted source with
-inline and shared calls, checks the generated Core, and compares reference
-and native results at `-O0` and `-O2` with the literal cases. Inspect
-`records/report.json` under the run directory for the status, individual
-commands and the first failure. When testing which guard fails first, compare
-the reference fault site. A native failure flag and an untouched result only
-show that the call failed before publishing a result.
+The test runs the 11 original cases through the reference reader and native
+exports at `-O0` and `-O2`. Set `CC` to choose a C compiler. A separate
+case gives the two constructor arguments distinct failure outcomes so their
+evaluation order is observable. The [original source](source.vive) and
+[replay script](runtime.py) record the earlier braced language.
 
 ## Choose a related fixture
 
