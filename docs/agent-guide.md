@@ -1444,7 +1444,7 @@ fn main()
 ```vive
 fn square(n:word):word => n * n
 
-pub fn norm(a b:word):word
+pub fn norm(a b:word):word !{spawn}
   match parallel square(a) | square(b)
     ok(x), ok(y) => return x + y
     ok(_), err => fail
@@ -1454,6 +1454,8 @@ pub fn norm(a b:word):word
 ```
 
 `norm(3,4)` returns 25. Both workers join before the selected arm runs. Only `unstarted` keeps both incoming frames untouched. A worker can refuse after an edit.
+
+Declare `!{spawn}` after both exits of each public caller, even through a private helper or method. An unannotated private helper infers the requirement. `!{}` forbids it.
 
 **Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 

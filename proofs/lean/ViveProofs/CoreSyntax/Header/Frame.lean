@@ -55,30 +55,42 @@ theorem fields_iff : Signature.fields tokens = .ok items ↔ Entry tokens items 
       exact .ordinary plain (field_iff.mp head) (ih tail)
   · exact Entry.read
 
+def authority? (words : List String) : Option Bool :=
+  match words.getLast? with
+  | some "!{spawn}" => some true
+  | some "!{}" => some false
+  | _ => none
+
+def refusal (words : List String) := if (authority? words).isSome then words.dropLast else words
+
 /-- The grammar fixes the whole sequence, including order and mode.
     A clause must have content even when it denotes an empty list. -/
 inductive Frame : List String → Signature → Prop
   | frame (noOk : "ok" ∉ raw) (noErr : "err" ∉ yes)
       (names : Contents raw tokens) (places : Entry tokens items)
-      (success : ExitClause yes ok) (failure : ExitClause no err) :
-      Frame ("in" :: (raw ++ "ok" :: (yes ++ "err" :: no))) {entry := items, ok, err}
+      (success : ExitClause yes ok) (failure : ExitClause (refusal no) err) :
+      Frame ("in" :: (raw ++ "ok" :: (yes ++ "err" :: no))) {entry := items, ok, err, spawn? := authority? no}
   | grouped (noClose : ")" ∉ raw) (noErr : "err" ∉ yes)
       (places : GroupedEntry raw formals)
-      (success : ExitClause yes ok) (failure : ExitClause no err) :
-      Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals.map Field.slot, ok, err}
+      (success : ExitClause yes ok) (failure : ExitClause (refusal no) err) :
+      Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals.map Field.slot, ok, err, spawn? := authority? no}
 
 theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
   cases h with
   | @frame raw yes tokens items ok no err noOk noErr names places success failure =>
     have a := splitClause_iff.mpr (show Split "ok" (raw ++ "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl, noOk⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl, noErr⟩)
-    simp [Signature.parse, Signature.readEntry, a, b, items_iff.mpr names, places.read,
-      exit_iff.mpr success, exit_iff.mpr failure, bind, Except.bind, pure, Except.pure]
+    simp [Signature.parse, Signature.readEntry, authority?, a, b, items_iff.mpr names, places.read,
+      exit_iff.mpr success, bind, Except.bind, pure, Except.pure]
+    change (Signature.exit (refusal no) >>= fun e => pure ({entry := items,ok,err := e,spawn? := authority? no} : Signature)) = _
+    rw [exit_iff.mpr failure]; rfl
   | @grouped raw yes formals ok no err noClose noErr places success failure =>
     have a := splitClause_iff.mpr (show Split ")" (raw ++ ")" :: "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl,noClose⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl,noErr⟩)
-    simp [Signature.parse, Signature.readEntry, a, b, grouped_iff.mpr places,
-      exit_iff.mpr success, exit_iff.mpr failure, bind, Except.bind, pure, Except.pure]
+    simp [Signature.parse, Signature.readEntry, authority?, a, b, grouped_iff.mpr places,
+      exit_iff.mpr success, bind, Except.bind, pure, Except.pure]
+    change (Signature.exit (refusal no) >>= fun e => pure ({entry := formals.map Field.slot,ok,err := e,spawn? := authority? no} : Signature)) = _
+    rw [exit_iff.mpr failure]; rfl
 
 theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
   refine ⟨?_,Frame.read⟩

@@ -49,16 +49,17 @@ def failureFields (types : ExitTypes) (outputs : List Parameter)
     (n,if declared then none else ty)
 
 def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
-  let names ← parameterNames headerEnd (.results types.known)
-  let ty ← annotation headerEnd
+  let names ← parameterNames ("!" :: headerEnd) (.results types.known)
+  let ty ← annotation ("!" :: headerEnd)
   discard <| Surface.accept ","
   return failureFields types outputs names ty
 
 def failures (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
+  if (← Surface.peekAt 1).text == "{" then return []
   unless ← Surface.accept "!" do return []
   let read := failureGroup types outputs
   let first ← read
-  let rest ← Parser.manyWhile (fun t => !headerEnd.contains t.text) read
+  let rest ← Parser.manyWhile (fun t => !("!" :: headerEnd).contains t.text) read
   return first ++ rest.toList.flatten
 
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
