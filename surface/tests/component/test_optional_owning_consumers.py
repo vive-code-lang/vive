@@ -1,66 +1,48 @@
-"""Potentially owning inputs retain linearity even in empty/scalar-only arms."""
-import json
+"""Empty and denied alternatives preserve the same custody as a granted ticket."""
+from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.fixtures.variant_results import ROOT, VariantResultCase
-from surface.tests.native import Diagnostic, export
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.envelope_cases import CORE, PRIVATE, optional
+from surface.tools.native_frontend import Diagnostic, request
 
-PACKET=ROOT/'surface/tests/modules/optional-owning-consumers'
-sources = load_fixture('optional_owner_sources', PACKET / 'sources.py')
-public = load_fixture('optional_owner_public', PACKET / 'public.py')
-
-
-class OptionalOwningConsumers(VariantResultCase):
-    def test_both_guard_placements_and_refinements_admit_exact_consumers(self):
-        for placement in ('before','after'):
-            for bad in (False,True):
-                for treatment in ('control','candidate'):
-                    with self.subTest(placement=placement,bad=bad,treatment=treatment):
-                        checked=self.checked(sources.source(ROOT,treatment,placement,bad_scalar=bad))
-                        for mode in ('inline','shared'):
-                            core,mappings=export(checked,'receive',calls=mode)
-                            self.assertTrue(core);self.assertTrue(mappings)
-                        if treatment=='candidate':
-                            self.assertEqual(checked.functions['finish']['access'],{'held':'take'})
-
-    def test_optional_public_schema_is_closed_and_has_no_native_owning_entry(self):
-        for placement in ('before','after'):
-            with self.subTest(placement=placement):
-                checked=self.checked(public.expose(sources.source(ROOT,'candidate',placement)))
-                api=checked.api('finish');fn=api['functions']['finish']
-                self.assertEqual(fn['parameters'],[['held','tickets.Delivery'],['number','tickets.Value']])
-                self.assertTrue(fn['surface_only']);self.assertEqual(fn['access'],{'held':'take'})
-                self.assertEqual(api['sums']['tickets.Delivery'],
-                    [['Empty',[]],['Granted',['tickets.Ticket']],['Denied',['tickets.Value']]])
-                self.assertEqual(set(api['resources']),{'tickets.Ticket'})
-                for mode in ('inline','shared'):
-                    with self.assertRaises(Diagnostic) as caught:export(checked,'finish',calls=mode)
-                    self.assertEqual(caught.exception.code,'S_ENTRY')
-                    export(checked,'receive',calls=mode)
-
-    def test_empty_possible_inputs_do_not_permit_copy(self):
-        original=sources.source(ROOT,'candidate')
-        positives={'single-move-positive','all-scalar-value-positive','carrier-plus-owner'}
-        for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
-            if row['id']=='native-helper-entry':continue
-            source=original
-            if 'replace' in row:
-                old,new=row['replace'];self.assertEqual(source.count(old),1);source=source.replace(old,new,1)
-            source+=row.get('append','')
-            with self.subTest(case=row['id']):
-                if row['id'] in positives:self.checked(source)
-                else:
-                    with self.assertRaises(Diagnostic) as caught:self.checked(source)
-                    self.assertIn(caught.exception.code,('S_RESOURCE','S_UNSUPPORTED','S_INFERENCE'))
-
-    def test_all_scalar_sum_cannot_select_an_owning_take_convention(self):
-        original=sources.source(ROOT,'candidate')
-        extra='''\nsum Copyable { Empty, Denied(Value) }
-bad(take held:Copyable)->Value { return 0; }
-'''
-        with self.assertRaises(Diagnostic) as caught:self.checked(original+extra)
-        self.assertIn(caught.exception.code,('S_RESOURCE','S_UNSUPPORTED'))
+SOURCE = PRIVATE / "receive.vive"
+CLIENT = """import "provider.vive" as p
+pub fn run(mode:p.Mode, n:p.Value, reason:word, later:bool) -> tag payload:word
+  held := p.issue(mode, n, reason)?
+  if later return p.after(move held, n)?
+  return p.before(move held, n)?
+"""
 
 
-if __name__=='__main__':unittest.main()
+class OptionalConsumers(unittest.TestCase):
+    def test_checked_increment_before_and_after_selection(self):
+        check_calls(SOURCE, [Call(entry, tuple(row["inputs"]), row["expected_reference"]["words"] or None)
+                             for entry, row in optional()], CORE)
+
+    def test_a_public_optional_consumer_leaves_ticket_construction_private(self):
+        provider = SOURCE.read_text()
+        for declaration in ("domain Mode", "domain Value", "sealed variant Delivery", "fn issue", "fn before", "fn after"):
+            provider = provider.replace("\n" + declaration, "\npub " + declaration)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "client.vive"
+            path.with_name("provider.vive").write_text(provider)
+            path.write_text(CLIENT)
+            check_calls(path, [
+                Call("run", (*row["inputs"], 256 if row["bad_scalar"] else 7, row["placement"] == "after"),
+                     row["expected_reference"]["words"] or None) for _, row in optional()
+            ], CORE)
+            for source, reason in [
+                (CLIENT.replace("  if later", "  again := held\n  if later"), "does not permit copying"),
+                (CLIENT.replace("p.issue(mode, n, reason)?", "p.Delivery.Empty()"), "private to its module"),
+                (CLIENT + "\nfn bad(take held:p.Delivery)\n  match held\n"
+                          "    Empty => return\n    Granted(_) => return\n    Denied(_) => return\n",
+                 "no implicit disposer"),
+            ]:
+                with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                    request("check", path=path, source=source)
+
+
+if __name__ == "__main__":
+    unittest.main()

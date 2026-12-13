@@ -6,9 +6,9 @@ domain Tiny = 0
 resource Ticket storage:owner
 sealed variant Delivery = Empty | Granted ticket:Ticket | Denied reason:Value
 
-fn issue(mode:Mode, n:Value):Delivery
+fn issue(mode:Mode, n:Value, reason:word=7):Delivery
   if mode == 0 return Empty()
-  if mode == 2 return Denied(7)
+  if mode == 2 return Denied(Value(reason))
   let bytes:owner
   octet := word(n)
   on fail return Denied(7)
@@ -22,13 +22,15 @@ fn settle(take ticket:Ticket):Value
   using storage
   return Value(storage[0])
 
+fn ticket_value(take ticket:Ticket) -> tag payload:word
+  match try settle(move ticket)
+    ok(value) => return 0, word(value)
+    err => return 1, 0
+
 fn finish(take held:Delivery, n:Value) -> tag payload:word
   match held
     Empty => return 0, word(n + 1)
-    Granted(ticket) =>
-      match try settle(move ticket)
-        ok(value) => return 0, word(value)
-        err => return 1, 0
+    Granted(ticket) => return ticket_value(move ticket)?
     Denied(code) => return 0, word(code)
 
 fn discard(take held:Delivery)
@@ -73,3 +75,40 @@ pub fn receive_chain(mode:Mode, n:Value, leaf wrapper caller:Gate) -> tag payloa
   held := issue(mode, n)?
   returned := outer(move held, leaf, wrapper)?
   return observe(move returned, n, caller)?
+
+fn before(take held:Delivery, n:Value) -> tag payload:word
+  on fail
+    invoke discard(held) either
+    fail
+  next:Value := n + 1
+  on fail fail
+  match held
+    Empty => return 0, word(next)
+    Granted(ticket) => return ticket_value(move ticket)?
+    Denied(code) => return 0, word(code)
+
+fn after(take held:Delivery, n:Value) -> tag payload:word
+  match held
+    Empty =>
+      next:Value := n + 1
+      return 0, word(next)
+    Granted(ticket) =>
+      on fail
+        invoke settle(ticket, ignored) either
+        fail
+      next:Value := n + 1
+      on fail fail
+      return ticket_value(move ticket)?
+    Denied(code) =>
+      next:Value := n + 1
+      return 0, word(code)
+
+family Optional name consumer reason
+  pub fn name(mode:Mode, n:Value) -> tag payload:word
+    held := issue(mode, n, reason)?
+    return consumer(move held, n)?
+
+instantiate Optional early before 7
+instantiate Optional early_bad before 256
+instantiate Optional late after 7
+instantiate Optional late_bad after 256

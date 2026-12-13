@@ -1,4 +1,26 @@
-# Incoming optional-owner outcomes
+# Receiving an optional ticket
+
+The [ticket example](../private-envelope-returns/receive.vive) checks
+the increment of an unsigned byte before or after selecting the arm.
+If it refuses before the match, the helper must settle the whole
+delivery. After selection only `Granted` owns a ticket.
+
+```sh
+python3 -m unittest surface.tests.component.test_optional_owning_consumers
+python3 -m surface.tests.envelope_cases
+```
+
+Both the local and imported policies run all fourteen original
+[observations](CASES.json) in Reference. The imported policy publishes
+the sealed variant and its operations while keeping the ticket private.
+The two `_bad` entries check 256 as the denial number before storing
+the selected variant. The native replay checks the local entries with
+both publication layouts, including the untouched output on refusal.
+
+## Earlier qualification
+
+The earlier bounds and interface are preserved below with the
+[original sources](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/optional-owning-consumers).
 
 The bounded shape admits empty/scalar-only arms only when some alternative owns
 one finalized ordinary resource. Every arm retains at most two direct fields and

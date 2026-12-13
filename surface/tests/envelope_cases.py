@@ -35,10 +35,16 @@ def tickets():
             yield entry, row
 
 
+def optional():
+    for row in rows(PRIVATE.with_name("optional-owning-consumers") / "CASES.json"):
+        entry = "early" if row["placement"] == "before" else "late"
+        yield entry + ("_bad" if row["bad_scalar"] else ""), row
+
+
 def deliveries(work):
     source = PRIVATE / "receive.vive"
     scripts, calls = [], []
-    for entry, row in tickets():
+    for entry, row in [*tickets(), *optional()]:
         scripts.append((entry, observe(row, row["expected_reference"])))
         out = row["expected_native"]
         calls.append((entry, dict(row, expected=dict(
