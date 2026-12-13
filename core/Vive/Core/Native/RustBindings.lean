@@ -36,7 +36,13 @@ def argument (name : Ty → String) (scope : String) : Input → Argument
 
 /-- Lend each Rust input and return the fields selected by the checked exit. -/
 def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
-  let args := shape.inputs.map (argument Object.rustType "")
+  let name := fun t => shape.snapshots.getD t (Object.rustType t)
+  let args := shape.inputs.map fun input =>
+    -- A taken snapshot lends its ready bit to the worker as well as its fields.
+    let param := match input with
+      | .object i ty => if shape.snapshots.contains ty then .address i ty true else input
+      | _ => input
+    argument name "" param
   let joined := String.intercalate ", "
   let rawHost := shape.inputs.any fun i => i matches .host _ (.record _) | .host _ (.slice _) | .object _ (.slice .bytes)
   let safety := if rawHost then ["    /// # Safety", "    /// Supply live records and slices matching the generated C header for the entire call." ] ++

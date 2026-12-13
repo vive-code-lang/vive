@@ -61,11 +61,18 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
   let layouts ← Object.hostDeclarations p l (← headerTypes p roots) (!owned.isEmpty)
   return layouts ++ carriers l roots owned.contains
 
+/-- Vacated or faulted carriers have no readable payload, even through Rust. -/
+private def rustSnapshot :=
+  "#[repr(C)] pub struct Snapshot<T: Copy> { value: core::mem::MaybeUninit<T>, ready: u8 }
+impl<T: Copy> Snapshot<T> {
+    pub fn new(value: T) -> Self { Self { value: core::mem::MaybeUninit::new(value), ready: 1 } }
+    pub fn get(&self) -> Option<&T> { (self.ready != 0).then(|| unsafe { self.value.assume_init_ref() }) }
+}"
+
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List Object.Declaration × List String) := do
   if roots.isEmpty then return ← Object.declarations p l args
-  if byValue && (!owned.isEmpty || args.any fun (s,_) => s.live && (type? l s).isSome) then
-    throw "an opaque input or owner uses the status ABI"
+  if byValue && !owned.isEmpty then throw "an owner uses the status ABI"
   for (s,i) in args do
     if let some t := type? l s then
       if hasValueInput s then
@@ -80,12 +87,12 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
         throw s!"'{s.name}' must produce its owner only on success"
   let (cs,rs) ← Object.declarations p l (args.filter fun (s,_) => (type? l s).isNone)
   if byValue then
-    let v ← BorrowedABI.Values.prepare p l [] roots id
+    let inputs := args.filterMap fun (s,_) => if s.live then type? l s else none
+    let v ← BorrowedABI.Values.prepare p l inputs roots id
     let wrappers := roots.map fun t =>
-      "#[allow(non_camel_case_types)] #[repr(C)] pub struct " ++ carrier t false ++
-        " { pub value: " ++ v.outer t ++ ", pub ready: u8 }"
+      "#[allow(non_camel_case_types)] pub type " ++ carrier t false ++ " = Snapshot<" ++ v.outer t ++ ">;"
     let handles := carriers {l with namePrefix := "vv_", separate := true} roots owned.contains
-    return (cs ++ v.c ++ handles,rs ++ v.rust ++ wrappers)
+    return (cs ++ v.c ++ handles,rs ++ v.rust ++ (rustSnapshot :: wrappers))
   return (cs ++ (← declarations p l owned roots),rs)
 
 /-- At the C boundary, check only the active arm. Public products use

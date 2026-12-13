@@ -33,6 +33,9 @@ def main():
         run([binary / "nativeC", "export-many", "--rust-bindings",
              FIXTURES.parent / "host_text/results.vive", out, "lookup", "vive_lookup",
              "denied", "vive_denied", "--value-root", "vive_lookup"], check=True)
+        run([binary / "nativeC", "export-many", "--rust-bindings",
+             FIXTURES.parent / "host_text/inputs.vive", out, "select", "vive_select",
+             "--value-root", "vive_select"], check=True)
         rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
         # The Rust driver distinguishes these workers even though their Rust interfaces match.
         run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
@@ -83,6 +86,7 @@ def main():
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
              "-C", f"link-arg={out / 'vive_lookup_at.o'}",
              "-C", f"link-arg={out / 'vive_lookup.o'}",
+             "-C", f"link-arg={out / 'vive_select.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
         run([out / "rust-driver"], check=True)

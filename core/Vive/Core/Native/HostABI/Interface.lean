@@ -19,6 +19,7 @@ structure ValueSignature where
   inputs : List Input
   fields : List (String × String)
   objects : List String
+  snapshots : Std.HashMap Ty String
 
 structure Interface where
   signature : String

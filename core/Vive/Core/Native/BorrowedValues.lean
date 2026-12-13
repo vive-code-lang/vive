@@ -52,7 +52,7 @@ def Values.prepare (p : Checked) (l : Layout) (inputs roots : List Ty) (label : 
   unless inputs.isEmpty do
     let publicInputs := Foreign.snapshotRecords p.records (input := true)
     for t in inputs.eraseDups do
-      unless Foreign.admitsSnapshot publicInputs t do throw "a safe Rust input needs constructible, copyable fields"
+      unless Foreign.admitsSnapshot publicInputs t do throw "a value input needs constructible, copyable fields"
   let public_ := Foreign.snapshotRecords p.records (input := false)
   for t in roots do
     unless Foreign.admitsSnapshot public_ t do throw "a value result needs public, copyable fields"

@@ -145,6 +145,10 @@ The [`lookup` worker](../tests/integration/host_text/results.vive)
 returns a variant for each exit. Only the active snapshot is ready.
 On refusal, pass `&item.out_reason` to `vive_denied`, which takes the
 value and leaves that snapshot vacant.
+A callable with constructible snapshot inputs can also return a C
+struct. The [Rust caller](../tests/integration/checked_optimizer/host_driver.rs)
+lends a `Snapshot::new(Request::Credit(amount))` to `vive_select::call`.
+After the take, `request.get()` returns `None`.
 
 ## C and Rust exports
 

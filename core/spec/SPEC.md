@@ -2984,7 +2984,7 @@ suitable storage remain the caller's responsibility.
 Select `--value-root SYMBOL` in the current source group, or include
 the symbol in the package's `native.value_roots`, to return
 `struct SYMBOL_result` by value. The first member is `bool ok`. An entry
-with a refusal payload also has `bool refused`. Next come success results
+with refusal fields also has `bool refused`. Next come success results
 in order, then refusal results that do not reuse those slots. A word
 or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
@@ -2994,7 +2994,7 @@ Both exits use the same member for a shared slot. When an implementation
 renames a slot, use the public declaration's name for the struct member
 and for an edit reported by the positional CLI.
 
-Success sets `ok`. Ordinary refusal with a payload sets `refused`.
+Success sets `ok`. Ordinary refusal with output fields sets `refused`.
 Each publishes the fields live on that exit and zeros the rest. A fault,
 entry failure or refusal without a payload returns a zero-initialized struct.
 Edited inputs and mutable views follow the publication table above.
@@ -3008,6 +3008,9 @@ can be a fresh result on either exit. Its field has the same
 `vv_snapshot_T` type as an ordinary status result. A selected snapshot
 is ready to pass to a worker. The other snapshots are vacant. Every
 constituent needs public fields or readable cases.
+A snapshot input also needs constructible fields and cases. It uses
+the status ABI's carrier pointer. A take that returns in its original
+slot restores the input's readiness in place and needs no result field.
 Owning handles require their own interfaces. `export-many` writes a matching header
 and removes its generated value header when the symbol returns to pointer
 mode. `export-local` embeds the type in its generated unit.
@@ -3030,8 +3033,10 @@ Returned loans are raw pointers or `RawSlice` descriptors. The
 `data` pointer addresses the first element and `len` counts elements.
 The safe [`bind-rust` interface](#borrowing-application-records-from-rust)
 ties each result to its lender's lifetime.
-For a snapshot the companion exposes `ready` and the typed `value`.
-Read the payload selected by `ok` or `refused`.
+Use `Snapshot::new(value)` to supply a snapshot. A read or a copy
+borrows `&Snapshot<T>`. An edit or a take borrows `&mut Snapshot<T>`.
+`get()` returns `Some(&T)` while the carrier is ready and `None`
+for a vacant carrier, including a result on the inactive exit.
 
 Two conditions make `call` unsafe. For a reachable foreign provider, the
 caller upholds its preconditions and emission requires a grant for its

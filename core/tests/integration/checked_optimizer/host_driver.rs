@@ -11,6 +11,7 @@ mod dynamic { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/dynamic.rs")); }
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_value.rs"));
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_lookup_at.rs"));
 include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_lookup.rs"));
+include!(concat!(env!("VIVE_TEST_EXPORTS"), "/vive_select.rs"));
 
 struct Binding;
 impl guarded::Host for Binding {
@@ -96,9 +97,21 @@ fn main() {
     struct Source { ready: bool, count: u64 }
     let read = |ready| unsafe { vive_lookup::call((&Source { ready, count: 9 } as *const Source).cast()) };
     use vive_lookup::values::{Missing, Reply};
-    assert!(matches!(read(false).out_reason.value, Missing::Denied));
-    let Reply::Count(item) = read(true).out_value.value else { panic!("expected count") };
+    let refused = read(false);
+    assert!(matches!(refused.out_reason.get(), Some(Missing::Denied)));
+    assert!(refused.out_value.get().is_none());
+    let found = read(true);
+    let Some(Reply::Count(item)) = found.out_value.get() else { panic!("expected count") };
     assert_eq!((item.count, item.codes.data), (9, [2, 5, 7]));
+
+    use vive_select::{Snapshot, values::{Amount, Request}};
+    let mut request = Snapshot::new(Request::Credit(Amount { index: 5 }));
+    let mut used = [1];
+    let selected = vive_select::call(&mut request, &[], &mut used);
+    assert!(selected.ok && selected.out0.field_index == 5);
+    assert_eq!(used, [5]);
+    assert!(request.get().is_none());
+    assert!(!vive_select::call(&mut request, &[], &mut used).ok);
 
     check_member_reads();
     let live = [std::cell::Cell::new(5), std::cell::Cell::new(19)];

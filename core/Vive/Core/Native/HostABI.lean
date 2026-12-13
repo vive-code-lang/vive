@@ -297,8 +297,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let member := fun (format : Ty → String) t =>
-    if host.snapshots.contains t then Snapshot.carrier t false else format t
+  let snapshots := if byValue then Std.HashMap.ofList (host.snapshots.map fun t => (t, Snapshot.carrier t false)) else {}
+  let member := fun (format : Ty → String) t => snapshots.getD t (format t)
   let members := if byValue then publication.members (member (resultCarrier layout)) else []
   let api : Prototype := ⟨symbolName, ret, params, if byValue then ("ok","bool") :: members else []⟩
   let signature := api.declare embedded
@@ -372,7 +372,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
              let fields := publication.members (member (HostView.Rust.rawResult Object.rustType))
              let views := outputs.fields.any fun (s,_) => s.ty.isView || s.ty matches .slice _
              let objects := if views then HostView.Rust.rawSlice true :: host.rustObjects else host.rustObjects
-             some ⟨host.inputs, fields, objects⟩ else none }
+             some ⟨host.inputs, fields, objects, snapshots⟩ else none }
 
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/
