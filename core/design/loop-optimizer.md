@@ -1683,10 +1683,12 @@ the original writes stop at the first incomplete cell and keep the
 earlier cells. [Ordered transfer examples](../tests/integration/ordered_loops/transfers.vive)
 
 A [bare worker](../tests/integration/checked_optimizer/HostViews.lean)
-can receive a view descriptor by address. A bulk copy or fill into a
-view checks that its writable bytes cannot overwrite a descriptor
-used on later iterations. On overlap, the original loop sees any new
-pointer or shorter length on its next access. The
+can receive a view descriptor by address. When fitting a counted
+byte loop or a group of lanes, the worker checks that no output
+view can overwrite a descriptor used by the group. Lane maps can
+then save the addresses and lengths for all their iterations.
+Bulk copies and fills use the same check. On overlap, the original
+loop sees any new pointer or shorter length on its next access. The
 [native cases](../tests/integration/checked_optimizer/host_driver.c)
 exercise both effects.
 

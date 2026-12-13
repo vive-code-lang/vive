@@ -14,6 +14,7 @@ structure Operands where
   place : Nat → String
   arg : Arg → String
   ctype : Ty → String
+  separate : Array Span → List String
 
 def word (n : Nat) := s!"UINT64_C({n})"
 
@@ -200,7 +201,7 @@ def countedGuard (e : Operands) (c : Counted) (minimum : Nat) (needsCount := tru
   let inputs := if c.fields.inputs.isEmpty then [] else [fitsWords (c.fields.inputs.map e.place) c.fields.high]
   let conditions := inputs ++ (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
     count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
-    (c.fit.separate.toList.map (spanGuard e)).eraseDups
+    (c.fit.separate.toList.map (spanGuard e)).eraseDups ++ e.separate c.spans
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
 def preflight (e : Operands) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
@@ -219,6 +220,6 @@ def clippedGuard (e : Operands) (c : Counted) : Array Statement := Id.run do
     let cap := s!"{e.place s.view}.len / {word s.width}"
     start := start.push s!"if (stop > {cap}) stop = {cap};"
   start := start.push s!"uint64_t laps = stop > {first} ? stop - {first} : 0;"
-  return start.push "if (laps) {"
+  return start.push ("if (" ++ String.intercalate " && " ("laps" :: e.separate c.spans) ++ ") {")
 
 end Vive.Core.Native.LoopOrdered

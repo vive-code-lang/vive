@@ -43,6 +43,19 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
     (e.labels root).descend (physical root) fields
   else physical i
 
+/-- Fitting or caching a stream across stores requires its descriptor to
+    stay intact. Bare workers can receive that descriptor by address. -/
+def Emitter.separateDescriptors (e : Emitter) (writes views : List Nat) : List String :=
+  if writes.isEmpty then [] else
+  let homes := views.filterMap fun view =>
+    let home := (e.sharedInput? view).getD view
+    let addressed := home < e.argumentCount && !e.supplied.val.contains home && !e.staged.val.contains home
+    if addressed || e.fieldHomes.contains home then some home else none
+  let descriptors := homes.eraseDups.map e.place
+  writes.eraseDups.flatMap fun i =>
+    let dst := e.place i
+    descriptors.map fun src => s!"!vv_byte_ranges_overlap(&{src}, sizeof({src}), {dst}.data, {dst}.len)"
+
 /-- The storage object of a value or a borrowed reference to that value. -/
 def Emitter.storagePlace (e : Emitter) (i : Nat) (ty := e.slots[i]!.ty) : String :=
   let place := e.place i

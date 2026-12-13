@@ -130,6 +130,12 @@ static void check_cell_stores(void) {
     short_view.view = (vv_mutbytes){short_view.room + offsetof(vv_mutbytes, len), 16};
     assert(!bare_fill_cells(&short_view.view, replacement, 2));
     assert(short_view.view.len == 0 && short_view.room[16] == 0x42);
+
+    const uint64_t input[2] = {UINT64_MAX, 7};
+    vv_bytes wraps = {(const uint8_t *)input, sizeof input};
+    short_view.view.len = 16;
+    assert(!bare_increment_cells(&short_view.view, &wraps, 2));
+    assert(short_view.view.len == 0 && short_view.room[16] == 0x42);
 }
 
 int main(void) {

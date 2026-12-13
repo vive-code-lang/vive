@@ -12,7 +12,12 @@ namespace Vive.Core.Native.LoopOrdered
 open Vive.C (Statement label go)
 open Instructions Loops Ordered
 
-private def operands (e : Emitter) : Operands := ⟨e.place,e.arg,e.layout.ctype⟩
+private def operands (e : Emitter) : Operands :=
+  let separate (spans : Array Span) :=
+    let writes := spans.toList.filterMap fun s =>
+      if e.proc.code[s.pc]! matches .step (.byteStore ..) .. then some s.view else none
+    e.separateDescriptors writes (spans.toList.map (·.view))
+  ⟨e.place,e.arg,e.layout.ctype,separate⟩
 
 private def doneElements (e : Emitter) (m : Elements) : Statement :=
   s!"{e.place m.read} = {e.place m.length}; {e.place m.written} = elements * {m.output.bytes}; " ++ go m.finish
@@ -108,23 +113,6 @@ private def fieldProbe (e : Emitter) (c : Counted) (pc : Nat) (body : Statement)
   -- Insert after jump renaming. On a miss resume at the original checked PC.
   return "if (!(" ++ fitsWords fields probe.high ++ ")) " ++ go pc ++ " " ++ body
 
-private def outsideView (descriptor dst : String) :=
-  s!" && !vv_byte_ranges_overlap(&{descriptor}, sizeof({descriptor}), {dst}.data, {dst}.len)"
-
-/-- A bulk transfer keeps both pointers for all laps. A store through the
-    destination may change either descriptor passed by address. -/
-private def bulkDescriptors (e : Emitter) (bulk : Bulk) : String := Id.run do
-  let .view dst := bulk.destination | return ""
-  let check := fun view =>
-    let home := (e.sharedInput? view).getD view
-    if home < e.argumentCount && !e.supplied.val.contains home && !e.staged.val.contains home ||
-        e.fieldHomes.contains home then outsideView (e.place home) (e.place dst.view)
-    else ""
-  let dest := check dst.view
-  if let .copy src := bulk.transfer then
-    if src.view != dst.view then return dest ++ check src.view
-  return dest
-
 /-- Only one instruction writes memory in this fitted loop. Its byte field
     belongs to a caller-supplied descriptor. On entry, establish that the
     descriptor itself lies outside the writable view. The original path
@@ -151,8 +139,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let ranges := operands e
   let t := c.trip
   if let some bulk := c.bulk then
-    let guard := countedGuard ranges c minimum ++ bulkDescriptors e bulk
-    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ guard ++ ") {",
+    return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ ") {",
       bulkTransfer ranges t bulk, "}", "}"]
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
@@ -203,9 +190,8 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         positions := positions.insert key name
         pure name
     sites := GuardedAccess.stream sites c holds field (some position)
-  let disjoint := descriptor.elim "" fun src => outsideView src src
   let mut body : Array Statement := if split.isSome then clippedGuard ranges c else #[
-    "{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ disjoint ++ ") {"]
+    "{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ ") {"]
   if let some src := descriptor then body := body.push s!"const vv_mutbytes {saved} = {src};"
   body := body ++ fold.toArray
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex ranges s};"

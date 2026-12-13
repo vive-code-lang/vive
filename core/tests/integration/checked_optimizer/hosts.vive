@@ -151,6 +151,10 @@ pub fn copy_cells(edit dst:mutbytes, source:bytes, count:word)
   for i in ..count
     dst.LE64[i] = source.LE64[i]
 
+pub fn increment_cells(edit dst:mutbytes, source:bytes, count:word)
+  for i in ..count
+    dst.LE64[i] = source.LE64[i] +% 1
+
 type Label = str
 type Items<T> = T[]
 type Price = word

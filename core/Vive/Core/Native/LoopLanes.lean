@@ -234,9 +234,9 @@ private def grouped? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Groupi
 
 /-- Fit the streams before dispatch. After the chosen prefix the checked
     loop resumes at the first unprocessed lap. -/
-private def ordered? (e : Emitter) (plan : Plan e.proc)
+private def ordered? (e : Emitter) (frame : LaneFrame e.proc)
     (groups : Thunk Grouping) (share branch : Bool) : Option String := do
-  let frame := e.laneFrame plan
+  let plan := frame.plan
   if let .batch width fromZero := plan.mapExtent then
     return ← fixedBatch? e frame groups.get width fromZero share
   let window := clip e frame
@@ -257,16 +257,30 @@ private def ordered? (e : Emitter) (plan : Plan e.proc)
     unit. Other targets still consume the checked, ordered lane schedule. -/
 private def renderPlan (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
   let groups := Thunk.mk fun _ => grouping plan e.slots
-  let orderedBody := (ordered? e plan groups share branch).getD "{}"
   let minimum := minimumCount plan groups minimum
   let covered := match plan.mapExtent with
     | .batch n _ => n
     | _ => 1
-  let tests := if minimum ≤ covered then [] else [enough e plan minimum]
-  let tests := tests ++ plan.cGatherTests e.slots (fun i => e.storagePlace i) e.arg e.admittedByteLoans
+  let writes := plan.body.stores.toList.map (·.window.first.view)
+  let streams := plan.body.requiredSpans.map (·.view)
+  let views := streams ++ plan.tables.map Prod.fst ++
+    plan.streams.choices.toList.map (·.alternative)
+  let stable := e.separateDescriptors writes views
+  let tests := if minimum ≤ covered && stable.isEmpty then [] else [enough e plan minimum]
+  let tests := tests ++ plan.cGatherTests e.slots (fun i => e.storagePlace i) e.arg e.admittedByteLoans ++ stable
+  let frame := e.laneFrame plan
+  -- After separation, byte stores cannot change these addresses or lengths.
+  -- A conditional input retains the binding selected by the lane plan.
+  let cached := if stable.isEmpty then [] else streams.eraseDups.filter fun i =>
+    !plan.selects i && (e.slots[i]!.ty matches .bytes | .mutbytes)
+  let saved := fun i : Nat => s!"lane_saved{i}"
+  let captures := cached.map fun i => s!"const {e.layout.ctype e.slots[i]!.ty} {saved i} = {frame.place i};\n"
+  let frame := if cached.isEmpty then frame else
+    {frame with place := fun i => if cached.contains i then saved i else frame.place i}
+  let some orderedBody := ordered? e frame groups share branch | return "{}"
   let guardLength := fun (body : String) => if tests.isEmpty then body else
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
-  return guardLength orderedBody
+  return guardLength (String.join captures ++ orderedBody)
 
 private def renderArms (e : Emitter) (split : Loops.Lanes.Split e.proc)
     (minimum : Nat) (share : Bool) : String :=
