@@ -14,11 +14,14 @@ def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isS
 
 def indexKey : Parse String := do
   let i ← take
-  if ← accept ":" then
+  let next ← peek
+  if next.text == "." || next.text == ":" then
     unless Identifier.valid i.text do syntaxError i "expected a code family"
+    let family ← referenceFields i.text
+    expect ":"
     expect ":"
     let member ← Parser.fieldLabel
-    return i.text ++ "::" ++ member.text
+    return family ++ "::" ++ member.text
   unless indexSymbol i.text do discard (number i)
   return i.text
 

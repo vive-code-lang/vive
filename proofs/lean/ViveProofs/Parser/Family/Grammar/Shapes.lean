@@ -51,7 +51,8 @@ def definitionName (kind : Bool) := if kind then "fragment-header" else "family-
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
 def values : Rules := [
-  ("relative-code", literal ":" ⋅ literal ":" ⋅ word), ("code-value", word ⋅ ref "relative-code"),
+  ("relative-code", literal ":" ⋅ literal ":" ⋅ word), ("catalog-name", symbol),
+  ("code-value", ref "catalog-name" ⋅ ref "relative-code"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
   ("code-name", ident), ("code-name", ref "reserved-word"),
   ("family-symbol", symbol ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),

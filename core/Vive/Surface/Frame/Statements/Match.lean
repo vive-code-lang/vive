@@ -302,7 +302,7 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
   if let some (record,shared) := (← get).shapes.variant? input then
     return ← variantMatch t.toSite (← expressionValue source) record shared block
   let family ← if ← accept "as" then do
-      let label ← name
+      let label ← syntaxP Surface.reference
       pure (some (label.text, ← findFamily label))
     else pure none
   let subject ← freshWord

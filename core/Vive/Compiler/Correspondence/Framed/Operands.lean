@@ -488,8 +488,8 @@ def projection (e : Expr) (target : Option String) : Read String := do
       if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
         return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
       return ← put site target raw
-    if let .name n := base then
-      if (← nameType n.text).isNone then
+    if let some n := Surface.Frame.catalogName? base then
+      if (← nameType (Surface.Frame.catalogRoot n)).isNone then
         if let some group := (← read).source.environment.codes.group? n.text then
           return ← put site target (toString group.members.size)
   namedField base f target

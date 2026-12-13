@@ -199,20 +199,19 @@ private theorem encoding (e : Vive.Surface.Frame.CodeColumns.Encoding) : Single 
   | unsigned w => cases w <;> decide
   | floating p => cases p <;> decide
 
-private theorem role_spelling {s : String} (ok : Vive.Identifier.valid (Vive.Surface.Frame.CodeColumns.familyRole s).1) :
+private theorem role_spelling {s : String} (ok : Vive.Surface.Frame.Codes.familyName (Vive.Surface.Frame.CodeColumns.familyRole s).1) :
     Single s := by
+  have safe : Single (Vive.Surface.Frame.CodeColumns.familyRole s).1 :=
+    ((Codes.familyName_iff _).mp ok).line
   by_cases tagged : s.endsWith ".mask" = true
-  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at ok
-    rw [Grammar.Lexical.name_iff] at ok
+  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at safe
     have tail := (Text.endsWith_dropRight s ".mask").mp tagged
     rw [show ".mask".length = 5 by decide] at tail
-    generalize s.dropRight 5 = key at tail ok
+    generalize s.dropRight 5 = key at tail safe
     change '\n' ∉ s.toList
     rw [tail]
-    exact List.not_mem_append (name ok) (by decide)
-  · simp only [Vive.Surface.Frame.CodeColumns.familyRole,tagged,↓reduceIte] at ok
-    rw [Grammar.Lexical.name_iff] at ok
-    exact name ok
+    exact List.not_mem_append safe (by decide)
+  · simpa [Vive.Surface.Frame.CodeColumns.familyRole,tagged] using safe
 
 theorem single_storage (s : String) : Single (Vive.Core.IR.WordWidth.storageName s) ↔ Single s := by
   by_cases eq : s = "word"

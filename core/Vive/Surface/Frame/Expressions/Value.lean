@@ -176,7 +176,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
     if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
     if args.size == 2 then
-      let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
+      let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
   if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then

@@ -7,12 +7,16 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token failAt)
 
-/-- Family substitutions produce one joined token. A source occurrence
-    consumes the family, both colon tokens and the member. -/
+/-- A family path precedes both colons and the selected member. -/
+@[simp] def writtenLabel (name : String) (extra : Nat) : List Token → Option CodeLabel
+  | a :: b :: key :: rest =>
+    if a.text = ":" ∧ b.text = ":" then some ⟨name,key.text,extra,.ordinal⟩
+    else if a.text = "." then writtenLabel (name ++ "." ++ b.text) (extra+2) (key::rest)
+    else none
+  | _ => none
+
 def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
-  let ref ← CodeLabel.joined? t.text codes <|> match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨t.text,c.text,3,.ordinal⟩ else none
-    | _ => none
+  let ref ← CodeLabel.joined? t.text codes <|> writtenLabel t.text 3 xs
   if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
       && ref.read == .ordinal && Vive.Identifier.valid ref.member then
     if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
@@ -30,21 +34,30 @@ def token (source : Token) (n : Nat) := {source with text := toString n}
 def unknown (path : String) (t : Token) (family name : String) : Except String (List Token) :=
   failAt path t.toSite "S_SYNTAX" s!"unknown code '{family}::{name}'"
 
-private theorem marker (xs : List Token) :
-    (do
-      guard (xs[0]?.any (·.text == ":") && xs[1]?.any (·.text == ":"))
-      return CodeLabel.mk name (← xs[2]?).text 3 .ordinal) =
-    (match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨name,c.text,3,.ordinal⟩ else none
-    | _ => none : Option CodeLabel) := by
-  rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c,xs⟩⟩⟩ <;> simp [guard] <;> split <;> simp_all
+private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
+    CodeLabel.written? name ts i extra = writtenLabel name extra (ts.toList.drop i) := by
+  rw [CodeLabel.written?]
+  split
+  · rename_i h
+    have one (j : Nat) (live : j < ts.size) :
+        ts.toList.drop j = ts[j] :: ts.toList.drop (j+1) :=
+      List.drop_eq_getElem_cons live
+    rw [one i (by omega),one (i+1) (by omega),one (i+2) h,writtenLabel]
+    simp only [Bool.and_eq_true,beq_iff_eq]
+    split <;> try rfl
+    split <;> try rfl
+    rw [←one (i+2) h]
+    exact marker ts (i+2) (extra+2) _
+  · rename_i h
+    have short : (ts.toList.drop i).length < 3 := by simp; omega
+    generalize ts.toList.drop i = xs at *
+    rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c,xs⟩⟩⟩ <;> simp_all; omega
+termination_by ts.size - i
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :
     Codes.codeAt? ts[i].text ts i codes = label codes ts[i] (ts.toList.drop (i+1)) := by
-  have test := marker (name := ts[i].text) (ts.toList.drop (i+1))
-  simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_zero] at test
   unfold Codes.codeAt? label
-  rw [← test]
+  rw [marker]
   simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_assoc]
   rfl
 

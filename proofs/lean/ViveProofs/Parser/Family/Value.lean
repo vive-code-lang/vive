@@ -16,25 +16,34 @@ open scoped Pass.Recursion
 def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
-  if (token next).text = ":" then
-    let member := (token (advance (advance next))).text
-    Vive.Identifier.valid key ∧ (token (advance next)).text = ":" ∧ Vive.Identifier.valid member ∧
-      key ++ "::" ++ member = v ∧ advance (advance (advance next)) = t
+  if (token next).text = "." ∨ (token next).text = ":" then
+    Vive.Identifier.valid key ∧ ∃ xs u, Fields next xs u ∧
+      (token u).text = ":" ∧ (token (advance u)).text = ":" ∧
+      Vive.Identifier.valid (token (advance (advance u))).text ∧
+      spelling key xs ++ "::" ++ (token (advance (advance u))).text = v ∧ advance (advance (advance u)) = t
   else (Frame.Family.indexSymbol key ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
 
 theorem indexKey_iff : Reads Frame.Family.indexKey s v t ↔ IndexKey s v t := by
-  simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take]
-  by_cases colon : (token (advance s)).text = ":"
-  · simp [colon,reads_ite,Parser.fieldLabel,and_assoc,exists_and_left]
-    intros; exact and_comm
-  · by_cases named : Frame.Family.indexSymbol (token s).text <;>
-      simp [colon,named,reads_ite,reads_discard,integer_read,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
+  simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take,reads_peek]
+  by_cases colon : (token (advance s)).text = "." ∨ (token (advance s)).text = ":"
+  · simp [colon,reads_ite,Parser.fieldLabel,referenceFields_iff,and_assoc,exists_and_left]
+    constructor
+    · rintro (⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,c,stop,spelled⟩ | ⟨no,no',_⟩)
+      · exact ⟨valid,xs,u,fs,a,b,c,spelled,stop⟩
+      · exact (colon.elim no no').elim
+    · rintro ⟨valid,xs,u,fs,a,b,c,spelled,stop⟩
+      exact .inl ⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,c,stop,spelled⟩
+  · have nd : (token (advance s)).text ≠ "." := fun h => colon (.inl h)
+    have nc : (token (advance s)).text ≠ ":" := fun h => colon (.inr h)
+    by_cases named : Frame.Family.indexSymbol (token s).text <;>
+      simp [nd,nc,named,reads_ite,reads_discard,integer_read,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
     intros; exact and_comm
 
 theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
   simp only [IndexKey] at h
   split at h
-  · rw [←h.2.2.2.2]; exact ((Span.advance.trans .advance).trans .advance).trans .advance
+  · obtain ⟨_,_,_,fields,_,_,_,_,rfl⟩ := h
+    exact (((Span.advance.trans fields.span).trans .advance).trans .advance).trans .advance
   · rw [←h.2.2]; exact .advance
 
 def Index (s : Cursor) (v : String) (t : Cursor) :=

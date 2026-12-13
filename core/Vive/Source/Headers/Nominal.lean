@@ -21,7 +21,7 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
     if word.startsWith ".." then
       let name := (word.drop 2).takeWhile (· != ':')
       let suffix := word.drop (2 + name.length)
-      unless Identifier.valid name && suffix.length > 1 do line.problem "expected ..Collection:Type"
+      unless Frame.Codes.familyName name && suffix.length > 1 do line.problem "expected ..Collection:Type"
       let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
       let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
       if rows.isEmpty then line.problem s!"expected fields from '{name}'"

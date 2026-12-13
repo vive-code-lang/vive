@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CodeColumns.Values
 import ViveProofs.Codes.Qualified
-import ViveProofs.Text.Split
+import ViveProofs.Text.Qualified
 import ViveProofs.Text.Suffix
 
 namespace ViveProofs.CodeColumns
@@ -35,19 +35,19 @@ def MemberValue (codes : Codes) (f : String) (mask : Bool) (raw : String) (n : N
     else ∃ i, Codes.lookup codes f raw = some i ∧ i < 64 ∧ n = 1 <<< i
   else Codes.lookup codes f raw = some n
 
-theorem storage_name (present : (storage ty).2 = some role) : Name role.1 := by
+theorem storage_name (present : (storage ty).2 = some role) : Codes.FamilyName role.1 := by
   simp only [storage] at present
   split at present
   · rename_i width tail parts
     split at present
     · rename_i ok
       have eq : familyRole (tail.dropRight 1) = role := Option.some.inj present
-      rw [← eq, ← name_iff]
+      rw [← eq, ← Codes.familyName_iff]
       exact (Bool.and_eq_true_iff.mp ok).2
     · contradiction
   · contradiction
 
-theorem Assign.name (x : Assign raw col) (family : col.2 = some role) : Name role.1 := by
+theorem Assign.name (x : Assign raw col) (family : col.2 = some role) : Codes.FamilyName role.1 := by
   obtain ⟨_,_,_,rfl⟩ := x
   exact storage_name family
 
@@ -55,31 +55,26 @@ theorem noDot (h : Name k) : '.' ∉ k.toList := h.excludes (by
   unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   decide)
 
-private theorem namedLabel (family : Name f) (member : Name m) :
+private theorem namedLabel (family : Codes.FamilyName f) (member : Name m) :
     CodeLabel.joined? (f ++ "::" ++ m) = some ⟨f,m,0,.ordinal⟩ := by
-  have colon : (f ++ "::" ++ m).contains ':' := (Text.contains_iff ..).mpr (by simp)
-  have single : (f ++ "::" ++ m).splitOn "." = [f ++ "::" ++ m] :=
-    (Text.splitOn_one _ '.').mpr ⟨rfl,by simp; exact ⟨noDot family,noDot member⟩⟩
-  simp [CodeLabel.joined?,colon,single,Codes.joined family member,guard]
+  simp [CodeLabel.joined?,Codes.parts family (Codes.plain member),Text.unqualified (noDot member),
+    (name_iff _).mpr member,guard]
 
-private theorem maskLabel (family : Name f) (member : Name m) :
+private theorem maskLabel (family : Codes.FamilyName f) (member : Name m) :
     CodeLabel.joined? (f ++ "::" ++ m ++ ".mask") = some ⟨f,m,0,.mask⟩ := by
-  have colon : (f ++ "::" ++ m ++ ".mask").contains ':' := (Text.contains_iff ..).mpr (by simp)
-  have pair : (f ++ "::" ++ m ++ ".mask").splitOn "." = [f ++ "::" ++ m,"mask"] :=
-    (Text.splitOn_two _ '.').mpr ⟨by simp,by simp; exact ⟨noDot family,noDot member⟩,by decide⟩
-  simp [CodeLabel.joined?,colon,pair,Codes.joined family member,CodeRead.suffix?,(name_iff _).mpr member,guard]
+  have suffix_ : Vive.Identifier.qualified (m ++ ".mask") = some (m,"mask") := by
+    simpa [String.append_assoc] using Text.qualified_join (q:=m) (label:="mask") (by decide)
+  have parts := Codes.parts family (member:=m ++ ".mask") (by simp; exact Codes.plain member)
+  rw [String.append_assoc (f ++ "::")]
+  simp [CodeLabel.joined?,parts,suffix_,CodeRead.suffix?,(name_iff _).mpr member,guard]
 
-private theorem emptyLabel (family : Name f) : CodeLabel.joined? (f ++ "::[]") = none := by
-  have colon : (f ++ "::[]").contains ':' := (Text.contains_iff ..).mpr (by simp)
-  have single : (f ++ "::[]").splitOn "." = [f ++ "::[]"] :=
-    (Text.splitOn_one _ '.').mpr ⟨rfl,by simp; exact noDot family⟩
-  have split_ : (f ++ "::[]").splitOn "::" = [f,"[]"] := by
-    simpa [String.append_assoc] using Codes.split f "[]" (Codes.plain family) (by decide)
-  have absent : Codes.qualified? (f ++ "::[]") = none := by
-    simp [Codes.qualified?,colon,split_,show Vive.Identifier.valid "[]" = false by decide,guard]
-  simp [CodeLabel.joined?,colon,single,absent,guard]
+private theorem emptyLabel (family : Codes.FamilyName f) : CodeLabel.joined? (f ++ "::[]") = none := by
+  have parts : Codes.parts? (f ++ "::[]") = some (f,"[]") := by
+    simpa [String.append_assoc] using Codes.parts family (member:="[]") (by decide)
+  simp [CodeLabel.joined?,parts,Text.unqualified (s:="[]") (by decide),
+    show Vive.Identifier.valid "[]" = false by decide,guard]
 
-theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Name f) :
+theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
     Value codes tagged n ↔ MemberValue codes f mask raw n := by
   cases mask
   · obtain ⟨member,rfl⟩ := x
@@ -97,7 +92,7 @@ theorem Select.meaning (x : Select (some (f,mask)) raw tagged) (family : Name f)
       simp [Value,maskLabel family member,MemberValue,zero]
 
 /-- A family cell encodes its selected member at the declared width. -/
-theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Name f) :
+theorem Select.value (x : Select (some (f,mask)) raw tagged) (family : Codes.FamilyName f) :
     cell codes site ⟨name,.unsigned w⟩ tagged = .ok out ↔
       ∃ n, MemberValue codes f mask raw n ∧ n < 2^w.bits ∧ out = toString n := by
   rw [number_iff]

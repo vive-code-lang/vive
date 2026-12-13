@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Projection.Rows
 import ViveProofs.CodeColumns.Cells
+import ViveProofs.Text.Qualified
 import ViveProofs.CoreSyntax.Layouts.Order
 
 /-! A projected splice selects one visible byte column. The result
@@ -58,7 +59,7 @@ theorem rendered {label token name : String}
   exact ⟨cs,j,parts.toList,cols,key,bytes,Matches.array (fun row hex => value attrs j row hex bytes) read,rfl⟩
 
 def Joined (codes : Codes) (label token : String) :=
-  ∃ family field group attrs d, label.splitOn "." = [family,field] ∧
+  ∃ family field group attrs d, (label = family ++ "." ++ field ∧ '.' ∉ field.toList) ∧
     codes.group? family = some group ∧ group.attributes = some attrs ∧
     Vive.Surface.Frame.CodeColumns.readAttributes attrs = .ok d ∧
     Rendered attrs d (d.header.words[1]! ++ "_" ++ field) token
@@ -73,7 +74,7 @@ theorem joined {label token : String} (h : Vive.Surface.Frame.CodeColumns.joined
   split at h <;> try contradiction
   rename_i attrs schema
   obtain ⟨d,body,h⟩ := bind_ok h
-  exact ⟨family,field,group,attrs,d,key,visible,schema,body,rendered h⟩
+  exact ⟨family,field,group,attrs,d,Text.qualified_iff.mp key,visible,schema,body,rendered h⟩
 
 def Single (attrs : CodeGroup.Attributes) (index : Nat) (d : Vive.Source.Declaration) :=
   ∃ row, attrs.declaration.body[index+1]? = some row ∧

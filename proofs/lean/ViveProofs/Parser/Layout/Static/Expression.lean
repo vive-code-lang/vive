@@ -98,7 +98,7 @@ private theorem constantProperty_iff : Frame.StaticWord.constantProperty e = .ok
   · simp [pure,Except.pure]
 
 def LengthName (e : Expr) (name : String) :=
-  ∃ t key, e = .field (.name t) key ∧ key.text = "len" ∧ Vive.Identifier.valid t.text ∧ t.text = name
+  ∃ t key book, e = .field t key ∧ key.text = "len" ∧ Frame.catalogName? t = some book ∧ book.text = name
 
 private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ LengthName e name := by
   constructor
@@ -108,9 +108,9 @@ private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ 
     rename_i t key
     split at h <;> try contradiction
     rename_i test
-    simp only [Bool.and_eq_true,beq_iff_eq] at test
-    exact ⟨t,key,rfl,test.1,test.2,Option.some.inj h⟩
-  · rintro ⟨t,key,rfl,mark,valid,rfl⟩
+    obtain ⟨book,valid,eq⟩ := Option.map_eq_some.mp h
+    exact ⟨t,key,book,rfl,eq_of_beq test,valid,eq⟩
+  · rintro ⟨t,key,book,rfl,mark,valid,rfl⟩
     simp [Frame.StaticWord.lengthName?,mark,valid]
 
 def Property (books : Frame.DeclarationFamily.BookSource) (e : Expr) (v : Int) :=

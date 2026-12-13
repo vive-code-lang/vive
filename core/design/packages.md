@@ -724,9 +724,9 @@ fn is_blue(tag:word) -> yes:word
     _ => fail
 ```
 
-In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
+In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Publish a family with `pub codes`. After `import palette as p`, use `p.Color::Blue`. Select `Color` explicitly to use its short name. Two files can publish different families called `Color` under distinct qualifiers. C macro names must be unique across the linked sources.
 
-Use `array<u32,Color.len>` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `array<u32,Color::Blue>` is exactly `array<u32,2>`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
+Use `u32[Color.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
 
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
 

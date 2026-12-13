@@ -96,14 +96,14 @@ def Parts (group : CodeGroup) (args : Array Expr) (child : Fin args.size → Int
   else Each (fun i => Selected group args[i.val] (child i)) (List.finRange args.size).tail parts
 
 def Value (books : DeclarationFamily.BookSource) (args : Array Expr) (child : Fin args.size → Int → Prop) (v : Int) :=
-  ∃ book codes group parts, args[0]?.bind Expr.bareName? = some book ∧ books.get = .ok codes ∧
+  ∃ book codes group parts, args[0]?.bind catalogName? = some book ∧ books.get = .ok codes ∧
     codes.group? book.text = some group ∧ Parts group args child parts ∧ Int.ofNat (join parts) = v
 
 theorem value_iff {args : Array Expr} {read : Fin args.size → Except String Int}
     {child : Fin args.size → Int → Prop} (val : ∀ i w, read i = .ok w ↔ child i w) :
     applyMask books path op args read = .ok v ↔ Value books args child v := by
   unfold applyMask Value
-  cases args[0]?.bind Expr.bareName? with
+  cases args[0]?.bind catalogName? with
   | none => simp [failAt]
   | some book =>
     simp only [bind_result,located,Option.some.injEq,exists_eq_left',exists_and_left]

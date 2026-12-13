@@ -37,8 +37,9 @@ private theorem dotted (fields : Fields s xs t) (h : Stream s) (base_ : Single f
 private theorem key (q : IndexKey s v t) (h : Stream s) : Single v := by
   simp only [IndexKey] at q
   split at q
-  · rw [←q.2.2.2.1]
-    exact (h.here.append (by decide : Single "::")).append h.advance.advance.advance.here
+  · obtain ⟨_,_,_,fields,_,_,_,rfl,_⟩ := q
+    exact ((dotted fields h.advance h.here).append (by decide : Single "::")).append
+      (h.advance.span fields.span).advance.advance.here
   · rw [←q.2.1]; exact h.here
 
 private theorem indexWord (q : Index s v t) (h : Stream s) : Single v := by

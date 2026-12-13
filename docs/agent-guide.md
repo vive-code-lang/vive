@@ -1286,6 +1286,7 @@ The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capt
 ### Codes and lookup tables
 
 Prefix `codes`, `table` and their `static` forms with `pub` to export rows and any lookup.
+After `import palette as p`, read `p.Color::Blue`, `p.Color.width[i]` or `p.Color.len`. Iterate `p.Sizes` with `static for`.
 
 `operations.vive`
 

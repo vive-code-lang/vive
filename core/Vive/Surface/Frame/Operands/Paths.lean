@@ -39,6 +39,13 @@ where
     | .field base field, fields => collect base (field.text :: fields)
     | base, fields => (base,fields)
 
+def catalogName? (src : Expr) : Option Token := do
+  let (root,fields) ← src.namedSelector?
+  guard (Identifier.valid root.text)
+  return {root with text := ".".intercalate (root.text :: fields)}
+
+def catalogRoot (t : Token) := t.text.takeWhile (· != '.')
+
 def residentRoot : Expr → Expr
   | .window root .. => root
   | arg => arg

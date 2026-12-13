@@ -164,6 +164,37 @@ fn caller -> size total width:word
 """
         assert observe(self.export(source, [])) == (2, 2, 12)
 
+    def test_qualified_catalog_selectors(self):
+        (self.work / "palette.vive").write_text("""pub codes Color columns width:u8
+  Red 4
+  Blue 9
+pub static table Sizes
+  small 3, large 5
+""")
+        fn = self.export("""import palette as p
+codes Order columns tag:u8<p.Color> bits:u8<p.Color.mask>
+  First Blue Red
+  Second Red Blue
+type Pixels = u8[p.Color.len]
+record Pair repr C ..p.Sizes:u8 derive copy forget
+pub fn caller(i:word) -> widths lengths flags:word
+  total := 0
+  static for key n in p.Sizes
+    total += n
+  static w := p.Color::Blue.width
+  static blue := nameof(p.Color, 1)
+  label := nameof(p.Color, i)
+  bits := maskof(p.Color Blue)
+  width := total + w + p.Color.width[i]
+  size := label.len + p.Color::{blue} + sizeof<Pixels>() + sizeof<Pair>() + p.Color.len
+  match i as p.Color
+    Red => return width, size, bits
+    Blue => return width, size, Order.tag[0] + Order.bits[1]
+    _ => fail
+""", [WORD])
+        assert observe(fn, 0) == (21, 10, 2)
+        assert observe(fn, 1) == (26, 11, 3)
+
     def test_exported_projection_keeps_source_rows_private(self):
         (self.work / "provider.vive").write_text("""static table Hidden
   Fast 7

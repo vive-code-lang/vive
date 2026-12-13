@@ -262,7 +262,7 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
 
 private def matchSubject : Parse (Expr × Option String) := do
   let expr ← Surface.Frame.valueExpression
-  if ← Surface.accept "as" then return (expr,some (← Surface.take).text)
+  if ← Surface.accept "as" then return (expr,some (← Surface.reference).text)
   return (expr,none)
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) (total := false) : Read Unit := do

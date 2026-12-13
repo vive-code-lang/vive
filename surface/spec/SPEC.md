@@ -1838,6 +1838,10 @@ Code families and static tables are private to their defining file.
 Write `pub codes`, `pub static codes` or `pub static table` to
 publish the declaration. A requested lookup has its family's visibility.
 Generating rows from a private table keeps the source table private.
+After `import palette as p`, use `p.Color::Blue` for the member,
+`p.Color.width[i]` for a column and `static for n in p.Sizes` for
+table rows. The same qualified names work in array counts, field
+spreads, code columns, `match`, `maskof` and `nameof`.
 
 A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. Spaces on either side of the member’s `=` are optional, so `Wait = 7` has the same value. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
 
