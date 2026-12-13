@@ -30,6 +30,11 @@ class CustodyEntries(unittest.TestCase):
                 start = next(i for i, line in enumerate(lines) if f'fn {entry}(' in line)
                 offset = next(i for i in range(start, len(lines)) if lines[i].strip() == HEADS[selection])
                 site = inspect(CLIENT, offset + 1, entry=entry)[0]
+                if selection == 'idle-while-continue':
+                    self.assertFalse(site['reachable'])
+                    self.assertIsNone(site['slots'])
+                    self.assertEqual(site['owners'], row['live'])
+                    continue
                 readers = [s for s in site['slots'] if s['type'].endswith('Reader') and s['name'] in site['owners']]
                 self.assertEqual([s['sourceName'] for s in readers],
                                  [ORACLE['bindings'][key]['name'] for key in row['live']])
