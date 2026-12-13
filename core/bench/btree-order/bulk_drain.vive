@@ -1,37 +1,21 @@
-import std.btree_set (BTreeSet, BTreeSetIntoIter, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty)
-import std.btree (BTreeIntoIter, BTreeMap, btree_into_iter, btree_into_next, btree_into_release_empty)
-import std.key_value (KeyValue)
+import std.btree_set (BTreeSet, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty)
+import std.btree (BTreeMap, btree_into_iter, btree_into_next, btree_into_release_empty)
 
-pub proc bulk_drain_map in tree:BTreeMap<word,word> h:word ok h err h
-  locals iter:BTreeIntoIter<word,word> pair:KeyValue<word,word> k:word v:word
-open:
-  call btree_into_iter<word,word> tree iter else open
-next:
-  call btree_into_next<word,word> iter pair else close
-  unpack pair k v
-  mul h h 33
-  add h h k
-  mul h h 33
-  add h h v
-  drop k
-  drop v
-  jump next
-close:
-  call btree_into_release_empty<word,word> iter else next
-  return ok
-end
+arithmetic wrapping
 
-pub proc bulk_drain_set in tree:BTreeSet<word> h:word ok h err h
-  locals iter:BTreeSetIntoIter<word> k:word
-open:
-  call btree_set_into_iter<word> tree iter else open
-next:
-  call btree_set_into_next<word> iter k else close
-  mul h h 33
-  add h h k
-  drop k
-  jump next
-close:
-  call btree_set_into_release_empty<word> iter else next
-  return ok
-end
+pub fn bulk_drain_map take tree:BTreeMap<word,word> edit h:word
+  open:
+  invoke btree_into_iter tree iter else open
+  next:
+  while try invoke btree_into_next(edit iter, pair)
+    unpack pair key value
+    h = (h * 33 + key) * 33 + value
+  invoke btree_into_release_empty iter else next
+
+pub fn bulk_drain_set take tree:BTreeSet<word> edit h:word
+  open:
+  invoke btree_set_into_iter tree iter else open
+  next:
+  while try invoke btree_set_into_next(edit iter, key)
+    h = h * 33 + key
+  invoke btree_set_into_release_empty iter else next
