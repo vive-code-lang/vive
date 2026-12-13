@@ -209,14 +209,27 @@ def _owners(files, owner, words, rows):
                     # A nested expansion can choose a binding through an input.
                     home.syntax.add(name)
 
-        for pos, (name, opened) in src.trace("frame_alias"):
-            site = f"{src.path}:{src.position(pos)[0]}"
+        local_aliases = set()
+        for pos, (name, opened, path) in src.trace("frame_alias"):
+            line = src.position(pos)[0]
+            site = f"{src.path}:{line}"
             home = owner.get(site)
-            if not home or rows[site][1][0].text != "place":
+            if not home:
+                continue
+            local_aliases.add((src.template_lines[line], name, path))
+            if rows[site][1][0].text != "place":
                 continue
             if name.isidentifier() and (opened or name in words[site]):
                 home.share({name})
             binding(pos, name, True)
+        # Workers carry the underlying slot. A captured field needs its
+        # written name. A projection introduced by a local loop stays local.
+        for pos, (name, path) in src.trace("alias_read"):
+            line = src.position(pos)[0]
+            site = f"{src.path}:{line}"
+            if (home := owner.get(site)) and name in words[site]:
+                if (src.template_lines[line], name, path) not in local_aliases:
+                    home.share({name})
         for pos, name in src.trace("frame_scratch"):
             site = f"{src.path}:{src.position(pos)[0]}"
             if (home := owner.get(site)) and name in home.written and name not in home.bound:

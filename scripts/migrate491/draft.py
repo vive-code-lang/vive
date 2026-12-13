@@ -130,7 +130,7 @@ class Draft(Source):
                 filename, (line, column) = site["argument"] if argument else site
                 if name in ("shared_roles", "column_schemas", "signature_read", "all_fields"):
                     payload = (filename, line), payload
-                single = name in ("columns", "bare_members", "member_prefixes", "member_shadows", "byte_writers")
+                single = name in ("alias_read", "columns", "bare_members", "member_prefixes", "member_shadows", "byte_writers")
                 path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)
                 src = sources.get(path)
                 if src:

@@ -33,7 +33,21 @@
 @@ -112,3 +112,6 @@
    for (alias,path) in names do
 +    let site := Lean.toJson (s.cursor.path, alias.line, alias.column)
-+    let key := Lean.toJson (alias.text,!(b.names matches .alias _))
++    let key := Lean.Json.arr #[.str alias.text,.bool (!(b.names matches .alias _)),.str path.spelling]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_alias", site, key]).compress)
      if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
      modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -28,7 +28,10 @@
+ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
+   match if t.isColumn then none else c.fieldNames[t.text]? with
+   | none => .name t
+-  | some path => path.expression t
++  | some path =>
++    let site := Lean.toJson (c.path, t.line, t.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "alias_read",site,Lean.toJson (t.text,path.spelling)]).compress)
++    path.expression t
+ 
+ def Cursor.hasPlace (c : Cursor) (name : String) :=
+   c.placeNames.contains name || c.procedureNames.contains name
