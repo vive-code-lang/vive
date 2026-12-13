@@ -18,6 +18,8 @@ private fn paint(edit color:Color, edit rows:buffer<word>):word
 private fn tagged(before:word, count:word, cap:word, first:word, item:Part, last:word):word
   guard count == 0, cap == 0
   return before *% 1000 +% first *% 100 +% item.n *% 10 +% last
+private fn fields(item:Part, first:word, data:u8[2], last:word):word
+  return item.n *% 1000 +% first *% 100 +% word(data[0]) *% 10 +% last
 private fn clear(edit dst:Part, shadow:Part):word
   dst.n = 0
   return shadow.n
@@ -39,4 +41,8 @@ fn main():word
   using rows:buffer<word> = ..0
   f := tagged(color.tag, rows.len, rows.capacity, paint(edit color, edit rows)?, box.item, change(edit box)?)?
   guard d == 1223, e == 3445, f == 156
+  g := fields(..box, first:change(edit box)?, last:change(edit box)?)?
+  place pair = box
+  h := fields(..pair, item:box.item, first:change(edit box)?, last:change(edit box)?)?
+  guard g == 6778, h == 9000
   return result

@@ -109,7 +109,8 @@ def rewrite(src):
     sites = defaultdict(set)
     projected = set()
     for offset, (kind, roles) in src.trace("forwarding"):
-        sites[offset].add((kind, tuple(map(tuple, roles))))
+        roles = tuple((name, src.saved_fields.get((offset, name), value)) for name, value in roles)
+        sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
     index = {t.start: i for i, t in enumerate(src.tokens)}

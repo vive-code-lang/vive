@@ -38,11 +38,30 @@ def _arguments(tokens):
     return args, []
 
 
+def _expanded(args, forwards):
+    """Pair each draft input with its written override or the field range supplying it."""
+    pending = iter(args)
+    written = []
+    for arg in pending:
+        roles = forwards.get(arg[0].start) if arg and arg[0].text == ".." else None
+        if roles is None:
+            written.append((arg, None))
+            continue
+        root = "".join(t.text for t in arg[1:] if t.text != "..")
+        for name, value in roles:
+            if value == "":
+                written.append((next(pending), None))
+            else:
+                expression = value or f"{root}.{name}"
+                written.append((arg, (arg[0].start, name, expression)))
+    return written
+
+
 def _rewrite(src, offset, event, args, suffix, names, receiver):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
     computed = event["late"] or last_copy > 0 or any(kind in ("value", "selected") for kind, _ in fields)
-    computed |= any(t.text == "(" for arg in args for t in arg)
+    computed |= any(t.text == "(" for arg, _ in args for t in arg)
     # A receiver at position zero is independent of any later defaults or forwarding.
     only_receiver = receiver and last_copy == 1 and not (event["late"] or event["tested"])
     if computed and not only_receiver and len(args) != len(fields):
@@ -52,6 +71,13 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         args, fields = args[:last_copy], fields[:last_copy]
     steps, checks, moves = [], [], []
     bounds = {}
+
+    def fresh():
+        i = len(steps)
+        while (name := f"_arg{i}") in names:
+            i += 1
+        names.add(name)
+        return name
 
     def hold(ts, ty="word", required=False):
         a, b = ts[0].start, ts[-1].end
@@ -64,10 +90,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
             return bounds[plain]
         if ty and ty not in ("word", "bool", "f32", "f64", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64"):
             raise ValueError("bind the argument in its original type before this call")
-        i = len(steps)
-        while (name := f"_arg{i}") in names:
-            i += 1
-        names.add(name)
+        name = fresh()
         if plain:
             bounds[plain] = name
         else:
@@ -78,12 +101,17 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         return name
 
     windows = 0
-    for i, arg in enumerate(args):
+    for i, (arg, forwarded) in enumerate(args):
         kind, ty = fields[i] if computed else ("place", "")
         if len(arg) > 1 and arg[1].text == ":":
             arg = arg[2:]
         if kind == "selected":
             raise ValueError("preserve the selected place while staging this call")
+        if forwarded and kind in ("snapshot", "field", "value"):
+            site, role, expression = forwarded
+            name = src.saved_fields[site, role] = fresh()
+            steps.append((f"{name} := {expression}", 0, 0))
+            continue
         if kind in ("snapshot", "field"):
             if arg[0].text == "..":
                 src.replace(arg[0].start, arg[-1].end, ty)
@@ -205,6 +233,7 @@ def rewrite(src):
     if not events:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
+    forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     rows = defaultdict(list)
     names = set()
     for token in src.tokens:
@@ -231,6 +260,8 @@ def rewrite(src):
             args, suffix = _arguments(row[i:])
             if receiver:
                 args = [receiver, *args] if args != [[]] else [receiver]
+            if stage is _rewrite:
+                args = _expanded(args, forwards)
             stage(src, at, event, args, suffix, names, receiver)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
