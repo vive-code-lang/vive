@@ -2,6 +2,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.SlotRelation
 import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.Interleaving.Values
 
 namespace Vive.Core.Reference.Interleaving
@@ -17,15 +18,15 @@ inductive Cell where
   | slice (i : Nat) (fields : Fields)
   | derived (i : Nat) (fields : Fields)
   | words (i : Nat)
-  | bytes (i : Nat) (write : Bool)
-  | alias (i : Nat)
+  | bytes (i : Nat) (write : Bool) (width : Nat)
+  | alias (i width : Nat)
   | owned (i : Nat)
   | boxed (i : Nat)
   | payload (i : Nat)
   deriving DecidableEq, Hashable, Inhabited, Repr
 
 def Cell.token : Cell → Option Nat
-  | .reference i _ | .slice i _ | .words i | .bytes i _ | .owned i | .boxed i | .payload i => some i
+  | .reference i _ | .slice i _ | .words i | .bytes i _ _ | .owned i | .boxed i | .payload i => some i
   | _ => none
 
 def Cell.present (c : Cell) := c != .empty
@@ -35,11 +36,11 @@ def Cell.fields? : Cell → Option Fields
   | _ => none
 
 def Cell.view? : Cell → Option Nat
-  | .bytes i _ | .alias i => some i
+  | .bytes i _ _ | .alias i _ => some i
   | _ => none
 
 def Cell.shared? : Cell → Option Nat
-  | .bytes i false | .alias i => some i
+  | .bytes i false _ | .alias i _ => some i
   | _ => none
 
 def Cell.data? : Cell → Option Entry.Data
@@ -48,6 +49,27 @@ def Cell.data? : Cell → Option Entry.Data
   | _ => none
 
 abbrev Row := Array Cell
+
+/-- The stored length of a typed descriptor counts objects. Permissions
+    cover the full byte extent, even when a worker only reads one field. -/
+def Cell.width : Cell → Nat
+  | .bytes _ _ n | .alias _ n => n
+  | _ => 1
+
+abbrev Widths := Nat → Nat
+
+def widths (row : Row) : Widths := fun i => row[i]!.width
+
+def extent (width : Nat) (v : ByteView) := Objects.scale v (max 1 width)
+
+@[simp] theorem extent_bytes (v : ByteView) : extent 1 v = v := by simp [extent]
+
+theorem extent_contains (n : Nat) (v : ByteView) : ByteOrigin.Within (extent n v) v := by
+  simpa [extent] using Objects.scaled (.refl v) (max 1 n) 1 (by omega) (by omega)
+
+theorem extent_within (n : Nat) (part : ByteOrigin.Within v w) :
+    ByteOrigin.Within (extent n v) (extent n w) :=
+  Objects.scaled part _ _ (by omega) (by omega)
 
 def tokens (a : Row) := a.toList.filterMap Cell.token
 
@@ -92,8 +114,10 @@ def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i 
   if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
-  | .bytes => .bytes i false
-  | .mutbytes => .bytes i true
+  | .bytes => .bytes i false 1
+  | .mutbytes => .bytes i true 1
+  | .packedBytes w _ => .bytes i w 1
+  | .view _ t => .bytes i false (objectWidth records t)
   | .span | .owner => .words i
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
@@ -117,8 +141,8 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
     cases ty <;> first | contradiction | rfl
   · exact .inl rfl
 
-theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
-    (q.decl.slots[i]!.ty == .mutbytes) = true := by
+theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true 1) :
+    (q.decl.slots[i]!.ty.byteCarrier == .mutbytes) = true := by
   have inside : i < (inputs p q).size := by
     by_cases h : i < (inputs p q).size
     · exact h
@@ -129,9 +153,10 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
   rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
   simp only [Proc.slots,List.getElem_append_left arg]
   split at grant <;> try contradiction
-  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
-      (ty == .mutbytes) = true := by
+  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true 1) :
+      (ty.byteCarrier == .mutbytes) = true := by
     cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> repeat' (first | contradiction | split at w)
+    all_goals simp_all [Ty.byteCarrier,Ty.bytesOf]
   exact fromKind grant
 
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
@@ -144,7 +169,7 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
       ∀ (index : Nat) v, (xs.toSubarray lo hi)[index]? = some v → fields.accepts v
   | .derived i fields => ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
       (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
-  | .bytes i _ | .alias i => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
+  | .bytes i _ _ | .alias i _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
   | .words i => value = args[i]! ∧ ((∃ xs, value = some (.span xs)) ∨ (∃ id xs, value = some (.owner id xs)))
   | .owned i => value = args[i]! ∧ value.isSome = true
   | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
@@ -208,7 +233,7 @@ theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args 
     Creating a copy never duplicates the input's linear token. -/
 private def initializedCell (a : Row) (slot : Slot) :=
   match slot.byteSource with
-  | some (.input i) => a[i]!.shared?.elim Cell.empty Cell.alias
+  | some (.input i) => a[i]!.shared?.elim Cell.empty (fun root => .alias root a[i]!.width)
   | _ => Cell.empty
 
 def knownLocals (q : CheckedProc) (row : Row) := q.decl.locals.all fun slot =>
@@ -233,7 +258,7 @@ theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
     | input j =>
       have shape := h.slot j
       cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
-      case bytes k write =>
+      case bytes k write n =>
         cases write <;> try contradiction
         rw [ty] at shape
         obtain ⟨v,hv,original⟩ := shape
@@ -255,16 +280,16 @@ theorem Realizes.vacate (h : Realizes args a s) (xs : List Nat) :
     Realizes args (vacate a xs) (moveArgs s xs) :=
   SlotRelation.clear h xs Cell.empty none rfl
 
-def reads (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
-  ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers v r i
+def reads (sizes : Widths) (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
+  ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers (extent (sizes pos) v) r i
 
 def writes (row : Row) (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
-  ∃ (pos : Nat) (v : ByteView), row[pos]! = .bytes pos true ∧ args[pos]! = some (.byteView v) ∧ covers v r i
+  ∃ (pos : Nat) (v : ByteView), row[pos]! = .bytes pos true 1 ∧ args[pos]! = some (.byteView v) ∧ covers v r i
 
-def Backed (args : Slots) (m : Memory) : Prop :=
-  ∀ (i : Nat) v, args[i]! = some (.byteView v) → valid m v
+def Backed (sizes : Widths) (args : Slots) (m : Memory) : Prop :=
+  ∀ (i : Nat) v, args[i]! = some (.byteView v) → valid m (extent (sizes i) v)
 
-theorem Backed.kept (held : Backed args m) (step : Confined allowed m n) : Backed args n :=
+theorem Backed.kept (held : Backed sizes args m) (step : Confined allowed m n) : Backed sizes args n :=
   fun i v h => step.valid (held i v h)
 
 end Vive.Core.Reference.Interleaving

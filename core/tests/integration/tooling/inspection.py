@@ -376,13 +376,26 @@ pub fn enclosing() -> n !{spawn}
 def joined_workers():
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
     for name in ("outcomes", "sum_byte", "sum_point", "word_pair", "snapshot_point", "joined_steps", "split_heads",
-                 "split_marks", "distribute", "paint_jobs"):
+                 "split_marks", "distribute", "paint_jobs", "weighted_pair"):
         assert jobs[name]["workerSeparation"]["status"] == "proved", jobs[name]["workerSeparation"]
         assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
         assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
         assert jobs[name]["scheduledReturn"]["status"] == "proved", jobs[name]
+    with tempfile.TemporaryDirectory() as temp:
+        source = Path(temp) / "windows.vive"
+        source.write_text("""fn stamp(edit dst:mutbytes<u16be>)
+  dst[0] = 42
+fn head(rows:view<word>):word
+  return rows[0]
+pub fn pair(edit dst:mutbytes<u16be>, rows:view<word>, lo hi:word):word !{spawn}
+  invoke parallel stamp(edit dst) | head(rows[lo..hi], n)?
+  return n
+""")
+        window, = query("coverage", source)["exports"]
+        for k in ("interleaving", "dispatchEntry"):
+            assert window["proofs"][k]["status"] == "proved", window["proofs"][k]
     for entry in query("coverage", "bench/concurrency/joined-bytes/fill.vive")["exports"]:
         assert all(entry["proofs"][key]["status"] == "proved"
                    for key in ("referenceFrame", "interleaving", "dispatchEntry", "scheduledReturn")), entry

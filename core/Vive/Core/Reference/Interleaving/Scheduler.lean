@@ -14,7 +14,7 @@ structure Arm (p : Checked) (arm : Parallel.Arm) where
 def Arm.captures (c : Arm p arm) (caller : Proc) : Prop :=
   arm.slots.length = c.proc.decl.args.length ∧
   ∀ i : Fin arm.slots.length, arm.slots[i] < caller.slots.length ∧
-    ((inputs p c.proc)[i.val]! = .bytes i.val true → (caller.slots[arm.slots[i]]!.ty == .mutbytes) = true)
+    ((inputs p c.proc)[i.val]! = .bytes i.val true 1 → (caller.slots[arm.slots[i]]!.ty.byteCarrier == .mutbytes) = true)
 
 instance (c : Arm p arm) (d : Proc) : Decidable (c.captures d) := by unfold Arm.captures; infer_instance
 
@@ -46,6 +46,8 @@ def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certifi
       throw ⟨q.decl.name,some pc,"dispatch partitions service grants"⟩
     throw ⟨q.decl.name,some pc,"unrepresented worker capture or writable byte permission"⟩
 
+def Arm.widths (c : Arm p arm) := Interleaving.widths (inputs p c.proc)
+
 def Arm.writes (c : Arm p arm) (s : Slots) := Interleaving.writes (inputs p c.proc) (gather s arm)
 
 def permitted (c : Certificate p q pc) (s : Slots) (r : ByteRegion) (i : Nat) : Prop :=
@@ -57,12 +59,12 @@ def permitted (c : Certificate p q pc) (s : Slots) (r : ByteRegion) (i : Nat) : 
 structure Inputs (c : Certificate p q pc) (s : Slots) (m : Memory) : Prop where
   left : Realizes (gather s c.site.left) (inputs p c.left.proc) (gather s c.site.left)
   right : Realizes (gather s c.site.right) (inputs p c.right.proc) (gather s c.site.right)
-  leftFit : Backed (gather s c.site.left) m
-  rightFit : Backed (gather s c.site.right) m
-  leftApart : Separated (inputs p c.left.proc) (gather s c.site.left)
-  rightApart : Separated (inputs p c.right.proc) (gather s c.site.right)
-  leftOnly : ∀ r i, c.left.writes s r i → ¬reads (gather s c.site.right) r i
-  rightOnly : ∀ r i, c.right.writes s r i → ¬reads (gather s c.site.left) r i
+  leftFit : Backed c.left.widths (gather s c.site.left) m
+  rightFit : Backed c.right.widths (gather s c.site.right) m
+  leftApart : Separated c.left.widths (inputs p c.left.proc) (gather s c.site.left)
+  rightApart : Separated c.right.widths (inputs p c.right.proc) (gather s c.site.right)
+  leftOnly : ∀ r i, c.left.writes s r i → ¬reads c.right.widths (gather s c.site.right) r i
+  rightOnly : ∀ r i, c.right.writes s r i → ¬reads c.left.widths (gather s c.site.left) r i
 
 theorem Inputs.kept (a : Inputs c s m) (h : Confined w m n) : Inputs c s n :=
   {a with leftFit := a.leftFit.kept h, rightFit := a.rightFit.kept h}
@@ -100,15 +102,15 @@ theorem launch {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
 
 /-- On a worker step even bytes that its sibling can only read stay
     unchanged. Both sets of descriptors retain their backing. -/
-def Preserves (a : Slots) (before after : Memory) : Prop :=
-  ∀ r i, reads a r i → after.regions[r]!.data[i]? = before.regions[r]!.data[i]?
+def Preserves (sizes : Widths) (a : Slots) (before after : Memory) : Prop :=
+  ∀ r i, reads sizes a r i → after.regions[r]!.data[i]? = before.regions[r]!.data[i]?
 
 inductive Update (c : Certificate p q pc) (s : Slots) (before : Memory) : Memory → Prop
   | same : Update c s before before
   | left (mine : Confined (c.left.writes s) before after)
-      (theirs : Preserves (gather s c.site.right) before after) : Update c s before after
+      (theirs : Preserves c.right.widths (gather s c.site.right) before after) : Update c s before after
   | right (mine : Confined (c.right.writes s) before after)
-      (theirs : Preserves (gather s c.site.left) before after) : Update c s before after
+      (theirs : Preserves c.left.widths (gather s c.site.left) before after) : Update c s before after
 
 theorem Update.confined (change : Update c s before after) : Confined (permitted c s) before after := by
   cases change with
@@ -132,12 +134,12 @@ theorem one {a : Activation} {c : Certificate p a.frame.proc a.frame.pc}
   let advance := Scheduler.step p cfg policy (tick/2) w
   have goLeft : Progress policy a c w (do let (t,n) ← advance l; pure (pair t r,n)) := by
     obtain ⟨t,n,stepped,after,keep,access⟩ := left.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.leftFit ready.leftApart
-    have other : Preserves (gather a.frame.slots c.site.right) w.memory n.memory :=
+    have other : Preserves c.right.widths (gather a.frame.slots c.site.right) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.leftOnly i j mine hit)
     exact ⟨pair t r,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed after right,.left keep other⟩
   have goRight : Progress policy a c w (do let (t,n) ← advance r; pure (pair l t,n)) := by
     obtain ⟨t,n,stepped,after,keep,access⟩ := right.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.rightFit ready.rightApart
-    have other : Preserves (gather a.frame.slots c.site.left) w.memory n.memory :=
+    have other : Preserves c.left.widths (gather a.frame.slots c.site.left) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.rightOnly i j mine hit)
     exact ⟨pair l t,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed left after,.right keep other⟩
   have choice := choose (p := p) (cfg := cfg) (policy := policy) (tick := tick) (w := w)

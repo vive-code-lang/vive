@@ -21,13 +21,15 @@ def certify (p : Checked) (name : String) : Except Failure (Certificate p name) 
     if free : q.decl.capabilities.entry.used = false then return ⟨q,found,← worker p q,free⟩
     throw ⟨name,none,"entry requires protocol grants"⟩
 
+def Certificate.widths (c : Certificate p name) := Interleaving.widths (inputs p c.proc)
+
 structure Prepared (c : Certificate p name) (args : Slots) (m : Memory) : Prop where
   typed : Realizes args (inputs p c.proc) args
-  backed : Backed args m
-  exclusive : Exclusive c.proc.decl args
+  backed : Backed c.widths args m
+  exclusive : Exclusive c.widths c.proc.decl args
 
 theorem Prepared.apart {c : Certificate p name} (ok : Prepared c args m) :
-    Separated (inputs p c.proc) args :=
+    Separated c.widths (inputs p c.proc) args :=
   fun i j x y ne right => ok.exclusive i j x y ne (inputs_mutable right)
 
 structure Invariant (c : Certificate p name) (policy : RunPolicy) (args : Slots) (before : Memory)
@@ -47,7 +49,7 @@ theorem initial {c : Certificate p name} (ready : Prepared c args m) :
 
 theorem Invariant.step {c : Certificate p name} (live : Invariant c policy args m t w.memory) :
     ∃ u n, Scheduler.step p cfg policy tick w t = .ok (u,n) ∧
-      Invariant c policy args m u n.memory ∧ Access args w.memory t u n.memory := by
+      Invariant c policy args m u n.memory ∧ Access c.widths args w.memory t u n.memory := by
   obtain ⟨u,n,ran,kept,limited,change⟩ := live.active.step (tick := tick) (cfg := cfg) live.prepared.backed live.prepared.apart
   exact ⟨u,n,ran,⟨kept,{live.prepared with backed := live.prepared.backed.kept limited},live.memory.trans limited⟩,change⟩
 
@@ -97,7 +99,7 @@ theorem execute {c : Certificate p name} (ready : Prepared c args m)
 /-- Input views can alias without duplicating permission. Every byte
     of an original shared view is stable throughout the execution. -/
 theorem Invariant.shared {c : Certificate p name} (live : Invariant c policy args m t n)
-    (shared : (inputs p c.proc)[k]! = .bytes k false) : Untouched [k] args m n := by
+    (shared : (inputs p c.proc)[k]! = .bytes k false width) : Untouched c.widths [k] args m n := by
   intro source member v atSource r i byte
   cases List.mem_singleton.mp member
   apply live.memory.outside

@@ -10,7 +10,7 @@ open Interleaving
 def scalar : Payload := fun ty v => ∀ k, Scalar.ofType ty = some k → k.accepts v
 
 def authorized (entry : Row) : Cell → Bool
-  | .bytes i true => entry[i]! == .bytes i true
+  | .bytes i true 1 => entry[i]! == .bytes i true 1
   | _ => false
 
 /-- A worker may retain its original captures and receive scalar outputs.

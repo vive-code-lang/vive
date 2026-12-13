@@ -945,6 +945,11 @@ Some queries establish stronger or more specific results.
   byte windows from one mutable input. The proof records which input
   ranges contain each window and checks that the workers receive disjoint
   pieces. The caller keeps its complete descriptor while they run.
+  In `weighted_pair`, both workers read the same packed bytes and
+  `view<word>`. The proof protects every byte of each word, including
+  when another worker can write to a disjoint range. It follows typed
+  windows in setup and scalar object reads in a worker. An out-of-range
+  index or invalid scalar encoding refuses without changing the frame.
   `scheduledReturn` tracks caller obligations through the join.
   These individual readers can decline a program
   covered by the more general ownership proof.

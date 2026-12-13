@@ -6,10 +6,13 @@ import Vive.Core.ReferenceFacts
 /-! Layout checks and element strides shared by byte-origin and scheduler readers. -/
 namespace Vive.Core.Reference.Interleaving
 
+def objectWidth (rs : List Record) (t : Ty) :=
+  ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
+
 /-- A typed view counts objects. All other descriptors count bytes. -/
 def Hosted.width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
   match d.slots[i]!.ty with
-  | .view _ t => ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
+  | .view _ t => objectWidth rs t
   | _ => 1
 
 namespace Objects

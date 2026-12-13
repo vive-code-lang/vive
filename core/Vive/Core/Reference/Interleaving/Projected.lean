@@ -9,7 +9,7 @@ open Entry
 open Scheduler (Activation Task World)
 
 def authorized (o : Origin) : Addresses :=
-  fun r i => ∃ (pos : Nat) (v : ByteView), (o.decl.slots[pos]!.ty == .mutbytes) = true ∧
+  fun r i => ∃ (pos : Nat) (v : ByteView), (o.decl.slots[pos]!.ty.byteCarrier == .mutbytes) = true ∧
     o.slots[pos]! = some (.byteView v) ∧ covers v r i
 
 theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,parents)))
@@ -21,14 +21,16 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
   obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
-  obtain ⟨roots,w,shape,nonempty,below⟩ := fit.origin atSlot
+  obtain ⟨roots,w,n,shape,nonempty,below⟩ := fit.origin atSlot
   have edit := (windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)).1
   have grant := (allowed _ (List.getElem_mem bound) edit (by simp [shape,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
   obtain ⟨root,member⟩ := List.exists_mem_of_ne_nil roots nonempty
   obtain ⟨f,base,frame,held,within,allow⟩ := below root member
   cases List.mem_singleton.mp (List.mem_of_getElem? frame)
-  exact ⟨_,base,allow writable,held,whereAt.inside (within.then part)⟩
+  obtain ⟨mutable,one⟩ := allow writable
+  rw [one,extent_bytes] at within
+  exact ⟨_,base,mutable,held,whereAt.inside ((within.then (extent_contains n parent)).then part)⟩
 
 /-- A straight-line caller delegates to a complete certified graph.
     The caller may map the child's two answers onto either return. -/
@@ -90,11 +92,11 @@ def certify? (p : Checked) (name : String) : Option (Certificate p name) := do
 inductive Position (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slots)
     (initial : Memory) : Task → Memory → Prop
   | setup (history : History p policy q (entrySlots q args) pc slots)
-      (known : Fit [⟨q.decl,args⟩] row slots) (path : Route p q pc row) :
+      (known : Fit [Origin.entry p q.decl args] row slots) (path : Route p q pc row) :
       Position p policy q args initial (.active {frame := ⟨q,pc,slots⟩,held := noGrants,banks}) initial
   | child (c : Execution.Certificate p name) (k : Context) (work : ongoing t)
       (live : Execution.Invariant c policy given initial t m)
-      (within : ∀ r i, writes (inputs p c.proc) given r i → authorized ⟨q.decl,args⟩ r i)
+      (within : ∀ r i, writes (inputs p c.proc) given r i → authorized (Origin.entry p q.decl args) r i)
       (receipt : ∀ tag s, Arrived p policy c.proc given s tag → ∃ pc out l,
         k.resume tag s = ⟨q,pc,out⟩ ∧ History p policy q (entrySlots q args) pc out ∧ q.code[pc]? = some (.ret l)) :
       Position p policy q args initial (k.enclose banks t) m
@@ -103,10 +105,10 @@ inductive Position (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : 
   | done (path : ReturnedAt p policy q args slots tag) :
       Position p policy q args initial (.returned (.returned tag slots) noGrants banks) m
 
-private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,args⟩ m)
+private theorem Position.step {q : CheckedProc} (ready : Origin.valid (Origin.entry p q.decl args) m)
     (state : Position p policy q args m t w.memory) :
     ∃ next v, Scheduler.step p cfg policy tick w t = .ok (next,v) ∧
-      Confined (authorized ⟨q.decl,args⟩) w.memory v.memory ∧ Position p policy q args m next v.memory := by
+      Confined (authorized (Origin.entry p q.decl args)) w.memory v.memory ∧ Position p policy q args m next v.memory := by
   generalize mem : w.memory = current at state ⊢
   cases state with
   | @setup pc slots row banks prior known path =>
@@ -126,8 +128,12 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
       obtain ⟨inner,v,ran,same⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
         (stack := []) (banks := banks) (saved := []) site take child.found child.body.ordinary cut
       let k : Context := ⟨Machine.Frame.save ⟨q,pc,slots⟩ xs parents y n,banks,q.decl.body[pc]!.tailCall⟩
-      have start := Execution.initial (policy := policy) (banks := inner)
-        (show Execution.Prepared child given w.memory from ⟨shape.receives input,safe.1,safe.2⟩)
+      have sized := input.widths
+      have prepared : Execution.Prepared child given w.memory := by
+        refine ⟨shape.receives input,?_,?_⟩ <;> rw [Execution.Certificate.widths,sized]
+        · exact safe.1
+        · exact safe.2
+      have start := Execution.initial (policy := policy) (banks := inner) prepared
       unfold Execution.start at start
       rw [Entry.ungranted _ child.free] at start
       refine ⟨_,v,ran,?_,?_⟩
@@ -160,10 +166,10 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
     simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
   | done path => subst current; exact ⟨_,w,rfl,.refl,.done path⟩
 
-private theorem Position.run {q : CheckedProc} (ready : Origin.valid ⟨q.decl,args⟩ m)
+private theorem Position.run {q : CheckedProc} (ready : Origin.valid (Origin.entry p q.decl args) m)
     (live : Position p policy q args m t w.memory) (ticks : List Nat) :
     ∃ u v, Schedule.run p cfg policy t w ticks = .ok (u,v) ∧
-      Confined (authorized ⟨q.decl,args⟩) w.memory v.memory ∧ Position p policy q args m u v.memory := by
+      Confined (authorized (Origin.entry p q.decl args)) w.memory v.memory ∧ Position p policy q args m u v.memory := by
   induction ticks generalizing t w with
   | nil => exact ⟨t,w,rfl,.refl,live⟩
   | cons tick ticks ih =>
@@ -173,7 +179,7 @@ private theorem Position.run {q : CheckedProc} (ready : Origin.valid ⟨q.decl,a
 
 theorem prefixes {c : Certificate p name} (ready : Arguments p c.proc.decl args w.memory) (ticks : List Nat) :
     ∃ t v, Schedule.run p cfg policy (Execution.start c.proc args banks) w ticks = .ok (t,v) ∧
-      Confined (authorized ⟨c.proc.decl,args⟩) w.memory v.memory ∧ Position p policy c.proc args w.memory t v.memory := by
+      Confined (authorized (Origin.entry p c.proc.decl args)) w.memory v.memory ∧ Position p policy c.proc args w.memory t v.memory := by
   obtain ⟨_,h,fit,safe⟩ := ready
   cases Option.some.inj (h.symm.trans c.typed)
   unfold Execution.start
@@ -200,7 +206,7 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
     ∃ tag slots, out.stop = .returned tag slots ∧ out.held = noGrants ∧
       FrameOccupancy.Composition.Returned c.proc.decl args tag slots ∧
       (∀ i : Fin c.proc.decl.args.length, Schedule.descriptor c.proc i.val → slots[i.val]? = args[i.val]?) ∧
-      Confined (authorized ⟨c.proc.decl,args⟩) m out.memory := by
+      Confined (authorized (Origin.entry p c.proc.decl args)) m out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
   let boot := Scheduler.rootBanks c.proc args g m

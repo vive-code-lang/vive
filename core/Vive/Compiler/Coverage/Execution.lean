@@ -293,7 +293,7 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
      "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
      "A conditional dispatch resumes the ordinary Reference frame history"]
     ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
-     "Valid backing and exclusive caller byte writes. Read-only aliases and disjoint ranges in one region are allowed"])
+     "Valid backing and exclusive writes among captures, counting every byte of each typed element. Read-only aliases and disjoint ranges in one region are allowed"])
   let .object fields := result | unreachable!
   let setup := match Reference.Interleaving.Entry.certify graph root with
     | .error e => unsupported graph e.procedure e.pc e.reason
@@ -302,7 +302,7 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
          "Window preflight preserves the backing and separation of writable captures",
          "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
         ["Well-typed values and declared occupancy at the named entry",
-         "Input byte descriptors are backed and exclusive when writable"]
+         "Input views are backed over their full byte extents and exclusive when writable"]
   let scheduled := checks.frame >>= fun _ => Reference.Interleaving.Schedule.check graph
   let result := match scheduled with
     | .error e => unsupported graph e.procedure e.pc e.reason

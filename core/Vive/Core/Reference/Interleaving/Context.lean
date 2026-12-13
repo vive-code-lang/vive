@@ -39,7 +39,7 @@ private theorem Context.primitive (k : Context) {a : Activation} (rule : Rule en
   all_goals obtain ⟨rfl,rfl⟩ := step; exact ⟨rfl,rfl⟩
 
 private theorem Cursor.enclose {c : Worker p q} (k : Context) (here : Cursor c policy args base f input i a)
-    (fit : Backed args w.memory) (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
+    (fit : Backed sizes args w.memory) (step : Scheduler.active p cfg policy a w = .ok (t,v)) :
     ∃ merged, Scheduler.active p cfg policy (k.extend a) w = .ok (k.enclose merged t,v) := by
   cases here with
   | @here scope pc row current start stack saved slots banks seen frames live path =>
@@ -98,7 +98,7 @@ private theorem Context.join (k : Context) (left : Ordinary l) (right : Ordinary
 /-- A root step and the same step under an extra call continuation
     have the same memory effect. An exit restores the waiting caller. -/
 theorem Tree.enclose {c : Worker p q} (k : Context) (held : Tree c policy args base f input t)
-    (fit : Backed args w.memory) (still : ongoing t)
+    (fit : Backed sizes args w.memory) (still : ongoing t)
     (step : Scheduler.step p cfg policy tick w t = .ok (u,v)) :
     ∃ merged, Scheduler.step p cfg policy tick w (k.enclose bs t) = .ok (k.enclose merged u,v) := by
   cases held with

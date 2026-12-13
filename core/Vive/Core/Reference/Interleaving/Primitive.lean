@@ -1,7 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.DataSlots
+import Vive.Core.Reference.ObjectCodec.Scalar
 
 namespace Vive.Core.Reference.Interleaving
+
+private theorem scalarObject (typed : Scalar.ofType t = some k)
+    (read : readObject (.scalar t) data off = some v) : k.accepts v := by
+  rw [ObjectCodec.read_scalar] at read
+  obtain ⟨_,value,_⟩ := ObjectCodec.canonical read
+  cases value with
+  | boolean => cases typed; exact True.intro
+  | fp => contradiction
+  | @int d _ _ domain _ _ _ =>
+    have kind : k = Scalar.integer d := by
+      cases t <;> cases domain <;> cases typed <;> rfl
+    rw [kind]
+    unfold Scalar.integer integerValue
+    split <;> exact True.intro
 
 abbrev Edges := List (Bool × Row)
 
@@ -117,7 +132,10 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
       Rule entry a (.load d i x) [(true,a.set! d (.scalar .word)),(false,a)]
   | load (h : a[i]!.view? = some j) (idx : WordArg a x) :
       Rule entry a (.byteLoad d i x l) [(true,a.set! d (.scalar .word)),(false,a)]
-  | store (h : a[i]! = .bytes j true) (right : entry[j]! = .bytes j true)
+  | objectRead (h : a[i]!.view? = some j) (width : a[i]!.width = (ObjectShape.scalar t).layout.size)
+      (idx : WordArg a x) (typed : Scalar.ofType t = some k) :
+      Rule entry a (.object (.read d i x (.scalar t))) [(true,a.set! d (.scalar k)),(false,a)]
+  | store (h : a[i]! = .bytes j true 1) (right : entry[j]! = .bytes j true 1)
       (idx : WordArg a x) (value : WordArg a y) :
       Rule entry a (.byteStore i x y l) [(true,a),(false,a)]
 
@@ -145,9 +163,15 @@ private def workerRule? (entry a : Row) : (op : Op) → Option {e : Edges // Rul
     match h : a[i]!.view? with
     | some _ => if idx : WordArg a x then some ⟨_,.load h idx⟩ else none
     | _ => none
+  | .object (.read _ i x (.scalar t)) =>
+    match h : a[i]!.view?, typed : Scalar.ofType t with
+    | some _, some _ =>
+      if ready : a[i]!.width = (ObjectShape.scalar t).layout.size ∧ WordArg a x then
+        some ⟨_,.objectRead h ready.1 ready.2 typed⟩ else none
+    | _, _ => none
   | .byteStore i x y _ =>
     match h : a[i]! with
-    | .bytes j true => if ok : entry[j]! = .bytes j true ∧ WordArg a x ∧ WordArg a y then
+    | .bytes j true 1 => if ok : entry[j]! = .bytes j true 1 ∧ WordArg a x ∧ WordArg a y then
         some ⟨_,.store h ok.1 ok.2.1 ok.2.2⟩ else none
     | _ => none
   | _ => none
@@ -191,7 +215,7 @@ private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.sh
 
 inductive Mutation (grants row : Row) (args : Slots) (m : Memory) : Op → Memory → Prop
   | refl : Mutation grants row args m op m
-  | write (target : row[i]! = .bytes j true) (permission : grants[j]! = .bytes j true)
+  | write (target : row[i]! = .bytes j true 1) (permission : grants[j]! = .bytes j true 1)
       (view : args[j]! = some (.byteView v)) (only : Confined (covers v) m n) :
       Mutation grants row args m (.byteStore i x y layout) n
 
@@ -200,7 +224,7 @@ theorem Mutation.confined (change : Mutation grants row args m op n) : Confined 
   | refl => exact .refl
   | write _ grant view only => exact only.weaken fun _ _ hit => ⟨_,_,grant,view,hit⟩
 
-theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held : Backed args m) :
+theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held : Backed sizes args m) :
     ∃ out row, runOp policy s m op = .ok out ∧ (out.ok,row) ∈ edges ∧
       Realizes args row out.slots ∧ Mutation entry a args m op out.mem := by
   have unchanged (b : Bool) : (b,a) ∈ [(true,a),(false,a)] := by cases b <;> simp
@@ -262,11 +286,21 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     · exact ⟨⟨false,s,m⟩,a,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     · exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word (v.wordAt m n.toNat l),rfl,True.intro⟩,.refl⟩
+  | @objectRead i j t x k d kind width idx typed =>
+    obtain ⟨v,_,hv⟩ := h.view kind
+    obtain ⟨n,hn⟩ := nums.word idx
+    by_cases bad : n.toNat ≥ v.length
+    · exact ⟨⟨false,s,m⟩,a,by simp [runOp,objectOp,hv,hn,bad,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
+    cases item : readObject (.scalar t) m.regions[v.region]! (v.start+n.toNat*(ObjectShape.scalar t).layout.size)
+    · exact ⟨⟨false,s,m⟩,a,by simp [runOp,objectOp,hv,hn,bad,item,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
+    · exact ⟨⟨true,_,m⟩,_,by simp [runOp,objectOp,hv,hn,bad,item,bind,Except.bind,pure,Except.pure] <;> rfl,
+        List.mem_cons_self,h.put d ⟨_,rfl,scalarObject typed item⟩,.refl⟩
   | @store i j x y l kind right idx val =>
     obtain ⟨v,desc,hv⟩ := h.view (i := i) (root := j) (by rw [kind]; rfl)
     obtain ⟨_,hx⟩ := nums.word idx
     obtain ⟨_,hy⟩ := nums.word val
-    obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv (held j v desc) hx hy
+    have backed := (extent_contains _ _).backed (held j v desc)
+    obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv backed hx hy
     exact ⟨_,a,ran,unchanged _,h,.write kind right desc allowed⟩
 
 end Vive.Core.Reference.Interleaving

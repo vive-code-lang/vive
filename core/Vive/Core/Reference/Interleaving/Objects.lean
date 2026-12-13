@@ -172,45 +172,56 @@ theorem observed (raw : runOp policy s mem (.object op) = .ok out)
       | rfl
       | split
 
-theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
-    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*opening.childStride ≤ p.start+p.length*opening.parentStride := by
-  obtain ⟨p,read,next⟩ := Result.bind_ok raw
-  obtain ⟨first,_,next⟩ := Result.bind_ok next
-  obtain ⟨n,_,done⟩ := Result.bind_ok next
-  dsimp only at done
-  split at done
+/-- Valid operands either refuse without changing the frame or publish
+    a descriptor entirely inside the parent in byte coordinates. -/
+theorem opening {opening : ObjectShape.Opening} (read : readByteView s src = .ok p)
+    (lo : readArg s start = .ok first) (len : readArg s count = .ok n) :
+    let run := runOp policy s mem (.object (.view dst src start count opening))
+    run = .ok ⟨false,s,mem⟩ ∨ ∃ v, run = .ok ⟨true,s.set! dst (some (.byteView v)),mem⟩ ∧
+      ByteOrigin.Within (scale p opening.parentStride) (scale v opening.childStride) := by
+  simp only [runOp, objectOp, read, lo, len, bind, Except.bind, pure, Except.pure]
+  split
   · rename_i typed
-    split at done
-    · cases done; exact .inl rfl
-    cases done
+    split
+    · exact .inl rfl
     have room := Nat.mul_le_mul_right opening.layout.size
       (show first.toNat + n.toNat ≤ p.length by omega)
     rw [Nat.add_mul] at room
-    refine .inr ⟨p,_,read,rfl,rfl,?_,?_⟩
-    · dsimp only; split <;> omega
+    refine .inr ⟨_,rfl,rfl,?_,?_⟩
+    · dsimp only [scale]; split <;> omega
     · have extent : (if opening.mode == .toBytes then n.toNat * opening.layout.size else n.toNat) *
           opening.childStride = n.toNat * opening.layout.size := by
         unfold ObjectShape.Opening.childStride
         split <;> simp
-      simp only [extent,ObjectShape.Opening.parentStride,typed,if_true]
+      simp only [scale,extent,ObjectShape.Opening.parentStride,typed,if_true]
       split <;> omega
   rename_i bytes
   have stride : opening.childStride = opening.layout.size := by
     obtain ⟨_,m⟩ := opening
     cases m <;> first | rfl | contradiction
-  simp only [stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
-  split at done
+  split
   · rename_i child formed
-    split at done
-    · cases done; exact .inl rfl
-    cases done
+    split
+    · exact .inl rfl
     have extent : child.length = n.toNat * opening.layout.size := by
       unfold ByteView.window at formed
       split at formed <;> cases formed; rfl
     obtain ⟨region,lower,upper⟩ := ByteView.window_within formed
-    exact .inr ⟨p,_,read,rfl,region,lower,by dsimp only; omega⟩
-  · cases done; exact .inl rfl
+    refine .inr ⟨_,rfl,region,lower,?_⟩
+    simp only [scale,stride,ObjectShape.Opening.parentStride,bytes,Bool.false_eq_true,if_false,Nat.mul_one]
+    omega
+  · exact .inl rfl
+
+theorem openedRange {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
+    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
+      v.region = p.region ∧ p.start ≤ v.start ∧ v.start+v.length*opening.childStride ≤ p.start+p.length*opening.parentStride := by
+  obtain ⟨p,read,next⟩ := Result.bind_ok raw
+  obtain ⟨_,lo,next⟩ := Result.bind_ok next
+  obtain ⟨_,len,_⟩ := Result.bind_ok next
+  rcases Objects.opening (opening := opening) (dst := dst) (policy := policy) (mem := mem) read lo len with
+    refused | ⟨v,success,within⟩
+  · cases raw.symm.trans refused; exact .inl rfl
+  · cases raw.symm.trans success; exact .inr ⟨p,v,read,rfl,within.region,within.lower,within.upper⟩
 
 theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.object (.view dst src start count opening)) = .ok out) :
     out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧

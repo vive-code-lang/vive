@@ -7,19 +7,19 @@ open Scheduler (Activation Task World)
 
 /-- Byte permissions belong to the captured tokens. A dormant frame
     or subtree keeps all bytes addressed by the tokens it still holds. -/
-def Retained (args slots : Slots) (before after : Memory) : Prop :=
-  ∃ row, Realizes args row slots ∧ Untouched (tokens row) args before after
+def Retained (sizes : Widths) (args slots : Slots) (before after : Memory) : Prop :=
+  ∃ row, Realizes args row slots ∧ Untouched sizes (tokens row) args before after
 
-def Dormant (args : Slots) (stack : List Machine.Continuation) (before after : Memory) :=
-  ∀ k ∈ stack, Retained args k.caller.slots before after
+def Dormant (sizes : Widths) (args : Slots) (stack : List Machine.Continuation) (before after : Memory) :=
+  ∀ k ∈ stack, Retained sizes args k.caller.slots before after
 
-private theorem Keeps.retained (kept : Keeps input args slots) (h : Untouched (tokens input) args m n) :
-    Retained args slots m n := by
+private theorem Keeps.retained (kept : Keeps input args slots) (h : Untouched sizes (tokens input) args m n) :
+    Retained sizes args slots m n := by
   obtain ⟨row,seen,unchanged⟩ := kept
   exact ⟨row,seen,fun k here => h k (unchanged.1.mem_iff.mp here)⟩
 
 private theorem Frames.dormant {c : Worker p q} (stack : Frames c policy args base f input k current start ks ss)
-    (apart : Separated base.grants args) (change : Confined (writes k.grants args) m n) : Dormant args ks m n := by
+    (apart : Separated sizes base.grants args) (change : Confined (writes k.grants args) m n) : Dormant sizes args ks m n := by
   induction stack with
   | root => simp [Dormant]
   | call rest path state site found partition ret ih =>
@@ -36,24 +36,24 @@ private theorem Frames.dormant {c : Worker p q} (stack : Frames c policy args ba
 /-- If a step changes memory, follow its path to an actual store. At
     every join on this path the other subtree and parked caller retain
     access to their original regions without interference. -/
-inductive Access (args : Slots) (m : Memory) : Task → Task → Memory → Prop
-  | same : Access args m before after m
+inductive Access (sizes : Widths) (args : Slots) (m : Memory) : Task → Task → Memory → Prop
+  | same : Access sizes args m before after m
   | write (site : a.frame.proc.code[a.frame.pc]? = some (.step (.byteStore i x y width) yes no))
       (live : a.frame.slots[i]! = some (.byteView v)) (root : args[k]! = some (.byteView v))
       (only : Confined (covers v) m n)
-      (others : ∀ j ≠ k, Untouched [j] args m n) (parked : Dormant args a.stack m n) :
-      Access args m (.active a) (.active b) n
-  | left (active : Access args m l next n) (other : Retained args (contents r) m n)
-      (caller : Retained args a.frame.slots m n) (outer : Dormant args a.stack m n) :
-      Access args m (.joining a site cut l r) (.joining a site cut next r) n
-  | right (active : Access args m r next n) (other : Retained args (contents l) m n)
-      (caller : Retained args a.frame.slots m n) (outer : Dormant args a.stack m n) :
-      Access args m (.joining a site cut l r) (.joining a site cut l next) n
+      (others : ∀ j ≠ k, Untouched sizes [j] args m n) (parked : Dormant sizes args a.stack m n) :
+      Access sizes args m (.active a) (.active b) n
+  | left (active : Access sizes args m l next n) (other : Retained sizes args (contents r) m n)
+      (caller : Retained sizes args a.frame.slots m n) (outer : Dormant sizes args a.stack m n) :
+      Access sizes args m (.joining a site cut l r) (.joining a site cut next r) n
+  | right (active : Access sizes args m r next n) (other : Retained sizes args (contents l) m n)
+      (caller : Retained sizes args a.frame.slots m n) (outer : Dormant sizes args a.stack m n) :
+      Access sizes args m (.joining a site cut l r) (.joining a site cut l next) n
 
 private theorem Mutation.access {a : Activation} (step : Mutation grant row args m op n)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op yes no))
-    (seen : Realizes args row a.frame.slots) (parked : Dormant args a.stack m n) (apart : Separated grant args) :
-    Access args m (.active a) (.active b) n := by
+    (seen : Realizes args row a.frame.slots) (parked : Dormant sizes args a.stack m n) (apart : Separated sizes grant args) :
+    Access sizes args m (.active a) (.active b) n := by
   cases step with
   | refl => exact .same
   | @write i j v n x y width target right view only =>
@@ -65,14 +65,14 @@ private theorem Mutation.access {a : Activation} (step : Mutation grant row args
     cases List.mem_singleton.mp member
     exact only.outside _ _ fun touched => apart _ _ v other (Ne.symm different) right view held r pos touched hit
 
-def Responds (policy : RunPolicy) (c : Worker p q) (base : Scope) (f : CheckedProc) (args input : Slots)
+def Responds (sizes : Widths) (policy : RunPolicy) (c : Worker p q) (base : Scope) (f : CheckedProc) (args input : Slots)
     (t : Task) (world : World) (action : Result (Task × World)) :=
   ∃ next v, action = .ok (next,v) ∧ Tree c policy args base f input next ∧
-    Confined (writes base.grants args) world.memory v.memory ∧ Access args world.memory t next v.memory
+    Confined (writes base.grants args) world.memory v.memory ∧ Access sizes args world.memory t next v.memory
 
 private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args base f input i a)
-    (fit : Backed args w.memory) (apart : Separated base.grants args) :
-    Responds policy c base f args input (.active a) w (Scheduler.step p cfg policy tick w (.active a)) := by
+    (fit : Backed sizes args w.memory) (apart : Separated sizes base.grants args) :
+    Responds sizes policy c base f args input (.active a) w (Scheduler.step p cfg policy tick w (.active a)) := by
   cases here with
   | @here k pc row current start stack saved slots banks seen frames live path =>
     let a : Activation := ⟨⟨current,pc,slots⟩,stack,noGrants,banks,saved⟩
@@ -139,8 +139,8 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
 /-- One actual step suffices for this proof. Recursion changes the stack
     height and a launch changes the tree depth. Neither needs a bound. -/
 theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
-    (fit : Backed args w.memory) (apart : Separated base.grants args) :
-    Responds policy c base f args input t w (Scheduler.step p cfg policy tick w t) := by
+    (fit : Backed sizes args w.memory) (apart : Separated sizes base.grants args) :
+    Responds sizes policy c base f args input t w (Scheduler.step p cfg policy tick w t) := by
   induction now generalizing tick with
   | done ready => exact ⟨_,w,rfl,.done ready,.refl,.same⟩
   | running state => exact state.progress fit apart

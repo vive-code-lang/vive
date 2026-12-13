@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Transfers
+import Vive.Core.Reference.Interleaving.Objects
 
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
@@ -13,16 +14,17 @@ inductive Shape where
   | value (d : Data)
   | reference (d : Data)
   | slice (d : Data)
-  | bytes (origin : Bounds) (write : Bool)
+  | bytes (origin : Bounds) (write : Bool) (width : Nat)
   | span | owner
   deriving Inhabited, DecidableEq
 
 structure Origin where
   decl : Proc
   slots : Slots
+  sizes : Widths
 
 def Origin.valid (o : Origin) (m : Memory) : Prop :=
-  Backed o.slots m ∧ Exclusive o.decl o.slots
+  Backed o.sizes o.slots m ∧ Exclusive o.sizes o.decl o.slots
 
 abbrev Frames := List Origin
 
@@ -31,27 +33,28 @@ def Frames.valid (o : Frames) (m : Memory) := ∀ f ∈ o, f.valid m
 theorem Origin.valid.first (h : Origin.valid o m) : Frames.valid [o] m :=
   fun _ present => (List.mem_singleton.mp present).symm ▸ h
 
-def Bounded (o : Frames) (origins : Bounds) (write : Bool) (v : ByteView) :=
+def Bounded (o : Frames) (origins : Bounds) (write : Bool) (width : Nat) (v : ByteView) :=
   origins ≠ [] ∧ ∀ pos ∈ origins, ∃ f parent, o[pos.1]? = some f ∧
-    f.slots[pos.2]! = some (.byteView parent) ∧ ByteOrigin.Within parent v ∧
-    (write = true → (f.decl.slots[pos.2]!.ty == .mutbytes) = true)
+    f.slots[pos.2]! = some (.byteView parent) ∧ ByteOrigin.Within (extent (f.sizes pos.2) parent) (extent width v) ∧
+    (write = true → (f.decl.slots[pos.2]!.ty.byteCarrier == .mutbytes) = true ∧ f.sizes pos.2 = 1)
 
-theorem Bounded.narrow (h : Bounded o roots w v) (part : ByteOrigin.Within v x) : Bounded o roots w x := by
+theorem Bounded.narrow (h : Bounded o roots w n v) (part : ByteOrigin.Within (extent n v) (extent k x)) :
+    Bounded o roots w k x := by
   refine ⟨h.1, fun pos member => ?_⟩
   obtain ⟨_,_,frame,held,extent,grant⟩ := h.2 pos member
   exact ⟨_,_,frame,held,extent.then part,grant⟩
 
-theorem Bounded.grow (h : Bounded o roots w v) (more : o <+: after) : Bounded after roots w v := by
+theorem Bounded.grow (h : Bounded o roots w n v) (more : o <+: after) : Bounded after roots w n v := by
   obtain ⟨extra,rfl⟩ := more
   refine ⟨h.1,fun pos member => ?_⟩
   obtain ⟨_,_,frame,rest⟩ := h.2 pos member
   exact ⟨_,_,by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp frame).1,frame],rest⟩
 
 def Shape.origin? : Shape → Option Bounds
-  | .bytes i _ => some i
+  | .bytes i _ _ => some i
   | _ => none
 
-def Shape.writable (a : Shape) := a matches .bytes _ true
+def Shape.writable (a : Shape) := a matches .bytes _ true _
 
 def Shape.holds (o : Frames) : Shape → Option Value → Prop
   | .empty, v => v = none
@@ -59,11 +62,17 @@ def Shape.holds (o : Frames) : Shape → Option Value → Prop
   | .reference d, v => ∃ x, v = some (.reference x) ∧ d.accepts x
   | .slice d, v => ∃ xs lo hi, v = some (.slice xs lo hi) ∧
       ∀ (i : Nat) x, (xs.toSubarray lo hi)[i]? = some x → d.accepts x
-  | .bytes i w, v => ∃ x, v = some (.byteView x) ∧ Bounded o i w x
+  | .bytes i w n, v => ∃ x, v = some (.byteView x) ∧ Bounded o i w n x
   | .span, v => ∃ xs, v = some (.span xs)
   | .owner, v => ∃ id xs, v = some (.owner id xs)
 
 abbrev Shapes := Array Shape
+
+def Shape.width : Shape → Nat
+  | .bytes _ _ n => n
+  | _ => 1
+
+def strides (row : Shapes) : Widths := fun i => row[i]!.width
 
 abbrev Fit (o : Frames) (row : Shapes) (s : Slots) :=
   SlotRelation (Shape.holds o) row s
@@ -124,7 +133,8 @@ def Fits (i : Nat) : Shape → Cell → Prop
   | .value (.product ks), .product ts => ks = ts
   | .value (.product [_]), .boxed j => i = j
   | .value _, .owned j => i = j
-  | .bytes .., .bytes j _ | .span, .words j | .owner, .words j => i = j
+  | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
+  | .span, .words j | .owner, .words j => i = j
   | .reference d, .reference j fs | .slice d, .slice j fs => i = j ∧ ∀ f ∈ fs, d.field f.1 = some f.2
   | _, _ => False
 
@@ -147,7 +157,7 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
     cases terms with
     | cons _ rest => cases rest; exact ⟨_,hv,rfl⟩
   · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨rfl,by rw [hv]; rfl⟩
-  · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
+  · obtain ⟨rfl,_⟩ := h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
   · cases h; exact ⟨rfl,.inl ok⟩
   · cases h; exact ⟨rfl,.inr ok⟩
   · obtain ⟨rfl,paths⟩ := h
@@ -157,6 +167,10 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
     obtain ⟨xs,lo,hi,hv,valid⟩ := ok
     exact ⟨xs,lo,hi,hv,rfl,fun i v seen => Data.fields (valid i v seen) paths⟩
   · contradiction
+
+private theorem Fits.width (good : Fits i shape cell) : cell.width = shape.width := by
+  unfold Fits at good
+  split at good <;> first | rfl | exact good.2.symm | contradiction
 
 def Receives (p : Checked) (f : CheckedProc) (picked : Shapes) : Prop :=
   let formal := inputs p f
@@ -171,6 +185,13 @@ theorem Fit.receives (actual : Fit o a s) (ok : Receives p f a) : Realizes s (in
   · rw [getElem!_neg (inputs p f) i (ok.1.symm ▸ inside),getElem!_neg s i (actual.size ▸ inside)]
     rfl
 
+theorem Receives.widths (ok : Receives p f a) : Interleaving.widths (inputs p f) = strides a := by
+  funext i
+  by_cases inside : i < a.size
+  · exact (ok.2 ⟨i,inside⟩).width
+  · simp only [Interleaving.widths,strides,getElem!_neg a i inside,getElem!_neg (inputs p f) i (ok.1.symm ▸ inside)]
+    rfl
+
 def Captures (c : Arm p arm) (a : Shapes) : Prop := Receives p c.proc (gatherArgs a arm.slots)
 
 instance (c : Arm p arm) (a : Shapes) : Decidable (Captures c a) := by unfold Captures; infer_instance
@@ -179,8 +200,13 @@ theorem Fit.captures {c : Arm p arm} (h : Fit o a s) (ok : Captures c a) :
     Realizes (Interleaving.gather s arm) (inputs p c.proc) (Interleaving.gather s arm) :=
   (h.gather _).receives ok
 
+theorem Captures.widths {c : Arm p arm} (ok : Captures c a) : Widths.passed (strides a) arm.slots c.widths := by
+  intro i hi
+  rw [Arm.widths,Receives.widths ok]
+  simp only [strides,gatherArgs_value a arm.slots (List.getElem?_eq_getElem hi)]
+
 def Shape.separate : Shape → Shape → Prop
-  | .bytes left _, .bytes right _ => ∃ x ∈ left, ∃ y ∈ right, x.1 = y.1 ∧ x.2 ≠ y.2
+  | .bytes left _ _, .bytes right _ _ => ∃ x ∈ left, ∃ y ∈ right, x.1 = y.1 ∧ x.2 ≠ y.2
   | _, _ => True
 
 instance (x y) : Decidable (Shape.separate x y) := by unfold Shape.separate; split <;> infer_instance
@@ -188,13 +214,13 @@ instance (x y) : Decidable (Shape.separate x y) := by unfold Shape.separate; spl
 /-- A writer needs permission at every enclosing range. Two captures
     are disjoint if one common frame received them at distinct inputs. -/
 def Permitted (q : Proc) (row : Shapes) (xs : List Nat) : Prop :=
-  ∀ i ∈ xs, (q.slots[i]!.ty == .mutbytes) = true → row[i]!.origin?.isSome = true →
+  ∀ i ∈ xs, (q.slots[i]!.ty.byteCarrier == .mutbytes) = true → row[i]!.origin?.isSome = true →
     row[i]!.writable = true ∧ ∀ j ∈ xs, i ≠ j → row[i]!.separate row[j]!
 
 instance (q row xs) : Decidable (Permitted q row xs) := by unfold Permitted; infer_instance
 
 theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
-    ∃ roots w, shape = .bytes roots w ∧ Bounded o roots w v := by
+    ∃ roots w n, shape = .bytes roots w n ∧ Bounded o roots w n v := by
   cases shape with
   | empty => contradiction
   | value d =>
@@ -207,12 +233,12 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
   | bytes =>
     obtain ⟨_,eq,within⟩ := used
     cases eq
-    exact ⟨_,_,rfl,within⟩
+    exact ⟨_,_,_,rfl,within⟩
   | span => obtain ⟨_,eq⟩ := used; cases eq
   | owner => obtain ⟨_,_,eq⟩ := used; cases eq
 
 theorem Fit.origin {i : Nat} (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
-    ∃ roots w, a[i]! = .bytes roots w ∧ Bounded o roots w v :=
+    ∃ roots w n, a[i]! = .bytes roots w n ∧ Bounded o roots w n v :=
   Shape.byte (byte ▸ h.slot i)
 
 theorem Fit.view (h : Fit o a s) (view : a[i]!.origin?.isSome) :
@@ -224,36 +250,40 @@ theorem Fit.view (h : Fit o a s) (view : a[i]!.origin?.isSome) :
   obtain ⟨v,hv,bounds⟩ := cell
   have held := liveAt_iff.mpr hv
   exact ⟨v,held,by simp [readByteView,held,bind,Except.bind,pure,Except.pure],
-    fun child part => ⟨child,rfl,bounds.narrow part⟩⟩
+    fun child part => ⟨child,rfl,bounds.narrow (extent_within _ part)⟩⟩
 
 theorem Fit.valid (h : Fit o a s) (safe : Frames.valid o m) (allowed : Permitted d a xs) :
-    Backed s m ∧ ExclusiveOn d s xs := by
+    Backed (strides a) s m ∧ ExclusiveOn (strides a) d s xs := by
   constructor
   · intro i v byte
-    obtain ⟨roots,_,_,known⟩ := h.origin byte
+    obtain ⟨roots,_,_,shape,known⟩ := h.origin byte
+    simp only [strides,shape,Shape.width]
     obtain ⟨pos,member⟩ := List.exists_mem_of_ne_nil roots known.1
     obtain ⟨f,_,frame,held,within,_⟩ := known.2 pos member
     exact within.backed ((safe f (List.mem_of_getElem? frame)).1 _ _ held)
   · intro i hi j hj x y neq mutable vx vy region offset lhit rhit
-    obtain ⟨_,edit,ref,l⟩ := h.origin vx
-    obtain ⟨_,_,other,r⟩ := h.origin vy
+    obtain ⟨_,edit,n,ref,l⟩ := h.origin vx
+    obtain ⟨_,_,_,other,r⟩ := h.origin vy
+    simp only [strides,other,Shape.width] at rhit
     obtain ⟨right,alone⟩ := allowed i hi mutable (by simp [ref,Shape.origin?])
     have editable : edit = true := by cases edit <;> simp_all [Shape.writable]
     have apart := alone j hj neq
     rw [ref,other] at apart
     obtain ⟨u,hu,v,hv,same,distinct⟩ := apart
-    obtain ⟨f,_,frame,left,extent,grant⟩ := l.2 u hu
+    obtain ⟨f,_,frame,left,within,grant⟩ := l.2 u hu
     obtain ⟨_,_,frame',right',extent',_⟩ := r.2 v hv
     rw [←same,frame] at frame'
     cases frame'
-    exact (safe f (List.mem_of_getElem? frame)).2 _ _ _ _ distinct (grant editable) left right' _ _
-      (lhit.inside extent) (rhit.inside extent')
+    obtain ⟨mutable,one⟩ := grant editable
+    rw [one,extent_bytes] at within
+    exact (safe f (List.mem_of_getElem? frame)).2 _ _ _ _ distinct mutable left right' _ _
+      (lhit.inside (within.then (extent_contains n x))) (rhit.inside extent')
 
 theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid o m)
     (allowed : Permitted q.decl a (c.site.left.slots ++ c.site.right.slots))
     (left : Captures c.left a) (right : Captures c.right a) : Inputs c s m := by
   obtain ⟨fit,apart⟩ := h.valid safe allowed
-  exact Inputs.ofCaller fit apart (h.captures left) (h.captures right)
+  exact Inputs.ofCaller fit left.widths right.widths apart (h.captures left) (h.captures right)
 
 private def layout (p : Checked) : Ty → Option Data
   | .named n params => do
@@ -267,15 +297,19 @@ def signature (p : Checked) (d : Proc) : Option Shapes := do
     match slot.ty with
     | .ref t => (layout p t).map .reference
     | .slice t => (layout p t).map .slice
-    | .bytes => some (.bytes [(0,i)] false)
-    | .mutbytes => some (.bytes [(0,i)] true)
+    | .bytes => some (.bytes [(0,i)] false 1)
+    | .mutbytes => some (.bytes [(0,i)] true 1)
+    | .packedBytes w _ => some (.bytes [(0,i)] w 1)
+    | .view _ t => some (.bytes [(0,i)] false (objectWidth p.records t))
     | .span => some .span
     | .owner => some .owner
     | t => (layout p t).map .value
   return shapes.toArray
 
+def Origin.entry (p : Checked) (d : Proc) (s : Slots) : Origin := ⟨d,s,Hosted.width p.records d⟩
+
 def Arguments (p : Checked) (d : Proc) (s : Slots) (m : Memory) : Prop :=
-  ∃ a, signature p d = some a ∧ Fit [⟨d,s⟩] a s ∧ (Origin.mk d s).valid m
+  ∃ a, signature p d = some a ∧ Fit [Origin.entry p d s] a s ∧ (Origin.entry p d s).valid m
 
 def Shape.slots : DataSlots Shape where
   empty := .empty
@@ -332,6 +366,9 @@ inductive Setup (a : Shapes) : Op → Shapes → Bool → Prop where
       Setup a (.openSpan d i x y) (a.set! d .span) true
   | window (kind : a[i]!.origin?.isSome) (start : word a x) (count : word a y) :
       Setup a (.openWindow ⟨d,i,x,y,none⟩) (a.set! d a[i]!) true
+  | objects (kind : a[i]! = .bytes roots edit width) (start : word a x) (count : word a y)
+      (src : max 1 width = shape.parentStride) (dst : 1 ≤ shape.childStride) :
+      Setup a (.object (.view d i x y shape)) (a.set! d (.bytes roots edit shape.childStride)) true
   | release (kind : a[i]!.origin?.isSome) : Setup a (.drop i) (a.set! i .empty) false
 
 def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a op next.1 next.2}
@@ -340,6 +377,13 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
       some ⟨(a.set! d .span,true),.span h.1 h.2.1 h.2.2⟩ else none
   | .openWindow ⟨d,i,x,y,none⟩ => if h : a[i]!.origin?.isSome ∧ word a x ∧ word a y then
       some ⟨(a.set! d a[i]!,true),.window h.1 h.2.1 h.2.2⟩ else none
+  | .object (.view d i x y shape) =>
+    match kind : a[i]! with
+    | .bytes roots edit width =>
+      if ok : word a x ∧ word a y ∧ max 1 width = shape.parentStride ∧ 1 ≤ shape.childStride then
+        some ⟨(a.set! d (.bytes roots edit shape.childStride),true),.objects kind ok.1 ok.2.1 ok.2.2.1 ok.2.2.2⟩
+      else none
+    | _ => none
   | .drop i => if h : a[i]!.origin?.isSome then some ⟨(a.set! i .empty,false),.release h⟩
       else (Shape.slots.rule? a (.drop i)).map fun r => ⟨r.val,.data r.property⟩
   | op => (Shape.slots.rule? a op).map fun r => ⟨r.val,.data r.property⟩
@@ -360,6 +404,19 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     · exact .inr ⟨rfl,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure]⟩
     · exact .inl ⟨_,by simp [runOp,readWindowStart,seen,hi,hn,cut,bind,Except.bind,pure,Except.pure] <;> rfl,
         h.put _ (narrow _ (ByteView.window_within cut))⟩
+  | @objects i x y width d shape roots edit kind start count src dst =>
+    have cell := h.slot i
+    rw [kind] at cell
+    obtain ⟨v,hv,bounds⟩ := cell
+    have read : readByteView s i = .ok v := by simp [readByteView,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure]
+    obtain ⟨_,lo⟩ := h.word start
+    obtain ⟨_,len⟩ := h.word count
+    rcases Objects.opening (dst := d) (opening := shape) (policy := policy) (mem := m) read lo len with
+      refusal | ⟨child,done,part⟩
+    · exact .inr ⟨rfl,refusal⟩
+    have within : ByteOrigin.Within (extent width v) (extent shape.childStride child) := by
+      simpa only [extent,src,Nat.max_eq_right dst] using part
+    exact .inl ⟨_,done,h.put _ ⟨child,rfl,bounds.narrow within⟩⟩
   | length kind =>
     obtain ⟨n,seen⟩ := h.length kind
     exact .inl ⟨_,by simp [runOp,seen,bind,Except.bind,pure,Except.pure] <;> rfl,

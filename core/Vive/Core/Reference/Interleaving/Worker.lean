@@ -59,7 +59,7 @@ def Scope.root (p : Checked) (q : CheckedProc) : Scope := ⟨none,inputs p q,inp
     formal for that token. A read-only reborrow cannot regrant writing. -/
 def Scope.child (parent : Scope) (name : String) (callee : CheckedProc) (given : Row) : Scope :=
   let writes := (callee.decl.args.zip given.toList).filterMap fun (s,cell) =>
-    if s.ty == .mutbytes then cell.token else none
+    if s.ty.byteCarrier == .mutbytes then cell.token else none
   ⟨some name,given,Array.ofFn fun j : Fin parent.grants.size =>
     if writes.contains j.val then parent.grants[j.val] else .empty⟩
 
