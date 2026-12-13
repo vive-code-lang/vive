@@ -37,7 +37,7 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
-def _export_workers(issuer, source, entry, symbol, callees, env=None):
+def export_workers(issuer, source, entry, symbol, callees, env=None):
     """Resolve the private symbols in the manifest issued alongside the C unit."""
     with TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "interface.json"
@@ -51,7 +51,7 @@ def _export_workers(issuer, source, entry, symbol, callees, env=None):
 
 
 def worker_symbols(issuer, source, entry, callees, *, env=None):
-    return _export_workers(issuer, source, entry, "vive_probe", callees, env)[1]
+    return export_workers(issuer, source, entry, "vive_probe", callees, env)[1]
 
 
 def worker_symbol(issuer, source, entry, callee, *, env=None):
@@ -76,7 +76,7 @@ def outline_worker(unit, symbol, region):
 def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0", resolver=None):
     """Return pristine C and a copy that observes the original arguments at callee entry."""
     if resolver is None:
-        original, workers = _export_workers(issuer, source, entry, symbol, [callee])
+        original, workers = export_workers(issuer, source, entry, symbol, [callee])
         worker = workers[callee]
     else:
         native = issuer / ".lake/build/bin/nativeC"

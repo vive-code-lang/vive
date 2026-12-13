@@ -4,7 +4,6 @@ from pathlib import Path
 import csv
 import json
 import os
-import re
 import subprocess as sp
 import sys
 
@@ -18,7 +17,8 @@ sys.path.insert(0, str(core/"bench/owned-vector"))
 from scoped_ir import read
 
 bins = issuer / ".lake/build/bin"
-worker = core / "bench/slice-match/query-only/Worker.lean"
+sys.path.insert(0, str(core.resolve().parent))
+from core.bench.host_oracle import export_workers, outline_worker
 cc, cxx = "/usr/bin/clang-18", "/usr/bin/clang++-18"
 flags = ["-O3", "-march=x86-64-v3"]
 symbols = [
@@ -79,15 +79,12 @@ for kind in ("word", "owner"):
     d.mkdir()
     src = make(d, kind)
     (d/"checked.stdout").write_text(run([bins/"vive", "check", src]))
-    unit = run([bins/"nativeC", "export", src, "ranges", "vive_ranges"])
+    selected = symbols if kind == "word" else symbols[:2]
+    unit, workers = export_workers(issuer, src, "ranges", "vive_ranges", [op for op, _ in selected])
     (d/"pristine.c").write_text(unit)
     outlined = unit
-    for op, exported in symbols[:3 if kind == "word" else 2]:
-        original = run(["lean", "--run", worker, src, "ranges", op]).strip()
-        outlined, uses = re.subn(r"\b"+original+r"\(", exported+"(", outlined)
-        assert uses >= 3
-        outlined, forms = re.subn(r"static inline (bool|int) "+exported+r"\(", r"__attribute__((noinline)) \1 "+exported+"(", outlined)
-        assert forms == 2
+    for op, exported in selected:
+        outlined = outline_worker(outlined, workers[op], exported)
     (d/"outlined.c").write_text(outlined)
     for role, source in [("pristine", d/"pristine.c"), ("vive", d/"outlined.c"), ("clang", here/"cost.cpp")]:
         link = cxx if role == "clang" else cc

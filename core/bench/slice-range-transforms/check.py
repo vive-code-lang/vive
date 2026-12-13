@@ -13,19 +13,20 @@ from model import model
 here=Path(__file__).resolve().parent;core=here.parents[1];out,issuer=map(Path,sys.argv[1:]);out.mkdir()
 bins=issuer/".lake/build/bin";cc=os.environ.get("CC","clang-18")
 sys.path.insert(0,str(core.parent))
-from core.bench.host_oracle import worker_declaration, worker_symbols
+from core.bench.host_oracle import export_workers, worker_declaration
 
 def run(*args,data=None):
     p=sp.run(args,input=data,capture_output=True,text=True)
     if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stderr[-1800:]))
     return p.stdout
 def tape(rows):return "".join(" ".join(map(str,r))+"\n" for r in rows)
-def observe(unit,src,kind):
+def observe(src,kind):
     specs=[("vector_swap_with_slice","open_range(a0,*a1,*a2,a3,*a4,*a5,0);","a0,a3"),
            ("vector_swap_disjoint_slices","open_range(a0,*a1,*a2,NULL,*a3,*a4,1);","a0,NULL")]
     if kind=="word":specs.append(("vector_copy_within","open_range(a0,*a1,*a2,NULL,*a3,0,2);","a0,NULL"))
     header='#include "observe.inc"\n'
-    symbols=worker_symbols(issuer,src,"ranges",["ranges",*(name for name,_,_ in specs)])
+    pristine,symbols=export_workers(issuer,src,"ranges","vive_ranges",["ranges",*(name for name,_,_ in specs)])
+    unit=pristine
     entry,_,_=worker_declaration(unit,symbols.pop("ranges"))
     unit=unit.replace(entry+";",header+entry+";",1)
     for name,start,arguments in specs:
@@ -39,7 +40,7 @@ def observe(unit,src,kind):
         for status in ("true","false"):
             marked=marked.replace("return "+status+";",f"close_range({arguments},{status}); return {status};")
         unit=unit.replace(original,marked)
-    return unit,symbols
+    return pristine,unit,symbols
 
 def ranges(n):
     return {(0,0),(n,n),(0,n),(0,min(n,1)),(max(n-1,0),n),(1,max(1,n-1)),(1,0),(0,n+1)}
@@ -63,8 +64,8 @@ summary={}
 for kind in ("word","owner"):
     d=out/kind;d.mkdir();src=make(d,kind)
     (d/"checked.stdout").write_text(run(bins/"vive","check",src))
-    unit=run(bins/"nativeC","export",src,"ranges","vive_ranges");(d/"unit.c").write_text(unit)
-    marked,symbols=observe(unit,src,kind);(d/"observed.c").write_text(marked);(d/"symbols.json").write_text(json.dumps(symbols)+"\n")
+    unit,marked,symbols=observe(src,kind)
+    (d/"unit.c").write_text(unit);(d/"observed.c").write_text(marked);(d/"symbols.json").write_text(json.dumps(symbols)+"\n")
     flags=["-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all","-I",issuer/"runtime","-I",d,"-I",here]
     for label in ("pristine","audit"):
         opts=(["-DAUDIT"] if label=="audit" else [])+(["-DOWNED"] if kind=="owner" else [])
