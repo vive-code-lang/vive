@@ -1,7 +1,7 @@
 # The same state is inspected after success and after a refused resize.
 # Occupied slots lie on either side of a hole. New slots start vacant and
 # newly exposed words start at zero. Growth never changes the resident owners.
-proc grow in requested:word result?:word ok requested result err requested
+pub proc grow in requested:word result?:word ok requested result err requested
   locals keys:slots<owner> data:owner item:owner seen:ref<owner> cap:word total:word x:word n:word
   slots.init keys 9 else refused
   owner.from item 42 else clean_keys
@@ -68,7 +68,7 @@ end
 
 resource ResizePending token:owner
 
-proc reserve_pending in arr:slots<ResizePending> n:word ok = err =
+pub proc reserve_pending in arr:slots<ResizePending> n:word ok = err =
   slots.reserve arr n else retained
   return ok
 retained:

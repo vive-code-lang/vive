@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 MAX = 2**64 - 1
 
-RESET = """private proc reset in value:word replacement:word ok = err =
+RESET = """proc reset in value:word replacement:word ok = err =
   locals odd:word
   set value replacement
   and odd replacement 1
@@ -25,7 +25,7 @@ end
 
 """
 
-TABLE = """private table weave_lookup u8
+TABLE = """table weave_lookup u8
   0 3 1 5
 end
 
@@ -94,11 +94,11 @@ def check(compiler):
         for change in (None, "out", "middle", "frame"):
             text = base
             if change == "frame":
-                text = text.replace("private proc weave", TABLE + "private proc weave")
+                text = text.replace("proc weave", TABLE + "proc weave")
                 text = text.replace("choice:word", "choice:word carried:word remainder:word")
                 text = text.replace("  set right middle", FRAME + "  set right middle")
             elif change:
-                text = text.replace("private proc weave", RESET + "private proc weave")
+                text = text.replace("proc weave", RESET + "proc weave")
                 text = text.replace("put_left:", f"  call reset {change} poison -> put_left put_left\nput_left:")
             stem = change or "weave"
             source, unit, lib = (root / (stem + ext) for ext in (".vive", ".c", ".so"))

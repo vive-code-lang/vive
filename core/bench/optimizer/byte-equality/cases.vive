@@ -1,5 +1,5 @@
 # Equal UTF-8 strings have equal bytes. Stop at the first unequal byte.
-proc text_equal in left:bytes right:bytes equal?:word ok = equal err =
+pub proc text_equal in left:bytes right:bytes equal?:word ok = equal err =
   locals n:word m:word i:word a:word b:word
   bytes.len n left
   bytes.len m right
@@ -22,7 +22,7 @@ different:
   return ok
 end
 
-proc prefix_exit in left:bytes right:bytes start:word limit:word value?:word ok = value err =
+pub proc prefix_exit in left:bytes right:bytes start:word limit:word value?:word ok = value err =
   locals i:word n:word a:word b:word
   bytes.len n right
   set i start
@@ -52,7 +52,7 @@ exhausted:
 end
 
 # A consumer of the last byte must still see the real source assignment.
-proc observed in left:bytes right:bytes start:word limit:word value?:word ok = value err =
+pub proc observed in left:bytes right:bytes start:word limit:word value?:word ok = value err =
   locals i:word a:word b:word
   set i start
   set a 173
@@ -76,7 +76,7 @@ short:
   return ok
 end
 
-proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+pub proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals a:word b:word
   bytes.read a left start u24be ?
   bytes.read b right limit u32le ?
@@ -84,7 +84,7 @@ proc read_fields in left:bytes right:bytes start:word limit:word result?:word ok
   return ok
 end
 
-proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+pub proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals a:word b:word
   bytes.read a left start u48le ?
   bytes.read b right limit u48be ?
@@ -92,7 +92,7 @@ proc read_six in left:bytes right:bytes start:word limit:word result?:word ok = 
   return ok
 end
 
-proc alternate in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+pub proc alternate in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals i:word
   set i start
   eq start 0 -> first second
@@ -112,7 +112,7 @@ done:
 end
 
 # Every second increment also changes a visible word.
-proc alternate_observed in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+pub proc alternate_observed in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   locals i:word
   set i start
   set result 9
@@ -132,7 +132,7 @@ done:
 end
 
 # The entry branch chooses between two counter loops with different exits.
-proc counter_exits in left:bytes right:bytes start:word limit:word result?:word ok = result err =
+pub proc counter_exits in left:bytes right:bytes start:word limit:word result?:word ok = result err =
   set result start
   eq start 0 -> first second
 first:
@@ -153,7 +153,7 @@ end
 
 
 # The two field ends are 2 and 5; a seven-byte row can be missing its padding.
-proc records_fit in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+pub proc records_fit in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
   locals field:word temp:word
 head:
   lt pos limit else complete
@@ -175,7 +175,7 @@ short_second:
 end
 
 # A failed second read publishes the value from the first read.
-proc last_field in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+pub proc last_field in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
   locals field:word
   set field 177
 head:
@@ -193,7 +193,7 @@ short:
   return ok
 end
 
-private proc checked_rows in data:bytes start:word limit:word answer:word ok = err =
+proc checked_rows in data:bytes start:word limit:word answer:word ok = err =
   locals i:word addr:word field:word
   set i start
 head:
@@ -211,7 +211,7 @@ refused:
   return err
 end
 
-proc published_rows in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+pub proc published_rows in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
   set result 13
   call checked_rows data start limit result else refused
   add result result 31
@@ -222,7 +222,7 @@ refused:
 end
 
 # Both complete and short inputs return the last successful field.
-proc last_record in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
+pub proc last_record in data:bytes unused:bytes pos:word limit:word result?:word ok = result err =
   locals field:word
   set field 177
 head:
@@ -238,7 +238,7 @@ publish:
 end
 
 # A worker exchanges two caller-visible words on either return edge.
-private proc exchange_rows in data:bytes limit:word left:word right:word ok = err =
+proc exchange_rows in data:bytes limit:word left:word right:word ok = err =
   locals pos:word field:word tmp:word
   set pos 0
 head:
@@ -258,7 +258,7 @@ short:
   return err
 end
 
-proc record_swap in data:bytes unused:bytes seed:word limit:word result?:word ok = result err =
+pub proc record_swap in data:bytes unused:bytes seed:word limit:word result?:word ok = result err =
   locals a:word b:word edge:word
   set a seed
   xor b seed 123
@@ -275,7 +275,7 @@ publish:
 end
 
 # The first field is overwritten, but a derived value survives the write.
-proc retained_read in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+pub proc retained_read in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
   locals pos:word field:word saved:word
   set pos start
   set field 177
@@ -294,7 +294,7 @@ publish:
 end
 
 # A complete row can terminate on a worker's refusal edge with live writes.
-private proc decline_complete in data:bytes pos:word limit:word field:word ok = err =
+proc decline_complete in data:bytes pos:word limit:word field:word ok = err =
 head:
   lt pos limit else complete
   bytes.read field data pos u16be else short
@@ -306,7 +306,7 @@ complete: return err
 short: return ok
 end
 
-proc final_worker_words in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
+pub proc final_worker_words in data:bytes unused:bytes start:word limit:word result?:word ok = result err =
   locals pos:word field:word edge:word
   set pos start
   set field 177

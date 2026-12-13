@@ -1,22 +1,23 @@
-import ../../std/vector_iter.vive
+import std.vector_iter (VectorIter, vector_iter, vector_iter_len, vector_iter_next, vector_iter_next_back)
+import std.owned_vector (Vector)
 
 # Allocate one word of traversal scratch to exercise normal and fault disposal.
-private record ScratchWalk<T> anchored Vector<T> path:owner
+opaque record ScratchWalk<T> anchored Vector<T> path:owner
 
-private proc scratch_start<T> in view:ref<Vector<T>> cur?:ScratchWalk<T>@view word:word ok = cur err =
+proc scratch_start<T> in view:ref<Vector<T>> cur?:ScratchWalk<T>@view word:word ok = cur err =
   locals path:owner
   owner.from path word ?
   pack cur path
   return ok
 end
 
-private proc scratch_close<T> in view:ref<Vector<T>> cur:ScratchWalk<T>@view ok view err view cur
+proc scratch_close<T> in view:ref<Vector<T>> cur:ScratchWalk<T>@view ok view err view cur
   drop cur
   return ok
 end
 
 # A live scoped result also preserves its source when produced on the error exit.
-private proc inverted_iter<T> in view:ref<Vector<T>> cur?:VectorIter<T>@view ok view err view cur
+proc inverted_iter<T> in view:ref<Vector<T>> cur?:VectorIter<T>@view ok view err view cur
   call vector_iter<T> view cur -> opened refused
 opened:
   return err
@@ -26,7 +27,7 @@ end
 
 # The first item and a second iterator survive independent steps. Moving the
 # first iterator keeps its root. A last item can outlive both iterators.
-proc walk in n:word mask:word fault:word result?:word ok = result err =
+pub proc walk in n:word mask:word fault:word result?:word ok = result err =
   locals vec:Vector<word> view:ref<Vector<word>> iter:VectorIter<word>@view moved:VectorIter<word>@view second:VectorIter<word>@view scratch:ScratchWalk<word>@view relocated:ScratchWalk<word>@view current:ref<word> held:ref<word> i:word bit:word word:word count:word
   buffer.init vec n ?
   set i 0

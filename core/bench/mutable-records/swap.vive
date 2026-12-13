@@ -1,6 +1,6 @@
-import ../../std/record_span.vive
+import std.record_span (RecordSpanMut, record_span_close, record_span_mut, record_span_swap, record_span_u32le)
 
-proc record_case in data:mutbytes first:word count:word width:word i:word j:word field:word result?:word ok = result err =
+pub proc record_case in data:mutbytes first:word count:word width:word i:word j:word field:word result?:word ok = result err =
   locals span:RecordSpanMut@data value:word
   call record_span_mut data first count width span ?
   call record_span_swap data span i j else close_bad

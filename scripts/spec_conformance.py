@@ -65,7 +65,8 @@ class CoreChecks:
     """Share the compiler environment and runtime object across fixture runs."""
 
     def __init__(self, env, temporary):
-        self.env = env
+        # Direct Lean probes run from the toolchain. Resolve std from the checkout under test.
+        self.env = {**env, 'VIVE_LIBRARY_ROOT': str(ROOT)}
         self.temporary = temporary
         self.cc = [env.get('CC', 'cc'), '-std=c11', '-O2', '-pthread', '-Iruntime']
         self.runtime = temporary / 'runtime.o'

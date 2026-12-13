@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 MAX = 2**64 - 1
 
-EXCHANGE = """private proc exchange in src:owner dst:owner choose:word ok = err =
+EXCHANGE = """proc exchange in src:owner dst:owner choose:word ok = err =
   locals tmp:owner odd:word
   move src tmp
   move dst src
@@ -36,7 +36,7 @@ def variants():
     yield 'max', base.replace('left_width room left_width room', 'left_width room room left_width')
     yield 'bypass', base.replace('lt first n -> cuts empty', 'set room 0\n  lt first n -> dispatch empty\n'
                                  'dispatch:\n  eq left_width 1 -> pick cuts').replace('  select.lt middle', 'pick:\n  select.lt middle')
-    yield 'swap', base.replace('private proc weave', EXCHANGE + 'private proc weave').replace('  set right middle',
+    yield 'swap', base.replace('proc weave', EXCHANGE + 'proc weave').replace('  set right middle',
         '  call exchange src dst poison -> setup setup\nsetup:\n  set right middle').replace('set poison 0', 'set poison left_width')
 
 
@@ -85,8 +85,8 @@ def inputs():
 
 def check_foreign_symbol(compiler, root):
     fixture = (HERE / 'weave.vive').read_text()
-    fixture = fixture.replace('private proc weave', 'extern c proc observe = '
-                              'HOST_SYMBOL in x:word ok = err =\nprivate proc weave')
+    fixture = fixture.replace('proc weave', 'extern c proc observe = '
+                              'HOST_SYMBOL in x:word ok = err =\nproc weave')
     fixture = fixture.replace('  set poison 0', '  set poison 0\n  call observe poison -> next next\nnext:')
     src = root / 'foreign.vive'
 

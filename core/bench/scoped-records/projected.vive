@@ -1,9 +1,9 @@
-private record Leaf data:word
-private record Boxes left:Leaf right:Leaf
-private record Position anchored Leaf value:word
-private record LeftPosition anchored Boxes via left inner:Position
+opaque record Leaf data:word
+opaque record Boxes left:Leaf right:Leaf
+opaque record Position anchored Leaf value:word
+opaque record LeftPosition anchored Boxes via left inner:Position
 
-proc boxes_new in boxes?:Boxes ok boxes err -
+pub proc boxes_new in boxes?:Boxes ok boxes err -
   locals left:Leaf right:Leaf a:word b:word
   set a 10
   set b 20
@@ -13,7 +13,7 @@ proc boxes_new in boxes?:Boxes ok boxes err -
   return ok
 end
 
-proc open_left in view:ref<Boxes> pos?:LeftPosition@view ok = pos err =
+pub proc open_left in view:ref<Boxes> pos?:LeftPosition@view ok = pos err =
   locals child:ref<Leaf> at:ref<word> value:word inner:Position@child
   ref.field child view left
   ref.field at child data
@@ -25,7 +25,7 @@ proc open_left in view:ref<Boxes> pos?:LeftPosition@view ok = pos err =
   return ok
 end
 
-proc read_left in view:ref<Boxes> pos:LeftPosition@view value?:word ok view value err =
+pub proc read_left in view:ref<Boxes> pos:LeftPosition@view value?:word ok view value err =
   locals child:ref<Leaf> inner:Position@child
   ref.field child view left
   unpack pos inner
@@ -35,7 +35,7 @@ proc read_left in view:ref<Boxes> pos:LeftPosition@view value?:word ok view valu
 end
 
 # Ordinary reads can merge two different fields of the same view.
-private proc choose in view:ref<Boxes> side:word value?:word ok = value err =
+proc choose in view:ref<Boxes> side:word value?:word ok = value err =
   locals child:ref<Leaf> at:ref<word>
   eq side 0 -> left right
 left:
@@ -51,7 +51,7 @@ joined:
   return ok
 end
 
-proc projected_read in side:word out?:word ok = out err =
+pub proc projected_read in side:word out?:word ok = out err =
   locals boxes:Boxes view:ref<Boxes> pos:LeftPosition@view left:word chosen:word
   call boxes_new boxes ?
   ref.local view boxes
