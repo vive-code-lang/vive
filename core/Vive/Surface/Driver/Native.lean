@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Export
-import Vive.Compiler.Check
-import Vive.Source.Module
+import Vive.Compiler.Load
 import Vive.Compiler.Native
 import Vive.Compiler.Service
 
@@ -44,7 +43,7 @@ def checkProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO
   let overlay := buffers.insert path.toString ""
   let snapshot ← Source.Snapshot.visit path {frames} overlay {} {providers}
   let files := {snapshot.toFiles with texts := snapshot.texts.reverse}
-  IO.ofExcept do Compiler.fromFiles (← files.bindFrameImports)
+  Compiler.checkFiles (← IO.ofExcept files.bindFrameImports)
 
 def checkExecutableProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO Core.Checked := do
   let graph ← checkProduct p buffers

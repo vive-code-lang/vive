@@ -24,7 +24,7 @@ def CommandSource.query (path : String)
     (render : Core.Checked → (String → Core.Result String) → Core.Result String) : IO UInt32 := do
   try
     let input ← CommandSource.capture path
-    let graph ← IO.ofExcept (fromFiles input.files)
+    let graph ← checkFiles input.files
     let file := input.files.texts.head!.1
     IO.println (← IO.ofExcept (render graph (fun name => Entries.inFile graph file name
       (Entries.published input.files file))))
