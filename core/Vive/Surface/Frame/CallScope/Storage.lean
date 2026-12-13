@@ -81,9 +81,9 @@ def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Opti
   let alias? := fun name : String => s.typeScope.alias? (name.takeWhile (· != '<'))
   let some (kind,elem) := indexed | do
     guard (alias? (unanchored ty)).isSome
-    shapes.indexed? (← s.storageType? ty).spelling
+    shapes.indexed? (s.spelling (← s.storageType? ty))
   if let some (_, .named ..) := alias? elem then
-    return (kind,(← s.storageType? elem).spelling)
+    return (kind,s.spelling (← s.storageType? elem))
   return (kind,elem)
 
 def elementKind (s : Callables) (kind elem : String) : ElementKind :=
@@ -195,7 +195,9 @@ def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables ×
   if !name.contains '<' then return (s,shapes)
   let .ok proc := Core.declaredProc name | return (s,shapes)
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
-  return ({s with nominals,parameters := proc.params,parameterScope? := s.localTypes? name},{shapes with procedure? := some proc})
+  let captured := TypeNames.captures proc.params fun n => shapes.direct.contains n || s.nominals.lookup? n == some n
+  return ({s with nominals,captured,parameters := proc.params,parameterScope? := s.localTypes? name},
+          {shapes with procedure? := some proc,captured})
 
 end Callables
 

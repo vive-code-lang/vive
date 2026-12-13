@@ -223,8 +223,10 @@ each binding. In a family with parameter `name`, `fn name:Echo` or
 declaring file’s types and roles. In a header, `row(..):Cell` opens one
 record and `..row:Cell` splices the input signature named `Cell`. These
 forms keep their meaning when an import supplies both names.
-An earlier nominal in a shared role remains the declared type even
-when a generic parameter with the same name appears in the consumer.
+A declared type in a field, alias target or procedure role keeps its
+identity in a consumer with a same-named type parameter. The
+[scope rule](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
+excludes parameters of the declaration that supplied the type.
 The [type reader](../../proofs/lean/ViveProofs/CoreSyntax/Types/Resolve.lean)
 resolves that constructor with its declared arguments.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)

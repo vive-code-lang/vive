@@ -24,8 +24,9 @@ def residentExchange (kind : String) (nested : Bool) : Bool :=
   if kind == "array" || kind == "buffer" then nested else residentStore kind
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
-  let .host _ fields := (← shapes.lookup? ty).layout | none
-  fields.byName.get[field]?
+  let shape ← shapes.lookup? ty
+  let .host _ fields := shape.layout | none
+  return (shapes.fieldNames shape).resolve (← fields.byName.get[field]?)
 
 private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughRef := false) :
     Except String (String × RecordShape × List (String × String)) := do
@@ -48,7 +49,7 @@ private def RecordShapes.nestedPosition (shapes : RecordShapes) (root child : St
     position reached via a field still needs that field's own reference. -/
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,shape,bindings) ← shapes.applied ty
-  let fields ← specializeFields bindings (← shape.fields name tag)
+  let fields ← specializeFields bindings (← shape.fields name tag) (shapes.fieldNames shape)
   if tag.isSome then return fields
   match shape.anchor with
   | .single none =>
@@ -97,7 +98,8 @@ where
     let bindings ← bindTypeArguments name shape.parameters args
     let actual ← specializeFields types bindings
     let next := bindings.map fun (p,a) => (p, Thunk.mk fun _ => inside a)
-    node ty name args (some shape) (visit · actual next (name::parents))
+    let names := shapes.fieldNames shape
+    node ty name args (some shape) fun child => visit (names.resolve child) actual next (name::parents)
 
 def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
     (factory? : String → Except String (Option String))
@@ -151,6 +153,7 @@ def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option 
     else
       let (_,shape,bindings) ← shapes.applied parent throughRef
       let some child := shape.field? field | throw s!"unknown field '{field}'"
+      let child := (shapes.fieldNames shape).resolve child
       parent ← if bindings.isEmpty then pure child else specializeType bindings child
     throughRef := false
   return parent
@@ -191,6 +194,7 @@ structure VariantShape where
   shared : Bool
   cases : Std.HashMap String (List (String × String))
   bindings : List (String × String)
+  names : TypeNames
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option VariantShape := do
   let app ← (shapes.application (unanchored ty)).toOption
@@ -200,12 +204,12 @@ def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option Variant
   let shape ← shapes.lookup? name
   let .variant cases := shape.layout | none
   let bindings ← (bindTypeArguments name shape.parameters args).toOption
-  return {name,value,shared,cases,bindings}
+  return {name,value,shared,cases,bindings,names := shapes.fieldNames shape}
 
 def VariantShape.fields (v : VariantShape) (tag : String) (display : String → String := id) :
     Except String (List (String × String)) := do
   let some fields := v.cases[tag]? | throw s!"unknown {display v.name} alternative '{tag}'"
-  specializeFields v.bindings fields
+  specializeFields v.bindings fields v.names
 
 /-- An opened nested position retains the same root as its enclosing case.
     A plain reference instead gets its origin from the checked match edge. -/

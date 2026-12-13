@@ -573,7 +573,11 @@ and `signature Args(x:T)`, `fn f<T>(..Args, y:T)` takes a `u16`
 and a value of the procedure’s type parameter. A whole signature
 can declare its own parameter with `signature Echo<T>(x:T):T`.
 A parameter scopes the annotations written in its own declaration.
-Earlier roles retain their original types.
+Stored fields, variant payloads, alias targets and roles of other
+procedures retain their declared types. For example, given `type T = u16`
+and `record Row<X> low:T high:X`, `fn f<T:integer>(row:Row<T>)`
+sees a `u16` at `row.low` and its own parameter at `row.high`.
+Borrowing or opening the row preserves that distinction.
 These rules also apply when a closure borrows a private signature
 inside an imported family. The enclosing procedure can supply a
 type parameter left free in that signature.

@@ -1112,16 +1112,16 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 
 | Context | Meaning of the range |
 | --- | --- |
-| `f(..)?` | Forward required paths such as `price.base` from a group or record. Optional inputs use defaults. Write `item: move item` for a transfer. |
+| `f(..)?` | Forward required group or record paths like `price.base`. Optional inputs use defaults. Transfer with `item: move item`. |
 | `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
-| `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read fields by path (`row.group.x`) or use defaults. A shared loan allows other scalar reads. Labels override. Name frame destinations. |
+| `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read paths like `row.group.x` or use defaults. Shared loans allow scalar reads. Labels override. Name frame destinations. |
 | `f(..0)?`, `return ..0` | Initialize each missing place independently. |
-| `signature Pair(edit a b:T)` | `fn swap<T>(..Pair)` inherits edits and binds free `T`. A declared `T` stays fixed. |
+| `signature Pair(edit a b:T)` | `fn swap<T>(..Pair)` inherits edits and binds free `T`. Declared field and role types stay fixed. |
 | `signature Read(x:word)` | Write `fn peek:Read:word => x`. Move `:word` to the signature to share the result. |
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Read or `val` integers allow defaults, including `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(x: n)?` uses both defaults. `f(.., b: 9)?` uses 1 for a and forwards x. Keep labels in order. In `-> kind:word, width:word=8, flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Read or `val` integers allow defaults, including `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(x: n)?` defaults a and b. `f(.., b: 9)?` defaults a and forwards x. Keep labels in order. In `-> kind:word, width:word=8, flags:word=0` omit flags or both defaulted outputs. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 

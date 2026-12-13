@@ -1603,6 +1603,8 @@ To splice generic inputs, put the type parameter on the procedure.
 For `signature Item(x:T)`, write `fn copy<T:integer>(..Item):T => x`.
 If the defining file has no type named `T`, a client alias cannot supply it.
 If that file declares `type T = u16`, `Item` fixes `x` at `u16`.
+A field in `record Row x:T` and the result of `fn read():T` also
+keep this width inside a generic `fn copy<T:integer>`.
 Use another parameter name for a generic group, or give a whole
 signature its own parameter, as in `signature Echo<T>(x:T):T`.
 

@@ -109,7 +109,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (token : Token)
     guard (name == ".")
   let ty ← expected
   let .array n elem ← calls.storageType? ty | none
-  return (ty, .elements n elem.spelling)
+  return (ty, .elements n (calls.spelling elem))
 
 /-- A move stays in its source until publication if it names a slot.
     An opened projection also has a slot. An unopened wrapper must

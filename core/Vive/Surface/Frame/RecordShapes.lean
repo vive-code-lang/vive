@@ -3,6 +3,7 @@ import Vive.Core.Aliases
 import Vive.Core.Syntax.Alternatives
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypeAnnotation
+import Vive.Surface.Frame.TypeNames
 
 /-! Inventory of visible declarations. An alias keeps its source parameters
     and the projections its target makes available in this file. -/
@@ -100,6 +101,7 @@ def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : Re
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
   procedure? : Option Core.ProcedureName := none
+  captured : TypeNames := {}
   peerLayouts : List (String × Source.Declaration) := []
   selectedNames : Std.HashSet String := {}
   childNames? : Option ChildNames := none
@@ -112,6 +114,9 @@ def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordS
   else
     let name := (Core.TypeExpr.nominalName? name).getD name
     scope.direct[name]? <|> scope.indirect.bind (· name)
+
+def RecordShapes.fieldNames (shapes : RecordShapes) (shape : RecordShape) :=
+  shapes.captured.under shape.parameters
 
 /-- Field names and their order are independent of type arguments. -/
 def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do
@@ -169,9 +174,13 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
   return shapes.insert name {parameters,layout,anchor := recordAnchor members,forget,duplicate,payloadTypes := types}
 
-def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
-  if bindings.isEmpty then pure fields else
-    fields.mapM fun (name,ty) => do return (name,← specializeType bindings ty)
+def specializeFields (bindings fields : List (String × String)) (names : TypeNames := {}) :
+    Except String (List (String × String)) :=
+  if bindings.isEmpty && names.isEmpty then pure fields else
+    fields.mapM fun (name,ty) => do
+      let ty := names.resolve ty
+      let ty ← if bindings.isEmpty then pure ty else specializeType bindings ty
+      return (name,ty)
 
 /-- Bind a previously declared shape at its actual generic arguments.
     Aliases preserve field names and loan origins when used for projection. -/
@@ -205,6 +214,7 @@ def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except Stri
   let some shape := shapes.lookup? app.1 | return app
   if let .reference target := shape.layout then
     let bindings ← bindTypeArguments app.1 shape.parameters app.2
+    let target := (shapes.fieldNames shape).resolve target
     let target ← if bindings.isEmpty then pure target else specializeType bindings target
     return ("ref",[target])
   if app.2.isEmpty then return app
@@ -264,6 +274,7 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
   | _,_ =>
     let shape ← shapes.lookup? carrier
     let .indexed kind elem := shape.layout | none
+    let elem := (shapes.fieldNames shape).resolve elem
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
 /-- A typed index yields a copied resident. A shared reference inherits

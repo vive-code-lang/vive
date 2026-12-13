@@ -65,6 +65,7 @@ structure Callables where
   inherent? : Option (String → String → Option String) := none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
+  captured : TypeNames := {}
   methods : Source.Targets.Methods := {}
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
@@ -317,10 +318,22 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   Core.TypeExpr.builtinAtom ty <|> (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
+def spelling (s : Callables) (ty : Core.Ty) :=
+  if s.captured.isEmpty then ty.spelling else ty.spell {nominal := fun n => s.captured.getD n n}
+
+/-- A callee binds its own parameters. Only a local worker can bind
+    a parameter from the enclosing procedure. -/
+private def scoped? (s : Callables) (name : String) : Option Callable := do
+  let c ← s.find? name
+  if s.captured.isEmpty || c.lexical then return c
+  let names := s.captured.under c.typeParams
+  if names.isEmpty then return c
+  return c.mapTypesM (m := Id) names.resolve
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
-  if target.back != '>' then return s.find? target
+  if target.back != '>' then return s.scoped? target
   let (name,args) ← qualifiedApplication target
-  (s.find? name).mapM fun c =>
+  (s.scoped? name).mapM fun c =>
     if args.length < c.typeParams.length then c.specializePrefix name args s.associated s.storageType?
     else c.specialize args name
 
@@ -332,7 +345,7 @@ def insert (s : Callables) (name : String) (c : Callable) :=
 def insertLocal (s : Callables) (t : Token) (c : Callable) :=
   let worker := (s.owner? t.toSite).elim c fun owner =>
     {c with origin.file := some owner.file,instance? := owner.instance?}
-  s.insert t.text worker
+  s.insert t.text {worker with lexical := true}
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}

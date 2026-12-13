@@ -150,10 +150,24 @@ signature Echo(take x:T) -> x ! x
 fn echo<T:key>:Echo
   return x
 fn middle() => echo<word>(.(65535))?
-fn read<T:integer>(row(..):Point, extra:T):word => word(n +% 1) + word(extra)
+record Sample<X> point:T value:X derive copy forget
+variant Reading = Here point:T | Missing derive copy forget
+type View<X> = &Sample<X>
+fn clone(p:T):T => p
+fn score<T:integer>(sample(..):View<T>):word
+  rows:Point[2] := [clone(.(point.n))?, .(0)]
+  xs := rows[..]
+  event := Reading.Here(xs[0])
+  wide := fn(x:T):T => x +% 1
+  match event
+    Here(p) => return word(p.n +% 1) + word(rows[1].n) + word(wide(value)?)
+    Missing => return 0
+fn read<T:integer>(row(..):Point, extra:T):word
+  sample := Sample<T>(.(n), extra)
+  return score<T>(&sample)?
 pub fn fixed_row(seed:word):word => read<word>(middle()?, seed)?
 """)
-    run_native_and_reference(work, source, "fixed_row", [(9, 9)])
+    run_native_and_reference(work, source, "fixed_row", [(9, 10), (65535, 65536)])
     result = subprocess.check_output([BIN / "vive", "coverage", source, "fixed_row"])
     row, = json.loads(result)["exports"]
     for claim in ("sourceProgram", "sourceFramed"):

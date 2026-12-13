@@ -92,6 +92,14 @@ def declared? (d : Source.Declaration) : Option String := do
 def erase (s : TypeNames) (name : String) : TypeNames :=
   {s with bindings := s.bindings.erase name, entryTypes := s.entryTypes.erase name}
 
+/-- Protect declared names hidden by the active procedure. -/
+def captures (params : List String) (known : String → Bool) : TypeNames :=
+  params.foldl (fun s n => if known n then s.insert n (Core.TypeExpr.nominalPrefix ++ n) else s) {}
+
+/-- The parameters of a stored declaration are local to that declaration. -/
+def under (s : TypeNames) (params : List String) :=
+  if s.isEmpty then s else params.foldl erase s
+
 def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   if env.isEmpty || !name.contains '<' then return env
   let .ok fn := Core.declaredProc name | return env

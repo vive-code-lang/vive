@@ -337,16 +337,16 @@ def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
     | .array _ .octet => some ("view.open", "array.len")
     | _ => none
 
-@[inline] private def windowResult (op : String) (ty : Core.Ty) := (op,ty.spelling)
+@[inline] private def windowResult (s : Callables) (op : String) (ty : Core.Ty) := (op,s.spelling ty)
 
 /-- A sequence lends a slice unless an edit, a typed view or a byte
     view of octets requires an element view. -/
-private def sequenceWindow? (parent : Core.Ty) (target : Option Core.Ty) (edit writable : Bool) :
+private def sequenceWindow? (s : Callables) (parent : Core.Ty) (target : Option Core.Ty) (edit writable : Bool) :
     Option (String × String) := do
   let elem ← if writable then parent.sliceElement? else sharedElement? parent
   if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then
-    return windowResult "view.open" (.view writable elem)
-  return windowResult "slice.open" (.slice elem)
+    return s.windowResult "view.open" (.view writable elem)
+  return s.windowResult "slice.open" (.slice elem)
 
 /-- The parent determines the element and unit of the bounds. A fresh
     window is shared. Core checks any explicitly requested edit. -/
@@ -356,13 +356,13 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
   guard (!edit || target.all Core.Ty.isExclusiveView)
   let writable := edit || target.any Core.Ty.isExclusiveView
   match ← s.storageType? parent with
-  | .bytes | .mutbytes => return windowResult "bytes.window" (if writable then .mutbytes else .bytes)
-  | .packedBytes _ layout => return windowResult "bytes.window" (.packedBytes writable layout)
-  | .view _ elem => return windowResult "view.open" (.view writable elem)
+  | .bytes | .mutbytes => return s.windowResult "bytes.window" (if writable then .mutbytes else .bytes)
+  | .packedBytes _ layout => return s.windowResult "bytes.window" (.packedBytes writable layout)
+  | .view _ elem => return s.windowResult "view.open" (.view writable elem)
   | .owner | .ref .owner | .span =>
     guard (!writable)
-    return windowResult "span.open" .span
-  | t => sequenceWindow? t target edit writable
+    return s.windowResult "span.open" .span
+  | t => s.sequenceWindow? t target edit writable
 
 /-- Separate a checked grant from an invocation that handles refusal
     locally or changes the incoming frame on that exit. -/

@@ -54,6 +54,50 @@ theorem shadowedNominal (s : TypeNames) (name : String) :
     (s.erase name).nominal? name = none := by
   simp [TypeNames.nominal?,TypeNames.erase,TypeNames.lookup?]
 
+/-- Binding a parameter hides just its own nominal. -/
+theorem scopedTypes (s : TypeNames) (params : List String) (name : String) :
+    (s.under params).lookup? name = if name ∈ params then none else s.lookup? name := by
+  unfold TypeNames.under
+  split
+  · rename_i empty
+    simp only [TypeNames.isEmpty, Bool.and_eq_true] at empty
+    simp [TypeNames.lookup?, Std.HashMap.getElem?_of_isEmpty empty.1.1]
+  · rename_i nonempty
+    clear nonempty
+    induction params generalizing s with
+    | nil => simp
+    | cons p ps ih =>
+      rw [List.foldl_cons, ih]
+      by_cases bound : name = p
+      · simp [TypeNames.erase, TypeNames.lookup?, bound]
+      · simp [TypeNames.erase, TypeNames.lookup?, Std.HashMap.getElem?_erase, bound, Ne.symm bound]
+
+/-- A stored field or callee role needs protection exactly when the
+    enclosing procedure shadows its declared type. -/
+theorem capturedTypes (params own : List String) (known : String → Bool) (name : String) :
+    ((TypeNames.captures params known).under own).lookup? name =
+      if name ∉ own ∧ name ∈ params ∧ known name then
+        some (Vive.Core.TypeExpr.nominalPrefix ++ name) else none := by
+  rw [scopedTypes]
+  by_cases bound : name ∈ own
+  · simp [bound]
+  simp only [bound,↓reduceIte,not_false_eq_true,true_and]
+  let add := fun (s : TypeNames) n =>
+    if known n then s.insert n (Vive.Core.TypeExpr.nominalPrefix ++ n) else s
+  have fold (ns : TypeNames) :
+      (params.foldl add ns).lookup? name = if name ∈ params ∧ known name then
+        some (Vive.Core.TypeExpr.nominalPrefix ++ name) else ns.lookup? name := by
+    induction params generalizing ns with
+    | nil => simp
+    | cons p ps ih =>
+      rw [List.foldl_cons,ih]
+      by_cases same : name = p
+      · subst p
+        by_cases declared : known name <;> simp [add,TypeNames.insert,TypeNames.lookup?,declared]
+      · by_cases declared : known p <;>
+          simp [add,TypeNames.insert,TypeNames.lookup?,Std.HashMap.getElem?_insert,declared,same,Ne.symm same]
+  simpa [TypeNames.captures, add, TypeNames.lookup?] using fold {}
+
 /-- A resolved integer carries its initializer's type into any receiving scope. -/
 theorem integerTarget {s : Callables} {t : Vive.Surface.Token} (typed : t.role = .integer ty) :
     s.definitionTarget? qualifier t localWorker = .ok (some ty) := by

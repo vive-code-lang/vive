@@ -127,7 +127,7 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
       unless element == other do
         throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
     if element == .bytes then return "slice<bytes>"
-    return (Core.Ty.array values.length element).spelling
+    return h.calls.spelling (.array values.length element)
   liftM resolve
 
 private def NamedConstructor.spelling (c : NamedConstructor) :=
@@ -189,10 +189,10 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
     liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
   let (ty,args) ← if c.needsInference then do
     let args ← c.infer hints fields values
-    pure ((Core.Ty.named c.family args).spelling,args.map Core.Ty.spelling)
+    pure (hints.calls.spelling (.named c.family args),args.map hints.calls.spelling)
     else pure (ty,c.args)
   let bindings ← liftM <| bindTypeArguments c.spelling c.shape.parameters args
-  let fields ← liftM <| specializeFields bindings fields
+  let fields ← liftM <| specializeFields bindings fields (hints.shapes.fieldNames c.shape)
   return (ty,values.zip (fields.map Prod.snd))
 
 /-- Inspect the peers of a contextual input only for parameters

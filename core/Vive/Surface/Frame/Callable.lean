@@ -33,6 +33,7 @@ structure Callable where
   origin : Source.Line
   instance? : Option Nat := none
   typeParams : List String
+  lexical : Bool := false
   frame : Source.Signature
   declaredBounds : List (Core.TypeBound × String) := []
   binders : List (String × Site) := []
@@ -154,9 +155,7 @@ def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Sourc
     let kept := inputs.filterMap fun f => if f.live && !logical.consumed.contains f.name then some f.name else none
     ⟨false,kept ++ results⟩
 
-def specialize (c : Callable) (args : List String)
-    (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
-  let typeOf := specializeAnnotation (← bindTypeArguments name c.typeParams args)
+@[specialize] def mapTypesM {m : Type → Type} [Monad m] (c : Callable) (typeOf : String → m String) : m Callable := do
   let entry ← c.frame.entry.mapM fun
     | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
     | other => pure other
@@ -167,7 +166,13 @@ def specialize (c : Callable) (args : List String)
     pure {e with fields}
   let ok ← exitOf c.frame.ok
   let err ← exitOf c.frame.err
-  return {c with typeParams := [], frame := {c.frame with entry, ok, err}}
+  return {c with frame := {c.frame with entry, ok, err}}
+
+def specialize (c : Callable) (args : List String)
+    (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
+  let bindings ← bindTypeArguments name c.typeParams args
+  let c ← c.mapTypesM (specializeAnnotation bindings)
+  return {c with typeParams := []}
 
 def memberKey (c : Callable) (receiver : String) : AssociationKey :=
   ⟨c.modulePath,c.frame.member.get!.protocol,receiver⟩
