@@ -332,40 +332,35 @@ def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
     | .array _ .octet => some ("view.open", "array.len")
     | _ => none
 
-@[inline] private def windowResult (s : Callables) (op : String) (ty : Core.Ty) := (op,s.spelling ty)
-
-/-- A sequence lends a slice unless an edit, a typed view or a byte
-    view of octets requires an element view. -/
-private def sequenceWindow? (s : Callables) (parent : Core.Ty) (target : Option Core.Ty) (edit writable : Bool) :
-    Option (String × String) := do
-  let elem ← if writable then parent.sliceElement? else sharedElement? parent
-  if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then
-    return s.windowResult "view.open" (.view writable elem)
-  return s.windowResult "slice.open" (.slice elem)
-
-/-- The parent determines the element and unit of the bounds. A fresh
-    window is shared. Core checks any explicitly requested edit. -/
-def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
-    Option (String × String) := do
-  let target := dest.bind s.storageType?
+/-- The parent determines the element and unit of the bounds. A sequence
+    lends a slice unless the destination or an edit requires a view. -/
+def typedWindow? (parent : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Option (String × Core.Ty) := do
   guard (!edit || target.all Core.Ty.isExclusiveView)
   let writable := edit || target.any Core.Ty.isExclusiveView
-  match ← s.storageType? parent with
-  | .bytes | .mutbytes => return s.windowResult "bytes.window" (if writable then .mutbytes else .bytes)
-  | .packedBytes _ layout => return s.windowResult "bytes.window" (.packedBytes writable layout)
-  | .view _ elem => return s.windowResult "view.open" (.view writable elem)
+  match parent with
+  | .bytes | .mutbytes | .packedBytes .. => return ("bytes.window",Core.Ty.bytesOf writable parent.packedFormat?)
+  | .view _ elem => return ("view.open",.view writable elem)
   | .owner | .ref .owner | .span =>
     guard (!writable)
-    return s.windowResult "span.open" .span
-  | t => s.sequenceWindow? t target edit writable
+    return ("span.open",.span)
+  | t =>
+    let elem ← if writable then t.sliceElement? else sharedElement? t
+    if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then
+      return ("view.open",.view writable elem)
+    return ("slice.open",.slice elem)
+
+def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
+    Option (String × String) := do
+  let (op,ty) ← typedWindow? (← s.storageType? parent) edit (dest.bind s.storageType?)
+  return (op,s.spelling ty)
 
 /-- Separate a checked grant from an invocation that handles refusal
     locally or changes the incoming frame on that exit. -/
 def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option (String × String) := do
+  let parent ← s.storageType? src
   let target := f.type.bind s.storageType?
-  let edit := (target <|> s.storageType? src).any Core.Ty.isExclusiveView
-  let (op,ty) ← s.window? src edit f.type
-  return (op,(target.filter Core.Ty.isByteView).elim ty (·.spelling))
+  let (op,ty) ← typedWindow? parent (target.getD parent).isExclusiveView target
+  return (op,s.spelling ((target.filter Core.Ty.isByteView).getD ty))
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
