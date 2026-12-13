@@ -14,8 +14,8 @@ def moreParameters : Parse Bool := do
   return next != "local" && next != "<eof>"
 
 def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
-  if let some mark := row.privateMark? token.column token.text then
-    return {key with marks := (offset,mark) :: key.marks}
+  let marks := row.privateMarks token.column token.text
+  let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   if let some file := row.module? token.column then
     return {key with modules := (offset,file) :: key.modules}
   return key

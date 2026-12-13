@@ -78,6 +78,14 @@ fragment Increment(place dst)
   dst = step(dst)?
 fn step(n:word) -> answer:word
   return n +% 1
+fn read_0():word => 11
+fn read_1():word => 12
+fragment Add(place dst, syntax operation)
+  dst +%= operation()?
+pub fragment Pair(place dst, syntax callback)
+  static for op in [read callback]
+    static for part in [0 1]
+      expand Add(dst, {op}_{part})
 pub family Steps(callback, fallback=Increment)
   static for label operation in [literal Increment, supplied callback, omitted fallback]
     static for apply in [operation]
@@ -92,11 +100,16 @@ fragment Increment(place dst)
 fn step(n:word) -> answer:word
   return n +% 10
 instantiate counter.Steps(Increment)
+fn read_0():word => 31
+fn read_1():word => 32
 pub fn main() -> result:word
   guard step_literal()? == 1, step_supplied()? == 10, step_omitted()? == 1
   total := 0
   expand counter.Update(total)
   expand counter.Update(total, Increment)
+  sum := 0
+  expand counter.Pair(sum, read)
+  guard sum == 86
   return total
 """, lib.name)
     assert invoke(app, "run", "--entry", "main")["result"] == 11

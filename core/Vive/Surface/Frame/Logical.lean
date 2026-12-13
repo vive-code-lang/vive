@@ -219,18 +219,21 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
 
 /-- A static binder may still supply a private selector. Keep its
     authored name available until that expansion is complete. -/
+def markedName (t : Token) (marks : LocalMarks) (defer : Bool) : Token := Id.run do
+  if marks.isEmpty then return t
+  if let [(0,mark)] := marks then
+    if mark.width == t.text.length then
+      match mark.use with
+      | .place => return {t with text := privateSymbol t.text}
+      | .label key => return {t with text := privateSymbol t.text,role := .spelling key}
+      | .member key =>
+        return if defer then {t with text := key,role := .member (privateSymbol t.text)}
+               else {t with text := key}
+  return RowBinding.compose t (marks.map fun (off,m) => (off,m.width)) id fun name => (privateSymbol name,true)
+
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    match sites[t.line-1]?.bind (·.privateMark? t.column t.text) with
-    | none => t
-    | some mark =>
-      if mark.width != t.text.length then
-        {t with text := privateSymbol (t.text.take mark.width) ++ t.text.drop mark.width}
-      else match mark.use with
-        | .place => {t with text := privateSymbol t.text}
-        | .label key => {t with text := privateSymbol t.text,role := .spelling key}
-        | .member key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
-                         else {t with text := key}
+    markedName t ((sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD []) defer
 
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
   {tables with sites}

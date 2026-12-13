@@ -144,6 +144,24 @@ def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option 
     (text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_'))
   return mark
 
+/-- One token may contain several private names. Each occurrence must
+    be backed by a mark at its own source column, including after forwarding. -/
+def RowOrigin.privateParts (row : RowOrigin) (column offset : Nat) : List String → LocalMarks
+  | [] => []
+  | piece :: pieces =>
+    let name := privateStem ++ piece
+    let rest := row.privateParts column (offset+name.length) pieces
+    match row.privateMark? (column+offset) name with
+    | none => rest
+    | some m => (offset,m) :: rest
+
+def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) : LocalMarks :=
+  if row.fragment.isNone || text.length ≤ privateStem.length || !text.contains 'v' then []
+  else if let some mark := (row.privateMark? col text).filter (·.width == text.length) then [(0,mark)]
+  else match text.splitOn privateStem with
+    | [] => []
+    | first :: rest => row.privateParts col first.length rest
+
 structure ExpandedRow where
   text : String
   origin : RowOrigin

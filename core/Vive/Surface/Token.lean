@@ -38,6 +38,8 @@ inductive TokenRole where
   | ordinary
   /-- A receiver and its last selector can come from different modules. -/
   | qualified (selector : Site)
+  /-- Offsets and widths of private names inside a generated spelling. -/
+  | composed (holes : List (Nat × Nat))
   | spelling (name : String)
   | member (key : String)
   | column (name : ColumnName)

@@ -42,6 +42,7 @@ def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) 
   let bound := envAt env ts i
   let column := t.column-removed
   match t.role with
+  | .composed parts => {Frame.RowBinding.composed bound t parts with column}
   | .member key =>
     match Frame.memberBinding? bound key with
     | none => {t with column}
@@ -73,7 +74,7 @@ private theorem translate_eq (t : Token) (removed : Nat) (text : String) :
 
 def locatedCopy (sites : Frame.RowSites) (env : Frame.Substitution.Bindings)
     (ts : Array Token) (removed i : Nat) (t : Token) :=
-  Frame.RowBinding.locate sites (envAt env ts i) t.text (copy env ts removed i t)
+  Frame.RowBinding.locate sites (envAt env ts i) (Frame.RowBinding.firstKey t) (copy env ts removed i t)
 
 private theorem walk_eq (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
     (Frame.RowBinding.walk ts env removed i (scopes env ts i) out sites).toList =

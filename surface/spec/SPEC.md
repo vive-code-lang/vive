@@ -2440,6 +2440,9 @@ suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
 the same private place in that invocation. The registered key ends
 before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
+A private static binder can also supply any part of a composed spelling.
+In `{op}_{part}`, nested loops may bind `op` and `part` separately.
+The first part determines the scope in which the completed name resolves.
 All parameters and locals must be distinct after removing braces.
 
 A statement fragment makes bare names it declares private on each

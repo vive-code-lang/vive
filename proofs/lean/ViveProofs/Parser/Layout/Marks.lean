@@ -7,41 +7,62 @@ import ViveProofs.Parser.Terminal
     and width. Renaming keeps any adjacent name characters and all sites. -/
 namespace ViveProofs.Parser.Layout.Marks
 open Vive.Surface
-open Frame (LocalMark RowOrigin privateStem privateSymbol)
-open Frame.Logical (privateTokens)
+open Frame (LocalMark LocalMarks RowOrigin privateStem privateSymbol)
+open Frame.Logical (privateTokens markedName)
 
-def Marked (sites : Array RowOrigin) (t : Token) (mark : LocalMark) :=
-  let width := mark.width
-  ∃ row scope, sites[t.line-1]? = some row ∧ row.fragment = some scope ∧
-    t.text.startsWith privateStem ∧ scope.mark? row.changes (t.column-1) = some mark ∧
-    (width = t.text.length ∨ privateStem.length < width ∧ width < t.text.length ∧
-      (t.text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_')
+def Authored (row : RowOrigin) (col : Nat) (m : LocalMark) :=
+  ∃ scope, row.fragment = some scope ∧ scope.mark? row.changes (col-1) = some m
 
-private theorem mark_iff (sites : Array RowOrigin) (t : Token) (w : LocalMark) :
-    sites[t.line-1]?.bind (·.privateMark? t.column t.text) = some w ↔ Marked sites t w := by
-  by_cases eq : w.width = t.text.length <;>
-    simp [eq,Marked,RowOrigin.privateMark?,Option.bind_eq_some,guard,and_assoc]
+private theorem corner (h : row.privateMark? col text = some m) : Authored row col m := by
+  simp [RowOrigin.privateMark?,Option.bind_eq_some,guard] at h
+  obtain ⟨scope,found,_,hit,_⟩ := h
+  exact ⟨scope,found,hit⟩
 
-def renamed (t : Token) (m : LocalMark) (defer : Bool) :=
-  if m.width != t.text.length then
-    {t with text := privateSymbol (t.text.take m.width) ++ t.text.drop m.width}
-  else match m.use with
-    | .place => {t with text := privateSymbol t.text}
-    | .label key => {t with text := privateSymbol t.text,role := .spelling key}
-    | .member key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
-                     else {t with text := key}
+private theorem piece (h : (off,m) ∈ row.privateParts col i parts) : Authored row (col+off) m := by
+  induction parts generalizing i with
+  | nil => simp [RowOrigin.privateParts] at h
+  | cons name names ih =>
+    simp only [RowOrigin.privateParts] at h
+    split at h
+    · exact ih h
+    · rcases List.mem_cons.mp h with eq | next
+      · cases eq; exact corner ‹_›
+      · exact ih next
 
-@[simp] theorem whole (t : Token) :
-    renamed t {width:=t.text.length} defer = {t with text := privateSymbol t.text} := by
-  simp [renamed]
+theorem address (h : (off,m) ∈ row.privateMarks col text) : Authored row (col+off) m := by
+  unfold RowOrigin.privateMarks at h
+  split at h
+  · simp at h
+  split at h
+  · cases List.mem_singleton.mp h
+    have eq := (Option.filter_eq_some.mp ‹(row.privateMark? col text).filter _ = some m›).1
+    exact corner eq
+  split at h
+  · simp at h
+  · exact piece h
+
+def marks (sites : Array RowOrigin) (t : Token) : LocalMarks :=
+  (sites[t.line-1]?.map (·.privateMarks t.column t.text)).getD []
+
+def Marked (sites : Array RowOrigin) (t : Token) (parts : LocalMarks) :=
+  marks sites t = parts ∧ parts ≠ []
+
+theorem Marked.origin (h : Marked sites t parts) (hit : (off,m) ∈ parts) :
+    ∃ row, sites[t.line-1]? = some row ∧ Authored row (t.column+off) m := by
+  rw [←h.1] at hit
+  cases idx : sites[t.line-1]? with
+  | none => simp [marks,idx] at hit
+  | some row => exact ⟨row,rfl,address (by simpa [marks,idx] using hit)⟩
 
 def token (sites : Array RowOrigin) (defer : Bool) (t : Token) :=
-  match sites[t.line-1]?.bind (·.privateMark? t.column t.text) with
-  | none => t
-  | some m => renamed t m defer
+  markedName t (marks sites t) defer
+
+@[simp] theorem whole (t : Token) :
+    markedName t [(0,{width:=t.text.length})] defer = {t with text := privateSymbol t.text} := by
+  simp [markedName,Id.run]
 
 @[simp] theorem site : (token sites defer t).toSite = t.toSite := by
-  unfold token renamed
+  unfold token markedName
   repeat' first | split | rfl
 
 theorem map : privateTokens sites ts defer = ts.map (token sites defer) := by
@@ -50,17 +71,18 @@ theorem map : privateTokens sites ts defer = ts.map (token sites defer) := by
   · rename_i h
     have e : sites = #[] := by simpa using h
     rw [e]
-    have same : token #[] defer = id := by funext t; simp [token]
+    have same : token #[] defer = id := by funext t; simp [token,marks,markedName,Id.run]
     simp [same]
   · rfl
 
 theorem item {i : Nat} : (privateTokens sites ts defer)[i]? = some u ↔ ∃ t, ts[i]? = some t ∧
-    ((∃ w, Marked sites t w ∧ renamed t w defer = u) ∨ (¬ ∃ w, Marked sites t w) ∧ t = u) := by
+    ((∃ parts, Marked sites t parts ∧ markedName t parts defer = u) ∨ marks sites t = [] ∧ t = u) := by
   rw [map, Array.getElem?_map, Option.map_eq_some']
   have eq (t : Token) : token sites defer t = u ↔
-      (∃ w, Marked sites t w ∧ renamed t w defer = u) ∨ (¬ ∃ w, Marked sites t w) ∧ t = u := by
-    simp only [←mark_iff,token]
-    cases sites[t.line-1]?.bind (·.privateMark? t.column t.text) <;> simp
+      (∃ parts, Marked sites t parts ∧ markedName t parts defer = u) ∨ marks sites t = [] ∧ t = u := by
+    by_cases empty : marks sites t = []
+    · simp [Marked,token,empty,markedName,Id.run]
+    · simp [Marked,token,empty,and_assoc]
   simp only [eq]
 
 theorem locations : Sites (Sites.From ts.toList) (privateTokens sites ts defer).toList := by
@@ -71,13 +93,10 @@ theorem locations : Sites (Sites.From ts.toList) (privateTokens sites ts defer).
 
 theorem marker (end_ : EndMarker ts) : EndMarker (privateTokens sites ts defer) := by
   obtain ⟨t,last,eof⟩ := Option.map_eq_some'.mp end_
-  have plain : "<eof>".startsWith privateStem = false := by decide
-  have no : sites[t.line-1]?.bind (·.privateMark? t.column t.text) = none := by
-    cases h : sites[t.line-1]?.bind (·.privateMark? t.column t.text) with
-    | none => rfl
-    | some w =>
-      obtain ⟨_,_,_,_,key,_⟩ := (mark_iff sites t w).mp h
-      simp [eof,plain] at key
-  simpa [EndMarker,map,Array.back?_map,last,token,no] using eof
+  have plain : "<eof>".length ≤ privateStem.length := by decide
+  have no : marks sites t = [] := by
+    unfold marks
+    cases sites[t.line-1]? <;> simp [RowOrigin.privateMarks,eof,plain]
+  simpa [EndMarker,map,Array.back?_map,last,token,no,markedName] using eof
 
 end ViveProofs.Parser.Layout.Marks

@@ -194,17 +194,17 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
 /-- A colon after a private root can introduce its type or label an
     operand. The label keeps the authored spelling and the place stays private. -/
 theorem private_label (t : Vive.Surface.Token) (name : String) (defer : Bool) :
-    let decl := Layout.Marks.renamed t {width := t.text.length, use := .label name} defer
+    let decl := Logical.markedName t [(0,{width := t.text.length, use := .label name})] defer
     decl.text = privateSymbol t.text ∧ decl.operandName.text = name := by
   have hidden : Vive.Identifier.privateName (privateSymbol t.text) := by
     apply (privateName_iff _).mpr
     apply (Text.startsWith_iff ..).mpr
     exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
-  simp [Layout.Marks.renamed,Vive.Surface.Token.operandName,hidden]
+  simp [Logical.markedName,Id.run,Vive.Surface.Token.operandName,hidden]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens defer)[i]? = some result) (changed : result ≠ input) :
-    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Layout.Marks.renamed input mark defer := by
+    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Logical.markedName input mark defer := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
   rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩

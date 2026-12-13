@@ -110,9 +110,36 @@ def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
 @[inline] def translate (t : Token) (removed : Nat) (text : String) :=
   if removed == 0 && text == t.text then t else {t with column := t.column-removed,text}
 
+/-- Render the holes in source order. Unbound private names keep their
+    new positions for the next static row. Inserted text is never rescanned. -/
+@[specialize] def compose (t : Token) (holes : List (Nat × Nat))
+    (plain : String → String) (slot : String → String × Bool) : Token := Id.run do
+  let mut pos := 0
+  let mut text := ""
+  let mut pending := []
+  for (start,width) in holes do
+    let src := t.text.toSubstring.drop pos
+    text := text ++ plain (src.take (start-pos)).toString
+    let (value,keep) := slot (((src.drop (start-pos)).take width).toString)
+    if keep then pending := (text.length,value.length) :: pending
+    text := text ++ value
+    pos := start+width
+  let role := if pending.isEmpty then .ordinary else .composed pending.reverse
+  return {t with role,text := text ++ plain (t.text.drop pos)}
+
+def composed (env : Substitution.Bindings) (t : Token) (holes : List (Nat × Nat)) :=
+  compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
+    (fun key => (env[key]?).elim (key,true) (fun value => (value,false)))
+
+def firstKey (t : Token) :=
+  match t.role with
+  | .composed ((0,width) :: _) => "{" ++ t.text.take width ++ "}"
+  | _ => t.text
+
 /-- A binder consumes its matching private member tag. -/
 @[inline] def token (env : Substitution.Bindings) (ts : Array Token) (removed i : Nat) (t : Token) :=
   match t.role with
+  | .composed parts => {composed env t parts with column := t.column-removed}
   | .member key =>
     match memberBinding? env key with
     | none => translate t removed t.text
@@ -141,7 +168,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
     let t := ts[i]
     let next := step ts outer stack i t
     let emitted := token next.1 ts removed i t
-    walk ts outer removed (i+1) next.2 (out.push (locate sites next.1 t.text emitted)) sites
+    walk ts outer removed (i+1) next.2 (out.push (locate sites next.1 (firstKey t) emitted)) sites
   else out
 termination_by ts.size-i
 

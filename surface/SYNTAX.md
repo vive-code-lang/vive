@@ -3737,6 +3737,10 @@ Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
+Private loop binders can appear anywhere in a generated name.
+In [the transpose worker](../core/std/native/transpose.vive),
+`panel_{variant}_{item}_{side}` becomes `panel_wide_1_4` when
+the two enclosing loops select `wide`, `1` and `4`.
 You can make a local function private too. Declare `local read` and
 define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try invoke read(result)`.
