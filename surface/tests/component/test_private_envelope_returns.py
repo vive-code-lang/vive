@@ -1,79 +1,34 @@
-"""Private exact envelope returns; independent runtime replay is separate."""
-import json
+"""A local helper may return a delivery while preserving its selected obligation."""
 import unittest
 
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.fixtures.variant_results import ROOT, VariantResultCase
-from surface.tests.native import Diagnostic, export
+from core.tests.integration.reference_cases import Call, check_calls
+from surface.tests.envelope_cases import CORE, PRIVATE, tickets
+from surface.tools.native_frontend import Diagnostic, request
 
-PACKET = ROOT/'surface/tests/modules/private-envelope-returns'
-sources = load_fixture('private_envelope_return_sources', PACKET / 'sources.py')
-
-
-class PrivateEnvelopeReturns(VariantResultCase):
-    def test_original_control_and_exact_candidate_keep_scalar_exports(self):
-        apis = []
-        for treatment in ('control','candidate'):
-            with self.subTest(treatment=treatment):
-                checked = self.checked(sources.source(ROOT,treatment))
-                apis.append(checked.api('receive'))
-                self.assertNotIn('resources',apis[-1])
-                self.assertNotIn('sums',apis[-1])
-                for mode in ('inline','shared'):
-                    with self.subTest(calls=mode):
-                        core,mappings = export(checked,'receive',calls=mode)
-                        self.assertTrue(core)
-                        self.assertTrue(mappings)
-        self.assertEqual(apis[0],apis[1])
-
-    def test_private_signature_preserves_exact_mapped_input_result(self):
-        checked = self.checked(sources.source(ROOT,'candidate'))
-        fn = checked.functions['relay_delivery']
-        self.assertEqual([name for name,_ in fn['parameters']],['held','gate'])
-        self.assertEqual(fn['parameters'][0][1],fn['result'])
-        self.assertEqual(fn['result'].split('.')[-1],'Delivery')
-        self.assertEqual(fn['access'],{'held':'take'})
-        self.assertEqual(checked.observation['owner_types'][fn['result']],'Delivery')
-        for mode in ('inline','shared'):
-            with self.subTest(calls=mode):
-                with self.assertRaises(Diagnostic) as caught:
-                    export(checked,'relay_delivery',calls=mode)
-                # A private-visibility interception is limited evidence, not a
-                # public owning-entry test or native ABI permission.
-                self.assertIn(caught.exception.code,('S_VISIBILITY','S_ENTRY'))
-
-    def test_historical_direct_call_row_has_separate_additive_admission(self):
-        rows = json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']
-        row = next(r for r in rows if r['id'] == 'direct-returned-call-outside-initial-profile')
-        checked = self.checked(sources.source(ROOT,'candidate')+row['append'])
-        self.assertEqual(checked.functions['call_return']['result'],
-                         checked.functions['relay_delivery']['result'])
-        self.assertEqual(checked.functions['call_return']['access'],{'held':'take'})
-
-    def test_local_moves_preserve_exact_owning_return_types(self):
-        original = sources.source(ROOT,'candidate')
-        for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
-            # Keep the frozen S018 refusal row; its additive admission is checked separately.
-            if row['id'] == 'direct-returned-call-outside-initial-profile':
-                continue
-            source = original
-            if 'replace' in row:
-                old,new = row['replace']
-                self.assertEqual(source.count(old),1,row['id'])
-                source = source.replace(old,new,1)
-            source += row.get('append','')
-            with self.subTest(case=row['id']):
-                if row['id'] == 'alias-return-outside-initial-profile':
-                    self.checked(source)
-                    continue
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked(source)
-                if row['id'] == 'constructor-return-outside-initial-profile':
-                    self.assertEqual(caught.exception.code, 'S_NAME')
-                    continue
-                self.assertIn(caught.exception.code,
-                    ('S_RESOURCE','S_UNSUPPORTED','S_INFERENCE','S_VISIBILITY','S_TYPE','S_SIGNATURE'))
+SOURCE = PRIVATE / "receive.vive"
 
 
-if __name__ == '__main__':
+class PrivateEnvelopeReturns(unittest.TestCase):
+    def test_direct_and_nested_calls_transfer_the_selected_ticket(self):
+        calls = [Call(entry, tuple(row["inputs"]), row["expected_reference"]["words"] or None)
+                 for entry, row in tickets()]
+        calls.extend([
+            Call("receive", (1, 42, 0, 0), [0, 7], deny=0, attempts=1, owners=0),
+            Call("receive", (1, 42, 0, 1), None, attempts=1, owners=1),
+        ])
+        check_calls(SOURCE, calls, CORE)
+
+    def test_returning_a_delivery_cannot_copy_or_abandon_it(self):
+        source = SOURCE.read_text()
+        for old, new, reason in [
+            ("return move held", "return held", "does not permit copying"),
+            ("    invoke discard(held) either", "", "must be vacant"),
+            ("observe(move returned, n, caller)", "observe(move held, n, caller)", "not definitely live"),
+            ("return middle(move held, leaf, wrapper)", "return relay(move held, leaf, wrapper)", "expects 2 inputs"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request("check", path=SOURCE, source=source.replace(old, new))
+
+
+if __name__ == "__main__":
     unittest.main()

@@ -40,13 +40,13 @@ def run(*argv):
                                    env=dict(os.environ, VIVE_LIBRARY_ROOT=str(CORE.parent)))
 
 
-def reference(work, rows):
+def reference(work, rows, source=SOURCE):
     tape = work / "inputs.json"
     tape.write_text(json.dumps([
         dict(id=row["id"], procedure=entry, inputs=[dict(kind="word", value=v) for v in row["inputs"]])
         for entry, row in rows]))
     observer = HERE.parents[1] / "host-ordering/HostReference.lean"
-    actual = json.loads(run("lake", "env", "lean", "--run", observer, SOURCE, tape))
+    actual = json.loads(run("lake", "env", "lean", "--run", observer, source, tape))
     for (entry, row), result in zip(rows, actual, strict=True):
         wanted = row["expected"]
         expected = dict(id=row["id"], ok=wanted["native_ok"], words=wanted["words"],
@@ -54,11 +54,11 @@ def reference(work, rows):
         assert {key: result[key] for key in expected} == expected, (entry, result, expected)
 
 
-def native(work, rows):
+def native(work, rows, source=SOURCE, blank=(987654321, 987654322)):
     pairs, value_roots = [], []
     declarations = ["#include <stdbool.h>", "#include <stdint.h>"]
     body = ["#include <inttypes.h>", "#include <stdio.h>"]
-    outputs = {entry: ("tag", "payload") if entry in ENTRIES.values() else ("score",)
+    outputs = {entry: ("score",) if entry in ("unpack_one", "finish_two") else ("tag", "payload")
                for entry, _ in rows}
     for entry, arity in {entry: len(row["inputs"]) for entry, row in rows}.items():
         pointer, value = "vive_pointer_" + entry, "vive_value_" + entry
@@ -67,14 +67,14 @@ def native(work, rows):
         params = ", ".join(["uint64_t"] * arity + ["uint64_t *"] * len(outputs[entry]))
         declarations.append(f"extern bool {pointer}({params});")
         body.append(f'#include "{value}.h"')
-    run(CORE / ".lake/build/bin/nativeC", "export-many", SOURCE, work, *pairs, *value_roots)
+    run(CORE / ".lake/build/bin/nativeC", "export-many", source, work, *pairs, *value_roots)
     body.append("int main(void) {")
     for entry, row in rows:
         argv = ", ".join(map(str, row["inputs"]))
         fields = outputs[entry]
         pointers = ", ".join(f"&out[{i}]" for i in range(len(fields)))
         body.extend([
-            "{ uint64_t out[2] = {987654321, 987654322};",
+            f"{{ uint64_t out[2] = {{{blank[0]}, {blank[1]}}};",
             f"bool ok = vive_pointer_{entry}({argv}, {pointers});",
             f"struct vive_value_{entry}_result v = vive_value_{entry}({argv});",
             'printf("%d", ok);',
@@ -96,8 +96,8 @@ def native(work, rows):
             wanted = row["expected"]
             ok = int(wanted["native_ok"])
             words = wanted["words"]
-            pointer = wanted.get("pointer_words", words if ok else [987654321, 987654322])
-            value = wanted.get("value_root_words", words if ok else [0, 0])
+            pointer = wanted.get("pointer_words", words if ok else blank[:len(outputs[entry])])
+            value = wanted.get("value_root_words", words if ok else [0] * len(outputs[entry]))
             assert list(map(int, line.split())) == [ok, *pointer, ok, *value], (entry, row, flags, line)
         print(f"Matched {len(rows)} cases with both native layouts at {' '.join(flags)}.")
 

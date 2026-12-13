@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+domain Mode = 0..=2
+domain Value = 0..=255
+domain Gate = 0..=1
+domain Tiny = 0
+resource Ticket storage:owner
+sealed variant Delivery = Empty | Granted ticket:Ticket | Denied reason:Value
+
+fn issue(mode:Mode, n:Value):Delivery
+  if mode == 0 return Empty()
+  if mode == 2 return Denied(7)
+  let bytes:owner
+  octet := word(n)
+  on fail return Denied(7)
+  owner.from bytes octet ?
+  on fail fail
+  ticket := Ticket(move bytes)
+  return Granted(move ticket)
+
+fn settle(take ticket:Ticket):Value
+  unpack(ticket, storage)
+  using storage
+  return Value(storage[0])
+
+fn finish(take held:Delivery, n:Value) -> tag payload:word
+  match held
+    Empty => return 0, word(n + 1)
+    Granted(ticket) =>
+      match try settle(move ticket)
+        ok(value) => return 0, word(value)
+        err => return 1, 0
+    Denied(code) => return 0, word(code)
+
+fn discard(take held:Delivery)
+  match held
+    Empty => return
+    Granted(ticket) => invoke settle(ticket, ignored) either
+    Denied(_) => return
+
+fn relay(take held:Delivery, gate:Gate):Delivery
+  on fail
+    invoke discard(held) either
+    fail
+  checked := Tiny(gate)
+  return move held
+
+fn middle(take held:Delivery, leaf wrapper:Gate):Delivery
+  returned := relay(move held, wrapper)?
+  return relay(move returned, leaf)?
+
+fn outer(take held:Delivery, leaf wrapper:Gate):Delivery
+  return middle(move held, leaf, wrapper)?
+
+fn observe(take returned:Delivery, n:Value, gate:Gate) -> tag payload:word
+  on fail
+    invoke discard(returned) either
+    fail
+  checked := Tiny(gate)
+  on fail fail
+  return finish(move returned, n)?
+
+pub fn receive(mode:Mode, n:Value, helper caller:Gate) -> tag payload:word
+  held := issue(mode, n)?
+  returned := relay(move held, helper)?
+  return observe(move returned, n, caller)?
+
+pub fn receive_direct(mode:Mode, n:Value, leaf wrapper caller:Gate) -> tag payload:word
+  held := issue(mode, n)?
+  returned := middle(move held, leaf, wrapper)?
+  return observe(move returned, n, caller)?
+
+pub fn receive_chain(mode:Mode, n:Value, leaf wrapper caller:Gate) -> tag payload:word
+  held := issue(mode, n)?
+  returned := outer(move held, leaf, wrapper)?
+  return observe(move returned, n, caller)?

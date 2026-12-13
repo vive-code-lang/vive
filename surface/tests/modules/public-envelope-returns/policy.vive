@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub import "../../match-return-arms/writer.vive" as w (Code, WriteState)
+pub import "../../match-return-arms/owning-candidate.vive" as selection (Byte, Guard)
+
+domain Tiny = 0
+
+pub fn discard(take report:WriteState)
+  result := selection.settle(move report, false, 0)?
+
+pub fn relay(take report:WriteState, gate:Guard):WriteState
+  on fail
+    invoke discard(report) either
+    fail
+  checked := Tiny(gate)
+  return move report
+
+pub fn forward(take report:WriteState, prefix inner:Guard):WriteState
+  on fail
+    invoke discard(report) either
+    fail
+  checked := Tiny(prefix)
+  on fail fail
+  return relay(move report, inner)?
+
+pub fn finish(take report:WriteState, gate:Guard, post:bool):Code
+  return selection.settle(move report, post, gate)?

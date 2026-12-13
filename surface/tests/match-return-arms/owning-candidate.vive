@@ -37,7 +37,7 @@ fn finish_unknown(take owner:w.Uncertain, post:bool, gate:Guard):Code
     ok(value) => return Code(Done(value))
     err(code) => return Code(code)
 
-fn settle(take report:w.WriteState, post:bool, gate:Guard):Code
+pub fn settle(take report:w.WriteState, post:bool, gate:Guard):Code
   on fail
     match report
       Cleaned(owner) => invoke w.close_clean(owner, data) either

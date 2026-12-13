@@ -1,4 +1,33 @@
-# Public envelopes, private helpers
+# Returning a sealed writer outcome
+
+The [client](client.vive) passes a sealed writer outcome to the
+[policy](policy.vive). Neither module may construct the variant. The
+writer owns its constructors. A successful relay returns the same
+nominal type with its selected payload. A refused gate consumes the
+selected owner through the [terminal operation](../../match-return-arms/owning-candidate.vive).
+The caller keeps the outcome if a later argument refuses before
+`p.finish` takes it.
+
+After building Vive, run
+
+```sh
+python3 -m unittest surface.tests.component.test_public_envelope_returns
+python3 -m surface.tests.envelope_cases
+```
+
+The two scalar observers expose the terminal code and a success bit.
+They use an imported relay and a private forwarding helper. The replay
+uses the thirteen original publications and six
+[returned-call publications](../public-envelope-call-returns/CASES.json)
+for each observer. Reference receives scripted foreign replies. C checks
+the original [file and event observations](../incoming-owning-sums/EXPECTATIONS.json)
+and the output on both exits. The host and allocator remain trusted.
+These finite checks exclude arbitrary schedules and failures outside
+the recorded histories.
+
+## Earlier qualification
+
+The following notes describe the [original draft and runner](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/public-envelope-returns).
 
 A Source helper may take and return the exact same public stored nominal while
 remaining private or becoming a public library function. Checked nominal mapping,
