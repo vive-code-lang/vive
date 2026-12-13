@@ -20,6 +20,9 @@ private def count? (g : SSA.Graph) (slots : Thunk (Array Slot)) (calls : Thunk S
   let .result at_ _ true := row | none
   match g.sites[at_]!.instruction with
   | .step (.openWindow w) .. => extent? g slots w.count
+  | .step (.host (.shareBytes _ src)) .. =>
+    let .array n _ := slots.get[src.home]!.ty.referent | none
+    return .literal n.toUInt64
   | .step (.object (.view _ _ _ n ⟨layout,.toBytes⟩)) .. =>
     let k ← extent? g slots n
     if layout.size == 1 then return k
