@@ -3,6 +3,7 @@
 pub import std.owned_hash_set (
   HashSet as Set, HashSetIter as Iter, HashSetIntoIter as IntoIter, HashSetDrain as Drain,
   set_init as init, set_len as len, set_is_empty as is_empty, set_capacity as capacity,
+  set_is_subset as is_subset, set_is_superset as is_superset, set_is_disjoint as is_disjoint,
   set_reserve as reserve, set_shrink_to as shrink_to, set_shrink_to_fit as shrink_to_fit,
   set_clear as clear, set_contains as contains, set_get as get, set_get_bytes as get_bytes,
   set_try_insert as try_insert, set_insert_if_absent as insert_if_absent, set_replace as replace,

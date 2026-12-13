@@ -130,6 +130,13 @@ pub fn mark(edit seen:members.Set<word>, take key:word) -> inserted:word ! key
 
 `get` lends the resident. To remove it, use `take` to own the original key
 or `erase` to dispose of it. Both preserve the query and refuse a miss.
+
+With `import std.set as members`, call `members.is_subset(&a, &b)`,
+`members.is_superset(&a, &b)` or `members.is_disjoint(&a, &b)`.
+Each returns 1 when the relation holds and 0 otherwise. Pass existing
+shared references directly. A [borrowed key](tests/collections/set_relations.vive)
+can remain live across all three queries.
+
 [Set operations](set.vive) · [Ordered keys](btree.md)
 
 ## Check a word operation

@@ -206,7 +206,7 @@ namespace set
     key = &pair.key
 
   # For unequal sizes, visit only the smaller set and search the other tree.
-  fn relation_probe<K> edit small other:&BTreeMap<K,word> edit count, want -> yes
+  fn relation_probe<K> small other:&BTreeMap<K,word> edit count, want -> yes
     let cursor:BTreeReadCursor<K,word>@small, key:&K, pair:&KeyValue<K,word>
     direction := 0
     invoke btree_read_start small direction cursor?
@@ -232,7 +232,7 @@ namespace set
     fail
 
   # For comparable sizes, advance each sorted stream at most once.
-  fn relation_merge<K> edit left right:&BTreeMap<K,word> edit n m, want -> yes
+  fn relation_merge<K> left right:&BTreeMap<K,word> edit n m, want -> yes
     let a:BTreeReadCursor<K,word>@left, b:BTreeReadCursor<K,word>@right, x y:&K, order
     direction := 0
     invoke btree_read_start left direction a?
@@ -283,7 +283,7 @@ namespace set
     ref.cmp order x y
 
   # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
-  fn relation_bounds<K> edit a b:&BTreeMap<K,word> want -> decision
+  fn relation_bounds<K> a b:&BTreeMap<K,word> want -> decision
     let order
     if want == 1
       invoke edge_order a 0 b 0 order?
@@ -305,13 +305,13 @@ namespace set
     overlap:
     decision = 2
 
-  fn relation_scan<K> edit small other:&BTreeMap<K,word> edit n m, want -> yes
+  fn relation_scan<K> small other:&BTreeMap<K,word> edit n m, want -> yes
     if (m >> 4) >= n
       invoke relation_probe .. n want yes ?
       return
     invoke relation_merge small other .. ?
 
-  fn relation<K> edit left right:&BTreeSet<K> want -> yes
+  fn relation<K> left right:&BTreeSet<K> want -> yes
     let a b:&BTreeMap<K,word>
     a = &left.map
     b = &right.map
@@ -339,13 +339,13 @@ namespace set
     done:
 
 namespace btree_set_is
-  pub fn subset<K> ..Reader edit other -> yes
+  pub fn subset<K> ..Reader other -> yes
     invoke set_relation set other 1 yes?
 
-  pub fn superset<K> ..Reader edit other -> yes
+  pub fn superset<K> ..Reader other -> yes
     invoke subset other set yes?
 
-  pub fn disjoint<K> ..Reader edit other -> yes
+  pub fn disjoint<K> ..Reader other -> yes
     invoke set_relation set other 0 yes?
 
 pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>

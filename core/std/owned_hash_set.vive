@@ -440,46 +440,32 @@ static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_differe
     invoke set_algebra_open left right mode iter?
 
 namespace set
-  # Difference is empty for a subset, and intersection is empty for disjoint sets.
+  # Exactly count slots below left.top are occupied. Stop at the last key.
+  fn relation<K> &left &right count want -> result
+    cells := &left.cells
+    remaining := count
+    i := 0
+    while remaining != 0
+      if try slots.borrow(resident, cells, i)
+        if contains(right, resident) != want return 0
+        remaining -%= 1
+      i +%= 1
+    return 1
 
-  fn empty_relation<K> edit left right, mode -> result
-    let iter, item:HashSetAlgebraVisit<K>
-    if try invoke algebra_open(..)
-      if try invoke algebra_next(iter, item)
-        result = 0
-        invoke algebra_visit_close item iter else broken_item
-      else
-        result = 1
-      invoke algebra_close .. else broken_cursor
-      return
-    fail
-    broken_item:
-    fault()
-    broken_cursor:
-    fault()
+  pub fn is_subset<K> &left &right -> result
+    a := len(left)
+    b := len(right)
+    if a > b return 0
+    return relation(left, right, a, 1)
 
-  pub fn is_subset<K> edit left right -> result
-    let a b
-    invoke len left a?
-    invoke len right b?
-    if a <= b
-      mode := 2
-      invoke empty_relation .. ?
-      return
-    return 0
+  pub fn is_superset<K> &left &right -> result
+    return is_subset(right, left)
 
-  pub fn is_superset<K> edit left right -> result
-    invoke is_subset right left result?
-
-  pub fn is_disjoint<K> edit left right -> result
-    let a b
-    invoke len left a?
-    invoke len right b?
-    mode := 1
-    if a <= b
-      invoke empty_relation .. ?
-      return
-    invoke empty_relation right left .. ?
+  pub fn is_disjoint<K> &left &right -> result
+    a := len(left)
+    b := len(right)
+    if a > b return relation(right, left, b, 0)
+    return relation(left, right, a, 0)
 
   fn parts<K>(..Reader) -> cells:&slots<K>, meta:&owner, mask
     cells = &set.cells

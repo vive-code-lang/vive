@@ -5,7 +5,7 @@ import std.btree (
 )
 import std.btree_set (
   BTreeSet, BTreeSetIter, btree_set_init, btree_set_insert_if_absent, btree_set_iter,
-  btree_set_iter_len, btree_set_iter_next_back
+  btree_set_iter_len, btree_set_iter_next_back, btree_set_is_subset, btree_set_is_disjoint
 )
 
 fn remaining(tree:&BTreeMap<word,word>, it:BTreeIter<word,word>@tree):word
@@ -31,4 +31,6 @@ pub fn main()
   using members := btree_set_iter(source)?
   guard left(source, members)? == 3
   using last := btree_set_iter_next_back(source, edit members)?
+  guard btree_set_is_subset(source, source)? == 1
+  guard btree_set_is_disjoint(source, source)? == 0
   guard word(last) == 2, left(source, members)? == 2

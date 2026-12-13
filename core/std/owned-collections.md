@@ -228,6 +228,11 @@ Use `map_entry` if the absence of a key should lead to insertion. Match its `Has
 
 ## Use a hash set
 
+The [relation queries](map.md#store-keys-without-values) borrow both sets.
+Use `set_is_subset(&a, &b)` to ask whether every key in `a` belongs to
+`b`. `set_is_superset` reverses that test. `set_is_disjoint` asks
+whether the sets have no common key.
+
 `set_init` reserves space for `HashSet<K>`. `set_contains` tests membership while preserving the query. `set_try_insert` transfers a new key or refuses and returns the offer. `set_insert_if_absent` transfers a new key on success. On a duplicate it keeps the resident, disposes of the offered key and returns `inserted = 0`. Refused growth returns the set and the offered key. [Set implementation](owned_hash_set.vive)
 
 Use `set_replace` to keep the **offered** key when two equal keys own distinct allocations. Success yields `None` for a new key or `Some(old)` containing the displaced resident. Refusal returns your original key. The [ordered set](btree.md#replacing-an-equal-key) uses the same `Option<K>` result. [Replacement histories](../bench/hash-set-replace/README.md)
