@@ -185,6 +185,8 @@ class Function:
                 return f"{e['op']['text']}{self.expr(e['arg'], True)}"
             case "call":
                 return self.call(e)
+            case "await":
+                return self.expr(e["arg"])
             case "window":
                 return f"{self.expr(e['root'])}[{self.expr(e['first'])}..{self.expr(e['stop'])}]"
             case "index":
@@ -217,12 +219,38 @@ class Function:
         else:
             self.emit(depth, prefix + self.expr(e))
 
+    def scope(self, depth, body):
+        self.emit(depth, "scope")
+        children = []
+        first = 0
+        for s in body:
+            match s:
+                case {"kind": "bind", "name": name, "value":
+                      {"kind": "propagate", "arg": {"kind": "spawn", "body": [{"value": call}]}}}:
+                    ticket = self.fresh(name["text"] + "_task")
+                    children.append((name["text"], ticket))
+                    self.emit(depth + 1, f"{ticket} := spawn {self.call(call)}")
+                case {"kind": "bind", "name": name, "value": call} if site(name) in self.module.foregrounds:
+                    self.emit(depth + 1, f"{name['text']} := foreground {self.call(call)}")
+                case _:
+                    break
+            first += 1
+        # A checked calculation may refuse before the last draft await.
+        # Bind the already joined results before entering that continuation.
+        for name, ticket in children:
+            self.emit(depth + 1, f"{name} := await {ticket}")
+        self.statements(depth + 1, body[first:])
+        self.emit(depth, "else")
+        self.emit(depth + 1, "return " + providers.stored(self, "Err", "0"))
+
     def statements(self, depth, body):
         incoming = self.duties.live
         for s in body:
             value = s.get("value")
             name = s.get("name", {}).get("text")
             match s["kind"]:
+                case "scope":
+                    self.scope(depth, s["body"])
                 case "ret":
                     if value is None:
                         self.emit(depth, "return")
@@ -318,6 +346,7 @@ def rewrite(src):
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}
+    module.foregrounds = {tuple(point) for point in src.trace("foreground")}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     for ts in braced.declarations(src.tokens):
         start, end = ts[0].start, ts[-1].end
