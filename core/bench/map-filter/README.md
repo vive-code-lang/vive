@@ -20,3 +20,7 @@ python3 bench/map-filter/held_check.py "$out/held" "$PWD"
 The [filter comparison](check.py) resolves the six observed workers together in the issuer’s Lake environment. It checks the borrowed key’s address, the probe chain for each remaining entry and the releases in both the original and instrumented runs. Word keys use the high bits of the placement digest. Owner keys use the low bits. The [mandatory-value check](held_check.py) covers an empty map, growth on first insertion and refusal while a value still needs settlement.
 
 For the registered instruction comparison, follow the [collection setup](../collections/README.md#check-the-operation) and run `python3 bench/map-filter/measure.py . ISSUER OUT/cost` with Clang 18, Clang++ 18 and Valgrind. Use absolute paths for the issuer and output.
+
+The profiler resolves the filter symbol from the emitted interface and
+outlines that worker for the isolated count. It checks the count against
+the call edge in the whole run.

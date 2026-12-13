@@ -10,6 +10,8 @@ import sys
 from client import fixture,here
 core=here.parents[1]
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
+sys.path.insert(0, str(core/'bench'))
+from host_oracle import export_workers, outline_worker
 sys.path.insert(0,str(core/'bench/owned-vector'))
 from scoped_ir import read
 def run(args):
@@ -19,16 +21,14 @@ def run(args):
 cc,cxx='/usr/bin/clang-18','/usr/bin/clang++-18'
 rustc=os.environ['RUSTC'];rust=run([rustc,'--version']).strip()
 assert rust.startswith('rustc 1.88.0 ')
-flags=['-O3','-march=x86-64-v3'];bins=issuer/'.lake/build/bin'
+flags=['-O3','-march=x86-64-v3']
 run([cc,*flags,'-std=c11','-c',here/'cost.c','-o',out/'main.o'])
 profiles=[];controls=[];rows=[]
 for kind in ('word','owner'):
     d=out/kind;d.mkdir();src=fixture(d,kind)
-    unit=run([bins/'nativeC','export',src,'edited','vive_edited'])
-    for name in ('edit_keys','edit_values'):
-        sym=run(['lean','--run',core/'bench/slice-match/query-only/Worker.lean',src,'edited',name]).strip()
-        decl='static inline bool '+sym+'(';assert unit.count(decl)==2
-        unit=unit.replace(decl,'__attribute__((noinline)) bool '+name+'(').replace(sym+'(',name+'(')
+    unit, symbols = export_workers(issuer, src, 'edited', 'vive_edited', ['edit_keys', 'edit_values'])
+    for name, symbol in symbols.items():
+        unit = outline_worker(unit, symbol, name)
     (d/'unit.c').write_text(unit)
     run([cc,*flags,'-std=c11','-I',issuer/'runtime',d/'unit.c',out/'main.o','-o',d/'vive'])
     run([cxx,*flags,'-std=c++20','-stdlib=libstdc++',*(['-DOWNED'] if kind=='owner' else []),

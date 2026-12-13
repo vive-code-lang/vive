@@ -5,17 +5,18 @@ from pathlib import Path
 import csv
 import json
 import os
-import re
 import subprocess as sp
 import sys
 
 core, issuer, out=map(Path,sys.argv[1:]);out.mkdir()
 sys.path.insert(0,str(core/'bench/map-filter'))
 from client import HERE,trace
+sys.path.insert(0, str(core/'bench'))
+from host_oracle import export_workers, outline_worker
 sys.path.insert(0,str(core/'bench/owned-vector'))
 from scoped_ir import read
 cc='/usr/bin/clang-18';cxx='/usr/bin/clang++-18';flags=['-O3','-march=x86-64-v3'];mask=(1<<64)-1
-bins=issuer/'.lake/build/bin';worker=core/'bench/slice-match/query-only/Worker.lean'
+bins=issuer/'.lake/build/bin'
 cases=list(product((4096,65536),(0,1),range(6)))
 controls=list(product((0,1,7,19,4096),(0,1),range(6)))+[(65536,s,m) for s,m in product((0,1),range(6))]
 def run(*argv):
@@ -45,13 +46,9 @@ records=[];rows=[];checks=[];refs=[]
 for kind in ('word','owner'):
     d=out/kind;d.mkdir();src=trace(d,kind,cost=True)
     (d/'checked.stdout').write_text(run(bins/'vive','check',src))
-    unit=run(bins/'nativeC','export',src,'filter_cost','vive_map_cost')
-    name=run('lean','--run',worker,src,'filter_cost','filter_region').strip()
+    unit, symbols = export_workers(issuer, src, 'filter_cost', 'vive_map_cost', ['filter_region'])
     (d/'pristine.c').write_text(unit)
-    edited,count=re.subn(r'\b'+name+r'\(', 'xatu_map_filter_region(',unit)
-    assert count>=3
-    edited,count=re.subn(r'static inline (bool|int) xatu_map_filter_region\(',r'__attribute__((noinline)) \1 xatu_map_filter_region(',edited)
-    assert count==2
+    edited = outline_worker(unit, symbols['filter_region'], 'xatu_map_filter_region')
     (d/'outlined.c').write_text(edited)
     for role,source,link in [('pristine',d/'pristine.c',cc),('vive',d/'outlined.c',cc),('clang',HERE/'cost.cpp',cxx)]:
         opts=['-std=c++20','-stdlib=libstdc++'] if role=='clang' else ['-std=c11','-I',issuer/'runtime']

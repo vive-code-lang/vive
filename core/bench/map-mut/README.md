@@ -15,3 +15,7 @@ python3 bench/map-mut/check.py "$PWD" "$(mktemp -d)/mutable-map"
 ```
 
 The mandatory-value runner (`held.py`) and refusal runner (`refusals.py`) take the same arguments. Use a new output directory for each. The instruction runner (`cost.py`) also uses Valgrind, Clang 18 and Clang++ 18.
+
+The profiler resolves both visit symbols from the emitted interface. It
+outlines each worker and checks its isolated count against the call edge
+in the whole run.
