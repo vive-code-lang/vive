@@ -38,6 +38,7 @@ private def element (ts : Scalar.Tokens) : Option Scalar.Expr := do
 def parse (header : String) : Option Offsets := do
   let ts ← entry header
   let (first,ts) ← assign "first" ts
+  let ts ← consume "if (distance == 1 && width == 1) { (memset)(dst,src[first],n); return; }" ts
   let ts ← consume "bool repeat = distance == width && n <= VV_SMALL_COPY_BYTES && n <= 16*width;" ts
   let ts ← consume "if (distance >= width && !repeat) {" ts
   let ts ← consume "vv_copy_disjoint(dst+first,src+first,distance);" ts

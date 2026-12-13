@@ -198,6 +198,10 @@ static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
 
     size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;
     size_t first = reverse ? n - distance : 0;
+    if (distance == 1 && width == 1) {
+        (memset)(dst, src[first], n);
+        return;
+    }
     bool repeat = distance == width && n <= VV_SMALL_COPY_BYTES && n <= 16 * width;
     if (distance >= width && !repeat) {
         /* Every dependent byte reads a completed element. The output repeats

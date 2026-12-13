@@ -24,10 +24,37 @@ private theorem idle (same : r.dst = r.src ∨ r.n = 0) (count : k*w = r.n) (hea
   · rfl
 
 private theorem whole (bound : r.n < 2^64) (alone : r.independent) (count : k*w = r.n)
-    (req : Requires ⟨r.whole,op⟩) :
+    (transfer : op = Routine.disjoint ∨ op = .move) (req : Requires ⟨r.whole,op⟩) :
     Corresponds r (some [⟨r.whole,op⟩]) (original (α := α) r w k) := by
   have legal := Safe.whole req
-  exact ⟨_,rfl,Fitted.cons legal .empty,fun heap => (legal.effect bound heap).trans (independent alone count).symm⟩
+  refine ⟨_,rfl,Fitted.cons legal .empty,fun heap => ?_⟩
+  rw [legal.run bound,independent alone count]
+  rcases transfer with rfl | rfl <;> rfl
+
+private theorem uniform (one : r.distance = 1) (unit : w = 1) (nonempty : 0 < r.n)
+    (count : k*w = r.n) :
+    Corresponds r (some [⟨r.whole,.fill (if r.reverse then r.n-1 else 0)⟩])
+      (original (α := α) r w k) := by
+  let offset := if r.reverse then r.n-1 else 0
+  have fit : offset < r.n := by unfold offset; split <;> omega
+  have legal : Safe r ⟨r.whole,.fill offset⟩ := .whole fit
+  refine ⟨_,rfl,Fitted.cons legal .empty,fun heap => ?_⟩
+  refine Prefix.unique ?_ (periodic (by omega) count)
+  have span : 0+r.n ≤ r.n := by omega
+  constructor
+  · intro i hi
+    have inside : Inside r.n r.dst (r.point r.dst i) := by
+      simpa [Region.part] using physical (dst := r.dst) span hi
+    change (if Inside r.n r.dst (r.point r.dst i) then heap (r.src+offset) else _) = _
+    rw [if_pos inside]
+    simp [repeated,input,one,Nat.mod_one,Region.point,offset]
+  · intro x free
+    have outside : ¬Inside r.n r.dst x := by
+      intro hit
+      obtain ⟨i,hi,eq⟩ := fromPhysical (dst := r.dst) span (by simpa [Region.part] using hit)
+      exact free _ (by omega) eq.symm
+    change (if Inside r.n r.dst x then _ else heap x) = _
+    rw [if_neg outside]
 
 private theorem directed (safe : r.reverse = decide (r.dst > r.src)) : r.independent := by
   unfold Region.independent Region.distance
@@ -77,13 +104,24 @@ theorem algorithm (bound : r.n < 2^64) (src : r.src < 2^64) (dst : r.dst < 2^64)
   cases overlap
   · have apart := aliases.mp rfl
     have alone : r.independent := apart.imp_right Or.inl
-    exact whole bound alone count apart
+    exact whole bound alone count (.inl rfl) apart
   · have near : ¬Disjoint r.n r.src r.dst := fun hit => Bool.noConfusion (aliases.mpr hit)
     simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte]
     by_cases move : r.reverse = decide (r.dst > r.src)
     · rw [if_pos move]
-      exact whole bound (directed move) count trivial
+      exact whole bound (directed move) count (.inr rfl) trivial
     · rw [if_neg move]
-      exact crossed bound src dst positive width count (hazard (fun h => same (.inl h)) move near)
+      have close := hazard (fun h => same (.inl h)) move near
+      by_cases byte : displacement r = 1 ∧ w = 1
+      · rw [if_pos byte]
+        have one : r.distance = 1 := (distance src dst close.1).symm.trans byte.1
+        have start : (context r w (displacement r) 0).get positions.first =
+            some (if r.reverse then r.n-1 else 0) := by
+          rw [byte.1]
+          exact first bound (show 1 ≤ r.n by omega)
+        rw [start]
+        exact uniform one byte.2 (by omega) count
+      · rw [if_neg byte]
+        exact crossed bound src dst positive width count close
 
 end ViveProofs.Renderer.Copying.Ordered

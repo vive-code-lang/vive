@@ -10,16 +10,24 @@ inductive Routine where
   | disjoint
   | move
   | temporary
+  | fill (first : Nat)
   deriving Repr, DecidableEq
 
 structure Call extends Transfer where
   routine : Routine
   deriving Repr, DecidableEq
 
+def Call.snapshot (c : Call) (heap : Bytes α) : Bytes α :=
+  match c.routine with
+  | .fill first =>
+    let byte := heap (c.src+first)
+    fun i => if c.dst ≤ i ∧ i < c.dst+c.n then byte else heap i
+  | _ => c.toTransfer.snapshot heap
+
 def Call.apply (lib : Library) (heap : Bytes α) (c : Call) : Bytes α :=
   match c.routine with
   | .disjoint => lib.bytes (2^64-1) c.n c.src c.dst heap
-  | .move => c.toTransfer.snapshot heap
+  | .move | .fill _ => c.snapshot heap
   | .temporary =>
     let buffer := fun i => heap (c.src+i)
     fun i => if c.dst ≤ i ∧ i < c.dst+c.n then buffer (i-c.dst) else heap i
@@ -67,6 +75,10 @@ def schedule (e : Offsets) (r : Region) (w : Nat) (overlaps : Option Bool) : Opt
   if r.dst == r.src || r.n == 0 then return []
   if !(← overlaps) then return [⟨r.whole,.disjoint⟩]
   if r.reverse == decide (r.dst > r.src) then return [⟨r.whole,.move⟩]
-  dependent e r w (displacement r)
+  let d := displacement r
+  if d = 1 ∧ w = 1 then
+    let first ← (context r w d 0).get e.first
+    return [⟨r.whole,.fill first⟩]
+  dependent e r w d
 
 end Vive.C.Copying.Ordered

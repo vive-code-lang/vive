@@ -484,6 +484,8 @@ run_cmd
   if Vive.C.Copying.Ordered.Checked true larger then throwError "accepted a changed small copy limit"
   let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
   if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongByte := header.replace "dst, src[first], n" "dst, src[0], n"
+  if Vive.C.Copying.Ordered.Checked true wrongByte then throwError "filled a backward copy from the wrong byte"
   for (from_,to_) in [("(0 - base)","(UINTPTR_MAX - base)"),("data ? room : 0","room"),
                        ("len <= vv_byte_capacity(data)","len < vv_byte_capacity(data)"),
                        ("vv_byte_capacity(data) / size","vv_byte_capacity(data) / alignment")] do

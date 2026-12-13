@@ -15,6 +15,7 @@ def Requires (c : Call) :=
   | .disjoint => Disjoint c.n c.src c.dst
   | .temporary => c.n ≤ 8
   | .move => True
+  | .fill first => first < c.n
 
 structure Safe (r : Region) (c : Call) : Prop where
   source : Portion r r.src c.src c.n ∨ Portion r r.dst c.src c.n
@@ -26,7 +27,7 @@ def Fitted (r : Region) (calls : List Call) := ∀ c ∈ calls, Safe r c
 variable {r : Region} {c : Call}
 
 theorem Safe.effect (bound : r.n < 2^64) (legal : Safe r c) (heap : Bytes α) :
-    Call.apply expected heap c = c.toTransfer.snapshot heap := by
+    Call.apply expected heap c = c.snapshot heap := by
   obtain ⟨⟨n,src,dst⟩,kind⟩ := c
   obtain ⟨_,target,rule⟩ := legal
   change r.dst ≤ dst ∧ dst+n ≤ r.dst+r.n at target
@@ -35,6 +36,7 @@ theorem Safe.effect (bound : r.n < 2^64) (legal : Safe r c) (heap : Bytes α) :
       (show Disjoint (n*1) src dst from by simpa [Requires] using rule) heap
     change expected.transfer (2^64-1) n 1 src dst heap = copied n src dst heap
     simpa using same
+  · rfl
   · rfl
   · rfl
 
@@ -57,7 +59,7 @@ theorem Fitted.cons (first : Safe r c) (tail : Fitted r cs) : Fitted r (c::cs) :
   List.forall_mem_cons.mpr ⟨first,tail⟩
 
 theorem Safe.run (ok : Safe r c) (size_ : r.n < 2^64) (heap : Bytes α) (tail : List Call) :
-    execute expected (c::tail) heap = execute expected tail (c.toTransfer.snapshot heap) := by
+    execute expected (c::tail) heap = execute expected tail (c.snapshot heap) := by
   rw [execute,List.foldl_cons,ok.effect size_]; rfl
 
 structure Corresponds (r : Region) (schedule : Option (List Call)) (work : Bytes α → Bytes α) : Prop where
