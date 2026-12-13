@@ -201,6 +201,25 @@ pub fn Item_pair<T>(self:&Item, x y:&T) -> out:word !{spawn}
         self.assertEqual(public['nominals'][0]['name'], 'X')
         self.assertNotEqual(public['fingerprint'], original['fingerprint'])
 
+    def test_host_convention_of_a_reexported_parallel_worker(self):
+        files = {'provider.vive': 'pub extern c threadsafe fn fetch(x:word) -> out:word = read_host',
+                 'view.vive': 'pub import provider (fetch as get_value)'}
+        client = """import view (get_value)
+pub fn pair(x y:word) -> out:word !{spawn}
+  invoke parallel get_value(x, a) | get_value(y, b) ?
+  out = a +% b
+"""
+        call = dict(path='client.vive', source=client, files=files)
+        view = dict(path='view.vive', files=files, entry='get_value')
+        api = request('api', **view)
+        provider = api['functions'][0]['provider']
+        self.assertEqual(provider['mode'], 'threadSafe')
+        self.assertEqual(request('check', **call)['core_admission'], 'checked')
+        files['provider.vive'] = files['provider.vive'].replace('threadsafe ', '')
+        self.assertNotEqual(request('api', **view)['fingerprint'], api['fingerprint'])
+        with self.assertRaisesRegex(Diagnostic, 'threadsafe'):
+            request('check', **call)
+
     def test_private_qualifiers_do_not_displace_transitive_api_names(self):
         files = {'data.vive': 'pub record Item n:word derive copy forget\n'
                               'pub fn make(n:word):Item => Item(n)',

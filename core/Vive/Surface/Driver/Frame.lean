@@ -7,6 +7,7 @@ import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
 import Vive.Compiler.HostCall.Typed
+import Vive.Compiler.ProviderFacts
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Driver.ScalarMain
@@ -89,6 +90,7 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) :
     let name := Source.Targets.name proc.name
     let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
     let some p := view.procedures[symbols.getD name name]? | return (row,[])
+    let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
     let used := p.args.map (·.ty) ++ aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
     let view := match method?,view.caller with

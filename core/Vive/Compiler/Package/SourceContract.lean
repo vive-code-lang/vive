@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Slices
+import Vive.Compiler.ProviderFacts
 import Vive.Core.Declarations.Checked
 import Vive.Core.Declarations.Json
 import Vive.Core.Declarations.Names
@@ -70,11 +71,8 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let name := reference d
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
   let facts := Promises.offer {m with requirements := []} shape
-  let provider := if !d.needsHost then none else some <| Json.mkObj [
-    ("leaf",toJson d.nativeLeaf),("mode",toJson d.foreignMode),("call",toJson d.cCall?),
-    ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
   facts.mergeObj <| Json.mkObj <|
-    v.requirements worker name ++ Json.opt "bindings" methods ++ Json.opt "provider" provider ++
+    v.requirements worker name ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),

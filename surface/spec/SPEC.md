@@ -247,6 +247,17 @@ literal contracts used in generated headers or closures, in order of
 use. A referenced private signature contributes its shape and types
 without adding a public spelling.
 
+A host-bound procedure has a `provider` object. It records the target
+(`leaf`), calling convention (`mode`), explicit C argument and result
+mapping (`call`), count of bound callback inputs (`callbackPrefix`)
+and declared resource `effect`. These are the same checked facts
+used in package source review. They contribute to the fingerprint of
+the procedure, including through a re-export. A wrapper that calls
+a private binding has no `provider` row of its own. Changing that
+binding can affect the wrapper’s eligibility for parallel calls even
+when its file fingerprint stays the same. Package review includes
+the transitive `workerSafe` guarantee.
+
 The `methods` object maps each exported receiver spelling to its
 inherent procedures, sorted by method name. A row with `entry` names
 the public function carrying its contract. Other rows describe the
