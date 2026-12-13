@@ -3,23 +3,21 @@
 pub opaque record Ordering tag:word
 
 places: word
+places result:Ordering
 
-pub fn order_words val left right -> result:Ordering
+pub fn order_words val left right -> result
   let tag
   value.cmp tag left right
   pack result tag
-  return
-
-places result:Ordering
 
 pub fn order_refs<T>(left right:&T) -> result
   let tag
   ref.cmp tag left right
   pack result tag
 
-static for (operation, value, flag) in [(order_less, 0, 1), (order_equal, 0, 0), (order_greater, 1, 0)]
+static for (operation, code) in [(order_less, 0), (order_equal, 1), (order_greater, 2)]
   pub fn operation() -> result
-    invoke order_words value flag result?
+    return Ordering(code)
 
 pub fn order_code take result -> tag
   unpack result tag

@@ -34,16 +34,14 @@ namespace Shared
 def code (cmp decode : String) (fallible : Bool) : List Instr :=
   [.step (.set 8 (.reg 2)) 1 1,
    .step (.set 9 (.reg 3)) 2 2,
-   .step (.borrowCell 5 0 (.reg 2)) 3 11,
-   .step (.borrowCell 6 0 (.reg 3)) 4 10,
-   .step (.call cmp [] [1, 5, 6, 7] []) 5 (if fallible then 9 else 5),
-   .step (.drop 6) 6 6,
-   .step (.drop 5) 7 7,
-   .step (.call decode [] [7, 4] []) 8 8,
-   .ret true,
-   .step (.drop 6) 10 10,
-   .step (.drop 5) 11 11,
-   .ret false]
+   .step (.borrowCell 5 0 (.reg 2)) 3 7,
+   .step (.borrowCell 6 0 (.reg 3)) 4 8,
+   .step (.call cmp [] [1, 5, 6, 7] []) 9 (if fallible then 10 else 9),
+   .step (.call decode [] [7, 4] []) 6 6,
+   .ret true, .ret false,
+   .step (.endLoans [5]) 7 7,
+   .step (.endLoans [5, 6]) 5 5,
+   .step (.endLoans [5, 6]) 7 7]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
@@ -54,7 +52,7 @@ structure Layout (p : Checked) (q : CheckedProc) where
 
 def read [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let cmp ← target p q 4
-  let decode ← target p q 7
+  let decode ← target p q 5
   let fallible := hasRefusal q 4
   let body ← body? q (code cmp.name decode.name fallible) 5
   let dec ← body? decode.proc Natural.decodeCode 0
@@ -69,8 +67,6 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     (ran : Returns p pol fuel (Machine.frame g.cmp.proc (callback w.policy (w.read xs i) (w.read xs j) none)) m
       r.isSome (callback w.policy (w.read xs i) (w.read xs j) r) m) (permit : r = none → g.fallible = true) :
     ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
-  let x := w.read xs i
-  let y := w.read xs j
   apply Produces.returns
   let body := g.body
   refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
@@ -82,15 +78,13 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
   cases r with
   | none =>
     rw [permit rfl]
-    refine dropRef (body.site 9) y rfl ?_
-    refine dropRef (body.site 10) x rfl ?_
-    exact At.finish (body.site 11) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
+    refine At.endLoans (body.site 10) rfl ?_
+    exact At.finish (body.site 7) (w.sharedArgs xs i j none) rfl ⟨rfl,rfl,rfl⟩
   | some r =>
-    refine dropRef (body.site 5) y rfl ?_
-    refine dropRef (body.site 6) x rfl ?_
-    refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
+    refine At.endLoans (body.site 9) rfl ?_
+    refine At.call g.decode (body.site 5) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
       rfl (restore_pair rfl) ?_
-    exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
+    exact At.finish (body.site 6) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by
   intro pol m xs valid i j a b
