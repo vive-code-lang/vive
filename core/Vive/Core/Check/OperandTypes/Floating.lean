@@ -45,10 +45,36 @@ theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   all_goals simp_all only [Typing.Shape,Typing.Scalar,beq_iff_eq]
   exact Ne.symm (by assumption)
 
+private theorem openedFloat (opened : openFloating d name dst inputs)
+    (tag : FloatFn.ofName? name = some fn) (index : d.index dst = .ok i)
+    (read : inputs.mapM (floatInput d fn) = .ok xs) :
+    ((d.slot i).ty matches .var _) ∨
+      ((d.slot ((floatReads xs).head?.getD i)).ty matches .var _) := by
+  simp only [openFloating,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,index] at opened
+  rcases opened.2 with target | ⟨op,head⟩
+  · exact .inl target
+  have reg : fn.wordInput = false := by rcases op with rfl|rfl <;> cases tag <;> rfl
+  right
+  cases inputs with
+  | nil => contradiction
+  | cons n ns =>
+    cases access : d.index n with
+    | error e => simp [access,Except.toOption] at head
+    | ok j =>
+      have hit : floatInput d fn n = .ok (.reg j) := by simp [floatInput,reg,access];rfl
+      have pair := mapM_ok_iff.mp read
+      cases xs with
+      | nil => contradiction
+      | cons a rest =>
+        rw [List.map_cons,hit,List.map_cons] at pair
+        cases Except.ok.inj (List.cons.inj pair).1
+        simpa [access,floatReads] using head
+
 theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
     resolveScalar d name dst inputs = .ok op ∨
     ∃ fn i xs, d.index dst = .ok i ∧ inputs.mapM (floatInput d fn) = .ok xs ∧
-      fn.accepts (d.slot i).ty ((floatReads xs).map fun j => (d.slot j).ty) (floatLiterals xs) ∧
+      ((((d.slot i).ty matches .var _) ∨ ((d.slot ((floatReads xs).head?.getD i)).ty matches .var _)) ∧
+        fn.accepts (d.slot i).ty ((floatReads xs).map fun j => (d.slot j).ty) (floatLiterals xs)) ∧
       op = .openScalar i (.floating fn) (floatReads xs) (floatLiterals xs) := by
   by_cases opened : openFloating d name dst inputs <;>
     simp only [typedFloating,opened,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure] at ok
@@ -59,7 +85,7 @@ theorem typedFloating_cases (ok : typedFloating d name dst inputs = .ok op) :
     obtain ⟨i,index,ok⟩ := bind_ok ok
     obtain ⟨xs,args,ok⟩ := bind_ok ok
     split at ok
-    · exact .inr ⟨fn,i,xs,index,args,by assumption,(Except.ok.inj ok).symm⟩
+    · exact .inr ⟨fn,i,xs,index,args,⟨openedFloat opened hit index args,by assumption⟩,(Except.ok.inj ok).symm⟩
     · contradiction
 
 theorem Matched.typedFloats (m : Matched d g) : Ensures (Typing.HasOperands g) (typedFloating d name dst inputs) := by

@@ -85,13 +85,13 @@ private theorem closed_slot (sig : Signature g) (plain : g.caller.params = []) (
     cases valid; contradiction
   simp only [Env.ty, Env.slot, getElem?_neg g.slots i bound, Option.getD_none]
 
-def ClosedInteger : Op → Prop
+def ClosedScalar : Op → Prop
   | .openScalar .. => False
   | _ => True
 
-theorem Monomorphic.closed_integer (mono : Monomorphic p) (typed : WellTyped p root n)
+theorem Monomorphic.closed_scalar (mono : Monomorphic p) (typed : WellTyped p root n)
     (atPC : Reached p root n q pc) (site : q.code[pc]? = some (.step op y z)) :
-    ClosedInteger op := by
+    ClosedScalar op := by
   cases op <;> try trivial
   have member := (Typing.reachable_typed typed atPC).1
   have closed := closed_slot (typed.atProc _ member).1.1 (mono q member)
@@ -100,7 +100,7 @@ theorem Monomorphic.closed_integer (mono : Monomorphic p) (typed : WellTyped p r
 
 theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.procs)
     (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none)
-    (closed : ClosedInteger op) :
+    (closed : ClosedScalar op) :
     machineOp op := by
   have unscheduled := List.any_eq_false.mp ordinary q member
   have none_ := Bool.eq_false_iff.mpr unscheduled
@@ -115,7 +115,7 @@ theorem Lowered.sequential (code : Lowered p) (ordinary : Unscheduled p) (typed 
   intro q pc op y z reach site
   have member := (Typing.reachable_typed typed reach.reached).1
   exact unscheduled_op ordinary member site (code.keys q member pc _ site)
-    (code.mono.closed_integer typed reach.reached site)
+    (code.mono.closed_scalar typed reach.reached site)
 
 private theorem fallback {p : Checked} (member : q ∈ p.declineAssembly.procs) :
     ∃ a ∈ p.procs, q = a ∨ (q.decl.params = a.decl.params ∧ q.code = #[.ret false]) := by

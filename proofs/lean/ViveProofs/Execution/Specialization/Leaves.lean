@@ -57,9 +57,17 @@ theorem lane : Ensures LocalOp (resolveLane d dst op ws) := by
 
 private theorem pair : Ensures (fun _ => True) (OperandScope.float d name) := by unfold Ensures; intros; trivial
 
-theorem float : Ensures LocalOp (resolveScalar d name dst ws) := by
+private theorem concreteFloat : Ensures LocalOp (resolveScalar d name dst ws) := by
   scalarCases (apply through pair; rintro ⟨i,p⟩ _)
   all_goals readSteps (OperandScope.float => apply through pair; rintro ⟨_,_⟩ _)
   all_goals rfl
+
+theorem float : Ensures LocalOp (typedFloating d name dst ws) := by
+  have ordinary := concreteFloat (d:=d) (name:=name) (dst:=dst) (ws:=ws)
+  unfold Ensures at ordinary ⊢
+  intro op ok
+  rcases OperandScope.typedFloating_cases ok with closed | ⟨_,_,_,_,_,_,rfl⟩
+  · exact ordinary _ closed
+  · rfl
 
 end ViveProofs.Execution.Specialization
