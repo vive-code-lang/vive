@@ -177,8 +177,7 @@ def captureTypes (types : Std.HashMap String String) (captures : Array Capture) 
 /-- Construct the places a child can name. A hidden place can satisfy
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
-def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
-    (storage : List String) (fresh : Nat → m String) : m Inputs := do
+def Enclosing.inputs (s : Enclosing) (shadow : String → Bool) (storage : List String) : Inputs := Id.run do
   let size := s.visible.length
   let mut captures : Array Capture := .mkEmpty size
   let mut names : Std.HashMap String String := .emptyWithCapacity size
@@ -199,7 +198,9 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
   let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
   for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
     unless names.contains actual do
-      let name ← fresh captures.size
+      -- Fragment locals have numeric addresses. Hidden backing places
+      -- use a separate private name shared by lowering and replay.
+      let name := Identifier.privatePrefix ++ "capture" ++ toString captures.size
       names := names.insert actual name
       outer := outer.insert name
       captures := captures.push ⟨name,actual,(s.shapes.placeType? s.types actual).get!,.read⟩

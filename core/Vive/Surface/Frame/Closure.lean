@@ -16,7 +16,7 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
   let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
-  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ ← enclosing.inputs shadow storage fun _ => freshLabel
+  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ := enclosing.inputs shadow storage
   let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures

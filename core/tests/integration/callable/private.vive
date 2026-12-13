@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 interface Read
-  fn get(self:&Self) -> value:word
+  fn get(self:&Self) -> n:word
 
-fragment ReadBack place dst src
+fragment ReadBack(place dst, place src)
   saved:word := src
   using task:Read := fn
     guard saved != 0
-    return saved
+    return src
   dst = task.get()?
 
 pub fn capture(n:word) -> result:word

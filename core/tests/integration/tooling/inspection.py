@@ -395,6 +395,8 @@ def stranded_join():
 
 
 def scoped_frames():
+    closure, = query("coverage", "tests/integration/callable/private.vive", "capture")["exports"]
+    assert closure["proofs"]["sourceFramed"]["status"] == "proved", closure
     for source, entry in (("place_values/values.vive", "nested_loan"), ("typed_modules/consumer.vive", "exercise")):
         scoped, = query("coverage", "tests/integration/" + source, entry)["exports"]
         assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped
