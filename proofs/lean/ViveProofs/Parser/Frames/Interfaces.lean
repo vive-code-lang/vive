@@ -9,7 +9,7 @@ open Vive.Surface (Parse Cursor Token)
 open Vive.Surface.Frame
 open Vive.Source (Declaration Line)
 open Operands (Operand TypeOperand)
-open Data (declarationLine)
+open Interface (declarationLine)
 
 def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
   ∃ name v, LocatedName s name v ∧ (token v).text = "=" ∧

@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Frame.Data
 import Vive.Source.Procedure
 import Vive.Source.HeaderKinds
 
 /-! Readers for interface members, implementations and dynamic bindings. -/
 namespace Vive.Surface.Frame.Interface
-open Data (declarationLine)
 open Parser (takePrefix commaList manyWhile)
 
 def applied (name : String) (args : List String) :=
@@ -66,6 +64,9 @@ def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : 
   unless !members.isEmpty && Vive.allDistinct (types ++ members) do
     Surface.syntaxError name "an interface needs distinct members and at least one method"
   return (declarations.map (method vis name.text types members scope.defaults.inlineOpen)).toArray
+
+def declarationLine (file : Option String) (at_ : Token) (words : List String) : Source.Line :=
+  ⟨at_.line,words,file,at_.column⟩
 
 def assignment (file : Option String) : Parse Source.Line := do
   let name ← Surface.declaredName
