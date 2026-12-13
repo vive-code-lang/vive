@@ -1,6 +1,6 @@
 # Registered AArch64 NEON common kernel: its four accumulators are reduced
 # as (lane0+lane1)+(lane2+lane3), in binary32. Reassociation changes PCM bits.
-proc swr_neon_sum4 in a:word b:word c:word d:word result?:word ok = result err =
+pub proc swr_neon_sum4 in a:word b:word c:word d:word result?:word ok = result err =
   locals x:f32 y:f32 z:f32 w:f32 left:f32 right:f32 total:f32
   fp.from_bits x a ?
   fp.from_bits y b ?
@@ -15,7 +15,7 @@ end
 
 # A pair of adjacent binary32 filter reductions and the integer clock values.
 # This mirrors the pinned arm64 scalar linear path's actual precision changes.
-proc swr_linear_f32_arm in a:word b:word frac:word denom:word result?:word ok = result err =
+pub proc swr_linear_f32_arm in a:word b:word frac:word denom:word result?:word ok = result err =
   locals x:f32 y:f32 delta:f32 narrow:f32 dw:f64 base:f64 scale:f64 reciprocal:f64 phase:f64 weighted:f64 mix:f64 one:f64
   lt frac denom ?
   fp.from_bits x a ?

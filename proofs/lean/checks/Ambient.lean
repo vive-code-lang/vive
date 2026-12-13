@@ -99,9 +99,9 @@ private def serviceProgram := String.intercalate "\n" [
   "extern c fn load key -> bits = load_bits",
   "extern c fn save key bits -> status = save_bits",
   "ambient fn pair = f64.native_expr [x0 + 1.0, sin(x0)]",
-  "fn observe key -> result",
+  "pub fn observe key -> result",
   "  let value a b:f64",
-  "  pattern = load(key)?",
+  "  pattern := load(key)?",
   "  fp.from_bits value pattern",
   "  invoke pair value a b ?",
   "  result = save(a.bits, b.bits)?"]
@@ -140,12 +140,12 @@ run_cmd do
     "  0 1065353216 2147483648",
     "end",
     "ambient fn add = f32.add",
-    "fn indexed val i -> result",
+    "pub fn indexed val i -> result",
     "  let x z:f32",
     "  invoke value(i) ?",
     "  fp.from_bits x i ?",
     "  invoke add x x z ?",
-    "  bits = z.bits",
+    "  bits := z.bits",
     "  return bits >> 31"]
   let files : Vive.Source.Files := { texts := [("indexed.vive",text)] }
   let request : Vive.Compiler.Rendered.Request := { symbol := "vive_table", options.trusted := ["indexed.vive"] }
@@ -155,7 +155,7 @@ run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
     "ambient fn add = f64.add",
-    "fn ratio n d -> result",
+    "pub fn ratio n d -> result",
     "  let q r:word, x y z:f64",
     "  divmod q r n d ?",
     "  fp.from_bits x q",
@@ -178,7 +178,7 @@ run_cmd do
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
   let predicate := String.intercalate "\n" [
     "ambient fn same = f64.eq",
-    "proc matches in x:word y:word ok = err =",
+    "pub proc matches in x:word y:word ok = err =",
     "  locals a:f64 b:f64 flag:word",
     "  fp.from_bits a x",
     "  fp.from_bits b y",
@@ -223,7 +223,7 @@ run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
     "ambient fn add = f32.add",
-    "fn pair n -> first second",
+    "pub fn pair n -> first second",
     "  let x y z:f32",
     "  fp.from_bits x n ?",
     "  invoke add x x y ?",

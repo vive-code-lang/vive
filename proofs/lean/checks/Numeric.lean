@@ -148,7 +148,7 @@ private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Sourc
   let ty := p.spelling
   let third := if op == "fma" then " z:" ++ ty else ""
   let args := if op == "fma" then "x y z" else "x y"
-  let entry := s!"proc eval in x:{ty} y:{ty}{third} out?:{ty} ok = out err =\n  fp.{op} out {args}\n  return ok\nend\n"
+  let entry := s!"pub proc eval in x:{ty} y:{ty}{third} out?:{ty} ok = out err =\n  fp.{op} out {args}\n  return ok\nend\n"
   {texts := [("arithmetic.vive", entry)]}
 
 open Vive.Compiler.Correspondence.Conversion in
@@ -205,7 +205,7 @@ run_cmd do
   IO.println s!"Certified mixed public C result stores on {roots.length + 2} repository functions and both typed precisions for all five arithmetic operations on {targets.length} runtime profiles."
 
 run_cmd do
-  let body := "proc eval in x:f32 result?:f32 ok = result err =\n" ++
+  let body := "pub proc eval in x:f32 result?:f32 ok = result err =\n" ++
     "  locals t:word scale:f32 ratio:f32\n  set t 1\n  add t t 1\n  fp.of_word scale t\n" ++
     "  fp.div ratio x x\n  fp.mul scale ratio scale\n  fp.add result scale ratio\n  return ok\nend\n"
   let files := { texts := [("ratio.vive",body)] : Vive.Source.Files }
