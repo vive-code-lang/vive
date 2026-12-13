@@ -14,7 +14,7 @@ pub fragment BinaryFloatLimits syntax precision syntax exponent_bits syntax sign
   nan = inf | (normal >> 1)
 
 pub fragment BinaryFloatParts syntax precision syntax fraction syntax carrier syntax raw syntax sign syntax normal syntax inf syntax nan syntax one syntax bias syntax neg syntax mag local encoded
-  expand BinaryFloatLimits precision (precision - fraction - 1) ..
+  expand BinaryFloatLimits precision (precision - fraction - 1) sign normal inf nan
   one = (inf - normal) >> 1
   bias = one >> fraction
   encoded := carrier(raw & carrier.max)

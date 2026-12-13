@@ -167,7 +167,7 @@ pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syn
   raw := code & mask
   if raw & negative != 0 then raw = top + 2 * negative - raw
   mag := raw & (top - 1)
-  expand AlignCompactMagnitude 7 offset ..
+  expand AlignCompactMagnitude 7 offset value mag
   if mag == 0 then value = 0
   if drop != 0
     bias := ((1 << drop) - 1) >> 1
