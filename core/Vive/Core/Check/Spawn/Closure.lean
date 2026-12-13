@@ -59,7 +59,7 @@ theorem required_iff (done : required p = .ok names) : n ∈ names ↔ Needs p n
     | method e _ ih => exact step _ _ ((edges _ _).mpr (.inl e)) ih
 
 theorem authorized (ok : check p = .ok ()) (mem : q ∈ p.procs) (h : Needs p q.decl.name) :
-    q.decl.spawn?.getD q.decl.isPrivate := by
+    q.decl.spawn? ≠ some false := by
   obtain ⟨names,done,ok⟩ := Result.bind_ok ok
   have hit := (required_iff done).mpr h
   split at ok
@@ -77,7 +77,7 @@ end Vive.Core.Spawn
 namespace Vive.Core
 
 theorem check_spawn (done : check p = .ok out) (mem : q ∈ out.procs) (uses : Spawn.Needs out q.decl.name) :
-    q.decl.spawn?.getD q.decl.isPrivate := by
+    q.decl.spawn? ≠ some false := by
   obtain ⟨unit,ready,rfl⟩ := check_prepared done
   unfold check withChecked withCheckedBindings at done
   obtain ⟨_,_,_,granted,_⟩ := Admission.checked_graph done ready

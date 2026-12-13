@@ -7,7 +7,7 @@ import subprocess
 from check import HERE, VIVE, check_source, replay
 
 
-def authority(check):
+def authority(path):
     # A fixed implementation can require less authority than its method.
     declared = """interface Work
   fn run(n:Self):word !{spawn}
@@ -17,8 +17,10 @@ impl Work for word
 pub fn direct(n:word):word => leaf(n)
 fn relay(n:word):word => Work.run(n)
 """
-    check(declared + "pub fn via(n:word):word !{spawn} => relay(n)")
-    check(declared + "pub fn via(n:word):word => relay(n)", "requires !{spawn}")
+    check_source(path, declared + "pub fn via(n:word):word !{spawn} => relay(n)")
+    result = subprocess.check_output([VIVE, "run", path, "via", "17"])
+    assert json.loads(result) == {"status": "ok", "result": 17}
+    check_source(path, declared + "pub fn via(n:word):word => relay(n)", "requires !{spawn}")
 
 
 def policies(work):
@@ -26,7 +28,7 @@ def policies(work):
     path = work / "policies.vive"
     check = partial(check_source, path)
 
-    authority(check)
+    authority(path)
 
     forwarded = """private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
 private proc adjust in x:word gate:word spare:word fd:word ok = err =
