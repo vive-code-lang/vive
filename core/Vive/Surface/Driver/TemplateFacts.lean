@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
-import Vive.Source.Headers
-import Vive.Source.Headers.Render
 import Vive.Surface.Driver.CallJson
-import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.TemplateDeclarations
 import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Family.StaticWord
 
 namespace Vive.Surface.Driver
-open Lean
+open Lean TemplateDeclarations
 
 private def roleFacts (r : Frame.PlaceTypes) (spell : String → String) : Json :=
   let named := r.named.toList.map fun (name,ty) =>
@@ -44,7 +42,8 @@ private structure Reads where
   visited : Std.HashSet UseId := {}
   reports : Std.HashMap UseId Json := {}
   signatures : Array Frame.DeclarationFamily := #[]
-  headers : Array (String × Bool × Frame.Logical.Header) := #[]
+  scopes : Scopes := {}
+  headers : Array Heading := #[]
   data : Array Source.Declaration := #[]
   types : List String := []
   expansions : Array Json := #[]
@@ -160,7 +159,8 @@ private def expansion (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     a syntax default as its annotation. Its own type parameters shadow both. -/
 private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNames) (passed : Captured)
     (providers : String → Frame.TypeNames) (types : List String) (binder := "")
-    (issued : Thunk (Array String) := .pure #[]) : List String := Id.run do
+    (issued : Thunk (Array String) := .pure #[]) (selected? : Option TemplateDeclarations.Scope := none) :
+    List String := Id.run do
   let names := owner.shadow binder
   let bound := fun n => (names.nominal? n).toList
   let mut args : Std.HashMap String (List String) := {}
@@ -172,10 +172,16 @@ private def annotationTypes (f : Frame.DeclarationFamily) (owner : Frame.TypeNam
         let roots := typeRoots (p.default?.toList.map Frame.TypeNames.expandNotation)
         roots.flatMap fun n => args.getD n (bound n)
     args := args.insert p.key roots
-  return (typeRoots types).flatMap fun n =>
+  let resolve := fun n =>
     match args[n]? with
     | some ts => ts
     | none => if issued.get.contains n then [] else bound n
+  let roots := typeRoots types
+  let some scope := selected? | return roots.flatMap resolve
+  return roots.flatMap fun n =>
+    match scope.columns[n]? with
+    | none => resolve n
+    | some choices => (typeRoots (choices.map Frame.TypeNames.expandNotation)).flatMap resolve
 
 private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : Captured) :
     Parse (Option (Frame.DeclarationFamily × List Operand)) := do
@@ -185,37 +191,6 @@ private def nestedUse (templates : Source.FamilyMap) (origin : Origin) (args : C
   let some f := (templates.getD name.site.1 {})[name.text]? | return none
   unless f.statements do return none
   return some (f,← Frame.DeclarationFamily.operands f.parameters)
-
-private def dataHead (row : Substring) :=
-  Source.Headers.productHead row || Source.codesHead row
-
-/-- Use the same reader as admission for a family whose field groups,
-    defaults and code labels are available before instantiation. -/
-private def dataHeaders (source file : String) (roles : Frame.PlaceTypes) (books : Frame.Codes) :
-    Array Source.Declaration := Id.run do
-  let ctx : Source.Headers.Context := {file := some file, exportedOnly := false, locate := id, imported := books}
-  let mut env : Source.Headers.Scope := {defaults := roles}
-  let mut result := #[]
-  for row in Source.Rows.all source do
-    unless Source.Rows.topLevel row.slice && dataHead row.slice do continue
-    let .ok (next,.group _ ds) := ctx.plan env row | continue
-    result := result ++ ds
-    env := next
-  return result
-
-private def dataTypes (d : Source.Declaration) : String × List String :=
-  match (Source.recordModifiers d.header.words).2.2 with
-  | ["type",name,"=",ty] => (name,[ty])
-  | _ :: name :: rest =>
-    let members := Source.recordMembers rest
-    let types := members.fields.filterMap fun w =>
-      if w.contains ':' then some ((w.dropWhile (· != ':')).drop 1) else none
-    (name,members.anchor.toList ++ types)
-  | _ => ("",[])
-
-private def dataText (d : Source.Declaration) :=
-  let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words
-  "\n".intercalate (" ".intercalate d.nominalWords :: rows)
 
 /-- Follow only known fragment calls. Remove the helper from this path
     to stop recursion, and share identical calls across sibling paths. -/
@@ -241,7 +216,13 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   unless groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return ()
   let mut local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
-  let line := fun i (s : String) => if s.contains '{' then (f.row i identity.get).text else s.drop f.indent
+  let selected := scopes f identity needed fun key => do
+    let arg ← fixedName f.definitionId local_ key
+    return (b.books arg.site.1,arg.text)
+  unless selected.sites.isEmpty do modify fun r => {r with scopes := selected}
+  if needed && !selected.sites.isEmpty then owner := b.providers f.file
+  let typed := typed || !owner.isEmpty
+  let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let issued := Thunk.mk fun _ => if f.statements then #[] else
     (Source.LocalNames.inventory source.get).nominal.map (·.1)
@@ -249,7 +230,8 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     let ds := dataHeaders source.get f.file roles (b.books f.file)
     let types := if !needed then [] else ds.toList.flatMap fun d =>
       let (name,ts) := dataTypes d
-      annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation) name issued
+      annotationTypes f (b.providers f.file) passed b.providers (ts.map Frame.TypeNames.expandNotation)
+        name issued (selected.at? (d.header.number-1))
     modify fun r => {r with data := ds,types := types ++ r.types}
   let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
     fun _ name => do
@@ -300,11 +282,11 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let ts := if emitted then ts else pre ++ tail
       if typed || emitted then
         if let .ok h := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults then
-          if emitted then modify fun r => {r with headers := r.headers.push (head.text,public_,h)}
+          if emitted then modify fun r => {r with headers := r.headers.push (j,head.text,public_,h)}
           if typed then
             let p := h.declaration.procedure.get!
             let annotations := p.frame.formals.filterMap (·.type)
-            let args := annotationTypes f owner passed b.providers annotations p.name issued
+            let args := annotationTypes f owner passed b.providers annotations p.name issued (selected.at? j)
             modify fun r => {r with types := args ++ r.types}
       if !f.statements && head.text == "signature" then
         if let .ok next := Frame.Logical.signatureScope env f.file ts then env := next
@@ -364,16 +346,13 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
-      let headers := reads.headers.filterMap fun (form,visible,h) => do
-        let (name,fields) ← (headerFields h (display?.getD {})).toOption
-        return Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++ fields
-      unless headers.isEmpty do row := row.setObjVal! "headers" (.arr headers)
-      unless reads.data.isEmpty do row := row.setObjVal! "data" (toJson (reads.data.map dataText))
+      row := reads.scopes.report row f.body (display?.getD {}) reads.headers reads.data
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let annotations := reads.headers.toList.flatMap fun (_,_,h) =>
+      let annotations := reads.headers.toList.flatMap fun (_,_,_,h) =>
         h.declaration.procedure.get!.frame.formals.filterMap (·.type)
       let fields := reads.data.toList.flatMap fun d => (dataTypes d).2
-      let constants := templateConstants f bindings (annotations := fields ++ annotations)
+      let tests := reads.scopes.groups.toList.flatMap fun g => g.selector :: g.definitions.toList
+      let constants := templateConstants f bindings (annotations := tests ++ fields ++ annotations)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

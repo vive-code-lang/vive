@@ -329,9 +329,10 @@ including their edit permissions and field bindings. Assembly fragments also set
 A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
-optional `constants` object maps fixed scalar code reads in parameter
-defaults, input types and readable worker headings to their values,
-including masks, column cells and family lengths.
+optional `constants` object maps fixed scalar code reads to their values,
+including masks, column cells and family lengths. The reader follows
+parameter defaults, input types, readable worker headings and static
+declaration selectors and initializers.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
@@ -347,18 +348,26 @@ The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes
 its shape under `signatures` when the header uses it.
-For a declaration family, `headers` lists readable `fn` and `proc`
+For a declaration family, `headers` lists readable direct `fn` and `proc`
 declarations in body order. Each gives its `name`, `header` kind,
 visibility, input and exit roles, defaults and physical frame. Template
 parameters stand for themselves. The reader uses earlier signatures
 and resolves names supplied by defaults in their original scope.
 If a heading needs additional syntax to resolve, query the instantiated
 worker for its contract.
-`data` lists direct type and code declarations the reader can resolve
+`data` lists direct type, code and static table declarations the reader can resolve
 with those placeholders. Each string shows the normalized declaration,
 including visibility, member defaults and any code rows. Field types,
 borrow origins and alias targets can reach private types. Code reads
 in their dimensions contribute to `constants`.
+`selections` lists declaration-level `static for`, `static if` and
+`static else` blocks in source order. Each shows the `selector`
+and the block’s own `headers`, `data` and nested `selections`.
+The reader retains one symbolic copy of the declarations and preserves
+braces in composed names. A known named collection contributes its
+`rows`. Declaration-level static initializers appear in `bindings`
+in their scope. The reader evaluates neither the branches nor the
+workers for this report.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax

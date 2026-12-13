@@ -549,6 +549,15 @@ pub family Make name
     old = capture(family)["templates"]
     assert capture(family.replace("Slots=2", "Slots=1"))["templates"] != old
     assert capture(family.replace("Lower Upper", "Upper Lower"))["templates"] != old
+    selected = """codes Keys = A B
+pub family Make name enabled=1
+  static if enabled == 1
+    static for suffix in Keys
+      pub record {name}{suffix} n:word derive copy forget
+"""
+    old = capture(selected)["templates"]
+    for edit in (("A B", "B"), ("== 1", "== 0"), ("n:word", "n:u8")):
+        assert capture(selected.replace(*edit))["templates"] != old
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

@@ -713,6 +713,27 @@ pub family Build name
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_selected_workers_keep_their_names_and_private_types(self):
+        source = """type Width = word
+pub family Build name
+  static for suffix T in [A Width, B u8]
+    pub fn {name}{suffix}(n:T):word => word(n)
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc\n'
+                    'pub fn answer():word => calcA(300)?\n')
+        before = request('api', **query)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 300)
+        args['files']['data.vive'] = source.replace('word(n)', 'word(n) + 0')
+        self.assertEqual(before, request('api', **query)['fingerprint'])
+        for edit in (source.replace('A Width, ', ''), source.replace('= word', '= u8'),
+                     source.replace('{name}{suffix}', 'namesuffix')):
+            args['files']['data.vive'] = edit
+            self.assertNotEqual(before, request('api', **query)['fingerprint'])
+            with self.assertRaises(Diagnostic):
+                request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)
