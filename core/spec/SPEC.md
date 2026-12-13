@@ -148,6 +148,11 @@ access = "read" | "write" ;
 
 Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `PUBSTATE`, `TXNSTATE` and `CUT-CAPABILITY` come from the [selected protocol library](#vc-010). Compilation requires at least one procedure, with a nonempty body and an instruction for each label. Slot, procedure and label names must be unique in their respective scopes. See the [signature parser](../Vive/Source/Signature.lean) for the entry and exit forms.
 
+For a file-local abbreviation, list each suffix in `types Lane: Header Packet`
+or `calls lane: read write`. Each name binds one exact type, code family
+or procedure. The Core declaration uses the resolved name.
+[Surface selections](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
+
 Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub:root` denote their respective states even in a module importing types named `fresh` and `root`. Value slots can use the imported types. [Nominal substitution](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Nominal.lean)
 
 ### Importing files, modules and procedures

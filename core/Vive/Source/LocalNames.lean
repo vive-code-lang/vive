@@ -63,7 +63,6 @@ private def group (site : Line) (kind : Kind) (words : List String) : Except Str
   let some (stem,names) := members? words | site.problem message
   unless qualified stem do site.problem message
   let lead := if kind == .procedure then stem ++ "_" else stem
-  if names == ["*"] then return [⟨kind,"*",lead,site⟩]
   unless !names.isEmpty && names.all Surface.validName do site.problem message
   return names.map fun name => ⟨kind,name,lead ++ name,site⟩
 
@@ -127,10 +126,9 @@ private def Inventory.aliases (i : Inventory) (file : Option String) : Except St
   let mut selected := #[]
   for row in i.directives do
     let site : Line := ⟨row.number,lineTokens row.slice,file,1⟩
-    if let some stem := typeNamespace? row.slice then
+    if (typeNamespace? row.slice).isSome then
       if ownerSite.isSome then site.problem "only one type namespace can be declared in a file"
       ownerSite := some site
-      selected := selected.push ⟨.nominal,"*",stem,site⟩
     else
       selected := selected ++ (← parse site).toArray
   if let some site := ownerSite then
@@ -142,7 +140,7 @@ private def Inventory.aliases (i : Inventory) (file : Option String) : Except St
 def Inventory.lexicalTypes (i : Inventory) (file : String) : Except String (Std.HashSet String) := do
   let mut names := Std.HashSet.ofArray i.nominal
   for a in ← i.aliases (some file) do
-    if a.kind == .nominal && a.name != "*" then names := names.insert a.name
+    if a.kind == .nominal then names := names.insert a.name
   return names
 
 /-- Resolve the whole file once before canonicalizing any declaration.
@@ -153,16 +151,7 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
   let names := inventory src hidden
   let own := Std.HashSet.ofArray names.nominal
   let mut scope : Scope := {own, owned := names.owned}
-  let mut prefixes := []
   for alias in ← names.aliases file do
-    if alias.name == "*" then
-      match alias.kind with
-      | .nominal =>
-        if !prefixes.contains alias.target then prefixes := alias.target :: prefixes
-      | .procedure =>
-        if !scope.targets.prefixes.contains alias.target then
-          scope := {scope with targets.prefixes := alias.target :: scope.targets.prefixes}
-      continue
     let raw := if alias.site.words.head? == some "private" then scope.owned.names.getD alias.target alias.target else alias.target
     let target := if alias.kind == .nominal then types.resolve raw else raw
     if alias.site.words.head? == some "namespace" && scope.types.bindings[alias.name]? == some target then continue
@@ -173,10 +162,7 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
     scope := match alias.kind with
       | .nominal => {scope with types := scope.types.insert alias.name target}
       | .procedure => {scope with targets.selected := scope.targets.selected.insert alias.name target}
-  if prefixes.isEmpty then return scope
-  let provider? := fun name =>
-    if own.contains name then some name else types.bindings[name]? <|> types.provider? name
-  return {scope with types := {scope.types with prefixes, provider?}}
+  return scope
 
 /-- Imports have been bound before body elaboration. Validate even a
     declaration that no expression references. -/

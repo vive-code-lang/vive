@@ -4259,11 +4259,10 @@ When requests overlap, the package driver runs separate compiler processes.
 Sequential requests reuse the most recently idle process so the next phase
 can reuse its memory. The processes exit when the build ends.
 
-Files that open a type family share the package's index of visible declarations.
-For a short name such as `Key` in a file with `types Tree: *`, a cached result
-depends on the choice of `TreeKey` and the absence of competing declarations.
-If a new type could turn a call into a constructor, the package records that
-dependency too. A new, unrelated type leaves those choices unchanged.
+With `types Tree: Key`, the cache tracks the selected `TreeKey`
+and the local spelling `Key`. Adding `OtherKey` leaves the selection
+unchanged. The same rule applies to procedure selections such as
+`calls tree: lookup`.
 
 A call such as `counter.step()?` can depend on which interfaces
 provide `step` for the type of `counter`. The cache records the

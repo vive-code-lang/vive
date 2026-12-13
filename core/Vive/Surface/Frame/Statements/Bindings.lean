@@ -52,11 +52,6 @@ private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : C
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
 
-private def localType (place : Token) (raw : String) : Compile String := do
-  match (← get).calls.nominals.checkedAnnotation raw with
-  | .ok ty => return ty
-  | .error reason => syntaxP (Surface.parseError place "S_TYPE" reason)
-
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
   if (← get).logical.isSome && (← accept "..") then
@@ -68,7 +63,7 @@ def localPlaces (compact := false) : Compile Unit := do
     return
   repeat
     let group ← syntaxP (localGroup compact)
-    let ty ← group.ty?.mapM (localType group.first)
+    let ty := group.ty?.map (← get).calls.nominals.annotation
     if let some input := group.initial? then
       if group.capture then
         let value := match input with | .propagate _ e => e | e => e
@@ -314,7 +309,7 @@ def assignOpened? : Compile Bool := do
 def scopedPlace : Compile Token := do
   let place ← name
   if let some raw ← syntaxP localAnnotation then
-    let ty ← localType place raw
+    let ty := (← get).calls.nominals.annotation raw
     unless ← accept ":=" do expect "="
     initializedPlace place (some ty) (← syntaxP localInitializer)
     expect ";"
