@@ -1,76 +1,76 @@
-"""Apply the actual module checker to the frozen declaration boundary."""
-from surface.tests.retained_evidence.core_source import for_replay
+"""Check raw word providers through explicit Surface imports and exit bindings."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, load
+from surface.tests.retained_evidence.core_source import for_replay
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT / 'surface/tests/libraries/multi-output/admission'
-REPORT = ROOT / 'docs/research/results/structured-word-calls/admission/declarations.json'
+PACKET = Path(__file__).resolve().parents[1] / 'libraries/multi-output/admission/declarations.json'
+
+
+def reader(args='arg, yes, no', yes='N(yes)', no='N(no)', callee='deliver'):
+    tags = 'Err n:N | Ok n:N' if yes else 'Err | Ok'
+    return f"""import "provider.vive" as p
+pub domain N = 0..=9
+pub variant Answer = {tags} derive copy forget
+fn deliver(n:N):Answer
+  arg := word(n)
+  let yes no out:word
+  if try invoke p.{callee}({args})
+    return Answer.Ok({yes})
+  return Answer.Err({no})
+pub fn run(n:N):Answer => deliver(n)?
+"""
 
 
 class NormalWordProfile(unittest.TestCase):
-    def fixture(self, case):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        directory = Path(temporary.name)
-        provider, source = directory / 'provider.vive', directory / 'source.vive'
-        provider.write_text(for_replay(case['provider']))
-        source.write_text(case['source'])
-        return source, provider
+    def setUp(self):
+        self.providers = {r['id']: r['provider'] for r in json.loads(PACKET.read_text())['cases']}
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def test_source_profile_accepts_only_the_frozen_positive_module_shapes(self):
-        report = json.loads(REPORT.read_text())
-        positive = {r['id']: r for r in report['cases'] if r['internal']['status'] == 'internal-declaration-emission'}
-        self.assertEqual(set(positive), {'separate-outputs', 'shared-output', 'empty-alternatives'})
-        for name, case in positive.items():
-            source, provider = self.fixture(case)
-            with self.subTest(case=name):
-                checked = load(source, library=Provider.for_source(provider, case['interface']))
-                self.assertEqual(checked.api('run'), case['internal']['api'])
+    def bind(self, case, source):
+        # Draft Core procedures defaulted to public visibility.
+        provider = for_replay(self.providers[case]).replace('\nproc ', '\npub proc ')
+        (self.root / 'provider.vive').write_text(provider.replace('private proc ', 'proc '))
+        return dict(path=str(self.root / 'client.vive'), source=source)
 
-    def test_source_profile_preserves_all_frozen_unsupported_boundary_diagnostics(self):
-        report = {r['id']: r for r in json.loads(REPORT.read_text())['cases']}
-        for frozen in json.loads((HERE / 'declarations.json').read_text())['cases']:
-            if frozen['internal_expected'] == 'accepted':
-                continue
-            source, provider = self.fixture(frozen)
-            with self.subTest(case=frozen['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    load(source, library=Provider.for_source(provider, report[frozen['id']]['interface']))
-                self.assertEqual(caught.exception.code, frozen['internal_expected'])
+    def test_both_exits_of_the_retained_providers(self):
+        for case, source in [('separate-outputs', reader()),
+                             ('shared-output', reader('arg, out', 'N(out)', 'N(out)')),
+                             ('empty-alternatives', reader('arg', '', '')),
+                             ('extra-alternative', reader().replace('Ok n:N', 'Ok n:N | Idle')),
+                             ('reserved-export', reader(callee='surface_export'))]:
+            with self.subTest(case=case):
+                client = self.bind(case, source)
+                api = request('api', **client)
+                self.assertEqual([p['name'] for p in api['functions']], ['run'])
+                for n, tag in ((0, 'Err'), (7, 'Ok')):
+                    payload = [] if case == 'empty-alternatives' else [n]
+                    actual = request('run', entry='run', inputs=[n], **client)['observation']
+                    self.assertEqual(actual, {'status': 'ok', 'result': {'tag': tag, 'payload': payload}})
 
-    def test_raw_private_control_stays_closed_for_the_same_positive_sources(self):
-        for case in json.loads(REPORT.read_text())['cases']:
-            if case['internal']['status'] != 'internal-declaration-emission':
-                continue
-            source, provider = self.fixture(case)
-            with self.subTest(case=case['id']):
-                with self.assertRaises(Diagnostic) as caught:
-                    load(source, library=Provider(provider, case['interface']))
-                self.assertEqual(caught.exception.code, 'S_LIBRARY')
+    def test_the_frame_requires_exact_types_arity_and_visible_targets(self):
+        for case, reason in [
+            ('extra-success-output', 'expects 4'), ('unused-vacant', 'expects 4'),
+            ('missing-success-output', 'expects 2'), ('missing-error-output', 'expects 2'),
+            ('nominal-input', 'expected Box'), ('resource-input', 'expected Ticket'),
+            ('byte-view-input', 'expected bytes'), ('private-provider', 'p.deliver'),
+            ('generic', 'type arguments'), ('key-generic', 'type arguments'),
+            ('order-generic', 'type arguments'),
+        ]:
+            with self.subTest(case=case), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', **self.bind(case, reader()))
 
-    def test_module_adapter_preserves_lexical_binding_and_existing_public_contracts(self):
-        case = json.loads(REPORT.read_text())['cases'][0]
-        source, provider = self.fixture(case)
-        (source.parent / 'extra.vive').write_text('module extra; pub domain M=0..9; pub other(n:M)->M{return n;}')
-        original = case['source'].replace('module word_declaration_candidate;',
-            'module word_declaration_candidate; import extra;')
-        source.write_text(original)
-        with self.assertRaises(Diagnostic) as caught:
-            load(source, library=Provider.for_source(provider, case['interface']))
-        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-        source.write_text(original.replace('domain N=', 'pub domain N=').replace('sum Answer', 'pub sum Answer'))
-        checked = load(source, library=Provider.for_source(provider, case['interface']))
-        self.assertEqual([plan['callee'] for plan in checked.observation['providers'].values()], ['deliver'])
-        self.assertEqual(checked.api('run')['functions']['run']['result'], 'word_declaration_candidate.Answer')
-        with self.assertRaises(Diagnostic) as caught:
-            load(source, library=Provider(provider, case['interface']))
-        self.assertEqual(caught.exception.code, 'S_LIBRARY')
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_adapter_operands_and_tags_are_checked(self):
+        for source, reason in [
+            (reader('other:arg, yes:yes, no:no'), "missing required frame place 'n'"),
+            (reader('yes, no'), 'expects 3'), (reader('arg, arg, yes, no'), 'expects 3'),
+            (reader(callee='missing'), 'p.missing'),
+            (reader().replace('n:N):Answer', 'n:Answer):Answer'), 'expected an integer'),
+            (reader().replace('Answer.Err', 'Answer.Missing'), 'alternative'),
+            (reader().replace('N(yes)', 'N(no)'), 'not definitely live'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request('check', **self.bind('separate-outputs', source))

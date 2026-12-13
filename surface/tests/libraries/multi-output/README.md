@@ -8,11 +8,14 @@ From the repository root, run
 
 ```sh
 ./vive run surface/tests/libraries/multi-output/triples.vive --entry checksum --inputs 8 1
-python3 -m unittest surface.tests.component.test_structured_library_calls
+python3 -m unittest surface.tests.component.test_structured_library_calls surface.tests.component.test_normal_word_profile
 ```
 
 The checksum call returns `Ok(900)`. With input `9 1`, the third word
 exceeds the domain. Even `ignore`, which reads only the first field, must
 refuse that result. The test uses the original [cases](cases.json) and
-exercises both exits when they share output slots. See the
+exercises both exits when they share output slots. The
+[word provider tests](../../component/test_normal_word_profile.py) also
+check separate outputs, empty alternatives, private procedures and invalid
+frame bindings against the retained providers. See the
 [original admission study](admission/CANDIDATE.md) for the earlier interface.
