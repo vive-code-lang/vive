@@ -4,6 +4,8 @@ from pathlib import Path
 
 
 _NAMES = {
+    "linked_list.vive": {"list_len_ref": "list_len"},
+    **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {"deque_len_ref": "deque_len"}),
     "btree.vive": {
         "btree_read_len": "btree_len",
         "btree_get_word": "btree_copy",
@@ -155,11 +157,19 @@ def _call(src, i, name, module, qualified, physical):
     labels = _LABELS.get(name, {}) if module == "map.vive" else {}
     if name in ("map_contains", "map_remove", "map_take_entry"):
         labels = {"key": "query", "out": "value"}
+    length = physical and name in ("list_len_ref", "deque_len_ref")
+    if length:
+        labels = {"len": "count" if name == "list_len_ref" else "size"}
     edits = _EDITS.get(name, ())
     if edits or labels or module == "map.vive" and name == "init":
         args = list(_arguments(ts, i))
         if module == "map.vive" and name == "init":
             _init(src, t, args)
+        if length and args and [t.text for t in args[-1]] == [".."]:
+            # The frame has one view and one vacant output. Keep the old destination.
+            gap, = args[-1]
+            sep = ", " if ts[i].text == "(" else " "
+            src.replace(gap.start, gap.end, (".." + sep if len(args) == 1 else "") + "len")
         for j, arg in enumerate(args):
             if len(arg) > 1 and arg[1].text == ":":
                 label = arg[0].text
@@ -167,7 +177,7 @@ def _call(src, i, name, module, qualified, physical):
                 if label in labels:
                     src.replace(arg[0].start, arg[0].end, labels[label])
                 arg = arg[2:]
-            if arg and arg[0].text == ".." and labels:
+            if arg and arg[0].text == ".." and labels and not length:
                 src.review(arg[0].start, "name the collection and result places explicitly")
             if j < len(edits) and edits[j] is not None and len(arg) > 1 and arg[0].text == "edit":
                 src.replace(arg[0].start, arg[1].start, edits[j])

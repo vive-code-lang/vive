@@ -1,0 +1,19 @@
+import std/owned_deque.vive
+import std/linked_list.vive
+
+private fn sizes(deq:&Deque<word>, list:&LinkedList<word>):word
+  invoke deque_len_ref(deq, len: a)?
+  invoke list_len_ref(list, len: b)?
+  invoke deque_len_ref(..)?
+  c := len
+  drop len
+  invoke list_len_ref(list, ..)?
+  return a +% 10 *% b +% 100 *% c +% 1000 *% len
+
+fn main():word
+  using q := deque_init<word>(2)?
+  using xs := list_init<word>(1)?
+  deque_push_front(edit q, word(7))?
+  deque_push_front(edit q, word(13))?
+  list_push_back(edit xs, word(23))?
+  return sizes(&q, &xs)?

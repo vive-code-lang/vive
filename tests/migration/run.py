@@ -23,6 +23,7 @@ OUTCOMES = {
     "delegation": 42,
     "domains": 28,
     "empty_frames": 17,
+    "lengths": 1212,
     "numbers": 260,
     "packed": 3082,
     "private_words": 47,
