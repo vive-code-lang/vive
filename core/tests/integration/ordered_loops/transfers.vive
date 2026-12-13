@@ -26,6 +26,10 @@ pub fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
     data[dst +% i] = value
   return value
 
+pub fn copy_cells(edit data:mutbytes, src dst count:word)
+  for i in ..count
+    data.u32le[dst +% i] = data.u32le[src +% i]
+
 pub proc copy_backward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals byte:word
   set byte 0
@@ -76,6 +80,22 @@ loop: lt start stop else done
   add start start 1
   jump loop
 done: return ok
+end
+
+# Both product words remain observable after an element-indexed fill.
+pub proc mark_checked in data:mutbytes start:word stop:word last?:word ok = last err =
+  locals offset:word high:word
+  set high 31
+  set offset 0
+loop: lt start stop else done
+  mulhi high start 4
+  eq high 0 ?
+  mul offset start 4
+  bytes.write data offset u32le 0xa5a5a5a5 ?
+  add start start 1
+  jump loop
+done: add last high offset
+  return ok
 end
 
 # The offset remains observable after all complete records are marked.

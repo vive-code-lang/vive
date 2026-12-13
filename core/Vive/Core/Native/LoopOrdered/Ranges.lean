@@ -86,9 +86,10 @@ def bulkTransfer (e : Operands) (t : Trip) (b : Bulk) : Statement := Id.run do
     Statement.text s!"const uint64_t tail = {value};" ::
       homes.map (fun home => Statement.text s!"{e.place home} = tail;")
   let tail := match b.remainder,b.destination with
-    | .lastOffset homes,.view span =>
+    | .lastOffset homes zeros,.view span =>
       let op := if span.step < 0 then "-" else "+"
-      recover homes s!"{firstIndex e span} {op} (bytes - {span.width})"
+      let offsets := if homes.isEmpty then [] else recover homes s!"{firstIndex e span} {op} (bytes - {span.width})"
+      offsets ++ zeros.map (fun home => Statement.text s!"{e.place home} = 0;")
     | .copied layout homes,destination =>
       let reverse := match destination with | .view s => decide (s.step < 0) | .append _ => false
       let last := if reverse then dst else s!"{dst} + (bytes - {layout.bytes})"

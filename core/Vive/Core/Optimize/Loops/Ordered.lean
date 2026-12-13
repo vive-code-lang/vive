@@ -70,7 +70,7 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
     unless spanAt? f.accesses s.pc == some s || spanAt? derived.get s.pc == some s do return false
     unless f.effects.get.stableExtent s.view && c.fit.covers c.trip s (bases[i]?).join do return false
   if let some b := c.bulk then
-    unless bulk? p r f c.trip c.spans == some {b with disjoint := false} do return false
+    unless bulk? p r f c.trip c.spans c.arithmetic.highZero == some {b with disjoint := false} do return false
   return true
 
 private theorem Bulk.covered_backing (b : Bulk) :
@@ -152,7 +152,8 @@ def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
   guard (!facts.isEmpty)
   -- A failed operand equation must not discard an independently
   -- certified rule or the original access preflight.
-  let retry := fun retained => ({c with arithmetic.facts := retained} : Counted).check? p r local_
+  -- A bulk lap may depend on the high words we are dropping.
+  let retry := fun retained => ({c with arithmetic.facts := retained, bulk := none} : Counted).check? p r local_
   let sums := facts.filter fun _ f => f.kind != .high
   if !sums.isEmpty && sums.size < facts.size then
     if let some ready := retry sums then return ready
@@ -204,7 +205,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
     !(defs.slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
     f.effects.get.stableExtent s.view && representable s
   let spans := f.accesses.filter eligible
-  let bulk := bulk? p r f trip spans
+  let mut bulk := bulk? p r f trip spans
   -- A scalar version executes the original sites in order. Only unresolved,
   -- changing addresses need a whole-loop capacity test. An invariant address
   -- already has a single invariant predicate for native loop motion.
@@ -225,6 +226,8 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
       for s in extra do
         if eligible s && !proved s.pc then streams := streams.push s
     arithmetic := Arithmetic.select defs r streams
+    if !arithmetic.facts.isEmpty then
+      bulk := bulk? p r f trip streams arithmetic.highZero
     let covered := fun pc => arithmetic.taken pc || defs.decisions.contains pc
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then
       fields := plan

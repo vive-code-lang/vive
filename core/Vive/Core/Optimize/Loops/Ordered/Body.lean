@@ -87,7 +87,7 @@ def Destination.width : Destination → Nat
 inductive Remainder where
   | lastLap
   | done
-  | lastOffset (slots : List Nat)
+  | lastOffset (slots zero : List Nat)
   | copied (layout : ByteLayout) (slots : List Nat)
   deriving BEq, Inhabited
 

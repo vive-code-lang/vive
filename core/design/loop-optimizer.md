@@ -1665,8 +1665,11 @@ On short spans the first and last fixed-size stores cover every byte
 and agree wherever they overlap. If the starting offset is unknown
 and the index is a byte cursor, the guard checks the start and the
 number of bytes together. For a scaled index such as `4 * i`, the
-limit can also bound the multiplication. A local that keeps the final byte
-offset recovers it from the fitted first offset and the number of cells.
+limit can also bound the multiplication. For a checked element index,
+a bulk transfer can cross the zero test when the approved span proves
+the high word of that product is zero. A fill restores that zero in any
+local that keeps it. A local that keeps the final byte offset recovers
+it from the fitted first offset and the number of cells.
 The final scalar lap computes other observed values. If the span exceeds the destination,
 the original writes stop at the first incomplete cell and keep the
 earlier cells. [Ordered transfer examples](../tests/integration/ordered_loops/transfers.vive)
@@ -1687,6 +1690,7 @@ the final destination element. That element contains the right value
 even when the ranges overlap and earlier writes feed later reads.
 The loop performs its last iteration in source order if it writes the
 value through an argument or if another final value cannot be recovered.
+If a copy returns success immediately, it can discard private word temporaries.
 
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
 successful byte borrow attached to its allocation. A nested window adds

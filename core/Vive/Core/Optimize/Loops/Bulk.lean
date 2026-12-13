@@ -15,8 +15,7 @@ private inductive Store where
   | append (buffer : Nat) (value : Origin)
 
 private structure Lap where
-  values : Array Origin
-  written : Std.HashSet Nat := {}
+  writes : Std.HashMap Nat Origin := {}
   live : Std.HashSet Nat := {}
   read : Option (Nat × ByteLayout) := none
   store : Option Store := none
@@ -24,15 +23,15 @@ private structure Lap where
 private def Lap.uses (lap : Lap) (args : List Arg) : Lap := Id.run do
   let mut live := lap.live
   for a in args do
-    if let .reg i := a then unless lap.written.contains i do live := live.insert i
+    if let .reg i := a then unless lap.writes.contains i do live := live.insert i
   return {lap with live}
 
 private def Lap.value (lap : Lap) : Arg → Origin
-  | .reg i => lap.values[i]!
+  | .reg i => lap.writes.getD i (.entry (.reg i))
   | a => .entry a
 
 private def Lap.write (lap : Lap) (dst : Nat) (value : Origin) : Lap :=
-  {lap with written := lap.written.insert dst, values := lap.values.set! dst value}
+  {lap with writes := lap.writes.insert dst value}
 
 private def Lap.cast (s : Lap) (d : Nat) (a : Arg) (src : IntRep) (dst : IntDomain) : Option Lap := do
   let some (pc,layout) := s.read | none
@@ -73,18 +72,22 @@ private def fillByte? (layout : ByteLayout) (source : Arg) : Option Arg := do
   guard (n == layout.maxValue / 255 * byte)
   return .lit byte
 
-def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Array Span) :
+def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Array Span)
+    (highZero : Nat → Bool := fun _ => false) :
     Option Bulk := do
   guard (!trip.postTest && trip.test == r.header && spans.size ≤ 2)
   let slots := p.decl.slots.toArray
-  let mut lap : Lap := {values := (Array.range slots.size).map fun i => .entry (.reg i)}
-  lap := lap.uses [.reg trip.counter,trip.limit]
+  let mut lap := ({} : Lap).uses [.reg trip.counter,trip.limit]
   let mut pc := trip.body
   for _ in [:r.size] do
     if pc == r.header then break
     guard (r.contains pc)
     match p.code[pc]! with
     | .jump dst => pc := dst
+    | .step (.cmp .eq a (.lit 0)) yes _ =>
+      let .computed hi := lap.value a | none
+      guard (highZero hi)
+      pc := yes
     | .step op yes _ => lap ← lap.step slots pc op; pc := yes
     | _ => none
   guard (pc == r.header)
@@ -113,21 +116,26 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     | _,_ => none
   let mut advances := []
   for home in lap.live.toList.mergeSort do
-    if lap.written.contains home && lap.values[home]! != .entry (.reg home) then
+    if lap.value (.reg home) != .entry (.reg home) then
       let induction ← f.recurrences.find? (·.home == home)
       advances := (home,induction.step) :: advances
-  let rest := lap.written.toList.filter fun home =>
-    lap.values[home]! != .vacant && !lap.live.contains home
+  let rest := lap.writes.keys.filter fun home => lap.writes[home]! != .vacant && !lap.live.contains home
   -- Only private scalar homes can be reconstructed after the last store.
   -- A write through an argument belongs in the final ordered iteration.
   let firstLocal := p.decl.args.length
-  let offset := fun i => i ≥ firstLocal && slots[i]!.ty == .word && lap.values[i]! == address
+  let localWord := fun i => i ≥ firstLocal && slots[i]!.ty == .word
+  let zero := fun i => match lap.writes[i]! with | .computed hi => highZero hi | _ => false
+  let offset := fun i => localWord i && (lap.writes[i]! == address || zero i)
   let remainder :=
     if rest.isEmpty then Remainder.done
     else if (transfer matches .fill _) && layout != .u8 && rest.all offset then
-      .lastOffset rest
-    else if (transfer matches .copy _) && rest.all (fun i => i ≥ firstLocal && lap.values[i]! == value) then
-      .copied layout rest
+      let (zeros,offsets) := rest.partition zero
+      .lastOffset offsets zeros
+    else if transfer matches .copy _ then
+      if rest.all (fun i => i ≥ firstLocal && lap.writes[i]! == value) then .copied layout rest
+      -- A copy can compute two different offsets. Neither escapes a return in a local word.
+      else if (p.code[trip.exit]! matches .ret true) && rest.all localWord then .done
+      else .lastLap
     else .lastLap
   return ⟨transfer,destination,advances,remainder,false⟩
 

@@ -18,7 +18,7 @@ from core.tests.integration.native_workers import load_workers
 from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
-def copy_frames(name, step, width=1, domain=None):
+def copy_frames(name, step, width=1, domain=None, cells=False):
     size = 72
     before = bytes(range(size))
     for src in (0, 1, 5, 8, 9, 32, size - width, MASK):
@@ -29,6 +29,8 @@ def copy_frames(name, step, width=1, domain=None):
                 ok = True
                 for i in range(n):
                     a, b = (src + i * step) & MASK, (dst + i * step) & MASK
+                    if cells:
+                        a, b = a * width, b * width
                     if a + width > size or b + width > size:
                         ok = False
                         break
@@ -38,7 +40,7 @@ def copy_frames(name, step, width=1, domain=None):
                         ok = False
                         break
                     expected[b:b + width] = element
-                yield Frame(name, (), before, (src, dst, n), ok, bytes(expected), last if ok else None)
+                yield Frame(name, (), before, (src, dst, n), ok, bytes(expected), last if ok and not cells else None)
 
 
 def scatter_frames():
@@ -68,22 +70,23 @@ def decimal_frames():
         yield Frame("decimal_window", (), src, (start, count), expected is not None, src, expected)
 
 
-def mark_frames():
+def mark_frames(checked=False):
     wrapped = 1 << 62
     cases = [(0, 0, 0), (3, 0, 1), (16, 1, 4), (27, 0, 7), (64, 2, 16),
              (144, 1, 36), (143, 1, 36), (12, wrapped, wrapped + 4)]
     for size, start, stop in cases:
         before = bytes(range(size))
         expected = bytearray(before)
-        last = 0
+        last = 31 if checked else 0
         ok = True
         for i in range(start, stop):
-            last = i * 4 & MASK
+            last = i * 4 if checked else i * 4 & MASK
             if last + 4 > size:
                 ok = False
                 break
             expected[last:last + 4] = b"\xa5" * 4
-        yield Frame("mark_records", (), before, (start, stop), ok, bytes(expected), last if ok else None)
+        name = "mark_checked" if checked else "mark_records"
+        yield Frame(name, (), before, (start, stop), ok, bytes(expected), last if ok else None)
 
 
 def fill_frames():
@@ -180,8 +183,9 @@ def float_frames():
 
 def check_frames(image, work, lake):
     shifted = [*copy_frames("copy_forward", 1), *copy_frames("copy_backward", -1),
+               *copy_frames("copy_cells", 1, width=4, cells=True),
                *copy_frames("copy_words", 4, width=4), *copy_frames("copy_range", 1, domain=range(1, 41)),
-               *mark_frames(), *fill_frames()]
+               *mark_frames(), *mark_frames(checked=True), *fill_frames()]
     aligned = [*decimal_frames(), *scatter_frames(), *counted_frames(False), *counted_frames(True),
                *xor_frames(), *float_frames(), *append_frames()]
     check_native(image, "vive_test_", shifted, left=b"\xae", right=b"\xfa", sentinel=MASK)
