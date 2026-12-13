@@ -35,6 +35,7 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
       resolve term.last
     unfold Vive.Surface.Parser.operandLabel
     resolve label, tail, e
+  simp only [pure_bind]
   apply After.bind _ _ After.peek
   intro start
   split
@@ -42,7 +43,6 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
     intro gap
     apply After.bind _ _ After.peek
     intro next
-    simp only [pure_bind]
     split
     · exact After.pure _
     split
