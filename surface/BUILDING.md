@@ -459,7 +459,8 @@ appears as `x:word y:word`.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other
-labels available in that catalog.
+labels available in that catalog. The same sizes appear when the
+worker inherits the array type from `places` or a signature.
 If a caller supplies the default in `x:word=initial`, look under
 `patterns` for the declaration. After instantiation, query the worker
 to see the value and frame.

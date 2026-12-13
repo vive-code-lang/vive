@@ -573,6 +573,8 @@ pub family Make name count=Cells
     data:word[Size::{count}]
 """
     old = capture(field)["templates"]
+    implicit = field.replace("  pub record", "  places: word[Size::{count}]\n  pub record")
+    assert capture(implicit.replace("data:word[Size::{count}]", "data"))["templates"] == old
     # A caller can replace Cells with the member literally named count.
     assert capture(field.replace("count=5", "count=4"))["templates"] != old
     assert capture(field.replace("Cells=1", "Cells=2"))["templates"] != old

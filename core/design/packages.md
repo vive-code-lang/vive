@@ -4187,7 +4187,8 @@ For a row `Left First` bound to `Book label`, the size in
 Writing `word[Book::label]` instead selects the literal member `label`.
 If `label` is a family parameter, review the other members too.
 For example, `label=Second` still lets a caller select `First`.
-`constants` includes both sizes even when the catalog is private.
+`constants` includes both sizes even when the catalog is private or
+the worker inherits the type from `places` or an earlier signature.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 A heading bound to Core instructions keeps its source result labels,
 including anonymous results.

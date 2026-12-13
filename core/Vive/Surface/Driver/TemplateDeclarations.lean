@@ -31,46 +31,12 @@ def Scope.column? (s : Scope) (name : String) : Option (List String) :=
     let i ← loop.names.findIdx? (fun key => Frame.Family.unbraced key == name)
     return loop.rows.toList.filterMap (·[i]?)
 
-private def codePairs (ts : Array Token) : List (Nat × Nat × String) := Id.run do
-  let mut out := []
-  for i in [1:ts.size-1] do
-    unless ts[i]!.text == "::" do continue
-    let a := ts[i-1]!
-    let b := ts[i+1]!
-    let field := if ts[i+2]?.any (·.text == ".") then ts[i+3]? else none
-    let key := a.text ++ "::" ++ b.text ++ field.elim "" (fun t => "." ++ t.text)
-    out := (a.column-1,(field.getD b).endColumn-1,key) :: out
-  return out
-
 private def declarationRows (rows : Array String) (site : Nat) (nominal : Bool) :=
   let margin := Frame.FamilyBody.padding rows[site]!
   let end_ := if nominal then Frame.FamilyBody.nextStart rows
       (fun s => Frame.FamilyBody.content s && Frame.FamilyBody.padding s ≤ margin) (site+1)
     else Frame.FamilyBody.groupEnd rows site
   rows.extract site end_
-
-/-- A role can contain both a literal `Book::label` and an interpolated
-    `Book::{label}`. Recover their spelling before selecting a row. -/
-def Scope.codeTypes (g : Scope) (f : Frame.DeclarationFamily) (site : Nat)
-    (types : List String) (nominal : Bool) : List String := Id.run do
-  unless types.any (·.contains ':') do return types
-  let raw := "\n".intercalate (declarationRows f.body site nominal).toList
-  if !raw.contains '{' then return types
-  let .ok ts := lex f.file raw (site+1) | return types
-  let head := ts.extract 0 ((Frame.Logical.bodyMarker? ts).getD ts.size)
-  let pairs := (codePairs (Frame.rowTemplate head)).map (·.2.2)
-  unless pairs.any (·.contains '{') do return types
-  let original := pairs.map fun key => (Frame.Substitution.text key g.bindings,key)
-  return types.flatMap fun ty => Id.run do
-    let .ok tokens := lex f.file ty 1 | return [ty]
-    let mut forms := [ty]
-    for (lo,hi,key) in codePairs tokens do
-      let names := original.filterMap fun (bound,name) => if key == bound then some name else none
-      let n :: rest := names.eraseDups | continue
-      let splice := fun (n t : String) => t.take lo ++ n ++ t.drop hi
-      -- Each scalar contributes separately, even when several reads share a spelling.
-      forms := forms.map (splice n) ++ rest.map fun alt => splice alt forms.head!
-    return forms
 
 private def expression (tokens : Array Token) : String := Id.run do
   let mut out := ""
@@ -148,13 +114,34 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     groups := groups.push scope
   return {groups,sites}
 
+/-- Keep selectors symbolic through stored roles and signatures.
+    `Book::key` is literal. `Book::{key}` substitutes the selected key. -/
+private def symbolicRow (text : String) (bindings : Frame.Substitution.Bindings) : String := Id.run do
+  let bind := fun s => Frame.Substitution.text s bindings
+  let .ok raw := lex "" text 1 | return bind text
+  let ts := Frame.rowTemplate raw
+  let mut end_ := 0
+  let mut out := ""
+  for i in [:ts.size] do
+    let start := ts[i]!.column-1
+    if start < end_ then continue
+    let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | continue
+    let j := i + ref.extra
+    let field := if ts[j+1]?.any (·.text == ".") then ts[j+2]? else none
+    let name := namePattern bindings.contains ref.family
+    out := out ++ bind ((text.drop end_).take (start-end_)) ++ name ++ "::" ++ ref.member ++
+      field.elim "" (fun t => "." ++ t.text)
+    end_ := (field.getD ts[j]!).endColumn-1
+  return out ++ bind (text.drop end_)
+
 def Scopes.line (g : Scopes) (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (i : Nat) (s : String) :=
   let scope := g.at? i
   let indent := scope.elim f.indent (·.indent)
   if s.contains '{' then
     let bindings := scope.elim identity.get (·.bindings)
-    (f.row i bindings).text.drop (indent - f.indent)
+    if (s.splitOn "::").length > 1 then symbolicRow (s.drop indent) bindings
+    else (f.row i bindings).text.drop (indent - f.indent)
   else s.drop indent
 
 def dataHead (row : Substring) :=

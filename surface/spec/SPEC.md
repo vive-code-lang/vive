@@ -415,7 +415,9 @@ in their scope. The reader evaluates neither the branches nor the
 workers for this report.
 For a scalar code read such as `Book::{label}`, fixed syntax defaults
 and known rows supply the catalog and label. Columns of the same
-row stay together. A bare label after `::` remains literal.
+row stay together. A bare label after `::` remains literal. The
+reader keeps this distinction in dimensions inherited from a
+`places` declaration or a signature.
 If a caller can choose the label or column, `constants` includes
 the numeric choices in the known catalog, even when the parameter
 has a default. Literal prefixes and suffixes narrow these choices.

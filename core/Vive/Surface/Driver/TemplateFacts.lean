@@ -178,20 +178,17 @@ private def selectedCodes (b : Source.HeaderBindings) (origin : Origin) (known :
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
     (known : Thunk Captured) (r : Reads) : List (Array Token × Int) := Id.run do
   let collect := selectedCodes b f.definitionId known
-  let root := Thunk.mk fun _ => ({indent := f.indent,bindings := placeholders f} : TemplateDeclarations.Scope)
-  let fields := fun (site : Nat) (types : List String) (nominal : Bool) =>
-    if !types.any (fun t => t.contains ':' || t.contains '.') then [] else
-    let g := (r.scopes.at? site).getD root.get
-    (g.codeTypes f site types nominal).flatMap (collect g.loops)
+  let atSite := fun site => collect ((r.scopes.at? site).elim [] (·.loops))
   let mut out := []
   for g in r.scopes.groups do
     let parent := r.scopes.groups[g.parent]!.loops
     let cells := (g.rows?.getD #[]).toList.flatMap (·.toList)
     out := (g.selector :: cells).flatMap (collect parent) ++ g.definitions.toList.flatMap (collect g.loops) ++ out
-  for d in r.data do out := fields (d.header.number-1) (dataTypes d).2 true ++ out
-  for (site,text) in r.patterns do out := collect ((r.scopes.at? site).elim [] (·.loops)) text ++ out
+  for d in r.data do out := (dataTypes d).2.flatMap (atSite (d.header.number-1)) ++ out
+  for (site,text) in r.patterns do out := atSite site text ++ out
   for (site,_,_,_,h) in r.headers do
-    out := fields site (h.declaration.procedure.get!.frame.formals.filterMap (·.type)) false ++ out
+    let types := h.declaration.procedure.get!.frame.formals.filterMap (·.type)
+    out := types.flatMap (atSite site) ++ out
   return out
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)

@@ -852,6 +852,10 @@ pub family Build name label=Second col=cells
         call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc First spare\n'
                     'pub fn answer():word => calc([300])?\n')
         before = request('api', **query)['fingerprint']
+        source = source.replace('pub fn {name}(v:word[Shape::{label}.{col}])',
+                                'places v:word[Shape::{label}.{col}]\n  pub fn {name}(v)')
+        args['files']['data.vive'] = source
+        self.assertEqual(before, request('api', **query)['fingerprint'])
         self.assertEqual(request('run', **call)['observation']['result'], 300)
         args['files']['data.vive'] = source.replace('First 2 1', 'First 2 3')
         self.assertNotEqual(before, request('api', **query)['fingerprint'])
