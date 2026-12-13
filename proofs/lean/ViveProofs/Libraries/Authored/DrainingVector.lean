@@ -4,7 +4,7 @@ import ViveProofs.Libraries.Authored.Catalog.VectorDrain
 import Vive.Core.Reference.Library.VectorInto.Journal
 
 /-! Bind all the operations of a draining session to the same authored
-library and type argument. The separate close worker requires disposable
+library and type argument. The close and discard workers require disposable
 elements. A caller can finish any empty drain, including one whose
 elements require explicit settlement. -/
 namespace ViveProofs.Libraries.Authored.DrainingVector
@@ -35,6 +35,8 @@ abbrev Disposable (lib : Inventory files) (ty : Ty) := Worker lib "vector_drain_
 
 def disposable (lib : Inventory files) (ty : Ty) : Result (Disposable lib ty) := Worker.read lib _ [ty] _
 
+abbrev Finalizer (lib : Inventory files) (ty : Ty) := Worker lib "vector_drain_discard" [ty] Catalog.VectorDrain.discard
+
 def response (r : Request) (out : Cursor) (item : Option Value) : Library.Adapter.Call :=
   ⟨pair r.cap r.value,r.mem,r.policy,0,item.isSome,pair r.cap out item,r.mem⟩
 
@@ -43,21 +45,23 @@ def begun (x : Input) : Request := ⟨x.cap,cursor x,x.mem,x.policy⟩
 namespace Family
 variable (w : Family lib ty)
 
-/-- At any prefix the caller may inspect, try to finish, or close
-if it has the worker that settles unread elements. -/
+/-- At any prefix the caller may inspect or try to finish. The close and
+discard workers are available for disposable elements. -/
 structure Choices (r : Request) : Prop where
   fit : r.value.pending.size < 2^64
   count : w.count.runs (Library.VectorDrain.length r)
   borrow : w.view.runs (slice ⟨r,fit⟩)
   finish : w.recover.runs (Library.VectorDrain.finish ⟨r,fit⟩)
   close : ∀ d : Disposable lib ty, d.runs (Library.VectorDrain.close r)
+  discard : ∀ d : Finalizer lib ty, d.runs (Library.VectorDrain.discardAll r)
 
 def Session (r : Request) : List (Event Value) → Cursor → Prop
   | [],out => w.Choices r ∧ out = r.value
   | (b,x)::rest,out => w.Choices r ∧ ∃ c, (w.take b).runs (response r c x) ∧ Session {r with value := c} rest out
 
 private theorem choices (r : Request) (fit : r.value.pending.size < 2^64) : w.Choices r :=
-  ⟨fit,w.count.executes r,w.view.executes ⟨r,fit⟩,w.recover.executes ⟨r,fit⟩,fun d => d.executes r⟩
+  ⟨fit,w.count.executes r,w.view.executes ⟨r,fit⟩,w.recover.executes ⟨r,fit⟩,
+   fun d => d.executes r,fun d => d.executes r⟩
 
 theorem visits (r : Request) (bs : List Bool) (fit : r.value.pending.size < 2^64) :
     let trace := walk r.value bs

@@ -75,4 +75,35 @@ def close? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter
   let h ← Closes.read? p q
   return ⟨⟨12,7⟩,h.executes⟩
 
+private def disposal (name : String) : List Instr :=
+  [.step (.call name [] [0,1] []) 1 0,.step (.drop 1) 2 2,.ret true]
+
+structure Discards (p : Checked) (q : CheckedProc) where
+  child : Worker p (Closes p)
+  body : Body q (disposal child.name) 1
+
+def Discards.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Discards p q) := do
+  let c ← Worker.find? p q 0 (Closes.read? p)
+  let h ← body? q (disposal c.name) 1
+  return ⟨c,h.down⟩
+
+theorem Discards.executes (worker : Discards p q) (r : Request) :
+    (discardAll r).runs p q (15+7*r.value.unread.length) := by
+  obtain ⟨c,h⟩ := worker
+  let m := (close r).final
+  let s := restored r.cap r.value.kept
+  let final := (discardAll r).final
+  have drop : runOp r.policy s m (.drop 1) = .ok ⟨true,#[none,none],final⟩ := rfl
+  have tail : Returns p r.policy 2 ⟨q,1,s⟩ m true #[none] final :=
+    ⟨_,(step (h.site 1) drop).trans (ret (h.site 2)),rfl⟩
+  have run : Returns p r.policy (12+7*r.value.unread.length+1+2) ⟨q,0,pair r.cap r.value⟩ r.mem true #[none] final :=
+    c.call (h.site 0) rfl (c.cert.executes r) (by change 2 ≤ 2; decide) rfl tail
+  dsimp only [discardAll,Adapter.Call.runs]
+  rw [frame,entry_vacant_locals h.vacant]
+  exact run.extend (by omega)
+
+def discard? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation discardAll p q) := do
+  let worker ← Discards.read? p q
+  return ⟨⟨15,7⟩,worker.executes⟩
+
 end Vive.Core.Reference.Library.VectorDrain

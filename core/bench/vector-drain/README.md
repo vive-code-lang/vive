@@ -1,6 +1,6 @@
 # Bounded vector drain
 
-`vector_drain<T> vec first end drain` transfers the vector into an opaque `VectorDrain<T>` when `first ≤ end ≤ len`. It returns the original vector on invalid bounds. For example, opening `[1, 4)` on `[a, b, c, d, e]` allows a front step yielding `b`, a back step yielding `d`, and a front step yielding `c`. Both endpoints then report exhaustion, and finishing returns `[a, e]` in the original allocation. Empty ranges succeed and full ranges recover an empty vector with its original capacity. [Public operations](../../std/vector_into_iter.vive) · [Runnable owners and mixed endpoints](range.vive)
+`drain := vector_drain(move vec, first, end)?` transfers the vector into an opaque `VectorDrain<T>` when `first ≤ end ≤ len`. It returns the original vector on invalid bounds. For example, opening `[1, 4)` on `[a, b, c, d, e]` allows a front step yielding `b`, a back step yielding `d`, and a front step yielding `c`. Both endpoints then report exhaustion, and finishing returns `[a, e]` in the original allocation. Empty ranges succeed and full ranges recover an empty vector with its original capacity. [Public operations](../../std/vector_into_iter.vive) · [Runnable owners and mixed endpoints](range.vive)
 
 | Operation | What the caller owns |
 |---|---|
@@ -8,6 +8,7 @@
 | `vector_drain_next<T>`, `vector_drain_next_back<T>` | Transfer the original item. Exhaustion returns the drain with no item. |
 | `vector_drain_finish_empty<T>` | Recovers the vector when empty. A premature call returns the drain intact so the caller can continue. |
 | `vector_drain_close<T>` | Drops unread items from the front and recovers the vector. The checker admits this operation only when `T` has an implicit disposer. |
+| `vector_drain_discard<T>` | Closes the drain, then drops the surviving vector. Requires an implicit disposer for `T`. [Held owner](../../std/tests/collections/drains.vive) |
 
 `VectorDrain<T>` itself has a mandatory settlement obligation. A yielded resource may stay live while the caller recovers the vector, mutates it independently, and then settles or moves the yielded resource. The bounded API takes two word indices. A subsequent release added `vector_drain_slice<T>` for Rust’s live `Drain::as_slice` view. Other `RangeBounds` forms remain outside the bounded API. [Borrowed unread slices](../vector-cursor-slice/README.md) [Stable Rust 1.88 drain API](https://doc.rust-lang.org/1.88.0/std/vec/struct.Drain.html) · [Held resource client](range.vive)
 

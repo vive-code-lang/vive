@@ -41,4 +41,9 @@ def discard (m : Memory) (xs : List Value) := xs.foldl (fun acc v => Reference.r
 def close (r : Request) : Adapter.Call :=
   ⟨pair r.cap r.value,r.mem,r.policy,r.value.unread.length,true,restored r.cap r.value.kept,discard r.mem r.value.unread⟩
 
+def discardAll (r : Request) : Adapter.Call :=
+  let c := close r
+  ⟨#[some (drain r.cap r.value)],r.mem,r.policy,c.units,true,#[none],
+    Reference.release (.buffer r.cap r.value.kept) c.final⟩
+
 end Vive.Core.Reference.Library.VectorDrain

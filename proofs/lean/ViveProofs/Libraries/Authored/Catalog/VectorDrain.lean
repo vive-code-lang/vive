@@ -58,6 +58,12 @@ def dispose : Rule :=
     "Always succeeds" "Preserves capacity and records the ordered effects of element destruction" "unread residents"
     VectorDrain.close VectorDrain.close?
 
+def discard : Rule :=
+  rule "VectorDrain.discardAll" "A drain of disposable elements"
+    "Releases unread residents from the front, then drops the survivors and their backing"
+    "Always succeeds" "Consumes the drain and records the ordered effects of destruction" "unread residents"
+    VectorDrain.discardAll VectorDrain.discard?
+
 def registry : Registry
   | "vector_reverse",[_] => some reverse
   | "vector_rotate",[_] => some rotate
@@ -67,6 +73,7 @@ def registry : Registry
   | "vector_drain_len",[_] => some count
   | "vector_drain_slice",[_] => some view
   | "vector_drain_finish_empty",[_] => some recover
+  | "vector_drain_discard",[_] => some discard
   | "vector_drain_close",[_] => some dispose
   | _,_ => none
 

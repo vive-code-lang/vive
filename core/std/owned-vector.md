@@ -480,7 +480,7 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 | [Append or split](#split-and-rejoin-a-vector) | `vector_append` leaves the donor empty with its backing. `vector_split_off` retains the prefix in place and returns the suffix. Both reserve the destination before moving the first element. | [Transfer](vector_transfer.vive) · [Refusal checks](../bench/vector-transfer/README.md) |
 | Resize with a producer | `vector_resize_with` truncates a disposable suffix or reserves for the target length. `vector_resize_put` moves one item and reports how many remain. `vector_resize_finish` recovers the vector with every completed put if production stops early. | [Resize](vector_resize.vive) · [Producer checks](../bench/vector-resize/README.md) |
 | Consume both ends | `vector_into_iter` takes the vector. Each `vector_into_next` or `vector_into_next_back` transfers one owner. `vector_into_remaining` recovers unread elements in order. `vector_into_release_empty` frees exhausted storage. | [Consuming iterator](vector_into_iter.vive) · [Checks](../bench/vector-iteration/README.md) |
-| Drain an interval | `vector_drain` takes the vector for `[first, end)`. Take from either end, then `vector_drain_finish_empty` returns the original allocation with survivors in order. `vector_drain_close` drops unread disposable items for an early finish. Invalid bounds return the vector. Every successful open requires a finish or close, even for words. | [Drain](vector_into_iter.vive) · [Ownership checks](../bench/vector-drain/README.md) |
+| Drain an interval | `vector_drain` takes the vector for `[first, end)`. Take from either end, then `vector_drain_finish_empty` returns the original allocation with survivors in order. `vector_drain_close` drops unread disposable items for an early finish. `vector_drain_discard` also releases the survivors and backing. Invalid bounds return the vector. Settle every successful drain, even for words. | [Drain](vector_into_iter.vive) · [Ownership checks](../bench/vector-drain/README.md) |
 | Replace an interval | `vector_splice` also takes a replacement vector. `vector_splice_len(&splice)?` counts the displaced elements left to take. Then use `vector_splice_finish_empty`, or `vector_splice_close` for disposable elements. Invalid bounds or refused growth return both vectors. | [Splice](vector_splice.vive) · [Checks](../bench/vector-splice/README.md) |
 | Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if(move rows, first, end)?` selects an interval. Read the next item with `vector_retain_probe(&scan)?`, or take the item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
 
@@ -497,14 +497,17 @@ when the iterator is empty and returns the iterator on refusal. From
 to see the contracts for the selected library bodies.
 [Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
 
-The drain contract covers the seven operations for a selected element type.
+The drain contract covers eight operations for a selected element type.
 Opening [first, end) rotates its elements behind the surviving prefix and
 suffix. At any point, the front replies, borrowed interval and reversed
 back replies reconstruct the selected elements. The kept residents are
 exactly the original prefix followed by the suffix. Finishing an empty
 drain recovers those residents with their original capacity. Closing a
 drain of disposable elements also runs their releases in order from the
-unread front. The same library command checks the bounds, returned slots
+unread front. `vec.drain_discard(move drain)?` through `std.vector` then
+drops the recovered vector. Residents already taken from the drain remain
+with the caller, as this [held owner](tests/collections/drains.vive) shows.
+The same library command checks the bounds, returned slots
 and memory effects in the selected Core bodies. Pass
 `../../core/std/rearrange.vive` to check reversal and rotation separately.
 [Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)

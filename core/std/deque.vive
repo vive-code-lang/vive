@@ -13,6 +13,7 @@ pub import std.owned_deque (
   deque_iter_next as iter_next, deque_iter_next_back as iter_next_back,
   DequeDrain as Drain, deque_drain as drain, deque_drain_len as drain_len,
   deque_drain_next as drain_next, deque_drain_next_back as drain_next_back,
+  deque_drain_discard as drain_discard,
   deque_drain_close as drain_close, deque_drain_finish_empty as drain_finish_empty
 )
 pub import std.deque_into_iter (

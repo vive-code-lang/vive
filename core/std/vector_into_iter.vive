@@ -73,3 +73,8 @@ namespace vector_drain
     while try invoke vector_drain_next(..)
       drop(item)
     invoke finish_empty .. ?
+
+  pub fn discard<T> take drain
+    retry
+      invoke close(move drain, vec) or retry
+      drop vec

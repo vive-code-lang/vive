@@ -98,6 +98,9 @@ Closing releases the unread items from the front and
 [keeps the survivors in order](../Vive/Core/Reference/Library/WordDeque/Drain/Close/Model.lean)
 at the original capacity. Discard then releases the resulting ring.
 The Reference model accounts for each release, including nested owners.
+With `import std.deque as deque`, call `deque.drain_discard(move drain)?`.
+The [held owner example](tests/collections/drains.vive) reads a transferred
+item after its former deque is gone.
 
 Use [`std.sequence_resize`](sequence_resize.vive) to grow with an owned
 seed or generate items one at a time. The [opening proof](../Vive/Core/Reference/Library/WordDeque/Producer/Model.lean)

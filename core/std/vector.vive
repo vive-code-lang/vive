@@ -26,5 +26,6 @@ pub import std.vector_into_iter (
   vector_into_remaining as into_remaining, vector_into_release_empty as into_release_empty,
   VectorDrain as Drain, vector_drain as drain, vector_drain_len as drain_len,
   vector_drain_next as drain_next, vector_drain_next_back as drain_next_back, vector_drain_slice as drain_slice,
+  vector_drain_discard as drain_discard,
   vector_drain_close as drain_close, vector_drain_finish_empty as drain_finish_empty
 )
