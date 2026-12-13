@@ -18,7 +18,7 @@ private structure View where
 
 private def View.requirements (v : View) (m : Member) (name : String) : Json :=
   let rename := fun n => if n == m.signature.name then name else
-    (v.declarations.procedures[n]?).elim n Promises.publicName
+    (v.declarations.procedures[n]?).elim n Proc.sourceName
   let duties := (v.declarations.forProcedure m.signature).map fun u =>
     let u := u.rename rename
     if u.selectedBody.isSome then toJson (Declarations.requirement false u) else Promises.requirement u
@@ -28,7 +28,7 @@ private def View.requirements (v : View) (m : Member) (name : String) : Json :=
     its private implementation name. -/
 private def View.target (v : View) (caller n : String) : Json :=
   let m := v.members[n]!
-  if !m.signature.isPrivate then toJson (Promises.publicName m.signature) else
+  if !m.signature.isPrivate then toJson m.signature.sourceName else
     Json.mkObj [
       ("requires",v.requirements m caller),("ensures",toJson (Promises.guarantees m)),
       ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
@@ -48,16 +48,15 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let m := slice?.elim worker (sliceMember · worker)
   let d := m.signature
   let frame := h.bind (·.procedure) |>.map (·.frame)
-  let shape := frame.bind Promises.logicalShape?
-  let roles := frame.map fun f => f.formals.map fun s => (s.name,s.mode)
-  let name := Promises.publicName d
+  let shape := frame.map Promises.sourceShape
+  let name := d.sourceName
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
   let facts := (Promises.offer {m with requirements := []} shape).setObjVal! "requires" (v.requirements worker name)
   let provider := if !d.needsHost then none else some <| Json.mkObj [
     ("leaf",toJson d.nativeLeaf),("mode",toJson d.foreignMode),("call",toJson d.cCall?),
     ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
   facts.mergeObj <| Json.mkObj <|
-    Json.opt "roles" roles ++ Json.opt "bindings" methods ++ Json.opt "provider" provider ++
+    Json.opt "bindings" methods ++ Json.opt "provider" provider ++
     Json.opt "providerMethod" (frame.bind (·.providerMethod?)) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
@@ -117,11 +116,11 @@ def describe (a : Admitted) : Result Json := do
   let members := u.members.filterMap fun m => do
     let h := frames[m.signature.name]?
     guard (!m.signature.isPrivate && !(h.bind (·.emptyValue?)).isSome)
-    return (Promises.publicName m.signature,view.member m h)
+    return (m.signature.sourceName,view.member m h)
   let slices := (u.slices.filter (!·.source.isPrivate)).map fun s =>
     let entries := s.entries.map fun (key,name) =>
       (key,view.member view.members[name]! frames[s.source.name]? (some s.source))
-    (Promises.publicName s.source,Json.mkObj entries)
+    (s.source.sourceName,Json.mkObj entries)
   let types := u.records.map fun r => (r.name,view.nominal r records[r.name]?)
   let templates := (← readTemplates a.sources.templates).map fun (key,f) =>
     let schema := Surface.Driver.templateSchema f
