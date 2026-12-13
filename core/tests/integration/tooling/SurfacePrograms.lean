@@ -849,12 +849,12 @@ fn write_next edit dst:mutbytes edit pos
 fn copy edit x y
   x = y
 fn forward edit x y
-  copy(.., edit y)?
+  `copy`(.., edit y)?
 
 fn add(edit out:word, n:word)
   out +%= n
 fn widen(edit out:word, n:u8)
-  add(..)?
+  `add`(..)?
 fn pick<T>(first:word, left right:T):T => if first != 0 then left else right
 fn step(back:word, stride:i64):i64 => pick(back, -7, stride)?
 

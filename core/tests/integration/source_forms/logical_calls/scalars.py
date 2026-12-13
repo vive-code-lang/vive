@@ -131,7 +131,7 @@ fn widen(step:&i8, k:&u8):i16
 pub fn caller(n:i8,k:u8) -> shifted total ok:word
   shifted = widen(&n, &k)?.bits
   x:i8 := 1
-  if try add(edit x, &n)
+  if try `add`(edit x, &n)
     return shifted, x.bits, 1
   return shifted, x.bits, 0
 """, [c.c_int8, c.c_uint8])

@@ -101,7 +101,7 @@ class NominalResourceViews(unittest.TestCase):
   using local := open(cap)?
   return &local.items
 ''', "must derive from 'r'")
-        for operation in ('push(edit r, Item(1))?', 'release(move r)?'):
+        for operation in ('push(edit r, Item(1))?', '`release`(move r)?'):
             with self.subTest(operation=operation):
                 source = QUEUE + f'''fn release(take q:Queue)
   drop(q)

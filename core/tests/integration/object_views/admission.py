@@ -98,7 +98,7 @@ fn test(data:bytes<u16be>) -> n:word => use(data[..1], 0)?
 """, 'bytes<u16le>', 'bytes<u16be>')
     reject("""opaque record Position anchored mutbytes<u16le> index:word
 fn skip(edit data:mutbytes<u16le>, pos:Position@data)
-  clear(edit data)?
+  `clear`(edit data)?
 fn clear(edit data:mutbytes<u16le>)
   data[0] = 0
 """, 'live record position')
