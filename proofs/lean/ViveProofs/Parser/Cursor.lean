@@ -106,7 +106,7 @@ theorem advance : Span s (advance s) := ⟨rfl, Nat.le_succ _⟩
 theorem trans (h : Span s t) (k : Span t u) : Span s u :=
   ⟨k.same.trans h.same, Nat.le_trans h.forward k.forward⟩
 theorem path (h : Span s t) : t.path = s.path := by
-  have e := congrArg Cursor.path h.same
+  have e := congrArg (fun c : Cursor => c.path) h.same
   exact e
 theorem tokens (h : Span s t) : t.tokens = s.tokens := by
   have e := congrArg Cursor.tokens h.same

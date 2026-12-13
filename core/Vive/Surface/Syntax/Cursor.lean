@@ -15,19 +15,27 @@ structure SignatureTypes where
   names : Std.HashMap String String
   lookup? : Option TypeLookup := none
 
-structure Cursor where
+/-- Restore these names together when a block ends. -/
+structure Cursor.Lexical where
   values? : Option ValueNames := none
-  path : String
-  tokens : Array Token
-  pos : Nat := 0
   placeNames : Std.HashSet String := {}
   fieldNames : NamedPlaces := {}
+  deriving Inhabited
+
+/-- The file and definition sites stay fixed while the parser advances. -/
+structure Cursor.Context where
+  path : String
   placeVisible : Token → Bool := fun _ => true
   encoding? : Token → String → Bool → Option String := fun _ _ _ => none
   scalarEndpoint? : Option Token → String → NumericMember → Option ScalarEndpoint := fun _ _ _ => none
   typeName? : Option TypeLookup := none
   typeParams : List String := []
   signatureTypes? : Option SignatureTypes := none
+  deriving Inhabited
+
+structure Cursor extends Cursor.Lexical, Cursor.Context where
+  tokens : Array Token
+  pos : Nat := 0
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=

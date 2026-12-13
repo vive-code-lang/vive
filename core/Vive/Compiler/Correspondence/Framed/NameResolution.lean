@@ -194,8 +194,7 @@ theorem arguments_read (words : List String) :
     remain in the enclosing procedure. -/
 theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t) :
     ∃ inner, body {s with scope := {}, scopeNames := [], nested := true} = .ok value inner ∧
-      t.toScope = s.toScope ∧ t.cursor.placeNames = s.cursor.placeNames ∧
-      t.cursor.fieldNames = s.cursor.fieldNames ∧ t.cursor.values? = s.cursor.values? ∧
+      t.toScope = s.toScope ∧ t.cursor = {inner.cursor with toLexical := s.cursor.toLexical} ∧
       t.lines = inner.lines ∧ t.locals = inner.locals ∧ t.captures = inner.captures ∧
       t.observations = inner.observations ∧ t.lastClose = inner.lastClose := by
   simp only [withScope, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get,
