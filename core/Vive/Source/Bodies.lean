@@ -39,11 +39,16 @@ def State.appendFrame (s : State) (group : Array Declaration) : State :=
 
 abbrev Step := Except String (State × Rows.Extent)
 
+/-- Module origins also occur on raw instructions. Only private names
+    need the lexical rewriting done when lowering a logical body. -/
+def needsFrame (site : Surface.Frame.RowOrigin) : Bool :=
+  site.fragment.any fun row => row.keys.fold (fun found _ k => found || !k.marks.isEmpty) false
+
 /-- Unstructured operands have no lexical identity for a fragment local. -/
 def Context.requirePlain (ctx : Context) (first stop : Nat) : Except String Unit :=
   if live : first ≤ stop ∧ first-1 < ctx.sites.size then
     let site := ctx.sites[first-1]'live.2
-    if site.fragment.isSome then
+    if needsFrame site then
       Surface.failAt ctx.path (.atPosition first 1) "S_SYNTAX"
         "use a fragment with private locals inside fn"
     else ctx.requirePlain (first+1) stop

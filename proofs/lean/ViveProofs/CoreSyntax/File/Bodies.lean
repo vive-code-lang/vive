@@ -12,20 +12,33 @@ open Header (bind_iff)
 
 def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.headers ctx.interfaces r c ctx.surfaceNotes = none
 
+theorem needsFrame_iff (site : Vive.Surface.Frame.RowOrigin) :
+    Bodies.needsFrame site = false ↔
+      ∀ row, site.fragment = some row → ∀ (k : String) (v : Vive.Surface.Frame.LocalKey), row.keys[k]? = some v → v.marks = [] := by
+  have empty (entries : List (String × Vive.Surface.Frame.LocalKey)) (any : Bool) :
+      entries.foldl (fun found item => found || !item.2.marks.isEmpty) any = false ↔
+        any = false ∧ ∀ pair ∈ entries, pair.2.marks = [] := by
+    induction entries generalizing any with
+    | nil => simp
+    | cons _ _ ih => simp [ih,and_assoc]
+  cases r : site.fragment <;>
+    simp [Bodies.needsFrame,r,Std.HashMap.fold_eq_foldl_toList,empty,Prod.forall,
+      Std.HashMap.mem_toList_iff_getElem?_eq_some]
+
 theorem requirePlain_iff (ctx : Context) (first stop : Nat) :
     ctx.requirePlain first stop = .ok () ↔
-      ∀ n, first ≤ n → n ≤ stop → (h : n-1 < ctx.sites.size) → ctx.sites[n-1].fragment = none := by
+      ∀ n, first ≤ n → n ≤ stop → (h : n-1 < ctx.sites.size) → Bodies.needsFrame ctx.sites[n-1] = false := by
   rw [Context.requirePlain]
   split
   next live =>
-    cases site : ctx.sites[first-1].fragment with
-    | some val =>
-      simp only [site,Option.isSome_some,↓reduceIte,Vive.Surface.failAt,reduceCtorEq,false_iff]
+    cases site : Bodies.needsFrame ctx.sites[first-1] with
+    | true =>
+      simp only [site,↓reduceIte,Vive.Surface.failAt,reduceCtorEq,false_iff]
       intro h
       have := h first (by omega) live.1 live.2
       simp [site] at this
-    | none =>
-      simp only [site,Option.isSome_none,Bool.false_eq_true,↓reduceIte]
+    | false =>
+      simp only [site,Bool.false_eq_true,↓reduceIte]
       rw [requirePlain_iff ctx (first+1) stop]
       constructor
       · intro rows n lo hi at_

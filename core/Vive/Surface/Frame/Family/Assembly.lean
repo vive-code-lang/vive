@@ -112,19 +112,11 @@ def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
     FamilyBody.content line && row.front != '|' &&
       !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 
-/-- A nested expansion needs the defining modules of forwarded operands.
-    On a machine row only private locals require lexical resolution. -/
-def Pick.keys {u : Use} (p : Pick u) : LocalKeys := Id.run do
-  if u.keys.isEmpty || FamilyDirective.invokes u.family.body[p.slot.val]!.toSubstring then return u.keys
-  for (_,role) in u.keys do
-    unless role.marks.isEmpty do return u.keys
-  return {}
-
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
   let d := {u.family with indent := p.indent}
   let j := p.slot.val
-  if instruction u.family j then d.expandLiteral j p.env pad p.keys
-  else d.expandRow j p.env pad p.keys
+  if instruction u.family j then d.expandLiteral j p.env pad u.keys
+  else d.expandRow j p.env pad u.keys
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do
   (← schedule u).toList.mapM (Pick.line pad)

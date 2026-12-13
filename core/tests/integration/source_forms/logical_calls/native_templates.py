@@ -6,6 +6,18 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_defaulted_physical_template(self):
+        fn = self.export("""family Pair(name, step=7)
+  pub proc name(n a? b? sum?:word) ok = a b sum err =
+    add a n step
+    add b a step
+    add sum a b
+    return ok
+  end
+instantiate Pair(caller)
+""", [WORD])
+        assert observe(fn, 3) == (10, 17, 27)
+
     def test_nested_template_call_origins(self):
         (self.work / "weigh.vive").write_text("""fn item_cost(x:word): word
   return x * 11

@@ -2559,6 +2559,11 @@ It forwards required names and uses the declared defaults of optional
 inputs. A same-named caller place cannot override a default. To supply
 the last input explicitly, write `instantiate Pool(.., (new_row()?))`.
 
+A default may supply a literal to a raw `proc` or assembly instruction.
+For example, with `family Pair(name, step=7)`, `add b a step` adds 7
+when `step` is omitted. A fragment-private place requires a logical
+body, where the reader can resolve its lexical identity.
+
 The expansion retains parentheses, quoted literals and normal name
 visibility. A constructor in a default runs only where the generated
 procedure uses it. In a fragment, a reference to an earlier captured
