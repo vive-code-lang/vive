@@ -427,17 +427,15 @@ field index. Expansion produces ordinary operations in field order
 and keeps the owning procedure’s refusal edges. No runtime type
 description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
-The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
+A file can declare Core procedures and indented Surface functions. Each function lowers to a Core procedure with an entry frame and two exits. File imports resolve relative to the declaring file. A module import such as `import std.search as s` selects the [installed library](../../surface/spec/SPEC.md#s-module-001) when the package provides no replacement. An optimizer snapshot retains the selected source files and import edges. Importing a module grants no native capability. [Entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 
-A standalone braced import such as `import std.search as s;` selects the [installed value module](../../surface/spec/SPEC.md#s-module-001) if the project has no replacement. Core checks its selected provider and records the provider files and import edges with the lexical sources. An optimizer snapshot replays those inputs without consulting the installed library. Provider selection does not grant native capabilities.
-
+<!-- vive:check -->
 ```vive
-proc packet_word in src:bytes pos:word out?:word ok = out err =
-surface {
-  return Word(src.u32be[pos]);
-}
-end
+pub fn packet_word(src:bytes, pos:word):word
+  return src.u32be[@pos]
 ```
+
+Here `@pos` counts bytes. If four bytes fit starting at that offset, the function returns their big-endian value in a fresh word slot. Otherwise it refuses with the result slot vacant. The input view stays live on both exits. [Byte indexing](../../core/tests/integration/compatibility/1.0/packet.vive)
 
 With an indented Surface body, `proc` can list each slot and both exit masks explicitly. A shared `signature` can supply the same layout. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
@@ -451,11 +449,7 @@ it transfers control. Moving a call from beside the arrow to an indented
 line preserves both continuations. An explicit `return` publishes the
 success results and closes the enclosing scopes. [Match calls](../tests/integration/source_forms/match_calls.vive)
 
-For an embedded Surface body, the closing brace matches the opening brace at the current lexical nesting depth. Braces and the word `end` in strings or comments do not close the body. A Surface identifier spelled `end` is an ordinary token inside the braces. The Core `end` marker follows the completed block. The loader accepts Core whitespace at the introducer and `#` comments after the closing brace or marker. [Lexical boundary proof](../../proofs/lean/ViveProofs/CoreSyntax/Embedded/Opening.lean)
-
-A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. [Source prepasses](../Vive/Source/Comments.lean) · [Embedding cases](../tests/integration/source_forms/frame_places.py)
-
-In the example, `src` and `pos` are live at entry. The Surface body reads a big-endian 32-bit value and publishes it to the fresh `out` slot on success. The surrounding Core declaration sets the parameters, visibility, symbol and both exits. `return expression;` initializes the fresh word. `return;` takes the refusal exit with the result vacant. A `surface -> place {` body targets an already live writable word. It publishes the replacement on success and preserves the original on refusal. Other scalar parameters become local copies. The implicit `Word` domain spans the unsigned 64-bit carrier.
+A multiline Surface comment can contain text at the left margin. The file loader skips the hidden rows when discovering imports, signatures, declarations and templates. It retains any live tokens following a closing comment marker and their physical positions for body checking. An active fragment expands in its original scope. Enclosing namespace and arithmetic directives come from the latest visible declarations. A lowered frame can publish a group of private helpers together with its procedure. [Source prepasses](../Vive/Source/Comments.lean) · [Imported calls](../tests/integration/packages/framed_files.py)
 
 A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls).
 
@@ -1616,8 +1610,7 @@ storage-signature = ( "in", TYPED-SLOTS | "(", GROUPED-SLOTS, ")" ),
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
 storage-proc-header = [ "pub", [ "policy" ] ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
-storage-body = { storage-directive }, { storage-line } | storage-embedded ;
-storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
+storage-body = { storage-directive }, { storage-line } ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
 storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
 storage-request = "copy", place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
@@ -1801,8 +1794,6 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource is opaque. Mark it `mobile` to allow transfer and `pub` to publish its name. The defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
-
-`S0-BLOCK` is a complete brace-delimited value block, read with Surface’s value lexer. `S0-FRAME-BLOCK` is a physical frame block, read with its mixed lexer. The opening brace terminates the `surface` row. The matching visible closing brace ends the payload, followed by trivia and the Core `end` row. The two block classes use `block` and `frame-block` in the paired grammar. [Surface grammar](../../surface/spec/grammar.ebnf) · [Embedded source reader](../Vive/Source/Braced.lean)
 
 A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
