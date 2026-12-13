@@ -145,7 +145,7 @@
 +    if signedLiterals lhs rhs then
 +      if let some signed := ty.filter shapes.canBeNegative then Numbers.signedValue lhs signed
 +    if x.toInt?.isSome then Numbers.rawWidth lhs ty
-+    if y.toInt?.isSome && (IntegerOp.shift? op.text).isNone then Numbers.rawWidth rhs ty
++    if y.toInt?.isSome then Numbers.rawWidth rhs (if (IntegerOp.shift? op.text).isSome then none else ty)
 +  Numbers.shift op lhs y
    let (y,x) ← if mixed then
        (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)

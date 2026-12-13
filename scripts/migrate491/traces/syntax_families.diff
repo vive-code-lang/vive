@@ -116,7 +116,7 @@
 +    let n ← eval books path raw x
      if op.text == "!" then return if n == 0 then 1 else 0
      if op.text == "~" then return (UInt64.size : Int) - 1 - n
-@@ -123,14 +124,17 @@
+@@ -123,14 +124,23 @@
      else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
    | .binary op lhs rhs => do
 -    let x ← eval books path lhs
@@ -135,17 +135,23 @@
 +    | .ok n => do
 +      if let .field (.name root) key := e then
 +        if key.text == "len" then dbg_trace (selectionRead path root raw)
++        if key.text == "min" || key.text == "max" then
++          let origin := raw.getD 0
++          let tag := if raw.isSome then "static_bound_raw" else "static_bound"
++          let at_ := if raw.isSome then Lean.Json.str path else Lean.toJson (path,root.line,root.column)
++          let span := (path,root.line+origin,root.column,key.line+origin,key.endColumn)
++          dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str tag,at_,Lean.toJson span]).compress)
 +      checked path e.site n
      | .error msg => failAt path e.site "S_SYNTAX" msg
  termination_by e => sizeOf e
-@@ -150,5 +154,5 @@
+@@ -150,5 +160,5 @@
    let (e,c) ← Pass.finish (expression <* expect "<eof>")
      {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
 -  eval books path (Predicates.constant c raw (if test then "test" else "") e)
 +  eval books path raw (Predicates.constant c raw (if test then "test" else "") e)
  
  def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
-@@ -174,5 +178,5 @@
+@@ -174,5 +184,5 @@
    unless ts.any (·.text.contains ':') do return ← value books path ts site test raw
    let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
 -  let words ← codes.resolveWith path ts (some (column codes))

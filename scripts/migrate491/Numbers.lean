@@ -46,10 +46,23 @@ def encodingInput (field : Token) (base : Expr) (ty : String) (predicate : Bool)
 def rawWidth (e : Expr) (target : Option String) (subtract? : Option Site := none) : Compile Unit := do
   if let some n := masked? e then preserve e.site s!"word({n})" "masked"
   let shapes := (← get).shapes
+  -- Resolved endpoints became literals with no spelling. Their sign
+  -- determined the default type when no fixed-width peer intervened.
+  match e with
+  | .literal {text := "", ..} n => preserve e.site (toString n) "naturalBound"
+  | .unary {text := "-", ..} (.literal {text := "", ..} _) =>
+    preserve e.site (if target.any shapes.isWord then "word" else "i64") "bound"
+  | .unary {text := "-", ..} (.unary {text := "-", ..} (.literal {text := "", ..} n)) =>
+    preserve e.site "i64" "bound"
+    preserve e.site s!"(-{n})" "magnitude"
+  | _ => pure ()
+  let negated := negatedInteger? e
+  if let some n := negated then
+    let wrapping := (← get).logical.any (·.arithmetic.word == .wrapping)
+    preserve e.site (toString n) (if wrapping then "wrappedMagnitude" else "magnitude")
   let some ty := target.filter shapes.fixedInteger | return
   let some d := shapes.integerDomain? ty | return
   let literal := immediate? e
-  let negated := negatedInteger? e
   if !d.unrestricted then
     let n? := literal.map Int.ofNat <|> negated.map fun n => -(Int.ofNat n)
     if let some n := n? then
@@ -160,6 +173,9 @@ def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
   let contextual := contextual (← get)
   let u ← placeType x
   let v ← placeType y
+  let shapes := (← get).shapes
+  if u == some "word" && v.any shapes.fixedInteger then preserve a.site "word" "materialized"
+  if v == some "word" && u.any shapes.fixedInteger then preserve b.site "word" "materialized"
   -- A named nonnegative subject was read as a word when this instance's
   -- literal fit. Another instance can still need the original offset.
   if !arithmetic && (u == some "word" || v == some "word") then
@@ -207,9 +223,7 @@ def selection (boolean : Expr → Compile Bool) (site : Site) (a b : Expr) (x y 
   -- instance of the same family evaluated the choice in a word.
   if (target.isNone || target.any s.isWord) && s.isInteger x && s.isInteger y then
     let ty := (s.selectionType? false a b x y).getD "word"
-    for e in [a,b] do
-      preserve e.site ty "arm"
-      if let some n := negatedInteger? e then preserve e.site (toString n) "armMagnitude"
+    for e in [a,b] do preserve e.site ty "arm"
   if signedLiterals a b then
     unless direct do signedPair a b
   else if negativeAtom a || negativeAtom b then

@@ -40,11 +40,38 @@ instantiate Reading immediate true
 instantiate Reading computed (!value)
 instantiate Reading stored value
 
+fragment Bounds result T
+  result = (-T.min +% T(4)).bits
+
+fragment Lower dst T
+  dst = T.min
+
+private fn checked_bound() -> result:word
+  on fail return 4
+  expand Lower result i8
+
+private fn rise():word
+  static step := (i8.max +% 1) >> 7
+  on fail return step
+  return word(Scale(70) + step)
+
 private fn negative_input():word
   on fail return 2
   return word(1) > -1
 
 pub fn main():word
+  let lower:word
+  expand Bounds lower i8
+  guard lower == 132
+  expand Bounds lower u8
+  guard lower == 4
+  expand Lower lower u8
+  guard lower == 0
+  guard checked_bound()? == 4 && wrapped_bound()? == i8.min.bits[..64]
+  guard u8.max +% 1 == 256
+  low := i8.min
+  guard (-low).bits == 128
+  guard rise()? == 1
   guard byte(2)? == 60
   guard full(40)? == 1099494850560
   guard left(-1,255)? == 582 && right(255,-1)? == 710
@@ -91,3 +118,8 @@ fn shared_exit():word
   on fail return x
   x = word(sample(false)?)
   return x
+
+defaults word wrapping
+private fn wrapped_bound() -> result:word
+  guard word(i8.min) == i8.min.bits
+  expand Lower result i8

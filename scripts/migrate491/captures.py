@@ -39,6 +39,12 @@ class Fragment:
         return changed
 
 
+def parameter_range(row):
+    first = next(i for i, t in enumerate(row) if t.text in ("fragment", "family")) + 2
+    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
+    return first, end
+
+
 def insert_inputs(src, row, first, values, front):
     parens = first < len(row) and row[first].text == "(" and row[first].start == row[first-1].end
     if parens:
@@ -68,9 +74,8 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     for name in sorted(fragment.conflicts):
         src.review(row[0].start, f"the draft selected the caller's place {name}. "
                    f"Rename the fragment input {name} and pass the caller's place separately.")
-    first = next(i for i, t in enumerate(row) if t.text in ("fragment", "family")) + 2
+    first, end = parameter_range(row)
     family = row[first - 2].text == "family"
-    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
     if fragment.scratch:
         has_locals = end < len(row) and [t.text for t in row[end+1:]] != [".."]
         prefix = " " if has_locals else " local "
