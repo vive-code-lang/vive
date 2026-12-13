@@ -106,9 +106,12 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
       if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
       else pure ([.text ["set", slot dst, "1"], invoke (plan.keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
     | .openInteger dst .set [] [.endpoint upper] =>
-      let some domain := (keyTy dst).intDomain? | throw "expected an integer domain"
-      let value := if upper then domain.hi else domain.lo
-      let line := {line with content := ["int.set",slot dst,toString value]}
+      -- Substitute a known bound. As for other open operations, the
+      -- concrete instruction reader checks the destination type.
+      let value := match (keyTy dst).intDomain? with
+        | some domain => toString (if upper then domain.hi else domain.lo)
+        | none => line.words[2]!
+      let line := {line with content := ["int.set",slot dst,value]}
       pure ([.text (primitiveWords line op yes no following)], none)
     | _ => pure ([.text (primitiveWords line op yes no following)], none)
 
