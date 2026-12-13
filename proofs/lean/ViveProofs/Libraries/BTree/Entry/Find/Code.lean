@@ -35,7 +35,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
   return ⟨scan,body.down,
     ← Scan.inspect p scan.proc key⟩
 
-def args (x : Needle v) (node pos : Nat) (hit : UInt64) := #[some v.table,some v.entries,ref x.needle,reg v.root,reg node,reg pos,word hit]
+def args (x : Needle v) (node pos : Nat) (hit : UInt64) := #[ref v.table,ref v.entries,ref x.needle,reg v.root,reg node,reg pos,word hit]
 def base (x : Needle v) (a i : Nat) (hit : UInt64) (u : Bank) := ((Scan.base x v.root a i.toUInt64 u).put 6 hit)
 def post (x : Needle v) (m : Memory) : Post := fun ok vals mem => ∃ a i hit, vals=args x a i hit ∧ m=mem ∧ Selected x ok a i hit
 abbrev PC (p : Checked) (q : CheckedProc) (pol : RunPolicy) (m : Memory) (x : Needle v) (a i : Nat) (hit : UInt64)

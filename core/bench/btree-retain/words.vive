@@ -65,7 +65,7 @@ finish:
   set query 1
 search:
   le query n else drain
-  call btree_get_word<word> tree query value -> found missing
+  call btree_copy<word,word> tree query value -> found missing
 found:
   call note out pos 3 query value else bad_tree
   drop value
