@@ -135,12 +135,14 @@ private def privateBody (d : Source.Declaration) : Array Source.Line := Id.run d
   let rename := renameOperands (fun w => names.getD w w) (fun w => labels.getD w w)
   return d.body.map fun row => {row with content := rename row.content}
 
-/-- A fresh read also refreshes negative lookups for incremental invalidation. -/
+/-- A fresh read replaces source intervals, private completion names
+    and negative lookups. Authored label bindings are compared below. -/
 private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : Source.Declaration :=
   { d with
     header := withoutPosition d.header
     body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
+    scopedPlaces? := none
     missingCalls? := none}
 
 /-- An opening may add names to completion at a label. Preserve every

@@ -46,8 +46,10 @@ from the original file for every edit.
   The leftmost edit wins an overlap. Input order breaks ties.
 - **Check `joint` before applying the selection.** The compiler
   reads the selected edits together and compares the resulting
-  declarations, frames and instructions with the originals.
-  If that comparison fails, read `reason`.
+  declarations, frames and instructions with the originals. Source
+  positions and completion ranges follow the edited text. Existing
+  names at authored labels must still refer to the same places.
+  If the comparison fails, read `reason`.
 
 Here the result contains `"trials":[true],"selected":[0],"joint":true`.
 On the same source revision, apply only the selected spans, from
