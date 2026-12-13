@@ -58,6 +58,9 @@ def _applications(src):
 
 
 def rewrite(src):
+    for offset, name in sorted(set(src.trace("case_calls"))):
+        src.review(offset, f"{name} now constructs a variant case here. "
+                           "Invoke the procedure explicitly or bind its result in a fresh inferred local first")
     _applications(src)
     _empty_frames(src)
     actions = {}

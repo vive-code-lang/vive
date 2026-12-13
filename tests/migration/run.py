@@ -284,6 +284,25 @@ def implicit_result(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 42
 
 
+def case_call(path, draft, vive):
+    source = """variant Report = Value payload:word derive copy forget
+fn Value(n:word):Report => Report.Value(n + 1)
+pub fn main():word
+  r:Report := Value(2)?
+  match r
+    Value(v) => return v
+"""
+    path.write_text(source)
+    args = ["--write", str(path)]
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", path, "--entry", "main")["value"] == 3
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == source
+    path.write_text(source.replace("r:Report :=", "r :="))
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 3
+
+
 def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
@@ -301,6 +320,7 @@ def check(draft, vive):
         path = Path(tmp) / "input.vive"
         packed_family(path, draft, vive)
         implicit_result(path, draft, vive)
+        case_call(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)

@@ -59,6 +59,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 | A code family or static table supplied names to other files | Add `pub` to publish the declaration, lookups and offsets. Replace `private table` with `table`. |
 | A framed input was named `true` or `false` | Backticks distinguish the input from a Boolean literal. Ambiguous uses need review. |
 | A local caller supplied the input type of a private helper | The type `:word` follows the last name in each inferred input group. An existing lexical type or shared signature still applies. |
+| A typed expression called a procedure with the same name as a case of the receiving variant | The tool asks for review. Use `invoke` or bind the call in a fresh inferred local first. For example, if `r:Report := Value(2)?` called a helper that returns `Report`, write `r := Value(2)?`. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
