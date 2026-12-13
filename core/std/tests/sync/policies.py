@@ -9,9 +9,10 @@ from check import HERE, VIVE, check_source, replay
 
 def authority(path):
     # A fixed implementation can require less authority than its method.
-    declared = """interface Work
+    declared = """places: word
+interface Work
   fn run(n:Self):word !{spawn}
-fn leaf(n:word):word => n
+fn leaf(n:word) !{} => n
 impl Work for word
   run = leaf
 pub fn direct(n:word):word => leaf(n)

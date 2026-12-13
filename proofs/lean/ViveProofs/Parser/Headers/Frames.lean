@@ -30,29 +30,6 @@ theorem Clause.span (h : Clause kw s xs t) : Span s t := by
   · exact Span.advance.trans h.span
   · rw [←h.2]; exact .refl
 
-def Authority (s : Cursor) (a : Option Bool) (t : Cursor) :=
-  if (token s).text = "!" then
-    (token (advance s)).text = "{" ∧
-    let u := advance (advance s)
-    if (token u).text = "spawn" then
-      (token (advance u)).text = "}" ∧ some true = a ∧ advance (advance u) = t
-    else (token u).text = "}" ∧ some false = a ∧ advance u = t
-  else none = a ∧ s = t
-
-theorem authority_iff : Reads spawnBound s a t ↔ Authority s a t := by
-  by_cases bang : (token s).text = "!" <;> by_cases grant : (token (advance (advance s))).text = "spawn" <;>
-    simp [spawnBound,Authority,accept_bind,bang,grant,and_assoc,exists_and_left]
-
-theorem Authority.span (h : Authority s a t) : Span s t := by
-  unfold Authority at h
-  split at h
-  · obtain ⟨_,h⟩ := h
-    dsimp at h
-    split at h <;> rw [←h.2.2]
-    · exact ((Span.advance.trans .advance).trans .advance).trans .advance
-    · exact (Span.advance.trans .advance).trans .advance
-  · rw [←h.2]; exact .refl
-
 def schemaWords (ins success error : List String) := ["in"] ++ ins ++ ["ok"] ++ success ++ ["err"] ++ error
 
 inductive Branded (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
@@ -101,8 +78,8 @@ theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
 theorem Tail.span (h : Tail s expr t) : Span s t := by cases h <;> exact .advance
 
 def assembly (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
-    (d : PlaceTypes) (ps : Ports) (frame : Signature) (a : Option Bool) (expr : Array Token) : Header :=
-  let frame := (ps.schema d).enrich {frame with spawn? := a}
+    (d : PlaceTypes) (ps : Ports) (frame : Signature) (expr : Array Token) : Header :=
+  let frame := (ps.schema d).enrich frame
   {declaration := sourceDeclaration file site vis name cold frame.render frame,
    inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
    failure := ps.failure.map Prod.fst, expression := expr}
@@ -128,7 +105,7 @@ def PortFrame (s : Schema) (frame : Signature) :=
   let destinations := s.added.map (portField s · true)
   let exit := fun xs => if s.taken.isEmpty then Vive.Source.Exit.mk true xs
     else ⟨false, (s.inputs.filter (·.mode != "take")).map Parameter.name ++ xs⟩
-  frame = {entry := formals ++ destinations, ok := exit (s.outputs.map Parameter.name), err := exit s.failure}
+  frame = {entry := formals ++ destinations, ok := exit (s.outputs.map Parameter.name), err := exit s.failure, spawn? := s.spawn?}
 
 theorem portFrame_iff : Schema.frame s = f ↔ PortFrame s f := by
   have empty : (!s.inputs.any (·.mode == "take")) = s.taken.isEmpty := by
@@ -142,30 +119,30 @@ theorem portFrame_iff : Schema.frame s = f ↔ PortFrame s f := by
 inductive Individual (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
     (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
   | declared (input : Declared defaults s ps u) (valid : Legal (ps.schema defaults))
-      (sig : PortFrame (ps.schema defaults) frame) (auth : Authority u a v) (tail : Tail v expr t) :
-      Individual file site vis name cold defaults s (assembly file site vis name cold defaults ps frame a expr) t
+      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
+      Individual file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
 
 theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
     Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,authority_iff,tail_iff,
+  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro ⟨_,_,ps,legal,_,_,_,auth,_,_,expr,rfl,rfl⟩
-    exact .declared ps legal (portFrame_iff.mp rfl) auth expr
-  · rintro ⟨ps,legal,sig,auth,expr⟩
+  · rintro ⟨_,_,ps,legal,_,_,_,expr,rfl,rfl⟩
+    exact .declared ps legal (portFrame_iff.mp rfl) expr
+  · rintro ⟨ps,legal,sig,expr⟩
     cases portFrame_iff.mpr sig
-    exact ⟨_,_,ps,legal,(),_,_,auth,_,_,expr,rfl,rfl⟩
+    exact ⟨_,_,ps,legal,(),_,_,expr,rfl,rfl⟩
 
 theorem Individual.span (h : Individual file site vis name cold defaults s x t) : Span s t := by
-  cases h with | declared ps _ _ auth expr => exact (ps.span.trans auth.span).trans expr.span
+  cases h with | declared ps _ _ expr => exact ps.span.trans expr.span
 
 theorem Individual.call (h : Individual file site vis name cold defaults s x t) :
-    ∃ ps u f a v, Declared defaults s ps u ∧ Legal (ps.schema defaults) ∧
-      PortFrame (ps.schema defaults) f ∧ Authority u a v ∧ Tail v x.expression t ∧
+    ∃ ps u f, Declared defaults s ps u ∧ Legal (ps.schema defaults) ∧
+      PortFrame (ps.schema defaults) f ∧ Tail u x.expression t ∧
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
-        q.frame.spawn? = a ∧ q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
-  obtain ⟨input,legal,sig,auth,tail⟩ := h
+        q.frame.spawn? = ps.spawn? ∧ q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
+  obtain ⟨input,legal,sig,tail⟩ := h
   cases portFrame_iff.mpr sig
-  exact ⟨_,_,_,_,_,input,legal,sig,auth,tail,_,rfl,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
+  exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
 
 end ViveProofs.Parser.Headers

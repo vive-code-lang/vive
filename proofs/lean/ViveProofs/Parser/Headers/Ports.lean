@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Groups
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (headerEnd bodyMarkers Parameter FailurePlace Ports ExitTypes results failures failureGroup failureFields readPorts)
+open Vive.Surface.Frame.Logical (headerEnd bodyMarkers Parameter FailurePlace Ports ExitTypes results failures failureGroup failureFields spawnBound inferredResult readPorts)
 open Declarations (Series manyWhile_iff)
 
 def NamedResults (stop : List String) (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
@@ -30,26 +30,20 @@ def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   ∃ ty, TypeWord [",","!","=","=>","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
 
 def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  if (token s).text = "=>" then
-    ∃ ty, types.defaults.lookup anonymousResult = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
-  else if (token s).text = ":" then TypedResult (advance s) ps t
+  if (token s).text = ":" then TypedResult (advance s) ps t
   else if (token s).text = "->" then NamedResults ["!","=","=>","<eof>"] types (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
   unfold Results
-  by_cases value : (token s).text = "=>"
-  · cases ht : types.defaults.lookup anonymousResult <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases colon : (token s).text = ":"
-  · simp [results,headerEnd,bodyMarkers,value,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
+  · simp [results,headerEnd,bodyMarkers,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->" <;>
-    simp [results,headerEnd,bodyMarkers,value,colon,arrow,accept_bind,NamedResults,group_iff,parameters_iff,
+    simp [results,headerEnd,bodyMarkers,colon,arrow,accept_bind,NamedResults,group_iff,parameters_iff,
       and_assoc,exists_and_left,exists_eq_left']
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
-  split at h
-  · obtain ⟨_,_,_,rfl⟩ := h; exact .refl
   split at h
   · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
   split at h
@@ -59,8 +53,6 @@ theorem Results.span (h : Results ty s ps t) : Span s t := by
 theorem Results.valid (h : Results ty s ps t) :
     ∀ x ∈ ps, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "" := by
   unfold Results at h
-  split at h
-  · obtain ⟨_,_,rfl,_⟩ := h; simp
   split at h
   · obtain ⟨_,_,rfl⟩ := h; simp
   split at h
@@ -138,29 +130,71 @@ theorem Failure.valid (h : Failure types outs s vals t) : ∀ x ∈ vals, Gramma
   | absent => simp
   | listed _ p ps => exact List.forall_mem_append.mpr ⟨p.valid,rest ps⟩
 
+def Authority (s : Cursor) (a : Option Bool) (t : Cursor) :=
+  if (token s).text = "!" then
+    (token (advance s)).text = "{" ∧
+    let u := advance (advance s)
+    if (token u).text = "spawn" then
+      (token (advance u)).text = "}" ∧ some true = a ∧ advance (advance u) = t
+    else (token u).text = "}" ∧ some false = a ∧ advance u = t
+  else none = a ∧ s = t
+
+theorem authority_iff : Reads spawnBound s a t ↔ Authority s a t := by
+  by_cases bang : (token s).text = "!" <;> by_cases grant : (token (advance (advance s))).text = "spawn" <;>
+    simp [spawnBound,Authority,accept_bind,bang,grant,and_assoc,exists_and_left]
+
+theorem Authority.span (h : Authority s a t) : Span s t := by
+  unfold Authority at h
+  split at h
+  · obtain ⟨_,h⟩ := h
+    dsimp at h
+    split at h <;> rw [←h.2.2]
+    · exact ((Span.advance.trans .advance).trans .advance).trans .advance
+    · exact (Span.advance.trans .advance).trans .advance
+  · rw [←h.2]; exact .refl
+
+def Implied (defaults : PlaceTypes) (s : Cursor) (declared final : List Parameter) :=
+  if declared.isEmpty ∧ (token s).text = "=>" then
+    ∃ ty, defaults.lookup anonymousResult = some ty ∧ [{name := anonymousResult,ty}] = final
+  else declared = final
+
+theorem inferred_iff : Reads (inferredResult defaults outs) s ps t ↔ Implied defaults s outs ps ∧ s = t := by
+  cases outs with
+  | nil =>
+    by_cases inline_ : (token s).text = "=>" <;> cases ty : defaults.lookup anonymousResult <;>
+      simp [inferredResult,Implied,inline_,ty,and_assoc,exists_and_left]
+  | cons _ _ => simp [inferredResult,Implied]
+
 def Declared (defaults : PlaceTypes) (s : Cursor) (p : Ports) (t : Cursor) :=
   ∃ u, Groups [")"] .inputs defaults s p.declared u ∧ (token u).text = ")" ∧
-    ∃ v, Results ⟨defaults,p.known⟩ (advance u) p.outputs v ∧
-      Failure ⟨defaults,p.known⟩ p.outputs v p.failure t
+    ∃ outs v, Results ⟨defaults,p.known⟩ (advance u) outs v ∧
+      ∃ w, Failure ⟨defaults,p.known⟩ outs v p.failure w ∧
+        Authority w p.spawn? t ∧ Implied defaults t outs p.outputs
 
 theorem declared_iff : Reads (readPorts defaults) s ports t ↔ Declared defaults s ports t := by
-  obtain ⟨args,outs,errs,index,rfl⟩ := ports
-  simp [readPorts,Vive.Surface.Frame.Logical.readExits,Declared,parameters_iff,results_iff,failure_iff,and_assoc,exists_and_left]
+  obtain ⟨args,outs,errs,a,index,rfl⟩ := ports
+  simp [readPorts,Vive.Surface.Frame.Logical.readExits,Declared,parameters_iff,results_iff,failure_iff,
+    authority_iff,inferred_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨_,u,ps,cl,_,v,success,_,failure,rfl,rfl,rfl,_⟩
-    exact ⟨u,ps,cl,v,success,failure⟩
-  · rintro ⟨u,ps,cl,v,success,failure⟩
-    exact ⟨_,u,ps,cl,_,v,success,_,failure,rfl,rfl,rfl,rfl⟩
+  · rintro ⟨_,u,ps,cl,raw,v,success,_,w,failure,_,_,auth,_,result,rfl,rfl,rfl,rfl,rfl,_⟩
+    exact ⟨u,ps,cl,raw,v,success,w,failure,auth,result⟩
+  · rintro ⟨u,ps,cl,raw,v,success,w,failure,auth,result⟩
+    exact ⟨_,u,ps,cl,raw,v,success,_,w,failure,_,_,auth,_,result,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem Declared.span (h : Declared defaults s p t) : Span s t := by
-  obtain ⟨_,args,_,_,success,failure⟩ := h
-  exact ((args.span.trans .advance).trans success.span).trans failure.span
+  obtain ⟨_,args,_,_,_,success,_,failure,authority,_⟩ := h
+  exact (((args.span.trans .advance).trans success.span).trans failure.span).trans authority.span
 
 theorem Declared.valid (h : Declared defaults s p t) :
     (∀ x ∈ p.declared, Grammar.Lexical.Name x.name true ∧ permitted .inputs x.mode) ∧
     (∀ x ∈ p.outputs, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "") ∧
     (∀ x ∈ p.failure, Grammar.Lexical.Name x.1 true) := by
-  obtain ⟨_,args,_,_,success,failure⟩ := h
-  exact ⟨args.valid,success.valid,failure.valid⟩
+  obtain ⟨_,args,_,_,_,success,_,failure,_,inferred⟩ := h
+  refine ⟨args.valid,?_,failure.valid⟩
+  unfold Implied at inferred
+  split at inferred
+  · obtain ⟨_,_,eq⟩ := inferred
+    rw [←eq]; simp
+  · rw [←inferred]; exact success.valid
 
 end ViveProofs.Parser.Headers
