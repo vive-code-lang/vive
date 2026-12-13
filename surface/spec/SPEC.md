@@ -320,8 +320,9 @@ even when the call uses only one group. Given a logical procedure
 `combine(..point:Point, delta=7) -> total ! code`, write
 `if try invoke combine(..left, total: n, code: why)` to supply the two
 members of `left`, use the declared default and name both destinations.
-With `..left, .., total: n, code: why`, a visible `delta` takes precedence
-over the default. The callee’s entry and exit masks still apply.
+With `..left, .., total: n, code: why`, `delta` still defaults to 7.
+Write `..left, delta: delta, total: n, code: why` to pass the caller’s
+value instead. The callee’s entry and exit masks still apply.
 [Qualified inputs](../../core/tests/integration/source_forms/frame_places.py)
 
 In a borrow annotation,
