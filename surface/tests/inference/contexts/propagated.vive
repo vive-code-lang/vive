@@ -1,9 +1,11 @@
-module client;
-import shapes as s;
-Value(report) -> Result[s.N,s.N] {
-    match report {
-        Value(n) => { return Ok(n); }
-        Empty => { return Err(0); }
-    }
-}
-pub run(n:s.N) -> Result[s.N,s.N] { saved := Value(s.make(n))?; return Ok(saved); }
+import std.result (Result)
+import shapes as s
+fn Value(val report:s.Report):Result<s.N,s.N>
+  match report
+    Value(n) => return Ok(n)
+    Empty => return Err(0)
+
+pub fn run(n:s.N):Result<s.N,s.N>
+  match Value(s.make(n)?)?
+    Ok(saved) => return Ok(saved)
+    Err(error) => return Err(error)

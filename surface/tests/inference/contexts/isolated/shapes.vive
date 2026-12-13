@@ -1,5 +1,4 @@
-module shapes;
-pub domain N = 0..7;
-pub sum Report { Value(N), Empty }
-pub sum Box { Boxed(N) }
-pub make(n:N) -> Report { return Value(n); }
+pub domain N = 0..=7
+pub variant Report = Value number:N | Empty derive copy forget
+pub variant Box = Boxed number:N derive copy forget
+pub fn make(n:N):Report => Value(n)

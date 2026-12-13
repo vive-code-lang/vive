@@ -1,9 +1,13 @@
-module client;
-import shapes as s;
-Value(report) -> s.N {
-    match report {
-        Value(n) => { return n; }
-        Empty => { return 0; }
-    }
-}
-pub run(n:s.N)->s.N { saved := 0; again:Bool := true; while again { saved = Value(s.make(n)); again = false; } return saved; }
+import shapes as s
+fn Value(val report:s.Report):s.N
+  match report
+    Value(n) => return n
+    Empty => return 0
+
+pub fn run(n:s.N):s.N
+  saved := s.N(0)
+  again := true
+  while again
+    saved = Value(s.make(n)?)?
+    again = false
+  return saved

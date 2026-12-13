@@ -1,11 +1,11 @@
-module client;
-import shapes as s;
-pub run(n:s.N) -> s.Report { return work(n); }
-Value(report:s.Report) -> s.N {
-    match report {
-        Value(n) => { return n; }
-        Empty => { return 0; }
-    }
-}
-accept(report) -> s.Report { return report; }
-work(n) -> s.Report { return accept(Value(n)); }
+import shapes as s
+pub fn run(n:s.N):s.Report => work(n)?
+
+fn Value(val report:s.Report):s.N
+  match report
+    Value(n) => return n
+    Empty => return 0
+
+fn accept(report:s.Report) => report
+
+fn work(n:s.N) => accept(Value(n))?
