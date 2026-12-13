@@ -69,6 +69,7 @@ structure Callables where
   methods : Source.Targets.Methods := {}
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
+  byteLayouts : Std.HashMap String Source.Line := {}
   protocols : Source.Protocols := {}
   implementations : List Implementation := []
   associated : Associations := {}
@@ -115,7 +116,8 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
   let aliases := if d.words.head? matches some "type" | some "domain" then d.header :: s.aliases else s.aliases
   let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
-  return {s with aliases,hostNames,typeOrigins}
+  let byteLayouts := if d.header.words.head? == some "bytefields" then s.byteLayouts.insert name d.header else s.byteLayouts
+  return {s with aliases,hostNames,typeOrigins,byteLayouts}
 
 def knowsType (s : Callables) (name : String) : Bool :=
   match s.fileScope with
@@ -373,7 +375,8 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     let names := entries.map fun (n,c) => (symbol n,c)
     index.insert file (names ++ index.getD file [])) scope.grants
   let emptyOwners := scope.emptyOwners.insertMany declarations.emptyOwners.toList
-  let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
+  let byteLayouts := scope.byteLayouts.union declarations.byteLayouts
+  let scope := {scope with grants,typeOrigins,byteLayouts,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             hostNames := declarations.hostNames ++ scope.hostNames,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope

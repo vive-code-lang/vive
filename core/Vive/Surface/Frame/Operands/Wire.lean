@@ -5,8 +5,7 @@ import Vive.Surface.Frame.Operands.Words
 
 namespace Vive.Surface.Frame.Callables
 
-def byteDeclaration? (s : Callables) (key : String) :=
-  (s.typeOrigins.getD key []).find? (·.words.head? == some "bytefields")
+def byteDeclaration? (s : Callables) (key : String) := s.byteLayouts[key]?
 
 /-- A template's literal layout belongs to its issuer. Resolve a
     layout extent now when no record at this site can supply it. -/

@@ -3,6 +3,7 @@ import ViveProofs.CoreSyntax.Import.Batches
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Import.Methods
 import ViveProofs.CoreSyntax.Import.Nominals
+import ViveProofs.CoreSyntax.Import.Wire
 import ViveProofs.CoreSyntax.Import.Workers
 import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.File.Label
