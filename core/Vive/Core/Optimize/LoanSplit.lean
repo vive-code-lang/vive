@@ -49,33 +49,33 @@ def lent (q : CheckedProc) (xs : List Nat) (ws : List CallWindow) (i result : Na
   output? xs ws j == some result &&
     (LoanSplit.mk i j j).checked (opens i j) q
 
-def windows (s : LoanSplit) (q : CheckedProc) (xs : List Nat) (a b : CallWindow) : Bool :=
+def windows (s : LoanSplit) (q : CheckedProc) (xs : List Nat) (a b : CallWindow) (width : Nat) : Bool :=
   let l := a.position
   let r := b.position
   let ws := [a,b]
-  a.stride == 1 && b.stride == 1 && l != r && xs[l]? == some s.parent && xs[r]? == some s.parent &&
+  a.stride == width && b.stride == width && l != r && xs[l]? == some s.parent && xs[r]? == some s.parent &&
     windowsApart (some a) (some b) &&
     ((lent q xs ws l s.left && lent q xs ws r s.right) ||
      (lent q xs ws r s.left && lent q xs ws l s.right))
 
-def issues (s : LoanSplit) (lookup : String → Option CheckedProc) : Op → Bool
-  | .call n [] xs [a,b] => (lookup n).any (s.windows · xs a b)
+def issues (s : LoanSplit) (lookup : String → Option CheckedProc) (width : Nat) : Op → Bool
+  | .call n [] xs [a,b] => (lookup n).any (s.windows · xs a b width)
   | _ => false
 
-private def candidate (d : Proc) : Option LoanSplit := do
-  guard (d.args.any fun slot => !slot.live && slot.ty.isByteView)
+@[inline] def candidate (d : Proc) (view : Ty → Bool) : Option LoanSplit := do
+  guard (d.args.any fun slot => !slot.live && view slot.ty)
   let results := d.withExitMask true d.args.length fun returned =>
     Analysis.Indexed.filterMap d.args fun i slot =>
-      if !slot.live && slot.ty.isByteView && returned slot.name then some (slot,i) else none
+      if !slot.live && view slot.ty && returned slot.name then some (slot,i) else none
   let [l,r] := results | none
   let src ← l.1.exactRoot?
   guard (r.1.exactRoot? == some src)
-  let parent ← d.args.findIdx? (fun slot => slot.live && slot.name == src && slot.ty.isByteView)
+  let parent ← d.args.findIdx? (fun slot => slot.live && slot.name == src && view slot.ty)
   return ⟨parent,l.2,r.2⟩
 
 def infer (lookup : String → Option CheckedProc) (p : CheckedProc) : Option LoanSplit := do
-  let s ← candidate p.decl
-  guard (s.checked (s.issues lookup) p)
+  let s ← candidate p.decl Ty.isByteView
+  guard (s.checked (s.issues lookup 1) p)
   return s
 
 end Vive.Core.LoanSplit

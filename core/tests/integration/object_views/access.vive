@@ -415,6 +415,18 @@ pub fn fork_fields(edit raw:mutbytes, first second:word):word !{spawn}
   invoke parallel set_data(edit rows[first].packet.data[..]) | set_tags(edit rows[second].packet.tags[..])?
   return rows.len
 
+fn split_rows<T>(edit rows:mutview<T>, cut:word) -> lo hi:mutview<T>
+  return rows[..cut], rows[cut..]
+
+fn mark_sides(edit xs ys:mutview<u32>) !{spawn}
+  invoke parallel set_data(edit xs) | set_data(edit ys)?
+
+pub fn fork_sides(edit raw:mutbytes, cut:word):word !{spawn}
+  rows := byte_view_mut<Envelope>(raw)?
+  lo hi := split_rows(edit rows, cut)?
+  mark_sides(edit lo[0].packet.data[..], edit hi[0].packet.data[..])?
+  return rows.len
+
 fn mark_fields(edit xs:mutview<u32>, edit tags:mutview<u8>) !{spawn}
   invoke parallel set_data(edit xs[1..]) | set_tags(edit tags)?
 

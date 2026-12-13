@@ -159,7 +159,7 @@ private def windows (paint : Checked) : Result Unit := do
   let selected := split.code.zipIdx.find? fun (x,_) => x matches .step (.call ..) ..
   let some (.step (.call _ _ xs ws) ..,pc) := selected | throw "missing window call"
   let overlap := ws.map fun w => {w with start := .lit 0}
-  if decide (Interleaving.Hosted.Selections paint.records split pc halves xs overlap) then
+  if decide (Interleaving.Hosted.Selections paint split pc halves xs overlap) then
     throw "an overlapping pair acquired exclusive access"
 
 private def visitor : Result Unit := do

@@ -315,6 +315,12 @@ left right := rows[..cut], edit rows[cut..]
 The cut counts elements in `rows`. Either side can be empty. If `cut`
 exceeds `rows.len`, neither loan escapes.
 
+[`fork_sides`](access.vive) calls a generic split, selects the same
+packet field on each side and passes both to a helper that starts the
+workers. `workerSeparation` checks that every successful split returns
+disjoint ranges. It follows the fields back to those ranges. An empty
+side or invalid packet refuses the selection before either worker starts.
+
 Write [`import std.byte_views (byte_views_mut)`](../../../std/byte_views.vive) to borrow two
 parts of one allocation in a single call. [`mark_regions`](access.vive)
 uses a table of 32-bit tags followed by a table of 64-bit values.

@@ -22,8 +22,8 @@ theorem Apart.bounds (apart : Apart u v) (src : n ≤ u.length) (dst : n ≤ v.l
     apply apart u.region (max u.start v.start) <;> simp only [covers,same,true_and] <;> omega
   · exact .inl same
 
-def Separate (s : Slots) (i j : Nat) :=
-  ∀ x y, s[i]! = some (.byteView x) → s[j]! = some (.byteView y) → Apart x y
+def Separate (s : Slots) (i j : Nat) (width := 1) :=
+  ∀ x y, s[i]! = some (.byteView x) → s[j]! = some (.byteView y) → Apart (ByteOrigin.extent x width) (ByteOrigin.extent y width)
 
 theorem Separate.retain (h : Separate s a b) (left : t[a]? = s[a]?) (right : t[b]? = s[b]?) : Separate t a b := by
   unfold Separate at *
@@ -53,8 +53,9 @@ def Split (args : List Nat) (ws : List CallWindow) (i j : Nat) :=
     ∃ x ∈ ws, ∃ y ∈ ws, x.position = i ∧ y.position = j ∧ windowsApart (some x) (some y)
 instance : Decidable (Split xs ws i j) := by unfold Split; infer_instance
 
-theorem Split.call (h : Split xs ws i j) (bytes : Bytes ws i j) (same : xs[i]! = xs[j]!) (done : prepareCall s xs ws = .ok (some (actual,parents))) :
-    Separate actual i j := by
+theorem Split.call (h : Split xs ws i j) (units : ∀ w ∈ ws, w.position = i ∨ w.position = j → w.stride = n)
+    (same : xs[i]! = xs[j]!) (done : prepareCall s xs ws = .ok (some (actual,parents))) :
+    Separate actual i j n := by
   obtain ⟨fit,unique,x,mx,y,my,rfl,rfl,apart⟩ := h
   rcases prepare_exact ws (preparedInputs done fit) unique with denied|⟨_,_,eq,slices⟩
   · rw [done] at denied; cases denied
@@ -67,7 +68,7 @@ theorem Split.call (h : Split xs ws i j) (bytes : Bytes ws i j) (same : xs[i]! =
   cases Value.byteView.inj (Option.some.inj (lu.symm.trans at_u))
   cases Value.byteView.inj (Option.some.inj (rt.symm.trans at_t))
   intro r pos l h
-  exact Portion.apart (a := some x) (b := some y) (n := 1) one two (by simpa using bytes x mx (.inl rfl))
-    (by simpa using bytes y my (.inr rfl)) apart l h
+  exact Portion.apart (a := some x) (b := some y) (n := n) one two (by simpa using units x mx (.inl rfl))
+    (by simpa using units y my (.inr rfl)) apart l h
 
 end Vive.Core.Native.Transfers.Separation

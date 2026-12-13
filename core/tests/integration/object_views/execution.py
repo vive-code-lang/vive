@@ -52,6 +52,11 @@ def inline_arrays(dll, probe):
     tags = envelope[:13] + bytes([91]) + envelope[14:]
     relay(envelope * 4, (1, 1), 2, envelope * 2 + data + tags)
     relay(envelope + malformed, (0, 0), None, envelope + malformed)
+    sides = probe('fork_sides', word, word)
+    painted = body + envelope[16:]
+    sides(envelope * 3, (2,), 3, painted + envelope + painted)
+    sides(envelope * 3, (3,), None, envelope * 3)
+    sides(envelope + malformed, (1,), None, envelope + malformed)
 
     write = probe('edit_fields', word, word, word)
     left = struct.pack('=I', 11) + envelope[4:]

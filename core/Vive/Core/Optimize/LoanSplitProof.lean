@@ -5,6 +5,7 @@ import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Native.Transfers.Separation.Views
 import Vive.Core.CallFrameProof
 import Vive.Core.Reference.Interleaving.ByteSteps
+import Vive.Core.Reference.Interleaving.Layouts
 
 namespace Vive.Core.LoanSplit
 open Reference Native.Transfers.Separation Analysis.Reachable
@@ -105,10 +106,18 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     · subst a; exact law
     · contradiction
 
-def Descends (parent child : Option Value) : Prop :=
-  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ ByteOrigin.Within p c
+def Descends (parent child : Option Value) (width := 1) : Prop :=
+  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧
+    ByteOrigin.Within (ByteOrigin.extent p width) (ByteOrigin.extent c width)
 
-theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := by
+private theorem Descends.widen (h : Descends x y) (pos : 0 < width) : Descends x y width := by
+  intro child seen
+  obtain ⟨parent,given,sub⟩ := h child seen
+  refine ⟨parent,given,?_⟩
+  rw [ByteOrigin.extent_scale,ByteOrigin.extent_scale]
+  exact Interleaving.Objects.scaled sub width width pos (Nat.le_refl _)
+
+theorem Descends.trans (a : Descends x y n) (b : Descends y z n) : Descends x z n := by
   intro c hc
   obtain ⟨p,hp,child⟩ := b c hc
   obtain ⟨v,hv,parent⟩ := a p hp
@@ -190,21 +199,26 @@ theorem returned (ok : lent q xs ws i dst)
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
 private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
-    (arg : xs[i]? = some parent) (bytes : ∀ w ∈ ws, w.position = i → w.stride = 1) : Descends s[parent]! actual[i]! := by
+    (arg : xs[i]? = some parent) (units : ∀ w ∈ ws, w.position = i → w.stride = n) : Descends s[parent]! actual[i]! n := by
   intro child live
   have at_ : actual[i]? = some (some (.byteView child)) := by
     cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
     simp [live]
-  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (bytes w hit at_))
+  exact prepare_byte_view prep arg at_ (fun w hit at_ => Nat.le_of_eq (units w hit at_))
 
 /-- Each child is inside the original lender, even through further narrows.
     Distinct lenders alone would not prove disjointness. -/
-def Children (parent left right : Option Value) :=
-  Descends parent left ∧ Descends parent right ∧ ∀ x y, left = some (.byteView x) →
-    right = some (.byteView y) → x.span.disjoint y.span
+def ChildrenAt (width : Nat) (parent left right : Option Value) :=
+  Descends parent left width ∧ Descends parent right width ∧ ∀ x y, left = some (.byteView x) →
+    right = some (.byteView y) → (ByteOrigin.extent x width).span.disjoint (ByteOrigin.extent y width).span
 
-private theorem separate {parent : Option Value} (apart : Separate u i j) (a : Descends parent u[i]!) (b : Descends parent u[j]!)
-    (l : Descends u[i]! x) (r : Descends u[j]! y) : Children parent x y := by
+abbrev Children := ChildrenAt 1
+
+private theorem separate {parent : Option Value} (pos : 0 < width) (apart : Separate u i j width)
+    (a : Descends parent u[i]! width) (b : Descends parent u[j]! width)
+    (l : Descends u[i]! x) (r : Descends u[j]! y) : ChildrenAt width parent x y := by
+  have l := l.widen pos
+  have r := r.widen pos
   refine ⟨a.trans l,b.trans r,?_⟩
   intro x y hx hy
   obtain ⟨v,left,lo⟩ := l x hx
@@ -215,29 +229,29 @@ private theorem separate {parent : Option Value} (apart : Separate u i j) (a : D
   have same := congrArg Prod.fst eq
   have cell := congrArg Prod.snd eq
   simp only [Memory.Span.addr,ByteView.span] at *
-  exact apart _ _ left right v.region (v.start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
-private theorem splitCall (accepted : s.windows q xs a b)
+  exact apart _ _ left right _ ((ByteOrigin.extent v width).start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
+private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
     (run : Provider.History p policy grant q (entrySlots q args) ret values)
     (exit : q.code[ret]? = some (.ret true)) :
-    Holds s Children src (restoreArgs (moveArgs src xs) xs (restoreParents parents values)) .issued := by
+    Holds s (ChildrenAt width) src (restoreArgs (moveArgs src xs) xs (restoreParents parents values)) .issued := by
   simp only [windows,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,bne_iff_ne] at accepted
   obtain ⟨⟨⟨⟨⟨⟨aw,bw⟩,ne⟩,left⟩,right⟩,apart⟩,facts⟩ := accepted
-  have bytes : ∀ w ∈ [a,b], w.stride = 1 := by simp [aw,bw]
+  have units : ∀ w ∈ [a,b], w.stride = width := by simp [aw,bw]
   have l := (List.getElem?_eq_some_iff.mp left).1
   have r := (List.getElem?_eq_some_iff.mp right).1
   have split : Split xs [a,b] a.position b.position :=
     ⟨by simp [l,r],by simp [ne],a,by simp,b,by simp,rfl,rfl,apart⟩
-  have separated := split.call (fun w hit _ => bytes w hit) (by simp [left,right]) prep
+  have separated := split.call (fun w hit _ => units w hit) (by simp [left,right]) prep
   rcases facts with ⟨x,y⟩ | ⟨x,y⟩
-  · exact separate separated (narrowed prep left (fun w hit _ => bytes w hit)) (narrowed prep right (fun w hit _ => bytes w hit))
+  · exact separate pos separated (narrowed prep left (fun w hit _ => units w hit)) (narrowed prep right (fun w hit _ => units w hit))
       (returned x prep l run exit) (returned y prep r run exit)
-  · have swapped : Separate args b.position a.position :=
+  · have swapped : Separate args b.position a.position width :=
       fun x y hx hy r i m n => separated y x hy hx r i n m
-    exact separate swapped (narrowed prep right (fun w hit _ => bytes w hit)) (narrowed prep left (fun w hit _ => bytes w hit))
+    exact separate pos swapped (narrowed prep right (fun w hit _ => units w hit)) (narrowed prep left (fun w hit _ => units w hit))
       (returned x prep r run exit) (returned y prep l run exit)
 
-private theorem inspected (s : LoanSplit) : Valid s p (s.issues p.findProc?) Children := by
+private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (ChildrenAt width) := by
   refine ⟨?_,?_,?_⟩
   · intro policy grant op u v made executed
     unfold issues at made
@@ -246,7 +260,7 @@ private theorem inspected (s : LoanSplit) : Valid s p (s.issues p.findProc?) Chi
       | primitive raw _ => cases raw
       | call prep found run exit =>
         simp only [found,Option.any_some] at made
-        exact splitCall made prep run exit
+        exact splitCall pos made prep run exit
     · contradiction
   · intro name ts xs ws q made found
     unfold issues at made
@@ -261,6 +275,27 @@ private theorem inspected (s : LoanSplit) : Valid s p (s.issues p.findProc?) Chi
   · intro d op u ok v seen
     cases seen <;> rfl
 
+/-- Every successful publication of this pair keeps its two physical
+    footprints disjoint. Width counts bytes per represented element. -/
+theorem issued {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width) q)
+    (left : output? xs ws s.left = some l) (right : output? xs ws s.right = some r)
+    (done : prepareCall u xs ws = .ok (some (args,parents)))
+    (run : Provider.History p policy grant q (entrySlots q args) pc values)
+    (exit : q.code[pc]? = some (.ret true)) :
+    Separate (restoreArgs (moveArgs u xs) xs (restoreParents parents values)) l r width := by
+  intro a b x y region pos first last
+  have positive : 0 < width := by
+    cases width
+    · simp [Interleaving.covers,ByteOrigin.extent] at first
+      omega
+    · omega
+  have law := succeeds s (inspected positive s) accepted run exit
+  have apart := law.2.2 a b (published left done x) (published right done y)
+  simp only [Memory.Span.disjoint,ByteView.span,Interleaving.covers] at apart first last
+  rcases apart with h | h | h | h | h
+  · exact h (first.1.trans last.1.symm)
+  all_goals omega
+
 /-- At every successful return of the checked local split, the two observed
     views are within the incoming parent and disjoint, including empty views. -/
 theorem infer_sound (hit : infer p.findProc? q = some s)
@@ -269,7 +304,7 @@ theorem infer_sound (hit : infer p.findProc? q = some s)
     Children input[s.parent]! values[s.left]! values[s.right]! := by
   simp only [infer, Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
   obtain ⟨_,_,_,checked,rfl⟩ := hit
-  exact succeeds _ (inspected _) (by simpa [guard] using checked) run exit
+  exact succeeds _ (inspected Nat.zero_lt_one _) (by simpa [guard] using checked) run exit
 
 /-- A caller may have narrowed its input. Only the final writebacks of
     undisturbed child positions can receive the split. -/
@@ -284,7 +319,7 @@ theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
   rename_i bytes
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
   rw [entrySlots_value bound] at law
-  have src := narrowed done ha (fun w hit eq => by simpa [eq] using List.all_eq_true.mp bytes w hit)
+  have src := narrowed (n := 1) done ha (fun w hit eq => by simpa [eq] using List.all_eq_true.mp bytes w hit)
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),
     fun _ _ h j => law.2.2 _ _ (published hb done h) (published hc done j)⟩
