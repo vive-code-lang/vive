@@ -70,7 +70,7 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     unless ["fn","proc","implements"].contains head.text do continue
     let mut body := chars.starts[i+1]?.getD (last i)
     let mut stop := last i
-    if head.text == "fn" then
+    if head.text == "fn" || (head.text == "implements" && row[2]?.any (·.text == "(")) then
       let mut indented := false
       for j in [i+1:lines.size] do
         if rows[j]!.isEmpty then continue

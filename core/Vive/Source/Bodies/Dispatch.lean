@@ -55,7 +55,7 @@ def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (curr
     if isPlaceDeclaration slice then return some .places
     if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
-  if current.isNone && logicalHead slice then
+  if current.isNone then
     return match headers[row.number]? with
       | some header => some (.logical header)
       | none => none

@@ -8,6 +8,7 @@ import Vive.Compiler.Package.Reference
 import Vive.Compiler.LoopReport.Profiles
 import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
+import Vive.Core.Declarations.Checked
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
 import Vive.Compiler.Package.SourceContract
@@ -16,6 +17,11 @@ import Vive.JsonOutput
 namespace Vive.Compiler.Package
 open scoped TreeCodec
 open Lean Core
+
+def declarations (units : List Unit) : Result Declarations.Interface := do
+  let checked ← link units
+  let rows := Member.requirementsByName (units.flatMap (·.members))
+  return Declarations.ofChecked checked rows
 
 structure EditRequest extends SourceRequest where
   edits : String

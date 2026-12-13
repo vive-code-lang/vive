@@ -1891,7 +1891,7 @@ int main() {
 - Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
 - In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
-- For typed calls, list braced files under `surface` in a named `[[module]]`. An `interface` is optional. Quote dotted `[exports]` names.
+- A named `[[module]]` lists ordinary source files under `sources`. Quote dotted `[exports]` names. To share declarations across implementations, add an `interface` file.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
 - For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - For either form, `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Print C with `./vive export low.vive e vive_f`.
@@ -1910,8 +1910,7 @@ version = "1"
 [[module]]
 name = "rate"
 interface = "interface.vive"
-surface = ["policy.vive"]
-core = ["divide.vive"]
+sources = ["divide.vive", "policy.vive"]
 
 [exports]
 "rate.bounded" = "vive_rate"
@@ -1920,12 +1919,8 @@ core = ["divide.vive"]
 `ratio/interface.vive`
 
 ```vive
-module rate;
-pub domain Word = word;
-sum Division { Quotient(Word), Invalid }
-divide(n d:Word) -> Division
-    exits ok(q) = Quotient(q), err() = Invalid;
-pub bounded(n d cap:Word) -> Word;
+fn divide(n d:word) -> q:word
+pub fn bounded(n d cap:word):word
 ```
 
 `ratio/divide.vive`
@@ -1941,19 +1936,13 @@ end
 `ratio/policy.vive`
 
 ```vive
-module rate;
-implements bounded(n, d, cap) {
-    match divide(n, d) {
-        Quotient(q) => {
-            if q > cap return cap;
-            return q;
-        }
-        Invalid => { return cap; }
-    }
-}
+implements bounded(value, divisor, cap)
+  match try divide(value, divisor)
+    ok(q) => return min(q, cap)
+    err => return cap
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `./vive surface run` takes typed arguments and reports `value`. The interface maps exits to alternatives. Implementations inherit types. Export with `pub`.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The private declaration of `divide` is visible inside `rate`. A caller in another package imports `rates.rate`. It can name the inputs to `bounded` as `n`, `d` and `cap`. Implementations inherit types, permissions, defaults, both exits and loan origins from the declaration.
 
 ### Call existing C code
 

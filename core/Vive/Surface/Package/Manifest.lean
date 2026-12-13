@@ -1,47 +1,72 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Manifest.Traversal
-import Vive.Source.Module
+import Vive.Surface.Package.Archive
+import Vive.Surface.ModuleGraph
 
-/-! Read canonical package paths, editor buffers and physical headers.
-    The same manifest traversal enrolls each acquired declaration. -/
+/-! A manifest assigns files to modules. Source discovery, lexical binding
+    and body lowering use the ordinary file reader for every source. -/
 namespace Vive.Surface.Package
-open Lean
+open Lean System
 
-namespace Manifest
+structure ModuleSpec where
+  name : String
+  «interface» : Option String := none
+  sources : List String
+  deriving FromJson
 
-def readFile (overlay : Std.HashMap String String) (root : System.FilePath) (identity file : String) : IO (String × String) := do
-  let path := root / file
-  let canonical ← ModuleGraph.overlayPath path
-  unless canonical.toString.startsWith (root.toString ++ "/") do
-    throw (IO.userError s!"{path}: source lies outside package {identity}")
-  let contents ← (overlay[canonical.toString]?).elim (IO.FS.readFile canonical) pure
-  return (canonical.toString,contents)
+def ModuleSpec.files (s : ModuleSpec) := s.interface.toList ++ s.sources
 
-def physicalFiles (identity : String) (read : String → IO (String × String)) (specs : List ModuleSpec)
-    (choices : Source.Implementations) (overlay : Std.HashMap String String)
-    (templates : Frame.DeclarationFamilies := {}) (deps : Scope := {}) : IO PhysicalFiles := do
-  let mut text := {}
-  let mut sources := []
+structure Inputs where
+  identity : String
+  directory : String
+  scope : Scope := {}
+  roots : Array FilePath := #[]
+  owners : Std.HashMap String String := {}
+  interfaces : Std.HashMap String String := {}
+
+def Inputs.modules (i : Inputs) : Std.HashMap String Source.FileExports :=
+  i.scope.names.map fun _ origin => i.scope.modules[origin]!.exports
+
+/-- A bundled declaration keeps its identity when another client selects
+    its defining file directly instead of reaching it through a reexport. -/
+def Inputs.symbol (i : Inputs) (path name : String) : String :=
+  match i.owners[path]? with
+  | some owner => memberName i.identity owner name
+  | none =>
+    let file := path.drop i.directory.length
+    if i.identity == "std@1" then memberName i.identity ((file.dropRight 5).replace "/" ".") name
+    else physicalName [i.identity,"",file,name]
+
+def importedScope (external : List Json) (dependencies : List (String × String)) : Result Scope := do
+  let aliases := Std.HashMap.ofList (dependencies.map Prod.swap)
+  let mut scope : Scope := {}
+  for value in external do
+    let m ← Interface.fromApi value
+    scope := {scope with modules := scope.modules.insert m.origin m}
+    if let some alias := aliases[m.package]? then
+      scope := {scope with names := scope.names.insert (m.under alias) m.origin}
+    else if let some name := aliases[m.origin]? then
+      scope := {scope with names := scope.names.insert name m.origin}
+  return scope
+
+def inputFiles (root : FilePath) (identity : String) (ordinary : List String)
+    (specs : List ModuleSpec) (external : List Json) (dependencies : List (String × String)) : IO Inputs := do
+  let scope ← IO.ofExcept (importedScope external dependencies)
+  let mut inputs : Inputs := {identity, directory := root.toString ++ "/", scope}
+  let specs := if ordinary.isEmpty then specs else {name := "",sources := ordinary} :: specs
   for spec in specs do
-    for disk in spec.core.getD [] do
-      let src ← read disk
-      text := text.insert disk src
-      sources := src :: sources
-  let locals := specs.flatMap fun spec => [spec.name,(spec.owner identity).qualifiedName]
-  let modules := deps.names.fold (fun seen n _ => seen.insert n) (Std.HashSet.ofList locals)
-  return ⟨text,← Source.declarationHeaders sources choices overlay templates modules⟩
-
-end Manifest
-
-/-- Parse each manifest unit once, with the authority of its declaring module. Both
-    the lexical and canonical file names enter the incremental cache's input set. -/
-def inputFiles (root : System.FilePath) (identity : String) (ordinary : List String)
-    (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {})
-    (overlay : Std.HashMap String String := {}) (templates : Frame.DeclarationFamilies := {}) : IO Inputs := do
-  let root ← IO.FS.realPath root
-  let dep ← Manifest.checked (Manifest.dependencies external)
-  let read := Manifest.readFile overlay root identity
-  let physical ← Manifest.physicalFiles identity read specs choices overlay templates dep
-  Manifest.load ⟨root,identity,read,physical⟩ ordinary specs dep
+    let m : Interface := ⟨identity,spec.name,{}⟩
+    if inputs.scope.modules.contains m.origin then
+      throw (IO.userError s!"{identity}: duplicate module '{m.name}'")
+    inputs := {inputs with scope := inputs.scope.add m true}
+    for file in spec.files do
+      let requested := root / file
+      let path := (← ModuleGraph.overlayPath requested).toString
+      unless path.startsWith inputs.directory do
+        throw (IO.userError s!"{requested}: source lies outside package '{identity}'")
+      if inputs.owners.contains path then throw (IO.userError s!"{identity}: duplicate source {file}")
+      inputs := {inputs with roots := inputs.roots.push requested, owners := inputs.owners.insert path spec.name}
+      if spec.interface == some file then
+        inputs := {inputs with interfaces := inputs.interfaces.insert spec.name path}
+  return inputs
 
 end Vive.Surface.Package
