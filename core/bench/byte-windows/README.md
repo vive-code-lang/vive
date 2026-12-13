@@ -19,7 +19,7 @@ Window admission and an ordinary callee refusal reach the same label. The checke
 From `core/`, run:
 
 ```sh
-lake env lean --run bench/byte-windows/Reference.lean tests/fixtures/media/png.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run bench/byte-windows/Reference.lean tests/fixtures/media/png.vive
 python3 bench/byte-windows/native.py --sanitize
 ```
 

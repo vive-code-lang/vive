@@ -1,7 +1,7 @@
 # The callback borrows one byte window for the duration of the call.
-method visit_byte<P> in state:P logical:word cell:mutbytes code?:word ok = err = code
+pub method visit_byte<P> in state:P logical:word cell:mutbytes code?:word ok = err = code
 
-private proc walk<P> in root:mutbytes first:word count:word state:P code?:word ok = err = code
+proc walk<P> in root:mutbytes first:word count:word state:P code?:word ok = err = code
   locals index:word remain:word cell:mutbytes
   set index first
   set remain count
@@ -26,8 +26,8 @@ complete:
   return ok
 end
 
-private record Paint value:word stop:word visits:word index_trace:word
-private proc paint in state:Paint logical:word cell:mutbytes code?:word ok = err = code
+pub opaque record Paint value:word stop:word visits:word index_trace:word
+proc paint in state:Paint logical:word cell:mutbytes code?:word ok = err = code
   locals value:word stop:word visits:word index_trace:word
   unpack state value stop visits index_trace
   add visits visits 1
@@ -48,7 +48,7 @@ done:
 end
 bind visit_byte<Paint> paint
 
-proc paint_range in root:mutbytes first:word count:word value:word stop:word tag?:word payload?:word visits?:word trace?:word ok = tag payload visits trace err =
+pub proc paint_range in root:mutbytes first:word count:word value:word stop:word tag?:word payload?:word visits?:word trace?:word ok = tag payload visits trace err =
   locals state:Paint code:word v:word s:word
   set v value
   set s stop

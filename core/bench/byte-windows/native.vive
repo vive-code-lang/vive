@@ -1,4 +1,4 @@
-private proc step in src:bytes dst:mutbytes mode:word result?:word ok = result err =
+proc step in src:bytes dst:mutbytes mode:word result?:word ok = result err =
   locals first:word n:word
   bytes.load first src 0 ?
   bytes.store dst 0 first ?
@@ -13,12 +13,12 @@ good:
   return ok
 end
 
-private proc nested in src:bytes dst:mutbytes mode:word result?:word ok = result err =
+proc nested in src:bytes dst:mutbytes mode:word result?:word ok = result err =
   call step src[1,2] dst[1,2] mode result ?
   return ok
 end
 
-proc projected in src:bytes dst:mutbytes offset:word count:word mode:word result?:word ok = result err =
+pub proc projected in src:bytes dst:mutbytes offset:word count:word mode:word result?:word ok = result err =
   locals a:word b:word
   call nested src[offset,count] dst[2,count] mode result ?
   bytes.len a src
@@ -30,7 +30,7 @@ proc projected in src:bytes dst:mutbytes offset:word count:word mode:word result
   return ok
 end
 
-private proc lengths in src:bytes dst:mutbytes result?:word ok = result err =
+proc lengths in src:bytes dst:mutbytes result?:word ok = result err =
   locals a:word b:word
   bytes.len a src
   bytes.len b dst
@@ -39,12 +39,12 @@ private proc lengths in src:bytes dst:mutbytes result?:word ok = result err =
   return ok
 end
 
-proc measure in src:bytes dst:mutbytes a:word n:word b:word m:word result?:word ok = result err =
+pub proc measure in src:bytes dst:mutbytes a:word n:word b:word m:word result?:word ok = result err =
   call lengths src[a,n] dst[b,m] result ?
   return ok
 end
 
-private proc scatter in left:mutbytes right:mutbytes flag:word result?:word ok = result err =
+proc scatter in left:mutbytes right:mutbytes flag:word result?:word ok = result err =
   locals width:word
   bytes.store left 1 81 ?
   bytes.store right 0 91 ?
@@ -55,7 +55,7 @@ private proc scatter in left:mutbytes right:mutbytes flag:word result?:word ok =
   return ok
 end
 
-proc siblings in dst:mutbytes flag:word result?:word ok = result err =
+pub proc siblings in dst:mutbytes flag:word result?:word ok = result err =
   locals parent:word
   call scatter dst[1,2] dst[3,2] flag result ?
   bytes.len parent dst
@@ -63,12 +63,12 @@ proc siblings in dst:mutbytes flag:word result?:word ok = result err =
   return ok
 end
 
-proc empty_siblings in dst:mutbytes result?:word ok = result err =
+pub proc empty_siblings in dst:mutbytes result?:word ok = result err =
   call lengths dst[0,0] dst[0,0] result ?
   return ok
 end
 
-proc empty_whole in dst:mutbytes offset:word result?:word ok = result err =
+pub proc empty_whole in dst:mutbytes offset:word result?:word ok = result err =
   locals a:word b:word
   call lengths dst[offset,0] dst a ?
   call lengths dst dst[offset,0] b ?
@@ -76,7 +76,7 @@ proc empty_whole in dst:mutbytes offset:word result?:word ok = result err =
   return ok
 end
 
-private proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
+proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
   locals x:word y:word
   bytes.load x a 0 ?
   bytes.load y b 0 ?
@@ -84,7 +84,7 @@ private proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
   return ok
 end
 
-proc shared in buf:mutbytes sum?:word ok = sum err =
+pub proc shared in buf:mutbytes sum?:word ok = sum err =
   call read_pair<word> buf[0,2] buf[1,2] sum ?
   bytes.store buf 0 sum else unexpected
   return ok
@@ -93,20 +93,20 @@ unexpected:
   return err
 end
 
-private proc reassign in dst:mutbytes start:word n?:word ok = n err =
+proc reassign in dst:mutbytes start:word n?:word ok = n err =
   set start 0
   bytes.store dst 0 88 ?
   bytes.len n dst
   return ok
 end
 
-proc captured in dst:mutbytes start:word width:word result?:word ok = result err =
+pub proc captured in dst:mutbytes start:word width:word result?:word ok = result err =
   call reassign dst[start,width] start result ?
   add result result start
   return ok
 end
 
-private proc holding in dst:mutbytes value:owner flag:word result?:word ok = result err =
+proc holding in dst:mutbytes value:owner flag:word result?:word ok = result err =
   locals w:word
   owner.load w value 0 ?
   bytes.store dst 0 w ?
@@ -118,7 +118,7 @@ ordinary:
   return ok
 end
 
-proc custody in dst:mutbytes a:word n:word flag:word result?:word ok = result err =
+pub proc custody in dst:mutbytes a:word n:word flag:word result?:word ok = result err =
   locals held:owner
   owner.from held 90 ?
   call holding dst[a,n] held flag result else cleanup
@@ -130,7 +130,7 @@ cleanup:
 end
 
 # A refusal leaves preceding writes intact, including in the second inner lap.
-proc nested_prefix in src:bytes dst:mutbytes rows:word start:word stop:word count?:word ok = count err =
+pub proc nested_prefix in src:bytes dst:mutbytes rows:word start:word stop:word count?:word ok = count err =
   locals row:word index:word pos:word byte:word value:word
   set row 0
   set pos 0

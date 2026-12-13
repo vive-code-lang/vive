@@ -1,6 +1,6 @@
 # Exchange two equal-sized consecutive blocks in place. Each half is passed
 # to ordinary separately writable library code.
-private proc exchange in left:mutbytes right:mutbytes count:word ok = err =
+proc exchange in left:mutbytes right:mutbytes count:word ok = err =
   locals i:word a:word b:word
   set i 0
 loop:
@@ -15,20 +15,20 @@ done:
   return ok
 end
 
-proc swap_adjacent in buf:mutbytes width:word exchanged?:word ok = exchanged err =
+pub proc swap_adjacent in buf:mutbytes width:word exchanged?:word ok = exchanged err =
   call exchange buf[0,width] buf[width,width] width ?
   set exchanged width
   return ok
 end
 
-private proc exchange_after in left:mutbytes suffix:mutbytes gap:word width:word ok = err =
+proc exchange_after in left:mutbytes suffix:mutbytes gap:word width:word ok = err =
   call exchange left suffix[gap,width] width ?
   return ok
 end
 
 # A caller with independent positions uses this checked API. The one ordering
 # precondition is tested before either block can be touched.
-proc swap_after in buf:mutbytes width:word right:word exchanged?:word ok = exchanged err =
+pub proc swap_after in buf:mutbytes width:word right:word exchanged?:word ok = exchanged err =
   locals gap:word rest:word
   le width right ?
   sub gap right width

@@ -7,12 +7,12 @@ from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-UNSAFE = '''private proc consume in buf:bytes item:owner out?:word ok buf out err buf
+UNSAFE = '''proc consume in buf:bytes item:owner out?:word ok buf out err buf
   drop item
   bytes.load out buf 0 ?
   return ok
 end
-proc caller in buf:bytes start:word size:word out?:word ok = out err =
+pub proc caller in buf:bytes start:word size:word out?:word ok = out err =
   locals item:owner
   owner.from item 9 ?
   call consume buf[start,size] item out else refused
@@ -22,10 +22,10 @@ end
 '''
 
 # Sorting by start encounters b and c first. The source diagnostic should name a and d.
-OVERLAPS = '''private proc use in a:mutbytes b:mutbytes c:mutbytes d:mutbytes ok = err =
+OVERLAPS = '''proc use in a:mutbytes b:mutbytes c:mutbytes d:mutbytes ok = err =
   return ok
 end
-proc caller in buf:mutbytes ok = err =
+pub proc caller in buf:mutbytes ok = err =
   call use buf[8,2] buf[0,2] buf[1,2] buf[9,2] ?
   return ok
 end
