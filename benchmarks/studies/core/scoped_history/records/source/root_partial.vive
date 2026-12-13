@@ -1,4 +1,4 @@
-proc root_partial in data:bytes unused:bytes pos:word limit:word answer?:word ok = answer err =
+pub proc root_partial in data:bytes unused:bytes pos:word limit:word answer?:word ok = answer err =
   locals value:word addr:word
 head:
   lt pos limit else done

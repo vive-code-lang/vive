@@ -47,10 +47,10 @@ def main():
     with TemporaryDirectory() as tmp:
         for name, offset in (("alpha", 11), ("beta", 15)):
             (Path(tmp) / f"{name}.vive").write_text(
-                f"module {name}; pub domain W = 0..99; pub compute(x:W) -> W => {offset} + x;")
+                f"pub domain W = 0..=99\npub fn compute(x:W):W => {offset} + x\n")
         source = Path(tmp) / "caller.vive"
-        source.write_text("import alpha as a\nimport beta as b\nfn caller(x:word) -> word\n"
-                          "  first := a.compute(x)?\n  return first +% b.compute(x)?\n")
+        source.write_text("import alpha as a\nimport beta as b\npub fn caller(x:word):word\n"
+                          "  first := word(a.compute(a.W(x))?)\n  return first +% word(b.compute(b.W(x))?)\n")
         status, shared = report(binary, source, "caller", "compute", "c")
         assert status == 0 and {p["source"] for p in shared["profiles"]} == {"compute"}, shared
         workers = [s["symbol"] for s in shared["sourceInstances"] if s["source"] == "compute"]
@@ -60,7 +60,7 @@ def main():
             assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
 
         # An unused declaration with the same spelling cannot own a generated worker.
-        body = "proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
+        body = "pub proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
         source.write_text(body)
         status, plain = report(binary, source, "digest", "digest", "c")
         assert status == 0, plain
@@ -101,12 +101,12 @@ def main():
 
     with TemporaryDirectory() as tmp:
         maps = Path(tmp) / "maps.vive"
-        maps.write_text("""private proc mix in sample:word bias:word ok = err =
+        maps.write_text("""proc mix in sample:word bias:word ok = err =
   xor sample sample bias
   return ok
 end
-map widen u8 u16be mix with word
-map swap u16le u16be mix with word
+pub map widen u8 u16be mix with word
+pub map swap u16le u16be mix with word
 """)
         for root, identity in [("widen", False), ("swap", True)]:
             offer, = selected(binary, maps, root)
@@ -117,7 +117,7 @@ map swap u16le u16be mix with word
         # All rows are edge strips. A single rectangle preflight still wins.
         rows.write_text("""places: word
 arithmetic wrapping
-fn permute src:bytes edit dst:mutbytes
+pub fn permute(src:bytes, edit dst:mutbytes)
   for x in ..7
     for y in ..13
       dst.u32le[@64*x + 4*y] = src.u32le[@28*y + 4*x]
@@ -126,19 +126,19 @@ fn permute src:bytes edit dst:mutbytes
         # An unselected helper arm can loop. The comparison still has
         # a forward join when the caller selects minimum.
         rows.write_text("""places: word
-private combine which a b =>
+fn combine(which a b):word
   if which == 0
-    i = a
+    i := a
     while i > b
       i >>= 1
     return i
   if which == 1 return if b < a then b else a
   fail
-fn minimum edit bank:mutbytes src dst limit how =>
-  state = 65535
+pub fn minimum(edit bank:mutbytes, src dst limit how):word
+  state := 65535
   for i in ..limit
-    x = bank.u16le[@src +% 2 *% i]
-    if !i then state = x
+    x := bank.u16le[@src +% 2 *% i]
+    if i == 0 then state = x
     else state = combine(how state x)?
     bank.u16le[@dst +% 2 *% i] = state & 65535
   return state
@@ -148,15 +148,15 @@ fn minimum edit bank:mutbytes src dst limit how =>
         for guard in ("", "  guard src.len == 288, dst.len == 144, lut.len == 256"):
             rows.write_text(f"""places: word
 arithmetic wrapping
-private fn difference a b => a ^ b
-fn combine src lut:bytes edit dst:mutbytes
+fn difference(a b):word => a ^ b
+pub fn combine(src lut:bytes, edit dst:mutbytes)
 {guard}
   for row in ..3
     for i in ..12
-      from = row * 96 + 4 * i
-      to = row * 48 + 4 * i
-      value = src.u32le[@from]
-      key = (value >> 24) | ((value & 255) != 0)
+      from := row * 96 + 4 * i
+      to := row * 48 + 4 * i
+      value := src.u32le[@from]
+      key := (value >> 24) | word((value & 255) != 0)
       dst.u32le[@to] = difference(lut[key], src.u32le[@from + 48])?
 """)
             clipped = any(o["kind"] == "lanes" for o in selected(binary, rows, "combine"))
