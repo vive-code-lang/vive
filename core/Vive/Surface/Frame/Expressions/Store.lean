@@ -225,17 +225,20 @@ def fieldSequence : Compile Unit := do
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
-private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Option Token) (rhs : Expr) : Compile Unit := do
+private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Option Token)
+    (rhs? : Option Expr) (supply : String → Compile Unit) : Compile Unit := do
   let root ← writablePlace t
   let steps := path.steps
   let target := path.ty
   let (indices,value) ← Observe.group do
-    let indices ← captureIndices steps (some rhs)
+    let indices ← captureIndices steps rhs?
     let value ← freshSlot target
-    let expr := match op with
-      | none => rhs
-      | some o => .binary o (selectedAt indices lhs indices.size) rhs
-    expressionTo value expr
+    if let some rhs := rhs? then
+      let expr := match op with
+        | none => rhs
+        | some o => .binary o (selectedAt indices lhs indices.size) rhs
+      expressionTo value expr
+    else supply value
     return (indices,value)
   if steps[0]?.any (·.kind == "view") then
     accessView t.toSite root target steps (fun i _ => pure indices[i]!) .write value
@@ -253,7 +256,7 @@ private def writableProjection (lhs : Expr) : Compile Unit := do
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
-def store : Compile Unit := do
+def store (supply : String → Compile Unit) : Compile Unit := do
   let t ← peek
   let target ← syntaxP (valueExpression 12)
   if target.indexedMethodCall then
@@ -262,22 +265,38 @@ def store : Compile Unit := do
     return
   let lhs := match target with | .propagate _ p => p | _ => target
   writableProjection lhs
-  let (op,rhs) ← syntaxP Logical.Updates.writeValue
-  expect ";"
+  let s ← get
+  let (op,rhs?) ← if Logical.Layout.Line.valueSource s.cursor.tokens (s.cursor.pos+1) then do
+      expect "="
+      pure (none,none)
+    else do
+      let (op,rhs) ← syntaxP Logical.Updates.writeValue
+      expect ";"
+      pure (op,some rhs)
   if let some path ← indexedPath? lhs then
-    return ← storeIndexed (← placeToken t path.base) lhs path op rhs
+    return ← storeIndexed (← placeToken t path.base) lhs path op rhs? supply
   let lhs := (← fixedPacket? lhs).getD lhs
   let .index parent site index := lhs | do
     let dst ← writablePlace (← placeToken t lhs)
-    expressionTo dst (Surface.Parser.updated op lhs rhs)
+    if let some rhs := rhs? then expressionTo dst (Surface.Parser.updated op lhs rhs)
+    else supply dst
   let cell ← packedIndex? parent index
   let endian := cell.bind (·.order?)
   let index := cell.elim index (·.pos)
   let prepare := fun (src : Expr) => do
     let (endian,idx,v) ← Observe.group do
-      let endian ← endian.mapM fun order => do hold order (← evaluator.wordInput order) (mayEdit index || mayEdit rhs)
-      let raw ← holdBefore index (← evaluator.coordinateInput index) rhs
+      let endian ← endian.mapM fun order => do hold order (← evaluator.wordInput order) (mayEdit index || rhs?.elim true mayEdit)
+      let offset ← evaluator.coordinateInput index
+      let raw ← rhs?.elim (hold index offset true) (holdBefore index offset)
       let idx ← cellOffset site (cell.elim 1 (·.stride)) raw
+      let precision := cell.bind (·.layout.precision)
+      let rhs ← match rhs? with
+        | some rhs => pure rhs
+        | none => do
+          let value ← freshSlot (precision.elim "word" (·.spelling))
+          let opening ← peek
+          supply value
+          pure (Expr.name (opening.toSite.token value))
       let mut expr := rhs
       if let some o := op then
         let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
@@ -289,7 +308,7 @@ def store : Compile Unit := do
               .call p.tag.methodSuffix #[src,selector]
           Expr.index base site position.atByte
         expr := .binary o old rhs
-      let v ← (cell.bind (·.layout.precision)).elim (evaluator.wordInput expr) (floatPayload expr)
+      let v ← precision.elim (evaluator.wordInput expr) (floatPayload expr)
       return (endian,idx,v)
     return fun (write : FieldWriter) => do
       match cell with

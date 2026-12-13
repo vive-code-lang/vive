@@ -219,13 +219,12 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
   let forms ← d.body.zipIdx.mapM fun (line,pc) => statement p operands line (prepared.callAt pc)
   let d := {d with args := d.args.map (Slot.resolveUses p.records), locals := d.locals.map (Slot.resolveUses p.records)}
-  -- The source refusal continuation is an ordinary return, shared with
-  -- the first explicit refusal when present.
-  let (d,forms) := if forms.any (· matches .effect _ .propagate) && !forms.any (· matches .halt false) then
+  -- Keep propagation outside every operand lifetime in the lexical schedule.
+  let (d,forms) := if forms.any (· matches .effect _ .propagate) && (refusalExit? forms).isNone then
       ({d with body := d.body.push {location := origin,content := ["return","err"]}},forms.push (.halt false))
     else (d,forms)
   let labels := Std.HashMap.ofList d.labels
-  let propagated := forms.findIdx? (· matches .halt false)
+  let propagated := refusalExit? forms
   let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
   let reads ← o.reads.toList.mapM fun r => do
     return (⟨← operands.index r.place,← operands.index r.saved,

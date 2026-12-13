@@ -67,18 +67,52 @@ instance : Decidable (StoredHeader ts) := by unfold StoredHeader; infer_instance
 theorem storedHeader_iff : storedHeader ts ↔ StoredHeader ts := by
   simp [storedHeader,StoredHeader,usingName,word_iff,and_assoc]
 
-def ValueMatch (ts : Array Token) :=
-  ∃ i, First ts "match" i ∧ ts[i-1]!.text ∈ ["return","fail","yield",":=","="] ∧
+def ValueAt (ts : Array Token) (i : Nat) :=
+  Has ts i "match" ∧ ts[i-1]!.text ∈ ["return","fail","yield",":=","="] ∧
     ¬(Has ts (i+1) "(" ∧ ts[i]!.endColumn = ts[i+1]!.column)
 
+private theorem value_iff : valueSource ts i ↔ ValueAt ts i := by
+  cases paren : word ts (i+1) "(" <;> simp [valueSource,ValueAt,← word_iff,paren,and_assoc]
+
+def FirstValue (ts : Array Token) (start i : Nat) :=
+  start ≤ i ∧ ValueAt ts i ∧ ∀ j, start ≤ j → j < i → ¬ValueAt ts j
+
+theorem valueIndex_iff (ts : Array Token) (start i : Nat) :
+    valueIndex? ts start = some i ↔ FirstValue ts start i := by
+  rw [valueIndex?]
+  split
+  · split
+    · rename_i hit
+      have at_ := value_iff.mp hit
+      constructor
+      · intro h; cases Option.some.inj h; exact ⟨by omega,at_,by intros; omega⟩
+      · rintro ⟨lo,_,skip⟩
+        by_cases same : start = i
+        · rw [same]
+        · exact (skip start (by omega) (by omega) at_).elim
+    · rename_i no
+      have miss := mt value_iff.mpr no
+      rw [valueIndex_iff ts (start+1) i]
+      constructor
+      · rintro ⟨lo,hit,skip⟩
+        refine ⟨by omega,hit,fun j left right => ?_⟩
+        by_cases same : j = start
+        · simpa only [same] using miss
+        · exact skip j (by omega) right
+      · rintro ⟨lo,hit,skip⟩
+        have neq : start ≠ i := fun same => miss (same ▸ hit)
+        exact ⟨by omega,hit,fun j a b => skip j (by omega) b⟩
+  · constructor
+    · simp
+    · rintro ⟨lo,hit,_⟩
+      have := hit.1.index
+      omega
+termination_by ts.size-start
+
+def ValueMatch (ts : Array Token) := ∃ i, FirstValue ts 1 i
+
 theorem valueHeader_iff : valueHeader ts ↔ ValueMatch ts := by
-  unfold valueHeader ValueMatch
-  cases h : ts.findIdx? (·.text == "match") with
-  | none => simp [← first_iff,h]
-  | some i =>
-    obtain ⟨idx,eq,_⟩ := first_iff.mp h
-    have hit : Has ts i "match" := by simp [Has,idx,eq]
-    cases paren : word ts (i+1) "(" <;> simp [valueSource,← word_iff,word_iff.mpr hit,paren,← first_iff,h]
+  simp [valueHeader,ValueMatch,Option.isSome_iff_exists,valueIndex_iff]
 
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨

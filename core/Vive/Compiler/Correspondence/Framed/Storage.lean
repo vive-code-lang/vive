@@ -423,7 +423,7 @@ structure Indexed.Inputs extends ResidentSource where
 
 private abbrev Pairing := Surface.Frame.ScalarRead × Windows.Coordinate
 
-private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
+private def positions (rhs? : Option Expr) (remaining : Nat) : (xs : List Input) →
     Read {ps : List Pairing // (ps.map Prod.snd).map Windows.Coordinate.expr = xs.map Input.term}
   | [] => pure ⟨[],rfl⟩
   | x :: xs => do
@@ -434,9 +434,9 @@ private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
     let first ← checkpoint x.term.site
     let index ← x.coordinateInput
     let ready ← checkpoint x.term.site
-    let r ← if count > 0 then hold x.term index true else holdBefore x.term index rhs
+    let r ← if count > 0 then hold x.term index true else rhs?.elim (hold x.term index true) (holdBefore x.term index)
     let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready
-    let rest ← positions rhs count xs
+    let rest ← positions rhs? count xs
     return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 
 /-- Replace a nested value by rebuilding its enclosing elements from
@@ -551,13 +551,13 @@ def savedIndex (e : Expr) (slot : String) : Read Expr := do
   unless (← get).scope.names.place slot == slot do throw "shadowed update index"
   return .name (e.site.token slot)
 
-private def replacement (eval : Expr → Option String → Read String) (site : Site) (p : Selected) (target : Indexed.Inputs) :
-    Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
+private def replacement (eval : Expr → Option String → Read String) (site : Site) (p : Selected) (target : Indexed.Inputs)
+    (block? : Option (String → Read Unit)) : Read {r : Indexed.Store // r.toResidentSource = target.toResidentSource} := do
   request p.root .edit
   let rhs := target.rhs
   let names := (← get).scope.names
   let ctx ← read
-  let saved ← positions rhs.term (target.terms.countP (ctx.editsInput ·.term)) target.terms
+  let saved ← positions (if block?.isSome then none else some rhs.term) (target.terms.countP (ctx.editsInput ·.term)) target.terms
   let coords := saved.val.map Prod.fst
   let start ← checkpoint rhs.term.site
   let item ← temporary p.ty
@@ -565,6 +565,7 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
     let indices ← saved.val.reverse.mapM fun (_,c) => savedIndex c.expr c.saved
     let some old := target.path.atIndices indices | throw "missing update coordinates"
     discard <| eval (.binary op old.val.rebuild rhs.term) (some item)
+  else if let some supply := block? then supply item
   else discard <| rhs.readAs (some item)
   let ready ← checkpoint rhs.term.site
   consumes coords
@@ -581,11 +582,12 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
     (saved.property.trans target.positions) first.kind item start ready committed refused
   return ⟨store,rfl⟩
 
-def replaceCell (eval : Expr → Option String → Read String) (site : Site) (place : Selected) (target : Indexed.Inputs) : Read Unit := do
-  let r ← replacement eval site place target
+def replaceCell (eval : Expr → Option String → Read String) (site : Site) (place : Selected) (target : Indexed.Inputs)
+    (block? : Option (String → Read Unit)) : Read Unit := do
+  let r ← replacement eval site place target block?
   modify fun s => {s with program := {s.program with stores := s.program.stores.push r.val}}
 
-theorem replaceCell_recorded (h : ((replaceCell eval site p lhs).run ctx).run s = .ok ((),done)) :
+theorem replaceCell_recorded (h : ((replaceCell eval site p lhs block?).run ctx).run s = .ok ((),done)) :
     ∃ store ∈ done.program.stores.toList, store.toResidentSource = lhs.toResidentSource := by
   obtain ⟨⟨r,state⟩,_,eq⟩ := Core.Result.bind_ok h
   cases eq

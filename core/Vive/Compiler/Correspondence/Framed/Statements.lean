@@ -137,10 +137,10 @@ private def writeArray (site : Site) (origin : WrittenStore) (base : Expr) (dest
   else
     select fun fmt => publishOctets site origin dest.row dest.coordinates "0" (toString dest.count) offset fmt value
 
-private def write (site : Site) (origin : WrittenStore) : Read Unit := do
+def write (site : Site) (origin : WrittenStore) (block? : Option (String → Read Unit) := none) : Read Unit := do
   let target := requested origin.target
   let e := origin.value
-  if ← replaceCell? site origin then return
+  if ← replaceCell? site origin block? then return
   let target := (← fixedLocation? target).getD target
   match target with
   | .index receiver at_ index =>
@@ -158,8 +158,9 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
       | _ => pure (base,none)
     let (base,packed) ← holdArray base
     let format := order.map (·.layout) <|> Surface.Frame.PackedLayout.access? base
-    let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || mayWrite e)
-    let held ← holdBefore offset (← coordinateInput offset) e
+    let endian ← order.mapM fun p => do hold p.order (← wordInput p.order) (mayWrite offset || block?.isSome || mayWrite e)
+    let index_ ← coordinateInput offset
+    let held ← if block?.isSome then hold offset index_ true else holdBefore offset index_ e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
@@ -171,6 +172,10 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
         | _,_ => base
       let old := Expr.index prior at_ (if format.isSome then position.atByte else position)
       pure (Expr.binary op old e)
+    else if let some supply := block? then do
+      let result ← temporary ((format.bind (·.precision)).elim "word" (·.spelling))
+      supply result
+      pure (Expr.name (e.site.token result))
     else pure e
     let v ← (format.bind (·.precision)).elim (wordInput rhs) (floatPayload rhs)
     consumes (endian.toList ++ [held])
@@ -189,8 +194,10 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   | .field .. =>
     let (root, fields) ← address target
     request root .edit
+    let dst := ".".intercalate (root :: fields)
+    if let some supply := block? then return ← supply dst
     let rhs := origin.update.map (Expr.binary · target e) |>.getD e
-    discard <| valueInto rhs (".".intercalate (root :: fields))
+    discard <| valueInto rhs dst
   | _ => throw "unsupported assignment target"
 
 private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) : Read Unit := do

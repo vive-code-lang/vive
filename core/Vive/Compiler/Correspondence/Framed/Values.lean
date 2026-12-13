@@ -679,7 +679,7 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
   by_cases cut : clipped e = true <;>
     simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
-def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
+def replaceCell? (site : Surface.Site) (origin : WrittenStore) (block? : Option (String → Read Unit)) : Read Bool := do
   let target := requested origin.target
   match parsed : PlacePath.parse target with
   | some (.index base site_ x fields) =>
@@ -688,7 +688,7 @@ def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
     let source := ResidentSource.mk origin path (by simp [path,PlacePath.coordinates]) parsed
     let store := Indexed.Inputs.mk source (term origin.value).toInput (term_written origin.value)
       (term target).coordinates.toList (path_coordinates parsed)
-    replaceCell @value site p store
+    replaceCell @value site p store block?
     return true
   | _ => return false
 

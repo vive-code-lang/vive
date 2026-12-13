@@ -104,21 +104,23 @@ structure Script where
 def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
   d.childWindows[← s.children.idxOf? name]?
 
-/-- Bind symbolic edges once for the whole command stream. The first
-    declaration of a label and the first refusal retain their priority. -/
+/-- Bind symbolic edges once for the whole command stream. -/
 structure Script.Reader where
   frame : Proc
   forms : Array Statement
   labels : Analysis.Associations String Nat
-  refusal : Thunk (Option Nat)
+  refusal : Option Nat
+
+def refusalExit? (forms : Array Statement) : Option Nat :=
+  if forms.back?.any (· matches .halt false) then some (forms.size-1) else none
 
 def Script.reader (s : Script) : Script.Reader :=
-  ⟨s.frame, s.forms, s.labels.val, deferredIndex fun _ => s.forms.findIdx? (· matches .halt false)⟩
+  ⟨s.frame, s.forms, s.labels.val, refusalExit? s.forms⟩
 
 def Script.Reader.next (r : Script.Reader) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with
   | .next => some (i+1)
-  | .propagate => if ok then some (i+1) else r.refusal.get
+  | .propagate => if ok then some (i+1) else r.refusal
   | .otherwise label => if ok then some (i+1) else r.labels.lookup label
   | .target label => r.labels.lookup label
   | .branch yes no => r.labels.lookup (if ok then yes else no)

@@ -86,8 +86,13 @@ def valueSource (ts : Array Token) (i : Nat) :=
   word ts i "match" && ["return","fail","yield",":=","="].contains ts[i-1]!.text &&
     !(word ts (i+1) "(" && ts[i]!.endColumn == ts[i+1]!.column)
 
-def valueHeader (line : Array Token) :=
-  (line.findIdx? (·.text == "match")).any (valueSource line)
+def valueIndex? (line : Array Token) (i := 1) : Option Nat :=
+  if i < line.size then
+    if valueSource line i then some i else valueIndex? line (i+1)
+  else none
+termination_by line.size-i
+
+def valueHeader (line : Array Token) := (valueIndex? line).isSome
 
 def pending (line : Array Token) (indented : Bool) :=
   let first := line[0]!.text

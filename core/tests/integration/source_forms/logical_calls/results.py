@@ -83,6 +83,49 @@ pub fn caller(key:word):word
         assert [observe(fn, k)[0] for k in (0, 1)] == [73, 37]
         self.check_framed()
 
+    def test_match_updates_resident(self):
+        fn = self.export("""record Cell count:word keep:word derive copy forget
+fn step(edit x:word):word
+  prior := x
+  x += 1
+  return prior
+pub fn caller(key:word):word
+  cells:Cell[2] := ..0
+  x := key
+  cells[x].count = match step(edit x)?
+    0 => 5
+    1 =>
+      place keep = cells[1].keep
+      keep = match key
+        1 => 3
+        _ => 0
+      yield x
+    _ => return 9
+  return 10 * cells[0].count + 100 * cells[1].count + cells[1].keep
+""", [WORD])
+        assert [observe(fn, key)[0] for key in range(3)] == [50, 203, 9]
+        self.check_framed()
+
+    def test_match_updates_byte_field(self):
+        fn = self.export("""pub fn caller(edit row:mutbytes, i:word):word
+  x := i
+  row.u16le[x] = match i
+    0 =>
+      x += 1
+      yield 0x4719
+    1 => 0x9340
+    2 => fail
+    _ => 3
+  return row[i*2+1]
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 4)()
+        assert [observe(fn, data, 4, i)[0] for i in (0, 1)] == [0x47, 0x93]
+        out = WORD(99)
+        for i in (2, 3):
+            assert not fn(data, 4, i, c.byref(out), None, None)
+            assert bytes(data) == bytes([0x19, 0x47, 0x40, 0x93]) and out.value == 99
+        self.check_framed()
+
     def test_nested_yield(self):
         fn = self.export("""pub fn caller(key:word):word
   return match key < 5

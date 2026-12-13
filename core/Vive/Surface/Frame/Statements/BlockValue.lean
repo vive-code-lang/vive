@@ -40,6 +40,20 @@ private def selected (block : Compile Unit) : Compile Unit := do
   block
   if ← fallsThrough then problem opening "a value arm must yield a value or transfer control"
 
+private def intoSlot (site : Site) (block : Compile Unit) (place? : Option String) : Compile (Option String) := do
+  let previous := (← get).blockValue?
+  let join ← freshLabel
+  modify fun s => {s with blockValue? := some (.slot place? join s.mark)}
+  readMatch (← peek) (selected block) true
+  Expressions.mark site join
+  let result := (← get).blockValue?
+  modify fun s => {s with blockValue? := previous}
+  let some (.slot dst? ..) := result | return none
+  return dst?
+
+def storeMatch (site : Site) (block : Compile Unit) (place : String) : Compile Unit :=
+  discard <| intoSlot site block (some place)
+
 def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
   let previous := (← get).blockValue?
   if Line.word (← get).cursor.tokens ((← get).cursor.pos+1) "match" then
@@ -49,21 +63,15 @@ def valueMatch (t : Token) (block : Compile Unit) : Compile Unit := do
       return ← readMatch (← peek) (selected block) true
     modify fun s => {s with blockValue? := some (.exit (t.text == "return"))}
     readMatch (← peek) (selected block) true
+    modify fun s => {s with blockValue? := previous}
   else
     let n ← name
     let ty ← syntaxP localAnnotation
-    let bind ← accept ":="
-    unless bind do expect "="
-    let dst? ← if bind then ty.mapM (fun ty => do freshSlot ((← get).calls.nominals.annotation ty))
-      else some <$> writablePlace n
-    let join ← freshLabel
-    modify fun s => {s with blockValue? := some (.slot dst? join s.mark)}
-    readMatch (← peek) (selected block) true
-    Expressions.mark t.toSite join
-    if bind then
-      let some (.slot (some dst) ..) := (← get).blockValue? |
-        problem n "no yielded value establishes the type of this binding"
-      nameLocal n dst
-  modify fun s => {s with blockValue? := previous}
+    if ← accept "=" then return ← storeMatch t.toSite block (← writablePlace n)
+    expect ":="
+    let place? ← ty.mapM (fun ty => do freshSlot ((← get).calls.nominals.annotation ty))
+    let some dst ← intoSlot t.toSite block place? |
+      problem n "no yielded value establishes the type of this binding"
+    nameLocal n dst
 
 end Vive.Surface.Frame.Statements

@@ -207,7 +207,8 @@ mutual
     let cursor := (← get).cursor
     let binding := localHead cursor
     let closure := Closure.read (compileBody contents)
-    if matchValueHead cursor binding then valueMatch t block
+    let projected := Logical.Updates.writesPlace cursor t.text next
+    if !projected && matchValueHead cursor binding then valueMatch t block
     else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
     else if next == ":" then
@@ -223,11 +224,11 @@ mutual
         placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if (binding matches .tuple) || (← syntaxP (roleAssignment next)) then tupleAssign
     else if t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if Logical.Updates.writesPlace (← get).cursor t.text next then store
+    else if projected then store (storeMatch t.toSite block)
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if (← assignOpened?) then pure ()
     else if (next == "." && (← dottedStore)) || (next == "[" && indexedStore cursor t.text) then
-      store
+      store (storeMatch t.toSite block)
     else if ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if t.text == "yield" then
       discard take

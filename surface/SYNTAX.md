@@ -725,7 +725,9 @@ pub fn price(kind:bytes, units:word):word
 
 Only the selected arm runs. The bulk arm supplies 1 to `rate` or
 refuses the block. Unknown kinds return 0 without multiplying.
-Use `rate = match kind` to update an existing place. Write
+Use `item.rate = match kind` or `rates[i] = match kind` to update
+an existing place. The index is evaluated before `kind`. An arm that
+leaves the function skips the store. Write
 `return match kind` to return the selected value directly.
 [Coverage and transfer rules](spec/SPEC.md#match-values)
 

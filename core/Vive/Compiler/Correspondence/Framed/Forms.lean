@@ -50,7 +50,13 @@ private def walk : List Flow → Sites → Sites
       | .tasks head jobs yes no =>
         walk no (walk yes {seen with statements := seen.statements ++ ([head] :: jobs).toArray})
       | .choose _ test yes no => walk no (walk yes {seen with tests := seen.tests.push test})
-      | .dispatch _ test body | .loop _ test body
+      | .dispatch _ test body =>
+        let ts := test.tokens.toArray
+        let i? := Surface.Frame.Logical.Layout.Line.valueIndex? ts
+        let stmt? := i?.filter fun i => ts[i-1]!.text == "="
+        let heads := stmt?.elim seen.statements fun i => seen.statements.push (test.take (i+1))
+        walk body {seen with tests := seen.tests.push test,statements := heads}
+      | .loop _ test body
       | .repeatBody _ (.times test) body | .repeatBody _ (.post test) body =>
         walk body {seen with tests := seen.tests.push test}
       | .scope body | .ambient body | .openRecord _ _ body | .arm _ body
