@@ -1,93 +1,64 @@
-"""Public Source-only policy reuse keeps closed types and provider authority."""
-from contextlib import contextmanager
+"""Taking a dirty handle and taking its sealed outcome have different cleanup duties."""
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.fixtures.sources import load_fixture
-from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
-from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tools import context
+from surface.tests.envelope_cases import CONSUMERS, CORE, WRITER, check_scripts, graph, run
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT=Path(__file__).resolve().parents[3]
-PACKET=ROOT/'surface/tests/modules/public-owning-consumers'
-sources = load_fixture('public_consumer_sources', PACKET / 'sources.py')
-CASES=json.loads((PACKET/'CASES.json').read_text())
+SOURCE = CONSUMERS / "client.vive"
 
 
 class PublicOwningConsumers(unittest.TestCase):
-    @contextmanager
-    def checked(self,treatment='candidate',client='a',policy=False,mutation=None):
+    def test_both_clients_and_the_narrower_imported_argument(self):
+        for narrow in (False, True):
+            with self.subTest(narrow=narrow):
+                check_scripts(CONSUMERS, narrow)
+
+    def test_reexported_factory_and_forwarded_results_keep_writer_identity(self):
+        metadata = json.loads(run(CORE / ".lake/build/bin/declarations", "--within", SOURCE))
+        signatures = {proc["name"]: proc["formals"] for proc in metadata["procedures"]}
+        self.assertEqual(signatures["p.open_writer"], signatures["w.open_writer"])
+        dirty, report = signatures["p.flush"]
+        owner, result = signatures["w.flush_outcome"]
+        self.assertEqual(dirty["ty"], owner["ty"])
+        self.assertEqual(report["ty"], result["ty"])
+        self.assertEqual(report["ty"], signatures["p.finish"][0]["ty"])
+        self.assertTrue(dirty["entry"] and report["ok"])
+        self.assertFalse(dirty["ok"] or dirty["err"] or report["err"])
+
+    def test_resource_modes_stay_closed_across_public_calls(self):
+        for body, reason in [
+            ("fn bad(take owner:w.Clean):w.WriteState => p.flush(move owner)?", "expected p.Dirty, found w.Clean"),
+            ("fn bad(take owner:w.Dirty):w.WriteState => p.flush(owner)?", "Pass 'move owner'"),
+            ("fn bad(take owner:w.Dirty):w.WriteState\n"
+             "  report := p.flush(move owner)?\n  return p.flush(move owner)?", "not definitely live"),
+            ("fn bad(take report:w.WriteState)\n  drop report", "no implicit disposer"),
+            ("fn bad(take owner:w.Dirty):w.Dirty => p.flush(move owner)?", "requires p.WriteState"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
+                request("check", path=SOURCE, source=SOURCE.read_text() + "\n" + body + "\n")
+
+    def test_same_layout_and_name_from_another_provider_do_not_grant_authority(self):
         with tempfile.TemporaryDirectory() as directory:
-            work=Path(directory)/'graph'
-            entry=sources.materialize(work,repo=ROOT,treatment=treatment,client=client)
-            if mutation:
-                for key,name in [('policy','writer_policy.vive'),('client',entry.name),('contract','writer_contract.vive')]:
-                    path=work/name;text=path.read_text()
-                    if key+'_replace' in mutation:
-                        old,new=mutation[key+'_replace'];self.assertEqual(text.count(old),1)
-                        text=text.replace(old,new,1)
-                    text+=mutation.get(key+'_append','');path.write_text(text)
-            provider=Provider.for_source(UNCERTAINTY/'provider.vive',writer_interface())
-            yield load(work/'writer_policy.vive' if policy else entry,provider)
+            client, provider = graph(Path(directory), CONSUMERS, False)
+            shutil.copy(WRITER / "writer.vive", provider)
+            client.with_name("twin.vive").write_text("pub resource Dirty handle:word\n")
+            source = ('import "twin.vive" as twin\n' + client.read_text()
+                      + "\nfn bad(take owner:twin.Dirty):w.WriteState => p.flush(move owner)?\n")
+            with self.assertRaisesRegex(Diagnostic, "expected p.Dirty, found twin.Dirty"):
+                request("check", path=client, source=source)
 
-    def test_both_clients_keep_exact_scalar_apis_and_imported_call_identity(self):
-        for treatment in ('control','candidate'):
-            for client in ('a','b'):
-                with self.subTest(treatment=treatment,client=client),self.checked(treatment,client) as checked:
-                    expected=CASES['client_api'][client]
-                    api=checked.api('run')
-                    for key in ('module','profile','functions','domains'):
-                        self.assertEqual(api[key],expected[key])
-                    self.assertEqual(checked.functions['writer_policy.finish']['access'],
-                                     {'report' if treatment=='candidate' else 'dirty':'take'})
-                    for mode in ('inline','shared'):
-                        core,mappings=export(checked,'run',calls=mode)
-                        self.assertTrue(core);self.assertTrue(mappings)
-
-    def test_public_policy_closes_exact_resource_and_stored_sum_schemas(self):
-        for treatment in ('control','candidate'):
-            with self.subTest(treatment=treatment),self.checked(treatment,policy=True) as checked:
-                api=checked.api('finish');expected=CASES['policy_api'][treatment]
-                for key in ('module','profile','functions','domains'):
-                    self.assertEqual(api[key],expected[key])
-                self.assertEqual(set(api.get('resources',[])),set(expected['resources']))
-                self.assertEqual(api.get('sums',{}),expected['sums'])
-                for key in expected['forbidden_api_keys']:self.assertNotIn(key,api)
-                for name in expected['forbidden_api_types']:self.assertNotIn(name,str(api))
-                for mode in ('inline','shared'):
-                    with self.assertRaises(Diagnostic) as caught:export(checked,'finish',calls=mode)
-                    self.assertEqual(caught.exception.code,'S_ENTRY')
-
-    def test_imported_public_policy_preserves_declaring_finalizers(self):
-        with self.checked() as checked:
-            details=context.describe(checked,'writer_policy.finish',dependencies=True)
-            for resource,finalizer in CASES['context_finalizers'].items():
-                self.assertEqual(details['resources'][resource]['trap_finalizer'],finalizer)
-            self.assertEqual(checked.observation['owner_types']['writer_contract.WriteState'],'WriteState')
-
-    def test_public_visibility_does_not_grant_modes_inference_or_authority(self):
-        expected={
-            'private-exposed-guard':('S_VISIBILITY',),
-            'no-take':('S_UNSUPPORTED','S_RESOURCE'),
-            'inferred-carrier':('S_SIGNATURE','S_RESOURCE'),
-            'additional-carrier':('S_RESOURCE',),
-            'foreign-provider-rebinding':('S_VISIBILITY',),
-            'private-finalizer-call':('S_VISIBILITY',),
-            'same-layout-wrong-nominal':('S_TYPE',),
-            'omit-policy-guard-conversion':('S_TYPE',),
-        }
-        for row in json.loads((PACKET/'NEGATIVES.json').read_text())['rows']:
-            if row['id']=='native-owning-entry':continue
-            with self.subTest(case=row['id']):
-                if row['id'] in {'additional-owner','owning-input-alias'}:
-                    with self.checked(mutation=row):
-                        pass
-                    continue
-                with self.assertRaises(Diagnostic) as caught, self.checked(mutation=row):
-                    pass
-                self.assertIn(caught.exception.code,expected[row['id']],str(caught.exception))
+    def test_public_callable_resource_has_no_inline_host_representation(self):
+        result = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", CONSUMERS / "policy.vive",
+                                 "flush", "vive_flush", "--trust-foreign-module", WRITER / "writer.vive"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no inline host layout", result.stderr)
 
 
-if __name__=='__main__':unittest.main()
+if __name__ == "__main__":
+    unittest.main()

@@ -1,11 +1,8 @@
 """An imported helper returns a sealed owner without granting construction rights."""
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
-from core.tests.integration.reference_cases import Call, check_calls
-from surface.tests.envelope_cases import CORE, PUBLIC, run, scripts
+from surface.tests.envelope_cases import CORE, PUBLIC, check_scripts, run
 from surface.tools.native_frontend import Diagnostic, request
 
 SOURCE = PUBLIC / "client.vive"
@@ -13,12 +10,7 @@ SOURCE = PUBLIC / "client.vive"
 
 class PublicEnvelopeReturns(unittest.TestCase):
     def test_direct_and_returned_calls_use_the_same_terminal(self):
-        with tempfile.TemporaryDirectory() as directory:
-            for source, cases in scripts(Path(directory)):
-                calls = [Call(entry, tuple(row["inputs"]),
-                              row["expected"]["words"][0] if row["expected"]["native_ok"] else None)
-                         for entry, row in cases]
-                check_calls(source, calls, CORE)
+        check_scripts(PUBLIC)
 
     def test_imported_and_local_relay_share_the_exact_nominal_and_exit_roles(self):
         metadata = json.loads(run(CORE / ".lake/build/bin/declarations", "--within", SOURCE))

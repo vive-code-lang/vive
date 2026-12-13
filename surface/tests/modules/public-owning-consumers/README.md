@@ -1,4 +1,37 @@
-# Shared stored-outcome policies
+# Checking an argument before or after a flush
+
+The [writer policy](policy.vive) re-exports the factory and two nominal
+types. `consume` takes a dirty writer, flushes it and finishes the
+outcome. `finish` takes an already selected outcome.
+
+The [client](client.vive) has its own `Guard` domain. Converting the
+argument to `p.Guard` can refuse before the call takes the owner. In
+`before`, the caller must then discard the queued bytes. In `after`,
+the flush has already happened. Cleanup must select the terminal
+operation for the returned state.
+
+Run the checks from the repository root after building the tools.
+
+```sh
+python3 -m unittest surface.tests.component.test_public_owning_consumers
+python3 -m surface.tests.envelope_cases
+```
+
+The shared [replay](../../envelope_cases.py) runs the [original rows](CASES.json)
+through both routes and two scalar observers. Then it changes only the
+policy's guard to admit 0 and checks the eight
+[narrowed cases](argument-domain/CASES.json). C compares the whole
+file and event record against the original actor expectations.
+Reference checks scripted replies, results, faults and held elements.
+A successful public relay does not grant the caller permission to
+construct a sealed variant or to pass an identically named resource
+from another provider.
+
+## Earlier qualification
+
+The [draft recipes](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/modules/public-owning-consumers)
+and measurements below describe the original API, bounds and
+restrictions of that experiment.
 
 The bounded implementation permits closed public Source-only policy bodies over
 one explicitly taken checked stored named sum. Existing shape, nominal/provider
