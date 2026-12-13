@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
+import Vive.Analysis.Unique
 import Vive.Core.Declarations.Names
 import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
@@ -138,7 +139,7 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/
 def RequirementView.applications (v : RequirementView) (name : String) : List ProcInstance :=
-  (v.rows.getD name []).flatMap fun u =>
+  Analysis.unique <| (v.rows.getD name []).flatMap fun u =>
     let chosen := u.selectedBodies
     match u.goal with
     | .binding a | .workerSafe a | .isolated a | .restricted a _ | .sharedBank a _ | .disposeOnFault a _ =>
