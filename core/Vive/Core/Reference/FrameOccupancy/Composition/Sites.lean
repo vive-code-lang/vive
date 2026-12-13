@@ -16,6 +16,10 @@ private theorem can_return (hit : .ret ok ∈ proc.code ∨ proc.decl.nativeLeaf
   · exact .inr (Array.any_eq_true'.mpr ⟨_,returned,by simp⟩)
   · exact .inl foreign
 
+/-- Capture the thunks as arguments. Lean otherwise recomputes the exit rows
+    for each window and pair of repeated arguments. -/
+private def exitRow (yes no : Thunk Facts) (ok : Bool) := (if ok then yes else no).get
+
 private def checkStep (program : Checked) (names : List String) (d : Proc) (a yes no : Facts)
     (op : Op) : Result (PLift (Step program names d a yes no op)) := do
   match op with
@@ -24,13 +28,19 @@ private def checkStep (program : Checked) (names : List String) (d : Proc) (a ye
       match found : program.findProc? name with
       | none => throw s!"unknown callee '{name}'"
       | some callee =>
-        if fits : Fits program.records callee.decl (gatherArgs a xs) then
+        let inputs := gatherArgs a xs
+        if fits : Fits program.records callee.decl inputs then
           if preflight : ws.isEmpty = false → Refines a no then
-            if windows : Windowed program.records callee.decl ws (gatherArgs a xs) then
+            let output := outputs program.records callee.decl
+            let out := exitRow (Thunk.mk fun _ => output true) (Thunk.mk fun _ => output false)
+            if windows : Windowed out ws inputs then
               if restored : ∀ ok : Bool, returns callee ok = true →
-                  Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
-                if aliases : Aliases program.records callee.decl a xs then
-                  return ⟨.call member found fits preflight windows aliases (fun ok hit => restored ok (can_return hit))⟩
+                  Refines (resume a xs (out ok)) (if ok then yes else no) then
+                if aliases : Aliases program.records out a xs then
+                  return ⟨by
+                    have same : out = output := by funext ok; cases ok <;> rfl
+                    rw [same] at windows restored aliases
+                    exact .call member found fits preflight windows aliases (fun ok hit => restored ok (can_return hit))⟩
                 throw "repeated argument may carry an owner"
               throw s!"return from '{name}' does not establish the caller's frame"
             throw s!"window passed to '{name}' lacks a retained descriptor"

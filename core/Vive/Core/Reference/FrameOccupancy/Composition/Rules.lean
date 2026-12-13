@@ -10,17 +10,12 @@ import Vive.Core.VacantSuffix
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-def Windowed (records : List Record) (d : Proc) (ws : List CallWindow) (actuals : Facts) :=
-  ∀ i ∈ ws.map (·.position), actuals[i]! = Fact.bytes ∧ ∀ ok : Bool, (outputs records d ok)[i]! = Fact.bytes
+abbrev Windowed (out : Bool → Facts) (ws : List CallWindow) (actuals : Facts) :=
+  ∀ i ∈ ws.map (·.position), actuals[i]! = Fact.bytes ∧ ∀ ok : Bool, (out ok)[i]! = Fact.bytes
 
-private instance (records d ws actuals) : Decidable (Windowed records d ws actuals) := by
-  unfold Windowed; infer_instance
-
-def Aliases (rs : List Record) (d : Proc) (row : Facts) (ids : List Nat) : Prop :=
+abbrev Aliases (rs : List Record) (out : Bool → Facts) (row : Facts) (ids : List Nat) : Prop :=
   ids.zipIdx.Pairwise fun p q =>
-    p.1 ≠ q.1 ∨ Ownership.disposable rs row[p.1]! ∧ ∀ ok : Bool, Ownership.disposable rs (outputs rs d ok)[p.2]!
-
-private instance (rs d row ids) : Decidable (Aliases rs d row ids) := by unfold Aliases; infer_instance
+    p.1 ≠ q.1 ∨ Ownership.disposable rs row[p.1]! ∧ ∀ ok : Bool, Ownership.disposable rs (out ok)[p.2]!
 
 inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : Facts) : Op → Prop where
   | op (computed : primitive program.records d a op = some edges) (success : Refines edges.yes yes)
@@ -28,8 +23,8 @@ inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : 
   | call (covered : name ∈ names) (resolved : program.findProc? name = some callee)
       (inputs : Fits program.records callee.decl (gatherArgs a xs))
       (preflight : ws.isEmpty = false → Refines a no)
-      (windows : Windowed program.records callee.decl ws (gatherArgs a xs))
-      (aliases : Aliases program.records callee.decl a xs)
+      (windows : Windowed (outputs program.records callee.decl) ws (gatherArgs a xs))
+      (aliases : Aliases program.records (outputs program.records callee.decl) a xs)
       (restore : ∀ ok : Bool, (.ret ok ∈ callee.code ∨ callee.decl.nativeLeaf.isSome) →
         Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no)) :
       Step program names d a yes no (.call name tys xs ws)
