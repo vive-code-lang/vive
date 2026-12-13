@@ -48,4 +48,4 @@ class RecordBindings(unittest.TestCase):
         for body, reason in probes:
             source = prefix + "  " + body.replace("\n", "\n  ") + "\n  return 0\n"
             with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=str(BINDINGS / "cases.vive"), source=source)
+                request("check", path=str(BINDINGS / "cases.vive"), source=source)

@@ -104,4 +104,4 @@ class PatternScopeComposition(unittest.TestCase):
              "'held' is not definitely live"),
         ]:
             with self.subTest(new=new), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=SOURCE, source=source.replace(old, new, 1))
+                request("check", path=SOURCE, source=source.replace(old, new, 1))

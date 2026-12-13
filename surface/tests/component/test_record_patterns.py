@@ -41,7 +41,7 @@ class RecordPatterns(unittest.TestCase):
                 lowered = request("emit-core-export", path=str(source), entry="run", outputDir=tmp)
                 path = Path(tmp) / "checked.vive"
                 path.write_text(lowered["core"])
-                request("inspect", path=str(path))
+                request("check", path=str(path))
 
     def test_arity_scope_payload_identity_and_exhaustiveness(self):
         source = PATTERNS / "named-match.vive"
@@ -55,4 +55,4 @@ class RecordPatterns(unittest.TestCase):
             ("      Refused(_) => return 100\n", "", "missing Reply arm 'Refused'"),
         ]:
             with self.subTest(edit=old), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=str(source), source=text.replace(old, new, 1))
+                request("check", path=str(source), source=text.replace(old, new, 1))

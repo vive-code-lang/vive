@@ -166,7 +166,7 @@ Here `=` includes all live inputs. Each exit assignment evaluates in its destina
 
 A mask header marks each vacant slot by suffix. For example, `(val x:word, low? high?:word) ok(=, low, high) err(=, low)` starts with two vacant words. `return err(low = 7)` publishes only the first. A type and leading `val`, `read` or `edit` apply to every name in a group.
 
-The public `api` of a physical module includes the frame of each public
+The [`api` query](../BUILDING.md#call-the-frontend-from-a-tool) of a physical module includes the frame of each public
 `proc` and `method`. A method's declared inputs and both exits contribute
 to the module fingerprint. Typed groups expand to individual slots.
 

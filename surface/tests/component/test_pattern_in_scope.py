@@ -68,7 +68,7 @@ class PatternInScope(unittest.TestCase):
         ]
         for old, new, reason in edits:
             with self.subTest(reason=reason), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=str(source), source=text.replace(old, new, 1))
+                request("check", path=str(source), source=text.replace(old, new, 1))
 
     def test_unused_private_helper_cannot_edit_a_borrowed_reader(self):
         extra = """
@@ -77,4 +77,4 @@ fn stale(held:Reader):Reply
 """
         source = HERE / "readers.vive"
         with self.assertRaisesRegex(Diagnostic, "edit reader"):
-            request("inspect", path=str(source), source=source.read_text() + extra)
+            request("check", path=str(source), source=source.read_text() + extra)

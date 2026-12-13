@@ -53,7 +53,7 @@ fn reject(take owner:Reader) -> data:word ! owner data
              "'h' is not definitely live"),
         ]:
             with self.subTest(change=after), self.assertRaisesRegex(Diagnostic, message):
-                request('inspect', path=CLIENT, entry='run', source=source.replace(before, after) + extra)
+                request('check', path=CLIENT, source=source.replace(before, after) + extra)
 
 
 if __name__ == '__main__':

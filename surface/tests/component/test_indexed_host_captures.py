@@ -35,4 +35,4 @@ class IndexedHostCaptures(unittest.TestCase):
         ]:
             source = schema + "\npub fn run(s:Store):word\n  view a := s.rows[0]\n  return a.value\n"
             with self.subTest(schema=schema), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=str(INDEXED / "schema.vive"), source=source)
+                request("check", path=str(INDEXED / "schema.vive"), source=source)

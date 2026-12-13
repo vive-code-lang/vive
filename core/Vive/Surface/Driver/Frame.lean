@@ -347,7 +347,7 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
     return json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
-  | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
+  | "api" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
     let entry ← callEntry r
     let result ← IO.ofExcept <| i.reference entry r

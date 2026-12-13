@@ -10,8 +10,8 @@ class ScopeOriginProducer(unittest.TestCase):
     def test_disk_and_unsaved_worker_agree_about_the_shadowed_reader(self):
         with workspace() as work:
             path, _ = stage(work, 'shadow-neighbor')
-            disk = request('inspect', path=path, entry='run')
-            self.assertEqual(request('inspect', path=path, entry='run', source=path.read_text()), disk)
+            disk = request('api', path=path, entry='run')
+            self.assertEqual(request('api', path=path, entry='run', source=path.read_text()), disk)
             site, = inspect(path, line_of(path, 'seen:Code := h'))
             outer, inner = [s for s in site['slots'] if s['sourceName'] == 'h']
             self.assertEqual(outer['state'], 'live')

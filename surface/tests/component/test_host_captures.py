@@ -95,4 +95,4 @@ pub fn run(store:Store):word
         ]:
             source = "import provider (Store, Row)\npub fn run(s:Store):word\n  " + body.replace("\n", "\n  ")
             with self.subTest(body=body), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=str(HERE / "local.vive"), source=source)
+                request("check", path=str(HERE / "local.vive"), source=source)

@@ -588,11 +588,13 @@ If Core refuses a captured frame, the Surface command exits 2 with `status` set 
 
 An unresolved imported file reports `S_IMPORT` at the import in a normal source request. In an external `core-api` declaration query, process status 65 identifies a rejected source. A failed tool invocation or a query that could not read its inputs reports `tool-error` with exit 3 and a top-level `message`. A session stays open after either failure.
 
-For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
+Use `check` to verify the source. Use `api` to read its checked public contract. Omit `entry` for the whole module.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
 
 Set `outputDir` to the directory where you will write the generated Core. Imports are relative to that directory. If you omit `outputDir`, they are relative to the compiler’s working directory. The same rule applies when `emit-core-export` prints Core to stdout. To write it elsewhere, use `-o path/to/entry.vive`.
 

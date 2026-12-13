@@ -42,7 +42,7 @@ class PatternBindings(unittest.TestCase):
             ("Retry(_) => return 0", "Retry(_) => return count", "unknown place 'count'"),
         ]:
             with self.subTest(edit=new), self.assertRaisesRegex(Diagnostic, reason):
-                request("inspect", path=path, source=source.replace(old, new))
+                request("check", path=path, source=source.replace(old, new))
 
     def test_another_match_cannot_abandon_a_live_owner(self):
         path = HERE / "owners.vive"
@@ -52,7 +52,7 @@ class PatternBindings(unittest.TestCase):
         Err(_) => return 0
         Ok(_) => drop vec""")
         with self.assertRaisesRegex(Diagnostic, "'vec' must be vacant"):
-            request("inspect", path=path, source=source)
+            request("check", path=path, source=source)
 
     def test_long_expression_under_an_imported_alternative(self):
         expression = " + ".join(["x"] * 600)

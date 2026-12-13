@@ -52,7 +52,7 @@ class CountResourceViews(unittest.TestCase):
         for call, why in (("vector_push(edit vec, 1)?", "ref<buffer"), ("drop vec", "borrowed")):
             source = SOURCE.replace("    match try vector_read_word", "    " + call + "\n    match try vector_read_word")
             with self.subTest(call=call), self.assertRaisesRegex(Diagnostic, why):
-                request("inspect", path=str(PACKET / "current.vive"), source=source)
+                request("check", path=str(PACKET / "current.vive"), source=source)
 
     def test_nested_reads_keep_the_same_owner(self):
         lines = ["fn read0(vec:&Vector<word>, i:word):word => vector_read_word(vec, i)?"]

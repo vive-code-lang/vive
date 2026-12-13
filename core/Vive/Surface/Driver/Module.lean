@@ -14,9 +14,8 @@ def callEntry (r : Json) : IO String :=
 
 /-- Emitted imports are relative to the destination, or to the working directory for stdout. -/
 def outputDir (r : Json) : IO FilePath := do
-  let dir := (string? r "outputDir").orElse fun _ => (field? r "providerOptions").bind (string? · "outputDirectory")
   let cwd ← IO.currentDir
-  match dir with
+  match string? r "outputDir" with
   | some path => ModuleGraph.overlayPath (cwd / path)
   | none => pure cwd
 
