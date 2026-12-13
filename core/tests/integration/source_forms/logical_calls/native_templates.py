@@ -192,16 +192,16 @@ fn caller(x:word) -> a b c:word
         assert observe(fn, 3) == (4, 255, 3)
 
     def test_selected_fields(self):
-        fn = self.export("""struct Point x y:word
-fragment add_fields(item:Point, sum)
+        fn = self.export("""record Point x y:word derive copy forget
+fragment add_fields(item:Point, place sum)
   static for T in [u8]
     static for value in [item.x, T.max]
       sum +%= word(value)
-fn caller(n:word) -> x y total:word
-  let p:Point = .(n, 7)
+pub fn caller(n:word) -> x y total:word
+  p:Point := .(n, 7)
   sum := 0
   expand add_fields(p, sum)
-  let q:Point = .(static for field in [p.y p.x] => field)
+  q:Point := .(static for field in [p.y p.x] => field)
   return q.x, q.y, sum
 """, [WORD])
         assert observe(fn, 5) == (7, 5, 260)
@@ -276,16 +276,15 @@ pub fn caller() -> count pairValue total:word
     Members
 instantiate Labels Level
 """)
-        (self.work / "middle.vive").write_text("import labels.vive\n")
-        source = """import middle.vive
-types Device: Level
+        (self.work / "middle.vive").write_text("pub import labels (DeviceLevel as Level, Counts)\n")
+        source = """import middle (Level, Counts)
 static codes Summary =
   static count := Level.len
   static for label in Counts
     label=count
 type Samples = u16[Level.len]
-fn caller -> size total width:word
-  static n := if 1 then Level.len else Missing.len
+pub fn caller() -> size total width:word
+  static n := if true then Level.len else Missing.len
   return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
         assert observe(self.export(source, [])) == (2, 2, 12)
@@ -351,9 +350,9 @@ pub fn caller() -> size code tag:word
       Count=value
 family Reads Count
   static for member in Level
-    fn score_{member} -> out:word = Count
+    fn score_{member}():word => Count
 instantiate Reads 7
-fn caller -> item count score:word
+pub fn caller() -> item count score:word
   return Level::Item2, Level::Count, score_Count()?
 """, [])
         assert observe(fn) == (2, 3, 7)
