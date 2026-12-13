@@ -27,6 +27,7 @@ mod concrete { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/concrete.rs")); }
 mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
 mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
 mod cells { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/cells.rs")); }
+mod skip { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/skip.rs")); }
 mod halves { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/halves.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
@@ -120,6 +121,10 @@ fn main() {
     cells::evaluate(&mut items, 1, 2).unwrap()[0] = Cell { ready: true, score: 9 };
     assert_eq!((items[0].score, items[1].score), (258, 9));
     assert!(items.iter().all(|x| x.ready));
+
+    let packet = b"a\0bc";
+    assert!(std::ptr::eq(skip::evaluate(packet, 1).unwrap(), &packet[1..]));
+    assert!(std::ptr::eq(skip::evaluate(packet, 5).unwrap_err(), &packet[..]));
 
     let mut bytes = [0; 4];
     for cut in 0..=4 {

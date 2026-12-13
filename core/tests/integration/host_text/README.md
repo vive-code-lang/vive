@@ -61,6 +61,9 @@ The [C](../checked_optimizer/host_driver.c) and
 [Rust](../checked_optimizer/host_driver.rs) callers borrow a subrange
 of padded records with boolean fields. A possible byte lender in
 [`mixed`](inputs.vive) prevents exposing its result as Rust booleans.
+For [`skip`](../../../../surface/spec/examples/observations.vive),
+the Rust caller checks that an invalid cut returns the original byte
+slice and a valid cut returns the suffix, both in the input storage.
 [`byte_split_mut`](../../../std/byte_views.vive) returns two mutable slices.
 The Rust caller writes through both, checks the original bytes at every split
 point and verifies refusal past the end.

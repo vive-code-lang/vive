@@ -58,6 +58,7 @@ def main():
              out / "swap.rs", CORE / "bench/ieee/sqrt.vive", "root32", out / "root32.rs",
              CORE / "std/bit_reader_le.vive", "bits_ones_le", out / "ones.rs",
              observations, "cells", out / "cells.rs",
+             observations, "skip", out / "skip.rs",
              CORE / "std/byte_views.vive", "byte_split_mut", out / "halves.rs",
              CORE / "spec/examples/borrowed-rust-boundaries.vive", "recursive", out / "recursive.rs"], check=True)
         probe_test = out / "rust-view-probe-test"
