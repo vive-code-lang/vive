@@ -143,10 +143,10 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 | --- | --- |
 | Checked conversion | `T(x)`. Numeric type names are reserved for conversions in `fn` and `proc`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
 | Wide arithmetic | For `x:u8` and `b:bool`, `word(x + b)` adds at byte width. Widen first. |
-| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts of any integer type wrap modulo the data width. |
+| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Integer counts wrap modulo the data width. |
 | Bit patterns | `x.bits` gives a word. `i8.from_bits(0b1111_1111)` keeps the low byte (−1). `u8(256)` refuses. |
-| Limits | `T.min`, `T.max`, e.g. `word.max`. |
-| Extract bits | Use an integer start and a literal, static or type width, as in `x.bits[F.fraction_bits,F.exponent_bits]`. `x.msb`, `x.high`, `x.low` give the top bit or either half as words. |
+| Limits | `T.min` and `T.max` have type `T`. `u8.max +% 1` is 0. Layout queries give words. |
+| Extract bits | Integer start, literal, static or layout width, e.g. `x.bits[F.fraction_bits,F.exponent_bits]`. `x.msb`, `x.high`, `x.low` return the top bit or halves as words. |
 | Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zeroes in a word, 64 for zero. `std.bit_count` gives `bits_count_ones(x)?`. |
 
 `std.bitmap` has `bitmap_exchange(words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
@@ -1363,7 +1363,7 @@ Input 40 yields 15 and 40. Fragments require `expand` and share the caller’s r
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument. If a family ends with a procedure header, indent its body under `instantiate`.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
-- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. With `domain Byte = u8` and `static top := Byte(Byte.max)`, `top +% 1` is 0 and `mask{top}` spells `mask255`. `instantiate Family(word)` inherits arithmetic, place types and header roles. Families and fragments see earlier signatures where defined. Pass a signature name to select yours.
+- Iterate rows, tables or codes. Use `static wide := n > 1`, `static if wide`, `static else`. With `domain Byte = u8` and `static top := Byte.max`, `top +% 1` is 0 and `mask{top}` spells `mask255`. `instantiate Family(word)` inherits arithmetic, place types and header roles. Families and fragments see earlier signatures where defined. Pass a signature name to select yours.
 - Indent `pub fn read` under `namespace wire` to publish `wire_read`. Declare `places:` and `arithmetic` once per scope. Each static declaration branch or iteration has its own scope. A child may shadow a named place type. Dedenting restores the parent’s settings. An unnamed `namespace` keeps the prefix. A caller can write `import io (wire_read as read)`.
 
 ## 12. Write a native command and join work

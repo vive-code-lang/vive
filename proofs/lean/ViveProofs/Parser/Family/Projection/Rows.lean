@@ -89,6 +89,12 @@ attribute [local irreducible] Substitution.instantiate
 def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
   Substitution.instantiate r.origin r.text margin env "  "
 
+def rowBindings (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
+  (cellBindings grouped env (boundRow margin env r)).getD env
+
+private theorem bound_eq (cells : Option Substitution.Bindings) (f : Substitution.Bindings → ExpandedRow) env :
+    cells.elim (f env) f = f (cells.getD env) := by cases cells <;> rfl
+
 def payload (grouped : Bool) (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) (body : List ExpandedRow) :=
   let bound := boundRow margin env r
   let more := body.map (bindMore margin env)
@@ -100,10 +106,10 @@ mutual
       Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
     | nil : Rows grouped codes path lines sites env prev margin [] []
     | row (align : indent r = margin) (plain : Choice codes path lines (r.origin.number-1) env prev none)
-        (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin env r)) margin) tail body next_)
+        (cut : CoreSyntax.Cut (follows sites (FamilyFragment.invokes (boundRow margin (rowBindings grouped margin env r) r)) margin) tail body next_)
         (rest : Rows grouped codes path lines sites env none margin next_ out) :
         Rows grouped codes path lines sites env prev margin (r::tail)
-          (payload grouped margin env r body ++ out)
+          (payload grouped margin (rowBindings grouped margin env r) r body ++ out)
     | binding (align : indent r = margin) (read : Choice codes path lines (r.origin.number-1) env prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines sites (env.insert key_ value_) none margin (tail.dropWhile (·.origin.number ≤ stop)) out) :
         Rows grouped codes path lines sites env prev margin (r::tail) out
@@ -157,12 +163,16 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
       cases d with
       | none =>
         dsimp only at h
-        generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m env "  ")) m) = pair at h
+        let bind := fun values => Substitution.instantiate r.origin r.text m values "  "
+        have scope : (cellBindings grouped env (bind env)).getD env = rowBindings grouped m env r := rfl
+        rw [bound_eq (cellBindings grouped env (bind env)) bind env, scope] at h
+        dsimp only [bind] at h
+        generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m (rowBindings grouped m env r) "  ")) m) = pair at h
         obtain ⟨body,next⟩ := pair
         have cut := CoreSyntax.cut_iff.mp eq
         obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (cut.source.symm ▸ List.mem_append_right _ mem))
         refine ⟨_,.row (beq_iff_eq.mp aligned) step cut rest,?_⟩
-        by_cases call : FamilyFragment.invokes (boundRow m env r)
+        by_cases call : FamilyFragment.invokes (boundRow m (rowBindings grouped m env r) r)
         all_goals unfold boundRow at call
         all_goals simpa [List.append_assoc,payload,boundRow,call] using b
       | some pair =>

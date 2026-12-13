@@ -196,7 +196,7 @@ pub fn normalized_columns(src:bytes, edit dst:mutbytes, start scale rows:word)
   expand ColumnSums 32 dst src size rows start scale
   for i in ..size
     bits := dst.u32le[@4 * i]
-    magnitude := bits & i32.max
+    magnitude := bits & i32.max.bits
     select.lt value f32.inf.bits magnitude f32.nan.bits bits
     dst.u32le[@4 * i] = value
 
@@ -355,7 +355,7 @@ pub fn selected_sum(src other:bytes, edit dst:mutbytes, held:word)
     a := f32.from_bits(bits)?
     b := f32.from_bits(other.u32le[@at])?
     bits = (a + b).bits
-    magnitude := bits & i32.max
+    magnitude := bits & i32.max.bits
     select.lt bits f32.inf.bits magnitude f32.nan.bits bits
     dst.u32le[@at] = bits
 

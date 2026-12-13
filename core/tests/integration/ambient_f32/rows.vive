@@ -24,7 +24,7 @@ static for kind add in [magnitude ambient_f32_add, called_magnitude sum_call]
     for i in 0..8
       x := f32.from_bits(out.u32le[@4 * i])?
       value := {add}(x, y)?
-      out.u32le[@4 * i] = value.bits & i32.max
+      out.u32le[@4 * i] = value.bits & i32.max.bits
 
 pub fn row_reciprocal(edit out:mutbytes, negate:word)
   for i in ..out.len / 4

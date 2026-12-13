@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Integer
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.TypeNames
@@ -131,6 +132,17 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
     unsigned word domain. Otherwise using it could erase the sign check. -/
 def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
   shapes.fixedInteger ty && (shapes.integerFit (some "word") (some ty) matches .checked)
+
+/-- A primitive constant can stay immediate if its peer already fixes
+    the common width. Resolve both names in the reader's lexical scope. -/
+@[inline] def RecordShapes.immediate? {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (constructor : Token → m (Option String)) (peerType : String → m (Option String))
+    (e other : Expr) : m (Option Nat) := do
+  let (.call t ⟨[.literal _ n]⟩, .name peer) := (e, other) | return none
+  let some rep := StaticWord.integer? t.text | return none
+  unless n ≤ rep.upper && (← constructor t) == some t.text do return none
+  let some ty ← peerType peer.text | return none
+  return if t.text == ty || (shapes.widening? t.text ty).isSome then some n else none
 
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/

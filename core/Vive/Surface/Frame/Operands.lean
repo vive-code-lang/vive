@@ -26,8 +26,8 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
     if path != root then
       let spelling ← if path == word then typeSpelling (boundWord start (← get).pos path true) else pure path
       let fields := spelling.splitOn "."
-      if let some (.integer n) := cursor.endpoint? {site with text := root} fields.getLast! (fun () => ".".intercalate fields.dropLast) then
-        return toString n
+      let endpoint := cursor.endpoint? {site with text := root} fields.getLast! fun () => ".".intercalate fields.dropLast
+      if let some n := endpoint.bind ScalarEndpoint.value? then return toString n
     if !cursor.hasPlace root && hidden root then
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word
@@ -77,7 +77,7 @@ def matchKeyExpression (family : Option (String × CodeGroup)) : Parse Expr := d
   scopedValue do
     let e ← Surface.expression (Surface.Parser.power "|" + 1)
     let next := (← Surface.peek).text
-    if next == "|" || next == "=>" then return e
+    if next == "|" || next == "=>" then return e.constantDigits
     Surface.Parser.operators 1 e
 
 /-- An explicit zero already has a type at its destination. Other

@@ -200,6 +200,16 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         assert observe(fn, 1, 0, False) == (0, 255, 0)
         self.check_framed()
 
+    def test_bounds_and_layout_keep_their_widths(self):
+        fn = self.export("""type Byte = u8
+fn upper<T:integer>():T => T.max +% 1
+pub fn caller(x:u8) -> row wide sign:word
+  static k := Byte.max +% 1
+  return k, upper<Byte>()? +% x +% Byte.bit_width, i8.min.high
+""", [c.c_uint8])
+        assert observe(fn, 255) == (0, 263, 8)
+        self.check_framed()
+
     def test_boolean_values_take_the_integer_peer_width(self):
         fn = self.export("""type Flag = bool
 fn next(x:&Flag):i8 => i8(127) +% x

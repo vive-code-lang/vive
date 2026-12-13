@@ -31,7 +31,7 @@ pub fn upper_bound(x:word) -> result:word
 
 pub fn projected_bound(x:word) -> result:word
   if x != 0
-    word := Bounds(x, u64.max)
+    word := Bounds(x, word.max)
     return word.max - word.min
   return word.max
 

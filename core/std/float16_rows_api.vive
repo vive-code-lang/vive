@@ -20,7 +20,7 @@ pub fragment Float16Native syntax Providers syntax input syntax value syntax adv
   static for provider in Providers
     # A gather needs a readable dword. A broadcast reads one cell and
     # can fill an entire group even from a single halfword.
-    if i64_magnitude(advance)? <= i32.max / 15 && (available >= 4 || (advance == 0 && columns >= 16))
+    if i64_magnitude(advance)? <= i32.max.bits / 15 && (available >= 4 || (advance == 0 && columns >= 16))
       delta := advance <<% 4
       if try invoke {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
 
@@ -43,7 +43,7 @@ pub fragment Float16Words syntax input place dst place available place count
 # align the first one at bit 10 and lower the exponent by that shift.
 # Dropping three bits leaves seven fraction bits. Halfway rounds to even.
 pub fragment EncodeHalfBfloat syntax bits syntax narrow
-  mag := u16(bits & i16.max)
+  mag := u16(bits & i16.max.bits)
   shift := u16(clz(min(word(mag), 0x400))) -% 53
   aligned := mag <<% shift
   rounded := (aligned +% 3 +% ((aligned >> 3) & 1)) >> 3
@@ -137,7 +137,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
       invalid = 0
       for i, bits in src.u16le
         static if finite != 0
-          invalid |= (bits & i16.max) >= 0x7c00
+          invalid |= (bits & i16.max.bits) >= 0x7c00
         expand EncodeHalfBfloat bits result
         dst.u16le[@i << 1] = result
       guard invalid == 0

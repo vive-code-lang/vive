@@ -25,12 +25,12 @@ def scalarMember? (resolve : String → Option Core.Ty)
   if raw then guard (encodingWidth? scalar).isSome
   if let .query kind := member then
     if let .var name := scalar then return .query name kind
-    return .integer (← Core.TypeLayout.numeric? scalar kind)
+    return .integer "word" (← Core.TypeLayout.numeric? scalar kind)
   if member matches .infinity | .nan then
     let nan := member matches .nan
     let key := if nan then "nan" else "inf"
     match scalar with
-    | .fp p => return if raw then .integer (specialBits p nan) else .typed p.spelling key
+    | .fp p => return if raw then .encoding (specialBits p nan) else .typed p.spelling key
     | .var n => return .typed n key
     | _ => none
   if let .var n := scalar then
@@ -41,15 +41,14 @@ def scalarMember? (resolve : String → Option Core.Ty)
     | _ => none
   let d ← scalar.intDomain?
   let n ← member.bound? d.lo d.hi
-  return .integer (if raw then n % (UInt64.size : Int) else n)
+  return if raw then .encoding (Core.intWord n).toNat else .integer scalar.spelling n
 
 /-- Declarations can select an integer-valued property of a built-in type
     before there is a local scope or a typed expression. -/
 def integerMember? (raw : String) : Option Int := do
   let [ty,key] := raw.splitOn "." | none
   let member ← NumericMember.named? key.trim
-  let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim member | none
-  return n
+  (← scalarMember? Core.TypeExpr.builtinAtom ty.trim member).value?
 
 /-- Read a literal or built-in property in a code or attribute declaration. -/
 def integerConstant? (raw : String) : Option Int :=
@@ -58,9 +57,7 @@ def integerConstant? (raw : String) : Option Int :=
 /-- A computed row cell is a constant count like a literal. A generic
     type supplies its layout query when the operation is specialized. -/
 def bitCount (count : Expr) : Except String Expr := do
-  let count := match count with
-    | .call {role := .integer _, ..} ⟨[.literal t n]⟩ => Expr.literal t n
-    | _ => count
+  let count := count.constantDigits
   if let .literal _ n := count then
     if n > 64 then throw "bit count exceeds word width"
     return count

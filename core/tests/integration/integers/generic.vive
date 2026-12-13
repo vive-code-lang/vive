@@ -98,7 +98,7 @@ pub fn uniform(x:i8, k:Distance):word
 
 
 pub fn selected(k:Distance):u8
-  static last := Distance(Distance.max) - 1
+  static last := Distance.max - 1
   guard k in [Distance.min, last]
   static mask := u8(1) <<% Distance(-1)
   return mask

@@ -565,6 +565,20 @@ pub fn caller(row) -> high low size
         self.source.write_text(source.replace("u8.max", "i8.min"))
         self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
 
+    def test_static_code_inputs_keep_their_type_until_numbering(self):
+        source = """fragment Step(syntax input)
+  static wrapped := input +% 1
+  First=wrapped
+static codes Wire
+  static last := u8.max
+  Last=last
+  static for command in [expand]
+    command Step(last)
+pub fn caller() -> first last:word
+  return Wire::First, Wire::Last
+"""
+        assert observe(self.export(source, []))[:2] == (0, 255)
+
     def test_explicit_code_limit_and_successor(self):
         source = """codes Edge = Prefix=u8.max Next Last=word.max
 places: word

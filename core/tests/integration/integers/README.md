@@ -49,6 +49,12 @@ also uses a predicate, a shared Boolean and a static signed sum.
 
 ## Choose a bit width
 
+`T.min` and `T.max` have type `T`. For a byte, `u8.max +% 1`
+wraps to 0. Use `word(u8.max) + 1` to get 256. Layout queries
+such as `u8.bit_width` produce words, so `u8.max + u8.bit_width`
+gives 263. The [bound and layout example](../source_forms/logical_calls/scalars.py)
+uses the same operations with an alias, a static row and a generic procedure.
+
 [raw_sum](generic.vive) adds two byte values during expansion.
 `u8.from_bits(-1)` is 255. `Octet.max.bits` is also 255, with type
 `word`, so the sum is 510. In the procedure, `x +% 1.bits` adds at
@@ -79,7 +85,7 @@ of a bit window. `word.max.bits[..width]` gives 15 during expansion.
 ## Reuse a named integer during expansion
 
 In [selected](generic.vive), `Distance` runs from −3 through 31.
-`static last := Distance(Distance.max) - 1` binds 30 with type
+`static last := Distance.max - 1` binds 30 with type
 `Distance`. The guard accepts −3 or 30. The count in
 `u8(1) <<% Distance(-1)` reduces to 7 at the data width, so the
 selected result is 128. `Distance` itself has no bit width.

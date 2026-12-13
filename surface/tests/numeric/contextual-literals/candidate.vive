@@ -3,7 +3,7 @@ pub domain Small = 0..=10
 
 arithmetic trap
 
-pub fn add(n:Small):Small => n + word.max
-pub fn add_left(n:Small):Small => word.max + n
+pub fn add(n:Small):Small => n + 0xffffffffffffffff
+pub fn add_left(n:Small):Small => 0xffffffffffffffff + n
 pub fn product(n:Small):Small => n * 9223372036854775808
 pub fn product_left(n:Small):Small => 9223372036854775808 * n

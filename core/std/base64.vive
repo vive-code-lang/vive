@@ -92,7 +92,7 @@ namespace base64
     static for (offset, result) in [(0, a), (4, b), (8, c), (12, d)]
       result = full_from_bytes(src[offset,4], table)?
     dst.u64be[@0] = a << 40 | b << 16 | c >> 8
-    dst.u32be[@8] = (c << 24 | d) & u32.max
+    dst.u32be[@8] = (c << 24 | d) & u32.bit_mask
 
   # Consume all consecutive valid symbols even after filling the destination.
   pub fn decode_prefix src dst table -> consumed written

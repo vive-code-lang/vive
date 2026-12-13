@@ -61,7 +61,7 @@ static for F in [f32, f64]
 # Maximum unsigned key wins. Invert the order for a minimum.
 pub family FloatNumberKey method U inf
   pub fn method bits reverse:U -> key:U
-    top:U := U.bit_width -% 1
-    negative := 0 -% (bits >>% top)
-    ordered := bits ^ (U.msb_mask | negative) ^ reverse
-    return if (bits & ~U.msb_mask) > U(inf) then 0 else ordered
+    sign := U.from_bits(U.msb_mask)
+    negative := 0 -% (bits >>% (U.bit_width -% 1))
+    ordered := bits ^ (sign | negative) ^ reverse
+    return if (bits & ~sign) > U(inf) then 0 else ordered

@@ -109,11 +109,11 @@ class SignedDomains(unittest.TestCase):
     def test_unsigned_maximum_is_not_a_signed_mask(self):
         for expression in ("x + word.max", "word.max * x", "x ^ word.max"):
             source = "pub domain I = i64\npub fn f(x:I):I => " + expression
-            with self.subTest(expression=expression), self.assertRaisesRegex(Diagnostic, "outside i64"):
+            with self.subTest(expression=expression), self.assertRaisesRegex(Diagnostic, "expected (I, found word|word, found I)"):
                 request("check", path="<source>", source=source)
 
     def test_constant_failures_keep_their_checks(self):
-        for expression in ("1 / 0", "1 % 0", "0 >> I(-1)", "(1 << 63) >> 1", "(i64.min * -1) * 0"):
+        for expression in ("1 / 0", "1 % 0", "0 >> I(-1)", "(1 << 63) >> 1", "(I.min * -1) * 0"):
             source = "pub domain I = i64\npub fn f():I => " + expression
             with self.subTest(expression=expression):
                 row = request("run", path="<source>", source=source, entry="f", inputs=[])["observation"]

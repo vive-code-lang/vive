@@ -132,6 +132,15 @@ def continuations (rows : List ExpandedRow) : Std.HashSet Nat := Id.run do
 def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
   Substitution.instantiate r.origin r.text (min margin (indent r)) env "  "
 
+/-- Codes and attributes consume an integer's digits. Tables and
+    fragment arguments keep the type for later expressions. -/
+def cellBindings (grouped : Bool) (env : Substitution.Bindings) (bound : ExpandedRow) :
+    Option Substitution.Bindings :=
+  if !grouped || env.isEmpty || FamilyFragment.invokes bound then none else
+    env.fold (fun cells key value => match integerCell? value with
+      | none => cells
+      | some (_, n) => some ((cells.getD env).insert key (toString n))) none
+
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (env : Substitution.Bindings) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
     (read := readHeader path lines) : Except String (Array ExpandedRow) := do
@@ -140,10 +149,13 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
   match ← action codes path lines (row.origin.number-1) env previous read with
   | none =>
-    let bound := Substitution.instantiate row.origin row.text margin env "  "
+    let bind := fun values => Substitution.instantiate row.origin row.text margin values "  "
+    let head := bind env
+    let cells := cellBindings grouped env head
+    let bound := cells.elim head bind
     let call := FamilyFragment.invokes bound
     let (body,rest) := tail.span (follows sites call margin)
-    let more := body.map (bindMore margin env)
+    let more := body.map (bindMore margin (cells.getD env))
     let entries := if call then (bound::more).toArray else members grouped bound more
     emit grouped codes path lines sites env margin rest (out ++ entries) none read
   | some (stop, .binding name value) =>

@@ -58,10 +58,10 @@ pub fn f(n:Offset):Size => Size(n)
         with self.assertRaisesRegex(Diagnostic, "empty domain"):
             outcome(source.replace("word.max..18446744073709551616", "i64.min..i64.min"))
 
-    def test_signed_bounds_fold_in_the_destination_domain(self):
-        source = "pub domain Delta = i16\npub fn f():Delta => Delta(i8.max) - i8.min\n"
+    def test_bounds_convert_to_the_destination_domain(self):
+        source = "pub domain Delta = i16\npub fn f():Delta => Delta(i8.max) - Delta(i8.min)\n"
         self.assertEqual(outcome(source), ("ok", 255))
-        with self.assertRaisesRegex(Diagnostic, "outside"):
+        with self.assertRaisesRegex(Diagnostic, "expected u8, found u16"):
             outcome("pub fn f():u8 => u16.max\n")
 
     def test_bound_supplies_an_unconstrained_comparison_domain(self):

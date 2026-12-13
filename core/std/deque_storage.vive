@@ -31,7 +31,7 @@ namespace deque
     if cap != 0
       size = 1
       while !(cap <= size)
-        guard size <= i64.max
+        guard size <= i64.max.bits
         size += size
     slots.init cells size ?
     pack deq ..

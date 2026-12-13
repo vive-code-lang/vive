@@ -54,9 +54,16 @@ def NumericMember.bound? (member : NumericMember) (lo hi : Int) : Option Int :=
   | _ => none
 
 inductive ScalarEndpoint where
-  | integer (value : Int)
+  | encoding (bits : Nat)
   | typed (name member : String)
   | query (name : String) (kind : Source.LayoutQuery)
+  | integer (ty : String) (value : Int)
+
+/-- Declarations and physical operands consume digits directly. -/
+def ScalarEndpoint.value? : ScalarEndpoint → Option Int
+  | .encoding n => some n
+  | .integer _ n => some n
+  | _ => none
 
 inductive MemberAccess where
   | field (name : String)
@@ -67,20 +74,28 @@ inductive MemberOwner where
   | child (name : String)
   | payload
 
-/-- A typed endpoint keeps the resolved owner through local name lookup. -/
-def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
-  | .integer value =>
-    let magnitude := Expr.literalAt root.toSite value.natAbs
-    if value < 0 then .unary {root with text := "-"} magnitude else magnitude
-  | .typed name key => .field (.name root) {root with text := key, role := .endpoint name}
-  | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
-
 /-- Dimensions use the digits of a computed integer. Expressions apply
     the already resolved constructor before consuming a postfix. -/
 @[inline] def Token.integerValue (t : Token) (e : Expr) : Expr :=
   match t.role with
   | .integer ty => .call {t with text := ty} #[e]
   | _ => e
+
+/-- Use the mathematical value of a constant for a label or width. -/
+def Expr.constantDigits : Expr → Expr
+  | .call {role := .integer _, ..} ⟨[n]⟩ => n
+  | e => e
+
+/-- A bound has its declared type. The token fixes that constructor
+    even when a local place or callable has the same spelling. -/
+def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
+  | .encoding bits => .literalAt root.toSite bits
+  | .integer ty value =>
+    let magnitude := Expr.literalAt root.toSite value.natAbs
+    let n := if value < 0 then Expr.unary {root with text := "-"} magnitude else magnitude
+    ({root with role := .integer ty} : Token).integerValue n
+  | .typed name key => .field (.name root) {root with text := key, role := .endpoint name}
+  | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
 
 structure ValueNames where
   operation? : Token → Option Token := fun _ => none

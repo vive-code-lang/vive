@@ -10,7 +10,7 @@ pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 places: word
 
 fn rounded_capacity(val requested):word
-  if requested > i64.max fail
+  if requested > i64.max.bits fail
   return (requested + 7) & 0xfffffffffffffff8
 
 arithmetic wrapping
@@ -128,7 +128,7 @@ namespace byte_vector
     with edit vec as data cap
       size := data.len
       if additional > cap - size
-        guard additional <= i64.max - size
+        guard additional <= i64.max.bits - size
         needed := size + additional
         next := if exact == 1 then needed else max(cap + cap, needed, 8)
         rounded := rounded_capacity(next)?

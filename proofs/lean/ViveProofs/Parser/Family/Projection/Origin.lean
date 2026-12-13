@@ -18,8 +18,9 @@ def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyDirectiv
   | .binding key value => P (env.insert key value)
   | .rows f _ => ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 
-def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
-  ∀ lines r env prev stop d, P env → Choice codes path lines r env prev (some (stop,d)) → Preserves P env d
+structure Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) : Prop where
+  render : ∀ grouped env row, P env → P ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env row).getD env)
+  extend : ∀ lines r env prev stop d, P env → Choice codes path lines r env prev (some (stop,d)) → Preserves P env d
 
 /-- A supplied physical row keeps its substitution. A projected member
     shares cells only with operands from the same source and scope. -/
@@ -53,21 +54,22 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     rcases List.mem_append.mp hit with h|h
     · have fromBody (t) (mem : t ∈ body) : t ∈ r::tail :=
         .tail _ (cut.source.symm ▸ List.mem_append_left _ mem)
+      have cells : P (rowBindings grouped m env r) := ok.render grouped env _ valid
       unfold payload at h
       dsimp only at h
       split at h
       next call =>
         rcases List.mem_cons.mp h with eq|part
-        · exact ⟨r,.head _,env,m,valid,by omega,.inl eq⟩
+        · exact ⟨r,.head _,_,m,cells,by omega,.inl eq⟩
         · obtain ⟨line,mem,rfl⟩ := List.mem_map.mp part
-          exact ⟨line,fromBody _ mem,env,min m (indent line),valid,Nat.min_le_right ..,.inl rfl⟩
-      next plain => exact ⟨r,.head _,env,m,valid,by omega,.inr ⟨body,fromBody,aligned,plain,h⟩⟩
+          exact ⟨line,fromBody _ mem,_,min m (indent line),cells,Nat.min_le_right ..,.inl rfl⟩
+      next plain => exact ⟨r,.head _,_,m,cells,by omega,.inr ⟨body,fromBody,aligned,plain,h⟩⟩
     · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
-    exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
+    exact (rest (ok.extend _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ (List.dropWhile_subset _ m))
   · intro r m env prev stop f test tail first body next expanded out _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
-    · exact (inner (ok _ _ _ _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
+    · exact (inner (ok.extend _ _ _ _ _ _ valid sel) h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_left _ v)))
     · exact (rest valid h).include_ (fun _ v => .tail _ (List.dropWhile_subset _ (cut.source.symm ▸ List.mem_append_right _ v)))
   · intros; simp [many]
   · intro env names values m body rows tail out _ _ left right valid hit

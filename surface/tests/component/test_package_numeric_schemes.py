@@ -134,7 +134,7 @@ pub fn run():word
             ('if a < b then b else a', 'i8', [-3, 4], 4),
             ('if a < b then b else a', 'word', [widest, 1], widest),
             ('T.max', 'Byte', [3, 5], 255),
-            ('Small.max', 'Byte', [3, 5], 4),
+            ('T(Small.max)', 'Byte', [3, 5], 4),
         ]
         with workspace(PACKET, 'library', 'client_byte') as root:
             client = root / 'client_byte'

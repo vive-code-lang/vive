@@ -45,6 +45,10 @@ private def booleanPeer (other : Input) (dst : Option String) : Read (Option (St
   return some (name,domain)
 
 def Input.number (x other : Input) (dst : Option String) : Read String := do
+  let ctx ← read
+  let resolve := fun t : Token => do return ctx.numericConstructor? {t with text := ← liftM (ctx.targetAt t)}
+  if let some n ← ctx.source.environment.shapes.immediate? resolve nameType x.term other.term then
+    return toString n
   if (x.term matches .field ..) && !mayWrite other.term then
     if let some fields := components x.term then
       let place ← name (".".intercalate fields)

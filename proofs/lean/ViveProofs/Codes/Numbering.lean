@@ -12,8 +12,10 @@ abbrev Entry := String × Nat
 
 /-- A scalar member selects one integer-valued property of a built-in type. -/
 def ScalarValue (raw : String) (n : Int) : Prop :=
-  ∃ ty key member, raw.splitOn "." = [ty,key] ∧ Vive.Surface.NumericMember.named? key.trim = some member ∧
-    scalarMember? Vive.Core.TypeExpr.builtinAtom ty.trim member = some (.integer n)
+  ∃ ty key member endpoint,
+    raw.splitOn "." = [ty,key] ∧ Vive.Surface.NumericMember.named? key.trim = some member ∧
+    scalarMember? Vive.Core.TypeExpr.builtinAtom ty.trim member = some endpoint ∧
+    endpoint.value? = some n
 
 theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n := by
   constructor
@@ -21,16 +23,12 @@ theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n :=
     split
     · rename_i ty key names
       intro h
-      obtain ⟨member,found,h⟩ := Option.bind_eq_some.mp h
-      obtain ⟨v,value,h⟩ := Option.bind_eq_some.mp h
-      cases v with
-      | typed | query => cases h
-      | integer =>
-        cases h
-        exact ⟨ty,key,member,names,found,value⟩
+      obtain ⟨member, found, h⟩ := Option.bind_eq_some.mp h
+      obtain ⟨endpoint, selected, value⟩ := Option.bind_eq_some.mp h
+      exact ⟨ty, key, member, endpoint, names, found, selected, value⟩
     · simp
-  · rintro ⟨ty,key,member,names,found,value⟩
-    simp [integerMember?,names,found,value]
+  · rintro ⟨ty, key, member, endpoint, names, found, selected, value⟩
+    simp [integerMember?, names, found, selected, value]
 
 /-- A nonnegative declaration value can come from a literal or built-in member. -/
 def NaturalConstant (raw : String) (n : Nat) : Prop :=

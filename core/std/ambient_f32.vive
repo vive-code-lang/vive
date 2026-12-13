@@ -28,7 +28,7 @@ namespace ambient_f32
   pub fn round_i32 x:f32 -> result
     let scale padded rounded:f32
     bits := x.bits
-    if 0x4b000000 > (bits & i32.max)
+    if 0x4b000000 > (bits & i32.max.bits)
       bits = bits & f32.msb_mask | 0x4b000000
       fp.from_bits scale bits ?
       invoke add_f32 x scale padded ?

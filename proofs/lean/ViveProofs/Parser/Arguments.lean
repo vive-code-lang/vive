@@ -28,8 +28,7 @@ theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
     s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
   simp [Cursor.fieldExpr, Cursor.endpoint?, place, Id.run]
 
-/-- Resolved endpoints expand at the use site. Integer endpoints synthesize
-    a signed literal, and floating endpoints preserve their width and bits. -/
+/-- Resolved endpoints keep their declared type at the use site. -/
 theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
     (free : s.hasPlace n.text = false)
     (member : NumericMember.named? key.text = some property)
@@ -40,10 +39,10 @@ theorem endpoint_literal {s : Cursor} (n key : Token) (v : ScalarEndpoint)
 
 /-- A raw endpoint keeps its explicit word selection, with or without
     a following subscript. -/
-theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : Int)
+theorem endpoint_bits {s : Cursor} (n key : Token) (path : Array Token) (v : Nat)
     (tag : key.text = "bits")
-    (known : s.endpoint? n "bits" (fun () => (callName n path).text) = some (.integer v)) :
-    s.fieldExpr n (path.push key) = .field ((ScalarEndpoint.integer v).expr n) key := by
+    (known : s.endpoint? n "bits" (fun () => (callName n path).text) = some (.encoding v)) :
+    s.fieldExpr n (path.push key) = .field ((ScalarEndpoint.encoding v).expr n) key := by
   simp [Cursor.fieldExpr, tag, known, Id.run]
 
 /-- A bare label has its authored spelling even in a scope that binds a

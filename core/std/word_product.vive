@@ -95,8 +95,8 @@ namespace limb
       incoming := dividend[at].bits
       head := window(digits, incoming, shift)?
       # With 64 divisor bits, appending ones gives the true digit or one more.
-      digit := u32.max
-      if head < d then digit rest = divide_digit(head, u32.max, d)?
+      digit := u32.bit_mask
+      if head < d then digit rest = divide_digit(head, digit, d)?
 
       # Add digit * (~factor) + digit. The extra limb is digit-1 on borrow.
       carry := digit

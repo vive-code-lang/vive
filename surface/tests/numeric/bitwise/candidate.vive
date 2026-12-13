@@ -21,7 +21,7 @@ pub fn or_mask(n:Small):Small => Small(word(n) | word.max)
 pub fn xor_recovery(n:Small):Small => Small(word(Small(word(n) ^ 4)) ^ 4)
 pub fn and_recovery(n:Floor):Floor => Floor(word(Floor(word(n) & 4)) | word(n))
 pub fn eager_and(n:Word):Word => 0 & (n / 0)
-pub fn eager_or(n:Word):Word => word.max | (n / 0)
+pub fn eager_or(n:Word):Word => Word.max | (n / 0)
 pub fn logical_or(n:Word):bool => true || ((n / 0) == 0)
 pub fn logical_and(n:Word):bool => false && ((n / 0) == 0)
 pub fn arithmetic(n:Word):Word => (n + 1) & 3

@@ -115,7 +115,7 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
             if size == 4 && advance == 4 && columns == total
               if try invoke {provider}_{key}_words_native dst src total accepted
                 if accepted != 0 return
-          if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || advance == 0 || available >= 4)
+          if i64_magnitude(advance)? <= i32.max.bits / 15 && (advance == unit || advance == 0 || available >= 4)
             early = word(direct && size == 8 && step != 4)
             mask = 0
             if early != 0 then mask = 0x80

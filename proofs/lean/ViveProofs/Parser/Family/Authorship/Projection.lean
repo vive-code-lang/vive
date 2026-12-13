@@ -18,6 +18,7 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
     exact ⟨text,raw,by rw [at_]; exact src,by rw [at_]; exact hit,
       .inr (.inr (.inr ⟨by rw [at_],lines,pos,prev,fs,books,index,stop,ys,read,plan,mem⟩))⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := by
+    refine ⟨fun _ _ _ _ => True.intro, ?_⟩
     intro _ _ _ _ _ d _ _
     cases d <;> simp [Projection.Preserves]
   rcases Projection.row_origin plan ok True.intro mem with hd | ⟨_,_,schema⟩ | ⟨i,hi,env,k,_,old,entry,derived⟩

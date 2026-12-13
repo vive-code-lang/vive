@@ -9,25 +9,25 @@ pub fn bf16_bits_to_f32_bits bits -> wide => (bits & 65535) << 16
 # Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
 pub fn bf16_bits_to_canonical_f32_bits bits -> wide
   exact := bf16_bits_to_f32_bits(bits)?
-  magnitude := bits & i16.max
+  magnitude := bits & i16.max.bits
   select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
 # Widen with canonical NaNs and signed zero for subnormals.
 pub fn bf16_bits_to_f32_flush_bits bits -> wide
   raw := bf16_bits_to_f32_bits(bits)?
-  mag := raw & i32.max
+  mag := raw & i32.max.bits
   sign := raw & f32.msb_mask
   select.lt clean mag 0x800000 sign raw
   select.lt wide f32.inf.bits mag f32.nan.bits clean
 
 pub fragment RoundBfloat syntax bits place odd place rounded
   odd = (bits & 65536) >> 16
-  rounded = (bits + 32767 + odd) & u32.max
+  rounded = (bits + 32767 + odd) & u32.bit_mask
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 pub fn f32_bits_to_bf16_bits bits -> narrow
   let odd rounded:word
-  magnitude := bits & i32.max
+  magnitude := bits & i32.max.bits
   expand RoundBfloat ..
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
@@ -75,7 +75,7 @@ pub fn f32_to_finite_bf16_row dst:mutbytes src:bytes
   expand BfloatExtent src dst count
   largest:i32 := 0
   for i, bits in src.u32le
-    magnitude := i32(bits & i32.max)
+    magnitude := i32(bits & i32.max.bits)
     if magnitude > largest then largest = magnitude
     let odd rounded:word
     expand RoundBfloat ..

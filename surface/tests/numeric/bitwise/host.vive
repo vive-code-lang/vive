@@ -13,7 +13,7 @@ static for (name, T) in [(run, Small), (selected, Floor)]
 
 pub fn eager_or(view store:Store, n:Word):Word
   view saved := store.child
-  return word.max | Word(Small(store.mirrors[0].value))
+  return Word.max | Word(Small(store.mirrors[0].value))
 
 pub fn eager_and(view store:Store, n:Word):Word
   view saved := store.child

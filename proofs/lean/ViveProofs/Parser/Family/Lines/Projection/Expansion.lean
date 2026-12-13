@@ -14,7 +14,32 @@ namespace Projection
 open Parser.Family.Projection (Binds intro row_origin)
 open Diagnostics.Substitution (output)
 
+private theorem projectedBindings grouped env row (ok : Environment env) :
+    Environment ((Vive.Surface.Frame.CodeProjection.cellBindings grouped env row).getD env) := by
+  unfold Vive.Surface.Frame.CodeProjection.cellBindings
+  split
+  · exact ok
+  · rw [Std.HashMap.fold_eq_foldl_toList]
+    generalize env.toList = xs
+    let add (cells : Option Vive.Surface.Frame.Substitution.Bindings) (p : String × String) :=
+      match Vive.Surface.Frame.integerCell? p.2 with
+      | none => cells
+      | some (_, n) => some ((cells.getD env).insert p.1 (toString n))
+    have fold (cells) (valid : Environment (cells.getD env)) :
+        Environment ((xs.foldl add cells).getD env) := by
+      induction xs generalizing cells with
+      | nil => exact valid
+      | cons p xs ih =>
+        rw [List.foldl_cons]
+        apply ih
+        unfold add
+        split
+        · exact valid
+        · exact valid.insert _ (integer _)
+    exact fold none ok
+
 private theorem binds (books : Books codes) : Binds Environment codes path := by
+  refine ⟨projectedBindings, ?_⟩
   intro lines r env prev stop d ok step
   cases step with
   | loop _ _ use_ =>

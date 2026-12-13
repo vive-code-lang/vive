@@ -9,7 +9,7 @@ pub fn i64_checked_add a b:word -> out:word
   return total
 
 pub fn i64_saturating_add a b:word -> out:word
-  on fail return i64.max +% a.msb
+  on fail return i64.max.bits +% a.msb
   return i64_checked_add(a, b)?
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
@@ -35,7 +35,7 @@ pub fn i64_clamp value lower upper:word -> out:word
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
 pub fn i64_saturating_sub a b:word -> out:word
   diff := a -% b
-  if ((a ^ b) & (a ^ diff)).msb != 0 return i64.max + a.msb
+  if ((a ^ b) & (a ^ diff)).msb != 0 return i64.max.bits + a.msb
   return diff
 
 # The unsigned magnitude of the minimum signed word is 2^63.

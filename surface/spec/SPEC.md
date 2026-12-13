@@ -2680,7 +2680,7 @@ Use `flags:u16<Event.mask>=0` to select one bit by member name. A `Start` cell s
 
 Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. A positional row supplies columns in declaration order. After the last required column, it may stop or give remaining overrides in declaration order as `name: value`. A row with fewer cells than the position of the last required column supplies each required cell in order. In a row with named overrides, place each `name: value` at the defaulted column’s position among the required cells. For `columns event:u8<Event> = Start cost:u16 label:bytes = ""`, the row `Begin 40` takes the default event and label, and `Begin 40 label: "ready"` overrides the label. The rows `End Stop 12`, `End event: Stop 12` and `End Stop 12 ""` all supply the same three values. `End Stop 12 label: "done"` names the final override. A row may name a defaulted column once. The compiler restores the full row before checking types, resolving names or selecting a lookup key.
 
-An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. An indented block after `expand` supplies the fragment’s `..body`. On each visit, the enclosing selector binds its names in both the arguments and the supplied rows. The fragment splices those rows at the marker, including inside a bracketed literal list. Its own selectors then expand in order. Grouped names, sorting and lookup use the resulting members. The same sequence applies to `static table Name =`. [Text rows](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
+An indented `static codes` declaration takes the same header options and an optional column schema. It expands literal rows, statement fragments and nested `static for` loops in order. An indented block after `expand` supplies the fragment’s `..body`. On each visit, the enclosing selector binds its names in both the arguments and the supplied rows. The fragment splices those rows at the marker, including inside a bracketed literal list. Its own selectors then expand in order. An integer binding keeps its type in fragment arguments. A code assignment or attribute uses its digits. Grouped names, sorting and lookup use the resulting members. The same sequence applies to `static table Name =`. [Text rows](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 A loop can bind members or tuples from the same families as a top-level declaration loop, or from an explicit list on its header line. Without columns, each expanded row uses ordinary code numbering. For example, `member=value` inside `static for member value in Color` copies each name and its assigned integer, including gaps. Use braces to combine a binding with part of a name, as in `Hue{kind}::{member}`. Tuple bindings use the same attribute representations as procedure loops. Families used to evaluate a tuple must already be visible in the file. Numeric references in emitted cells follow ordinary import rules.
 
@@ -4329,9 +4329,10 @@ parameters use their declared storage. See [integer tool JSON](#s-tool-001)
 for exact CLI values.
 
 In an expression, `T.min` and `T.max` give the first and last legal
-values. A concrete endpoint is a mathematical integer literal in the
-receiving context. For a [generic integer parameter](#s-infer-003), the
-endpoint has type `T` and uses the caller’s domain. An import can supply
+values of type `T`. For a [generic integer parameter](#s-infer-003),
+they use the caller’s domain. `u8.max +% 1` yields 0 and
+`word(u8.max) + 1` yields 256. A standalone match label or numeric
+declaration uses the mathematical value of a known endpoint. An import can supply
 the type, as in `clock.Tick.max`. A local place named `clock` takes
 precedence at that path. If a local named `T` is introduced after
 a read of `T.max`, that read still uses the type's upper bound.
@@ -4668,10 +4669,12 @@ For integers, `T.min.bits` and `T.max.bits` give the respective
 endpoints as full words, with sign extension for negative values.
 For integers, `T.is_signed` is 1 if that carrier is signed and 0
 otherwise. A range of nonnegative values stored as `i16` is signed.
-`word.from_bits(-1)` gives `word.max`. An integer endpoint is a literal.
-For example, `i8.min.high` reads the high half of −128 as a 64-bit
-integer. Write `i8(i8.min).high` to get the high four bits (8).
-For a floating type `F`, the following names give integer literals.
+`word.from_bits(-1)` gives `word.max`. `i8.min.high` reads the
+upper four bits of −128 and gives 8. `i8.min.bits.high` reads
+the upper half of the sign-extended word and gives `0xffffffff`.
+
+Numeric layout queries produce words. For example, `u8.max + u8.bit_width`
+gives 263. For a floating type `F`, these are the values.
 
 | Type | `F.bit_width` | `F.fraction_bits` | `F.exponent_bits` | `F.exponent_bias` |
 |---|---:|---:|---:|---:|

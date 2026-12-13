@@ -134,7 +134,7 @@ static for form normalized paired in [raw false false, canonical true false, pai
       x := f64.from_bits(a.u64le[@offset])
       bits := (x + x).bits
       static if normalized
-        magnitude := bits & i64.max
+        magnitude := bits & i64.max.bits
         select.lt bits f64.inf.bits magnitude f64.nan.bits bits
       static if paired
         offset = (i >> 1) <<% 3

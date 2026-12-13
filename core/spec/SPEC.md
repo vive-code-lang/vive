@@ -1679,6 +1679,8 @@ the constant again for each concrete type argument. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.
 
 The numeric queries use the same `dst T` operands and produce a word.
+A known layout property in Surface keeps this word type. Known
+integer bounds `T.min` and `T.max` keep their declared type `T`.
 For a fixed-width integer or float, `type.bit_width` gives the bit
 count, `type.bit_mask` sets all bits of that width and `type.msb_mask`
 sets only the highest bit. A widthless nominal interval admits none

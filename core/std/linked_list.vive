@@ -12,7 +12,7 @@ arithmetic wrapping
 
 pub proc list_init<T>(list?:LinkedList<T>, capacity) -> list
   let entries:slots<T>, links:owner
-  guard capacity <= i64.max
+  guard capacity <= i64.max.bits
   words := capacity + capacity
   owner.new links words ?
   using on fail links
@@ -47,7 +47,7 @@ namespace list
     cap := entries.capacity
     guard capacity > cap else done
     grow:
-    guard capacity <= i64.max
+    guard capacity <= i64.max.bits
     let next:word
     if cap <= 4611686018427387903
       next = max(cap + cap, 4, capacity)
