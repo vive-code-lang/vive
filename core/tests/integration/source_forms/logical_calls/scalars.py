@@ -99,7 +99,7 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         self.check_framed()
 
     def test_independently_typed_shift_count(self):
-        source = """fn caller(x:i8,k:word) -> masked wide accepted:word
+        source = """pub fn caller(x:i8,k:word) -> masked wide accepted:word
   on fail return 0 0 0
   small := x >>% k
   large := k <<% x
@@ -113,8 +113,8 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
         assert observe(fn, -128, 1) == (WORD(-64).value, 1, 1)
         assert observe(fn, 7, 256) == (0, 0, 0)
 
-        fn = self.export("""type Span = range<16,32,u8>
-fn caller(x:Span,k:word) -> result original accepted:word
+        fn = self.export("""pub type Span = range<16,32,u8>
+pub fn caller(x:Span,k:word) -> result original accepted:word
   on fail return 0 0 0
   small := x >> k
   return small.bits x.bits 1
@@ -124,7 +124,7 @@ fn caller(x:Span,k:word) -> result original accepted:word
         self.check_framed()
 
     def test_wide_literal_counts_preserve_masking_and_refusal(self):
-        fn = self.export("""fn caller(x:i8,y:u8) -> signed small accepted:word
+        fn = self.export("""pub fn caller(x:i8,y:u8) -> signed small accepted:word
   a := x >>% 255
   b := y <<% 0x101
   on fail return a.bits b.bits 0
@@ -135,10 +135,10 @@ fn caller(x:Span,k:word) -> result original accepted:word
         self.check_framed()
 
     def test_shift_update_reads_data_before_the_count_edits_it(self):
-        fn = self.export("""private fn count(edit x:u8,k:word) -> word
+        fn = self.export("""fn count(edit x:u8,k:word):word
   x += 1
   return k
-fn caller(seed:u8,k:word) -> updated original accepted:word
+pub fn caller(seed:u8,k:word) -> updated original accepted:word
   x := seed
   on fail return x.bits seed.bits 0
   x >>= count(edit x,k)?
@@ -149,8 +149,8 @@ fn caller(seed:u8,k:word) -> updated original accepted:word
         self.check_framed()
 
     def test_preserve_word_conversion(self):
-        source = """private fn checked(n:i16): i32 = i32(word(n)?)?
-fn caller(n:i16) -> input value accepted:word
+        source = """fn checked(n:i16):i32 => i32(word(n)?)?
+pub fn caller(n:i16) -> input value accepted:word
   on fail return n.bits 0 0
   x := checked(n)?
   return n.bits x.bits 1
@@ -164,7 +164,7 @@ fn caller(n:i16) -> input value accepted:word
 
     def test_typed_word_literals(self):
         fn = self.export("""type Word = i16
-fn caller(n:i32, v:u8) -> total byte wide:word
+pub fn caller(n:i32, v:u8) -> total byte wide:word
   sum := Word(1) +% n
   low := 1 +% v
   high := word(1) +% v
@@ -188,13 +188,13 @@ pub fn caller(n:word) -> sum original current:word
         self.check_framed()
 
     def test_integer_choices(self):
-        fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
-fn caller(flag:word) -> wide small ok:word
-  let mask:u32 = if flag then u32.max else 0
-  let zero:u8 = 0
-  x := first(if flag then 255 else 7, zero)?
+        fn = self.export("""fn first<T>(value cue:T) -> r:T => value
+pub fn caller(flag:word) -> wide small ok:word
+  mask:u32 := if flag != 0 then u32.max else 0
+  zero:u8 := 0
+  x := first(if flag != 0 then 255 else 7, zero)?
   on fail return mask.bits, x.bits, 0
-  let y:u8 = if flag then x else x / zero
+  y:u8 := if flag != 0 then x else x / zero
   return mask.bits, y.bits, 1
 """, [WORD])
         assert observe(fn, 1) == (0xffffffff, 255, 1)
@@ -202,19 +202,19 @@ fn caller(flag:word) -> wide small ok:word
         self.check_framed()
 
     def test_inferred_choices(self):
-        fn = self.export("""fn caller(flag raw:word, small:i8) -> wide low bits:word
-  left := if flag then small else -2
-  selected := if flag then f32.from_bits(raw)? else -0.0
-  return (if flag then left else i16(256)).bits, left.bits, selected.bits
+        fn = self.export("""pub fn caller(flag raw:word, small:i8) -> wide low bits:word
+  left := if flag != 0 then small else -2
+  selected := if flag != 0 then f32.from_bits(raw)? else -0.0
+  return (if flag != 0 then left else i16(256)).bits, left.bits, selected.bits
 """, [WORD, WORD, c.c_int8])
         assert observe(fn, 1, 0x7fc00003, -4) == (WORD(-4).value, WORD(-4).value, 0x7fc00003)
         assert observe(fn, 0, 1 << 40, 0) == (256, WORD(-2).value, 0x80000000)
         self.check_framed()
 
     def test_negative_literals(self):
-        fn = self.export("""fn caller(flag:word) -> low shifted sign:word
+        fn = self.export("""pub fn caller(flag:word) -> low shifted sign:word
   floor := i64.min
-  step := if flag then -7 else 2
+  step := if flag != 0 then -7 else 2
   shift := min(0, -4)
   return floor.bits, (step - shift).bits, -1 < 0
 """, [WORD])
@@ -223,10 +223,10 @@ fn caller(flag:word) -> wide small ok:word
         self.check_framed()
 
     def test_negative_literal_domains(self):
-        fn = self.export("""private fn mask [wrapping] -> value:word
+        fn = self.export("""fn mask [wrapping] -> value:word
   value = -1 + -1
-fn caller(x:i8) -> total high bits:word
-  let sum:range<-9,-2> = -1 + -1
+pub fn caller(x:i8) -> total high bits:word
+  sum:range<-9,-2> := -1 + -1
   digit := if x < 0 then -7 else x
   return i64(sum).bits, digit.high, mask()?
 """, [c.c_int8])
@@ -237,12 +237,12 @@ fn caller(x:i8) -> total high bits:word
     def test_extremum_order(self):
         fn = self.export("""places: word
 arithmetic wrapping
-private fn max(edit trace:mutview<word>, id x) =>
+fn max(edit trace:mutview<word>, id x):word
   trace[0] = 10 * trace[0] + id
-  if !x fail
+  if x == 0 fail
   return x
-fn caller(edit trace:mutview<word>, a b c) -> selected nested order
-  chosen = min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
+pub fn caller(edit trace:mutview<word>, a b c) -> selected nested order
+  chosen := min(max(edit trace, 1 a)?, max(edit trace, 2 b)?, max(edit trace, 3 c)?)
   return chosen, min(min(a b), c), trace[0]
 """, [OUT, c.c_size_t, WORD, WORD, WORD])
         trace = (WORD * 1)()
@@ -255,14 +255,14 @@ fn caller(edit trace:mutview<word>, a b c) -> selected nested order
 
     def test_unsigned_extrema(self):
         source = """places: word
-struct Level value:u8
-private fn score x:u32 -> key:u32
+record Level repr C value:u8 derive copy forget
+fn score x:u32 -> key:u32
   if x == u32.max return 0
   return x
-private fn advance edit x:u16 -> next:u8
+fn advance edit x:u16 -> next:u8
   x += 1
   return u8(x)
-fn caller src:bytes seed -> peak low count
+pub fn caller src:bytes seed -> peak low count
   best := score(u32(seed))?
   for raw in src.u32le
     key := score(u32(raw))?
@@ -292,18 +292,18 @@ fn tick(edit n) -> old
   old = n
   n +%= 1
 
-fn pair_sum(a b) -> result = a +% b
+fn pair_sum(a b) -> result => a +% b
 
-fn caller(edit lane:mutbytes, val n) -> x y end
-  lhs = n + tick(edit n)?
-  rhs = pair_sum(n,tick(edit n)?)?
+pub fn caller(edit lane:mutbytes, val n) -> x y end
+  lhs := n + tick(edit n)?
+  rhs := pair_sum(n,tick(edit n)?)?
   if n == tick(edit n)?
     lane[n] = tick(edit n)?
-  i = n -% 3
+  i := n -% 3
   lane[i] = move i
   for j in n..tick(edit n)? +% 1
     lane[0] = j
-  pos = 1
+  pos := 1
   write lane[edit pos] u8(tick(edit pos)?)
   lane[3] = pos
   return lhs,rhs,n
@@ -316,12 +316,12 @@ fn caller(edit lane:mutbytes, val n) -> x y end
 
     def test_interval_membership(self):
         fn = self.export("""places: word
-private fn tick(edit n) -> old
+fn tick(edit n) -> old
   old = n
   n +%= 1
-fn caller(seed active) -> accepted last n
+pub fn caller(seed active) -> accepted last n
   n = seed
-  accepted = active && n in n..=tick(edit n)?
+  accepted = active != 0 && n in n..=tick(edit n)?
   last = tick(edit n)? in tick(edit n)?..=tick(edit n)?
   guard seed in 18446744073709551615..=18446744073709551615 else done
   last = if seed in 9..=2 then 0 else 1
@@ -334,7 +334,7 @@ fn caller(seed active) -> accepted last n
 
     def test_signed_intervals(self):
         fn = self.export("""places: word
-fn caller(x:i32, lower:i8, upper:i64) -> a b within
+pub fn caller(x:i32, lower:i8, upper:i64) -> a b within
   a = x in lower..upper
   b = x in lower..=upper
   within = 0
@@ -349,15 +349,15 @@ fn caller(x:i32, lower:i8, upper:i64) -> a b within
 
     def test_word_conditions(self):
         fn = self.export("""places: word
-private fn tick(edit n) -> old
+fn tick(edit n) -> old
   old = n
   n +%= 1
-fn caller(seed) -> low next changed
-  n = seed
-  saved = n & 7
-  while n & 1
+pub fn caller(seed) -> low next changed
+  n := seed
+  saved := n & 7
+  while n & 1 != 0
     n +%= 1
-  if n ^ (if n & 2 then tick(edit n)? else seed)
+  if n ^ (if n & 2 != 0 then tick(edit n)? else seed) != 0
     return saved, n, 1
   return saved, n, 0
 """, [WORD])
@@ -382,17 +382,12 @@ pub fn caller(n:word) -> value width narrow:word
         fn = self.export("""type Count = word
 signature: tag:u8
 signature edit: saved:word
-private fn remember(value, saved)
+fn remember(value:word, saved)
   saved = value
 
 places: Count
-arithmetic wrapping
 family Sample operation
-  arithmetic checked
-  fn operation n => n - 1
-instantiate Sample inner
-
-fn defaults n => n - 1
+  fn operation [checked] n => n - 1
 
 proc physical in val x:word out?:word ok = out err =
   set out 0
@@ -402,12 +397,16 @@ done:
   return ok
 end
 
-pub fn caller [checked] n tag -> inside outside manual
-  inside = word(tag)
-  if try inner n hit
-    inside = hit
-  outside = defaults(n)?
-  manual = physical(n)?
+namespace
+  arithmetic wrapping
+  instantiate Sample inner
+  fn defaults n => n - 1
+  pub fn caller [checked] n tag -> inside outside manual
+    inside = word(tag)
+    if try invoke inner n hit
+      inside = hit
+    outside = defaults(n)?
+    manual = physical(n)?
 """, [WORD, c.c_uint8])
         maximum = (1 << 64) - 1
         assert observe(fn, 0, 13) == (13, maximum, maximum)
@@ -417,7 +416,7 @@ pub fn caller [checked] n tag -> inside outside manual
     def test_open_statement_matches(self):
         source = """places: word
 codes Tag = Start=1001 Sample=1004 Skip=1008 Tick=1016 End=1032 Last=1064
-fn caller n other, data:bytes -> ordinal priority payload
+pub fn caller n other, data:bytes -> ordinal priority payload
   ordinal = 11
   match n as Tag
     Start => ordinal = 1
@@ -465,7 +464,7 @@ fn caller n other, data:bytes -> ordinal priority payload
             ("match n\n    1 | => return 1\n  return 2", "expected =>"),
             ("match n\n    x = 1\n    2 => return 2\n  return 3", "expected a match arm"),
         ]:
-            path.write_text("places: word\nfn caller n, data:bytes -> result\n  " + body + "\n")
+            path.write_text("places: word\npub fn caller n, data:bytes -> result\n  " + body + "\n")
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], message)
 
     def test_match_calls(self):
@@ -499,11 +498,11 @@ pub fn caller(word:word) -> ok wide shifted:word
     def test_integer_complement(self):
         fn = self.export("""places: word
 type Byte = u8
-private fn next(edit n) -> value:Byte
+fn next(edit n) -> value:Byte
   value = Byte.from_bits(n)
   n +%= 1
-fn caller(x) -> low wide signed
-  n = x
+pub fn caller(x) -> low wide signed
+  n := x
   low = ~next(edit n)?
   wide = n & ~x
   y := ~i8.from_bits(x)
@@ -516,22 +515,22 @@ fn caller(x) -> low wide signed
 
     def test_float_endpoints(self):
         fn = self.export("""places: word
-types Lane: Sample
 type LaneSample = f32
+type Sample = LaneSample
 type Index = range<0,7,u16>
 type Offset = range<0,7,i16>
 type Raw = word
-struct Tag inf:word nan:word
+record Tag repr C inf:word nan:word derive copy forget
 family Exponent(read, F)
-  private fn read(value:F) -> field:word
+  fn read(value:F) -> field:word
     return value.bits[F.fraction_bits,F.exponent_bits]
 instantiate Exponent(exponent32, Sample)
 instantiate Exponent(exponent64, f64)
-fn caller(x) -> a b c
+pub fn caller(x) -> a b c
   guard Index.bit_width == 16, word.bit_width == 64, Sample.bit_width == 32
   guard Index.bit_mask == u16.max, Offset.msb_mask == 32768
   guard i8.min.bits == i8(-128).bits, Offset.max.bits == 7
-  guard Offset.is_signed, !Index.is_signed, !Raw.is_signed
+  guard Offset.is_signed != 0, Index.is_signed == 0, Raw.is_signed == 0
   guard Raw.from_bits(x).bits == x
   guard exponent32(Sample.inf)? == 255, exponent64(1.0)? == f64.exponent_bias
   narrow := -Sample.inf
@@ -547,21 +546,22 @@ fn caller(x) -> a b c
 
     def test_bit_constructors(self):
         fn = self.export("""places: word
-types Lane: Sample Offset
 type LaneSample = f32
+type Sample = LaneSample
 type LaneOffset = i64
-struct View bits:word value:Sample
-private fn View_from_bits(h:View, n:word) -> raw:word = h.bits ^ n
-private fn mark(edit data:mutbytes, n) -> raw
+type Offset = LaneOffset
+record View repr C bits:word value:Sample derive copy forget
+fn View_from_bits(h:View, n:word) -> raw:word => h.bits ^ n
+fn mark(edit data:mutbytes, n) -> raw
   data[0] = 1
   return n
-fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
+pub fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
   sample := Sample.from_bits(mark(edit data, n)?)?
   Sample := View(5, sample)
   offset := Offset.from_bits(integer)
   low := i8.from_bits(integer)
   data[1] = u8.from_bits(low.bits).bits
-  let rows:array<View,1> = ..0
+  rows:View[1] := ..0
   rows[0].value = Sample.value
   return rows[0].value.bits, f64.from_bits(wide.bits).bits, Sample.from_bits(offset.bits ^ low.bits)?
 """, [BYTE, c.c_size_t, WORD, WORD, WORD])
@@ -580,13 +580,13 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
 
     def test_generic_float_product(self):
         fn = self.export("""places: word
-private fn product<T:float>(x y:T) -> out:T = x * y
-private fn compute(val xb yb:word) -> out:f32
+fn product<T:float>(x y:T) -> out:T => x * y
+fn compute(val xb yb:word) -> out:f32
   let x y:f32
   fp.from_bits(x, xb) ?
   fp.from_bits(y, yb) ?
   return product<f32>(x + y, -y)?
-fn caller(val xb yb) -> narrow wide negzero
+pub fn caller(val xb yb) -> narrow wide negzero
   let result:f32, x y z copy:f64
   result = compute(xb, yb)?
   narrow = result.bits
@@ -610,7 +610,7 @@ fn caller(val xb yb) -> narrow wide negzero
     def test_signed_rounding(self):
         # The first result is live. Neither signed conversion can refuse.
         fn = self.export("""places: word
-fn caller x -> echo low high
+pub fn caller x -> echo low high
   echo = x
   low = f32(i32.from_bits(x)).bits
   high = f64(i64.from_bits(x)).bits
@@ -668,28 +668,28 @@ pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
     def test_scalar_parts(self):
         source = """places: word
 type Small = i8
-struct Row low high msb
-private fn echo<T>(x:T) -> out:T = x
-private fn next(edit count, raw) -> item:Small
+record Row repr C low high msb derive copy forget
+fn echo<T>(x:T) -> out:T => x
+fn next(edit count, raw) -> item:Small
   count += 1
   return Small.from_bits(raw)
-fn caller(raw:word) -> small single wide
-  calls = 0
-  sign = (next(edit calls, raw)?).msb
+pub fn caller(raw:word) -> small single wide
+  calls := 0
+  sign := (next(edit calls, raw)?).msb
   guard calls == 1
   x := Small.from_bits(raw)
-  let cells:array<Small,1> = ..0
+  cells:Small[1] := ..0
   cells[0] = x
   guard cells[0].msb == sign && cells[0].high == (echo(x)?).high
-  let row:Row = Row(cells[0].low, cells[0].high, sign)
-  packed = (row.msb << 8) | (row.high << 4) | row.low
+  row:Row := Row(cells[0].low, cells[0].high, sign)
+  packed := (row.msb << 8) | (row.high << 4) | row.low
   f := f32.from_bits(raw.low)
-  scalar = (f.msb << 32) | (f.high << 16) | f.low
+  scalar := (f.msb << 32) | (f.high << 16) | f.low
   d := f64.from_bits(raw)
   guard d.msb == raw.msb
   guard (raw ^ 1).low == (raw.low ^ 1)
-  guard !f32.nan.msb && f32.nan.high == 0x7fc0 && !f32.nan.bits.high
-  guard f64.inf.high == 0x7ff00000 && (-f32.inf).msb
+  guard f32.nan.msb == 0 && f32.nan.high == 0x7fc0 && f32.nan.bits.high == 0
+  guard f64.inf.high == 0x7ff00000 && (-f32.inf).msb != 0
   return packed, scalar, (d.high << 32) | d.low
 """
         fn = self.export(source, [WORD])
