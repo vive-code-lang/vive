@@ -35,7 +35,8 @@ theorem abi (p : Checked) (root : String) (inputs : List String) :
   simp only [HostCall.prepare,HostCall.prepareWith,entry,then_map]
   rfl
 
-theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
+theorem run_entry (tokens : Headers p) (flags : List String) (resolve : String → Result String) :
+    runEntry (graph p) flags resolve = runEntry p flags resolve := by
   simp only [runEntry,abi,HostCall.observeReference,host tokens]
 
 private theorem first_missing (us : List Image) :
