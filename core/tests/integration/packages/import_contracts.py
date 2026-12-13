@@ -188,11 +188,24 @@ pub fn read(n:word):word
 def dotted_modules(work):
     package(work, "alpha", "pub fn read():word => 17\n", module="x")
     package(work, "beta", "pub fn read():word => 3\n", module="alpha.x")
+    nested = package(work, "beta.alpha", "pub fn read():word => 50\n", module="z")
     client = package(work, "qualified", """import alpha.x
 import beta.alpha.x as other
 pub fn both():word => x.read()? + other.read()?
 """, "alpha", "beta")
-    assert invoke(client, "run", "--entry", "both")["result"] == 20
+    manifest = client / "vive.toml"
+    first = manifest.read_text()
+    manifest.write_text(first + '"beta.alpha"="../beta.alpha"\n')
+    args = ("run", "--entry", "both")
+    assert invoke(client, *args)["result"] == 20
+    # Adding x introduces a second origin for beta.alpha.x.
+    with (nested / "vive.toml").open("a") as spec:
+        spec.write('[[module]]\nname="x"\nsources=["new.vive"]\n')
+    (nested / "new.vive").write_text("pub fn read():word => 99\n")
+    for cache in ("cache", "cold"):
+        invoke(client, cache=cache, error="ambiguous imported module 'beta.alpha.x'")
+    manifest.write_text(first + 'other={package="beta.alpha", path="../beta.alpha"}\n')
+    assert invoke(client, *args)["result"] == 20
 
 
 def policy_diamond(work):

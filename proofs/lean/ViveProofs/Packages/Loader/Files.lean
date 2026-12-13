@@ -41,6 +41,7 @@ theorem bound (run : bindSources r deps inputs snapshot editor retain = .ok load
   obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run
+  obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨files,_,run⟩ := bind_ok run
   obtain ⟨⟨next,initial⟩,bound_,run⟩ := bind_ok run
   obtain ⟨modules,read,run⟩ := bind_ok run

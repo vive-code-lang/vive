@@ -2404,8 +2404,9 @@ A public declaration tells a caller what to supply and which places it will reco
 
 Name a local manifest module directly. Name a dependency by its manifest
 key and append the module name for a named unit. Multiple keys for
-one provider preserve its declaration identities. An import can select
-only public members of that provider. Two imports that bind different
+one provider preserve its declaration identities. If a qualified dependency
+path denotes two different module origins, importing it MUST fail.
+An import can select only public members. Two imports that bind different
 providers to the same qualifier in one file MUST be rejected. Re-exported
 types preserve the defining provider’s public inherent methods. A packed
 template MUST retain the bindings of its defining file, including private

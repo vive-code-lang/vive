@@ -104,8 +104,10 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
 When several manifest keys name the same provider, importing through any
-of them selects the same declarations. Re-exporting a nominal type preserves the defining provider’s public
-inherent methods. A packed template retains the bindings of its defining
+of them selects the same declarations. A qualified import that denotes
+two different dependency modules is ambiguous. Rename one manifest key
+to select the intended module. Re-exporting a nominal type preserves the
+defining provider’s public inherent methods. A packed template retains the bindings of its defining
 file for nested invocations. Its private helpers stay outside the client’s
 import scope.
 

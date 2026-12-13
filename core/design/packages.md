@@ -413,6 +413,11 @@ same package, use the module name directly. A file can select individual
 members with `import packets.packet as wire (valid as checked)`.
 Both `wire.valid` and `checked` address the same procedure.
 
+An imported path must identify one module. For example, `a.b.c`
+could name module `b.c` of dependency `a` or module `c` of dependency
+`"a.b"`. If both exist, rename one dependency in `vive.toml`. The
+`as` on an import changes only the local qualifier.
+
 For two versions of a package, give each dependency its own name.
 
 ```toml

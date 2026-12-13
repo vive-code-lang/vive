@@ -57,6 +57,30 @@ def fileMethods (files : Source.Files) (file : String) (src : Source.FrameSource
   let calls := (files.frameImports.getD file {}).calls.withLocals own
   ((files.names.getD file {}).definition calls).methods
 
+/-- For an import like `a.b.c`, either `a` or `a.b` can be a dependency
+    key. An absent competing module is a dependency of this resolution. -/
+def Inputs.importUses (i : Inputs) (files : Source.Files) (dependencies : List (String × String)) :
+    Result (List String) := do
+  let aliases := Std.HashMap.ofList dependencies
+  let mut used : Std.HashSet String := {}
+  for (file,imports) in files.dependencies do
+    for name in imports do
+      let some owner := i.scope.names[name]? | continue
+      if i.scope.modules[owner]!.package == i.identity then continue
+      used := used.insert ("module/" ++ owner)
+      let mut label := ""
+      for part in name.splitOn "." do
+        label := if label.isEmpty then part else label ++ "." ++ part
+        let some key := aliases[label]? | continue
+        -- An SDK selection already names one exact module.
+        if key.contains '/' && label != name then continue
+        let candidate := if key.contains '/' then key else key ++ "/" ++ name.drop (label.length + 1)
+        if candidate == owner then continue
+        if i.scope.modules.contains candidate then
+          throw s!"{file}: ambiguous imported module '{name}' from {owner} and {candidate}. Rename one dependency in vive.toml."
+        used := used.insert ("module/" ++ candidate)
+  return used.toList
+
 /-- Only source exports enter the client API. A reexport retains the
     identity of its definition, including across dependency diamonds. -/
 def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
@@ -67,13 +91,8 @@ def Inputs.publish (i : Inputs) (files : Source.Files) : Prepared := Id.run do
     let m := {m with exports := files.moduleExports[m.name]!}
     scope := {scope with modules := scope.modules.insert key m}
     logical := (key,m.publish) :: logical
-  let mut used : Std.HashSet String := {}
-  for (_,deps) in files.dependencies do
-    for dep in deps do
-      let some key := scope.names[dep]? | continue
-      if scope.modules[key]!.package != i.identity then used := used.insert ("module/" ++ key)
   let methods := files.preparedFrames.fold (init := #[]) fun out file f =>
     (fileMethods files file f).fold (fun acc _ target => acc.push target) out
-  return {scope,logical := Lean.Json.mkObj logical,uses := used.toList,methods}
+  return {scope,logical := Lean.Json.mkObj logical,methods}
 
 end Vive.Surface.Package
