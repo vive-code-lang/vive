@@ -132,7 +132,7 @@ pub fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
         assert observe(fn, rows, 2, data, 3, 0, 2, 1) == (0, 0, 0)
         assert observe(fn, rows, 2, data, 3, 1, 2, 2) == (0, 1, 0)
         assert observe(fn, rows, 2, data, 3, 0, 1, 0) == (0, 12, 0)
-        self.check_framed()
+        self.check_framed("workerSafety")
 
     def test_byte_table_selectors(self):
         fn = self.export(r"""type Row = bytes

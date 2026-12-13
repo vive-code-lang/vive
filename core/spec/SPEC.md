@@ -2157,6 +2157,9 @@ row selection such as `rows[i][j]` runs `slice.get` before evaluating
 `j` and loading the byte. The
 [construction and lookup theorems](../Vive/Core/Reference/HostTable.lean)
 give these outcomes in the reference machine.
+For a call argument such as `(if pick then src[start..] else rows[i])[..n]`,
+the [framed call rule](../Vive/Compiler/Correspondence/Framed/Grants/Received.lean)
+follows the selected descriptor through its whole loan before the outer cut.
 
 <a id="scalar-buffer-copy-from"></a>
 #### Copying from a disjoint slice

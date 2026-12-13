@@ -100,7 +100,7 @@ def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   | none, .object (.project _ _ _ pr) =>
     Surface.Frame.clipped (parent e) || memberFields? e == some pr.path
   | none, .host (.get ..) => (parent e matches .index ..)
-  | none, .openWindow _ =>
+  | none, .openWindow _ | none, .object (.reborrow ..) =>
     Surface.Frame.clipped (parent e) || i.grant?.any (literalSource (parent e))
   | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) =>
     Surface.Frame.clipped (parent e) || (parent e matches .field ..)
@@ -116,7 +116,7 @@ structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (
   dst : openedSlot? op = some slot
   bare : path = {}
   before : pc < stop
-  step : ∃ n, p.read pc = some (.step op (pc+1) n) ∧ (n ≤ pc ∨ stop < n)
+  step : ∃ n, p.read pc = some (.step op (pc+1) n) ∧ (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n)
   increasing : Frame.Order.Increasing p pc stop
   kept : (Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop).Retained p q
 
@@ -127,7 +127,7 @@ def opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : Ch
   let some (.step op _ n) := p.read pc | throw "missing receiver opening"
   let lifetime := Frame.Lifetime.mk (.reg slot) (.reg slot) pc stop
   if valid : openingForm e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
-      (n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
+      (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop ∧ lifetime.Retained p q then
     let ⟨form,dst,bare,before,step,edge,order,held⟩ := valid
     return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held⟩
   throw "different or unstable window receiver"
@@ -137,12 +137,22 @@ def Opened.Delivered (r : Opened e i p worker.proc stop slot path) (policy : Run
   ∃ (a : Action σ) (n : Nat), Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
     a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ readPlace a.slots slot {} = .ok raw
 
+/-- A total opening may share both continuation labels. The primitive still succeeds. -/
+private theorem total (step : Frame.Order.Performs g dec policy s op e ok t)
+    (opened : openedSlot? op = some slot) (sure : op.canTakeFailure = false) : ok = true := by
+  cases step with
+  | primitive ran => exact (Reference.runOp_outcome ran).resolve_right (by simp [sure])
+  | denied can => cases Provider.mayDeny can <;> cases opened
+  | scheduled observation => cases observation <;> cases opened
+  | declined _ | returned _ => cases opened
+
 theorem Opened.delivered (r : Opened e i p worker.proc stop slot path)
     (at_ : now.here p policy oracle worker stop) (got : readPlace now.slots slot path = .ok raw) :
     r.Delivered policy oracle now raw := by
   obtain ⟨n,op,edge⟩ := r.step
   obtain ⟨a,issued,rest⟩ := at_.previous r.increasing op r.before (Nat.le_refl stop)
-  refine ⟨a,n,issued,issued.accepted edge,rest.before issued,?_⟩
+  have ok := edge.elim (total issued.source r.dst) issued.accepted
+  refine ⟨a,n,issued,ok,rest.before issued,?_⟩
   rw [r.bare,Custody.read_select,rest.retained r.kept] at got
   rwa [Custody.read_select]
 
