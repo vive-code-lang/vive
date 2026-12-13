@@ -4064,6 +4064,12 @@ finish in their own domains before the value widens. For a byte `i`,
 the type of its initializer. An edit, transfer or loan retains its
 original type. For a conversion that can refuse, use an explicit cast
 or a checked record constructor.
+
+In `x = T(f()?)`, the conversion supplies a missing result type to a
+generic call. The assignment writes `x` only after the call and conversion
+succeed. This rule also covers `word` and identity conversions. Edits
+performed by `f` remain visible. To bind a fresh result promised on both
+exits of `f`, use the direct assignment `x = f()?`.
 [Integer example](../../core/tests/integration/integers/README.md)
 
 A storage subscript accepts a signed integer. A negative completed

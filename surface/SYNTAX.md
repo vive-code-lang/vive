@@ -3011,6 +3011,10 @@ Use `word(x)` for an unsigned 64-bit conversion. A transparent alias
 such as `type Count = word` gives `Count(x)` the same conversion.
 The name `Word` refers to your own declaration.
 
+In `x = word(next()?)`, the assignment happens only after `next` succeeds
+and its value fits a word. If `next` promises the same fresh word on both
+exits, `x = next()?` also publishes that word on refusal.
+
 You can widen both the arguments and the result of a call.
 
 ```vive

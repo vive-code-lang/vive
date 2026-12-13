@@ -64,15 +64,12 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     modify fun s => {s with newlyDeclared := slot :: s.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do
-    let s ← get
-    if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => writablePlace token
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
-  | .place name | .word name => placeType name
+  | .place name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
   | .bind t false => nameType t.text
 

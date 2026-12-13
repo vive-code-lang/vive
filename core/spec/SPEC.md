@@ -309,6 +309,9 @@ or increases the width. A conversion to a containing interval
 This permits `int.bits` for an unrestricted destination even when
 changing signedness requires an explicit Surface conversion.
 Explicit Core operands still match the checked instruction’s types.
+For a call inside an integer conversion, Surface stages the fresh
+result. If the call refuses, its failure output cannot complete the
+enclosing assignment. Edits to the call’s inputs remain visible.
 
 #### Packed fields
 

@@ -6,6 +6,27 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_conversion_only_publishes_a_successful_call(self):
+        fn = self.export("""fn sample(edit visits:word, ok:bool) -> value:word ! value
+  visits +%= 1
+  if ok then return 19
+  fail 37
+
+fn zero<T:integer>() -> value:T => 0
+
+pub fn caller(ok:bool) -> converted direct calls:word
+  x := 7
+  y := 8
+  visits := word(zero()?)
+  on fail return x, y, visits
+  x = word(sample(edit visits, ok)?)
+  y = sample(edit visits, false)?
+  return x, y, visits
+""", [c.c_bool])
+        assert observe(fn, False) == (7, 8, 1)
+        assert observe(fn, True) == (19, 37, 2)
+        self.check_framed()
+
     def test_membership_preserves_integer_values(self):
         src = r"""domain Count = 1..=9
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word

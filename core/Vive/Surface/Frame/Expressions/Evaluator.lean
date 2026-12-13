@@ -12,7 +12,6 @@ structure TestedCall where
 inductive Destination where
   | temporary
   | place (name : String)
-  | word (name : String)
   | bind (token : Token) (lexical : Bool)
 
 /-- Lowering a value can invoke a procedure. Its operands can themselves
@@ -262,18 +261,24 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=
   (producer? e).elim (pure e) (eval.selectProducer e)
 
-/-- Resolve and evaluate a scalar before converting its result. A choice
-    supplies its selected arm's value and a call retains the receiver hint. -/
-def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
-  if !checked then return ← eval.value e (some dst)
-  let some target ← placeType dst | return ← eval.value e (some dst)
-  unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
+/-- Use the receiving width for literals. Calls can infer a missing type
+    from the conversion, but publish only after producing a value. -/
+def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : String)
+    (dest expected : Option String) : Compile String := do
+  unless (← get).shapes.checkedPayload ty e do
+    return ← scalarResult site ty dest expected fun dst => discard (eval.value e (some dst))
   if e matches .name .. | .field .. | .index .. then
-    if (← bindingType e) == target then return ← eval.value e (some dst)
-  let hint := if e matches .call .. | .propagate .. then some target else none
+    if (← bindingType e) == ty then return ← eval.value e dest expected
+  let hint := if e matches .call .. | .propagate .. then some ty else none
   let src ← eval.word e none hint
-  castInto e.site dst src
-  return dst
+  if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
+  scalarResult site ty dest expected fun dst => castInto site dst src
+
+def Evaluator.payload (eval : Evaluator) (e : Expr) (dst : String) (checked : Bool) : Compile String := do
+  if checked then
+    if let some ty := (← placeType dst).filter (← get).shapes.isInteger then
+      return ← eval.convertInteger e.site e ty (some dst) none
+  eval.value e (some dst)
 
 def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
   if ty == some "word" then return ← eval.word e none expected

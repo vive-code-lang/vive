@@ -212,9 +212,8 @@ def scalarInput (input : Input) : Term :=
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   scalarInput {term := e, eval}
 
-def contextualScalar (e : Expr) (receive : Option String → Option String → Read String)
-    (word? : Option String → Read (Option String) := fun _ => pure none) : Term :=
-  scalarInput {term := e, eval := receive none, produce? := some ⟨fun ty => receive ty none, word?⟩}
+def contextualScalar (e : Expr) (receive : Option String → Option String → Read String) : Term :=
+  scalarInput {term := e, eval := receive none, produce? := some (fun ty => receive ty none)}
 
 private def predicateTerm (e : Expr) (inspect : Inspect) (selectWord : SelectWord) : Term :=
   let eval := fun (dst : Option String) => do

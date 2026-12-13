@@ -211,42 +211,16 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return r
   if let some ty ← numericConstructor? t.text then
     let #[a] := args | problem t "numeric conversion expects one argument"
-    if ty != "word" then
+    if ty == "word" then
+      if let some dst := dest then
+        if let some target := (← placeType dst).filter (← get).shapes.narrowsWord then
+          let arg := if let .name n := a then n.text else "value"
+          conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
+    if ty == "f32" || ty == "f64" then
       return ← scalarResult t.toSite ty dest expected fun dst => do
-        if ty == "f32" || ty == "f64" then
-          if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
-          else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
-        else if contextualInteger a then
-          discard <| eval.value a (some dst)
-        else
-          if predicateSyntax a then
-            if (← eval.typedPredicate? a (some dst) none).isSome then return
-          castInto t.toSite dst (← eval.word a)
-    let s ← get
-    if let some dst := dest then
-      if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
-        let arg := if let .name n := a then n.text else "value"
-        conversionError t dst ty s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
-    if integerAtom a || a matches .boolean .. then
-      return ← eval.word a (some (← resultPlace dest)) (some "word")
-    let call ← expressionCall? a
-    let convert ← if call.isSome then pure false
-      else pure (s.shapes.convertsToWord s.calls.storageType? (← bindingType a))
-    if call.isNone && !convert && !(a matches .binary ..) then return ← eval.word a dest
-    -- Reserve a known conversion result before lowering its operand.
-    -- For a call, specialization decides whether a conversion is needed.
-    let target ← if convert then pure (some (← resultPlace dest)) else pure dest
-    let x ← if let some c := call then do
-      let #[x] ← eval.callResults c (dest.map fun dst => #[Destination.word dst])
-        | problem t "Word expects one call result"
-      pure x
-    else eval.word a
-    if target == some x then return x
-    if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
-      let dst ← resultPlace target
-      castInto t.toSite dst x
-      return dst
-    return ← assignSlot t.toSite target x
+        if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
+        else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
+    return ← eval.convertInteger t.toSite a ty dest expected
   if let some result ← eval.application? e expected dest checked then return result
   requireVisibleCall {t with text := ← callAt t}
   let call := {target := t, args, callee := Callable.valueFrame args.size}

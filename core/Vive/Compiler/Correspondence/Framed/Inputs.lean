@@ -7,12 +7,6 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token)
 open Surface.Frame (Callable clipped)
 
-/-- A computed operand can use the receiving type even without an output slot.
-    A procedure call can also target a word output directly. -/
-structure ComputedValue where
-  produce : Option String → Read String
-  word? : Option String → Read (Option String)
-
 structure WindowRead where
   parent : Expr
   receiver : Read SequencePlace
@@ -107,7 +101,8 @@ def ResultPath.map (p : ResultPath α) (f : α → β) : ResultPath β :=
 structure Input where
   term : Expr
   eval : Option String → Read String
-  produce? : Option ComputedValue := none
+  /-- Supply a receiving type without an output slot. -/
+  produce? : Option (Option String → Read String) := none
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
   indexReads : Array (Read String) := #[]
@@ -153,20 +148,24 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
           readInteger x.term.site out (← x.eval none) r
           return out
   if dst.isNone && expected.isSome then
-    if let some app := x.produce? then return ← app.produce expected
+    if let some app := x.produce? then return ← app expected
   x.eval dst
 
-/-- Read the result of an expression into one scalar field. A conditional
-    supplies the selected arm directly, and calls use their result hint. -/
-def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
-  if !checked then return ← arg.readAs (some dst)
-  let some target ← typeOf dst | return ← arg.readAs (some dst)
-  unless (← read).source.environment.shapes.checkedPayload target arg.term do return ← arg.readAs (some dst)
+def Input.convertInteger (arg : Input) (site : Surface.Site) (ty : String)
+    (dst expected : Option String) : Read String := do
+  unless (← read).source.environment.shapes.checkedPayload ty arg.term do
+    return ← receiveNumber site ty dst expected fun out => discard (arg.readAs (some out))
   if arg.term matches .name .. | .field .. | .index .. then
-    if (← arg.typeHint) == target then return ← arg.readAs (some dst)
-  let hint := if arg.term matches .call .. | .propagate .. then some target else none
+    if (← arg.typeHint) == ty then return ← arg.readAs dst expected
+  let hint := if arg.term matches .call .. | .propagate .. then some ty else none
   let src ← boolWord arg.term.site (← arg.readAs none hint)
-  castInto arg.term.site dst src
-  return dst
+  if dst.isNone && expected.getD ty == ty && (← typeOf src) == some ty then return src
+  receiveNumber site ty dst expected fun out => castInto site out src
+
+def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
+  if checked then
+    if let some ty := (← typeOf dst).filter (← read).source.environment.shapes.isInteger then
+      return ← arg.convertInteger arg.term.site ty (some dst) none
+  arg.readAs (some dst)
 
 end Vive.Compiler.Correspondence.Framed

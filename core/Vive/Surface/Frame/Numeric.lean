@@ -97,9 +97,6 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
   | .wider _ => true
   | .checked => false
 
-def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
-  shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
-
 /-- A destination for an explicit word conversion must admit the
     unsigned word domain. Otherwise using it could erase the sign check. -/
 def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
