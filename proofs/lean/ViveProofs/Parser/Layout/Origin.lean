@@ -411,7 +411,7 @@ theorem static_fields {h : Header} {calls : Frame.Callables} {name : String} (bo
 
 theorem member_parameter {calls : Frame.Callables} {name : String} (has : name ∈ calls.parameters)
     (bound : calls.typeAt? site name = some name) (plain : name.endsWith ">" = false) :
-    (calls.memberScope shapes local_).typeAt? site name .conversion = none := by
+    (calls.memberScope shapes local_ wrapping).typeAt? site name .conversion = none := by
   simp [Frame.Callables.memberScope,Frame.StaticWord.Scope.typeAt?,Frame.StaticWord.resolve,
         Frame.TypeNames.headAt?,plain,has,bound,guard]
 

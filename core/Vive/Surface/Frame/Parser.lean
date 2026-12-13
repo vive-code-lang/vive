@@ -228,10 +228,11 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     shapes.scalar? (← calls.appliedAt? origin ty)) name member
 
 /-- Set members are closed expressions in the current lexical environment. -/
-def Callables.memberScope (calls : Callables) (shapes : RecordShapes) (local_ : String → Bool) : StaticWord.Scope :=
+def Callables.memberScope (calls : Callables) (shapes : RecordShapes) (local_ : String → Bool)
+    (wrapping : Bool) : StaticWord.Scope :=
   let callable := fun n => local_ n || calls.contains n
   let parameter? := fun site n => if calls.parameters.contains n then calls.typeAt? site n else none
-  {shapes, lexical? := some (StaticWord.resolve calls.nominals calls.scopeAt? callable parameter?)}
+  {shapes, wrapping, lexical? := some (StaticWord.resolve calls.nominals calls.scopeAt? callable parameter?)}
 
 def name : Compile Token := syntaxP parseName
 

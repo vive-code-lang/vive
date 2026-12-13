@@ -331,7 +331,8 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (cal
   let codes := if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
   let parameter? := fun site n =>
     if (h.binders.lookup n).any (fun decl => sameScope calls.bodySites decl site) then some n else none
-  {codes, record? := shapes.lookup?, typeAt? := StaticWord.resolve types codes.definition? calls.contains parameter?}
+  {wrapping := (h.declaration.wordArithmetic.getD h.arithmetic).word == .wrapping,
+   codes, record? := shapes.lookup?, typeAt? := StaticWord.resolve types codes.definition? calls.contains parameter?}
 
 /-- Type a private expression with the same lexical inputs, member
     selections and operand rules as its eventual body. -/

@@ -30,6 +30,11 @@ structure Scope where
   codes : DeclarationFamily.BookSource := .pure (.ok {})
   shapes : RecordShapes := {}
   lexical? : Option TypeAt := none
+  wrapping : Bool := false
+
+def Scope.operator? (scope : Scope) (op : Token) : Option IntegerOp :=
+  let parsed := IntegerOp.parse? op.text
+  if scope.wrapping then parsed.map IntegerOp.wrapping else parsed
 
 def Scope.typeAt? (s : Scope) (site : Site) (name : String) (role : NameUse) :=
   s.lexical?.elim (some name) (fun f => f site name role)
@@ -319,7 +324,14 @@ structure Plan where
   hint : Hint
   run : Option Integer → Except String Int
 
-def unary (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
+def Integer.apply (r : Integer) (kind : Option IntegerOp) (path : String) (op : Token) (x y : Int) : Except String Int := do
+  if extremum op.text && !(r.domain.contains x && r.domain.contains y) then
+    failAt path op.toSite "S_SYNTAX" s!"static value is outside {r.name}"
+  match IntegerConstant.operation kind path op x y r.rep.signed r.rep.width with
+  | .ok n => if kind.isSome then r.result (kind.bind limit?) path op n else pure n
+  | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {r.name} operation: {x} {op.text} {y}"
+
+def unary (scope : Scope) (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
   let h := unaryHint op x arg.hint
   ⟨h,fun ctx => do
     let r ← h.resolve path op ctx
@@ -327,15 +339,8 @@ def unary (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
     if op.text == "!" then return if n == 0 then 1 else 0
     if op.text == "~" then r.result (some .unrestricted) path op ((if r.rep.signed then -1 else r.rep.upper) - n)
     else if negativeAtom (.unary op x) then checkRep path op.toSite r.rep (-n)
-    else if op.text == "-" then r.check path op.toSite (-n)
+    else if op.text == "-" then r.apply (scope.operator? op) path op 0 n
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"⟩
-
-def Integer.apply (r : Integer) (kind : Option IntegerOp) (path : String) (op : Token) (x y : Int) : Except String Int := do
-  if extremum op.text && !(r.domain.contains x && r.domain.contains y) then
-    failAt path op.toSite "S_SYNTAX" s!"static value is outside {r.name}"
-  match IntegerConstant.operation kind path op x y r.rep.signed r.rep.width with
-  | .ok n => if kind.isSome then r.result (kind.bind limit?) path op n else pure n
-  | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {r.name} operation: {x} {op.text} {y}"
 
 def calculate (kind : Option IntegerOp) (path : String) (op : Token) (a b : Plan) (r : Integer) : Except String Int := do
   let x ← a.run (some r)
@@ -345,7 +350,7 @@ def calculate (kind : Option IntegerOp) (path : String) (op : Token) (a b : Plan
   r.apply kind path op x y
 
 def binary (scope : Scope) (path : String) (op : Token) (a b : Plan) : Plan :=
-  let kind := IntegerOp.parse? op.text
+  let kind := scope.operator? op
   let data := dataHint scope kind a.hint b.hint
   let numeric := kind.isSome || extremum op.text
   let result := if numeric then data else Hint.boolean
@@ -401,7 +406,7 @@ def project (path : String) (key : Token) (part : EncodingPart) (owner : Expr) (
 def plan (scope : Scope) (path : String) : Expr → Plan
   | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n⟩
   | .boolean _ b => ⟨.boolean, fun _ => pure (if b then 1 else 0)⟩
-  | .unary op x => unary path op x (plan scope path x)
+  | .unary op x => unary scope path op x (plan scope path x)
   | .binary op lhs rhs => binary scope path op (plan scope path lhs) (plan scope path rhs)
   | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
   | e@(.field owner key) =>

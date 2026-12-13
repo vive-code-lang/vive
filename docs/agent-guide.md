@@ -155,7 +155,7 @@ Use `word` (unsigned 64-bit), `u8` through `u64`, `i8` through `i64`, `bool f32 
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. For `b:u8` and `n:i16`, write `i16(b) < n`.
 
-Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override after the name, e.g. `fn f [checked]`. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
+Set `arithmetic checked`, `wrapping` or `trap` for subsequent functions. Override with `fn f [checked]`. Static arithmetic in functions inherits wrapping. Under `[trap]`, failed integer operations and conversions fault past `on fail`. Bounds still refuse.
 
 `sizes.vive`
 

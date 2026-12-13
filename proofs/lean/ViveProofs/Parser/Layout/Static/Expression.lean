@@ -40,13 +40,13 @@ private theorem result_iff (t : Integer) :
   | none => simp [check_iff]
   | some d => cases h : d.check t.ty <;> simp [h,check_iff,failAt,bind,Except.bind,pure,Except.pure]
 
-def Computed (r : Integer) (path : String) (op : Token) (x y v : Int) :=
+def Computed (kind : Option IntegerOp) (r : Integer) (path : String) (op : Token) (x y v : Int) :=
   (Frame.extremum op.text → r.domain.contains x ∧ r.domain.contains y) ∧
-  IntegerConstant.evaluate path op x y r.rep.signed r.rep.width = .ok v ∧
-  ((IntegerOp.parse? op.text).isSome → Eligible r ((IntegerOp.parse? op.text).bind required) ∧ r.domain.contains v)
+  IntegerConstant.operation kind path op x y r.rep.signed r.rep.width = .ok v ∧
+  (kind.isSome → Eligible r (kind.bind required) ∧ r.domain.contains v)
 
-private theorem apply_iff (r : Integer) : r.apply (IntegerOp.parse? op.text) path op x y = .ok v ↔ Computed r path op x y v := by
-  unfold Integer.apply Computed IntegerConstant.evaluate
+private theorem apply_iff (r : Integer) : r.apply kind path op x y = .ok v ↔ Computed kind r path op x y v := by
+  unfold Integer.apply Computed
   rw [limit_eq]
   by_cases legal : Frame.extremum op.text → r.domain.contains x ∧ r.domain.contains y
   · have good : (Frame.extremum op.text && !(r.domain.contains x && r.domain.contains y)) = false := by
@@ -56,10 +56,10 @@ private theorem apply_iff (r : Integer) : r.apply (IntegerOp.parse? op.text) pat
       simp [left,right]
     rw [and_iff_right legal]
     simp only [good,Bool.false_eq_true,↓reduceIte,pure_bind]
-    cases IntegerConstant.operation (IntegerOp.parse? op.text) path op x y r.rep.signed r.rep.width with
+    cases IntegerConstant.operation kind path op x y r.rep.signed r.rep.width with
     | error _ => simp [failAt]
     | ok n =>
-      by_cases num : (IntegerOp.parse? op.text).isSome <;>
+      by_cases num : kind.isSome <;>
         by_cases eq : n = v <;> simp [num,eq,result_iff,pure,Except.pure]
   · have bad : Frame.extremum op.text && !(r.domain.contains x && r.domain.contains y) := by
       cases h : Frame.extremum op.text <;> cases u : r.domain.contains x <;>
@@ -203,7 +203,7 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
   | .boolean .. => .boolean
   | .unary op e => unaryHint op e (hint books e)
   | .binary op a b =>
-    if (IntegerOp.parse? op.text).isSome || Frame.extremum op.text then dataHint books (IntegerOp.parse? op.text) (hint books a) (hint books b) else .boolean
+    if (books.operator? op).isSome || Frame.extremum op.text then dataHint books (books.operator? op) (hint books a) (hint books b) else .boolean
   | .call op args =>
     match books.conversion? op with
     | some c => .fixed c.target
@@ -248,14 +248,14 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
         let n := (if r.rep.signed then -1 else r.rep.upper) - x
         Eligible r (some .unrestricted) ∧ r.domain.contains n ∧ n = v
       else if Frame.negativeAtom (.unary op e) then FitsRep r.rep (-x) ∧ -x = v
-      else op.text = "-" ∧ r.domain.contains (-x) ∧ -x = v
+      else op.text = "-" ∧ Computed (books.operator? op) r path op 0 x v
   | .binary op lhs rhs,v =>
-    ∃ r, (dataHint books (IntegerOp.parse? op.text) (hint books lhs) (hint books rhs)).resolve path op (if (IntegerOp.parse? op.text).isSome || Frame.extremum op.text then context else none) = .ok r ∧
+    ∃ r, (dataHint books (books.operator? op) (hint books lhs) (hint books rhs)).resolve path op (if (books.operator? op).isSome || Frame.extremum op.text then context else none) = .ok r ∧
     ∃ x, EvaluatesIn books path (some r) lhs x ∧
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
-      else ∃ y, EvaluatesIn books path (if (IntegerOp.parse? op.text).any IntegerOp.shifts then none else some r) rhs y ∧
-        Computed r path op x y v
+      else ∃ y, EvaluatesIn books path (if (books.operator? op).any IntegerOp.shifts then none else some r) rhs y ∧
+        Computed (books.operator? op) r path op x y v
   | .call op args,v =>
     match books.conversion? op with
     | some c =>
@@ -302,7 +302,7 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     by_cases inv : op.text = "~"
     · simp [inv,result_iff]
     by_cases negative : Frame.negativeAtom (.unary op e) <;>
-      by_cases minus : op.text = "-" <;> simp [neg,inv,negative,minus,checkRep_iff,check_iff,failAt]
+      by_cases minus : op.text = "-" <;> simp [neg,inv,negative,minus,checkRep_iff,apply_iff,failAt]
   | case4 op a b left right =>
     rw [plan,EvaluatesIn]
     simp only [binary,plan_hint]
@@ -438,7 +438,7 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     apply (arg _).bind
     intro n _
     dsimp only
-    repeat' first | rw [pure_bind] | exact outputResult .. | exact checkResult .. | exact checkRepResult .. |
+    repeat' first | rw [pure_bind] | exact outputResult .. | exact binaryResult .. | exact checkRepResult .. |
       exact Result.syntaxError _ _ | trivial | split
   | case4 op a b left right =>
     rw [plan]

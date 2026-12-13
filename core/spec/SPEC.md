@@ -360,6 +360,11 @@ bits. For a numeric parameter `T`, `type.bit_width` supplies `w`.
 The shift and mask use that width even on sign-extended inputs.
 A window ending at bit 64 has no higher bits to mask.
 
+Procedure-local static arithmetic and set members use the procedure’s
+integer policy. Under `[wrapping ambient]`, `static step := u8.max + 2`
+yields 1, and `x in [-u8(1)]` tests for 255. The floating-point grant
+leaves integer widths and modular arithmetic unchanged.
+
 In a logical procedure, `~x` uses Core `xor` for a word or `int.xor`
 for a fixed-width integer. The second operand has all bits set in
 the first operand's type. For literal data, Surface determines the

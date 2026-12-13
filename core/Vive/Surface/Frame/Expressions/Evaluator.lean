@@ -174,7 +174,7 @@ def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Boo
   let signed := (← get).shapes.signedInteger (← numberType subject)
   let x ← if signed then eval.numberInput subject else eval.memberWord subject
   let state ← get
-  let scope := state.calls.memberScope state.shapes state.localCalls.contains
+  let scope := state.calls.memberScope state.shapes state.localCalls.contains (state.logical.arithmetic.word == .wrapping)
   let members ← (args.extract 1 args.size).mapM fun e => do
     let v ← StaticWord.setMember scope state.cursor.path e
     if !signed && v < 0 then problem (e.site.token "") "a negative set member needs a signed subject"

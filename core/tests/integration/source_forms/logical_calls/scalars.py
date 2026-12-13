@@ -79,7 +79,10 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
 
     def test_ambient_policy_preserves_integer_wrapping(self):
         fn = self.export("""pub fn caller [wrapping ambient] (x:u8, y:word) -> byte wide:word
-  return x + 1, y + 1
+  static step := u8.max + 2
+  static stride := 1 << 64
+  guard x in [-u8(1)]
+  return x + step, y + stride
 """, [c.c_uint8, WORD])
         assert observe(fn, 255, 2**64-1)[:2] == (0, 0)
         self.check_framed()

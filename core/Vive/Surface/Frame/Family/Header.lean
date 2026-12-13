@@ -35,6 +35,7 @@ structure Scope where
   bindings? : Option Substitution.Bindings := none
   sites : Array RowOrigin := #[]
   typeAt? : StaticWord.TypeAt := fun _ name _ => some name
+  wrapping : Bool := false
 
 def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
 
@@ -116,7 +117,7 @@ def Scope.atSite (s : Scope) (site : Site) :=
 
 def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},
-   lexical? := some s.typeAt?}
+   lexical? := some s.typeAt?, wrapping := s.wrapping}
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
