@@ -9,7 +9,9 @@ import tempfile
 CORE = Path(__file__).resolve().parents[2]
 WORD = C.c_uint64
 PROBE = '''
-proc observe in src:bytes pos:word maximum:word zeros:word status?:word cursor?:word count?:word ok = status cursor count err =
+import std.bit_reader (bits_unary_continue, bits_unary_bounded, bits_read_bounded)
+
+pub proc observe in src:bytes pos:word maximum:word zeros:word status?:word cursor?:word count?:word ok = status cursor count err =
   locals ready:word
   call bits_unary_continue src pos maximum zeros ready -> accepted refused
 accepted:
@@ -22,7 +24,7 @@ done:
   set count zeros
   return ok
 end
-proc bounded in src:bytes pos:word maximum:word out?:word value?:word ok = out value err =
+pub proc bounded in src:bytes pos:word maximum:word out?:word value?:word ok = out value err =
   locals result:word
   call bits_unary_bounded src pos maximum result -> accepted refused
 accepted:
@@ -34,7 +36,7 @@ done:
   set out pos
   return ok
 end
-proc field in src:bytes pos:word limit:word width:word status?:word cursor?:word value?:word ok = status cursor value err =
+pub proc field in src:bytes pos:word limit:word width:word status?:word cursor?:word value?:word ok = status cursor value err =
   locals raw:word
   call bits_read_bounded src pos limit width raw -> accepted refused
 accepted:
@@ -52,6 +54,7 @@ end
 
 
 LEAN = r"""
+import Vive.Compiler.Load
 import Vive.Core.Run
 open Vive.Core
 
@@ -80,7 +83,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vive-bit-prefix-') as task:
         tmp = Path(task).resolve()
         probe = tmp/'probe.vive'
-        probe.write_text(f'import {os.path.relpath(CORE/"std/bit_reader.vive", tmp)}\n' + PROBE)
+        probe.write_text(PROBE)
         srcs = []
         for name in ('observe', 'bounded', 'field'):
             src = tmp/(name + '.c')
@@ -147,7 +150,8 @@ def main():
             (tmp/'cases').write_text('\n'.join(cases))
             lean = tmp/'Unary.lean'
             lean.write_text(LEAN)
-            subprocess.run([args.lake.resolve(), 'env', 'lean', '--run', lean, tmp], cwd=CORE, check=True)
+            subprocess.run([args.lake.resolve(), 'env', 'lean', '--run', lean, tmp], cwd=CORE, check=True,
+                           env={**os.environ, 'VIVE_LIBRARY_ROOT': str(CORE.parent)})
     print('Bounded fields, fragmented unary completion, EOF and transactional cursor refusal passed.')
 
 

@@ -12,7 +12,11 @@ import zlib
 
 CORE=Path(__file__).resolve().parents[2]
 PROBE='''
-proc bit_result in src:bytes pos:word n:word unary:word value?:word next?:word ok = value next err =
+import std.bit_reader_le (bits_read_le, bits_ones_le)
+import std.crc32 (crc32_ieee_update)
+import std.crc32_step (crc32_ieee_step8)
+
+pub proc bit_result in src:bytes pos:word n:word unary:word value?:word next?:word ok = value next err =
   eq unary 0 -> fixed run
 fixed:
   call bits_read_le src pos n value ?
@@ -23,12 +27,12 @@ done:
   set next pos
   return ok
 end
-proc crc_result in src:bytes state:word out?:word ok = out err =
+pub proc crc_result in src:bytes state:word out?:word ok = out err =
   call crc32_ieee_update src state ?
   set out state
   return ok
 end
-proc crc_entry in state:word out?:word ok = out err =
+pub proc crc_entry in state:word out?:word ok = out err =
   call crc32_ieee_step8 state ?
   set out state
   return ok
@@ -90,7 +94,7 @@ def main():
     a=ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-le-reader-") as name:
         tmp=Path(name).resolve();probe=tmp/"probe.vive"
-        probe.write_text("".join(f"import {os.path.relpath(CORE/'std'/module,tmp)}\n" for module in ("bit_reader_le.vive","crc32.vive"))+PROBE)
+        probe.write_text(PROBE)
         files=[]
         for func in ("bit_result","crc_result","crc_entry"):
             path=tmp/(func+".c")
