@@ -1095,6 +1095,13 @@ leaves the caller's storage unchanged. The destination must be writable
 and have the declared C type. Read the listed assumptions about the
 numerical primitives, runtime and C toolchain.
 
+In the same example, [`FromInteger.public_iff`](../../proofs/lean/ViveProofs/Exports/Floating/FromInteger.lean)
+gives the numerical result. Every in-range temperature reaches the
+wrapper as that exact integer and rounds once to binary32, to the
+nearest value with ties to even. The reader recognizes direct and
+generic conversions to either IEEE precision, including entries
+that return the raw result bits.
+
 For a Boolean result, try
 `./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
 The [worker](../tests/integration/compatibility/1.0/parity.vive)

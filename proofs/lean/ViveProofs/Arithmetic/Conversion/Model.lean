@@ -40,6 +40,9 @@ structure Model (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Tabl
 private theorem initial_value (hit : args[i]?.join = some v) (typed : Shaped rs (layout rs ty) v)
     (input : Expression.input i ty = some t) : t.eval (inputs args) = v := by
   cases ty <;> try contradiction
+  case integer d =>
+    by_cases oct : d.storage == .octet <;> simp [Expression.input,layout,FrameOccupancy.Composition.Layout.integer,oct] at input typed
+    all_goals cases typed; cases input; simp only [Expression.eval,inputs,Term.eval,hit] <;> simp
   all_goals cases typed; cases input; simp only [Expression.eval, inputs, FloatTerm.eval, Term.eval, hit, word_exact, BitVec.ofNat_toNat] <;> simp
 
 theorem input_expr (got : (initial q).get i = some t) :
@@ -84,6 +87,11 @@ theorem Model.put (model : Model vars tbl slots) (i : Nat) (t : Expression) :
 
 theorem Model.live (model : Model vars tbl slots) (term : tbl.get i = some t) :
     liveAt slots i = .ok (t.eval vars) := by simp only [liveAt, model.value i t term, pure, Except.pure]
+
+abbrev OctetReads (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots) :=
+  ∀ {i t}, tbl.get i = some (.octet t) → slots[i]?.join = some (.octet (t.eval vars).toUInt8)
+
+theorem Model.octets (model : Model vars tbl slots) : OctetReads vars tbl slots := fun h => model.value _ _ h
 
 abbrev WordReads (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots) :=
   ∀ {a t}, tbl.word? a = some t → readArg slots a = .ok (t.eval vars)

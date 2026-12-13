@@ -112,24 +112,48 @@ theorem cast_value (dst : IntDomain) (t : Term) : (castResult dst t).eval vars =
   simp only [castResult,integerValue]
   split <;> rfl
 
-private theorem integer (read : WordReads vars tbl slots) (step : integer? tbl d op x y = some a) :
+private theorem octet_bits (w : UInt64) : intWord (IntDomain.octet.rep.decode w) = w.toUInt8.toUInt64 := by
+  apply UInt64.toNat_inj.mp
+  simp [intWord,IntRep.decode,IntDomain.octet,IntDomain.full,IntRep.bits,IR.WordWidth.bits,IntRep.lower]
+  omega
+
+private theorem entered_integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots)
+    (hit : tbl.integer? x = some t) : readInteger slots x = .ok (t.eval vars) := by
+  unfold Table.integer? at hit
+  cases word : tbl.word? x with
+  | some r =>
+    simp only [word] at hit
+    cases Option.some.inj hit
+    exact entered_word (read word)
+  | none =>
+    rw [word] at hit
+    cases x <;> try contradiction
+    case reg i =>
+      cases found : tbl.get i <;> simp [found] at hit
+      case some e =>
+        cases e <;> try contradiction
+        case octet y =>
+          cases Option.some.inj hit
+          have held := bytes found
+          simp only [readInteger,liveAt,held,bind,Except.bind,pure,Except.pure,Vive.Compiler.Correspondence.Lexical.Term.eval,octet_bits]
+
+private theorem integer (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots) (step : integer? tbl d op x y = some a) :
     IntegerWrite a ∧ runOp policy slots m (.scalar d (.integer op x y)) = .ok (effect vars slots a m) := by
   unfold integer? at step
   obtain ⟨v,get,h⟩ := Option.bind_eq_some.mp step
-  have first := entered_word (read get)
+  have first := entered_integer read bytes get
   cases hit : wordOrder? op <;> simp only [hit] at h
   case some cmp =>
     obtain ⟨w,got,out⟩ := Option.bind_eq_some.mp h
     cases Option.some.inj out
-    have second := entered_word (read got)
+    have second := entered_integer read bytes got
     obtain ⟨dst,evaluate⟩ := order_value op hit (v.eval vars) (w.eval vars)
     refine ⟨True.intro,?_⟩
     simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,evaluate,
       integerValue,dst,show IntDomain.word ≠ .octet by decide,Conversion.effect,assign,pass,commit,
       Expression.eval,Term.eval_choose,Test.holds_cmp,Term.eval]
   split at h <;> try contradiction
-  rename_i width
-  obtain ⟨full,rfl⟩ := width
+  subst y
   have second : readInteger slots (.lit 0) = .ok 0 := rfl
   obtain ⟨fn,src,dst⟩ := op
   cases fn <;> try contradiction
@@ -140,7 +164,7 @@ private theorem integer (read : WordReads vars tbl slots) (step : integer? tbl d
     cases Option.some.inj h
     have big : dst ≠ .octet := fun eq => by cases eq; contradiction
     refine ⟨True.intro,?_⟩
-    simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,bits_wide src dst full wide,
+    simp [runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,bits_wide src dst wide v,
       integerValue,big,Conversion.effect,assign,pass,commit,Expression.eval]
   case cast =>
     dsimp at h
@@ -149,17 +173,17 @@ private theorem integer (read : WordReads vars tbl slots) (step : integer? tbl d
     cases Option.some.inj h
     constructor
     · by_cases byte : dst = .octet <;> simp [IntegerWrite,castResult,byte]
-    · by_cases admit : (castTest src dst v).holds vars <;>
-        simp [admit,runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,cast_branch src valid full v,
+    · by_cases admit : (castTest src dst (widen src v)).holds vars <;>
+        simp [admit,runOp,scalarResult,first,second,bind,Except.bind,pure,Except.pure,cast_widen src valid v,
         Conversion.effect,pass,commit,cast_value]
 
-theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some a) :
+theorem classify (read : WordReads vars tbl slots) (bytes : OctetReads vars tbl slots) (step : action? tbl op = some a) :
     (∃ d scalar, op = .scalar d scalar ∧ scalar? tbl d scalar = some a) ∨
       ((∀ d scalar, op = .scalar d scalar → scalar.arithmetic = false) ∧ IntegerWrite a ∧ runOp policy slots m op = .ok (effect vars slots a m)) := by
   cases op <;> try contradiction
   case scalar d op =>
     cases op <;> try exact .inl ⟨_,_,rfl,step⟩
-    exact .inr ⟨by intro _ _ eq; cases eq; rfl,integer read step⟩
+    exact .inr ⟨by intro _ _ eq; cases eq; rfl,integer read bytes step⟩
   all_goals refine .inr ⟨by intros; contradiction, ?_⟩
   all_goals simp [action?, bind, Option.bind_eq_some] at step
   case set | countZeros =>
@@ -188,7 +212,7 @@ theorem classify (read : WordReads vars tbl slots) (step : action? tbl op = some
 
 theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = some a) :
     runOp policy slots m op = .ok (effect vars slots a m) := by
-  rcases classify model.word step with ⟨_, _, rfl, scalar_⟩ | ⟨_, _, ran⟩
+  rcases classify model.word model.octets step with ⟨_, _, rfl, scalar_⟩ | ⟨_, _, ran⟩
   · obtain ⟨expr, e, result⟩ := model.scalar scalar_
     unfold Conversion.effect
     rw [runOp, result]

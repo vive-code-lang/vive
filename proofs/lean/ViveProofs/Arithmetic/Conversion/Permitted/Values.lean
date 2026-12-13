@@ -63,6 +63,12 @@ theorem Holds.read (model : Holds round vars tbl slots) (hit : tbl.get i = some 
   obtain ⟨v, val⟩ := Option.isSome_iff_exists.mp ok.present
   exact ⟨v, by simp only [liveAt, val, pure, Except.pure], val ▸ ok⟩
 
+theorem Holds.octets (model : Holds round vars tbl slots) : OctetReads vars tbl slots := by
+  intro i t h
+  have val := model.value _ _ h
+  generalize slots[i]?.join = v at val ⊢
+  cases val; rfl
+
 theorem Holds.word (model : Holds round vars tbl slots) : WordReads vars tbl slots :=
   fun term => model.word_of (fun _ _ h => by cases h; rfl) term
 
@@ -94,8 +100,13 @@ theorem initial_Holds {q : CheckedProc} (args : FrameOccupancy.Composition.Input
   rw [model.value _ _ found]
   obtain ⟨slot, _, _, expr⟩ := input_expr found
   cases ty : slot.ty <;> rw [ty] at expr <;> try contradiction
-  · cases expr; exact .word
-  · cases expr; exact .fp .pattern
+  case word => cases expr; exact .word
+  case octet => cases expr; exact .octet
+  case integer d =>
+    by_cases oct : d.storage == .octet <;> simp [Expression.input,oct] at expr
+    · cases expr; exact .octet
+    · cases expr; exact .word
+  case fp => cases expr; exact .fp .pattern
 
 theorem Allows.enforce (h : Allows Root.permitted vars t v) :
     ∃ k, ∀ w, Allows (Uniform k) vars t w → w = v := by

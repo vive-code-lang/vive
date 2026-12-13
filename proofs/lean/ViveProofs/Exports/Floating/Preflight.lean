@@ -46,18 +46,19 @@ theorem input_at (h : Payloads (parameters c.image.proc.decl c.arity) xs)
   apply h.canonical i ty w hit
   rwa [Datum.value_inj x (.word w) val] at read
 
-private theorem integer_at (h : Payloads (parameters c.image.proc.decl c.arity) xs)
-    (hit : (d,i) ∈ intervals (parameters c.image.proc.decl c.arity)) :
+theorem integer_at (h : Payloads (parameters c.image.proc.decl c.arity) xs)
+    (hit : (parameters c.image.proc.decl c.arity)[i]? = some ty) (domain : ty.intDomain? = some d) :
     ∃ (v : Variable) (x : Datum) (n : Int), c.adapter.call.inputs[i]? = some v ∧ v.ty = .fixed d.rep ∧ xs[i]? = some x ∧
       (actuals c.adapter.call.inputs xs)[i]? = some n ∧ InRange d.rep n ∧
         d.rep.decode (intWord x.bits) = n := by
-  obtain ⟨t,ty,rfl⟩ := interval_at hit
-  obtain ⟨v,x,at_,read,declared,fits⟩ := input_at h ty
-  have type_ : v.ty = .fixed t.storage.rep := (Option.some.inj declared).symm
+  obtain ⟨v,x,at_,read,declared,fits⟩ := input_at h hit
+  have type_ : v.ty = .fixed d.rep := by
+    cases ty <;> try contradiction
+    all_goals cases domain; exact (Option.some.inj declared).symm
   have bound := physical_fits (t := v.ty) x.rep
   change (x.encoded v.ty).ty.Fits (x.encoded v.ty).val at bound
   rw [fits,type_] at bound
-  have held : InRange t.storage.rep (x.encoded v.ty).val := by rw [type_]; exact bound
+  have held : InRange d.rep (x.encoded v.ty).val := by rw [type_]; exact bound
   refine ⟨v,x,_,at_,type_,read,?_,held,?_⟩
   · simp [actuals,List.getElem?_zipWith,at_,read]
   · have bits := physical_bits v.ty x.value ⟨x.carrier,x.bits⟩
@@ -76,10 +77,12 @@ theorem range_test (h : Payloads (parameters c.image.proc.decl c.arity) xs) :
     rintro ⟨d,i⟩
     apply imp_congr_right
     intro hit
-    obtain ⟨_,_,_,_,_,read,value,_,decoded⟩ := integer_at h hit
+    obtain ⟨t,ty,rfl⟩ := interval_at hit
+    obtain ⟨_,_,_,_,_,read,value,_,decoded⟩ := integer_at h ty rfl
     simp [read,value,decoded]
   · rintro ⟨d,i⟩ hit
-    obtain ⟨v,_,n,at_,type_,_,value,fit,_⟩ := integer_at h hit
+    obtain ⟨t,ty,rfl⟩ := interval_at hit
+    obtain ⟨v,_,n,at_,type_,_,value,fit,_⟩ := integer_at h ty rfl
     refine ⟨n,value,fit,c.checks.1 _ hit,?_⟩
     simp [Renderer.Eval,Expr.eval,Adapter.lookup,at_,type_,value]
 

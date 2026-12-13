@@ -51,7 +51,7 @@ theorem offer_scalar (model : Holds (Uniform k) vars tbl slots) (site : q.code[p
 
 theorem offer (model : Holds (Uniform k) vars tbl slots) (site : q.code[pc]? = some (.step op y n))
     (calc_ : action? tbl op = some a) : Advances k vars tbl slots a p policy q pc y n stack m := by
-  rcases classify (m := m) (policy := policy) model.word calc_ with ⟨_,_,rfl,scalar_⟩ | ⟨_,writes,exec⟩
+  rcases classify (m := m) (policy := policy) model.word model.octets calc_ with ⟨_,_,rfl,scalar_⟩ | ⟨_,writes,exec⟩
   · exact offer_scalar model site scalar_
   have go := advance_action (p := p) (stack := stack) site calc_ exec
   unfold Advances

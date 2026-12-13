@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.RenderedFloating.Export
 import Vive.Compiler.Correspondence.Conversion.Floating
+import Vive.Compiler.Correspondence.Conversion.FromInteger
 import Vive.Compiler.Correspondence.Conversion.Unsigned
 import Vive.Compiler.ProofReport.Claims
 
@@ -27,6 +28,14 @@ private def hasFormula (a : Artifact graph root action) (schema : Schema n) :=
   (schema.program? graph a.original).isSome
 
 private def postconditions (a : Artifact graph root action) : List String × List String := Id.run do
+  if a.call.arity == 1 && a.call.image.singleResult then
+    let precision := a.call.image.primitives.findSome? fun
+      | .ofInt p => some p
+      | _ => none
+    if let some p := precision then
+      if let some cast := Correspondence.Conversion.FromInteger.recover? p graph a.original then
+        return (["FromInteger.actual", "FromInteger.public_iff"],
+          [s!"After admission every integer in {cast.domain.lo}..={cast.domain.hi} rounds once to nearest-even {p.spelling} and publishes its encoding"])
   for p in [IEEE.Precision.binary32, .binary64] do
     if a.call.image.singleResult && hasFormula a (signed p) then
       return (["signed_iff"], [s!"After admission each signed 64-bit input publishes its nearest-even {p.spelling} encoding"])

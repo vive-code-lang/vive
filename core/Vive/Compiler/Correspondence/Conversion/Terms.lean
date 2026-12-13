@@ -69,6 +69,8 @@ def Expression.bits (p : Precision) : FloatTerm → Expression
 
 def Expression.input (i : Nat) : Ty → Option Expression
   | .word => some (.word (.input i))
+  | .octet => some (.octet (.input i))
+  | .integer d => some (if d.storage == .octet then .octet (.input i) else .word (.input i))
   | .fp p => some (.fp p (.pattern (.input i)))
   | _ => none
 
@@ -81,6 +83,14 @@ def Table.word? (t : Table) : Arg → Option Term
   | .reg i => match t.get i with
     | some (.word x) => some x
     | _ => none
+
+def Table.integer? (t : Table) (arg : Arg) :=
+  t.word? arg <|> do
+    let .reg i := arg | none
+    let some (.octet x) := t.get i | none
+    return .extend IntDomain.octet.rep x
+
+def widen (r : IntRep) (x : Term) := if r.width = .u64 then x else .extend r x
 
 def Table.float? (t : Table) (p : Precision) (i : Nat) : Option FloatTerm :=
   match t.get i with
@@ -95,6 +105,7 @@ def initial (q : CheckedProc) : Table := Array.ofFn fun i : Fin q.decl.slots.len
 def inputs (slots : Slots) : Lexical.Inputs := fun i =>
   match slots[i]?.join with
   | some (.word w) => w
+  | some (.octet b) => b.toUInt64
   | some (.fp _ v) => v.toNat.toUInt64
   | _ => 0
 

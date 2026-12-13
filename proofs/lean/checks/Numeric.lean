@@ -6,6 +6,7 @@ import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.IntegerToF32
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Exact
+import ViveProofs.Exports.Floating.FromInteger
 import ViveProofs.Exports.Floating.Integer
 import ViveProofs.Exports.Floating.Runtime
 import ViveProofs.Exports.Floating.SquareRoot
@@ -85,6 +86,21 @@ run_cmd
   let files ← Vive.Source.load "../../core/std/int_float.vive"
   discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certify files "i64_to_f64" (signed .binary64))
   IO.println "Certified signed nearest-even rounding from every i64_to_f64 input to the emitted result."
+
+open Vive.Compiler.Correspondence.Conversion.FromInteger in
+run_cmd do
+  let integer ← Vive.Source.load "../../core/tests/integration/integers/precisions.vive"
+  let files : Vive.Source.Files := {texts := [("casts.vive",
+    "pub fn byte(x:u8):f64 => f64(x)\npub fn twice(x:i64):f32 => f32(f64(x))\n")]}
+  for (src,name,p) in [(integer,"integer32",Vive.IEEE.Precision.binary32),(integer,"temperature32",.binary32),
+                       (files,"byte",.binary64),(files,"twice",.binary32)] do
+    let c ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile src name {symbol := "vive_" ++ name})
+    let form := recover? p c.translation.selected.graph c.artifact.original
+    if name == "twice" then
+      if form.isSome then throwError "accepted two rounding operations as one"
+    else unless c.artifact.call.image.singleResult && form.isSome do
+      throwError "missing single-rounding proof at {name}"
+  IO.println "Certified typed integer rounding at public entries and separated a two-step conversion."
 
 run_cmd do
   let files ← Vive.Source.load "../../core/std/float_int.vive"

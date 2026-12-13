@@ -20,6 +20,7 @@ inductive Term where
   | bin (op : Bin) (a b : Term)
   | quotient (rem : Bool) (a b : Term)
   | select (test : WordRelation) (lhs rhs yes no : Term)
+  | extend (rep : Core.IntRep) (value : Term)
   deriving Inhabited, DecidableEq
 
 def div (rem : Bool) (a b : UInt64) : UInt64 := if rem then a%b else a/b
@@ -29,6 +30,7 @@ def Term.eval (v : Inputs) : Term → UInt64
   | .input i => v i
   | .count side x => side.count (x.eval v)
   | .bin op x y => op.eval (x.eval v) (y.eval v)
+  | .extend rep x => Core.intWord (rep.decode (x.eval v))
   | .quotient rem x y => div rem (x.eval v) (y.eval v)
   | .select test a b x y =>
     if test.holds (a.eval v).toNat (b.eval v).toNat then x.eval v else y.eval v

@@ -56,14 +56,15 @@ theorem arity {schema : Schema n} (form : Verified source c.original schema) : c
   have cap := arity_eq (source_modes c)
   omega
 
-theorem typed {schema : Schema n} (form : Verified source c.original schema)
-    (kinds : xs.map Datum.ty = List.replicate n schema.input) : Legal c xs := by
+theorem argument_types {schema : Schema n} (form : Verified source c.original schema) :
+    parameters c.original.decl c.call.arity = List.replicate n schema.input := by
+  rw [arity form]
   have key := congrArg (fun ts => (ts.take n).map Prod.fst) form.interface
-  apply Offered.ofTypes
-  change xs.map Datum.ty = parameters c.original.decl c.call.arity
-  rw [arity form, kinds]
-  simpa [parameters, Vive.Compiler.Correspondence.Conversion.parameter, List.map_take, List.map_map,
-    Function.comp_def] using key.symm
+  simpa [parameters,Vive.Compiler.Correspondence.Conversion.parameter,List.map_take,List.map_map,Function.comp_def] using key
+
+theorem typed {schema : Schema n} (form : Verified source c.original schema)
+    (kinds : xs.map Datum.ty = List.replicate n schema.input) : Legal c xs :=
+  Offered.ofTypes (kinds.trans (argument_types form).symm)
 
 theorem formula {schema : Schema n} (form : Verified source c.original schema) (args : Legal c xs)
     (tree : schema.tree.eval (inputs (slots xs)) = val.map Datum.value) :
