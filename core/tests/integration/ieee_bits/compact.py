@@ -24,15 +24,18 @@ def compact_float(lib):
     pair = lib.vive_compact_pair
     pair.argtypes = [C.c_void_p, C.c_size_t] * 3 + [C.c_uint64] * 4
     pair.restype = C.c_bool
-    target = C.create_string_buffer(2048)
-    assert not pair(target, len(target), b'\x38\x38', 2, b'\xb8', 1, 2, 4, 7, 1)
-    assert target.raw[:16] == struct.pack('<4I', 0x3f800000, 0xbf800000, 0, 0)
+    for n in (2, 256):
+        dst = C.create_string_buffer(8 * n)
+        assert not pair(dst, len(dst), b'\x38\x38', 2, b'\xb8', 1, n, 4, 7, 1)
+        assert dst.raw[:16] == struct.pack('<4I', 0x3f800000, 0xbf800000, 0, 0)
     codes = bytes(range(256))
+    target = C.create_string_buffer(8 * len(codes))
     table = (C.c_uint32 * 256)()
     decode = lib.vive_fp8_decode_table
     decode.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint32)]
     decode.restype = C.c_bool
     read = word_op(lib, 'fp8_bits_to_f32_bits', 4)
+    nominal = word_op(lib, 'fp8_nominal_bits', 3)
     write = word_op(lib, 'f32_bits_to_fp8_bits', 5)
     signed = word_op(lib, 'compact_signed_byte')
     limited = word_op(lib, 'compact_limited')
@@ -64,8 +67,12 @@ def compact_float(lib):
             bits |= (code & 128) << 24
             assert table[code] == bits, (width, bias, extend, code)
             check(read, code, width, bias, extend, bits)
+            if (width, bias) in ((4, 7), (5, 15)):
+                check(nominal, 0xff00 | code, width, extend, bits)
             check(write, bits, width, bias, extend, 0, output)
 
+    out.value = 42
+    assert not nominal(0, 3, 0, out) and out.value == 42
     check(limited, 1, (2 << 6) + (1 << 5))
     check(write, 0x3f880000, 4, 7, 1, 1, 0x38)
     check(write, 0xbf980000, 4, 7, 1, 1, 0xba)

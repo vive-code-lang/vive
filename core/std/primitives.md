@@ -739,11 +739,13 @@ A zero count succeeds. If either view ends early, the operation refuses
 and retains the stores through the last complete input and output pair.
 
 Use `fp8_nominal_bits(raw, width, extend)` to decode a single byte
-with width 4 and bias 7 or width 5 and bias 15. `DecodeFP8Cells`
-chooses the decoder once for rows with the same layout. List each input
-with the name for its binary32 bits. At every index, the fragment reads
-all inputs in list order, then runs the body. A short input stops the
-loop after the last complete set of reads.
+with width 4 and bias 7 or width 5 and bias 15. Other widths refuse.
+`DecodeFP8Cells` decodes short rows directly. For longer rows it builds
+one table of all 256 byte values in the requested layout and shares
+it across the inputs. List each input with the name for its binary32
+bits. At every index, the fragment reads all inputs in list order, then
+runs the body. A short input stops the loop after the last complete set
+of reads.
 
 <!-- vive:check -->
 ```vive

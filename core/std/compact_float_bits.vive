@@ -47,11 +47,10 @@ pub family FP8Conversions Widen Narrow
       return sign | (if mag == terminal then f32.inf.bits else f32.nan.bits)
     if mag == 0 return sign
     offset := 127 - bias
-    let packed:word
     if mag >= (1 << fraction)
-      packed = (offset << 23) + (mag << (23 - fraction))
+      packed := (offset << 23) + (mag << (23 - fraction))
       if packed >= 0x800000 && packed < f32.inf.bits return sign | packed
-    expand AlignCompactMagnitude 23 u64.max ..
+    expand AlignCompactMagnitude 23 word.max ..
     if value >= 0x800000 && value < f32.inf.bits return sign | value
     if value >= f32.inf.bits && (value >> 63) == 0 return sign | f32.inf.bits
     # Round the distance below the first normal up to whole exponent steps.
@@ -66,8 +65,7 @@ pub family FP8Conversions Widen Narrow
     sign := (raw >> 24) & 0x80
     if mag == 0 return sign
     fraction := 7 - exponent_bits
-    special := 128 - (1 << fraction)
-    if extend != 0 then special = 127
+    special := if extend != 0 then 127 else 128 - (1 << fraction)
     if mag > f32.inf.bits return sign | special | (1 << (fraction - 1))
     overflow := sign | (special - saturate)
     if mag == f32.inf.bits return overflow
@@ -99,13 +97,12 @@ pub fn fp8_decode_table(exponent_bits bias extend:word):u32[256]
   # The smallest nonzero code has exponent 1 - bias - fraction. If it
   # stays normal in binary32, rebias each finite magnitude exactly.
   fraction := 7 - exponent_bits
-  let index nominal terminal:word
   if exponent_bits in 4..6 && bias <= 127 - fraction
-    index = 2 * (exponent_bits - 4) + (extend != 0)
-    nominal = (1 << (exponent_bits - 1)) - 1
+    index := 2 * (exponent_bits - 4) + (extend != 0)
+    nominal := (1 << (exponent_bits - 1)) - 1
     if bias == nominal return fp8_decode_canonical(index)?
     cells := fp8_decode_canonical(index)?
-    terminal = if extend != 0 then 127 else 128 - (1 << fraction)
+    terminal := if extend != 0 then 127 else 128 - (1 << fraction)
     shift := (u32(nominal) - u32(bias)) << 23
     for i in 1..terminal
       cells[i] += shift
@@ -116,35 +113,40 @@ pub fn fp8_decode_table(exponent_bits bias extend:word):u32[256]
 # Decode one E4M3 or E5M2 byte at its nominal exponent bias.
 pub fn fp8_nominal_bits(raw exponent_bits extend):word
   guard exponent_bits in 4..6
-  index := 2 * (exponent_bits - 4) + (extend != 0)
-  codes := fp8_decode_canonical(index)?
-  return word(codes[raw & 255])
+  bias := (1 << (exponent_bits - 1)) - 1
+  return fp8_bits_to_f32_bits(..)
 
 # At each index, read one byte from each source and bind its binary32
 # bits. Run the body once all reads at that index have succeeded.
 pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent syntax bias syntax extend
-  let extended source_bias width:word
-  width source_bias extended = exponent bias extend
-  nominal := word((width == 4 && source_bias == 7) || (width == 5 && source_bias == 15))
-  static for cached in [1 0]
-    if cached == nominal
-      for i in ..count
+  let width source_bias extended length:word
+  width source_bias extended length = exponent bias extend count
+  # Building the byte alphabet takes 128 conversions and 256 stores.
+  # Short rows use the scalar decoder directly.
+  lookup := length >= 256
+  static for cached in [false true]
+    if cached == lookup
+      static if cached
+        codes := fp8_decode_build(width source_bias extended)?
+      for i in ..length
         static for src bits in inputs
-          bits = if cached != 0 then fp8_nominal_bits(src[i] width extended)? else fp8_bits_to_f32_bits(src[i] width source_bias extended)
+          static if cached
+            bits = word(codes[src[i] & 255])
+          static else
+            bits = fp8_bits_to_f32_bits(src[i] width source_bias extended)
         ..body
 
 # Convert count little-endian binary32 cells to bytes. Stores before
 # a short source or destination are retained.
 pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syntax bias syntax extend syntax saturate
   fraction := 7 -% exponent
-  let special:word
   if count > 1 && exponent in 2..=6 && bias <= 126 - fraction && saturate <= 1
     # Each subnormal exponent step halves the significand. With a
     # denominator of 2^25, a zero shift puts all 24 input bits below
     # the midpoint. Clip first so the rounding increment fits in u32.
     first := (128 - bias).low
     edge := (first - fraction - 2).low
-    special = if extend != 0 then 127 else 128 - (1 << fraction)
+    special:word := if extend != 0 then 127 else 128 - (1 << fraction)
     limit := special - saturate
     unordered := special | (1 << (fraction - 1))
     ceiling := (limit << (23 - fraction)).low
@@ -172,8 +174,7 @@ pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syn
   if drop != 0
     bias := ((1 << drop) - 1) >> 1
     value = (value + bias + ((value >> drop) & 1)) >> drop
-  else
-    if value < 128 then value = 0
+  else if value < 128 then value = 0
   if value > limit || mag == layout.infinity then value = limit
   if raw >= layout.top then value |= sign_bit
   return if mag >= layout.nan then unordered else value
@@ -187,14 +188,9 @@ pub family CompactFloatCodec Decoder Encoder Read Write
   # Positive and negative overflow and NaNs can have independent results.
   pub record Encoder repr C fraction first top overflow neg_overflow nan neg_nan:u16 derive copy forget
 
-  pub fn {Read}_bf16(code, layout(..):Decoder) -> bits
-    expand DecodeCompactMagnitude 0 0x8000 0x7f80 0x7fc0 ..
-
-  pub fn {Read}_e4m3(code, layout(..):Decoder) -> bits
-    expand DecodeCompactMagnitude 4 128 127 127 ..
-
-  pub fn {Read}_e5m2(code, layout(..):Decoder) -> bits
-    expand DecodeCompactMagnitude 5 128 124 126 ..
+  static for name drop sign_bit limit unordered in [bf16 0 0x8000 0x7f80 0x7fc0, e4m3 4 128 127 127, e5m2 5 128 124 126]
+    pub fn {Read}_{name}(code, layout(..):Decoder) -> bits
+      expand DecodeCompactMagnitude ..
 
   pub fn Write(bits, fmt(..):Encoder) -> code
     mag := u16(bits & 32767)
