@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Imports
-import Vive.Compiler.Package.Codec.Declaration
 import Vive.Compiler.HostCall
 
 namespace Vive.Compiler.Package
 open Core Lean
-
-def clientSignatures (image : Unit) :=
-  image.members.filterMap fun m => m.signature.linkageOrigin.map fun _ =>
-    (m.signature.name,toJson (clientSignature m.signature))
 
 abbrev BytePayloads := Std.HashMap String (Array UInt8)
 

@@ -184,12 +184,9 @@ class CheckedPackages:
 
 def attach_metadata(image, source):
     """Carry public names and table reads through both admission and refresh."""
-    for key in ("dataReads", "templates"):
+    for key in ("dataReads", "logical", "clientSignatures", "templates"):
         if value := source.get(key):
             image[key] = value
-    if logical := source.get("logical"):
-        image.update(logical=logical, clientSignatures=source.get("clientSignatures", {}),
-                     entryNames=source["entryNames"])
 
 
 class PackageReader:
