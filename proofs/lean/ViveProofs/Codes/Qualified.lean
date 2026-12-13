@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Header
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.Text.Split
 
 namespace ViveProofs.Codes
@@ -27,6 +28,20 @@ theorem unjoined (h : Name s) : Codes.qualified? s = none := by
 theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s codes = none := by
   have empty : Codes.parts? s = none := by simp [Codes.parts?,no_colon h,guard]
   rw [CodeLabel.joined?,empty]; rfl
+
+/-- Linking can mark a family name without introducing a member separator. -/
+theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s)) : CodeLabel.joined? s codes = none := by
+  by_cases linked : Vive.SourceSlots.marked s
+  · have free := plain h
+    simp only [Vive.SourceSlots.spelling,linked,↓reduceIte] at free
+    have no : ':' ∉ s.toList := by
+      rw [(CoreSyntax.Header.marked s).mp linked]
+      change ':' ∉ '#' :: '`' :: (s.drop 2).toList
+      simp; exact free
+    have absent : s.contains ':' = false := Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no)
+    have empty : Codes.parts? s = none := by simp [Codes.parts?,absent,guard]
+    rw [CodeLabel.joined?,empty]; rfl
+  · exact unjoinedLabel (by simpa [Vive.SourceSlots.spelling,linked] using h)
 
 def FamilyName (s : String) :=
   ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x

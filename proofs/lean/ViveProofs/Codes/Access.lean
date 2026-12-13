@@ -76,7 +76,7 @@ theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep colon item : T
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply RewriteCells.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
+  apply RewriteCells.invalid (written (unjoinedSymbol (added head ok).1.1) syntax₁ syntax₂)
   simp [atRef,fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

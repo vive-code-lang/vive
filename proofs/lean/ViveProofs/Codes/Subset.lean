@@ -117,7 +117,10 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
         Rewrite codes path ([keyword,{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   obtain ⟨g,scope,model⟩ := family head declared
   have valid := (added head declared).1.1
-  have miss : f ≠ ":" := fun h => Codes.plain valid (by simp [h])
+  have miss : f ≠ ":" := by
+    intro e
+    rw [e] at valid
+    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial ':') valid.1
   have dot : f ≠ "." := by
     intro e
     rw [e] at valid
@@ -126,7 +129,7 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
   unfold Rewrite
   rw [plain (by simp [reference,label,use_,name,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
-  exact expand_iff (pre:=[keyword]) scope model name (unjoinedLabel valid) (by simp [use_]) a b opening end_ left right opened close body
+  exact expand_iff (pre:=[keyword]) scope model name (unjoinedSymbol valid) (by simp [use_]) a b opening end_ left right opened close body
 
 end Subset
 
