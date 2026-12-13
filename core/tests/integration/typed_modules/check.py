@@ -203,6 +203,19 @@ pub fn counted(n:word):word => firm.read(Count(n))?
     provider.write_text("import linked (Count)\n" + provider.read_text())
     roundtrip("counted", 257)
 
+    provider.write_text("pub type Index = u16\npub signature Read(xs:slice.Index):word\n")
+    client.write_text("""import firm as q
+type Index = u8
+fn read:q.Read => word(xs[0])
+pub fn sliced_index(n:word):word
+  values:q.Index[2] := [q.Index(n), 3]
+  return read(values[0..2])?
+""")
+    roundtrip("sliced_index", 257)
+    provider.write_text(provider.read_text().replace("slice.Index", "slice.q.Index"))
+    missing = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert missing.returncode == 1 and "'q.Index'" in missing.stderr, missing
+
 
 def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:

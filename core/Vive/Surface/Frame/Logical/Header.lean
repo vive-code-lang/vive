@@ -104,7 +104,7 @@ def signatureAt (tokens : Array Token) (i : Nat) : Token × Nat := Id.run do
 
 def boundTypeToken (params : List String) (t : Token) :=
   match t.role with
-  | .signatureType key => {t with role := .signatureType (TypeNames.bindVariable params key key)}
+  | .signatureType key => {t with role := .signatureType (TypeNames.instantiate params key)}
   | _ => t
 
 /-- A shared header can borrow a type parameter from the procedure or

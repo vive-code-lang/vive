@@ -452,6 +452,8 @@ An unbound type in a shared signature or place names a type parameter
 of the consuming declaration. For example, `pub signature Item(x:T)`
 works in `fn copy<T:integer>(..Item):T => x`. A client alias named
 `T` cannot supply that parameter. Unused places require no binding.
+A qualified type such as `q.Index` must resolve where the signature
+is declared, including on either exit and inside `q.Index[]`.
 
 Only a nonempty input group can be spliced. Write `..q.Read` to splice its
 inputs or `..left:q.Read` to prefix their names with `left.`. The import

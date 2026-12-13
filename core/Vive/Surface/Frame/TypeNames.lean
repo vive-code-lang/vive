@@ -145,11 +145,15 @@ private def atom (env : TypeNames) (name raw : String) : String := Id.run do
 def resolve (env : TypeNames) (ty : String) : String :=
   if env.isEmpty then ty else mapAtoms env env.atom ty
 
+def capturedName? (env : TypeNames) (name : String) :=
+  if Core.reservedTypeName name then none else env.lookup? name <|> variable? name
+
 def captureName (env : TypeNames) (name raw : String) : String :=
-  if Core.reservedTypeName name then raw else
-  match env.lookup? name <|> variable? name with
+  match env.capturedName? name with
   | some key => key
-  | none => env.atom name raw
+  | none =>
+    let item := (name.dropPrefix? "slice.").bind (fun n => env.capturedName? n.toString)
+    item.elim raw fun key => "slice<" ++ key ++ ">"
 
 def capture (env : TypeNames) (ty : String) : String :=
   mapAtoms env env.captureName ty

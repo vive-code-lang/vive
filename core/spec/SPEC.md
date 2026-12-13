@@ -196,6 +196,9 @@ For template literals, [`builtinType` and `literalConversion`](../../proofs/lean
 show that built-in type and numeric conversion names retain their spelling.
 
 A literal qualifier in a template belongs to the file that wrote it.
+For a shared signature, `slice.Item` resolves the element type just
+as `slice<Item>` does. If the declaration uses `slice.q.Item`, its
+defining file must import `q.Item`.
 If that file imports `steps as row`, `row.advance()` needs the corresponding
 export. A missing export [cannot select a receiver method](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
 even when an input has the same name.

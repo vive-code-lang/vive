@@ -266,12 +266,20 @@ theorem variable_private (name : String) : ¬ Vive.Identifier.valid (Vive.Core.T
 theorem free_variable (env : TypeNames) (valid : Vive.Identifier.valid name true)
     (free : env.lookup? name = none) (ordinary : Vive.Core.reservedTypeName name = false) :
     env.captureName name raw = Vive.Core.TypeExpr.parameterPrefix ++ name := by
-  simp [TypeNames.captureName, TypeNames.variable?, valid, free, ordinary]
+  simp [TypeNames.captureName, TypeNames.capturedName?, TypeNames.variable?, valid, free, ordinary]
+
+/-- Dotted slice notation binds the element in the declaration's scope.
+    An actual nominal binding for the whole path takes precedence. -/
+theorem slice_capture (env : TypeNames) (path : env.capturedName? name = none)
+    (item : name.dropPrefix? "slice." = some suffix)
+    (bound : env.capturedName? suffix.toString = some key) :
+    env.captureName name raw = "slice<" ++ key ++ ">" := by
+  simp [TypeNames.captureName,path,item,bound]
 
 theorem nominal_capture (env : TypeNames) (known : env.lookup? name = some key)
     (ordinary : Vive.Core.reservedTypeName name = false) :
     env.captureName name raw = key := by
-  simp [TypeNames.captureName, known, ordinary]
+  simp [TypeNames.captureName, TypeNames.capturedName?, known, ordinary]
 
 theorem deferred_scope (resolve : Vive.Surface.TypeLookup) (site : Site) (known : resolve site name = some key) :
     (deferred resolve).counts = resolve.counts ∧ deferred resolve site name = some key := by
@@ -292,7 +300,7 @@ theorem bound_variable (params : List String) (v : Substring)
 
 theorem bound_type_token (params : List String) (t : Token) (marked : t.role = .signatureType key) :
     Vive.Surface.Frame.Logical.boundTypeToken params t =
-      {t with role := .signatureType (TypeNames.bindVariable params key key)} := by
+      {t with role := .signatureType (TypeNames.instantiate params key)} := by
   simp [Vive.Surface.Frame.Logical.boundTypeToken,marked]
 
 /-- Instantiation preserves every other input property and their order. -/

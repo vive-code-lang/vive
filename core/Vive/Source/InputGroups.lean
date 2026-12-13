@@ -112,12 +112,19 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
 /-- Store the selected roles and typed dependencies. A caller can reuse the
     contract without resolving those names again in its own instance. -/
 private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Logical.Header) :
-    Frame.Logical.SignatureTemplate := Id.run do
+    Except String Frame.Logical.SignatureTemplate := do
   let sig := h.signature (p.tokens.extract 2 (p.tokens.size-1)) defaults.toHeaderRoles
   let roles := (sig.bind {}).toHeaderRoles
-  let types := p.bindings.types.shadow h.declaration.procedure.get!.name
-  let named := roles.named.map fun _ ty => types.capture ty
   let params := Frame.Logical.headerParams p.key.1 p.tokens
+  let types := params.foldl (fun env n => env.insert n n) p.bindings.types
+  -- A qualified type must resolve here, before the caller supplies any
+  -- names. A dotted slice can still contain an ordinary type parameter.
+  for field in h.declaration.procedure.get!.frame.formals do
+    if let some ty := field.type then
+      if ty.contains '.' then
+        if let .error reason := Core.TypeExpr.read (types.resolve (ty.takeWhile (· != '@'))) then
+          failAt p.key.1 p.tokens[1]!.toSite "S_TYPE" reason
+  let named := roles.named.map fun _ ty => types.capture ty
   let resolve := (Frame.Logical.headerCursor p.key.1 p.tokens p.bindings.typeName? params).typeName?
   let mut tokens := #[]
   let mut bound := #[]
@@ -130,9 +137,8 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
         continue
     let name := (Frame.Logical.signatureAt sig.tokens i).1.text
     let value := (resolve.bind fun r => r t.toSite name).getD name
-    let key := if value != name then some value else types.nominal? name
-    let key := key <|> if params.contains name || Core.reservedTypeName name then none else Frame.TypeNames.variable? name
-    tokens := tokens.push (key.elim t fun k => {t with role := .signatureType k})
+    let key := if value != name then value else types.captureName name name
+    tokens := tokens.push (if key == name then t else {t with role := .signatureType key})
   return {sig with tokens,bound,defaults := {roles with named}}
 
 def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedSignature := do
@@ -145,7 +151,7 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
   let defaults := {p.defaults with groups}
   if p.whole then
     let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.typeName?
-    return .whole (p.contract defaults h)
+    return .whole (← p.contract defaults h)
   return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.typeName?)
 
 def resolve (plans : Array Plan) : Except String Captures := do
