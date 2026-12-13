@@ -337,16 +337,7 @@ private def rememberLocals (path : String) (tokens : Array Token) (h : Header) (
         else Frame.localNames Frame.parseName
       seen := (first :: rest).foldl remember seen
       discard Frame.localAnnotation
-      -- Only destinations can hide a formal. The initializer may use
-      -- other body locals and is read later in its complete scope.
-      let mut depth := 0
-      repeat
-        let t := (← peek).text
-        if t == "<eof>" || (depth == 0 && t == ",") then break
-        if t == "(" || t == "[" then depth := depth+1
-        else if t == ")" || t == "]" then depth := depth-1
-        discard take
-      unless ← accept "," do break
+      if !explicit || !(← accept ",") then break
     return seen
   return (← Pass.finish read c).1
 

@@ -29,16 +29,9 @@ def traversal : Parse (Array String) := do
   return ordinal.toList.toArray ++ ((#[first] ++ rest).filterMap fun b =>
     if b.mode == .assign then none else some b.item.text)
 
-/-- A fragment has the ordinary lexical groups, but its initializers can
-    still contain unsubstituted operators. Skip them as template arguments.
-    A local function owns the rest of its signature and result list. -/
 private def letGroup : Parse (List String) := do
   let (first,rest) ← localNames Surface.take
   discard localAnnotation
-  if ← Surface.accept "=" then
-    let c ← get
-    unless Logical.Layout.Line.functionBody c.tokens c.pos (bodyFollows := true) do
-      DeclarationFamily.valueSpan false
   return (first :: rest).map Token.text
 
 private def letNames (c : Cursor) : Array String := Id.run do
@@ -51,8 +44,7 @@ private def letNames (c : Cursor) : Array String := Id.run do
   let .ok (groups,_) := Pass.finish parser {c with tokens} | return #[]
   return groups.flatMap List.toArray
 
-/-- Parentheses keep an initializer open across physical rows. A closing
-    row can introduce more groups in the same declaration. -/
+/-- Parentheses keep an initializer open across physical rows. -/
 def logicalRows (body : Array String) : Array (Array Token) := Id.run do
   let mut rows := #[]
   let mut pending := #[]

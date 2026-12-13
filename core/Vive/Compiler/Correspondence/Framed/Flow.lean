@@ -51,7 +51,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
-    | "let", _ | "edit", _ | "using", _ => after.insert (.letFn head body)
+    | "edit", _ | "using", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
@@ -91,7 +91,7 @@ private def returning? (value : Phrase) : Option Flow := do
 /-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do
   let ts := words.tokens.toArray
-  let eq ← ts.findIdx? (fun t => t.text == "=" || t.text == ":=")
+  let eq ← ts.findIdx? (·.text == ":=")
   guard (Surface.Frame.Logical.Layout.Line.functionBody ts (eq+1))
   let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
   let split := eq+1+marker+1
@@ -100,7 +100,7 @@ private def valueFunction? (words : Phrase) : Option Flow := do
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if ["let","using"].contains a.val.text || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
+    if a.val.text == "using" || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
     else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 

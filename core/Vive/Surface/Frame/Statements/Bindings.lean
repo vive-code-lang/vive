@@ -43,14 +43,13 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   expressionTo dst e
   nameLocal n dst false
 
-private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
-  let s ← get
-  let annotation := ty <|> s.placeTypes.lookup n.text
+private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : List Token := []) : Compile Unit := do
   let e ← prepareSelection input
-  if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
+  if ty.isNone && (← get).logical.isSome then
     if ← bindCall? #[n] e true then return
-  let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
+  let ty ← ty.elim (bindingType e) pure
   initialValue n ty e
+  for sibling in rest do initialValue sibling ty (.name n)
 
 private def localType (place : Token) (raw : String) : Compile String := do
   match (← get).calls.nominals.checkedAnnotation raw with
@@ -76,18 +75,14 @@ def localPlaces (compact := false) : Compile Unit := do
         unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
           let n := group.first.text
           problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
-      initializedPlace group.first ty input
-      let shared := Expr.name group.first
-      for n in group.rest do
-        let expected := ty <|> (← get).placeTypes.lookup n.text
-        initialValue n (← expected.elim (bindingType shared) pure) shared
+      bindInitial group.first ty input group.rest
     else
+      if (← peek).text == "=" then
+        problem group.first "'let' declares vacant storage. To initialize here, remove 'let' and use ':='."
       let context := (← get).placeTypes
       for n in group.first :: group.rest do discard <| declare n ((ty <|> context.lookup n.text).getD "")
     if !(← accept ",") then break
-    if compact then
-      let groups := if (← get).logical.isSome then "a b := x, y" else "let a:T = x, b:T = y"
-      problem (← peek) s!"a typed binding takes one initializer. Use '{groups}' for separate values"
+    if compact then problem (← peek) "a typed binding takes one initializer. Use separate bindings for distinct values"
   expect ";"
 
 private def returnName (token : String) := (Source.splitFields token ':').head!
@@ -271,23 +266,17 @@ def tupleAssign : Compile Unit := do
 /-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
 def assignLocals (first : Token) : Compile Unit := do
-  let declaration ← accept ":="
-  unless declaration do expect "="
+  if ← accept ":=" then
+    bindInitial first none (← syntaxP localInitializer)
+    return ← expect ";"
+  expect "="
   let mut targets := #[first]
-  if !declaration then
-    while placeName (← peek).text && (← peekAt 1).text == "=" do
-      targets := targets.push (← name)
-      expect "="
+  while placeName (← peek).text && (← peekAt 1).text == "=" do
+    targets := targets.push (← name)
+    expect "="
   let e ← prepareSelection (← syntaxP valueExpression)
-  let logical := (← get).logical.isSome
-  if logical && targets.size == 1 then
-    if ← bindCall? targets e declaration then
-      expect ";"
-      return
-  if declaration then
-    initialValue first (← bindingType e) e
-    expect ";"
-    return
+  if (← get).logical.isSome && targets.size == 1 then
+    if ← bindCall? targets e then return ← expect ";"
   if targets.size == 1 then expressionTo (← writablePlace first) e
   else
     targets := targets.reverse
@@ -315,8 +304,8 @@ def scopedPlace : Compile Token := do
   let place ← name
   if let some raw ← syntaxP localAnnotation then
     let ty ← localType place raw
-    unless ← accept ":=" do expect "="
-    initializedPlace place (some ty) (← syntaxP localInitializer)
+    expect ":="
+    bindInitial place (some ty) (← syntaxP localInitializer)
     expect ";"
   else if ["=",":="].contains (← peek).text then assignLocals place
   else expect ";"

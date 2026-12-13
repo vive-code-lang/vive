@@ -397,7 +397,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
         | d.header.problem "derive zero needs a variant case"
       let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
       let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
+      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} := ..0"
       let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
       pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"

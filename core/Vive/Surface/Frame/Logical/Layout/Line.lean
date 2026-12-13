@@ -81,7 +81,7 @@ def usingName (ts : Array Token) (i : Nat) :=
     or a complete expression body starts an ordinary cleanup scope. -/
 def storedHeader (line : Array Token) :=
   word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
-    (line.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+    (line.findIdx? (·.text == ":=")).any (fun eq =>
       functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
 
 def usingBlock (line : Array Token) :=
@@ -95,7 +95,7 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
-    (indented && (first == "let" || word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
+    (indented && (word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
     (indented && first == "using" && usingBlock line) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 

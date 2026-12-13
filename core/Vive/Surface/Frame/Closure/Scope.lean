@@ -36,23 +36,15 @@ def captureOwner (path : NamedPlace) (resolve : String → String) (storage : Li
     {path with root,fields}
   | [] => path
 
-private def declaredFunction (ts : Array Token) (key : Nat) :=
-  let eq := if Logical.Layout.Line.word ts (key+1) ":" then
-    Logical.Calls.through ts.size (fun i => !["=",":=",";"].contains ts[i]!.text) (key+2)
-    else key+1
-  (Logical.Layout.Line.word ts eq "=" || Logical.Layout.Line.word ts eq ":=") &&
-    Logical.Layout.Line.functionBody ts (eq+1)
-
 def stored (c : Cursor) :=
-  Logical.Layout.Line.word c.tokens (c.pos+1) ":" && declaredFunction c.tokens c.pos
+  (Logical.typedInitializer? c.tokens c.pos).any (fun eq => Logical.Layout.Line.functionBody c.tokens (eq+1))
 
 /-- Use the typed declaration's located operator when the author supplied one. -/
 def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
   let ts := c.tokens
   let next := c.pos+1
   if let .typed eq := form then return Logical.Layout.Line.functionBody ts (eq+1)
-  if Logical.Layout.Line.word ts next ":=" then return Logical.Layout.Line.functionBody ts (next+1)
-  return Logical.Layout.Line.word ts c.pos "let" && declaredFunction ts next
+  return Logical.Layout.Line.word ts next ":=" && Logical.Layout.Line.functionBody ts (next+1)
 
 structure Selection where
   store : String
@@ -103,10 +95,9 @@ def binding : Parse Binding := do
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
     return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?,forwards⟩⟩
-  unless compact do Surface.expect "let"
   let t ← parseName
   let spec ← localAnnotation
-  if compact && (← Surface.peek).text == ":=" then discard Surface.take else Surface.expect "="
+  Surface.expect ":="
   let moveAll ← Surface.accept "move"
   let fn ← Surface.peek
   Surface.expect "fn"
