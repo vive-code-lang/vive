@@ -97,7 +97,12 @@ theorem Span.read (h : Span content c hd row last) (v : Sound c) (s : State) (cl
   have one : s.read types file hd = .ok a := by
     have header : instruction none file hd = l := (File.line_iff h.firstRow).mpr
       ⟨_,⟨File.written hd,(CoreSyntax.Unicode.tokens_iff _).mp rfl,rfl⟩,rfl⟩
-    rw [State.read,closed,header]
+    have first : hd.slice.front = 't' := by
+      obtain ⟨_,written⟩ := h.firstRow.spelling
+      rw [←h.firstRow.window]
+      rw [header_] at written ⊢
+      exact written.front_window
+    rw [State.read,closed,header,first]
     exact start s closed open_
   have head : (File.header l).words.head? = some "table" := by simp [Declaration.words,File.header,open_]
   have two : a.read types file row = .ok t := by
