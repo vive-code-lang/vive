@@ -261,15 +261,19 @@ checksum = "vive_crc"
 This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
 and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
 are complete symbols. A group can contain both procedures and
-aliases. Each procedure and each C symbol must occur only once.
+aliases. The prefix applies to the final name component. For example,
+`procedures = "io.read"` with the default prefix exports `vive_read`.
+Each procedure and each C symbol must occur only once.
 
 Use an array or a whitespace-separated string for grouped `procedures`.
 Both forms preserve order. A multiline TOML string lets you put related
 names on the same line.
 
 Use `Commands::*` to export the procedures named by the keys of a
-`codes Commands` declaration in this package. Every key must name a
-public procedure. A suffix selects optional workers. For example,
+public `codes` declaration. Every key must name a public procedure
+in the module that exposes the catalog. For example,
+`net.Commands::*` selects `net.start` for the key `start`, even if
+`net` reexports the catalog or the procedure from another package. A suffix selects optional workers. For example,
 `Devices::*_open` selects the public `KEY_open` procedures that exist
 for keys of `Devices`. Both forms use the group's prefix and placement.
 They expand from the checked catalog each time you build or stage the
