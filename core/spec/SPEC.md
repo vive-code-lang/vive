@@ -3298,6 +3298,8 @@ A loan result borrows storage from its named, retained inputs. An
 ordinary reference returns `&T`, a slice or shared view returns `&[T]`
 and an exclusive view returns `&mut [T]`. Each possible lender must
 outlive that result. Independent results can have different lifetimes.
+A byte window can borrow a retained reference or octet slice, including
+[either of two inputs](../tests/integration/host_text/choose.rs).
 A returned view requires unrestricted elements. A mutable view also
 requires elements without padding because assigning a Rust value can
 leave padding uninitialized in the backing bytes. An empty window

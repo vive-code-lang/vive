@@ -195,6 +195,9 @@ A returned reference or slice borrows its declared lender.
 [Detail](../tests/integration/host_text/detail.rs) reads a field, borrows
 a suffix and edits a typed view. The field reference remains valid after
 the two unrelated containers leave scope.
+[Choose](../tests/integration/host_text/choose.rs) returns bytes from
+either an array reference or a slice. Keep both lenders live until the
+last use of the returned window.
 
 Pass integers within the declared range. In `checked_code` from the same
 file, `evaluate(9, false)` gives `Err(9)`. The Rust parameter type `u8`

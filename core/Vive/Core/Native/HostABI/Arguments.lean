@@ -32,9 +32,10 @@ def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
     if s.roots.isEmpty then throw missing
     for root in s.roots do
       let some (parent,i) := lenders[root]? | throw missing
-      if s.ty.isWindow then
-        unless parent.ty.isWindow || (parent.hostEdit && owned.contains parent.ty && (parent.ty matches .named ..)) do throw missing
-      else unless parent.ty matches .slice _ | .ref _ | .slots _ | .buf _ do throw missing
+      unless parent.ty matches .slice _ | .ref _ do
+        if s.ty.isWindow then
+          unless parent.ty.isWindow || (parent.hostEdit && owned.contains parent.ty && (parent.ty matches .named ..)) do throw missing
+        else unless parent.ty matches .slots _ | .buf _ do throw missing
       origins := origins.insert i (k :: origins.getD i [])
   return origins
 

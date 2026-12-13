@@ -42,3 +42,7 @@ a readable result but callers cannot construct it as a worker input.
 lifetimes. It checks pointer identity, edits through the returned view
 and empty results. Compiling its `escape` case must fail because a local
 vector cannot outlive the returned slice.
+
+[Choose](choose.rs) borrows a byte window from either a fixed array
+reference or a slice. Rust checks the lifetime of both possible lenders
+even when the caller passes a constant selector.

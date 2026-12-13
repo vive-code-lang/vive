@@ -21,6 +21,7 @@ def main():
             ("inputs.vive", "post", "post.rs", "VIVE_POST_MODULE", ""),
             ("inputs.vive", "select", "select.rs", "VIVE_SELECT_MODULE", ""),
             ("inputs.vive", "detail", "detail.rs", "VIVE_DETAIL_MODULE", ""),
+            ("inputs.vive", "choose", "choose.rs", "VIVE_CHOOSE_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
@@ -35,7 +36,7 @@ def main():
                                     check=True, timeout=120)
             if result.stderr or result.stdout != expected:
                 raise ValueError(f"Unexpected output for {procedure}\n{result.stderr}{result.stdout!r}")
-            if procedure == "detail":
+            if procedure in ("detail", "choose"):
                 bad = subprocess.run([*build, "--cfg", "escape"], env=env, timeout=120,
                                      capture_output=True, text=True)
                 if not bad.returncode or "E0515" not in bad.stderr:
