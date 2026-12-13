@@ -6,7 +6,7 @@ import Vive.Surface.Frame.Logical.Conditional
     raises the depth until its matching 'else'. -/
 namespace ViveProofs.Parser.Layout.Conditional
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Conditional (nesting seek boundary)
+open Vive.Surface.Frame.Logical.Conditional (nesting followsValue seek boundary)
 
 def depth (ts : Array Token) : Nat → Nat
   | 0 | 1 => 0
@@ -20,7 +20,7 @@ private theorem next_depth (pos : 0 < i) : depth ts (i+1) = nesting (depth ts i)
   | succ k => simp [depth,nesting]
 
 def Eligible (ts : Array Token) (words : List String) (i : Nat) :=
-  depth ts i = 0 ∧ ts[i]!.text ≠ "if" ∧ ts[i]!.text ∈ words
+  depth ts i = 0 ∧ ts[i]!.text ≠ "if" ∧ ts[i]!.text ∈ words ∧ followsValue ts i = true
 
 def Clear (ts : Array Token) (words : List String) (a b : Nat) := ∀ j, a ≤ j → j < b → ¬ Eligible ts words j
 
@@ -62,7 +62,7 @@ private theorem searched (ts : Array Token) (words) (i) (start : 0 < i) :
   rw [seek]
   by_cases live : i < ts.size
   · simp only [dif_pos live]
-    have ok : (depth ts i == 0 && ts[i].text != "if" && words.contains ts[i].text) ↔ Eligible ts words i := by
+    have ok : (depth ts i == 0 && ts[i].text != "if" && words.contains ts[i].text && followsValue ts i) ↔ Eligible ts words i := by
       simp [Eligible,getElem!_pos ts i live,and_assoc]
     by_cases found : Eligible ts words i
     · rw [if_pos (ok.mpr found)]

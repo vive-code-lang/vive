@@ -1207,7 +1207,10 @@ An indented condition can end with a single control transfer on the same line.
 For example, `if size == 0 continue` advances the enclosing loop and
 `if pos == limit break` exits it. The condition is evaluated once. The same
 form accepts `goto label`, `return` and `fail` with their ordinary operands
-and targets. A condition with a multiline body requires that body to start
+and targets. The transfer follows the condition. In `if !state.fail return 7`,
+`fail` names a field and `return` begins the branch. A Boolean parameter
+named `fail` can likewise supply the whole condition in `if fail return 7`.
+A condition with a multiline body requires that body to start
 at the indentation of a child statement.
 
 Use `then` to put one complete statement in the branch. For example,

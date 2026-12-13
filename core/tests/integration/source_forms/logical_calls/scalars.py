@@ -6,6 +6,23 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_transfer_names_in_conditions(self):
+        fn = self.export("""fn fail(key:word)
+  if key == 3 fail
+record Flags fail:bool derive copy forget
+fn classify(fail:bool, row:Flags):word
+  if fail
+    if !row.fail return 7
+  if row.fail && fail return 5
+  return 11
+pub fn caller(key:word):word
+  row := Flags(key == 2)
+  if try fail(key) return classify(key != 0, row)?
+  return 13
+""", [WORD])
+        assert [observe(fn, key)[0] for key in range(4)] == [11, 7, 5, 13]
+        self.check_framed()
+
     def test_conversion_only_publishes_a_successful_call(self):
         fn = self.export("""fn sample(edit visits:word, ok:bool) -> value:word ! value
   visits +%= 1
