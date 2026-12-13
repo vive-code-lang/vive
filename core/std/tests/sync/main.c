@@ -51,6 +51,8 @@ int main(int argc, char **argv) {
     assert(vive_grouped(1, 1, &n) && n == 304);
     assert(vive_grouped(4, 0, &n) && n == 285);
     assert(vive_grouped(4, 1, &n) && n == 304);
+    const uint8_t weights[] = {1, 0, 0, 3};
+    const uint64_t counts[] = {2, 9};
     uint8_t paint[4] = {0};
     assert(!vive_paint_jobs(paint, 4, 5, &n) && !paint[0] && !paint[2]);
     uint8_t marks[4] = {0};
@@ -63,6 +65,7 @@ int main(int argc, char **argv) {
     n = 99;
     assert(!vive_store(1, 10, &n) && n == 99);
     assert(!vive_sum_point(9, 12, &n) && n == 99);
+    assert(!vive_weighted_pair(weights, 4, counts, 2, &n) && n == 99);
     assert(vive_snapshot_point(4, &n) && n == 5);
     assert(vive_outcomes(0, 0, &n) && n == 10 - UINT64_C(29));
     assert(vive_cancel(&n) && n == 0);
@@ -83,6 +86,7 @@ int main(int argc, char **argv) {
     assert(vive_outcomes(1, 1, &n) && n == 23);
     assert(vive_sum_byte(255, &n) && n == 512);
     assert(vive_sum_point(9, 12, &n) && n == 42);
+    assert(vive_weighted_pair(weights, 4, counts, 2, &n) && n == 539);
     assert(vive_cancel(&n) && n == 8);
     assert(vive_compute(10, &n) && n == 42);
     assert(vive_settle(13, &n) && n == 27);

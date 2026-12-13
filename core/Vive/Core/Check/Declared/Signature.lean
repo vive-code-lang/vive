@@ -86,7 +86,10 @@ theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
   refine ⟨local_,init.live.trans ?_⟩
   apply Bool.eq_false_iff.mpr
   intro bytes
-  rw [init.bytes bytes] at ty
+  have valid := init.admitted
+  cases src : s.byteSource <;> simp [src] at bytes valid
+  have view := ByteSource.window valid
+  rw [ty] at view
   contradiction
 
 theorem roots_eq {g h : Env} (look : SameLookup g.records h.records) (decl : g.caller = h.caller) :
@@ -209,16 +212,9 @@ theorem signature_append (checked : checkDeclarations p ds mode = .ok out.record
   have initial : InitialLocal p.records e s := by
     rcases List.mem_append.mp (List.mem_of_getElem? found) with before|after
     · let src := initial_locals old s before
-      exact ⟨fun h => (src.origin h).imp_right (retain_window xs),src.live,src.admitted,src.bytes⟩
+      exact ⟨fun h => (src.origin h).imp_right (retain_window xs),src.live,src.admitted⟩
     · exact (added s after).2.2
-  refine ⟨initial.live.symm,?_⟩
-  cases source : s.byteSource with
-  | none => simp
-  | some b =>
-    have bytes := initial.bytes (by rw [source]; rfl)
-    have admitted := initial.admitted
-    simp [source,e] at admitted
-    simp [admitted,bytes,Ty.isByteView]
+  exact ⟨initial.live.symm,initial.admitted⟩
 
 /-- The original local declaration satisfies the signature in the checked
     record order. Physical homes, if present, must realize their projections. -/

@@ -61,8 +61,11 @@ theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
   exact applyWrites xs.zipIdx (seen.clear xs)
 
 theorem Inputs.bytes [Resources] (h : Inputs records d args) : ByteInputs d args := by
-  intro i slot found bytes live
-  obtain ⟨v,hv⟩ := h.views i slot found live (by rw [bytes]; rfl)
+  intro i ty accepted
+  obtain ⟨slot,found,_,live,bytes⟩ := ByteSource.captured accepted
+  obtain ⟨_,hv,shape⟩ := h.stored i slot found live
+  rw [window_layout bytes] at shape
+  cases shape
   rw [CallInventory.value_eq_join] at hv
   cases val : args[i]? <;> simp_all
 

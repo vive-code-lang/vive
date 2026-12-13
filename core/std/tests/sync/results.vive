@@ -101,6 +101,13 @@ pub fn split_marks(edit bytes:mutbytes, cut:word):word !{spawn}
     err, err => return 0
     unstarted => return 4
 
+fn weighted_count(weights:bytes<u16be>, counts:view<word>, i:word):word
+  return weights[i] *% counts[i]
+
+pub fn weighted_pair(weights:bytes<u16be>, counts:view<word>):word !{spawn}
+  invoke parallel weighted_count(weights, counts, 0, x) | weighted_count(weights, counts, 1, y)?
+  return x +% y
+
 fn copy_head(edit dst:mutbytes, source:bytes)
   dst[0] = source[0]
 

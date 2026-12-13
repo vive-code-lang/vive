@@ -60,14 +60,14 @@ private theorem entry_map {d : Proc} {states : Check.Live}
     simpa using entry_bits made
 
 theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
-    ∀ slot ∈ d.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true := by
+    ∀ slot ∈ d.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args slot.ty) = true := by
   intro slot member
   have valid := Check.initial_locals ran slot member
   exact ⟨valid.live,valid.admitted⟩
 
-/-- Live read-only byte parameters hold concrete byte descriptors. -/
+/-- Every admissible shared capture names a live descriptor. -/
 def ByteInputs (d : Proc) (args : Slots) : Prop :=
-  ∀ (i : Nat) (a : Slot), d.args[i]? = some a → a.ty = .bytes → a.live = true →
+  ∀ i ty, (ByteSource.input i).admitted d.args ty →
     ∃ view : ByteView, args[i]? = some (some (Value.byteView view))
 
 private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
@@ -75,7 +75,7 @@ private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
     (inputs : ∀ (i : Nat) (slot : Slot), p.decl.args[i]? = some slot →
       args[i]?.join.isSome = slot.live)
     (byteInputs : ByteInputs p.decl args)
-    (locals : ∀ slot ∈ p.decl.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted p.decl.args) = true)
+    (locals : ∀ slot ∈ p.decl.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted p.decl.args slot.ty) = true)
     (found : p.decl.slots[j]? = some slot) :
     (entrySlots p args)[j]?.join.isSome = slot.live := by
   by_cases formal : j < p.decl.args.length
@@ -95,12 +95,9 @@ private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
       cases init with
       | literal val => simp [initialView]
       | input src =>
-        cases param : p.decl.args[src]? with
-        | none => simp [b,ByteSource.admitted,param] at accepted
-        | some root =>
-          have both : root.ty = .bytes ∧ root.live = true := by simpa [b,ByteSource.admitted,param] using accepted
-          obtain ⟨view,present⟩ := byteInputs src root param both.1 both.2
-          simp [initialView,present]
+        simp only [b,Option.all_some] at accepted
+        obtain ⟨view,present⟩ := byteInputs src slot.ty accepted
+        simp [initialView,present]
 
 /-- The shape of incoming arguments is the host/caller precondition. Normal
     locals start empty, and immutable views start with their declared descriptor. -/

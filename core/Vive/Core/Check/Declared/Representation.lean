@@ -85,7 +85,7 @@ private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
       exact congr (congrArg And (congrArg (· = true) (anchor d ns.1 l))) (congrArg (· = true) (anchor d ns.2 r))
 
 private theorem admitted (xs : List Slot) (b : ByteSource) :
-    (source b).admitted (xs.map descriptor) = b.admitted xs := by
+    (source b).admitted (xs.map descriptor) ty = b.admitted xs ty := by
   cases b with
   | literal _ => rfl
   | input i =>
@@ -104,8 +104,8 @@ private theorem projected (p : Checked) (d : Proc) (plan) (i : Nat) (path) :
 
 private theorem locals (s : Slot) (xs : List Slot) :
     ((descriptor s).byteSource.isSome = (descriptor s).live ∧
-     ∀ b ∈ (descriptor s).byteSource.toList, b.admitted (xs.map descriptor) ∧ (descriptor s).ty.isByteView) ↔
-    (s.byteSource.isSome = s.live ∧ ∀ b ∈ s.byteSource.toList, b.admitted xs ∧ s.ty.isByteView) := by
+     (descriptor s).byteSource.all (·.admitted (xs.map descriptor) (descriptor s).ty)) ↔
+    (s.byteSource.isSome = s.live ∧ s.byteSource.all (·.admitted xs s.ty)) := by
   cases h : s.byteSource <;> simp [descriptor,h,admitted]
 
 private theorem exists_mem {xs : List α} {f : α → β} {P : β → Prop} :

@@ -50,8 +50,8 @@ def Check.checkInitialLocals (find : String → Option Record) (d : Proc) (slots
         !s.sharedWindow d.args (fun n => names.get.contains n) then
       throw "a local borrow source requires a scoped record, bytes with shared lenders, or a slice with shared input lenders"
     if s.byteSource.isSome then
-      unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
-      unless s.byteSource.all (·.admitted d.args) do
+      unless s.live do throw "a byte initializer requires a live immutable view"
+      unless s.byteSource.all (·.admitted d.args s.ty) do
         throw (match s.byteLiteral.bind (·.linked) with
           | some (name,_) => s!"no package data declaration for '{name}'"
           | none => "a shared capture requires a live immutable byte parameter")
@@ -70,8 +70,7 @@ def Check.checkInitialLocals (find : String → Option Record) (d : Proc) (slots
 structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
   origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args d.locals
   live : s.live = s.byteSource.isSome
-  admitted : s.byteSource.all (·.admitted d.args)
-  bytes : s.byteSource.isSome → s.ty = .bytes
+  admitted : s.byteSource.all (·.admitted d.args s.ty)
 
 theorem Check.initial_checked (done : Check.checkInitialLocals (findDecl? rs Record.name) d slots = .ok ()) :
     ∀ s ∈ slots, Check.InitialLocal rs d s := by
@@ -95,13 +94,12 @@ theorem Check.initial_checked (done : Check.checkInitialLocals (findDecl? rs Rec
     rename_i typed
     split at step <;> try contradiction
     rename_i valid
-    obtain ⟨bytes,lives⟩ := Bool.and_eq_true_iff.mp typed
-    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,lives.trans present.symm,valid,fun _ => eq_of_beq bytes⟩
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,typed.trans present.symm,valid⟩
   · rename_i missing
     split at step <;> try contradiction
     rename_i vacant
     have empty : s.byteSource = none := by simpa using missing
-    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,by simp [empty,vacant],by simp [empty],by simp [empty]⟩
+    exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,by simp [empty,vacant],by simp [empty]⟩
 
 theorem Check.declared_checks {p : Program} {index : RecordIndex p.records}
     (done : Check.checkSlotDeclarations p d index = .ok ()) :

@@ -25,10 +25,10 @@ def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln :
   let mut used := seen
   let mut args := #[]
   for a in actuals do
-    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.ty == .bytes) else none
+    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.sharedViewInput) else none
     if let some i := source then
       let name := s!"shared input {i} of parallel {p.body.size} at {proc.locals.length}"
-      let capture : Slot := {name, ty := .bytes, live := true, byteSource := some (.input i), location := some ln.location}
+      let capture : Slot := {name, ty := p.args[i]!.ty, live := true, byteSource := some (.input i), location := some ln.location}
       proc := {proc with locals := proc.locals ++ [capture]}
       args := args.push name
     else args := args.push a

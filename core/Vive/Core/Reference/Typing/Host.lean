@@ -10,6 +10,7 @@ import Vive.Core.Loans.Shared
 namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Shaped source_slot)
+export FrameOccupancy.Composition (window_layout)
 
 variable {resources : Resources}
 
@@ -31,7 +32,6 @@ theorem host_element (shape : Host g (.get d i x)) : layout g.records (g.ty i) =
     rw [kind, ← Option.some.inj shape]
     rfl
 
-theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s) (shape : Host g op)
     (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :

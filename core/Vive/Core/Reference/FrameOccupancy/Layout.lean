@@ -147,4 +147,6 @@ theorem layout_integer {ty : Ty} (domain : ty.intDomain? = some d) : layout rs t
   · change Layout.word = Layout.integer IntDomain.word; decide
   · change Layout.octet = Layout.integer IntDomain.octet; decide
 
+theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
 end Vive.Core.Reference.FrameOccupancy.Composition

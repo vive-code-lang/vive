@@ -7,7 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
     activation to its entry and return contexts in declarative typing. -/
 namespace Vive.Core.Reference.Typed
 open Typing
-open FrameOccupancy.Composition (Shaped layout Inputs Outputs)
+open FrameOccupancy.Composition (Shaped layout Inputs Outputs window_layout)
 
 variable {resources : Resources}
 
@@ -68,7 +68,7 @@ theorem Realizes.payload (st : Realizes g f s) (known : Holds f i b) :
 
 private theorem local_source (checked : Signature (env p d plan))
     (hit : d.locals[j]? = some slot) : slot.byteSource.isSome = slot.live ∧
-      ∀ src ∈ slot.byteSource.toList, src.admitted d.args ∧ slot.ty.isByteView := by
+      slot.byteSource.all (·.admitted d.args slot.ty) := by
   obtain ⟨_, _, _, _, _, _, _, slots⟩ := checked
   have past : d.args.length ≤ d.args.length + j := by omega
   have atSlot : (slot, d.args.length + j) ∈ (env p d plan).slots.toList.zipIdx := by
@@ -80,22 +80,19 @@ private theorem local_source (checked : Signature (env p d plan))
 def Literals [Resources] (d : Proc) :=
   ∀ slot ∈ d.locals, ∀ b, slot.byteSource = some (.literal b) → Resources.bytes b.region
 
-private theorem declared_view (literals : Literals d) (input : Inputs rs d args) (legal : ByteSource.admitted d.args src)
+private theorem declared_view (literals : Literals d) (input : Inputs rs d args) (legal : ByteSource.admitted d.args slot.ty src)
     (hit : slot ∈ d.locals) (binding_ : slot.byteSource = some src) :
     ∃ view, initialView args src = some view ∧ Resources.admits view.region := by
   cases src with
-  | literal b => exact ⟨_, rfl, literals slot hit b binding_⟩
+  | literal b => exact ⟨_,rfl,literals slot hit b binding_⟩
   | input i =>
-    cases parameter : d.args[i]? with
-    | none => simp [ByteSource.admitted, parameter] at legal
-    | some arg =>
-      have both : arg.ty = .bytes ∧ arg.live := by simpa [ByteSource.admitted, parameter] using legal
-      obtain ⟨_, eq, shape⟩ := input.stored i arg parameter both.2
-      rw [both.1] at shape
-      cases shape with
-      | bytes allowed =>
-        rw [CallInventory.value_eq_join] at eq
-        exact ⟨_, by simp only [initialView, eq], allowed⟩
+    obtain ⟨arg,parameter,_,live,window⟩ := ByteSource.captured legal
+    obtain ⟨_,eq,shape⟩ := input.stored i arg parameter live
+    rw [window_layout window] at shape
+    cases shape with
+    | bytes allowed =>
+      rw [CallInventory.value_eq_join] at eq
+      exact ⟨_, by simp only [initialView,eq], allowed⟩
 
 private theorem initial_local (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.locals[j]? = some slot) :
@@ -107,10 +104,10 @@ private theorem initial_local (literals : Literals q.decl) (input : Inputs p.rec
   cases source : slot.byteSource with
   | none => exact .vacant
   | some b =>
-    obtain ⟨admitted, bytes⟩ := valid b (by simp [source])
-    obtain ⟨view, eq, region⟩ := declared_view literals input admitted (List.mem_of_getElem? hit) source
+    simp only [source,Option.all_some] at valid
+    obtain ⟨view,eq,region⟩ := declared_view literals input valid (List.mem_of_getElem? hit) source
     simp [eq]
-    exact .live (by rw [byte_layout bytes]; exact .bytes region)
+    exact .live (by rw [window_layout (ByteSource.window valid)]; exact .bytes region)
 
 private theorem initial_slot (literals : Literals q.decl) (input : Inputs p.records q.decl args)
     (sig : Signature (env p q.decl plan)) (hit : q.decl.slots[i]? = some slot) :

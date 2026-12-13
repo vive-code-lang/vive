@@ -75,7 +75,7 @@ def Signature (g : Env) : Prop :=
     if a.2 < d.args.length then
       (s.ty.isBorrowed ∧ s.origins.isNone → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧
       ∀ root ∈ s.roots, ∃ t ∈ d.args, t.name = root ∧ t.live ∧ root ∈ d.yes ∧ root ∈ d.no
-    else (s.byteSource.isSome = s.live ∧ (∀ src ∈ s.byteSource.toList, src.admitted d.args ∧ s.ty.isByteView))
+    else (s.byteSource.isSome = s.live ∧ s.byteSource.all (·.admitted d.args s.ty))
 
 private def decideSlotType (records : RecordIndex rs) (ps : List String) (t : Ty) :
     Decidable (SlotType rs ps t) := by
