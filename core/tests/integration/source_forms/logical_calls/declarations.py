@@ -625,14 +625,14 @@ pub fn caller(val n:word) -> a b c:word
 fn small():u8 => 7
 pub fn caller(n:word) -> a b c:word
   width:word := small()?
-  x y:u32 := u32(read(n)?)?
+  x y:u32 := u32(read(n)?)
   return width x y
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 42) == (7, 42, 42)
         assert not fn(1 << 32, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
-        self.source.write_text(source.replace("u32(read(n)?)?", "read(n)?"))
+        self.source.write_text(source.replace("u32(read(n)?)", "read(n)?"))
         self.assert_rejected([VIVE, "check", self.source],
                              "'x' expects u32", "'read' returns word", "u32(value)")
         self.source.write_text("""fn read(n:word):word => n

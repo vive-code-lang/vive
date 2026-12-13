@@ -219,7 +219,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       if let some dst := dest then
         if let some target := (← placeType dst).filter (← get).shapes.narrowsWord then
           let arg := if let .name n := a then n.text else "value"
-          conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
+          conversionError t dst target s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})"
     if ty == "f32" || ty == "f64" then
       return ← scalarResult t.toSite ty dest expected fun dst => do
         if (decimalAtom? a).isSome then discard <| eval.value a (some dst)

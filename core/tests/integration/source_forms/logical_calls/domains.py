@@ -41,10 +41,10 @@ fn bump(edit n:word):word
   return n
 pub fn caller(raw:word) -> quantity sum current:word
   on fail return 1001, 0, 0
-  v := u.Volume(raw)?
-  second := Volume(raw)?
-  n := word(second)?
-  return word(v)?, u.Count(n) + bump(edit n)?, n
+  v := u.Volume(raw)
+  second := Volume(raw)
+  n := word(second)
+  return word(v), u.Count(n) + bump(edit n)?, n
 """, [WORD])
         assert observe(fn, 7) == (7, 15, 8)
         assert observe(fn, 1001) == (1001, 0, 0)
@@ -55,7 +55,7 @@ pub fn caller(raw:word):u.Volume
   v:u.Volume := raw
   return v
 """)
-        self.assert_rejected([VIVE, "check", self.source], "Use u.Volume(raw)?")
+        self.assert_rejected([VIVE, "check", self.source], "Use u.Volume(raw)")
 
     def test_interval_does_not_imply_a_bit_width(self):
         for interval, expr in [("0..=word.max", "x +% 1"), ("0..=255", "x << k")]:

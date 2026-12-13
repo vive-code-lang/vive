@@ -50,7 +50,7 @@ def conversionError (t : Token) (dst ty source : String) (arg := "value") : Comp
   let named := dst != anonymousResult && !privateName dst && (← get).reserved.contains dst
   let place := if named then s!"'{dst}'" else "The result"
   syntaxP <| parseError t "S_TYPE"
-    s!"{place} expects {ty}. {source}. Use {ty}({arg})? to check the conversion."
+    s!"{place} expects {ty}. {source}. Use {ty}({arg}) to check the conversion."
 
 def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do

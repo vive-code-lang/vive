@@ -760,17 +760,17 @@ call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.
 
 An integer can widen to the declared type. To narrow a `word` named
-`n`, write `x:u32 := u32(n)?`. For a call, write
-`x y:u32 := u32(read(n)?)?`. The call runs once. The conversion
+`n`, write `x:u32 := u32(n)`. For a call, write
+`x y:u32 := u32(read(n)?)`. The call runs once. The conversion
 refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 Built-in numeric type names are reserved for conversions in calls. For
 example, a function or closure cannot take the bare name `u32`. A place
-named `u32` is legal, and `u32(u32)?` converts that place’s value.
+named `u32` is legal, and `u32(u32)` converts that place’s value.
 
 An explicit `word(n)` keeps its unsigned domain. For `n:i16`, write
-`x:i32 := n` to preserve the sign. Write `x := i32(word(n)?)?` if
+`x:i32 := n` to preserve the sign. Write `x := i32(word(n))` if
 negative inputs must refuse.
 [Signed conversion example](../core/tests/integration/source_forms/logical_calls/scalars.py)
 
@@ -2978,8 +2978,8 @@ pub fn invert(x:Octet):Octet => ~x
 `u8`. To pass a `u8` value as an `Octet`, convert it with `Octet(value)`.
 
 If `units.vive` exports `pub domain Volume = 0..=1000`, write
-`import units as u` and convert with `v := u.Volume(raw)?`.
-To use `Volume(raw)?` without a qualifier, select `import units (Volume)`.
+`import units as u` and convert with `v := u.Volume(raw)`.
+To use `Volume(raw)` without a qualifier, select `import units (Volume)`.
 Both calls refuse when `raw` exceeds 1000. Assigning a `word` such as
 `raw` directly to a `u.Volume` slot gives `S_TYPE`. The suggested
 conversion uses a name in the importing file's scope.

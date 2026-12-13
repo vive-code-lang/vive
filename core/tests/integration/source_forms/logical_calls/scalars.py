@@ -188,7 +188,7 @@ pub fn caller(seed:u8,k:word) -> updated original accepted:word
         self.check_framed()
 
     def test_preserve_word_conversion(self):
-        source = """fn checked(n:i16):i32 => i32(word(n)?)?
+        source = """fn checked(n:i16):i32 => i32(word(n))
 pub fn caller(n:i16) -> input value accepted:word
   on fail return n.bits 0 0
   x := checked(n)?
@@ -198,8 +198,8 @@ pub fn caller(n:i16) -> input value accepted:word
         assert observe(fn, -1) == (WORD(-1).value, 0, 0)
         assert observe(fn, 32767) == (32767, 32767, 1)
         self.check_framed()
-        self.source.write_text(source.replace("i32(word(n)?)?", "word(n)?"))
-        self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n)?)")
+        self.source.write_text(source.replace("i32(word(n))", "word(n)"))
+        self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n))")
 
     def test_typed_word_literals(self):
         fn = self.export("""type Word = i16

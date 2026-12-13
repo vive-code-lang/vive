@@ -1549,9 +1549,9 @@ pub fn twice(v:Volume):Volume => v * 2
 import units as u
 
 pub fn adjusted(raw:word):word
-  v := u.Volume(raw)?
+  v := u.Volume(raw)
   if raw > 500 return 1000
-  return word(u.twice(v)?)?
+  return word(u.twice(v)?)
 ```
 
 `./vive run ledger/use.vive adjusted 7` returns 14. Reuse `u.Volume`. Redeclaring the same interval creates a different type.
