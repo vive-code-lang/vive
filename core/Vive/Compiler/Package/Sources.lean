@@ -165,14 +165,18 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
     r.sources.all (fun p => !(System.FilePath.mk p).isAbsolute) && files.localImports && files.aliases.isEmpty
   return ⟨files,modules,Analysis.unique paths,localFiles,prepared,editor⟩
 
+def SourceRequest.resolveProviders (r : SourceRequest) (dir : String) : IO Source.Implementations := do
+  let mut choices := {}
+  for (a,b) in r.providers do
+    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
+  return choices
+
 def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) (retainReaderTypes := false) :
     IO LoadedSources := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
-  let mut choices := {}
-  for (a,b) in r.providers do
-    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
-  let inputs ← Surface.Package.inputFiles root r.identity r.sources (r.logicalModules.getD [])
+  let choices ← r.resolveProviders dir
+  let inputs ← Surface.Package.inputFiles root choices r.identity r.sources (r.logicalModules.getD [])
     (r.logicalImports.getD []) (r.dependencyNames.getD [])
   let captured ← Source.captureRoots inputs.roots.toList (overlay.getD {}).toList choices
     (modules := inputs.modules) (owners := inputs.owners)

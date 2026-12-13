@@ -2484,6 +2484,12 @@ template MUST retain the bindings of its defining file, including private
 nested templates. These bindings grant no additional names to the caller.
 [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
+A [package provider](../design/packages.md) replaces a file in the module
+that lists it. The selected file keeps that module's interface or source
+role. Relative imports and native grant origins use the selected file.
+Two entries in the manifest's source and interface lists MUST NOT select
+the same physical file.
+
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
 The `requires` list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A requirement that depends on selecting a particular body applies only under that condition. [Preservation proof](../../proofs/lean/ViveProofs/Packages/Promises/Integer.lean)

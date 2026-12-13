@@ -57,7 +57,7 @@ def importedScope (external : List Json) (dependencies : List (String × String)
   external.foldlM (init := {}) fun s value => do
     return s.importModule aliases (← Interface.fromApi value)
 
-def inputFiles (root : FilePath) (identity : String) (ordinary : List String)
+def inputFiles (root : FilePath) (choices : Source.Implementations) (identity : String) (ordinary : List String)
     (specs : List ModuleSpec) (external : List Json) (dependencies : List (String × String)) : IO Inputs := do
   let scope ← IO.ofExcept (importedScope external dependencies)
   let mut inputs : Inputs := {identity, directory := root.toString ++ "/", scope}
@@ -69,9 +69,10 @@ def inputFiles (root : FilePath) (identity : String) (ordinary : List String)
     inputs := {inputs with scope := inputs.scope.add m true}
     for file in spec.files do
       let requested := root / file
-      let path := (← ModuleGraph.overlayPath requested).toString
-      unless path.startsWith inputs.directory do
+      let original := (← ModuleGraph.overlayPath requested).toString
+      unless original.startsWith inputs.directory do
         throw (IO.userError s!"{requested}: source lies outside package '{identity}'")
+      let path := choices.getD original original
       if inputs.owners.contains path then throw (IO.userError s!"{identity}: duplicate source {file}")
       inputs := {inputs with roots := inputs.roots.push requested, owners := inputs.owners.insert path spec.name}
       if spec.interface == some file then

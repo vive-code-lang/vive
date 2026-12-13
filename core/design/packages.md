@@ -419,7 +419,17 @@ edited group member, the JSON `edits` key is the full path such as
 
 The [paired test](../tests/integration/packages/interop_policies.py)
 switches to a [Core policy](../tests/integration/packages/mixed/policy-core.vive)
-without changing either caller. A packed dependency retains its public
+without changing either caller.
+
+```toml
+[providers]
+"policy.vive" = "policy-core.vive"
+```
+
+The selected file takes the original file's role in `packet`. Its own
+directory determines relative imports, and diagnostics refer to the
+selected file. This rule applies to both `sources` and `interface`.
+A packed dependency retains its public
 contracts. For Reference execution, pack the reachable bodies with
 `./vive package pack "$packet" --body '*' -o packets.vpkg`.
 

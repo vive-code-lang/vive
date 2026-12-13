@@ -31,7 +31,7 @@ def policies(tmp):
 vive_valid = ["input"]
 '''
     writable.write_text(writable.read_text().replace('input','row'))
-    core=original.replace('"policy.vive"','"policy-core.vive"')
+    core=original + '\n[providers]\n"policy.vive" = "policy-core.vive"\n'
     consumer=tmp/'consumer'
     consumer.mkdir()
     app_manifest='''[package]
@@ -99,9 +99,13 @@ packets={path="../lib"}
     api, body = p/'interface.vive', p/'policy.vive'
     api.write_text(api.read_text() + 'pub record Row n:word\npub fn lend(input:&Row) -> item:&word@input\n')
     body.write_text(body.read_text() + 'implements lend(src)\n  return &src.n\n')
+    selected = p/'selected.vive'
+    api.rename(selected)
+    api.write_text('pub fn unused():word\n')
+    manifest.write_text(original + '\n[providers]\n"interface.vive" = "selected.vive"\n')
     signature, = invoke(p, cache, 'signature', '--entry', 'packet.lend')['signatures']
     assert signature['success'][0]['type'] == 'ref<word>@input'
-    api.write_text(api.read_text().replace('@input', '@src'))
+    selected.write_text(selected.read_text().replace('@input', '@src'))
     invoke(p, cache, 'check', error="unknown borrow source 'src'")
 
 
