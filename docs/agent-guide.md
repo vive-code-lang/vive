@@ -1484,13 +1484,13 @@ pub fn squares(raw:word):word
   return word(total)?
 ```
 
-`./vive run squares.vive squares 10` returns 385. Input 11 refuses at `Count(raw)?`. At 4, the square already exceeds `Count.max`. Convert the operand before multiplying. Converting the product afterward cannot rescue the intermediate. The largest product is 100 and the sum is at most 385.
+`./vive run squares.vive squares 10` returns 385. Input 11 refuses at `Count(raw)?`. Widen before multiplying because even 4² exceeds `Count.max`. The product reaches 100 and the sum 385.
 
-A check can refuse inside an otherwise successful calculation. Use `[trap]` on a function when a failed numeric check must fault after cleanup. A handler for refusal cannot catch that fault.
+With `[trap]` on a function, failed numeric checks fault after cleanup. Refusal handlers cannot catch faults.
 
 ### Choose between an exit and a stored result
 
-Use `!` for roles returned on refusal. Use a variant when you want to store or pass a choice as one value. The call can still refuse independently.
+Use `!` for roles returned on refusal. A variant stores a choice as one value. The call can refuse independently.
 
 `fractions.vive`
 
@@ -1510,7 +1510,7 @@ pub fn display(a b:word):word
     Err(code) => return code
 ```
 
-Zero divisors return `Reply.Err(0)` **on success**. `?` propagates a refusal such as overflow at `q + 1`. It leaves a stored `Err` for the caller to match. For reusable success and error types see `Result<T,E>` in `std.result`.
+Zero divisors return `Reply.Err(0)` **on success**. `?` propagates refusal on overflow at `q + 1`. Match the stored `Err` yourself. `std.result` supplies `Result<T,E>`.
 
 `choices.vive`
 
@@ -1529,7 +1529,7 @@ pub fn distance(a b:word):word
     Both(pair) => return pair.high - pair.low
 ```
 
-Construct a payload in field order. Use the qualified tag `Choice.Both` when inferring a new value’s type. Each arm binds only its own payload. Write `return` to leave the function, even in a one-line arm.
+Pass payload fields in order. Qualify `Choice.Both` for type inference. Each arm binds its own payload. Even a one-line arm needs `return` to leave the function.
 
 ### Import a nominal type with its operations
 
