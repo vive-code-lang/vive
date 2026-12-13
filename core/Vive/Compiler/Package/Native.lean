@@ -42,6 +42,18 @@ structure InlineHost where
   typeExtents : List Native.TypeExtent
   imports? : Option Native.HeaderImports := none
 
+/-- A separate worker can use numeric binders. Keep its checked slots and both
+    exit masks, and supply the public labels only to the host wrapper. -/
+def Recipe.hostWorker (r : Recipe) (q : CheckedProc) : CheckedProc :=
+  if r.symbol.startsWith StorageProvider.cleanupPrefix then
+    {q with decl := {q.decl with isPrivate := false}}
+  else match r.valueLabels with
+    | none => q
+    | some labels =>
+      let names := (q.decl.args.zip labels).filterMap fun (s,n) =>
+        if s.name == n then none else some (s.name,n)
+      {q with decl := {q.decl with sourceSlots := names}}
+
 /-- The package owns the worker symbols and each resident type's disposer.
     All translation units use these same addresses, including on faults. -/
 private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
@@ -154,8 +166,8 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
   let layout ← layout.withMembers graph policy.sourceMembers
   let l := {l with layout}
-  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
-    {protectCancellation := false, embedded := true}
+  let wrapper ← Native.HostABI.exportWrapper l.toModule (recipe.hostWorker q) symbol
+    {protectCancellation := false, embedded := true, byValue := recipe.valueLabels.isSome}
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies)
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
@@ -249,11 +261,12 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
-    let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
+    let q := recipe.hostWorker q
     let frame : Native.HostABI.FrameOptions :=
       { protectCancellation := concurrent || options.masked.contains symbol
         reborrow := recipe.reborrow, sharedFrame := recipe.sharedFrame, storageDeclared := seen.frames.contains symbol }
-    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol {toFrameOptions := frame, cleanupFP}
+    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
+      {toFrameOptions := frame, cleanupFP, byValue := recipe.valueLabels.isSome}
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
       Native.HostABI.companion form l.toModule q symbol {frame with reborrow}
     let typedHeader := if extra.isEmpty then wrapper.typedHeader

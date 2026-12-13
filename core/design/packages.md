@@ -142,6 +142,16 @@ The table and the C header use the same checked declarations. The table
 covers the root package's ordinary out-of-line exports, including those
 with inline definitions.
 
+To return a [C struct](../spec/SPEC.md#returning-a-c-struct), add
+`value_roots = ["vive_read"]` to `[native]`. Call `vive_read` without
+the trailing result pointer. On success read `out_value` from the returned
+struct. A declaration with refusal results also exposes `refused` and
+the named fields live on that exit. Names come from the public interface,
+even when its implementation renames the slots. Prepared call sites and
+bound calls for the same worker keep their status and pointer interfaces.
+The signature table's
+`results` maps each struct's C spelling to ordered `[member, type]` pairs.
+
 When these exports accept [opaque owners](#own-a-private-record-in-the-caller),
 `owners` lists their C carrier names. The target C compiler fills one
 row per name in `vv_owners_packet_api`. Each row holds three `size_t`
@@ -266,7 +276,7 @@ They expand from the checked catalog each time you build or stage the
 package, so changing a catalog changes the exports. The
 [extension example](../../python/examples/cpython/vive.toml) uses both forms.
 
-The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
+The optional booleans `local`, `inline`, `value_roots`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`
 symbol lists remain additive. Source placement and authority still come
 from `[native].separate` and `[native].trust`. Group order has no effect

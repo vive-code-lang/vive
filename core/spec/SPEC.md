@@ -2859,7 +2859,8 @@ suitable storage remain the caller's responsibility.
 
 ##### Returning a C struct
 
-Select `--value-root SYMBOL` in the current source group to return
+Select `--value-root SYMBOL` in the current source group, or include
+the symbol in the package's `native.value_roots`, to return
 `struct SYMBOL_result` by value. The first member is `bool ok`. An entry
 with a refusal payload also has `bool refused`. Next come success results
 in order, then refusal results that do not reuse those slots. A word
@@ -2867,7 +2868,9 @@ or boolean result uses `uint64_t`. Other admitted value types use their
 generated C representations. The member name is `out_NAME` for a source name
 matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using the zero-based position
 of its first occurrence in the success list followed by the refusal list.
-Both exits use the same member for a shared slot.
+Both exits use the same member for a shared slot. When an implementation
+renames a slot, use the public declaration's name for the struct member
+and for an edit reported by the positional CLI.
 
 Success sets `ok`. Ordinary refusal with a payload sets `refused`.
 Each publishes the fields live on that exit and zeros the rest. A fault,

@@ -1773,7 +1773,7 @@ cc -std=c11 -Icore/runtime levels/check.c levels/liblevels.a -pthread -lm -o lev
 levels/check
 ```
 
-At byte 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a record. Entry refusal changes nothing. Completed edits survive.
+At byte 2 out stays 513. C result pointers publish only on **true**. Entry rejection makes no edits. Completed edits survive refusal. To return named, copyable values on both exits, list the symbol in `[native]` `value_roots`. Read `->` fields when `ok` is true and `!` fields when `refused` is true.
 
 Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 

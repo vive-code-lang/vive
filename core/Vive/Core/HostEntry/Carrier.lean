@@ -1,5 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Slot
+import Vive.Core.IR.Declarations
+
+/-- Implementations can use local slot names. Host labels belong to the public header. -/
+def Vive.Core.Proc.hostLabel (d : Proc) : String → String :=
+  if d.sourceSlots.isEmpty then id else
+    let names := Std.HashMap.ofList d.sourceSlots
+    fun n => names.getD n n
 
 /-- An edit lends the inline value's place to the worker on both exits. -/
 def Vive.Core.Slot.hostEdit (s : Slot) : Bool :=

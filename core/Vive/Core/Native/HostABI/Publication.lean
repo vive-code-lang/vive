@@ -2,7 +2,7 @@
 import Vive.Analysis.Indexed.Tables
 import Vive.Core.HostEntry
 import Vive.Core.HostEntry.Carrier
-import Vive.Identifier
+import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Mask
 
 /-! The prototype and both return branches share the checked result slots. -/
@@ -26,11 +26,10 @@ namespace Publication
 
 /-- Struct members follow success order then any additional refusal roles.
     A shared slot has one name and one position on both exits. -/
-def ofSlots (symbol : String) (byValue : Bool) (roles : HostResults) : Publication :=
+def ofSlots (symbol : String) (byValue : Bool) (roles : HostResults) (label : String → String) : Publication :=
   let count := roles.yes.length
   let lane := fun (s : Slot) (index i : Nat) =>
-    let name := if byValue then
-        if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i
+    let name := if byValue then foreignField (label s.name) i
       else if count == 1 then "result" else "result" ++ toString i
     Lane.mk s index name i
   let lanes := roles.yes.zipIdx.map fun ((s,index),i) => lane s index i

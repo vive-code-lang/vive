@@ -22,6 +22,8 @@ structure Export where
   name : String
   symbol : String
   host : Bool := true
+  /-- A struct return names the public slots even if the worker uses positional formals. -/
+  valueLabels : Option (List String) := none
   callSite : Bool := false
   /-- Positions of inputs supplied again at each bound call. -/
   boundCall : Option (List Nat) := none
@@ -112,6 +114,7 @@ structure Recipe where
   residents : List (String × ResidentCall)
   effects : List (String × CallSummary)
   imports : List String
+  valueLabels : Option (List String) := none
   callSite : Bool := false
   boundCall : Option (List Nat) := none
   boundEntries : List BoundEntry := []
