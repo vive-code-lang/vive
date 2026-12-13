@@ -1324,7 +1324,7 @@ pub fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` fixes field order. Named table cells are literal. Their names use the selector’s scope. Inline lists see enclosing bindings. In `static for field in Color`, write `p.{field}`, `Code::{field}` or `{field}: value` to substitute a name. Bare fields, members and labels stay literal.
+`..Gains:u8` fixes field order. Tables supply literal cells in the selector’s scope. Inline lists see enclosing bindings. In `static for field in Color`, use `p.{field}`, `Code::{field}` or `{field}: value`. Bare fields, members and labels stay literal.
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 
@@ -1357,7 +1357,7 @@ instantiate Caps(Limits)
 pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. `Caps({rows})` with `in {rows}` keeps bare `rows` literal. Cells retain integer widths. Fragments require `expand` and share the caller’s refusal path. Names, constructors and built-ins resolve where written, including in defaults, arguments and lists. Generated declarations first see siblings from their `instantiate`, including interfaces for `impl` and `dynamic`. Composed names follow their first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can mix private names with client arguments. In `row.length()?`, the file supplying `length` selects the method.
+Input 40 yields 15 and 40. `Caps({rows})` and `in {rows}` preserve bare `rows`. Cells retain integer widths. Fragments require `expand` and share the caller’s refusal path. In defaults, arguments and lists, names resolve where written, including constructors, built-ins and `length` in `row.length()?`. Siblings from one `instantiate` come first, including interfaces for `impl` and `dynamic`. Composed names follow their first part. `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can mix scopes.
 
 - `x`, `x:T` and `x:T[]` save values and `place dst` binds a path, in argument order. `static n` binds a constant. `syntax term` supplies names, groups like `%State` or expressions evaluated per use. Group compound arguments like `(base:word, delta:u8)`. Defaults see earlier inputs. Pass every caller place. Body `..` sees inputs and locals. Declarations, loop binders and labels are private. `syntax out` shares `let out:T`. Use `local high` for `mulhi high a b`.
 - `..body` inserts an indented block with exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Families can bind n, T and Sig in `fn n<T:ord>:Sig:word`. Indent an open header’s body under `instantiate`.
