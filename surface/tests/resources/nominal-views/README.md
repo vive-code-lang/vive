@@ -1,4 +1,28 @@
-# Nominal resource view packet
+# Read deque storage through a nominal owner
+
+The [measured worker](candidate.vive) borrows a deque through its
+private owner. The [control](control.vive) tracks size and capacity from
+successful mutations. They instantiate the same [policy](policy.vive).
+`Queue` and `Mirror` both contain a deque of words. Passing a mirror to
+a queue reader fails because the two owners have different nominal types.
+A read-only owner can grant a shared reference to the deque. A writer or
+a consuming helper needs stronger authority.
+
+```sh
+./vive check surface/tests/resources/nominal-views/observe.vive
+python3 -m unittest surface.tests.component.test_resource_view_adapter
+python3 surface/tests/resources/nominal-views/check.py
+python3 surface/tests/resources/nominal-views/check.py --migrated
+```
+
+The last command [migrates](../../../../docs/migration.md) the draft
+workers against the current SDK. Each replay checks the eight original
+[cases](CASES.json) for both workers. Reference records the returned
+words, allocation attempts and held elements. The C observer records
+allocations and releases at O0 and O2. A test that reads the wrong
+live owner changes the reported capacity.
+
+## Historical qualification
 
 Eight independent preimplementation histories exercise Deque<word> through two
 private Source resource nominals. Control uses successful FIFO mutations and

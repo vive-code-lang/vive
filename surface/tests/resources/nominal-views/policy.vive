@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.deque as d
+
+pub family History measured
+  pub domain Mode = 0..=7
+  pub domain Count = 0..=4
+  pub domain Item = 0..=63
+  pub domain Code = 0..=1099511627775
+  resource Queue backing:d.Deque<word>
+  resource Mirror backing:d.Deque<word>
+
+  pub variant Report
+    Complete history:Code capacity:Count contents:Code
+    MutationRefused history:Code capacity:Count contents:Code
+    OpenRefused
+    OperationRefused
+    derive copy forget
+
+  fn counts(raw:&d.Deque<word>, size limit:Count) -> length capacity:Count
+    static if measured
+      return Count(d.len(raw)?), Count(d.capacity(raw)?)
+    static else
+      return size, limit
+
+  fn inspect(view queue:Queue, size limit:Count) -> length capacity:Count
+    return counts(&queue.backing, size, limit)?
+
+  fn inspect_mirror(view queue:Mirror, size:Count) -> length capacity:Count
+    return counts(&queue.backing, size, 2)?
+
+  fn finish(take queue:Queue)
+    unpack queue raw
+    d.drop(move raw)?
+
+  fn finish_mirror(take mirror:Mirror)
+    unpack mirror raw
+    d.drop(move raw)?
+
+  fn compare(edit queue:Queue, edit mirror:Mirror, second:Item):Report
+    on fail
+      return OperationRefused()
+    d.push_back(edit mirror.backing, word(second))?
+    left _ := inspect(queue, 1, 1)?
+    right cap := inspect_mirror(mirror, 1)?
+    a := d.pop_front(edit queue.backing)?
+    b := d.pop_front(edit mirror.backing)?
+    d.clear(edit mirror.backing)?
+    emptied _ := inspect_mirror(mirror, 0)?
+    history := Code(left) * 100 + Code(right) * 10 + Code(emptied)
+    return Complete(history, cap, Code(a) * 100 + Code(b))
+
+  fn with_mirror(edit queue:Queue, second:Item):Report
+    if try invoke d.init<word>(deq: raw, cap: 2)
+      mirror := Mirror(move raw)
+      on fail invoke finish_mirror(move mirror) either
+      report := compare(edit queue, edit mirror, second)?
+      on fail fail
+      finish_mirror(move mirror)?
+      d.clear(edit queue.backing)?
+      return report
+    return OpenRefused()
+
+  fn walk(edit queue:Queue, mode:Mode, cap:Count, first second:Item):Report
+    on fail
+      return OperationRefused()
+    limit := Count(cap)
+    if cap == 3
+      limit = 4
+    size:Count := 0
+    initial _ := inspect(queue, size, limit)?
+    if mode >= 2
+      d.push_back(edit queue.backing, word(first))?
+      size = 1
+      if limit == 0
+        limit = 4
+    if mode == 7 return with_mirror(edit queue, second)?
+    accepted := true
+    if mode >= 3
+      if try d.push_back(edit queue.backing, word(second))
+        size = 2
+        if limit == 1
+          limit = 2
+      else
+        accepted = false
+    pushed _ := inspect(queue, size, limit)?
+    contents:Code := 0
+    if mode >= 2
+      contents = Code(d.pop_front(edit queue.backing)?)
+      size -= 1
+    popped _ := inspect(queue, size, limit)?
+    if mode == 3
+      item := d.pop_front(edit queue.backing)?
+      contents = contents * 100 + Code(item)
+    d.clear(edit queue.backing)?
+    cleared capacity := inspect(queue, 0, limit)?
+    history := Code(initial) * 1000 + Code(pushed) * 100 + Code(popped) * 10 + Code(cleared)
+    if !accepted return MutationRefused(history, capacity, contents)
+    return Complete(history, capacity, contents)
+
+  pub fn run(mode:Mode, cap:Count, first second:Item):Report
+    if try invoke d.init<word>(deq: raw, cap: word(cap))
+      queue := Queue(move raw)
+      on fail invoke finish(move queue) either
+      report := walk(edit queue, mode, cap, first, second)?
+      on fail fail
+      finish(move queue)?
+      return report
+    return OpenRefused()
