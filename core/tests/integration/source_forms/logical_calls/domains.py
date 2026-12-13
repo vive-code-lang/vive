@@ -49,6 +49,13 @@ pub fn caller(raw:word) -> quantity sum current:word
         assert observe(fn, 1001) == (1001, 0, 0)
         self.check_framed()
 
+        self.source.write_text("""import units as u
+pub fn caller(raw:word):u.Volume
+  v:u.Volume := raw
+  return v
+""")
+        self.assert_rejected([VIVE, "check", self.source], "Use u.Volume(raw)?")
+
     def test_interval_does_not_imply_a_bit_width(self):
         for interval, expr in [("0..=word.max", "x +% 1"), ("0..=255", "x << k")]:
             self.source.write_text(f"""pub domain Rank = {interval}

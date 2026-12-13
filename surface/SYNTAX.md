@@ -2945,7 +2945,9 @@ pub fn invert(x:Octet):Octet => ~x
 If `units.vive` exports `pub domain Volume = 0..=1000`, write
 `import units as u` and convert with `v := u.Volume(raw)?`.
 To use `Volume(raw)?` without a qualifier, select `import units (Volume)`.
-Both calls refuse when `raw` exceeds 1000.
+Both calls refuse when `raw` exceeds 1000. Assigning a `word` such as
+`raw` directly to a `u.Volume` slot gives `S_TYPE`. The suggested
+conversion uses a name in the importing file's scope.
 
 Use an interval to give each value a checked range. `domain Count = 0..20`
 ends at 19. `domain Count = 0..=20` ends at 20. The bounds may select

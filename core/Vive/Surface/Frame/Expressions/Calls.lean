@@ -410,7 +410,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       match conversion with
       | .integer r => readInteger t.toSite out result r
       | .boolWord => emit t.toSite ["bool-word",out,result]
-      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"
+      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {visibleScalar s.calls.nominals actual}"
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
