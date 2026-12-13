@@ -67,6 +67,13 @@ theorem Plan.fitted_eq (plan : Plan p) : plan.fittedMap = plan.body.fittedMap pl
 /-- Predicates still requiring group validation within the clipped prefix. -/
 @[inline] def Plan.pendingTests (plan : Plan p) : Array Test := plan.checks.pending
 
+/-- Each grouped counter is below the loop limit, so its unit
+    increment cannot overflow. Other cursors can still wrap. -/
+def Plan.groupTests (plan : Plan p) : Array Test :=
+  plan.pendingTests.filter fun test => match test.addends? plan.body with
+    | some (.input i,.literal 1) | some (.literal 1,.input i) => i != plan.counter
+    | _ => true
+
 /-- Once each row span fits, a remaining checked sum of its scaled
     coordinates cannot overflow. -/
 def Plan.fittedRow (plan : Plan p) : Bool :=

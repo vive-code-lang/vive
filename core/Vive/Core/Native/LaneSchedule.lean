@@ -93,7 +93,7 @@ def grouping (plan : Plan p) (slots : Array Slot) : Grouping :=
   let total := plan.fittedMap || plan.fittedReduction
   let direct := total && compact.isNone && !effects.staged
   let gather := direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat
-  let tests := plan.pendingTests
+  let tests := plan.groupTests
   let tables : TableAccess := Id.run do
     if plan.hasFloat then return .indirect
     let mut typed := false

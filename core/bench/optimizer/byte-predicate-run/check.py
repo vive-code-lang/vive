@@ -8,6 +8,16 @@ CORE = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(CORE.parent))
 from core.tests.integration.reference_cases import check_accesses
 
+CHECKED = """pub fn mark src:mutbytes stop seed:word -> result:word
+  i := 0
+  count := seed
+  while i < stop && src[i] < 128
+    src[i] = 1
+    count++
+    i++
+  return count
+"""
+
 def source(name, test, bump_first):
     predicate = f"  {test} -> {'head' if bump_first else 'bump'} mismatch\n"
     bump = "  add i i 1\n"
@@ -72,8 +82,15 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         program = work/"runs.vive"
-        program.write_text("".join(source(name,test,bump) for name,test,_,_,bump in variants))
+        program.write_text(CHECKED + "".join(source(name,test,bump) for name,test,_,_,bump in variants))
         rows = [row for name,_,seed,accepts,bump in variants for row in cases(name,seed,accepts,bump)]
+        # The independent counter can overflow after a visible byte write.
+        data = b"A" * 33
+        maximum = 2**64 - 1
+        for room in (0,15,16,17,32,33):
+            written = min(room + 1, len(data))
+            result = maximum if room == len(data) else None
+            rows.append(("mark", data, len(data), maximum-room, result, b"\x01"*written + data[written:]))
         check_accesses(CORE, args.cc, work, program, rows)
 
 if __name__ == "__main__":

@@ -373,6 +373,26 @@ private theorem Inputs.word_of_active (input : Inputs) (first stop w : UInt64)
     omega
 
 open Reference in
+theorem Plan.grouped_test (plan : Plan p) {first stop : UInt64} (member : test ∈ plan.body.tests)
+    (omitted : test ∉ plan.groupTests) (physical : liveSpans input plan.body.fittedSpans)
+    (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer)
+    (initial : liveAt input.slots plan.counter = .ok (.word first))
+    (active : input.ordinal < stop.toNat - first.toNat) : answer = true := by
+  by_cases present : test ∈ plan.pendingTests
+  · have safe (w : UInt64) (read : input.word plan.counter = some w) : w.toNat + 1 < UInt64.size :=
+      Nat.lt_of_le_of_lt (input.word_of_active first stop w initial active read) stop.toNat_lt
+    simp only [groupTests,Array.mem_filter,present,true_and] at omitted
+    split at omitted <;> simp_all
+    all_goals
+      rename_i _ _ sum
+      apply test.addends_pass plan.body computed sum _ got
+      intro a b ha hb
+      simp only [Value.eval?,Option.some.injEq] at ha hb
+      subst_vars
+      first | exact safe _ ha | simpa [Nat.add_comm] using safe _ hb
+  · exact plan.omitted_test member present physical computed got
+
+open Reference in
 private theorem Plan.header_valid (plan : Plan p)
     (held : InputPlan.Held graph inputs grant)
     (trace : Provider.History graph policy grant p start plan.header slots)
@@ -462,9 +482,9 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (table : SlotTable p) (stored : S
     (active : input.ordinal < stop.toNat - first.toNat)
     (member : test ∈ plan.body.tests) (physical : liveSpans input plan.body.fittedSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer)
-    (omitted : test ∉ (plan.fitInputs table stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).pendingTests) :
+    (omitted : test ∉ (plan.fitInputs table stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).groupTests) :
     answer = true := by
-  by_cases present : test ∈ plan.pendingTests
+  by_cases present : test ∈ plan.groupTests
   · unfold Plan.fitInputs at omitted
     dsimp only [Id.run,pure,bind,Id.instMonad] at omitted
     rw [table.property] at omitted
@@ -475,14 +495,14 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (table : SlotTable p) (stored : S
     split at omitted <;> try contradiction
     rename_i all
     simp only [Bool.not_eq_true',Bool.not_eq_false] at all
-    have fit := Array.all_eq_true_iff_forall_mem.mp all test present
+    have fit := Array.all_eq_true_iff_forall_mem.mp all test (Array.mem_filter.mp present).1
     obtain ⟨_,mem,_,ordinal,images⟩ := input
     dsimp only at frame cursors
     subst_vars
     have known := plan.lapUpper_valid (mem := mem) (images := images) held trace typed hit initial limit active
     have bound := plan.body.values_bounded_with known computed
     exact test.upper_passes (fun _ hx => test.left.boundWith_of_eval bound known hx) fit got
-  · exact plan.omitted_test member present physical computed got
+  · exact plan.grouped_test member present physical computed got (by rw [frame]; exact initial) active
 
 /-- A flag pack processes the complete prefix. The count guard implies
     a zero initial position and keeps every shift within a word. -/

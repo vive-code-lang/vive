@@ -1055,6 +1055,13 @@ cursor, so the store keeps its range check. The
 [omitted-test proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses the typed header frame and the program's input-retention facts.
 
+The grouped prefix excludes the loop limit. `Plan.grouped_test` proves
+that adding one to the loop counter cannot overflow in this prefix.
+An inclusive loop runs its last iteration with the ordinary checks.
+The [byte predicate example](../bench/optimizer/byte-predicate-run/check.py)
+also increments an independent counter. If that increment overflows,
+the loop refuses and keeps the bytes it already wrote.
+
 A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
 32 bits of a sign-extended word. The generated C narrows it on assignment
 and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)
