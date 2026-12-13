@@ -41,29 +41,14 @@ structure PackageResolver where
   qualifier : String → Bool
   typeName? : String → Option String
 
-/-- A public procedure reached through file paths. Keep the module
-    names so a conflicting short call can name its alternatives. -/
-inductive FileProcedure where
-  | member (owner symbol : String)
-  | ambiguous (first second : String)
-
-def FileProcedure.symbol? : FileProcedure → Option String
-  | .member _ symbol => some symbol
-  | .ambiguous .. => none
-
-/-- Exact names can use the import closure. Namespace shorthand follows
-    only public edges after the first import. -/
 structure FileScope where
   paths : Source.ImportPaths
   imports : List String
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
-  opened : Std.HashMap String FileProcedure := {}
-
-private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool :=
-  scope.paths.direct.contains path ||
-    (!scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path)
+  qualifiers : Std.HashMap String String := {}
+  names : Std.HashMap String String := {}
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -79,6 +64,7 @@ structure Callables where
   shared : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
+  inherent? : String → String → Option String := fun _ _ => none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   localTargets : Source.Targets.Local := {}
@@ -147,22 +133,14 @@ def enter (s : Callables) (name : String) : Callables := Id.run do
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
   return {s with nominals,parameters := proc.params}
 
-private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
-  match s.fileScope, c.modulePath with
-  | some scope, some path =>
-    scope.packageCalls || s.bindings.contains name || scope.namespaceImport path || scope.paths.reachable.get.contains path
-  | _, _ => true
+private def visible (s : Callables) (name : String) (_c : Callable) : Bool :=
+  s.fileScope.all fun scope => s.bindings.contains name || scope.names.contains name
 
-/-- Package lookup may defer a missing procedure to another unit.
-    A collision among imported files is already known in this scope. -/
 def missingImport? (s : Callables) (name : String) (standalone := true) : Option String := do
-  if s.own.contains name then none else
-    if let some (.ambiguous a b) := s.fileScope.bind (·.opened[name]?) then
-      return s!"ambiguous procedure '{name}' from '{a}' and '{b}'. Use a qualified import."
-    guard (standalone && s.package.isNone)
-    let c ← s.shared[name]?
-    if s.visible name c then none else
-      some s!"procedure '{name}' requires import of {← c.modulePath}"
+  guard (standalone && s.package.isNone && !s.own.contains name)
+  let c ← s.shared[name]?
+  guard (!s.visible name c)
+  return s!"procedure '{name}' requires import of {← c.modulePath}"
 
 def localTarget? (s : Callables) (name : String) : Option String := do
   if s.localTargets.selected.isEmpty then none else
@@ -183,10 +161,7 @@ def find? (s : Callables) (name : String) : Option Callable :=
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
-  s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
-    s.fileScope.any fun scope =>
-      let shared := s.shared[name]? <|> s.fromPeer? name
-      shared.any fun c => c.modulePath.any scope.namespaceImport
+  s.own.contains name || s.fileScope.any (·.names.contains name) || s.peerCalls.contains name
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 

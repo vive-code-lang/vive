@@ -468,64 +468,33 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 
 ### Resolve names and bind foreign procedures
 
-In line-based source, `imports bounds detail/rows` at the left margin
-loads `bounds.vive` and `detail/rows.vive` relative to the importing
-file. A group accepts sibling names and relative paths, each with an
-optional `.vive` suffix. It has the same visibility and order as the
-individual file imports. A single path containing a slash also accepts
-the optional suffix. Both `import ./channel` and `imports channel`
-load `channel.vive`. The bare `import channel` selects the protocol. Write file groups outside
-templates. A physical file path can use double quotes and JSON string
-escapes in line-based or braced source. For example, write
-`import "my files/rows.vive"` on its own line, or end the same import
-with a semicolon inside a brace module.
+An import names a module or a quoted relative `.vive` file. Separate
+imports with commas. `as` gives a file-local qualifier. Without it,
+the qualifier is the last module component or the filename stem.
+For example, `import util.steps, "other steps.vive" as other` binds
+`steps.next` and `other.next` if each provider exports `next`.
+A qualifier cannot designate different providers in one file.
 
-A line-based caller can use `import alpha` and `import beta as right`
-when both modules export a value function named `value`. The
-calls `alpha.value(x)?` and `right.value(x)?` select their respective
-providers using the lowered signatures. With `import alpha.vive`,
-the caller and files that import it can use `value(x)?` directly.
+List exact selections in parentheses to bind short names.
+`import util.steps as s (Cell, next as advance)` binds `s.Cell`,
+`s.next`, `Cell` and `advance`. A missing, private or duplicate
+selection is an error even if the name is unused. A selection cannot
+shadow a local declaration. Adding an unselected export such as
+`min` leaves a short call to the builtin `min` unchanged.
 
-Without `as`, a module name supplies its last component as the qualifier.
-In line-based source, the three bare names `channel`, `publication` and
-`transaction` select protocols. Use an explicit alias to select a module
-with one of those names.
+`pub import util.steps (Cell as Item, next)` also publishes `Item`
+and `next`. The list is required. The two names retain their defining
+identities, permissions and contracts. Resolving a re-export must end
+at a declaration. Local qualifiers and unselected exports stay local.
+Loading a transitive dependency brings none of its names into scope
+without an import or re-export.
 
-In a standalone file, `import std.utf8 as u` looks for a local module,
-then the bundled value module and its checked provider. Value functions
-and place procedures in one braced module use this same selection. A dotted name
-without a bundled value module can select a named Core module such as
-`std.map`. A path such as `import std/utf8.vive` selects a local file
-or the bundled Core file.
-
-A [package Surface unit](../../core/design/packages.md#select-standard-value-modules)
-can import a bundled value module selected by its dotted name in
-`std.modules`, such as `"std.utf8"`. Its Core provider is a dependency
-of the value library. Selecting `"utf8"` admits the Core file directly.
-Both forms share the same provider.
-
-In a file-based program, a procedure can call its own declarations and the
-public procedures in its transitive file imports. A file path opens the short
-names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. In a registered package module, its
-public procedures can be declared in another file of that module. Two paths
-to the same imported module count once. Without a local declaration, a
-short call to `value` offered by two files is ambiguous in either import
-order. Write `import alpha as a` and call `a.value(x)?` to select one.
-A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. For example,
-`import alpha` and `import tools as alpha` conflict even if `tools` is
-registered in the package and `alpha` is a file module. Give one of
-them a different alias. If `a.value` is
-unexpected, check that this file declares the import and that `alpha`
-exports `value`. A direct path can supply a short type name if it
-resolves to one identity. An exact type name declared locally or in
-a directly imported plain file takes precedence. Reordering the
-[direct type bindings](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
-preserves the chosen identity. If two typed modules offer `Cell`, write `a.Cell` or
-select that type locally with `private type Cell = a.Cell`. The same
-qualifier names the constructor in a package body, such as `a.Cell(x)`.
-[Typed import examples](../../core/tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
+In a standalone file, `import std.foo` selects the bundled module.
+A quoted path such as `"std/foo.vive"` always selects a local file.
+The protocol imports `std.channel`, `std.publication` and
+`std.transaction` apply to the file that uses their instructions.
+[Resolution rules](../../core/spec/SPEC.md#importing-files-modules-and-procedures) ·
+[Typed import examples](../../core/tests/integration/typed_modules/check.py)
 
 To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
@@ -573,25 +542,9 @@ In the same file, `calls lane: advance observe` selects `lane_advance` and `lane
 
 A file selects receiver methods independently of ordinary procedure names. For example, `methods lane_advance as advance, Reader.read` selects exactly those two procedures for `.advance(…)` and `.read(…)`. See [Methods and associated types](#methods-and-associated-types).
 
-For namespace lookup, a file sees public procedures in its direct imports
-and any files they re-export. Write `pub import path.vive` or `pub imports a b`
-at the left margin, outside templates. The singular form requires an
-unaliased relative file path. After the first import, every edge on the
-path to the procedure must be public for the short name to resolve.
-Fully qualified names retain their ordinary transitive visibility.
-Re-exporting a file preserves each declaration's origin, private layout
-restrictions and native grants. It does not forward file-local bindings.
-
-The same public paths carry declaration families and fragments.
-A `pub family`, `pub fragment` or `pub asm fragment` marks the template
-name for export. Each declaration generated by a family has its own visibility. A local
-definition takes precedence, followed by direct imports in their usual
-order. If these leave a name unbound, a single re-exported definition
-supplies it. Several paths to the same defining file count once. Using a
-name supplied by distinct re-exported files reports an ambiguity.
-Templates keep their source locations and expand in the caller’s scope.
-The package manifest still selects the files that publish templates to
-dependent packages.
+Mark a declaration template `pub family`, `pub fragment` or
+`pub asm fragment` to publish its name. Each declaration generated
+by a family has its own visibility.
 
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
