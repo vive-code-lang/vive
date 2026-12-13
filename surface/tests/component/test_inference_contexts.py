@@ -4,7 +4,8 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.inference.contexts.replay import CORE, HERE, corpus, replay
+from core.tests.integration.scalar_cases import CORE
+from surface.tests.inference.contexts.replay import HERE, corpus, replay
 
 
 class InferenceContexts(unittest.TestCase):
