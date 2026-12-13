@@ -6,6 +6,38 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_borrowed_selector(self):
+        fn = self.export("""fn suffix(text:bytes) -> view:bytes@text
+  return text[1..]
+pub fn caller(text:bytes):word
+  match suffix(text)?
+    "ok" => return 1
+    _ => return 2
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 3)(0, 111, 107)
+        assert observe(fn, data, 3)[0] == 1
+        assert observe(fn, data, 2)[0] == 2
+        self.check_framed()
+
+    def test_variant_selector(self):
+        fn = self.export("""variant Choice<T> = Left value:T | Right value:T derive copy forget
+
+fn choose(edit seen:word, key:word):Choice<word>
+  seen++
+  guard key < 9
+  if key == 0 return Choice.Left<word>(10)
+  return Choice.Right<word>(key)
+
+pub fn caller(key:word):word
+  seen := 0
+  on fail return seen
+  match choose(edit seen, key)?
+    Left(x) => return seen +% x
+    Right(x) => return seen +% 2 *% x
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
+        self.check_framed()
+
     def test_match_contextual_names(self):
         fn = self.export("""fn try(n:word):word => n
 fn parallel(n:word):word => n
