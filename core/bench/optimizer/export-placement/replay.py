@@ -17,7 +17,7 @@ def text_bytes(obj):
 
 
 def hint(header, symbol, *, worker):
-    name = f"vv_local_{len(symbol)}_{symbol}_p_0" if worker else symbol
+    name = f"vv_rt_local_{len(symbol)}_{symbol}_p_0" if worker else symbol
     declaration = f"static inline bool {name}("
     expected = 2 if worker else 1
     if header.count(declaration) != expected:

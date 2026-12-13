@@ -11,7 +11,10 @@ from client import make
 from model import model
 
 here=Path(__file__).resolve().parent;core=here.parents[1];out,issuer=map(Path,sys.argv[1:]);out.mkdir()
-bins=issuer/".lake/build/bin";worker=core/"bench/slice-match/query-only/Worker.lean";cc=os.environ.get("CC","clang-18")
+bins=issuer/".lake/build/bin";cc=os.environ.get("CC","clang-18")
+sys.path.insert(0,str(core.parent))
+from core.bench.host_oracle import worker_declaration, worker_symbols
+
 def run(*args,data=None):
     p=sp.run(args,input=data,capture_output=True,text=True)
     if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stderr[-1800:]))
@@ -22,13 +25,13 @@ def observe(unit,src,kind):
            ("vector_swap_disjoint_slices","open_range(a0,*a1,*a2,NULL,*a3,*a4,1);","a0,NULL")]
     if kind=="word":specs.append(("vector_copy_within","open_range(a0,*a1,*a2,NULL,*a3,0,2);","a0,NULL"))
     header='#include "observe.inc"\n'
-    unit,n=re.subn(r"(?m)^(?=static inline (?:bool|int) vv_p_0\()",lambda _:header,unit,count=1);assert n==1
-    symbols={}
+    symbols=worker_symbols(issuer,src,"ranges",["ranges",*(name for name,_,_ in specs)])
+    entry,_,_=worker_declaration(unit,symbols.pop("ranges"))
+    unit=unit.replace(entry+";",header+entry+";",1)
     for name,start,arguments in specs:
-        symbol=run("lean","--run",worker,src,"ranges",name).strip();symbols[name]=symbol
-        original=re.search(r"^static inline (?:bool|int) "+symbol+r"\([^\n]+\) \{\n.*?^\}",unit,re.M|re.S)[0]
-        assert ") {\n" in original and "return true;" in original and "return false;" in original
-        signature=original.splitlines()[0]
+        signature,_,_=worker_declaration(unit,symbols[name])
+        original=re.search(r"^"+re.escape(signature)+r" \{\n.*?^\}",unit,re.M|re.S)[0]
+        assert "return true;" in original and "return false;" in original
         scalar={arg: ('*' if pointer else '')+arg for pointer,arg in
                 re.findall(r'\buint64_t (\*restrict )?(a\d+)\b',signature)}
         start=re.sub(r'\*(a\d+)\b',lambda m: scalar[m[1]],start)

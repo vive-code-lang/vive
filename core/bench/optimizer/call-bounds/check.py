@@ -97,9 +97,13 @@ def check_foreign_symbol(compiler, root):
 
     ordinary = export(fixture, 'host_observe')
     ordinary.check_returncode()
-    symbol, = re.findall(r'if \((vv_p_\d+_full)\(', ordinary.stdout)
+    symbol, = re.findall(r'if \((vv_rt_p_\d+_full)\(', ordinary.stdout)
     colliding = export(fixture, symbol)
-    assert colliding.returncode and f"foreign C symbol '{symbol}' conflicts" in colliding.stderr, colliding.stderr
+    assert colliding.returncode and f"foreign C symbol '{symbol}' is reserved" in colliding.stderr, colliding.stderr
+
+    # A host name outside the runtime namespace works with both worker plans.
+    symbol = symbol.replace("vv_rt_", "vv_", 1)
+    export(fixture, symbol).check_returncode()
 
     short = fixture.replace('owner.new dst n', 'owner.new dst capacity')
     available = export(short, symbol)
@@ -147,7 +151,7 @@ def check(compiler):
         check_foreign_symbol(compiler, root)
         count, raw = check_programs(compiler, root, variants(), expected)
     print(f'{count} native calls and {raw} interpreter calls match the independent model; '
-          'the foreign symbol is callable when the specialized worker is absent')
+          'private worker placement preserves the host symbol')
 
 
 if __name__ == '__main__':

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+from tempfile import TemporaryDirectory
 
 
 def rust_profiles(output, oracle, sources, includes, cc, rustc):
@@ -36,17 +37,21 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
+def _export_workers(issuer, source, entry, symbol, callees, env=None):
+    """Resolve the private symbols in the manifest issued alongside the C unit."""
+    with TemporaryDirectory() as tmp:
+        manifest = Path(tmp) / "interface.json"
+        subprocess.run([issuer / ".lake/build/bin/nativeC", "export-many", "--interface", manifest,
+                        source, tmp, entry, symbol], check=True, env=env)
+        workers = json.loads(manifest.read_text())["exports"][0]["workers"]
+        names = {}
+        for callee in callees:
+            names[callee], = (w["symbol"] for w in workers if w["procedure"] == callee)
+        return (Path(tmp) / f"{symbol}.c").read_text(), names
+
+
 def worker_symbols(issuer, source, entry, callees, *, env=None):
-    """Find unique specializations from a single native plan."""
-    # nativeC numbers C workers in the same plan order as the instance report.
-    vive = issuer / ".lake/build/bin/vive"
-    report = subprocess.check_output([vive, "loops", source, entry, "--proc", callees[0], "--json"], env=env)
-    instances = json.loads(report)["sourceInstances"]
-    result = {}
-    for callee in callees:
-        worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
-        result[callee] = worker
-    return result
+    return _export_workers(issuer, source, entry, "vive_probe", callees, env)[1]
 
 
 def worker_symbol(issuer, source, entry, callee, *, env=None):
@@ -70,11 +75,12 @@ def outline_worker(unit, symbol, region):
 
 def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0", resolver=None):
     """Return pristine C and a copy that observes the original arguments at callee entry."""
-    native = issuer / ".lake/build/bin/nativeC"
-    original = subprocess.check_output([native, "export", source, entry, symbol], text=True)
     if resolver is None:
-        worker = worker_symbol(issuer, source, entry, callee)
+        original, workers = _export_workers(issuer, source, entry, symbol, [callee])
+        worker = workers[callee]
     else:
+        native = issuer / ".lake/build/bin/nativeC"
+        original = subprocess.check_output([native, "export", source, entry, symbol], text=True)
         worker = run_lean(issuer, resolver, source, entry, callee)
     signature = rf"(\b{worker}\([^()\n]+\) \{{)"
     observed, count = re.subn(signature, rf"\1\n  {observer}({args});", original)

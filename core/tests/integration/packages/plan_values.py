@@ -215,7 +215,7 @@ pub fn other(n) -> out
         assert value(lib, "other", 37) == (True, 7 if bound == 4 else 37)
         files = emit(work, "warm")[1]
         assert files == emit(work, f"cold{bound}")[1]
-        assert all(b"if (vv_p_" not in code for code in files.values())
+        assert all(b"if (vv_rt_p_" not in code for code in files.values())
 
 
 def scalar_stores(work):

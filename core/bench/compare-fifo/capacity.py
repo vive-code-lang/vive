@@ -46,7 +46,7 @@ def instrument(source,arm):
     # q_close. Modes 0–2 already popped all items; mode 3 retains the tail.
     capture=('front_cap=s3.f0.cap; back_cap=s3.f1.cap; live_count=s3.f0.len+s3.f1.len; '
              if arm=="vive" else 'front_cap=s3.f0.cap; back_cap=0; live_count=s3.f0.len; ')
-    text,count=re.subn(r'(L\d+: )(if \(vv_p_\d+\(&s3\)\) goto L\d+; goto L\d+;)',
+    text,count=re.subn(r'(L\d+: )(if \(vv_rt_p_\d+\(&s3\)\) goto L\d+; goto L\d+;)',
                        r'\g<1>'+capture+r'\g<2>',source)
     assert count==2
     if arm=="vive":

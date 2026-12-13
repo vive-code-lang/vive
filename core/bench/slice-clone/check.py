@@ -37,14 +37,14 @@ def digest(tags):
 
 def mark(unit,src):
     names=("slice_to_vec","vector_extend_from_slice","slice_clone_next","slice_clone_put","slice_clone_cancel","slice_clone_finish","slice_clone_into_partial")
-    symbols=worker_symbols(issuer,src,"owners",names)
+    symbols=worker_symbols(issuer,src,"owners",(*names,"owners"))
     def body(name):
         signature,_,_=worker_declaration(unit,symbols[name])
         return re.search(r"^"+re.escape(signature)+r" \{\n.*?^\}",unit,re.M|re.S)[0]
     scan=re.search(r"(vv_type_\d+) \*restrict a1",body("slice_to_vec"))[1]
     slot=re.search(r"(vv_type_\d+) \*restrict a2",body("slice_clone_next"))[1]
     header=f'typedef {scan} Scan;\ntypedef {slot} Slot;\n#include "observe.inc"\n'
-    entry,_,_=worker_declaration(unit,"vv_p_0")
+    entry,_,_=worker_declaration(unit,symbols.pop("owners"))
     unit=unit.replace(entry+";",header+entry+";",1)
     hooks=("begin_clone(a0,a1);","begin_clone(&a0,a2);","next_original(&a0,a2,*a3);","put_clone(&a0,a2,a3);",
            "cancel_clone(a2);","finish_clone(&a0,a2);","finish_clone(&a0,a2);")

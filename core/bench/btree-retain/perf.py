@@ -39,12 +39,12 @@ def native(kind,path):
     sym="vive_measure_"+kind
     body=run([bins/"nativeC","export",source,"measure_"+kind,sym])
     (path/(kind+"-unit.c")).write_text(body)
-    [root]=set(re.findall(r"\b(vv_p_\w+)\(",body.rsplit("bool "+sym+"(",1)[1]))
+    [root]=set(re.findall(r"\b(vv_rt_p_\w+)\(",body.rsplit("bool "+sym+"(",1)[1]))
     definition=re.search(r"^static inline bool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
     assert definition, root
     # The measured call receives the original mask and the live visit/digest accumulators.
     # The other four-argument call computes an insertion rank from n, shape and loop index.
-    calls=[m for m in re.finditer(r"\b(vv_p_\w+)\((.*)\)\) goto ",definition[1])
+    calls=[m for m in re.finditer(r"\b(vv_rt_p_\w+)\((.*)\)\) goto ",definition[1])
            if len(m[2].split(","))==4 and m[2].split(",")[1].strip()=="a1"]
     assert len(calls)==1,(root,[(c[1],c[2]) for c in calls],definition[1])
     worker,arguments=calls[0].groups()

@@ -1,6 +1,7 @@
-import @LIB@
+import std.owned_vector (Vector)
+import std.slice_range_transfer (vector_swap_disjoint_slices, vector_swap_with_slice, vector_copy_within)
 
-private proc fill in vec:Vector<@T@> n:word base:word same:word ok = err =
+proc fill in vec:Vector<@T@> n:word base:word same:word ok = err =
   locals i:word head:word tail:word item:@T@
   set i 0
 next:
@@ -22,7 +23,7 @@ done:
   return ok
 end
 
-private proc drain in vec:Vector<@T@> h:word ok h err h
+proc drain in vec:Vector<@T@> h:word ok h err h
   locals value:@T@ head:word
 next:
   buffer.take vec value else done
@@ -36,7 +37,7 @@ done:
   return ok
 end
 
-proc ranges in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
+pub proc ranges in n:word m:word a:word b:word c:word d:word mode:word same:word result?:word ok = result err =
   locals left:Vector<@T@> right:Vector<@T@> base:word h:word
   buffer.init left n else refused
   set base 0

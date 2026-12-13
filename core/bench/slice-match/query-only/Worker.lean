@@ -1,4 +1,5 @@
 import Vive.Core.Check
+import Vive.Core.Native.Module
 import Vive.Core.KeyLower
 import Vive.Compiler.Load
 
@@ -11,8 +12,8 @@ def main (args : List String) : IO Unit := do
   let input ← Vive.Source.load path
   let p ← IO.ofExcept (Vive.Compiler.fromFiles input)
   let lowered ← IO.ofExcept (lowerKeys p entry)
-  let workers := lowered.procs.zipIdx
+  let names := lowered.procs.map (·.decl.name)
   for callee in first :: rest do
-    let [(_, index)] := workers.filter (fun x => x.1.decl.sourceName == callee)
+    let [worker] := lowered.procs.filter (fun x => x.decl.sourceName == callee)
       | throw (IO.userError s!"expected one reachable specialization of {callee}")
-    IO.println s!"vv_p_{index}"
+    IO.println (Native.procName "vv_" names worker.decl.name)

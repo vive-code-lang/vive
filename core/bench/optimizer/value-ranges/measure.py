@@ -45,7 +45,7 @@ def build(out, args, vive, methods):
     run(cc, *flags, "-std=c11", "-c", clock / "alloc_audit.c", "-o", out / "audit.o")
     for name in vive:
         native = run(getattr(args, name), "export", HERE / "split.vive", "run", "vive_split")
-        signature = r"^static inline bool (vv_p_\d+)\(vv_owner \*restrict a0, vv_owner \*restrict a1, vv_owner \*restrict a2, uint64_t \*restrict a3\) \{"
+        signature = r"^static inline bool (vv_(?:rt_)?p_\d+)\(vv_owner \*restrict a0, vv_owner \*restrict a1, vv_owner \*restrict a2, uint64_t \*restrict a3\) \{"
         worker, = re.findall(signature, native, re.MULTILINE)
         unit = out / (name + ".c")
         unit.write_text(native + f"""

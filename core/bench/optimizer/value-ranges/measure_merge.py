@@ -29,7 +29,7 @@ def build(out, args, cc, flags):
     run(cc, *flags, "-c", HERE / "merge.c", "-o", out / "host.o")
     for name in METHODS:
         source = run(getattr(args, name), "export", CORE / "bench/algorithms/stable.vive", "stable_run", "vive_stable")
-        signature = (r"^static inline bool (vv_p_\d+)\(vv_buffer \*restrict a0, vv_owner \*restrict a1, "
+        signature = (r"^static inline bool (vv_(?:rt_)?p_\d+)\(vv_buffer \*restrict a0, vv_owner \*restrict a1, "
                      r"vv_owner \*restrict a2, uint64_t \*restrict a3, uint64_t \*restrict a4, uint64_t \*restrict a5\) \{")
         worker, = re.findall(signature, source, re.MULTILINE)
         unit = out / (name + ".c")

@@ -53,12 +53,12 @@ def native(role, path, here, issuer, previous):
     body = run([bins/"nativeC","export",src,"measure_extract","vive_measure_extract"])
     (path/"unit.c").write_text(body)
     exported = body.split("bool vive_measure_extract(")[-1]
-    roots = re.findall(r"\b(vv_p_\w+)\(", exported)
+    roots = re.findall(r"\b(vv_rt_p_\w+)\(", exported)
     assert len(set(roots)) == 1, roots
     root = roots[0]
     definition = re.search(r"\bbool "+root+r"\([^\n]*\) \{\n(.*?)^\}",body,re.M|re.S)
     assert definition, root
-    calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_p_\w+)\((.*)\)\) goto ",definition[1])
+    calls = [(m.group(1),m.group(2)) for m in re.finditer(r"\b(vv_rt_p_\w+)\((.*)\)\) goto ",definition[1])
              if len(m.group(2).split(",")) == 4]
     assert len(calls)==1,(root,calls,definition[1])
     symbol,_ = calls[0]

@@ -89,7 +89,7 @@ def build_groups(cc, work, name, units, edges, link_flags):
     sources = []
     for i, group in enumerate(dict.fromkeys(groups.values())):
         # The emitter numbers private worker names from zero in each original C unit.
-        parts = [re.sub(r"\bvv_p_(\d+)", rf"vv_u{j}_p_\1", source)
+        parts = [re.sub(r"\bvv_(?:rt_)?p_(\d+)", rf"vv_u{j}_p_\1", source)
                  for j, (sym, source) in enumerate(units.items()) if sym in group]
         path = folder/f"{i}.c"
         path.write_text("\n".join(parts))

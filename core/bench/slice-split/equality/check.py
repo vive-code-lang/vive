@@ -65,7 +65,7 @@ def run(out, issuer):
     source = HERE / 'trace.vive'
     (out / 'checked.stdout').write_bytes(sp.check_output([bins / 'vive', 'check', source]))
     unit = sp.check_output([bins / 'nativeC', 'export', source, 'equal_trace', 'vive_equal'], text=True)
-    signature = r'(static inline bool vv_p_\d+\(const (vv_ref_\d+) a0, const \2 a1, uint64_t \*restrict a2\) \{)'
+    signature = r'(static inline bool vv_rt_p_\d+\(const (vv_ref_\d+) a0, const \2 a1, uint64_t \*restrict a2\) \{)'
     observed, count = re.subn(signature, r'\1\n  observe_equal(a0, a1);', unit)
     assert count == 1, [s for s in unit.splitlines() if 'const vv_ref_' in s and 'static inline' in s]
     # A local search window is borrowed internally. Only the finish output is a
