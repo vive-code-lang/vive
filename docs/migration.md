@@ -6,7 +6,7 @@ Use this command only for draft 491 programs. For an older program, follow the [
 
 ## Try the migration on a copy
 
-Install the [Core toolchain](../core/README.md#try-it) and run `./dev build`. The first migration needs Git, tar, patch and Lake. It builds an isolated copy of draft 491 from Git revision `909abda2d8ebb2e030e574c51fc78ad12e47ee42` and caches it in `.research-cache/draft491`. A shallow checkout may need to fetch that revision. The installed wheel does not include the draft compiler.
+Install the [Core toolchain](../core/README.md#try-it) and run `./dev build`. The first migration needs Git, tar, patch and Lake. It builds an isolated copy of draft 491 from Git revision `909abda2d8ebb2e030e574c51fc78ad12e47ee42` and caches it in `.research-cache/draft491`. The next run refreshes this cache if the migration tool changed in Git. A shallow checkout may need to fetch the draft revision. The installed wheel does not include the draft compiler.
 
 From the checkout root, make a temporary copy of the [packed access example](../tests/migration/packed.vive491).
 

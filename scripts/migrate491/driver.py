@@ -12,7 +12,7 @@ import tomllib
 from . import (assignments, builtins, byte_index, calls, conditions, forwarding, literals,
                loops, native, numbers, packages, parallel, policies, products, returns,
                signatures, spawn, substitutions, templates, values)
-from .build import ROOT, build
+from .build import ROOT, observer
 from .draft import observe_files
 from .edits import Source
 from .project import observe_project
@@ -129,17 +129,6 @@ def show_diff(path, source, output):
         sys.stdout.write(line)
         if not line.endswith("\n"):
             sys.stdout.write("\n\\ No newline at end of file\n")
-
-
-def observer():
-    cache = ROOT / ".research-cache" / "draft491"
-    if not cache.exists():
-        cache.parent.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=cache.parent) as tmp:
-            built = Path(tmp) / "draft"
-            build(built)
-            built.rename(cache)
-    return cache
 
 
 def main(argv, *, draft=None, vive=ROOT / "vive"):
