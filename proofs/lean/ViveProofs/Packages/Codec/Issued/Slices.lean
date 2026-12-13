@@ -20,7 +20,7 @@ private theorem group (given : d ∈ xs) (done : lowerProc records scope ids edi
     rw [inputs.shape]
     exact ⟨.adapter leaf rfl,fun _ _ => .adapter leaf rfl⟩
 
-theorem slice_origin (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
+theorem slice_origin (done : lower p hs ext pkg retain templates = .ok (q,ws,a,rs)) :
     ∀ d ∈ q.procs, WorkerOrigin p.procs d := by
   refine generationWith done (fun d m => .rewrite d m rfl rfl) (fun h => .adapter h.leaf h.private_) ?_ ?_
   · intro base scope n src name site issuer target d kind v r _ _ _ made
@@ -29,7 +29,7 @@ theorem slice_origin (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
     exact .adapter leaf rfl
   exact fun mem got => group mem got
 
-theorem sliced (given : Parsed p) (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
+theorem sliced (given : Parsed p) (done : lower p hs ext pkg retain templates = .ok (q,ws,a,rs)) :
     ∀ d ∈ q.procs, Bare d := fun _ member => bare given (slice_origin done _ member)
 
 end ViveProofs.Packages.Codec.Issued

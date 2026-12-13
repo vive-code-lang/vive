@@ -21,7 +21,7 @@ theorem Check.parallel_bindings (hit : parallelProviders p headers = .ok q) : q.
   simp only [pure_bind] at hit
   repeat' first | cases hit; rfl | obtain ⟨_,_,hit⟩ := bind_ok hit | split at hit | contradiction
 
-theorem ExclusiveSlices.lower_bindings (hit : lower p headers inputs pkg retain = .ok (raw,workers,authored,residents)) :
+theorem ExclusiveSlices.lower_bindings (hit : lower p headers inputs pkg retain templates = .ok (raw,workers,authored,residents)) :
     raw.bindings = p.bindings := by
   unfold lower at hit
   simp only [pure_bind] at hit

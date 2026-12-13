@@ -10,7 +10,7 @@ namespace Vive.Compiler.Package
 open Lean Core
 
 def Admitted.templateBindings (a : Admitted) :=
-  linkedTemplates a.sources.templateBindings a.product.image.members
+  linkedTemplates a.sources.templateBindings a.product.image.templateMembers
 
 /-- Discover calls from computed tables after expansion and name resolution.
     The usual checker handles unresolved calls and indirect selections. -/
@@ -65,7 +65,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩
     prepared.origins prepared.hidden (r.dataSymbols.getD [])
-    dep source headers summaries
+    dep source headers summaries prepared.templateFiles
   let report := moduleDiagnostic prepared.scope files.names deps
   let result ← match openTables? with
     | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)

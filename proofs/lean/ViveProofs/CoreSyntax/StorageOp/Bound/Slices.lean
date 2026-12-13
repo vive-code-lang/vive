@@ -16,7 +16,7 @@ private theorem primary (empty : NoChildren d) (hit : lowerProc rs scope ids edi
   rw [Early.idle (quiet.limbs _ mem)]; rfl
 
 theorem slices (m : d ∈ p.procs) (empty : NoChildren d)
-    (hit : lower p hs ext name replay = .ok (q,ws,owner,residents)) : Retained d q.procs := by
+    (hit : lower p hs ext name replay templates = .ok (q,ws,owner,residents)) : Retained d q.procs := by
   refine (emission hit).primary m (fun _ => ⟨rfl,fun _ => rfl⟩) ?_
   exact fun made => primary empty made
 

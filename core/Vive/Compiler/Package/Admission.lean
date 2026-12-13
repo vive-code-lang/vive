@@ -166,12 +166,13 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
 
 def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
-    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
+    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true)
+    (templateFiles : Std.HashSet String := {}) : Result Product := do
   let dependencies := [dep]
   let program := preparedSource source.program dep dataSymbols origins
   let deps ← imported dependencies
   let saved := previous.openRows program.records
-  let memo := packageMemo identity saved
+  let memo := {packageMemo identity saved with templateFiles}
   let snap ← Core.checkPackage program deps memo
   let p := snap.checked
   let rows := snap.rows

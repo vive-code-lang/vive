@@ -511,7 +511,10 @@ retains its defining file’s bindings for nested invocations and closure
 interfaces. For example, a literal `worker:Fetch := fn` uses the
 template's `Fetch`, even if the client has another interface by that
 name. A family can also generate an interface and its worker together.
-A private helper in the defining file stays private to the provider. The
+A private helper in the defining file stays private to the provider.
+An exported fragment can call its own resident edit or exclusive-slice handler.
+The archive keeps the handler’s source signature and checked workers so the
+client can select the same operation after the provider's source is removed. The
 [worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 traces a renamed helper to its admitted declaration by file and name.
 

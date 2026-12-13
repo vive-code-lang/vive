@@ -38,7 +38,7 @@ private theorem declaration {selectors : List Proc} (bound : ProcedureScope.bind
       exact .original d (List.mem_append_left _ mem) (.inl rfl)
     · exact .original q (List.mem_append_right _ imported) (.inl rfl)
 
-theorem sliced (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,authored,rs)) :
+theorem sliced (ok : ExclusiveSlices.lower p hs es name keep templates = .ok (out,workers,authored,rs)) :
     Inventory p.procs (hs ++ es.map (·.source)) out.procs := by
   cases emission ok with
   | unchanged => exact Inventory.refl _
@@ -54,7 +54,7 @@ theorem sliced (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,
       rw [placed_shape]
       exact .adapter (ordinary site.wide) site.uniform (site.location ▸ declaration install scope found)
 
-theorem slices (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,authored,rs)) :
+theorem slices (ok : ExclusiveSlices.lower p hs es name keep templates = .ok (out,workers,authored,rs)) :
     Links p.procs out.procs := (sliced ok).links
 
 end ViveProofs.Diagnostics.Signatures

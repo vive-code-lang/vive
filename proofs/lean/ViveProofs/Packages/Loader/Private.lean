@@ -42,6 +42,28 @@ theorem linked {id : String × String} {name : String} (hit : (privateNames xs)[
   · exact sel
   simp at empty
 
+/-- A linked template target is a checked member or the private authored
+    signature of a slice. Both retain the exact name and defining file. -/
+theorem template_worker (u : Vive.Compiler.Package.Unit) {id : String × String}
+    (selected : (privateNames u.templateMembers)[id]? = some name) :
+    ∃ m, Linked id name m ∧ (m ∈ u.members ∨ ∃ s ∈ u.slices, s.source.isPrivate ∧ m.signature = s.source) := by
+  obtain ⟨m,h,origin⟩ := linked selected
+  refine ⟨m,origin,?_⟩
+  simp only [Vive.Compiler.Package.Unit.templateMembers] at h
+  split at h
+  · exact .inl h
+  rcases List.mem_append.mp h with here | chosen
+  · exact .inl here
+  unfold Vive.Compiler.Package.sliceMembers at chosen
+  split at chosen
+  · simp at chosen
+  obtain ⟨s,mem,hit⟩ := List.mem_filterMap.mp chosen
+  obtain ⟨mem,private_⟩ := List.mem_filter.mp mem
+  obtain ⟨name,_,get⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨worker,_,made⟩ := Option.bind_eq_some.mp get
+  cases Option.some.inj made
+  exact .inr ⟨s,mem,private_,rfl⟩
+
 theorem link_or_retain (xs : List Member) (file name : String) :
     let target := (privateNames xs).getD (file,name) name
     target = name ∨ ∃ m ∈ xs, Linked (file,name) target m := by

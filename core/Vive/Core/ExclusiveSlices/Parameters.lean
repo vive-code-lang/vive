@@ -121,7 +121,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
 theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :
     group.worker.params = d.params := (group_all run).1
 
-theorem lower_noChildren (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
+theorem lower_noChildren (done : lower p hs ext pkg retain templates = .ok (q,ws,a,rs)) :
     ∀ d ∈ q.procs, NoChildren d := by
   cases emission done with
   | unchanged plain => exact plain

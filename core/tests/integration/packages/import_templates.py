@@ -71,6 +71,16 @@ pub fn choose() -> value:word
         assert invoke(app, "run", "--entry", "choose", cache=cache)["result"] == 3
 
 
+def pack_dependency(lib, app):
+    name = lib.name
+    invoke(lib, "pack", "--no-summaries", "-o", lib.parent / (name + ".vpkg"))
+    manifest = app / "vive.toml"
+    source = f'{name}="../{name}"'
+    archive = f'{name}={{artifact="../{name}.vpkg"}}'
+    manifest.write_text(manifest.read_text().replace(source, archive))
+    shutil.rmtree(lib)
+
+
 def archive_fragments(work):
     lib = package(work, "counter", """pub fragment Update(place dst, syntax operation=Increment)
   expand operation dst
@@ -115,10 +125,7 @@ pub fn main() -> result:word
   return total
 """, lib.name)
     assert invoke(app, "run", "--entry", "main")["result"] == 11
-    invoke(lib, "pack", "--no-summaries", "-o", work / "counter.vpkg")
-    manifest = app / "vive.toml"
-    manifest.write_text(manifest.read_text().replace('counter="../counter"', 'counter={artifact="../counter.vpkg"}'))
-    shutil.rmtree(lib)
+    pack_dependency(lib, app)
     assert invoke(app, "run", "--entry", "main", cache="cold")["result"] == 11
 
 
@@ -162,6 +169,15 @@ pub fragment Touch(place vec, place size, syntax caller)
     (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
                                                  "edit.call(recipes.change, vec, 0) ?"))
     invoke(app, error="recipes.change")
+
+    provider = package(work, "recipes", recipes)
+    app = package(work, "use_recipes", client, provider.name)
+    assert invoke(app, "run", "--entry", "go")["result"] == 23
+    pack_dependency(provider, app)
+    assert invoke(app, "run", "--entry", "go", cache="cold")["result"] == 23
+    (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
+                                                 "split.call recipes.visit vec 1 size ?"))
+    invoke(app, error="recipes.visit")
 
 
 def private_constructor_lookup(work):
@@ -302,10 +318,7 @@ pub fn size() -> row member total octets:word
     invoke(app, error="template's defining scope")
     definition.write_text(source.replace("First=7 Last=8 Third=9", "First=5"))
     assert invoke(app, "run", "--entry", "size")["result"] == [3, 7, 4, 4]
-    invoke(lib, "pack", "--no-summaries", "-o", work / "issuer.vpkg")
-    manifest = app / "vive.toml"
-    manifest.write_text(manifest.read_text().replace('issuer="../issuer"', 'issuer={artifact="../issuer.vpkg"}'))
-    shutil.rmtree(lib)
+    pack_dependency(lib, app)
     assert invoke(app, "run", "--entry", "size", cache="cold")["result"] == [3, 7, 4, 4]
 
 

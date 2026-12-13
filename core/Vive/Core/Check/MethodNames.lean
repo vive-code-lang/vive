@@ -23,7 +23,8 @@ private theorem distinct_subset {f : α → β} {all selected : List α}
 namespace Admission
 
 theorem lowerSlices_expanded (h : lowerSlices mode p [] {} memo = .ok (q,ws,some src,edits)) :
-    ExclusiveSlices.lower p [] [] ((memo.map (·.package)).getD "") = .ok (q,ws,some src,edits) := by
+    ExclusiveSlices.lower p [] [] ((memo.map (·.package)).getD "")
+      (templates := (memo.map (·.templateFiles)).getD {}) = .ok (q,ws,some src,edits) := by
   cases mode
   · exact h
   · cases Except.ok.inj h

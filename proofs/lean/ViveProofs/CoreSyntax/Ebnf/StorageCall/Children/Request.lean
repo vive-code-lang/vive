@@ -47,7 +47,7 @@ def Request.place (r : Request) (n : Names) : Option Child → List String
   | none => [r.parent]
 
 def Request.line (r : Request) (n : Names) (site : Line) (worker : String) (c : Option Child) : Line :=
-  {site with content := ["call",renamed r.target worker] ++ r.place n c ++ r.access.bounds ++ r.rest}
+  {site with issuedIn := none, content := ["call",renamed r.target worker] ++ r.place n c ++ r.access.bounds ++ r.rest}
 
 def Request.receiver (r : Request) (spans : List Child) := spans.find? (·.name == r.parent)
 
@@ -55,8 +55,8 @@ def Request.worker (r : Request) (internal : String) (child : Option Child) :=
   let base := internal ++ r.access.suffix
   if child.isSome then base ++ "_child" else base
 
-def Chosen (scope : ProcedureScope) (d : Proc) (target : String) (callee : Proc) :=
-  ∃ name args, Types.NameArgs target name args ∧ scope.resolveCall d.layoutSite name = .ok callee
+def Chosen (scope : ProcedureScope) (d : Proc) (line : Line) (target : String) (callee : Proc) :=
+  ∃ name args, Types.NameArgs target name args ∧ scope.resolveAt d.layoutSite line.issuedIn name = .ok callee
 
 def Request.borrow (r : Request) (ids : ChildTargets) (callee : Proc) (spans : List Child) : Option (String × Option Child) := do
   let internal ← ids[callee.name]?
@@ -79,7 +79,7 @@ def Request.choose (r : Request) (records : List Record) (d callee : Proc) (ids 
 
 def Result (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets)
     (n : Names) (d : Proc) (spans : List Child) (line : Line) (r : Request) (out : Line) :=
-  ∃ callee worker c, Chosen scope d r.target callee ∧ r.choose records d callee ids edits spans = some (worker,c) ∧
+  ∃ callee worker c, Chosen scope d line r.target callee ∧ r.choose records d callee ids edits spans = some (worker,c) ∧
     out = r.line n line worker c
 
 end Children

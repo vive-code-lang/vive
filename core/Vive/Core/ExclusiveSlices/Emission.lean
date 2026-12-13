@@ -101,7 +101,7 @@ inductive Emission (p : Program) (headers : List Proc) (external : List SliceInt
         (some ⟨scope,Group.targets locals.procs groups,aliases,replay,remembered⟩)
         (editors.filterMap fun (worker,edit) => edit.map (worker,·))
 
-theorem emission (run : lower p hs ext ns retain = .ok (q,workers,a,rs)) :
+theorem emission (run : lower p hs ext ns retain templates = .ok (q,workers,a,rs)) :
     Emission p hs ext ns q workers a rs := by
   simp only [lower,pure_bind] at run
   split at run

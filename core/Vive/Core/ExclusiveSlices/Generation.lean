@@ -6,7 +6,7 @@ import Vive.Core.SourceScope.Visibility
 namespace Vive.Core.ExclusiveSlices
 open Result
 
-theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns retain = .ok (q,ws,a,rs))
+theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns retain templates = .ok (q,ws,a,rs))
     (inputs : ∀ d ∈ p.procs, P d)
     (kernel : ∀ {d}, FreshSignature d → P d)
     (edited : ∀ {base scope n src name site issuer target d kind v r}, ProcedureScope.bind p.procs = .ok base →

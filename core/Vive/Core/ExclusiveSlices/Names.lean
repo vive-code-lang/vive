@@ -112,7 +112,7 @@ private theorem parameters {f : Proc → Result Group} {xs : List Proc} (ok : xs
 
 /-- Each relocated source name identifies a worker with the same type
     parameters in the final lexical scope. -/
-theorem lower_headers (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
+theorem lower_headers (done : lower p [] [] name retain templates = .ok (q,workers,some authored,resident))
     (linked : ProcedureScope.bind q.procs stable = .ok scope) :
     authored.scope.Lexical p.procs ∧ authored.scope.WellNamed ∧
       (authored.scope.procs.map (authoredHeader authored scope)).Sublist (scope.procs.map header) := by
@@ -127,7 +127,7 @@ theorem lower_headers (done : lower p [] [] name retain = .ok (q,workers,some au
     cases Except.ok.inj (show Except.ok raw = .ok _ from imports)
     exact ⟨lex,original,image linked original rfl shape⟩
 
-theorem lower_names (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
+theorem lower_names (done : lower p [] [] name retain templates = .ok (q,workers,some authored,resident))
     (linked : ProcedureScope.bind q.procs stable = .ok scope) :
     authored.scope.Lexical p.procs ∧ authored.scope.WellNamed ∧
       ((authored.scope.procs.map Proc.name).map (authored.rename scope)).Sublist

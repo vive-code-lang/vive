@@ -74,6 +74,7 @@ def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String P
 /-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
 structure Memo where
   package : String := ""
+  templateFiles : Std.HashSet String := {}
   restore : Inputs → SSA.Signatures → Option CheckedProc := fun _ _ => none
 
 structure Row where

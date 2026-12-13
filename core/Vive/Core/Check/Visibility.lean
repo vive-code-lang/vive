@@ -154,7 +154,7 @@ private def Original (p : Program) (hs : List Proc) (es : List SliceInterface) (
     | some a => ∃ base, ProcedureScope.bind p.procs = .ok base ∧
         base.addImports (hs ++ es.map SliceInterface.source) = .ok a.scope
 
-private theorem original (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,authored,rs)) :
+private theorem original (done : ExclusiveSlices.lower p hs es name retain templates = .ok (q,ws,authored,rs)) :
     Original p hs es q authored := by
   cases ExclusiveSlices.emission done with
   | unchanged => rfl

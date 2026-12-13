@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Union
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Package.Slices
 import Vive.Compiler.Package.Codec.Template
 import Vive.Surface.Package.Prepared
 
@@ -10,6 +10,12 @@ open Core Lean
 open Surface.Package (Templates)
 
 abbrev PrivateNames := Std.HashMap (String × String) String
+
+/-- A slice adapter shares its source label with the original handler.
+    Template calls need the authored signature before choosing an adapter. -/
+def Unit.templateMembers (u : Unit) : List Member :=
+  let private_ := u.slices.filter (·.source.isPrivate)
+  if private_.isEmpty then u.members else u.members ++ sliceMembers private_ u.members
 
 /-- Recover each private worker's final linker identity by its source
     label and its pre-link name. -/
@@ -35,11 +41,12 @@ def linkedTemplates (scopes : Surface.Package.TemplateBindings) (members : List 
 def dependencyCalls (deps : List Unit) (hasTemplates : Bool := false) : Result Surface.Frame.Callables := do
   let mut calls : Surface.Frame.Callables := {}
   for dep in deps do
-    let ids : PrivateNames := if hasTemplates || !dep.methods.isEmpty then privateNames dep.members else {}
+    let ids : PrivateNames := if hasTemplates || !dep.methods.isEmpty then privateNames dep.templateMembers else {}
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
       if m.signature.isPrivate then none else some m.signature.name)
     -- An exclusive-slice signature has only private physical workers.
-    let publicNames := publicNames.insertMany (dep.slices.map (·.source.name))
+    let publicNames := publicNames.insertMany (dep.slices.filterMap fun s =>
+      if s.source.isPrivate then none else some s.source.name)
     for file in dep.headers do
       for d in file.declarations do
         calls := calls.withType d

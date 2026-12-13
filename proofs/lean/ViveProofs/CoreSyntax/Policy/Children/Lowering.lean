@@ -13,7 +13,7 @@ open Ebnf.StorageCall.Children (renamed)
 
 theorem lowerLine {source : Line} (shape : source.words = "call" :: target :: args)
     (ok : ExclusiveSlices.lowerLine rs scope ids edits n caller spans source = .ok out) :
-    ∃ name ts callee, nameArg target = .ok (name,ts) ∧ scope.resolveCall caller.layoutSite name = .ok callee ∧
+    ∃ name ts callee, nameArg target = .ok (name,ts) ∧ scope.resolveAt caller.layoutSite source.issuedIn name = .ok callee ∧
       ((ids[callee.name]? = none ∧ out = source) ∨ ∃ key, ids[callee.name]? = some key ∧
         Nonempty (Sent (ExclusiveSlices.lowerLine.get spans) n.root (renamed target key) caller callee source out)) := by
   simp [ExclusiveSlices.lowerLine,ExclusiveSlices.lowerLine.lowerCall,shape] at ok
@@ -37,7 +37,7 @@ theorem Sent.selected (h : Sent fetch root worker caller callee src out)
   obtain ⟨p,in_,ord,rfl,actual⟩ := h.operands.policy project mem
   exact ⟨p,in_,rfl,actual,f.ordinal rfl (positive h.operands) ord⟩
 
-theorem layouts (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+theorem layouts (ok : lower p hs ext pkg retain templates = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Frame d w ∧ Windowed d w := by
   refine (emission ok).primary member ?_ ?_
   · intro plain
@@ -45,12 +45,12 @@ theorem layouts (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d
     exact ⟨.inl ⟨by simp [empty],rfl⟩,fun h => (h empty).elim⟩
   exact fun made => layout made
 
-theorem frames (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+theorem frames (ok : lower p hs ext pkg retain templates = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Frame d w := by
   obtain ⟨w,p,ok,_⟩ := layouts ok member
   exact ⟨w,p,ok⟩
 
-theorem provider (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs)
+theorem provider (ok : lower p hs ext pkg retain templates = .ok (out,ws,a,rs)) (member : d ∈ p.procs)
     (native : d.nativeLeaf.isSome) : children d = [] := by
   obtain ⟨_,_,f⟩ := frames ok member
   by_cases bad : children d = []

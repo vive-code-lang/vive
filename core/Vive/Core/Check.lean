@@ -64,6 +64,7 @@ def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
 def Admission.lowerSlices (rechecking : Bool) (p : Program) (headers : List Proc) (imports : Imports) (memo : Option Memo) :=
   if rechecking then pure (p,[],none,[])
   else ExclusiveSlices.lower p headers imports.slices ((memo.map (·.package)).getD "")
+    (templates := (memo.map (·.templateFiles)).getD {})
 
 /-- Bind the names in a procedure header without changing its body or formals. -/
 def Admission.bindBody (scope : ProcedureScope) (d : Proc) : Result Proc := do
@@ -92,7 +93,7 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
   let bodyCalls := Admission.callScope scope imports workers authored
   -- Private names are assigned after all generated workers enter the program.
   let residentEdits ← residents.mapM fun (worker, edit) => do
-    let target ← bodyCalls.resolve worker.origin edit.target
+    let target ← bodyCalls.resolveBinding worker.origin edit.target (worker.body.findSome? (·.issuedIn))
     pure ((scope.locals.getD (worker.origin,worker.name) worker).name, {edit with target := target.name})
   let localBodies ← localScope.procs.mapM (bindBody scope)
   let p : Program := { p with procs := localBodies ++ headers }
@@ -117,7 +118,7 @@ def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) 
     methods := b.methods, residentEdits := b.residentEdits ++ imports.residents}
   let scope := b.scope
   let authored := b.authored
-  let slices := if memo.isSome then (authored.map (·.interfaces scope)).getD [] else []
+  let slices := (memo.bind fun m => authored.map (·.interfaces scope m.templateFiles)).getD []
   return ⟨b.sourceScope,b.sourceMethods,checked,b.source.procs,
     (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
     rows,slices⟩

@@ -38,13 +38,13 @@ structure Sent (fetch : String → Result Child) (root dst : String) (caller tar
   bound : inv.binding.bind inv.target (ValueInputs.bindings caller) target.args.length = .ok before
   operands : Inputs fetch root (children target).length before args
   policy : Limit (children target).length src.effectLimit out.effectLimit
-  issued : out = {src with content := .invoke (rewrite inv dst args), effectLimit := out.effectLimit}
+  issued : out = {src with issuedIn := none, content := .invoke (rewrite inv dst args), effectLimit := out.effectLimit}
 
 private theorem receive {src : Line} (inv : Invocation)
     (ok : (do
       let limit ← src.effectLimit.mapM (project c)
-      return {src with content := .invoke (rewrite inv dst args), effectLimit := limit} : Result Line) = .ok out) :
-    Limit c src.effectLimit out.effectLimit ∧ out = {src with content := .invoke (rewrite inv dst args),effectLimit := out.effectLimit} := by
+      return {src with issuedIn := none, content := .invoke (rewrite inv dst args), effectLimit := limit} : Result Line) = .ok out) :
+    Limit c src.effectLimit out.effectLimit ∧ out = {src with issuedIn := none, content := .invoke (rewrite inv dst args),effectLimit := out.effectLimit} := by
   obtain ⟨_,read,eq⟩ := Result.bind_ok ok
   cases Except.ok.inj eq
   exact ⟨limit_iff.mp read,rfl⟩

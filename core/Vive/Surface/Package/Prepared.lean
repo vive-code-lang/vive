@@ -21,4 +21,7 @@ structure Prepared where
   logical : Lean.Json := .mkObj []
   uses : List String := []
 
+def Prepared.templateFiles (p : Prepared) :=
+  Std.HashSet.ofList (p.templateBindings.map Prod.fst)
+
 end Vive.Surface.Package

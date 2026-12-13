@@ -19,7 +19,7 @@ private theorem parallel_records (done : Check.parallelProviders p headers = .ok
   unfold Ensures at rule
   exact rule _ done
 
-private theorem lower_records (done : ExclusiveSlices.lower p hs external name retain = .ok result) :
+private theorem lower_records (done : ExclusiveSlices.lower p hs external name retain templates = .ok result) :
     result.1.records = p.records := by
   obtain ⟨_,_,_,_⟩ := result
   cases ExclusiveSlices.emission done <;> rfl

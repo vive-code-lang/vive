@@ -22,10 +22,10 @@ abbrev Index := Std.HashMap String Projection
 /-- Only the naming and ABI rules of the source expansion are shared.
     A retained body is read again with its lexical observations. -/
 def index (program : Program) (headers : List Proc := []) (slices : List SliceInterface := [])
-    (identity := "") : Result Index := do
+    (identity := "") (templates : Std.HashSet String := {}) : Result Index := do
   let sources ← program.procs.mapM ValueInputs.expand
   let (p,workers,some authored,_) ← ExclusiveSlices.lower {program with procs := sources}
-    headers slices identity (retain := true) | return {}
+    headers slices identity true templates | return {}
   let scope ← (← ProcedureScope.bind p.procs (!identity.isEmpty)).addImports headers
   let requests := requests program.records authored
   let mut publics := scope.publics
@@ -55,8 +55,8 @@ def Projection.resolve (p : Projection) (name : String) : Option String := do
 def Projection.specialize (p : Projection) (types : List Ty) :=
   Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
 
-def Projection.callee (p : Projection) (site : LayoutSite) (target : String) :=
-  p.scope.resolveCall site (Vive.Source.Targets.name target)
+def Projection.callee (p : Projection) (site : LayoutSite) (target : String) (issuer : Option String := none) :=
+  p.scope.resolveAt site issuer (Vive.Source.Targets.name target)
 
 /-- Preserve symbolic labels at the start and end of every recorded
     expression when the child frame is expanded. Bind each generated
@@ -76,7 +76,7 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
     if (Vive.Source.LayoutQuery.fromOp? (line.words.headD "")).isSome then
       return {line with resolvedCall := line.resolvedCall.map instantiate}
     let "call" :: target :: args := line.words | return line
-    let callee ← p.callee d.layoutSite target
+    let callee ← p.callee d.layoutSite target line.issuedIn
     let ts := instantiate (line.resolvedCall.getD [])
     return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name

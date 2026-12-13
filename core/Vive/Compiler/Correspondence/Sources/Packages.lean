@@ -24,7 +24,7 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let some (identity,deps) := a.sliceImports? | return {}
   let imports ← Package.coalesce deps
   let (decls,_) ← Frontend.packageDeclarations a.modules imports.headers
-  Slices.index decls.program (imports.members.map (·.signature)) imports.slices identity
+  Slices.index decls.program (imports.members.map (·.signature)) imports.slices identity a.sources.templateFiles
 
 def PackageSources.of (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
   let docs := indexDocuments a.sources.direct.toList fun file =>

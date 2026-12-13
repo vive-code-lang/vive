@@ -70,12 +70,12 @@ theorem visibility (ok : lowerProc records scope ids edits n pairs bound d = .ok
   · exact .inl same
   · exact .inr (windows.present (by intro h; simp [h] at width))
 
-theorem child_slots (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+theorem child_slots (ok : lower p hs ext pkg retain templates = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Translated d w ∧ Visible d w := by
   refine (emission ok).primary member (fun _ => ⟨Translated.refl _,.inl rfl⟩) ?_
   exact fun made => ⟨group made,visibility made⟩
 
-theorem children (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
+theorem children (ok : lower p hs ext pkg retain templates = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Translated d w := by
   obtain ⟨w,here,link,_⟩ := child_slots ok member
   exact ⟨w,here,link⟩

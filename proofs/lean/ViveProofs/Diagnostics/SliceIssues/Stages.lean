@@ -54,7 +54,7 @@ inductive Rejected (p : Program) (scope : ProcedureScope) (msg : String) : Prop
       (edits : editTargets p.records scope n stem p.procs = .ok (targets,workers))
       (bindings : p.bindings.flatMapM (target scope) = .ok bs)
       (stop : Rewrite p scope ids targets n
-        (pairs_.includePublic publicPairs) (Std.HashSet.ofList bs) i msg)
+        (pairs_.includeAll linkedPairs) (Std.HashSet.ofList bs) i msg)
 
 abbrev signatures (hs : List Proc) (es : List SliceInterface) := hs ++ es.map (·.source)
 
@@ -65,7 +65,7 @@ inductive Lower (p : Program) (hs : List Proc) (es : List SliceInterface) (msg :
   | select (install : ProcedureScope.bind p.procs = .ok locals)
       (attach : locals.addImports (signatures hs es) = .ok scope) (issue : Rejected p scope msg)
 
-theorem lower_error (err : ExclusiveSlices.lower p hs es pkg retain = .error msg) : Lower p hs es msg := by
+theorem lower_error (err : ExclusiveSlices.lower p hs es pkg retain templates = .error msg) : Lower p hs es msg := by
   simp only [ExclusiveSlices.lower,pure_bind] at err
   split at err <;> try contradiction
   rcases (bind_error _ _).mp err with bad | ⟨locals,install,err⟩

@@ -116,7 +116,7 @@ structure PairTargets where
   nestedSplits : Std.HashSet String := {}
   ranges : Std.HashSet String := {}
 
-def PairTargets.includePublic (pairs : PairTargets) (names : List String) : PairTargets :=
+def PairTargets.includeAll (pairs : PairTargets) (names : List String) : PairTargets :=
   ⟨pairs.nestedSplits.insertMany names, pairs.ranges.insertMany names⟩
 
 @[inline] def pairOperands? (children : List Slot) (line : Line) : Option (PairKind × String) := do
@@ -208,15 +208,21 @@ structure Authored where
   /-- Associate each retained resident request with its emitted adapter. -/
   edits : EditTargets := {}
 
-def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInterface :=
+private def linkable (templates : Std.HashSet String) (d : Proc) :=
+  !d.isPrivate || templates.contains d.origin
+
+def Authored.interfaces (a : Authored) (scope : ProcedureScope)
+    (templates : Std.HashSet String) : List SliceInterface :=
   a.scope.procs.filterMap fun d => do
-    guard (!d.isPrivate && !(children d).isEmpty)
+    guard (linkable templates d && !(children d).isEmpty)
     let (origin, base) ← a.targets[d.name]?
     let forms := pairForms (nestedSplits := true) (ranges := true)
     let entries := ("" :: forms.map PairForm.suffix).filterMap fun suffix => do
       let entry ← scope.locals[(origin,base ++ suffix)]?
       return (suffix,entry.name)
-    return ⟨{d with body := #[], labels := [], locals := []},entries⟩
+    -- Templates can select a private authored signature from another package.
+    let name := if d.isPrivate then d.name.takeWhile (· != '@') ++ "@" ++ d.origin else d.name
+    return ⟨{d with name,body := #[], labels := [], locals := []},entries⟩
 
 /-- Resolve the checked body for an authored signature, including an exclusive child worker. -/
 def Authored.target? (a : Authored) (finalScope : ProcedureScope) (name : String) : Option String := do
@@ -244,7 +250,8 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
-    (packageName := "") (retain := false) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
+    (packageName := "") (retain := false) (templates : Std.HashSet String := {}) :
+    Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
   let usesWorker := requests p.procs fun op =>
     op == "buffer.repeat" || op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
@@ -259,9 +266,9 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let ids := Std.HashMap.ofList (ids ++ imported.map fun (e,name) => (e.source.name,name))
   let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
   let pairs ← pairTargets scope p.procs
-  let publicPairs := if packageName.isEmpty then [] else
-    (locals.procs.filter fun d => !d.isPrivate && (children d).length == 2).map (·.name)
-  let pairs := pairs.includePublic publicPairs
+  let linkedPairs := if packageName.isEmpty then [] else
+    (locals.procs.filter fun d => linkable templates d && (children d).length == 2).map (·.name)
+  let pairs := pairs.includeAll linkedPairs
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
   let emit := lowerProc p.records scope ids edits n pairs (Std.HashSet.ofList bound)
