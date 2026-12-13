@@ -320,6 +320,18 @@ def imported_worker(work, draft, vive):
     assert run(vive, "run", app, "--entry", "main")["result"] == 100
 
 
+def word_constructor(path, draft, vive):
+    text = "places: word\ntype clz = u8\nfn main():word => clz(1)\n"
+    path.write_text(text)
+    args = ["--write", str(path)]
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 63
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == text
+    path.write_text(text.replace("type clz", "type Byte"))
+    assert main(args, draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 63
+
+
 def fragment_range(path, draft, vive):
     # A range written inside the fragment changed scope. The same expression
     # supplied by its caller retains that caller's scope.
@@ -371,6 +383,7 @@ def check(draft, vive):
         fragment_range(path, draft, vive)
         sdk_capture(path, draft, vive)
         imported_worker(Path(tmp), draft, vive)
+        word_constructor(path, draft, vive)
         binary = Path(tmp) / "main"
         for name, word in [*OUTCOMES.items(), ("permit", 763)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
