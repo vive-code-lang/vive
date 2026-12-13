@@ -108,6 +108,29 @@ theorem widening_bits_exact (shapes : RecordShapes)
   refine ⟨?_, identity⟩
   simp +decide [IntOp.eval, IntFn.checked, identity]
 
+/-- Both encodings of a Boolean survive promotion, including a checked
+    cast to a restricted range. -/
+theorem boolean_widening_exact (shapes : RecordShapes)
+    (allowed : (shapes.integerFit (some u) (some v) explicit).promotion? = some d)
+    (source : shapes.scalar? u = some .boolean) (target : shapes.scalar? v = some b)
+    (right : b.intDomain? = some d) (dst : Representable d) (value : n = 0 ∨ n = 1) :
+    (IntOp.mk .cast IntDomain.word.rep d).eval (intWord n) (intWord n) = some (intWord n) ∧
+    (IntOp.mk .bits IntDomain.word.rep d).eval (intWord n) (intWord n) = some (intWord n) := by
+  have fits : d.contains n := by
+    by_cases inside : d.contains n
+    · exact inside
+    have left : Ty.boolean.intDomain? = none := rfl
+    unfold RecordShapes.integerFit at allowed
+    simp only [source,target,left,right] at allowed
+    rcases value with rfl | rfl <;> by_cases names : u = v <;> by_cases types : Ty.boolean = b <;>
+      simp [inside,names,types,Id.run,IntegerFit.promotion?] at allowed
+  have raw : InRange IntDomain.word.rep n := by rcases value with rfl | rfl <;> decide
+  simp [IntDomain.contains] at fits
+  have exactValue := cast_exact raw dst fits.1 fits.2
+  refine ⟨exactValue,?_⟩
+  simp +decide [IntOp.eval, IntFn.checked] at exactValue ⊢
+  exact exactValue.2
+
 /-- A byte set tests the word encoding of the completed subject. -/
 theorem encoded_subject (rep : IntRep) (raw : UInt64) :
     (IntOp.mk .bits rep .word).eval raw raw = some (intWord (rep.decode raw)) := by

@@ -115,13 +115,12 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
 
 private def Evaluator.binary (eval : Evaluator) (e : Expr) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
-  if op.text == "^" && ((← isBoolean dest) || (dest.isNone && (← bindingType e) == "bool")) then
-    let out ← dest.elim (freshSlot "bool") pure
-    let (x,y) ← Observe.group do
-      let x ← holdBefore lhs (← eval.input lhs (some "bool")) rhs
-      return (x,← eval.input rhs (some "bool"))
-    emit op.toSite ["bool-xor",out,x,y]
-    return out
+  if op.text == "^" && ((← isBoolean dest) || (← bindingType e) == "bool") then
+    return ← scalarResult op.toSite "bool" dest expected fun out => do
+      let (x,y) ← Observe.group do
+        let x ← holdBefore lhs (← eval.input lhs (some "bool")) rhs
+        return (x,← eval.input rhs (some "bool"))
+      emit op.toSite ["bool-xor",out,x,y]
   let mixed := commonArithmetic op.text
   let (x,y) ← eval.pair lhs rhs dest false mixed (IntegerOp.shift? op.text).isSome
   let (y,x) ← if mixed then
@@ -269,10 +268,10 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
         let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
         if r.implicit then
           let out ← match dest with | some out => pure out | none => freshSlot ty
-          readInteger e.site out (← eval.word e) r
+          readInteger e.site out (← eval.value e) r
           return out
         if let (.name t, some out, .checked) := (e,dest,r.fit) then
-          if r.referent?.isSome || shapes.isInteger from_ || (shapes.boolean from_ && shapes.needsConstructor ty) then
+          if r.referent?.isSome || shapes.isInteger from_ || shapes.boolean from_ then
             let src := visibleScalar (← get).calls.nominals from_
             conversionError t out ty s!"'{t.text}' has type {src}" t.text
   if e matches .field .. | .index .. then

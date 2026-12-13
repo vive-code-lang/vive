@@ -458,13 +458,12 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else
     contextualScalar e fun expected dst => do
       let ty := binaryType t lhs.term rhs.term (lhs.toInput.typeHint true) (rhs.toInput.typeHint true)
-      if t.text == "^" && ((← dst.mapM boolPlace) == some true || (dst.isNone && (← ty) == "bool")) then
-        let out ← result dst "bool"
-        let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" none) rhs.term
-        let b ← rhs.toInput.pass "bool" none
-        consumes [a]
-        effect t.toSite "bool-xor" [out, a.saved, b]
-        return out
+      if t.text == "^" && ((← dst.mapM boolPlace) == some true || (← ty) == "bool") then
+        return ← receiveNumber t.toSite "bool" dst expected fun out => do
+          let a ← holdBefore lhs.term (← lhs.toInput.pass "bool" none) rhs.term
+          let b ← rhs.toInput.pass "bool" none
+          consumes [a]
+          effect t.toSite "bool-xor" [out, a.saved, b]
       calculateTerms t lhs rhs dst expected
 
 private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Input)

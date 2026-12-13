@@ -395,6 +395,16 @@ def packedOrder (site : Site) (fmt : Surface.Frame.PackedLayout) (selector : Str
   mark site end_
 
 def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do
+  let shapes := (← read).source.environment.shapes
+  let boolean ← boolPlace src
+  if boolean && (← typeOf dst).any shapes.isWord then return ← effect site "bool-word" [dst,src]
+  let src ← if boolean then boolWord site src else pure src
+  if boolean && (((← typeOf dst).bind shapes.predicateForm?) matches some .literals) then
+    let done_ ← label
+    effect site "int.set" [dst,"0"]
+    effect site "eq" [src,"1"] (.otherwise done_)
+    effect site "int.set" [dst,"1"]
+    return ← mark site done_
   if promotion.any (·.unrestricted) then effect site "int.bits" [dst,src]
   else effect site "int.cast" [dst,src] .propagate
 

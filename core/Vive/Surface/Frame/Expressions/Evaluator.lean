@@ -281,7 +281,7 @@ def Evaluator.convertInteger (eval : Evaluator) (site : Site) (e : Expr) (ty : S
   if e matches .name .. | .field .. | .index .. then
     if (← bindingType e) == ty then return ← eval.value e dest expected
   let hint := if (e matches .call .. | .propagate ..) && !predicateSyntax e then some ty else none
-  let src ← eval.word e none hint
+  let src ← eval.value e none hint
   if dest.isNone && expected.getD ty == ty && (← placeType src) == some ty then return src
   scalarResult site ty dest expected fun dst => castInto site dst src
 

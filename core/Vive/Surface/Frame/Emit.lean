@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Call
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.State
 
 /-! Build a located procedure. Scopes restore lexical names, retain new
@@ -176,7 +177,23 @@ def freshSlot (ty : String) : Compile String := do
   localSlot n ty
   return n
 
+def boolWord (site : Site) (pred : String) : Compile String := do
+  let bits ← freshSlot "word"
+  emit site ["bool-word",bits,pred]
+  return bits
+
 def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
+  let s ← get
+  let typeOf := s.shapes.placeType? s.types
+  let boolean := (typeOf src).any s.shapes.boolean
+  if boolean && (typeOf dst).any s.shapes.isWord then return ← emit site ["bool-word",dst,src]
+  let src ← if boolean then boolWord site src else pure src
+  if boolean && (((typeOf dst).bind s.shapes.predicateForm?) matches some .literals) then
+    let done_ ← freshLabel
+    emit site ["int.set",dst,"0"]
+    emit site ["eq",src,"1","else",done_]
+    emit site ["int.set",dst,"1"]
+    return ← emit site [done_ ++ ":"]
   if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
   else emit site ["int.cast",dst,src,"?"]
 

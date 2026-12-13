@@ -421,7 +421,6 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
       | .integer r => readInteger t.toSite out result r
-      | .boolWord => emit t.toSite ["bool-word",out,result]
       | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {visibleScalar s.calls.nominals actual}"
       return #[out]
   if destinations.isEmpty then return published

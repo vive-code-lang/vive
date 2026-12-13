@@ -9,10 +9,11 @@ from caller import BYTE, Caller, SOURCE, VIVE, WORD, observe
 class NativeValues(Caller):
     def test_nominal_predicates(self):
         source = """domain Code = u8
+domain Full = 0..=word.max
 domain Active = 1..=1
 pub fn caller(ready:bool, n:word) -> value flag required:word
   code := Code(ready)
-  return word(code), word(Code(n > 40)), word(Active(n in [42 8])?)
+  return word(code), word(Full(n > 40)), word(Active(n in [42 8]))
 """
         fn = self.export(source, [c.c_bool, WORD])
         assert observe(fn, True, 8) == (1, 0, 1)
@@ -24,6 +25,23 @@ pub fn caller(ready:bool, n:word) -> value flag required:word
         for expr in ("true", "ready", "x == 0", "x + false", "true + 1"):
             self.source.write_text(f"domain Code = u8\nfn caller(ready:bool, x:Code):Code => {expr}\n")
             self.assert_rejected([VIVE, "check", self.source], "expects Code", "bool", "Use Code(")
+
+    def test_boolean_promotion(self):
+        fn = self.export("""type Bit = range<0,1,i16>
+fn echo(x:bool):bool => x
+fn sum(a b:u8):u8 => a + b
+pub fn caller(ready flip:bool) -> total echoed saved:word
+  x:u8 := ready ^ flip
+  y:u8 := echo(ready)?
+  total = word(sum(ready, x)?)
+  echoed = word(y)
+  bit:Bit := ready
+  saved = word(bit)
+""", [c.c_bool, c.c_bool])
+        assert observe(fn, True, False) == (2, 1, 1)
+        assert observe(fn, False, True) == (1, 0, 0)
+        assert observe(fn, True, True) == (1, 1, 1)
+        self.check_framed("renderedWorker")
 
     def test_product_predicates(self):
         fn = self.export("""record Tick enabled:bool level:f32 derive copy forget

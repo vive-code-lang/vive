@@ -356,7 +356,6 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
   let out ← result dst target
   match conversion with
   | .integer r => readInteger c.target.toSite out src r
-  | .boolWord => effect c.target.toSite "bool-word" [out, src]
   | .requiresCast _ => throw "call result requires a checked conversion"
   return [out]
 

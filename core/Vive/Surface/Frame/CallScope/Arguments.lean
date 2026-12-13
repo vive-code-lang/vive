@@ -61,7 +61,6 @@ def frameOperands (c : Callable) (slot : Source.Formal → String) : List String
 /-- Read a delivered value in its own type before converting it. -/
 inductive ResultConversion
   | integer (read : IntegerRead)
-  | boolWord
   | requiresCast (actual : String)
 
 /-- A taken input or a result retained on refusal keeps its declared place. -/
@@ -80,12 +79,11 @@ def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
   let some target ← dst.elim (pure hint) typeOf | return none
   let some actual ← typeOf src | return none
   if actual == target then return none
-  if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
   unless shapes.isInteger target do return none
   let r := shapes.integerRead resolve (some actual) (some target)
   if r.implicit then return some (target, .integer r)
   -- A hint may come from an enclosing checked conversion.
-  if dst.isSome && (r.fit matches .checked) && (r.referent?.isSome || shapes.isInteger actual) then
+  if dst.isSome && (r.fit matches .checked) && (r.referent?.isSome || shapes.isInteger actual || shapes.boolean actual) then
     return some (target, .requiresCast actual)
   return none
 

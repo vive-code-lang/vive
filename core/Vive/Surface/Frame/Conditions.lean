@@ -24,10 +24,11 @@ inductive PredicateForm where
 /-- Only unrestricted integer representations admit int.bits.
     A range can receive both outcomes as literals if both fit. -/
 def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
-  if shapes.boolean ty then return .literals
-  guard (shapes.fixedInteger ty)
-  let d ← shapes.integerDomain? ty
-  if d.unrestricted then return .bits
+  let scalar ← shapes.scalar? ty
+  if scalar matches .boolean then return .literals
+  guard (!(scalar matches .word))
+  let d ← scalar.intDomain?
+  if d.unrestricted && !(scalar matches .integer (.interval ..)) then return .bits
   guard (d.contains 0 && d.contains 1)
   return .literals
 

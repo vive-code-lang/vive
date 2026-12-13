@@ -41,11 +41,6 @@ private def byteSetBit (site : Site) (x : String) (masks : Array Nat) : Compile 
   emit site ["and",bit,bit,"1"]
   return bit
 
-def boolWord (site : Site) (pred : String) : Compile String := do
-  let bits ← freshWord
-  emit site ["bool-word",bits,pred]
-  return bits
-
 def integerPredicate (site : Site) (op x y : String) : Compile String := do
   let pred ← freshSlot "bool"
   emit site ["int." ++ op,pred,x,y]

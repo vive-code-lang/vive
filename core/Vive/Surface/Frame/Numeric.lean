@@ -63,9 +63,11 @@ def RecordShapes.needsConstructor (shapes : RecordShapes) (ty : String) :=
   let some a := shapes.scalar? u | return .checked
   let some b := shapes.scalar? v | return .checked
   if a == b then return .identity
-  if (b matches .integer (.interval ..)) || (!explicit && (nominalInteger a || nominalInteger b)) then return .checked
-  let some src := a.intDomain? | return .checked
+  if !explicit && (nominalInteger a || nominalInteger b) then return .checked
   let some dst := b.intDomain? | return .checked
+  let some src := a.intDomain? |
+    return if a == .boolean && dst.contains 0 && dst.contains 1 then .wider dst else .checked
+  if b matches .integer (.interval ..) then return .checked
   if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then
     if explicit || (src.rep.signed == dst.rep.signed && src.rep.bits ≤ dst.rep.bits && src != dst) then
       return .wider dst
