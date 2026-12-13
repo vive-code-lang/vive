@@ -57,6 +57,18 @@ def _namespace(src):
             src.replace(row[-3].end, row[-1].end, "")
 
 
+def _template_rows(src):
+    """Receiver selections in this file do not bind an importing caller."""
+    starts = set(src.trace("template_headers"))
+    if starts:
+        exported = False
+        for line, tokens in groupby(src.tokens, key=lambda t: t.line):
+            if next(tokens).column == 1:
+                exported = line in starts
+            if exported:
+                yield line
+
+
 def rewrite(src):
     _namespace(src)
     if not src.trace("methods"):
@@ -66,6 +78,7 @@ def rewrite(src):
             src.replace(offset, offset, ", ".join(map(str, values)) + ", ")
 
     physical = {i for i, kind in src.trace("calls") if kind == "receiver"}
+    templates = set(_template_rows(src))
     bound = set(src.trace("bound_methods"))
     exports = dict(src.bindings["exports"])
     by_name = defaultdict(set)
@@ -82,7 +95,7 @@ def rewrite(src):
         if offset in physical or not automatic:
             src.bindings["used"].append(owner)
             src.bindings["origins"].append([owner, origin])
-        if offset in physical:
+        if offset in physical or (not automatic and src.position(offset)[0] in templates):
             direct[offset].add((method, target, mode))
         else:
             by_name[method].add((offset, target, mode, automatic))
