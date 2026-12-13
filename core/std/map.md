@@ -193,6 +193,51 @@ pub fn peek<K,V>(map:&table.Map<K,V>, it:table.Values<K,V>@map) -> value:&V@map
   value = table.values_next(map,edit copy)?
 ```
 
+## Edit or extract a pair
+
+`table.filter(move map)` takes the map. Each successful `filter_next` returns
+a `FilterVisit<K,V>` and transfers the value to you. Borrow the key
+with `filter_key(&visit)`. To retain the pair, give the visit and
+either the original value or its replacement to `filter_keep`.
+To extract the pair, pass the visit to `filter_take`. It returns
+the original key and repairs the probe chain. Both paths return
+a `Filter<K,V>`. `filter_close` returns the map with all unvisited
+pairs intact.
+
+Choose `iter_mut` to edit values in bucket order without removing
+keys. It returns an `IterMut<K,V>`. Its `PairVisit<K,V>` lets you
+borrow the key. `values_mut` returns a `ValuesMut<K,V>` whose
+`ValueVisit<K,V>` hides the key. Both iterators support
+`iter_mut_len`, `iter_mut_next`, `iter_mut_put` and `iter_mut_close`.
+End every key loan and put back a value before closing the iterator.
+
+These helpers show what crosses a visit boundary. `extract_large`
+leaves the original value with the caller. If the key is too short,
+the caller also gets the visit back. `measure` ends the key loan
+before returning the supplied value to the same bucket.
+
+<!-- vive:check -->
+```vive
+import std.map as table
+
+pub fn extract_large<V>(
+  take visit:table.FilterVisit<owner,V>, minimum:word
+) -> scan:table.Filter<owner,V>, key:owner ! visit
+  guard table.filter_key(&visit).len >= minimum
+  scan, key = table.filter_take(move visit)
+
+pub fn measure<V>(
+  take visit:table.PairVisit<owner,V>, take value:V
+) -> it:table.IterMut<owner,V>, size:word ! visit value
+  n := table.iter_mut_key(&visit).len
+  it = table.iter_mut_put(move visit value)?
+  size = n
+```
+
+See [filtering](../bench/map-filter/README.md) and
+[mutable iteration](../bench/map-mut/README.md) for complete walks
+and allocation-refusal examples.
+
 ## Check a word operation
 
 The [example callers](../tests/integration/tooling/hash.vive) exercise

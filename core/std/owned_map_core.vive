@@ -216,39 +216,31 @@ namespace map_filter
   # can only bring an unvisited resident to the current hole.
 
   pub fn next<K,V> take scan -> visit value ! scan
-    unpack scan ..
-    if left != 0
+    with move scan as ..
+      guard left != 0
       if pos > mask
         pos = mask
-        boundary:
-        slots.has cells pos else advance
-        pos = pos -% 1 & mask
-        goto boundary
-        advance:
+        while try slots.has(cells, pos)
+          pos = pos -% 1 & mask
         pos = pos +% 1 & mask
-      slots.take cells pos bucket else advance
+      while !try slots.take(cells, pos, bucket)
+        pos = pos +% 1 & mask
       unpack bucket ..
       left -%= 1
       pack scan ..
       pack visit ..
-      return
-    pack scan ..
-    fail
 
-  pub fn key<K,V> edit visit:&HashMapFilterVisit<K,V> -> key:&K => &visit.key
+  pub fn key<K,V> visit:&HashMapFilterVisit<K,V> -> key:&K@visit => &visit.key
 
   pub fn keep<K,V> take visit value -> scan ! visit value
     let bucket:HmBucket<K,V>
     with move visit as ..
-      unpack scan ..
-      pack bucket ..
-      if try slots.put(cells, pos, bucket)
+      with edit scan as ..
+        pack bucket ..
+        if !try slots.put(cells, pos, bucket)
+          unpack bucket ..
+          fail
         pos = pos +% 1 & mask
-        pack scan ..
-        return
-      unpack bucket ..
-      pack scan ..
-      fail
 
   # The value stays with the caller. Return the matching original key and
   # inspect this same position again if deletion moved another resident here.
@@ -278,8 +270,10 @@ fn hm_iter_mut<K,V,M> take map -> iter:HashMapIterMut<K,V,M> ! map
   pack scan ..
   pack iter scan
 
-static for kind typeName in [iter Key, values Only]
-  pub fn map_{kind}_mut<K,V> take map -> iter:HashMapIterMut<K,V,Map{typeName}Values> ! map
+static for kind mode item in [iter Key Pair, values Only Value]
+  pub type HashMap{item}sMut<K,V> = HashMapIterMut<K,V,Map{mode}Values>
+  pub type HashMap{item}Visit<K,V> = HashMapMutEntry<K,V,Map{mode}Values>
+  pub fn map_{kind}_mut<K,V> take map -> iter:HashMap{item}sMut<K,V> ! map
     invoke hm_iter_mut map iter?
 
 namespace map_iter_mut
@@ -300,7 +294,7 @@ namespace map_iter_mut
       pack visit ..
       pack entry visit
 
-  pub fn key<K,V> edit entry:&HashMapMutEntry<K,V,MapKeyValues> -> key:&K => &entry.state.key
+  pub fn key<K,V> entry:&HashMapPairVisit<K,V> -> key:&K@entry => &entry.state.key
 
   # The map stays inaccessible until the original or replacement value occupies
   # the visited bucket again. The resident key never leaves the private entry.
@@ -310,8 +304,8 @@ namespace map_iter_mut
       pack iter scan
 
   pub fn close<K,V,M> take iter:HashMapIterMut<K,V,M> -> map ! iter
-    with move iter as scan
-      invoke map_filter_close .. ?
+    unpack iter scan
+    map = map_filter_close(move scan)
 
 # One private ticket per selected position keeps its original key, hash and
 # bucket until the caller returns the values. Empty query positions stay empty.
