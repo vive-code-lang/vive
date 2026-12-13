@@ -67,9 +67,8 @@ def shapes : Rules := ValueShapes.operators ++ [
   ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("frame-primary",contextual), ("frame-primary",bracket),
-  ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-set-member",ref "code-number"),
-  ("logical-set-member",literal "-" ⋅ Rule.token "INT"),
-  ("logical-set-member",Rule.token "IDENT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
+  ("logical-values",value), ("logical-set-member",ref "logical-bound"),
+  ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
   ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),
   ("frame-value-argument",labeled), ("frame-value-arguments",arguments)]

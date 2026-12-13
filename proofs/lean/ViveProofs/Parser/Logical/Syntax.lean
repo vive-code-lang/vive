@@ -10,41 +10,33 @@ open Grammar.Rule (ref literal many optional alt)
 open Grammar.Angles (Supplies)
 local infixr:60 " ⋅ " => Rule.seq
 
-private theorem set_item (forms : Supplies g shapes) (val : SetValue (token s) (advance s) x t) :
-    AngleSyntax g setItem s t := by
-  cases val with
-  | negative sign integer =>
-    have n : AngleSyntax g (Rule.token "INT") (advance s) (advance (advance s)) :=
-      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,integer⟩)
-    exact ((AngleSyntax.literal sign).seq n).grant (forms.get _ _ (by simp [shapes]))
-  | number _ integer =>
-    have tok : AngleSyntax g (Rule.token "INT") s (advance s) :=
-      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,integer⟩)
-    have number := tok.grant (forms.get "code-number" _ (by simp [shapes]))
-    exact number.grant (forms.get _ _ (by simp [shapes]))
-  | name _ valid _ =>
-    have tok : AngleSyntax g (Rule.token "IDENT") s (advance s) := .lexical valid
-    exact tok.grant (forms.get "logical-set-member" _ (by simp [shapes]))
-
-private theorem members (forms : Supplies g shapes) (all : Steps Element xs s ys t) :
-    ∃ u v, AngleSyntax g setItem s u ∧ AngleSyntax g (many nextItem) u v ∧ AngleSyntax g (literal "]") v t := by
+private theorem members (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (all : Steps (Element child) xs s ys t) :
+    Span s t ∧ ∃ u v, AngleSyntax g setItem s u ∧ AngleSyntax g (many nextItem) u v ∧
+      AngleSyntax g (literal "]") v t := by
+  have rule := forms.get "logical-set-member" (ref "logical-bound") (by simp [shapes])
   induction all with
   | done stop =>
     cases stop with
-    | last val close => exact ⟨_,_,set_item forms val,.none,.literal close⟩
+    | last val close =>
+      obtain ⟨a,item⟩ := read.chain 5 (by decide) scope val
+      exact ⟨a.trans .advance,_,_,(item.bound forms).grant rule,.none,.literal close⟩
   | more one _ ih =>
     cases one with
     | more val comma =>
-      obtain ⟨_,_,first,rest,close⟩ := ih
-      exact ⟨_,_,set_item forms val,((AngleSyntax.literal comma).seq first).more rest,close⟩
+      obtain ⟨a,item⟩ := read.chain 5 (by decide) scope val
+      obtain ⟨b,_,_,first,rest,close⟩ := ih (scope.next a).advance
+      exact ⟨(a.trans .advance).trans b,_,_,(item.bound forms).grant rule,
+        ((AngleSyntax.literal comma).seq first).more rest,close⟩
 
-private theorem elements (forms : Supplies g shapes) (h : Elements lhs s xs t) :
-    AngleSyntax g (optional list ⋅ literal "]") s t := by
+private theorem elements (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (h : Elements child lhs s xs t) :
+    Span s t ∧ AngleSyntax g (optional list ⋅ literal "]") s t := by
   cases h with
-  | empty close => exact AngleSyntax.absent.seq (AngleSyntax.literal close)
+  | empty close => exact ⟨.advance,AngleSyntax.absent.seq (AngleSyntax.literal close)⟩
   | items _ vals =>
-    obtain ⟨_,_,first,rest,close⟩ := members forms vals
-    exact (first.seq rest).present.seq close
+    obtain ⟨a,_,_,first,rest,close⟩ := members read forms scope vals
+    exact ⟨a,(first.seq rest).present.seq close⟩
 
 private theorem member_syntax (read : Children g body child) (forms : Supplies g shapes) (op lhs) :
     Produces g body (Membership child op lhs) (alt (ref "logical-membership-set") interval) := by
@@ -54,8 +46,9 @@ private theorem member_syntax (read : Children g body child) (forms : Supplies g
     have one : AngleSyntax g bytes s (advance s) := .lexical (scope.bytes .refl quote)
     exact ⟨.advance,(one.grant (forms.get _ _ (by simp [shapes]))).left⟩
   | list bracket vals =>
-    have tree := (AngleSyntax.literal bracket).seq (elements forms vals)
-    exact ⟨Span.advance.trans vals.span,(tree.grant (forms.get _ set (by simp [shapes]))).left⟩
+    obtain ⟨span,items⟩ := elements read forms scope.advance vals
+    have tree := (AngleSyntax.literal bracket).seq items
+    exact ⟨Span.advance.trans span,(tree.grant (forms.get _ set (by simp [shapes]))).left⟩
   | range _ _ lo dots hi =>
     obtain ⟨a,left⟩ := read.chain 5 (by decide) scope lo
     obtain ⟨b,right⟩ := read.chain 5 (by decide) (scope.next a).advance hi

@@ -39,15 +39,6 @@ abbrev Parser.replacement (dotted : Bool) (prior : Expr) (rhs : Parse Expr) : Pa
   let op ← assignmentOp dotted
   return updated op prior (← rhs)
 
-def Parser.setMember (t : Token) : Parse Expr := do
-  if t.text == "-" then
-    let n ← take
-    return .unary t (.literal n (← number n))
-  if t.text.front.isDigit then return .literal t (← number t)
-  let member ← if validName t.text then openedLiteral? t else pure none
-  let some literal := member | syntaxError t "expected a literal set member"
-  return literal
-
 /-- The range head already matched a projected identifier. Resolve its
     place in the caller, including a local with a keyword spelling. -/
 def Parser.rangeSource : Parse Expr := do
@@ -279,7 +270,7 @@ mutual
       let mut args := #[lhs]
       unless ← accept "]" do
         repeat
-          args := args.push (← Parser.setMember (← take))
+          args := args.push (← expression 5)
           if ← accept "]" then break
           expect ","
       return .call {op with text := "in []"} args

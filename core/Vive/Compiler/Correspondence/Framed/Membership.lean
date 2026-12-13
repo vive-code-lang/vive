@@ -57,10 +57,7 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
   let x :: rest := args | none
   match kind, rest with
   | "in []", vals =>
-    let keys ← vals.mapM fun a => match a.term with
-      | .literal _ n => some (n : Int)
-      | .unary { text := "-", .. } (.literal _ n) => some (-(n : Int))
-      | _ => none
+    let keys ← vals.mapM fun a => (Surface.Frame.StaticWord.setMember "" a.term).toOption
     return (x, .words keys)
   | kind, [lo, hi] => return (x, .bounds lo hi (← Surface.inclusiveRange? kind))
   | "in bytes", [lit] =>

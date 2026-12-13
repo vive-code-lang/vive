@@ -245,31 +245,49 @@ def Constant.condition (v : Constant) (path : String) (at_ : Site) : Except Stri
   if v.boolean then pure (v.number != 0) else expectedBool path at_
 
 /-- Check both arms without evaluating either. Numeric operations in an
-    unselected arm cannot refuse. Named operands supply mask conditions. -/
-def isBoolean : Expr → Except Site Bool
+    unselected arm cannot refuse. After lexical resolution a closed
+    expression cannot reinterpret a place as a type or family name. -/
+def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
+  match e with
   | .boolean .. => pure true
+  | .literal .. => pure false
   | .unary op x => do
-    let b ← isBoolean x
+    let b ← isBoolean x closed
     if op.text == "!" && !b then throw x.site
     return op.text == "!"
   | e@(.binary op x y) => do
-    let a ← isBoolean x
-    let b ← isBoolean y
+    let a ← isBoolean x closed
+    let b ← isBoolean y closed
     if op.text == "&&" || op.text == "||" then
       unless a do throw x.site
       unless b do throw y.site
     if op.text == ":" && !b then throw y.site
     return predicateSyntax e || (op.text == "^" && a && b)
   | .call t args => do
-    let types ← args.attach.mapM fun arg => isBoolean arg.val
+    let types ← args.attach.mapM fun arg => isBoolean arg.val closed
     if t.text == "if word" then
       unless types[0]! do throw args[0]!.site
       return types[1]! && types[2]!
-    return membership t.text
-  | _ => pure false
-termination_by e => sizeOf e
+    if membership t.text then return true
+    if closed && (integer? t.text).isNone then throw t.toSite
+    return false
+  | _ => if closed then throw e.site else pure false
+termination_by sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
+
+/-- The caller has already resolved lexical names. A set element has
+    the same value regardless of the subject's width. -/
+def setMember (path : String) (e : Expr) : Except String Int := do
+  match e with
+  | .literal t n =>
+    if n ≥ UInt64.size then failAt path t.toSite "S_SYNTAX" "integer does not fit in a word"
+    return n
+  | .unary {text := "-", ..} (.literal _ n) => return -(n : Int)
+  | _ =>
+    if let .error site := isBoolean e true then
+      failAt path site "S_SYNTAX" "expected a literal set member or a constant integer expression"
+    eval path e.site (plan (.pure (.ok {})) path e)
 
 /-- Read the same expression grammar used for a logical procedure. -/
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do

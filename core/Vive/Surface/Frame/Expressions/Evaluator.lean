@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions.Capture
+import Vive.Surface.Frame.Family.StaticWord
 
 /-! Evaluate typed operands, predicates and applications in source order. -/
 
@@ -126,21 +127,17 @@ def Evaluator.memberWord (eval : Evaluator) (subject : Expr) : Compile String :=
   if (← placeType x).any (← get).shapes.fixedInteger then return ← promoteInteger subject.site x "word" .word
   return x
 
-/-- Set members are literals. The subject is the only expression that
-    can edit state, and its signed type gives negative literals their context. -/
+/-- Only the subject can edit state. Reduce each member to a constant
+    before testing it in the subject's signed or unsigned domain. -/
 def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
   let subject := args[0]!
   let signed := (← get).shapes.signedInteger (← bindingHint true subject)
   let x ← if signed then eval.word subject else eval.memberWord subject
+  let path := (← get).cursor.path
   let members ← (args.extract 1 args.size).mapM fun e => do
-    match e with
-    | .literal t n =>
-      if n > wordMax then problem t "integer does not fit in a word"
-      return toString n
-    | .unary t@{text := "-", ..} (.literal _ n) =>
-      if !signed && n != 0 then problem t "a negative set member needs a signed subject"
-      return toString (-(n : Int))
-    | _ => problem (e.site.token "") "expected an integer set member"
+    let v ← StaticWord.setMember path e
+    if !signed && v < 0 then problem (e.site.token "") "a negative set member needs a signed subject"
+    return toString v
   return (signed,x,members)
 
 def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)

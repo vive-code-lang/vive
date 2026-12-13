@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Names
 import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Frame.Family.StaticWord
 
-/-! Membership queries retain the original literal collection. The
+/-! Membership queries retain the original constant expressions. The
     lexical evaluator supplies the names of computed endpoints. -/
 namespace Vive.Compiler.Correspondence.Framed.Collection
 open Surface (Expr)
@@ -30,11 +31,15 @@ def literal : Expr → Option Nat
   | .unary {text := "-", ..} (.literal _ 0) => some 0
   | _ => none
 
+def constantMember? (e : Expr) : Option Nat := do
+  let .ofNat n ← (Surface.Frame.StaticWord.setMember "" e).toOption | none
+  return n
+
 def written (e : Expr) (style : Style α β) : Option (Pattern α β) := do
   let .call op args := e | none
   let _ :: rest := args.toList | none
   match op.text,rest,style with
-  | "in []",xs,.words jump => return .words (← xs.mapM literal) jump
+  | "in []",xs,.words jump => return .words (← xs.mapM constantMember?) jump
   | kind,[_,_],.bounds lo hi => return .bounds lo hi (← Surface.inclusiveRange? kind)
   | kind,[a,b],.constants => return .constants (← literal a) (← literal b) (← Surface.inclusiveRange? kind)
   | "in bytes",[.name t],.bytes layout =>
@@ -50,12 +55,12 @@ structure Site where
   yes : String
   no : String
 
-theorem literals_mem (xs : List Expr) (got : xs.mapM literal = some keys) :
-    k ∈ keys ↔ ∃ item ∈ xs, literal item = some k := by
+private theorem keys_mem (xs : List Expr) (got : xs.mapM constantMember? = some keys) :
+    k ∈ keys ↔ ∃ item ∈ xs, constantMember? item = some k := by
   induction xs generalizing keys with
   | nil => cases got; simp
   | cons x xs ih =>
-    cases head : literal x <;> cases tail_ : xs.mapM literal <;> simp [List.mapM_cons,head,tail_] at got
+    cases head : constantMember? x <;> cases tail_ : xs.mapM constantMember? <;> simp [List.mapM_cons,head,tail_] at got
     subst keys
     simp only [List.mem_cons,ih tail_]
     constructor
@@ -68,7 +73,7 @@ theorem literals_mem (xs : List Expr) (got : xs.mapM literal = some keys) :
 
 theorem written_keys {e : Expr} {style : Style α β} (got : written e style = some (.words keys tail_)) :
     ∃ op args subject xs, e = .call op args ∧ op.text = "in []" ∧ args.toList = subject :: xs ∧
-      ∀ k, k ∈ keys ↔ ∃ item ∈ xs, literal item = some k := by
+      ∀ k, k ∈ keys ↔ ∃ item ∈ xs, constantMember? item = some k := by
   unfold written at got
   split at got
   · rename_i op args
@@ -78,7 +83,7 @@ theorem written_keys {e : Expr} {style : Style α β} (got : written e style = s
       · rename_i end_ tag
         obtain ⟨_,h,eq⟩ := Option.bind_eq_some.mp got
         cases eq
-        exact ⟨_,_,_,_,rfl,tag,row,fun _ => literals_mem _ h⟩
+        exact ⟨_,_,_,_,rfl,tag,row,fun _ => keys_mem _ h⟩
       · simp [Option.bind_eq_some] at got
       · simp [Option.bind_eq_some] at got
       · simp [Option.bind_eq_some] at got

@@ -1184,10 +1184,14 @@ Both arms must fit the destination type. Without one, integer choices follow the
 An integer membership test evaluates its subject once. The subject
 can have a built-in integer type or a declared integer domain.
 
-- In a literal list, each member of a signed set must fit the subject’s
-  representation. For example, `x in [-128 0 127]` covers the endpoints
-  of `i8` and zero. Keep each minus sign next to its digits. Unsigned
-  subjects accept word literals. Both kinds accept `-0` as zero.
+- In a list, each member is an integer constant. Write `x in [-128 0 127]`
+  for the endpoints of `i8` and zero. A list of literals, opened code
+  names or static bindings can use spaces. Keep each minus sign next to
+  its digits. Use commas for expressions. For example, `x in [u8(255) +% 1, 7]`
+  tests for zero or seven. Each expression uses the same integer widths
+  and overflow rules as a static initializer. Signed subjects require
+  every member to fit their representation. Unsigned subjects accept
+  any word value. Both accept `-0` as zero.
 - `x in lo..hi` tests `lo ≤ x < hi`. `x in lo..=hi` includes the upper
   endpoint. Both evaluate `x`, `lo`, then `hi`. A reversed interval is
   empty. A literal bound can lie outside the subject’s declared interval.
@@ -3236,8 +3240,8 @@ logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
 logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
-(* A bare identifier here must resolve to an opened code member. *)
-logical-set-member = code-number | IDENT | "-", INT ;
+(* Set members must reduce to integer constants. *)
+logical-set-member = logical-bound ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"

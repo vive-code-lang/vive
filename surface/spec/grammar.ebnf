@@ -313,8 +313,8 @@ logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
 logical-body-results = logical-results | "if", logical-condition, "then", logical-results, "else", logical-results ;
-(* A bare identifier here must resolve to an opened code member. *)
-logical-set-member = code-number | IDENT | "-", INT ;
+(* Set members must reduce to integer constants. *)
+logical-set-member = logical-bound ;
 (* A flat list uses a gap between each pair of cells on the same row. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"

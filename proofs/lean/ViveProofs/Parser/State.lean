@@ -9,16 +9,6 @@ open scoped Pass.Recursion
 
 abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
 
-private theorem advances_literal? (t : Token) : Advances (openedLiteral? t) := by
-  unfold openedLiteral?
-  apply Advances.bind _ _ Advances.get
-  intro _
-  split <;> cursor_motion advances_useMember
-
-theorem advances_setMember (t : Token) : Advances (Vive.Surface.Parser.setMember t) := by
-  unfold Vive.Surface.Parser.setMember
-  cursor_motion advances_literal?, advances_number, Option.forall, and_self
-
 private theorem all_admissible {α β : Type} [CCPO β] {P : β → Prop} (h : admissible P) :
     admissible (fun f : α → β => ∀ a, P (f a)) :=
   admissible_pi_apply (fun _ => P) (fun _ => h)
@@ -61,7 +51,7 @@ theorem advances_selected (base field logical read) (ok : Advances read) :
 
 scoped macro "parser_motion" "[" extra:term,* "]" : tactic =>
   `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall, advances_setMember, advances_operandLabel, advances_arguments,
+    advances_application, advances_heads, advances_recordCall, advances_operandLabel, advances_arguments,
     advances_brackets, advances_braces, advances_arms, advances_located, advances_returned, advances_selected, $[$extra:term],*)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/

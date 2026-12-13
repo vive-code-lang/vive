@@ -49,10 +49,12 @@ pub fn caller(ok:bool) -> converted direct calls:word
 pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
   n := Count(key)?
   low := Count(2)
+  static zero := u8(255) +% 1
+  guard 0 in [zero 3]
   guard n in 0..10
   guard u8(1) in (255 +% 1)..=1
   guard !((-1) in b"\xff")
-  return x in [0 0xffffffffffffffff], n in low..10, ch in b"A\xff"
+  return x in [zero, ~u64(0)], n in low..10, ch in b"A\xff"
 """
         fn = self.export(src, [WORD, WORD, c.c_int16])
         assert observe(fn, 2**64 - 1, 9, 255) == (1, 1, 1)
