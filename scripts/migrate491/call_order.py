@@ -3,6 +3,8 @@ from collections import defaultdict
 import re
 from textwrap import indent
 
+from .methods import receiver_call
+
 
 def _split(tokens, marks):
     depth, start = 0, 0
@@ -36,13 +38,14 @@ def _arguments(tokens):
     return args, []
 
 
-def _rewrite(src, offset, event, tokens, names):
-    args, suffix = _arguments(tokens)
+def _rewrite(src, offset, event, args, suffix, names, receiver):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
     computed = event["late"] or last_copy > 0 or any(kind in ("value", "selected") for kind, _ in fields)
     computed |= any(t.text == "(" for arg in args for t in arg)
-    if computed and len(args) != len(fields):
+    # A receiver at position zero is independent of any later defaults or forwarding.
+    only_receiver = receiver and last_copy == 1 and not (event["late"] or event["tested"])
+    if computed and not only_receiver and len(args) != len(fields):
         raise ValueError("bind the computed arguments of this expanded call explicitly")
     if last_copy and not (event["late"] or event["tested"]):
         # Later expressions can run at the call after the required field reads.
@@ -87,7 +90,7 @@ def _rewrite(src, offset, event, tokens, names):
             hold(arg, "", required=True)
             continue
         if kind == "value":
-            hold(arg, ty, required=True)
+            hold(arg, "" if receiver and i == 0 else ty, required=True)
             continue
         if not arg or arg[-1].text != "]":
             continue
@@ -127,11 +130,10 @@ def _rewrite(src, offset, event, tokens, names):
     _stage(src, offset, suffix, steps, moves, valid)
 
 
-def _residents(src, offset, event, tokens, _names):
+def _residents(src, offset, event, args, suffix, _names, _receiver):
     simple, rows = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
-    args, suffix = _arguments(tokens)
     operands = ",".join("".join(t.text for t in arg) for arg in args)
     checks = []
     for kind, store, index in rows:
@@ -174,13 +176,17 @@ def _stage(src, offset, suffix, steps, moves, checks):
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
 
+    # Render inside enclosing rewrites, such as a method expanded to a direct call.
+    lifted = {}
+    for a, b, value in moves:
+        def move(render, span=(a, b), name=value):
+            lifted[span] = render(*span)
+            return name
+        src.replace(a, b, move, order=-1)
+
     def replacement(render):
-        before = [margin + text + (render(a, b) if b else "") for text, a, b in steps]
-        at, chunks = start, []
-        for a, b, value in moves:
-            chunks.extend((render(at, a), value))
-            at = b
-        body = "".join(chunks) + render(at, stop)
+        body = render(start, stop)
+        before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
         if wrap:
             for condition in reversed(checks):
                 body = margin + "if " + condition + "\n" + indent(body, "  ")
@@ -198,6 +204,7 @@ def rewrite(src):
     events.extend((at, _residents, e) for at, e in src.trace("resident_order"))
     if not events:
         return
+    receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
     rows = defaultdict(list)
     names = set()
     for token in src.tokens:
@@ -210,9 +217,21 @@ def rewrite(src):
                 src.review(at, "expanded calls need different argument snapshots")
             continue
         seen[at] = event
-        tokens = [t for t in rows[src.position(at)[0]] if t.start >= at]
+        row = rows[src.position(at)[0]]
         try:
-            stage(src, at, event, tokens, names)
+            i = next(j for j, token in enumerate(row) if token.start >= at)
+            receiver = None
+            if method := receivers.get(at):
+                site = receiver_call(row, i, method)
+                if not site:
+                    raise ValueError("write the receiver as the first argument of this call")
+                begin, member, i = site
+                receiver = row[begin:member - 1]
+                at = row[begin].start
+            args, suffix = _arguments(row[i:])
+            if receiver:
+                args = [receiver, *args] if args != [[]] else [receiver]
+            stage(src, at, event, args, suffix, names, receiver)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:

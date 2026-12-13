@@ -5,9 +5,8 @@ from itertools import groupby
 from .calls import after_type_args
 
 
-def _direct(src, i, method, target, mode, physical):
-    """Move a selected place to the first input, retaining nested edits."""
-    ts = src.tokens
+def receiver_call(ts, i, method):
+    """Locate the receiver, selected member and argument list in written source."""
     if i and ts[i - 1].text == ".":
         # Indexed calls carry the member's site. Walk back through fields
         # and balanced subscripts, including nested calls in an index.
@@ -26,9 +25,18 @@ def _direct(src, i, method, target, mode, physical):
         while member + 2 < len(ts) and ts[member + 1].text == ".":
             member += 2
     if i < 0 or i == member or ts[member].text != method:
-        src.review(ts[member].start, f"write an explicit call to {target}")
+        return None
+    return i, member, after_type_args(ts, member + 1)
+
+
+def _direct(src, i, method, target, mode, physical):
+    """Move a selected place to the first input, retaining nested edits."""
+    ts = src.tokens
+    site = receiver_call(ts, i, method)
+    if not site:
+        src.review(ts[i].start, f"write an explicit call to {target}")
         return
-    args = after_type_args(ts, member + 1)
+    i, member, args = site
     if args + 1 >= len(ts) or ts[args].text != "(":
         src.review(ts[member].start, f"write an explicit argument list for {target}")
         return
