@@ -8,7 +8,9 @@ The [MD5 module](../../std/md5.vive) implements the RFC 1321 byte-message transf
 | `md5_update(ctx, input)` | Input bytes consumed, including zero |
 | `md5_final(ctx, digest)` | 16 output bytes |
 
-The caller owns an 88-byte context and a separate 16-byte digest. Each native byte view is passed as a pointer and byte length. Each function returns a success flag and writes its scalar result through the final argument. Pass chunks in order; updates may split any byte position. Full blocks are processed from their input view. The context holds the four little-endian chaining words, the 64-bit byte count, and up to 63 input bytes. Finalization uses that space for padding, so initialize the context again before starting another stream.
+The caller supplies an 88-byte context and a separate 16-byte digest. Pass both as plain `mutbytes` arguments. The functions borrow the views and write to their backing storage. In C, each view is a pointer and byte length. Each function returns a success flag and writes its scalar result through the final argument.
+
+Pass chunks in order. Updates may split the input at any byte. Full blocks are processed from their input view. The context holds the four little-endian chaining words, the 64-bit byte count and up to 63 input bytes. Finalization uses that space for padding, so initialize the context again before starting another stream.
 
 ## Check one digest
 
@@ -18,4 +20,4 @@ From `core/`, after building the [Core tools](../README.md), run the reference f
 lake env lean --run bench/md5/Reference.lean
 ```
 
-Success reports that the full and split RFC messages, refusal and zero attempted allocations passed. For the native media checks, fetch the test driver with `./benchmarks/bench inputs ffmpeg` from the repository root. Set `FFMPEG` to the path to the pinned FFmpeg 8.1.1 executable with its companion `ffprobe` alongside it. Run `python3 bench/md5/check.py --reference "$FFMPEG"` from `core/`. The native checker aborts on any owned allocation. It checks seven published RFC vectors, the one-million-`a` message, 671 splits around the padding boundary, 35 seeded streams and refusal without changes to caller data. It also reads STREAMINFO from five seekable FFmpeg 8.1.1 files and compares the decoded PCM and checksum, covering empty, mono, stereo, 16-bit, 24-bit and multiframe streams. [Recorded native results](results.json)
+Success reports that the full and split RFC messages, refusal and zero attempted allocations passed. For the native media checks, fetch the test driver with `./benchmarks/bench inputs ffmpeg` from the repository root. Set `FFMPEG` to the path to the pinned FFmpeg 8.1.1 executable with its companion `ffprobe` alongside it. The build needs FLAC and the raw `s16le` and `s24le` PCM formats. Run `python3 bench/md5/check.py --reference "$FFMPEG"` from `core/`. The native checker aborts on any owned allocation. It checks seven published RFC vectors, the one-million-`a` message, 671 splits around the padding boundary, 35 seeded streams and refusal without changes to caller data. It also reads STREAMINFO from five seekable FFmpeg 8.1.1 files and compares the decoded PCM and checksum, covering empty, mono, stereo, 16-bit, 24-bit and multiframe streams. [Recorded native results](results.json)
