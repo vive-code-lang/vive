@@ -45,9 +45,10 @@ private def columns (decl : Declaration) : Except String (Array Column) := do
 
 def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String Surface.Frame.Tables := do
   let mut tables := tables
-  for field in ← columns decl do
-    let some (name,kind) := field.numericTable? | decl.header.problem "expected a numeric table"
-    tables := tables.insert name kind
+  for col in ← columns decl do
+    let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
+    let key := if let ["table",root] := decl.words then (Surface.ColumnName.mk root col.field).qualified else name
+    tables := tables.insert key kind
   return tables
 
 /-- Keep the original source row for every cell and the original visibility
@@ -68,12 +69,15 @@ def expand (decl : Declaration) : Except String (Array Declaration) := do
       contents := contents.modify j (·.push {row with content := .text bits})
   let mut result := #[]
   for (col,rows) in fields.zip contents do
+    let selector : Surface.ColumnName := ⟨decl.words[1]!,col.field⟩
+    let col := if flat then col else {col with name := selector.worker}
     let some d := col.table decl.header rows | decl.header.problem "expected a numeric table"
     let ty := match col.encoding with
       | .floating p => p.spelling
       | _ => d.words[2]!
     let visibility := if decl.isPrivate then ["private"] else []
-    result := result.push {d with header := {d.header with content := .text (visibility ++ d.words)}, tableType? := some (.cell ty)}
+    let sourceName? := if flat then none else some selector.qualified
+    result := result.push {d with header := {d.header with content := .text (visibility ++ d.words)},tableType? := some (.cell ty),sourceName?}
   return result
 
 def read (row : Rows.Row) (decl : Declaration) : Except String (Array Declaration) := do

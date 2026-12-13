@@ -94,7 +94,7 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   if let ["import","proc",name] := d.words then
     return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
   if let "table" :: name :: _ := d.words then
-    let key := names.own.tables.getD name name
+    let key := names.own.tables.getD (d.sourceName?.getD name) name
     let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
     let tableType? := d.tableType?.map fun
       | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width

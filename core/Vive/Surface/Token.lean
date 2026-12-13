@@ -27,6 +27,11 @@ structure ColumnName where
 def ColumnName.table (col : ColumnName) := col.family ++ "_" ++ col.field
 def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 
+/-- The last underscore starts the label or, for a label with underscores,
+    its decimal length. An identifier cannot start with a digit. -/
+def ColumnName.worker (col : ColumnName) :=
+  if col.field.contains '_' then s!"{col.table}_{col.field.length}" else col.table
+
 /-- Resolved names retain their authored spelling, the private binding of
     a literal selector, or the family and field of a declared column. -/
 inductive TokenRole where

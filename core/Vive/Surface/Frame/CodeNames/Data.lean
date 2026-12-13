@@ -66,9 +66,7 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     return some {target := root, kind, cache? := some root.text}
   let bound := if root.isColumn then codes.provider? root.text else none
   let some group := bound <|> codes.group? root.text | do
-    -- Positional tables export each column as a numeric worker.
-    let qualified := root.text ++ "." ++ field
-    let target := {root with text := if (known qualified).isSome then qualified else root.text ++ "_" ++ field}
+    let target := {root with text := (ColumnName.mk root.text field).qualified}
     let some kind := known target.text | return none
     if kind matches .bytes _ then return none
     return some {target,kind}

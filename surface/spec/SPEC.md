@@ -2194,6 +2194,10 @@ and gives `low` and `high` type `u32`. An unresolved name still
 requires a type. A new
 `columns:` replaces the selection, and an empty one clears it.
 Imports and archives expose the resolved schema.
+Index a numeric column with `table.label[i]`. The table name and
+column label remain separate identifiers. For example, `A_B.x[i]`
+and `A.B_x[i]` select different columns. Neither creates a source
+binding named `A_B_x`.
 
 A floating column uses `f32` or `f64`. Each cell in a code family or
 numeric table accepts a decimal such as `16`, `-0.0` or `1e3`, or

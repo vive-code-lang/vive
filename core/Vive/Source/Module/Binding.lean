@@ -120,12 +120,11 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       let id ← match own.tables[n]? with
         | some id => pure id
         | none =>
-          let some root := ns.own.tables.keys.find? (fun k => n.startsWith (k ++ "_")) | continue
-          let field := n.drop (root.length+1)
-          let column := root ++ "." ++ field
-          let id := ns.own.tables[root]! ++ "_" ++ field
-          own := {own with tables := (own.tables.insert n id).insert column id}
-          if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert column id}
+          let [root,field] := n.splitOn "." | continue
+          let some parent := ns.own.tables[root]? | continue
+          let id := (Surface.ColumnName.mk parent field).worker
+          own := {own with tables := own.tables.insert n id}
+          if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert n id}
           pure id
       let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
       tables := tables.insert id kind

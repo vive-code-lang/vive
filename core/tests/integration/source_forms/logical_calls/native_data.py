@@ -146,6 +146,22 @@ pub fn caller(rows:mutview<Cell>) -> first second cursor
         assert observe(fn, rows, 3) == (5, 5, 2)
         assert list(rows) == [5, 10, 8, 5, 5, 0]
 
+    def test_imported_columns(self):
+        (self.work / "bank.vive").write_text("""pub table A
+  columns B_x:u8
+  3
+end
+pub table A_B
+  columns x tag:u16
+  7 512
+end
+""")
+        fn = self.export("""import bank (A as first, A_B as second)
+pub fn caller(i:word) -> a b tag:word => first.B_x[i], second.x[i], second.tag[i]
+""", [WORD])
+        self.check_framed()
+        assert observe(fn, 0) == (3, 7, 512)
+
     def test_imported_tables(self):
         fixtures = (HERE / "table_rows")
         (self.work / "data.vive").write_text((fixtures / "data.vive").read_text())

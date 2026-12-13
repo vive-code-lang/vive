@@ -4448,6 +4448,10 @@ A Surface row traversal calls the offsets worker for both endpoints before calli
 When sharing a cursor with another collection or using explicit bounds, the row length is the difference between its endpoints. A visit at relative index `i` reads the payload at the lower endpoint plus `i`. An explicit range checks `i` against that row length before each read.
 When a template reads its own private table, calls to the payload and offsets retain the declaring file as issuer. The package header preserves this private association without making either name available for import.
 
+For a numeric table with named columns, each table and label pair has
+its own worker. For example, `A.B_x` and `A_B.x` keep distinct workers
+when a source file or package imports either table under an alias.
+
 #### Computed tables
 
 A procedure can request precomputed results with
