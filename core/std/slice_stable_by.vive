@@ -106,29 +106,17 @@ namespace stable
     let prior
     if end > i
       invoke slice_view_order_code_at .. first i order ?
-      if order != 2
-        drop(order)
-        forward:
-        i++
-        guard i < end else ascending
-        prior = i - 1
-        invoke slice_view_order_code_at .. prior i order ?
-        guard order != 2 else ascending
-        drop(order)
-        goto forward
-      drop(order)
-      reverse:
-      i++
-      guard i < end else descending
-      prior = i - 1
-      invoke slice_view_order_code_at .. prior i order ?
-      guard order == 2 else descending
-      drop(order)
-      goto reverse
-      ascending:
-      return i, 0
-      descending:
-      return i, 1
+      guard order == 2 -> descending, ascending
+      static expand (run, stop_on, back) in [(ascending, ==, 0), (descending, !=, 1)]
+        {run}:
+        repeat
+          drop(order)
+          i++
+          if i >= end break
+          prior = i - 1
+          invoke slice_view_order_code_at .. prior i order ?
+        until order stop_on 2
+        return i, back
     return end, 0
 
   # Merge original positions through one shared view; equal keys take the

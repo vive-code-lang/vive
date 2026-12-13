@@ -23,16 +23,16 @@ private theorem classify (pair : lo+1 < hi) (s : Bank) :
   cases r with
   | none => exact deny g rank rfl
   | some r =>
-    have begin_ (back : Bool) (yes : follows back r) : ∀ t, PC p pol q (advance back) m
+    have begin_ (back : Bool) (yes : follows back r) : ∀ t, PC p pol q (start back+1) m
         (state w lo hi (lo+1) t) (result w lo hi m) := by
       have first : Chain w back lo (lo+1) := .short (Nat.le_refl _)
       exact scan g valid bound cmp back (lo+1) (by omega) pair (first.next ((match_iff rank).mp yes))
     refine At.eq (g.body.site 5) r rfl ?_ ?_
     · intro yes
-      refine At.drop (g.body.site 14) r rfl ?_
+      refine At.drop (g.site true 0) r rfl ?_
       exact At.rebase (begin_ true yes) rfl
     · intro no
-      refine At.drop (g.body.site 6) r rfl ?_
+      refine At.drop (g.site false 0) r rfl ?_
       exact At.rebase (begin_ false no) rfl
 
 /-- The reader finds a maximal nondecreasing or strictly decreasing
@@ -49,9 +49,9 @@ theorem worker (region : lo < hi ∨ lo = 0) : ∃ fuel v, Returns p pol fuel (M
     refine At.lt (g.body.site 3) low high rfl rfl ?_ ?_
     · intro yes; exact At.rebase (classify g valid bound cmp yes) rfl
     · intro no
-      refine At.set (g.body.site 28) hi.toUInt64 rfl ?_
-      refine At.set (g.body.site 29) 0 rfl ?_
-      exact At.finish (g.body.site 30) (args w lo hi (some (hi,false))) rfl
+      refine At.set (g.body.site 26) hi.toUInt64 rfl ?_
+      refine At.set (g.body.site 27) 0 rfl ?_
+      exact At.finish (g.body.site 28) (args w lo hi (some (hi,false))) rfl
         ⟨some (hi,false),rfl,rfl,rfl,NaturalRun.Span.short (by omega)⟩
   obtain ⟨_,_,_,_,ran,v,rfl,rfl,rfl,post⟩ := out
   exact ⟨_,v,ran,post⟩

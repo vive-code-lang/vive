@@ -8,37 +8,35 @@ open Vive.Core Reference Library IndexedSort
 
 namespace RunEnd
 
+def bit (back : Bool) : UInt64 := if back then 1 else 0
+def start (back : Bool) := if back then 16 else 6
+
+/-- Both directions scan adjacent keys. The stop test and returned flag
+    distinguish a strict descent from a nondecreasing run. -/
+def scanCode (cmp : String) (back : Bool) : List Instr :=
+  let a := start back
+  let stop := a+7
+  [.step (.drop 6) (a+1) (a+1),
+   .step (.bin .add 7 (.reg 7) (.lit 1)) (a+2) (a+2),
+   .step (.cmp .le (.reg 3) (.reg 7)) (a+3) (a+4),
+   .jump stop,
+   .step (.bin .sub 8 (.reg 7) (.lit 1)) (a+5) (a+5),
+   .step (.call cmp [] [0,1,8,7,6] []) (a+6) 29,
+   .step (.cmp .eq (.reg 6) (.lit 2)) (if back then a else stop) (if back then stop else a),
+   .step (.set 4 (.reg 7)) (a+8) (a+8),
+   .step (.set 5 (.lit (bit back))) (a+9) (a+9),
+   .ret true]
+
 def code (cmp : String) : List Instr :=
   [.step (.set 9 (.reg 2)) 1 1,
    .step (.set 10 (.reg 3)) 2 2,
    .step (.bin .add 7 (.reg 2) (.lit 1)) 3 3,
-   .step (.cmp .lt (.reg 7) (.reg 3)) 4 28,
-   .step (.call cmp [] [0, 1, 9, 7, 6] []) 5 31,
-   .step (.cmp .eq (.reg 6) (.lit 2)) 14 6,
-   .step (.drop 6) 7 7,
-   .step (.bin .add 7 (.reg 7) (.lit 1)) 8 8,
-   .step (.cmp .lt (.reg 7) (.reg 3)) 9 22,
-   .step (.bin .sub 8 (.reg 7) (.lit 1)) 10 10,
-   .step (.call cmp [] [0, 1, 8, 7, 6] []) 11 31,
-   .step (.cmp .eq (.reg 6) (.lit 2)) 22 12,
-   .step (.drop 6) 13 13,
-   .jump 7,
-   .step (.drop 6) 15 15,
-   .step (.bin .add 7 (.reg 7) (.lit 1)) 16 16,
-   .step (.cmp .lt (.reg 7) (.reg 3)) 17 25,
-   .step (.bin .sub 8 (.reg 7) (.lit 1)) 18 18,
-   .step (.call cmp [] [0, 1, 8, 7, 6] []) 19 31,
-   .step (.cmp .eq (.reg 6) (.lit 2)) 20 25,
-   .step (.drop 6) 21 21,
-   .jump 15,
-   .step (.set 4 (.reg 7)) 23 23,
-   .step (.set 5 (.lit 0)) 24 24,
-   .ret true,
-   .step (.set 4 (.reg 7)) 26 26,
-   .step (.set 5 (.lit 1)) 27 27,
-   .ret true,
-   .step (.set 4 (.reg 3)) 29 29,
-   .step (.set 5 (.lit 0)) 30 30,
+   .step (.cmp .lt (.reg 7) (.reg 3)) 4 26,
+   .step (.call cmp [] [0,1,9,7,6] []) 5 29,
+   .step (.cmp .eq (.reg 6) (.lit 2)) (start true) (start false)] ++
+  scanCode cmp false ++ scanCode cmp true ++
+  [.step (.set 4 (.reg 3)) 27 27,
+   .step (.set 5 (.lit 0)) 28 28,
    .ret true,
    .ret false]
 
@@ -51,8 +49,6 @@ def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
   let cmp ← target p q 4
   let body ← body? q (code cmp.name) 5
   return ⟨cmp,body.down,← Shared.read p cmp.proc⟩
-
-def bit (back : Bool) : UInt64 := if back then 1 else 0
 
 abbrev Answer := Option (Nat × Bool)
 
@@ -77,9 +73,6 @@ def result (w : Window) (lo hi : Nat) (m : Memory) : Post := fun ok fields after
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
 
-def advance (back : Bool) := if back then 15 else 7
-def finish (back : Bool) := if back then 25 else 22
-
 def follows (back : Bool) (r : UInt64) := if back then r = 2 else r ≠ 2
 
 theorem match_iff (rank : Rank ord x y r) : follows back r ↔ NaturalRun.before ord back x y := by
@@ -95,7 +88,7 @@ theorem match_iff (rank : Rank ord x y r) : follows back r ↔ NaturalRun.before
 
 def Goes (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (w : Window)
     (lo hi : Nat) (back : Bool) (k : Nat) := Chain w back lo (k+1) → ∀ s,
-      PC p pol q (advance back) m (state w lo hi k s) (result w lo hi m)
+      PC p pol q (start back+1) m (state w lo hi k s) (result w lo hi m)
 
 end RunEnd
 

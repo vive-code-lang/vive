@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Stable.RunEnd.Sites
+import ViveProofs.Libraries.Resident.Transfers
 
 namespace ViveProofs.Libraries.Resident.Stable
 
@@ -15,19 +16,18 @@ include valid bound cmp
 
 private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
     (chain : Chain w back lo (k+1)) (next : Goes p pol q m w lo hi back (k+1)) (s : Bank) :
-    PC p pol q (advance back+2) m (state w lo hi (k+1) s) (result w lo hi m) := by
-  have sites := g.sites back
+    PC p pol q (start back+4) m (state w lo hi (k+1) s) (result w lo hi m) := by
   obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid k (k+1) (by omega) (by omega)
   have dec : (k+1).toUInt64 - 1 = k.toUInt64 := by simp
-  refine At.bin sites.prev dec rfl ?_
-  refine At.call g.cmp sites.call (·.set 6 (r.map Value.word)) ran rfl
+  refine At.bin (g.site back 4) dec rfl ?_
+  refine At.call g.cmp (g.site back 5) (·.set 6 (r.map Value.word)) ran rfl
     (restore_set rfl) ?_
   cases r with
   | none => exact deny g rank rfl
   | some r =>
-    refine sites.choose (r := r) rfl ?_ ?_
+    refine g.choose (r := r) rfl ?_ ?_
     · intro yes
-      refine At.drop sites.clear r rfl (At.jump sites.branch ?_)
+      refine At.drop (g.site back 0) r rfl ?_
       have longer : Chain w back lo (k+1+1) := chain.next ((match_iff rank).mp yes)
       exact At.rebase (next longer) rfl
     · intro no
@@ -37,15 +37,14 @@ private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
 
 theorem scan (back : Bool) (k : Nat) (before : lo < k) (low : k < hi) : Goes p pol q m w lo hi back k := by
   intro chain s
-  have sites := g.sites back
   have fits := Nat.lt_of_le_of_lt bound w.sized
-  refine At.bin sites.inc_ (inc k) rfl ?_
-  refine At.lt sites.test (show k+1 < UInt64.size by omega) fits rfl rfl ?_ ?_
-  · intro inside
-    exact At.rebase (compare g valid bound cmp before inside chain (scan back (k+1) (by omega) inside)) rfl
+  refine At.bin (g.site back 1) (inc k) rfl ?_
+  refine testLE (g.site back 2) fits (show k+1 < UInt64.size by omega) rfl rfl ?_ ?_
   · intro done
     have cut : Span w lo hi (k+1) back := ⟨by omega,low,by omega,chain,by omega⟩
-    exact At.rebase (publish g cut none) rfl
+    exact At.jump (g.site back 3) (At.rebase (publish g cut none) rfl)
+  · intro inside
+    exact At.rebase (compare g valid bound cmp before inside chain (scan back (k+1) (by omega) inside)) rfl
 termination_by hi-k
 
 end RunEnd
