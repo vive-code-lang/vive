@@ -37,13 +37,10 @@ def expected(n,width,gap):
     return h
 
 def native(role,target,include):
-    src=target/"caller.vive";text=(here/"cost.vive.in").read_text()
-    text=text.replace("@LIBRARY@",os.path.relpath(here.parents[1]/"std/slice_join.vive",target))
-    text=text.replace("@GENERIC@",(here/"generic.vive.in").read_text() if role=="generic" else "")
+    src=here/"cost.vive"
     callee="join_generic" if role=="generic" else "slice_join_copy"
-    src.write_text(text.replace("@JOIN@",callee))
     checked=run([bins/"vive","check",src]).strip()
-    body,workers=export_workers(issuer,src,"measure_join","vive_measure_join",[callee])
+    body,workers=export_workers(issuer,src,"measure_"+role,"vive_measure_join",[callee])
     (target/"unit.c").write_text(body)
     symbol=workers[callee]
     signature,_,args=worker_declaration(body,symbol)

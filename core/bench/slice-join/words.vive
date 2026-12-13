@@ -1,130 +1,38 @@
-import std.owned_vector (Vector)
+import row (word_row)
 import std.slice_join as s
 
-proc word_row in base:word n:word row?:Vector<word> ok = row err =
-  locals i:word v:word
-  buffer.init row n ?
-  set i 0
-fill:
-  lt i n else done
-  add v base i
-  add v v 1
-  buffer.put row v else failed
-  add i i 1
-  jump fill
-done:
-  return ok
-failed:
-  drop row
-  return err
-end
+places: word
+arithmetic wrapping
 
-proc make_rows in shape:word n:word rows?:Vector<Vector<word>> ok = rows err =
-  locals i:word length:word shift:word base:word row:Vector<word>
-  buffer.init rows n ?
-  set i 0
-fill:
-  lt i n else done
-  shl shift i 1
-  shr length shape shift
-  and length length 3
-  add base i 1
-  shl base base 8
-  call word_row base length row else failed
-  buffer.put rows row else bad_row
-  add i i 1
-  jump fill
-done:
-  return ok
-bad_row:
-  drop row
-failed:
-  drop rows
-  return err
-end
+fn make_rows shape n -> rows:buffer<buffer<word>>
+  using on fail rows = buffer.init(n)?
+  for i in ..n
+    length := (shape >> (i << 1)) & 3
+    using on fail row := word_row((i + 1) << 8, length)?
+      buffer.put rows row ?
 
-# Exercise a retry at the first item and an early finish after a chosen count.
-proc concat_words in rows:slice<Vector<word>> limit:word dest?:Vector<word> ok = dest err =
-  locals scan:s.SliceConcat<word>@rows slot:s.SliceConcatSlot<word>@rows item:ref<word> word:word n:word retried:word
-  call s.slice_concat<word> rows scan ?
-  set n 0
-  set retried 0
-next:
-  lt n limit else finish
-  call s.slice_concat_next<word> rows scan slot item else finish
-  eq retried 0 -> retry clone
-retry:
-  drop item
-  set retried 1
-  call s.slice_concat_retry<word> rows slot scan -> next refuse_slot
-clone:
-  ref.word word item
-  drop item
-  call s.slice_concat_put<word> rows slot word scan -> advanced refuse_slot
-advanced:
-  add n n 1
-  jump next
-finish:
-  call s.slice_concat_finish<word> rows scan dest -> done partial
-partial:
-  call s.slice_concat_into_partial<word> rows scan dest -> done refuse_scan
-done:
-  return ok
-refuse_slot:
-  drop slot
-  return err
-refuse_scan:
-  drop scan
-  return err
-end
+# Retry the first item and finish early at the chosen count.
+fn concat_words(rows:buffer<word>[], limit) -> dest:buffer<word>
+  scan := s.slice_concat(rows)?
+  if limit != 0
+    if try invoke s.slice_concat_next(rows, scan, slot, item)
+      drop item
+      scan = s.slice_concat_retry(rows, move slot)?
+      repeat limit
+        if !try invoke s.slice_concat_next(rows, scan, slot, item) break
+        using on fail slot
+        value:word := item
+        drop item
+        scan = s.slice_concat_put(rows, move slot, move value)?
+  if try invoke s.slice_concat_finish(rows, scan, dest) return
+  dest = s.slice_concat_into_partial(rows, move scan)?
 
-pub proc word_trace in out:mutbytes mode:word shape:word n:word start:word count:word gap:word limit:word result?:word ok = result err =
-  locals rows:Vector<Vector<word>> sep:Vector<word> view:slice<Vector<word>> between:slice<word> dest:Vector<word> total:word root:ref<Vector<Vector<word>>> sep_root:ref<Vector<word>> i:word value:word offset:word item:ref<word>
-  call make_rows shape n rows ?
-  add total gap 2
-  call word_row 16384 total sep else bad_rows
-  ref.local root rows
-  slice.open view root start count else bad_root
-  ref.local sep_root sep
-  slice.open between sep_root 1 gap else bad_sep
-  eq mode 0 -> concat joined
-concat:
-  call concat_words view limit dest -> ready failed
-joined:
-  call s.slice_join_copy<word> view between dest -> ready failed
-ready:
-  buffer.len result dest
-  set i 0
-write:
-  lt i result else done
-  buffer.borrow item dest i else bad_dest
-  ref.word value item
-  drop item
-  shl offset i 3
-  bytes.write out offset u64le value else bad_dest
-  add i i 1
-  jump write
-done:
-  drop dest
-  drop between
-  drop sep_root
-  drop view
-  drop root
-  drop sep
-  drop rows
-  return ok
-bad_dest:
-  drop result
-  drop dest
-failed:
-  drop between
-bad_sep:
-  drop sep_root
-  drop view
-bad_root:
-  drop root
-  drop sep
-bad_rows:
-  drop rows
-  return err
-end
+pub fn word_trace(edit out:mutbytes, mode shape n start count gap limit) -> result
+  using rows := make_rows(shape, n)?
+  using sep := word_row(16384, gap + 2)?
+  using view := rows[start, count]
+  using between := sep[1, gap]
+  using dest := if mode == 0 then concat_words(view, limit)? else s.slice_join_copy(view, between)?
+  for i in ..dest.len
+    out.u64le[i] = dest[i]
+  return dest.len

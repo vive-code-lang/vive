@@ -1,0 +1,7 @@
+arithmetic wrapping
+
+pub fn word_row base width:word -> row:buffer<word>
+  using on fail row = buffer.init(width)?
+  for i in ..width
+    v := base + i + 1
+    buffer.put row v ?

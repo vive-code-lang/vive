@@ -25,25 +25,7 @@ def run(argv,tape=None):
 def encode(cases):
     return "".join(" ".join(map(str,c))+"\n" for c in cases)
 
-def client():
-    workers=[]
-    for op, scan, roots, origin in (("concat","SliceConcat","rows","@rows"),
-                                    ("join","SliceJoin","rows sep","@rows&sep")):
-        text=(here/"clones.vive.in").read_text()
-        names={"WORKER":"clone_"+op,"SCAN":scan,"SLOT":scan+"Slot","ROOTS":roots,"ORIGIN":origin,
-               "OPEN":"slice_"+op,**{k:"slice_"+op+"_"+v for k,v in
-                 (("NEXT","next"),("PUT","put"),("RETRY","retry"),("FINISH","finish"),("PARTIAL","into_partial"))}}
-        for key,value in names.items(): text=text.replace("@"+key+"@",value)
-        workers.append(text)
-    text=(here/"held.vive.in").read_text()
-    files={"LIBRARY":here.parents[1]/"std/slice_join.vive",
-           "DUTY":here.parent/"slice-clone/duty.vive","ITER":here.parents[1]/"std/vector_into_iter.vive"}
-    for key,path in files.items(): text=text.replace("@"+key+"@",os.path.relpath(path,out))
-    src=out/"held.vive"
-    src.write_text(text.replace("@WORKERS@","\n".join(workers)))
-    return src
-
-src=client()
+src=here/"held.vive"
 checked=run([bins/"vive","check",src]).strip()
 (out/"unit.c").write_text(run([bins/"nativeC","export",src,"held_trace","vive_held"]))
 rust=run([os.environ["RUSTC"],"--version"]).strip()
