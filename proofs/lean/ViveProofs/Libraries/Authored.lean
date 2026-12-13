@@ -279,6 +279,12 @@ always lie between zero and the window length. On a sorted window,
 and `Slices.Binary.Answer.first` and `.member_iff` identify the
 first match and its presence bit.
 
+`VectorSearch.run` follows the selected vector slice constructor and
+search worker. It refuses invalid window endpoints and preserves both
+shared views and memory. The slice result becomes an absolute vector
+index by adding the window start. `VectorSearch.Operation.absolute`
+places that sum between the two endpoints, inclusive.
+
 For mutable resident slices, `Catalog.ResidentSort` checks stable
 sort, unstable sort and rank selection against the declared key.
 All three preserve complete residents and confine movement to

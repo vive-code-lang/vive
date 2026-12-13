@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Keyed
 import ViveProofs.Libraries.Slices.Match
-import ViveProofs.Libraries.Slices.Bounds.Query
+import ViveProofs.Libraries.Authored.VectorSearch.Worker
 
 /-! Public slice queries compute their answer on the declared keys
     of the elements in the selected window. -/
@@ -95,6 +95,19 @@ def binary := Keyed.make (rs := rs) (ty := ty) "Slices.Binary.Answer" input
       obtain ⟨n,i,b,run_,ans⟩ := Slices.Binary.run (m := r.mem) (pol := r.policy) g r.live r.ready
       exact ⟨n,true,_,r.mem,run_,i,b,rfl,rfl,rfl,ans⟩
 
+def vectorModel (op : VectorSearch.Operation) : Keyed.Model VectorSearch.Query := fun _ r =>
+  ⟨op.args r none none,r.mem,r.policy,op.post r⟩
+def vector (op : VectorSearch.Operation) := Keyed.make (rs:=rs) (ty:=ty) "VectorSearch.Operation.post"
+  "Shared vector, half-open window and query with the declared ordering key"
+  (match op with
+   | .bound .lower => "Absolute lower bound within the sorted window"
+   | .bound .upper => "Absolute upper bound within the sorted window"
+   | .binary => "Absolute first equal index or insertion index, with match bit, within the sorted window")
+  "Refuses reversed or out-of-range endpoints" "Preserves the vector, endpoints, query and memory"
+  (vectorModel op) fun p q => do
+    let g ← VectorSearch.inspect rs p q ty op
+    return Keyed.worker g.slice.declared (VectorSearch.run g)
+
 structure Words where
   left : View
   right : View
@@ -121,6 +134,9 @@ def registry : Registry
   | "slice_lower_bound",[t] => some (bound rs t .lower)
   | "slice_upper_bound",[t] => some (bound rs t .upper)
   | "slice_binary_search",[t] => some (binary rs t)
+  | "vector_lower_bound",[t] => some (vector rs t (.bound .lower))
+  | "vector_upper_bound",[t] => some (vector rs t (.bound .upper))
+  | "vector_binary_search",[t] => some (vector rs t .binary)
   | "slice_equal_words",[] => some equal
   | _,_ => none
 end Catalog.SliceSearch
