@@ -67,17 +67,11 @@ def Associations.combine (a more : Associations) : Associations :=
 
 namespace Callable
 
-/-- Built-in numeric type names always denote conversions in call position.
-    A user-defined type alias still participates in ordinary lookup. -/
-def primitiveConversion (name : String) :=
-  name != "bool" && (Core.TypeExpr.builtinAtom name).any (·.isScalar)
-
 private def declarationError (origin : Source.Line) (code message : String) : Except String α :=
   failAt (origin.file.getD "<source>") (Site.atPosition origin.number origin.column) code message
 
 def checkName (origin : Source.Line) (name : String) : Except String Unit := do
-  if primitiveConversion name then
-    declarationError origin "S_NAME" s!"'{name}' names a primitive numeric conversion. Rename the function."
+  if let .error reason := Core.checkProcedureName name then declarationError origin "S_NAME" reason
 
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
   let d ← match Core.declaredProc proc.name with

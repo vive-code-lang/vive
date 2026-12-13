@@ -132,6 +132,8 @@ def resultOrigins (sig : Source.Signature) (args : List Slot) : List Slot := Id.
 def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String)
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
+  -- A standalone physical file can reach this reader without a Surface call index.
+  checkProcedureName declaration.name
   let params := declaration.params
   let args ← arguments resolve params loc signature
   let find ← byName args

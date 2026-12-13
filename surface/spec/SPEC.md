@@ -1624,6 +1624,9 @@ the reference. For example, `fn read(src:&i16):i16 => src` returns
 a signed integer. An integer local, logical result or read-only argument
 can widen the copied value when its domain contains every value of `T`.
 An explicit conversion such as `u8(src)?` checks the copied value.
+Built-in numeric names are reserved on functions, closures and physical
+procedures. A place can still use such a name. In `u8(u8)?` the argument
+is the value of the place named `u8`.
 A reference parameter receives the original loan.
 An ordinary scalar input `n:i16` can lend `&n` to `read`.
 Creating the shared reference preserves the value of `n`.

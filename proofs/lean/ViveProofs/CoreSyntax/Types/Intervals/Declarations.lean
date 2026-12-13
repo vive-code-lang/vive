@@ -27,6 +27,7 @@ private theorem argument (h : Templates s) (made : Vive.Frontend.Header.argument
 theorem header (h : Templates s) (made : Vive.Frontend.Header.read s.resolve imports loc file name private_ signature = .ok d) :
     Formals d := by
   obtain ⟨_,_,made⟩ := bind_ok made
+  obtain ⟨_,_,made⟩ := bind_ok made
   obtain ⟨_,args,made⟩ := bind_ok made
   repeat' obtain ⟨_,_,made⟩ := bind_ok made
   cases made

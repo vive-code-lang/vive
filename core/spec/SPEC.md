@@ -174,7 +174,9 @@ the types `l.Cell`, `Cell` and `h.Cell` and the procedures `l.read`,
 `get` and `h.read` from their respective providers. A short name
 cannot replace a built-in numeric conversion such as `u8`. A type
 selection cannot take a built-in type name such as `owner`. An imported
-declaration must have a legal name in its defining file. `Cell` and
+declaration must have a legal name in its defining file. Physical
+procedures, including methods, ambient operations and assembly leaves,
+reserve numeric conversion names even in a standalone file. `Cell` and
 `l.Cell` denote the same type. Two qualifiers for one file preserve
 one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public

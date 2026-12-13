@@ -47,6 +47,7 @@ theorem defaults_iff : Vive.Frontend.Header.checkDefaults s (findArg args) = .ok
 structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc file name : String)
     (private_ : Bool) (s : Signature) (n : ProcedureName) (p : Proc) : Prop where
   declaration : declaredProc name = .ok n
+  callable : ¬primitiveConversion n.name
   inputs : Arguments resolve n.params loc s s.formals p.args
   defaults : Defaults s p.args
   unique : (p.args.map (·.name)).Nodup
@@ -65,20 +66,24 @@ private theorem shared {read : Vive.Source.Exit → Except String (List String)}
     (if second = first then Except.ok yes else read second) = read second := by
   split <;> simp_all
 
+private theorem eligible : checkProcedureName name = .ok () ↔ ¬primitiveConversion name := by
+  unfold checkProcedureName
+  split <;> simp_all [pure, Except.pure]
+
 theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name private_ s = .ok p ↔
     ∃ n, Contract resolve imports loc file name private_ s n p := by
   unfold Vive.Frontend.Header.read
   simp only [bind_iff, pure, Except.pure, Except.ok.injEq]
   constructor
-  · rintro ⟨n,decl,args,inputs,lookup,index,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
+  · rintro ⟨n,decl,⟨⟩,allowed,args,inputs,lookup,index,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
     obtain ⟨uniq,rfl⟩ := byName_iff.mp index
     rw [shared ok] at err
-    exact ⟨n,decl,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
+    exact ⟨n,decl,eligible.mp allowed,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
   · rintro ⟨n,c⟩
     have ok := exitNames_iff.mpr c.success
     have err := exitNames_iff.mpr c.refusal
     rw [←shared ok] at err
-    exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,_,byName_iff.mpr ⟨c.unique,rfl⟩,(),defaults_iff.mpr c.defaults,
+    exact ⟨n,c.declaration,(),eligible.mpr c.callable,p.args,arguments_iff.mpr c.inputs,_,byName_iff.mpr ⟨c.unique,rfl⟩,(),defaults_iff.mpr c.defaults,
       p.yes,ok,p.no,err,p.capabilities,c.grants,c.result.symm⟩
 
 namespace Contract

@@ -20,7 +20,7 @@ def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
 
 def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
   (token s).text = key.1 ∧ Named s key.1 ∧ Alias (advance s) key.1 key.2 t ∧
-  ¬Vive.Surface.Frame.Callable.primitiveConversion key.2
+  ¬Vive.Core.primitiveConversion key.2
 
 theorem selection_iff : Reads FileImport.selection s key t ↔ Selection s key t := by
   obtain ⟨name,local_⟩ := key

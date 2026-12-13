@@ -122,6 +122,7 @@ theorem header (read : Header.read resolve imports loc file name visible signatu
     d.nativeLeaf = none ∧ d.isMethod = false ∧ (d.foreignMode == .transport) = false ∧
     d.callback = none ∧ Clear d.args ∧ d.locals = [] := by
   obtain ⟨_,_,read⟩ := bind_ok read
+  obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,args,read⟩ := bind_ok read
   repeat' obtain ⟨_,_,read⟩ := bind_ok read
   cases read

@@ -677,7 +677,9 @@ pub fn caller(word:word) -> ok wide shifted:word
         assert observe(fn, 255) == (1, 510, 356)
         assert observe(fn, 256) == (0, 0, 357)
         self.check_framed()
-        for text in (source.replace("step", "u8"), "fn i16(x:word):word => x\n" + source):
+        for text in (source.replace("step", "u8"), "fn i16(x:word):word => x\n" + source,
+                     "pub proc word<T> in x:T ok = err =\n  return ok\nend\n",
+                     "ambient fn u32 = f32.from_f16_bits\n"):
             self.source.write_text(text)
             self.assert_rejected([VIVE, "check", self.source], "primitive numeric conversion")
 

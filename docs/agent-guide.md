@@ -141,7 +141,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 | Need | Expression or rule |
 | --- | --- |
-| Checked conversion | `T(x)`. Built-in numeric names always mean conversions in calls. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
+| Checked conversion | `T(x)`. Numeric type names are reserved for conversions in `fn` and `proc`. Same-sign widening can be implicit. Convert explicitly between `word` and `u64`. `x = T(f()?)` assigns only on success. |
 | Wide arithmetic | Widen first. `word(x + 1)` adds at `x`’s width. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | Bit patterns | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(0b1111_1111)` is −1. `u8(x)` refuses for 256. |

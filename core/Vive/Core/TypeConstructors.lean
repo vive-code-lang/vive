@@ -29,4 +29,12 @@ def TypeExpr.builtinUnary : String → Option (Ty → Ty)
 def reservedTypeName (name : String) :=
   (TypeExpr.builtinAtom name).isSome || name == "array" || name == "range" || (TypeExpr.builtinUnary name).isSome
 
+/-- Built-in numeric type names are reserved in the procedure namespace.
+    A user-defined type alias still participates in ordinary lookup. -/
+def primitiveConversion (name : String) :=
+  name != "bool" && (TypeExpr.builtinAtom name).any (·.isScalar)
+
+def checkProcedureName (name : String) : Except String Unit := do
+  if primitiveConversion name then throw s!"'{name}' names a primitive numeric conversion. Rename the function."
+
 end Vive.Core
