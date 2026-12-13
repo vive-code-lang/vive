@@ -13,7 +13,7 @@ open ViveProofs.Cost.Cache (Request)
 
 private def build (name text : String) (deps : List Image := []) : Result (Image × Inventory) := do
   let source ← Vive.Source.parse text (some (name ++ ".vive"))
-  let req : Request := {identity := name,modules := [source],dependencies := deps}
+  let req : Request := {issuer := {package := name},modules := [source],dependencies := deps}
   let out ← req.produce []
   return (out.image,← Inventory.read req)
 
