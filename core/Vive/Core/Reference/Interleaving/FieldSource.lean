@@ -66,12 +66,15 @@ private theorem parent_ok (h : Known row s) : (basis row a n).Holds a n s := by
 private def inherit (src : Column) (d n : Nat) (pos : Coordinate) :=
   if src.slot ≠ d then some {src with child := d, width := n, coordinate := src.coordinate.after pos} else none
 
-private def issued (row : List WindowFact) (op : Op) : Option Column :=
+private def issued (p : Checked) (q : CheckedProc) (row : List WindowFact) (op : Op) : Option Column :=
   match op with
   | .object (.project d a _ pr) =>
     if pr.range.stop ≤ pr.parent.layout.size then
       (basis row a pr.parent.layout.size).inherit d pr.layout.size (Coordinate.ofOp op) else none
   | .object (.view d a _ _ o) => (basis row a o.parentStride).inherit d o.childStride (Coordinate.ofOp op)
+  | .object (.reborrow d a) =>
+    let n := Hosted.width p.records q.decl a
+    (basis row a n).inherit d n .start
   | .openWindow w => (basis row w.source 1).inherit w.dst 1 .unknown
   | _ => none
 
@@ -99,7 +102,7 @@ private theorem reborrow {size : Nat} (h : Known row s) (issue : (basis row a si
     held (by assumption) (inside.then part) (Coordinate.follow at_ part loc)
 
 private theorem primitive (h : Known row s) (raw : runOp policy s m op = .ok out) (ok : out.ok)
-    (seen : issued row op = some c) : c.Holds c.child c.width out.slots := by
+    (seen : issued p q row op = some c) : c.Holds c.child c.width out.slots := by
   unfold issued at seen
   split at seen <;> try contradiction
   · rename_i dst src idx pr
@@ -119,6 +122,16 @@ private theorem primitive (h : Known row s) (raw : runOp policy s m op = .ok out
     · cases raw.symm.trans bad; contradiction
     cases raw.symm.trans done
     exact reborrow h seen read sub at_
+  · rename_i dst src
+    have dest : c.child = dst := by
+      simp only [inherit] at seen
+      split at seen <;> cases seen; rfl
+    intro child live
+    have parent := Objects.reborrowed raw (dest ▸ live)
+    obtain ⟨_,read,done⟩ := Result.bind_ok raw
+    cases Option.some.inj ((liveAt_iff.mp read).symm.trans parent)
+    cases done
+    exact reborrow h seen (readByteView_iff.mpr parent) (.refl _) rfl child live
   · rcases window_effect raw with ⟨refused,_⟩ | ⟨_,_,_,read,write,sub⟩
     · rw [refused] at ok; contradiction
     rw [write]
@@ -150,10 +163,10 @@ private theorem returned_ok (ok : returned p q xs ws = some fact)
   obtain ⟨_,_,_,left,_,right,_,valid,rfl⟩ := ok
   exact LoanSplit.issued (by simpa [guard] using valid) left right prep body exit
 
-@[inline] private def issued (p : Checked) (old : List WindowFact) (op : Op) : Option WindowFact :=
+@[inline] private def issued (p : Checked) (q : CheckedProc) (old : List WindowFact) (op : Op) : Option WindowFact :=
   match op with
   | .call name _ xs ws => (p.findProc? name).bind fun q => returned p q xs ws
-  | _ => (Column.issued old op).map .column
+  | _ => (Column.issued p q old op).map .column
 
 @[inline] private def keep (writes : Option (List Nat)) (f : WindowFact) : Bool :=
   let intact i := writes.any fun xs => !xs.contains i
@@ -161,9 +174,9 @@ private theorem returned_ok (ok : returned p q xs ws = some fact)
   | .column c => intact c.child && intact c.slot
   | .split i j _ => intact i && intact j
 
-@[inline] private def step (p : Checked) (old : List WindowFact) (op : Op) (ok : Bool) :=
+@[inline] private def step (p : Checked) (q : CheckedProc) (old : List WindowFact) (op : Op) (ok : Bool) :=
   let live := if old.isEmpty then [] else old.filter (keep (ScalarInputs.clobbers ok op))
-  (if ok then issued p old op else none).toList ++ live
+  (if ok then issued p q old op else none).toList ++ live
 
 /-- The second arm can start with the same frame as the first. -/
 @[inline] private def captures (q : CheckedProc) (ins : Option Instr) (row : List WindowFact) :=
@@ -176,7 +189,7 @@ private theorem returned_ok (ok : returned p q xs ws = some fact)
 
 private def edges (p : Checked) (q : CheckedProc) (pc : Nat) (row : List WindowFact) :=
   let ins := q.code[pc]?
-  captures q ins row ++ CallFrame.outcomes ins row (step p row)
+  captures q ins row ++ CallFrame.outcomes ins row (step p q row)
 
 private def Edge (p : Checked) (q : CheckedProc) (pc : Nat) (s : Slots) (next : Nat) (t : Slots) :=
   ∀ before, Known before s → ∃ after, (next,after) ∈ edges p q pc before ∧ Known after t
@@ -184,7 +197,7 @@ private def Edge (p : Checked) (q : CheckedProc) (pc : Nat) (s : Slots) (next : 
 private theorem edge (site : q.code[pc]? = some (.step op yes no))
     (possible : ok = true ∨ CallFrame.canRefuse op)
     (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?)
-    (write : ∀ row, Known row s → ok = true → ∀ c, issued p row op = some c → c.holds t) :
+    (write : ∀ row, Known row s → ok = true → ∀ c, issued p q row op = some c → c.holds t) :
     Edge p q pc s (if ok then yes else no) t := by
   intro before h
   refine ⟨_,List.mem_append_right _ (CallFrame.outcome site possible),?_⟩
@@ -202,38 +215,22 @@ private theorem edge (site : q.code[pc]? = some (.step op yes no))
 
 private theorem visit (h : Provider.History p policy grant q initial pc s) :
     Analysis.Visit (Edge p q) initial pc s := by
-  induction h with
-  | entry => exact .entry
-  | jump _ site prior =>
-    exact prior.next (fun row known => ⟨row,by simp [edges,site],known⟩)
-  | op _ site raw prior =>
-    apply prior.next
-    apply edge site (CallFrame.ordinary raw) (fun _ => CallFrame.primitive_frame raw)
-    intro row known ok fact seen
-    unfold issued at seen
-    split at seen
+  refine CallFrame.follow (fun q => Analysis.Visit (Edge p q)) (fun _ _ => .entry)
+    (fun site prior => ?_) (fun _ site _ prior possible kept done => ?_) h
+  · exact prior.next (fun row known => ⟨row,by simp [edges,site],known⟩)
+  apply prior.next
+  apply edge site possible kept
+  intro row known yes fact hit
+  cases done yes with
+  | primitive raw ok =>
+    unfold issued at hit
+    split at hit
     · cases raw
-    · obtain ⟨_,hit,rfl⟩ := Option.map_eq_some.mp seen
-      exact Column.primitive known raw ok hit
-  | scheduled _ site obs prior =>
-    exact prior.next (edge site (CallFrame.scheduled obs)
-      (fun _ => CallFrame.scheduled_frame obs) (by cases obs <;> simp [issued,Column.issued]))
-  | denied _ site why prior =>
-    exact prior.next (edge (ok := false) site (.inr (CallFrame.denied (Provider.mayDeny why))) (fun _ _ => rfl) (by simp))
-  | windowRefused _ site _ prior =>
-    exact prior.next (edge (ok := false) site (.inr rfl) (fun _ _ => rfl) (by simp))
-  | call _ site prep found run exitAt prior _ =>
-    apply prior.next
-    apply edge site (.inr rfl) (fun _ => CallFrame.unpassed)
-    intro _ _ ok fact seen
-    simp only [issued,Checked.findProc?_eq,found,Option.bind_some] at seen
-    exact returned_ok seen prep run (ok ▸ exitAt)
-  | native _ site prep found leaf _ prior =>
-    apply prior.next
-    apply edge site (.inr rfl) (fun _ => CallFrame.unpassed)
-    intro _ _ _ _ got
-    simp only [issued,Checked.findProc?_eq,found,Option.bind_some] at got
-    exact (no_native leaf got).elim
+    · obtain ⟨_,seen,rfl⟩ := Option.map_eq_some.mp hit
+      exact Column.primitive known raw ok seen
+  | scheduled obs => cases obs <;> simp [issued,Column.issued] at hit
+  | native found leaf => exact (no_native leaf (by simpa only [issued,found,Option.bind_some] using hit)).elim
+  | call prep found run exit => exact returned_ok (by simpa only [issued,found,Option.bind_some] using hit) prep run exit
 
 private def merge (a b : List WindowFact) := a.filter b.contains
 

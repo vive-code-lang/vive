@@ -62,6 +62,47 @@ theorem scheduled_frame (obs : Provider.Observed d op s ok t)
     (kept : keeps plan i ok op = true) : t[i]? = s[i]? := by
   cases obs <;> first | rfl | contradiction
 
+/-- Local calls expose their preflight and worker history. A native
+    success identifies the provider without assuming a returned value. -/
+inductive Success (p : Checked) (policy : RunPolicy) (grant : Provider.Supply) :
+    Op → Slots → Slots → Prop where
+  | primitive (ran : runOp policy before m op = .ok out) (ok : out.ok) : Success p policy grant op before out.slots
+  | scheduled (ran : Provider.Observed d op before true after) : Success p policy grant op before after
+  | native (found : p.findProc? name = some q) (leaf : q.decl.nativeLeaf = some provider) :
+    Success p policy grant (.call name ts xs ws) before after
+  | call (prep : prepareCall before xs ws = .ok (some (args,parents)))
+    (found : p.findProc? name = some q) (run : Provider.History p policy grant q (entrySlots q args) ret returned)
+    (exit : q.code[ret]? = some (.ret true)) :
+    Success p policy grant (.call name ts xs ws) before (restoreArgs (moveArgs before xs) xs (restoreParents parents returned))
+
+/-- Follow both feasible exits. A kept slot is unchanged on either,
+    and a successful step can establish new facts about its outputs. -/
+theorem follow (seen : CheckedProc → Slots → Nat → Slots → Prop)
+    (entry : ∀ q s, seen q s 0 s)
+    (jump : ∀ {q start pc s i}, q.code[pc]? = some (.jump i) → seen q start pc s → seen q start i s)
+    (step : ∀ {q start pc s y n t op} (ok : Bool), q.code[pc]? = some (.step op y n) →
+      s.size = start.size → seen q start pc s → (ok ∨ canRefuse op) →
+      (∀ i, keeps {} i ok op → t[i]? = s[i]?) → (ok = true → Success p policy grant op s t) →
+      seen q start (if ok then y else n) t)
+    (run : Provider.History p policy grant q start pc s) : seen q start pc s := by
+  induction run with
+  | entry => exact entry _ _
+  | jump _ site prior => exact jump site prior
+  | op past site raw prior =>
+    exact step _ site past.frame_size prior (ordinary raw) (fun _ => primitive_frame raw) (.primitive raw)
+  | denied past site can prior =>
+    exact step false site past.frame_size prior (.inr (denied (Provider.mayDeny can))) (fun _ _ => rfl) (by simp)
+  | windowRefused past site _ prior =>
+    exact step false site past.frame_size prior (.inr rfl) (fun _ _ => rfl) (by simp)
+  | scheduled past site obs prior =>
+    exact step _ site past.frame_size prior (scheduled obs) (fun _ => scheduled_frame obs) (fun yes => .scheduled (yes ▸ obs))
+  | call past site prep found body ret prior _ =>
+    exact step _ site past.frame_size prior (.inr rfl) (fun _ => unpassed)
+      (fun yes => .call prep (by rwa [Checked.findProc?_eq]) body (yes ▸ ret))
+  | native past site _ found leaf _ prior =>
+    exact step _ site past.frame_size prior (.inr rfl) (fun _ => unpassed)
+      (fun _ => .native (by rwa [Checked.findProc?_eq]) leaf)
+
 /-- Intraprocedural call edges expose only facts justified by the plan.
     A failed window preflight also satisfies this frame condition. -/
 inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :

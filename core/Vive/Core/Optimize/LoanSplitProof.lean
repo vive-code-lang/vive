@@ -10,16 +10,6 @@ import Vive.Core.Reference.Interleaving.Layouts
 namespace Vive.Core.LoanSplit
 open Reference Native.Transfers.Separation Analysis.Reachable
 
-/-- A successful issuance by a primitive or an inspected local call.
-    Lending and returning a split do not rely on provider claims. -/
-private inductive Issue (p : Checked) (policy : RunPolicy) (grant : Provider.Supply) :
-    Op → Slots → Slots → Prop where
-  | primitive (ran : runOp policy before m op = .ok out) (ok : out.ok) : Issue p policy grant op before out.slots
-  | call (prep : prepareCall before xs ws = .ok (some (args,parents)))
-    (found : p.findProc? name = some q) (run : Provider.History p policy grant q (entrySlots q args) ret returned)
-    (exit : q.code[ret]? = some (.ret true)) :
-    Issue p policy grant (.call name ts xs ws) before (restoreArgs (moveArgs before xs) xs (restoreParents parents returned))
-
 private abbrev Relation := Nat → Option Value → Option Value → Option Value → Prop
 
 private def Holds (s : LoanSplit) (r : Relation) (u v : Slots) : Phase → Prop
@@ -27,21 +17,19 @@ private def Holds (s : LoanSplit) (r : Relation) (u v : Slots) : Phase → Prop
   | .issued => r u.size u[s.parent]! v[s.left]! v[s.right]!
   | .lost => True
 
-private structure Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r : Relation) : Prop where
-  result : ∀ {policy grant op u v}, issues op → Issue p policy grant op u v → Holds s r u v .issued
-  local_ : ∀ {name ts xs ws q}, issues (.call name ts xs ws) → p.findProc? name = some q → q.decl.nativeLeaf = none
-  scheduled : ∀ {d op u ok v}, Provider.Observed d op u ok v → issues op = false
+private def Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r : Relation) :=
+  ∀ {policy grant op u v}, issues op → CallFrame.Success p policy grant op u v → Holds s r u v .issued
 
 private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s p issues r) (test : s.checked issues q)
     (history : Provider.History p policy supply q start pc returned)
     (exit : q.code[pc]? = some (.ret true)) : Holds s r start returned .issued := by
   let reached := fun (q : CheckedProc) (initial : Slots) pc (values : Slots) =>
     ∃ a, Reach [(0,Phase.input)] (s.next issues q.code) (pc,a) ∧ Holds s r initial values a
-  have edge {q initial pc slots op y n t} (ok : Bool) (site : q.code[pc]? = some (.step op y n))
-      (width : slots.size = initial.size) (ih : reached q initial pc slots) (possible : ok ∨ CallFrame.canRefuse op)
-      (kept : ∀ i, CallFrame.keeps {} i ok op → t[i]? = slots[i]?)
-      (issued : ok = true → issues op → Holds s r slots t .issued) :
-      reached q initial (if ok then y else n) t := by
+  have at_ : reached q start pc returned := by
+    refine CallFrame.follow reached (fun _ _ => ⟨.input,.root List.mem_cons_self,rfl⟩)
+      (fun site ih => ?_) (fun ok site width ih possible kept done => ?_) history
+    · obtain ⟨a,prior,known⟩ := ih
+      exact ⟨a,.step prior (by simp [next,site];rfl) (by simp),known⟩
     obtain ⟨a,prior,known⟩ := ih
     refine ⟨_,.step prior ?_ (CallFrame.outcome (facts := a) (next := s.step issues a) site possible),?_⟩
     · simp [next,site]
@@ -50,10 +38,10 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     | input =>
       simp only [step]
       split
-      · rename_i done
-        obtain ⟨yes,make⟩ := Bool.and_eq_true_iff.mp done
-        change slots[s.parent]? = initial[s.parent]? at known
-        simpa [Holds,CallInventory.value_eq_join,width,known] using issued yes make
+      · rename_i accepted
+        obtain ⟨yes,make⟩ := Bool.and_eq_true_iff.mp accepted
+        simp only [Holds] at known
+        simpa [Holds,CallInventory.value_eq_join,width,known] using valid make (done yes)
       · split
         · exact (kept _ ‹_›).trans known
         · trivial
@@ -64,34 +52,6 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
         obtain ⟨l,r'⟩ := Bool.and_eq_true_iff.mp keep
         simpa [Holds,CallInventory.value_eq_join,kept _ l,kept _ r'] using known
       · trivial
-  have at_ : reached q start pc returned := by
-    clear test exit
-    induction history with
-    | entry => exact ⟨.input,.root List.mem_cons_self,rfl⟩
-    | jump _ site ih =>
-      obtain ⟨a,prior,known⟩ := ih
-      exact ⟨a,.step prior (by simp [next,site];rfl) (by simp),known⟩
-    | op past site raw ih =>
-      exact edge _ site past.frame_size ih (CallFrame.ordinary raw)
-        (fun _ h => CallFrame.primitive_frame raw h)
-        (fun ok h => valid.result h (.primitive (grant := supply) raw ok))
-    | denied past site can ih =>
-      exact edge false site past.frame_size ih (.inr (CallFrame.denied (Provider.mayDeny can))) (fun _ _ => rfl) (by simp)
-    | windowRefused past site _ ih =>
-      exact edge false site past.frame_size ih (.inr rfl) (fun _ _ => rfl) (by simp)
-    | scheduled past site obs ih =>
-      exact edge _ site past.frame_size ih (CallFrame.scheduled obs)
-        (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
-    | call past site prep found run exitAt ih _ =>
-      apply edge _ site past.frame_size ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
-      intro ok h
-      rw [ok] at exitAt
-      exact valid.result h (.call prep (by rwa [Checked.findProc?_eq]) run exitAt)
-    | native past site prep found leaf _ ih =>
-      apply edge _ site past.frame_size ih (.inr rfl) (fun _ h => CallFrame.unpassed h)
-      intro _ h
-      rw [valid.local_ h (by rwa [Checked.findProc?_eq])] at leaf
-      contradiction
   obtain ⟨a,visited,law⟩ := at_
   have accepted := (Bool.and_eq_true_iff.mp test).2
   cases result : extendFromRoots [(0,Phase.input)] (s.next issues q.code) {} with
@@ -118,18 +78,17 @@ theorem forwarded (accepted : forwards i j q) (inside : j < initial.size)
     values[j]! = initial[i]! := by
   have valid : Valid ⟨i,j,j⟩ p (copies i j)
       (fun n x y _ => j < n → y = x) := by
-    refine ⟨?_,by simp [copies],fun seen => ?_⟩
-    · intro _ _ op u v made step room
-      unfold copies at made
-      split at made <;> try contradiction
-      simp only [Bool.and_eq_true,beq_iff_eq] at made
-      obtain ⟨rfl,rfl⟩ := made
-      cases step with
-      | primitive raw _ =>
-        obtain ⟨item,read,done⟩ := Result.bind_ok raw
-        cases done
-        exact (liveAt_iff.mp (liveAt_set_self room item)).trans (liveAt_iff.mp read).symm
-    · cases seen <;> rfl
+    intro _ _ op u v made executed room
+    unfold copies at made
+    split at made <;> try contradiction
+    simp only [Bool.and_eq_true,beq_iff_eq] at made
+    obtain ⟨rfl,rfl⟩ := made
+    cases executed with
+    | scheduled obs => cases obs
+    | primitive raw _ =>
+      obtain ⟨item,read,done⟩ := Result.bind_ok raw
+      cases done
+      exact (liveAt_iff.mp (liveAt_set_self room item)).trans (liveAt_iff.mp read).symm
   exact succeeds _ valid accepted run exit inside
 
 def Descends (parent child : Option Value) (width := 1) : Prop :=
@@ -183,22 +142,21 @@ private theorem prefix_ (raw : runOp policy before m (.object (.view dst src (.l
 
 private theorem lens (input output : Nat) :
     Valid ⟨input,output,output⟩ p (opens input output) (fun _ x y _ => Descends x y) := by
-  refine ⟨?_,by simp [opens],fun seen => ?_⟩
-  · intro policy grant op u v made executed
+  intro _ _ op u v made executed
+  cases executed with
+  | native _ _ | call _ _ _ _ => contradiction
+  | scheduled obs => cases obs <;> contradiction
+  | primitive raw ok =>
     unfold opens at made
-    split at made
-    · simp only [Bool.and_eq_true,beq_iff_eq] at made
-      obtain ⟨rfl,rfl⟩ := made
-      cases executed with
-      | primitive raw _ => exact fun v held => ⟨v,Interleaving.Objects.reborrowed raw held,.refl v⟩
-    · simp only [Bool.and_eq_true,beq_iff_eq] at made
-      obtain ⟨rfl,rfl⟩ := made
-      cases executed with | primitive raw ok => exact opened raw ok
-    · simp only [Bool.and_eq_true,beq_iff_eq] at made
-      obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
-      cases executed with | primitive raw ok => exact prefix_ raw ok
-    · contradiction
-  · cases seen <;> rfl
+    split at made <;> try contradiction
+    all_goals simp only [Bool.and_eq_true,beq_iff_eq] at made
+    · obtain ⟨rfl,rfl⟩ := made
+      exact fun v held => ⟨v,Interleaving.Objects.reborrowed raw held,.refl v⟩
+    · obtain ⟨rfl,rfl⟩ := made
+      exact opened raw ok
+    · obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
+      exact prefix_ raw ok
+
 private theorem published (result : output? xs ws j = some dst)
     (done : prepareCall u xs ws = .ok (some (args,parents)))
     (held : (restoreArgs (moveArgs u xs) xs (restoreParents parents values))[dst]! = some v) :
@@ -278,28 +236,16 @@ private theorem splitCall (pos : 0 < width) (accepted : s.windows q xs a b width
       (returned x prep r run exit) (returned y prep l run exit)
 
 private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issues p.findProc? width) (fun _ => ChildrenAt width) := by
-  refine ⟨?_,?_,?_⟩
-  · intro policy grant op u v made executed
-    unfold issues at made
-    split at made
-    · cases executed with
-      | primitive raw _ => cases raw
-      | call prep found run exit =>
-        simp only [found,Option.any_some] at made
-        exact splitCall pos made prep run exit
-    · contradiction
-  · intro name ts xs ws q made found
-    unfold issues at made
-    split at made
-    · rename_i eq
-      cases eq
-      rw [found] at made
-      cases h : q.decl.nativeLeaf
-      · rfl
-      · simp [windows,lent,checked,h] at made
-    · contradiction
-  · intro d op u ok v seen
-    cases seen <;> rfl
+  intro _ _ op u v made executed
+  unfold issues at made
+  split at made <;> try contradiction
+  cases executed with
+  | primitive raw _ => cases raw
+  | scheduled obs => cases obs
+  | native found leaf => rw [found] at made; simp [windows,lent,checked,leaf] at made
+  | call prep found run exit =>
+    simp only [found,Option.any_some] at made
+    exact splitCall pos made prep run exit
 
 /-- Every successful publication of this pair keeps its two physical
     footprints disjoint. Width counts bytes per represented element. -/

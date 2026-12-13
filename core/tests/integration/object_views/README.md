@@ -320,10 +320,10 @@ left right := rows[..cut], edit rows[cut..]
 The cut counts elements in `rows`. Either side can be empty. If `cut`
 exceeds `rows.len`, neither loan escapes.
 
-[`fork_sides`](access.vive) calls a generic split, selects the same
-packet field on each side and passes both to a helper that starts the
-workers. `workerSeparation` checks that every successful split returns
-disjoint ranges. It follows the fields back to those ranges. An empty
+[`fork_sides`](access.vive) borrows the first half of a generic split
+as `front := edit lo[..]`. A helper starts two workers on the same
+packet field in `front` and `hi`. `workerSeparation` follows both the
+whole loan and the fields back to the two disjoint ranges. An empty
 side or invalid packet refuses the selection before either worker starts.
 
 Write [`import std.byte_views (byte_views_mut)`](../../../std/byte_views.vive) to borrow two

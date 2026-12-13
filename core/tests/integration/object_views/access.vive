@@ -424,7 +424,8 @@ fn mark_sides(edit xs ys:mutview<u32>) !{spawn}
 pub fn fork_sides(edit raw:mutbytes, cut:word):word !{spawn}
   rows := byte_view_mut<Envelope>(raw)?
   lo hi := split_rows(edit rows, cut)?
-  mark_sides(edit lo[0].packet.data[..], edit hi[0].packet.data[..])?
+  front := edit lo[..]
+  mark_sides(edit front[0].packet.data[..], edit hi[0].packet.data[..])?
   return rows.len
 
 fn mark_fields(edit xs:mutview<u32>, edit tags:mutview<u8>) !{spawn}

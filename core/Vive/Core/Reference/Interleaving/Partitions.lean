@@ -120,7 +120,7 @@ def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site
     decide (let row := WindowFact.atPC p q pc
             Gates (projected p q row) p.records (Roots.available p.records q row) gate l r)
 
-def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Instr → Bool
+@[inline] def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Instr → Bool
   | .step (.call name _ xs ws) .. => (p.findProc? name).any fun child =>
       !reaches.contains child.decl.name || (reaches.contains q.decl.name && xs.length == child.decl.args.length && decide (Windows xs ws) &&
         decide (Selections p q pc child xs ws))
@@ -129,21 +129,20 @@ def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : 
         grantedGate p q pc gate l r
   | _ => true
 
-private def dividedSites (p : Checked) (names reaches : List String) :=
-  names.all fun name => (p.findProc? name).any fun q =>
-    Analysis.Indexed.allArray q.code (partitionSite p reaches q)
+private def dividedSites (p : Checked) (names : List String) (bodies : List CheckedProc) (reaches : List String) :=
+  bodies.length == names.length && bodies.all fun q => Analysis.Indexed.allArray q.code (partitionSite p reaches q)
 
 /-- Only callers that can dispatch workers need to propagate exclusivity.
     The reader independently checks closure on every concrete call edge. -/
 structure Partitions (p : Checked) (names : List String) where
   reaches : List String
-  closed : dividedSites p names reaches = true
+  closed : dividedSites p names (names.filterMap p.findProc?) reaches = true
 
 def divideFor (p : Checked) (name : String) (names : List String) : Except Failure (Partitions p names) := do
   let bodies := names.filterMap p.findProc?
   let seeds := (bodies.filter Parallel.hasGate).map (·.decl.name)
   let reaches ← (callerClosure bodies seeds).mapError fun why => ⟨name,none,why⟩
-  if proof : dividedSites p names reaches then return ⟨reaches,proof⟩
+  if proof : dividedSites p names bodies reaches then return ⟨reaches,proof⟩
   for q in bodies do
     if let some pc := (List.range q.code.size).find? (fun i => !partitionSite p reaches q i q.code[i]!) then
       let reason := match q.code[pc]! with
@@ -157,8 +156,8 @@ def divide (c : Certificate source p name) := divideFor p name c.frame.names
 theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
     (atPC : q.code[pc]? = some ins) : partitionSite p cert.reaches q pc ins := by
   obtain ⟨name,whereAt,resolved⟩ := known
-  have member := List.all_eq_true.mp cert.closed name whereAt
-  simp only [resolved,Option.any_some] at member
+  have member := List.all_eq_true.mp (Bool.and_eq_true_iff.mp cert.closed).2 q
+    (List.mem_filterMap.mpr ⟨name,whereAt,resolved⟩)
   exact Analysis.Indexed.allArray_at member atPC
 
 /-- Recover the actual completed call, even if several control edges
