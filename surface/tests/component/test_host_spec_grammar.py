@@ -187,7 +187,9 @@ pub fn run(view:word, sum:word) -> out:word
                 self.grammar.accepts(f"domain {name} = 0..=9")
 
     def test_complete_qualified_headers(self):
-        self.grammar.accepts("pub fn decode(tag:wire.Tag) -> main:word extra:i16=-2 bits:word=0b10 = core")
+        header = "pub fn decode(tag:wire.Tag) -> main:word extra:i16=-2 bits:word=0b10"
+        self.grammar.accepts(header + "\n  return 1, -2, 0b10")
+        self.grammar.accepts("family Decode\n  " + header + " = core")
         for text in ["fn mask(x:word):word = x", "pub fn mask(x:word) =>",
                      "pub fn mask(x:word):word { return x; }", "module symbols;"]:
             with self.subTest(source=text), self.assertRaises(ValueError):

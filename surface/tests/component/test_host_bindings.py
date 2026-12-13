@@ -16,6 +16,7 @@ from_index:
 end
 """
 CALLER = """pub fn bind(index:Index, key:word, order:Order) -> n:word ! n
+  let answer:word
   if try invoke choose(.., out:answer) return answer
   fail answer
 """
@@ -33,7 +34,7 @@ class HostBindings(unittest.TestCase):
     def test_equal_layout_cannot_replace_nominal_identity(self):
         for actuals, message in (('index, order, key, answer', 'expected Order, found Index'),
                                  ('order, order, key, answer', 'duplicate slot'),
-                                 ('order, index, answer', 'expects 4 arguments'),
+                                 ('order, index, key', 'expects 4 arguments'),
                                  ('.., out:answer, out:answer', 'unique names')):
             with self.subTest(actuals=actuals), self.assertRaisesRegex(Diagnostic, message):
                 caller = CALLER.replace('.., out:answer', actuals)
