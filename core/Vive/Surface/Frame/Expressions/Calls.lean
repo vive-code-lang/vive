@@ -617,14 +617,21 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .resident _ => problem target "computed arguments require an expanded signature"
   return .places actuals.toList
 
-private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
-    (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do
+@[inline] private def readFrame (target : Token) (known : Option CallLayout) (permitted := false) :
+    Compile (List FrameActual × Option (List String)) := do
   let written ← syntaxP (scopedCallOperands (← get).operand)
-  let some ⟨c, some formals⟩ := known | do
-    if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then
-      problem target "call modes, named operands and indexed edits require a visible, expanded signature"
-    return ← Observe.group (eval.opaqueFrame target written)
-  let args ← frameResidents target written c formals (← get).inputViews
+  if let some ⟨c, some formals⟩ := known then
+    let views := (← get).inputViews
+    let supplied ← suppliedFrame target written c views
+    let names? := if permitted then some (frameNames supplied) else none
+    return (frameResidents target supplied formals views (← get).cursor,names?)
+  if written.any fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..) then
+    problem target "call modes, named operands and indexed edits require a visible, expanded signature"
+  return (written,none)
+
+private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
+    (args : List FrameActual) (cuts? : Option WindowCaptures := none) : Compile BoundFrame := do
+  let some ⟨c, some formals⟩ := known | return ← Observe.group (eval.opaqueFrame target args)
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let separate := cuts?.isNone && ((← peek).text != "?" || !c.retainsOnRefusal)
   let capture := (cuts?.isSome && formals.any (·.byValue)) || !projections.isEmpty || args.any fun a => match a.value with
@@ -656,13 +663,14 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
 private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : CallPrefix)
     (known : Option CallLayout) : Compile Operation := do
   let site := target.toSite
+  let (args,names?) ← readFrame target known (policy matches .permit _)
   let op (args : List String) : Compile (List String) := do
     let raw ← callPlaces target known args
     let places ← raw.mapM resolveArgument
-    match policy.opcode raw with
+    match policy.opcode (names?.getD raw) with
     | .ok kind => return kind :: target.text :: "with" :: places
     | .error why => problem target why
-  match ← eval.boundFrame target known with
+  match ← eval.boundFrame target known args with
   | .places args => return .single site (← op args)
   | .prepared c formals p =>
     let actuals := frameArguments formals p.names p.windows
@@ -687,7 +695,8 @@ private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
   let (t,c) ← callLayout start.toSite (← callAt name)
   let places (args : List String) : Compile (List String) := do
     (← callPlaces t c args).mapM resolveArgument
-  match ← eval.boundFrame t c (some cuts) with
+  let (args,_) ← readFrame t c
+  match ← eval.boundFrame t c args (some cuts) with
   | .places args =>
     let row ← places args
     if let some ⟨f,some slots⟩ := c then

@@ -75,9 +75,9 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
 def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
-    (edge : Continuation) : Read Unit := do
+    (edge : Continuation) (kind := "call") : Read Unit := do
   let first ← checkpoint site
-  effect site "call" (callee.target.text :: "with" :: frame.row) edge
+  effect site kind (callee.target.text :: "with" :: frame.row) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.map fun f =>
@@ -101,14 +101,14 @@ def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings
   return {frame with vacant}
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs? : Option Bindings := none) : Read Unit := do
+    (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
   let args ← callee.evaluate given (separate := separate)
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
     | some outputs => CallFrame.physical site callee.signature row outputs
-  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row})
+  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind)
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
@@ -116,7 +116,7 @@ def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
-  let kind ← liftM (op.policy.opcode args.supplied)
+  let kind ← liftM (op.policy.opcode (if op.operands.contains ".." then args.supplied else op.operands))
   let command := effect site kind (target :: "with" :: args.places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names
@@ -248,7 +248,7 @@ structure FrameInputs where
     The ordinary, tested and joined forms use the same role mapping. -/
 def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
     (worker := false) : Read (Option FrameInputs) := do
-  unless op.policy matches .invoke do return none
+  unless op.invokes do return none
   if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
   let some c ← callee? (site.token op.target) | return none
   unless c.receiver.isNone do return none
@@ -278,11 +278,12 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
 def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let some p ← op.frameInputs? site edge | return ← perform site op edge
   if ← p.inputs.anyM residentOperand then
+    unless op.policy matches .invoke do throw "an indexed edit requires an ordinary call"
     let dest ← p.callee.signature.successResults.mapM fun f => do
       let some key := p.places.lookup f.name | throw "expected a result place"
       if ← needsPlace key then return Destination.binding key true
       return Destination.place (← name key)
     discard <| p.callee.resident p.inputs (some dest) none (some edge)
-  else issueFrame p.callee site p.inputs edge (some p.outputs)
+  else issueFrame p.callee site p.inputs edge (some p.outputs) (← liftM (op.policy.opcode op.operands))
 
 end Vive.Compiler.Correspondence.Framed

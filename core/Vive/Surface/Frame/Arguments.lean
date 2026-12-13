@@ -195,12 +195,22 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
   | .ok expanded => return expanded
   | .error reason => problem site reason
 
-/-- Expand aliases after filling the frame so an implicit edit selects
-    the same resident as its fully written path. -/
-def frameResidents (site : Token) (args : List FrameActual) (c : Callable) (slots : List Source.Formal)
+/-- Resolve labels and forwarding before turning a named field into a
+    captured scalar, a loan or a resident edit. -/
+def suppliedFrame (site : Token) (args : List FrameActual) (c : Callable)
     (views : Callables.InputViews) : Compile (List FrameActual) := do
-  let args ← bindFrame site (← frameGroups site args c) c views
-  let cursor := (← get).cursor
+  bindFrame site (← frameGroups site args c) c views
+
+/-- Permissions follow ordered source paths. An unnamed computation
+    can only be selected by its frame position. -/
+def frameNames (args : List FrameActual) := args.mapIdx fun i a => match a.value with
+  | .place n | .window n .. => n
+  | .resident e => match catalogName? (residentRoot e) with
+    | some name => name.text
+    | none => toString i
+
+def frameResidents (site : Token) (args : List FrameActual) (slots : List Source.Formal)
+    (views : Callables.InputViews) (cursor : Cursor) : List FrameActual := Id.run do
   let args := if args.length == slots.length then
       args.zipWith (fun a f => a.contextual cursor site.toSite views f) slots else args
   if cursor.fieldNames.isEmpty then return args

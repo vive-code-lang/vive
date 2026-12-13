@@ -190,10 +190,6 @@ private def suffix (propagate := false) : Parse Suffix := do
     return .edge (.target yes.text)
   return .edge (if propagate then .propagate else .next)
 
-private def root : Frame.CallOperand → String
-  | .place n | .window n .. => n
-  | .resident _ => ""
-
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
 private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option Frame.Callable) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
@@ -203,19 +199,20 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   | .ok written rest =>
     if let some ⟨c, some slots⟩ := known.map Frame.Callable.layout then
       let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits}
-      match Pass.finish (Frame.frameResidents site written c slots ctx.views) state with
+      match Pass.finish (Frame.suppliedFrame site written c ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
-        let args := actual.map (·.value)
-        .ok (args.map root, if args.all (· matches .place ..) then none else some args) rest
+        let names := Frame.frameNames actual
+        let args := (Frame.frameResidents site actual slots ctx.views cursor).map (·.value)
+        .ok (names, if args.all (· matches .place ..) then none else some args) rest
     else if written.any (·.label?.isSome) then .error "expected a visible, expanded signature" rest
     else
       let args := written.map (·.value)
-      if args.all (· matches .place ..) then .ok (args.map root, none) rest
+      if args.all (· matches .place ..) then .ok (Frame.frameNames written, none) rest
       else
         let names := match words cursor with
           | .ok ns _ => ns
-          | _ => args.map root
+          | _ => Frame.frameNames written
         .ok (names, some args) rest
   | .error .. => match words cursor with
     | .ok names rest => .ok (names, none) rest

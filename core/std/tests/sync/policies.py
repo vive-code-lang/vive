@@ -90,6 +90,22 @@ pub fn allowed(edit pair:Resource, data:bytes) -> n:word
     check(promised_callback.replace("effect sync", "nowait sync"))
     check(promised_callback, "unknown wait behavior")
 
+    # The permitted handle is captured before its field is edited.
+    captured = """record Resource fd:word
+extern c threadsafe fn sync(fd:word, stamp:word) = flush effect sync@fd
+fn replace(edit ctx:Resource):word
+  ctx.fd = 99
+  return 1
+fn send(edit ctx:Resource)
+  permit[sync@ctx.fd] invoke sync(ctx.fd, replace(edit ctx)?)?
+pub fn outer(edit ctx:Resource)
+  permit[sync@ctx.fd] invoke send(ctx)?
+"""
+    check(captured)
+    proof = json.loads(subprocess.check_output([VIVE, "coverage", path, "outer"]))
+    assert proof["exports"][0]["proofs"]["sourceFramed"]["status"] == "proved"
+    check(captured.replace("@ctx.fd] invoke sync", "@1] invoke sync"), "outside the permitted resources")
+
     ordered = """extern c threadsafe fn make() -> id:word = fresh effect lock.new@id
 extern c threadsafe fn acquire(id:word) = acquire effect lock.acquire@id
 extern c threadsafe fn release(id:word) = release effect lock.release@id

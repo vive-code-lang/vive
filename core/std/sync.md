@@ -127,7 +127,7 @@ These guarantees use a linearized history of C primitives. The target supplies t
 
 The key-value server syncs its journal while holding the store lock. Its `permit[write@store.file,sync@store.file]` call restricts `log.execute` to two effects on the journal. The server unlocks on both exits and replies to the client after unlocking. An attempt to write to the socket inside the restricted call would fail admission. [Server call and both unlock paths](../../examples/durable-kv/service/server.vive)
 
-Each permission names an input or a field and covers that path’s descendants. A private field name identifies the resource without exposing its value. In Core write `call.permit[write@0.file,sync@0.file]` for argument zero. Projections, moves, repacking, selected methods, callbacks and both outcomes carry resource identities. A merge retains identities common to all paths.
+Each permission names an input or a field and covers that path’s descendants. A private field name identifies the resource without exposing its value. A field passed on its own keeps its source name. For example, `permit[sync@ctx.fd] invoke sync(ctx.fd)?` permits syncing the captured handle. In Core write `call.permit[write@0.file,sync@0.file]` for argument zero. Projections, moves, repacking, selected methods, callbacks and both outcomes carry resource identities. A merge retains identities common to all paths.
 
 A trusted C declaration can add `effect sync@fd` after the symbol and optional callback. `effect pure` promises a provider free of effects. `nowait atomic.load@id` declares a nonblocking effect. A callback contributes its own effects on every invocation, including retries. The target must also be worker-safe. An unclassified provider fails restricted-call admission.
 
@@ -149,7 +149,7 @@ The execution proof rules out a state in which every worker is blocked on a decl
 
 ## What isolation buys
 
-A worker-safe provider can run concurrently and may wait. Use `isolated f(inputs, outputs)?` for a callback that can finish using its own inputs. Isolation excludes reachable faults, protocol interactions, unmodeled foreign effects and native storage providers. The callback may edit its arguments, allocate ordinary Vive storage, perform other isolated computations and return a typed failure. Slot and loan rules still apply.
+A worker-safe provider can run concurrently and may wait. Use `isolated invoke f(inputs, outputs)?` for a callback that can finish using its own inputs. Isolation excludes reachable faults, protocol interactions, unmodeled foreign effects and native storage providers. The callback may edit its arguments, allocate ordinary Vive storage, perform other isolated computations and return a typed failure. Slot and loan rules still apply.
 
 An independent job receives no scheduler token and cannot poll a sibling, acquire a mutex or wait for a channel. The callback of `shared_with` cannot acquire a second lock while holding the first one. A total Core `fork` can fall back to serial execution on launch refusal only when both selected workers are independent. A fallible `parallel` retains its unstarted continuation.
 

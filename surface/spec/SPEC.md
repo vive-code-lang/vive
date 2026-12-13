@@ -5058,7 +5058,7 @@ To permit particular interactions, name each effect, its input and optionally a 
 permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)
 ```
 
-Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the callee and its arguments. The checker follows selected methods, callbacks and both exits. It rejects an unknown effect or resource and requires a worker-safe callee. For lock ordering, use the separate [deadlock check](#check-locks-joins-and-channels-for-deadlock).
+Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the callee and its arguments. Resolve the path after filling the frame and before capturing values. For `permit[sync@ctx.fd] invoke sync(ctx.fd, replace(edit ctx)?)?`, `ctx.fd` is the whole first input. The bound applies to the handle read before `replace` runs. The checker follows selected methods, callbacks and both exits. It rejects an unknown effect or resource and requires a worker-safe callee. For lock ordering, use the separate [deadlock check](#check-locks-joins-and-channels-for-deadlock).
 
 #### Run jobs with cancellation
 
