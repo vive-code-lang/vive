@@ -5,7 +5,6 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
-import Vive.Surface.Frame.Logical.Layout.Value
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.Calls
@@ -41,15 +40,27 @@ def Ending.opens : Ending → Bool
   | .block _ | .binding _ => true
   | _ => false
 
+/-- Only an inline arm directly under a value match supplies an implicit
+    result. Indented statements select their own transfers. -/
+def armRow (line : Array Token) (value : Bool) :=
+  match if value then Line.arrow line else none with
+  | none => line
+  | some i =>
+    if fit : i+1 < line.size then
+      let t := line[i+1]
+      if Line.transfers.contains t.text then line
+      else line.insertIdx (i+1) (t.toSite.token "yield") (Nat.le_of_lt fit)
+    else line
+
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/
 def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : Nat)
-    (qualified : Bool) : Except String Emission := do
+    (qualified value : Bool) : Except String Emission := do
   let line := tokens.extract start stop
   let input := if qualified then codes.resolve path line else .ok line
   let line ← input
   let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
-  let emission ← emit path (placeFilterCall line) indented
+  let emission ← emit path (armRow (placeFilterCall line) value) indented
   if emission.ending.opens && !indented then
     let first := line[0]!
     return ← failAt path first.toSite "S_SYNTAX"
@@ -59,30 +70,40 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
 def boundary (head : Token) (out : Array Token) :=
   if head.text == "\n" then out else out.push head
 
+def armsAt (column : Nat) : List Nat → List Nat
+  | [] => []
+  | c :: cs => if c > column then armsAt column cs else c :: cs
+
+@[inline] def isArm (column : Nat) : List Nat → Bool
+  | [] => false
+  | c :: _ => c == column
+
 /-- Assemble braced syntax from consecutive lines. A generated line
     break closes nested indentation without introducing a scope. -/
-def walk (path : String) (tokens : Array Token) (codes : Codes) (hasCodes : Bool)
-    (pos level : Nat) (parents : List Nat) (out : Array Token) : Except String (Array Token) := do
+def walk (path : String) (tokens : Array Token) (codes : Codes)
+    (pos level : Nat) (parents values : List Nat) (out : Array Token) : Except String (Array Token) := do
   if active : pos+1 < tokens.size then
     let head := tokens[pos]
     let (out,parents) ← align path head level parents out
+    let values := armsAt head.column values
     if head.text == "{" || head.text == "}" || head.text == "\n" then
-      walk path tokens codes hasCodes (pos+1) head.column parents (boundary head out)
+      walk path tokens codes (pos+1) head.column parents values (boundary head out)
     else
-      have progress : pos < (scan tokens tokens[pos].line hasCodes pos false).1 := scan_progress active
-      let row := scan tokens head.line hasCodes pos false
+      have progress : pos < (scan tokens tokens[pos].line true pos false).1 := scan_progress active
+      let row := scan tokens head.line true pos false
       let stop := row.1
-      let emission ← render path tokens codes pos stop row.2
+      let emission ← render path tokens codes pos stop row.2 (isArm head.column values)
       let level := if emission.ending.opens then tokens[stop]!.column else head.column
       let parents := if emission.ending.opens then head.column :: parents else parents
-      walk path tokens codes hasCodes stop level parents (emission.write out)
+      let values := if emission.ending.opens && Line.valueHeader emission.tokens then level :: values else values
+      walk path tokens codes stop level parents values (emission.write out)
   else return finish tokens.back! parents out
 termination_by tokens.size-pos
 decreasing_by all_goals omega
 
 def read (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) :=
   let first := tokens[0]!
-  walk path tokens codes true 0 first.column [] #[first.toSite.token "{"]
+  walk path tokens codes 0 first.column [] [] #[first.toSite.token "{"]
 
 end Layout
 
@@ -209,7 +230,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
-  let result ← normalizeBody path (← Layout.read path (Layout.valueArms (markedInputs qualified)) tables.codes)
+  let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
   return ⟨result,CodeScope.symbols groups result⟩
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do

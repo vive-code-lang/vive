@@ -46,11 +46,35 @@ def Anchored (site : Site) : Ending → Prop
   | .semi at_ => at_ = site
   | .block t | .binding t => t.toSite = site
 
-theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) :
+private theorem arm_sites (line : Array Token) (value : Bool) (ne : 0 < line.size) :
+    let out := Frame.Logical.Layout.armRow line value
+    0 < out.size ∧ out[0]! = line[0]! ∧ ∀ p, Sites p line.toList → Sites p out.toList := by
+  unfold Frame.Logical.Layout.armRow
+  generalize (if value then Frame.Logical.Layout.Line.arrow line else none) = at_
+  cases at_ with
+  | none => exact ⟨ne,rfl,fun _ h => h⟩
+  | some i =>
+    dsimp only
+    split
+    · rename_i fit
+      split
+      · exact ⟨ne,rfl,fun _ h => h⟩
+      · refine ⟨by simp,?_,?_⟩
+        · rw [getElem!_pos _ _ (by simp),getElem!_pos line 0 ne,Array.getElem_insertIdx_of_lt _ (by omega)]
+        · intro p old t hit
+          rw [Array.toList_insertIdx,List.mem_insertIdx (by simp; omega)] at hit
+          rcases hit with rfl | hit
+          · simpa only [Site.token,getElem!_pos line (i+1) fit] using old.item fit
+          · exact old _ hit
+    · exact ⟨ne,rfl,fun _ h => h⟩
+
+theorem Printed.anchored (h : Printed path ts codes value i j e) (live : i+1 < ts.size) :
     Anchored ts[i]!.toSite e.ending := by
   obtain ⟨hit,line,_,resolved,emit⟩ := h.expanded
   obtain ⟨ne,placed⟩ := resolved.origin h.extent live
   have placed := (congrArg Token.toSite (filter_head line ne).2).trans placed
+  have arm := arm_sites (placeFilterCall line) value (filter_head line ne).1
+  have placed := (congrArg Token.toSite arm.2.1).trans placed
   have own := emit.anchored
   cases ending : e.ending with
   | complete => trivial
@@ -59,11 +83,12 @@ theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts
     simp only [ending,Emission.Anchored] at own
     exact (congrArg Token.toSite own).trans placed
 
-theorem Printed.sites (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) (src : Sites p ts.toList) :
+theorem Printed.sites (h : Printed path ts codes value i j e) (live : i+1 < ts.size) (src : Sites p ts.toList) :
     Sites p (spelling e) := by
   obtain ⟨_,line,_,resolved,row⟩ := h.expanded
   have ne := (resolved.origin h.extent live).1
-  have contents := row.sites (filter_sites line (resolved.sites (src.extract _ _)) ne) (filter_head line ne).1
+  have arm := arm_sites (placeFilterCall line) value (filter_head line ne).1
+  have contents := row.sites (arm.2.2 _ (filter_sites line (resolved.sites (src.extract _ _)) ne)) arm.1
   have term := h.anchored live
   have first := src.item (i:=i) (by omega)
   unfold spelling
@@ -80,16 +105,16 @@ private theorem closes_sites (at_ : p t.toSite) : Sites p (closes t k) := by
   rw [same]
   exact at_
 
-theorem Rows.sites (h : Rows path ts codes flag i level parents out) (ne : 0 < ts.size) (src : Sites p ts.toList) :
+theorem Rows.sites (h : Rows path ts codes i level parents values out) (ne : 0 < ts.size) (src : Sites p ts.toList) :
     Sites p out := by
   induction h with
   | done =>
     have last := src.last ne
     simp [closes_sites last,brace,last]
-  | @delimiter i _ _ _ _ _ live _ _ _ ih =>
+  | @delimiter i _ _ _ _ _ _ live _ _ _ ih =>
     have t := src.item (i:=i) (by omega)
     by_cases sep : ts[i]!.text = "\n" <;> simp [separator,sep,closes_sites t,t,ih]
-  | @line i _ _ _ _ _ _ _ live _ _ row _ ih =>
+  | @line i _ _ _ _ _ _ _ _ live _ _ row _ ih =>
     have t := src.item (i:=i) (by omega)
     simp [closes_sites t,row.sites live src,ih]
 

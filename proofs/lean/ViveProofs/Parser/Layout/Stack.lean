@@ -14,14 +14,14 @@ theorem aligned.bound (h : aligned first level parents k stack) : first.column �
   | here => exact Nat.le_refl _
   | pop above _ => exact Nat.le_of_lt above
 
-theorem Rows.bound (h : Rows path ts codes flag i level parents output) (live : i+1 < ts.size) :
+theorem Rows.bound (h : Rows path ts codes i level parents values output) (live : i+1 < ts.size) :
     col ts i ≤ level := by
   cases h with
   | done => omega
   | delimiter _ align | line _ align => exact align.bound
 
-theorem Printed.opens_iff (h : Printed path ts codes flag i j e)
-    (next : Rows path ts codes flag j (levelAt ts i j e) (parentsAt ts i e parents) output) :
+theorem Printed.opens_iff (h : Printed path ts codes value i j e)
+    (next : Rows path ts codes j (levelAt ts i j e) (parentsAt ts i e parents) values output) :
     e.ending.opens = true ↔ Deeper ts i j := by
   refine ⟨h.child,?_⟩
   rintro ⟨live,deeper⟩
@@ -33,7 +33,7 @@ theorem Printed.opens_iff (h : Printed path ts codes flag i j e)
 
 /-- Applying a pending open and the subsequent alignment gives exactly
     an EBNF shift from the just-finished line's column stack. -/
-theorem Printed.shift (h : Printed path ts codes flag i j e)
+theorem Printed.shift (h : Printed path ts codes value i j e)
     (pops : aligned ts[j]! (levelAt ts i j e) (parentsAt ts i e parents) k stack) :
     Shift ts[j]! (col ts i :: parents)
       (if e.ending.opens then [indent ts[j]!] else List.replicate k (dedent ts[j]!))
@@ -47,7 +47,7 @@ theorem Printed.shift (h : Printed path ts codes flag i j e)
   · simp only [if_neg yes,levelAt,parentsAt] at pops ⊢
     exact .align pops
 
-theorem Rows.final (h : Rows path ts codes flag i level parents output) :
+theorem Rows.final (h : Rows path ts codes i level parents values output) :
     ∃ xs, output = xs ++ [brace ts.back!,ts.back!] := by
   induction h with
   | done => exact ⟨_,rfl⟩
