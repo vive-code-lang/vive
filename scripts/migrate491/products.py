@@ -42,6 +42,16 @@ def name_end(tokens):
 
 
 def rewrite(src):
+    # In a compact call, 'edit field' is an argument mode. The draft
+    # also used it for a record named edit followed by its first field.
+    for _, tokens in groupby(src.tokens, key=lambda t: t.line):
+        row = list(tokens)
+        if (len(row) >= 3 and row[0].text in ("pack", "unpack") and row[1].text == "edit"
+                and all(t.text.isidentifier() for t in row[2:])):
+            src.replace(row[0].end, row[1].start, "(")
+            for left, right in zip(row[1:], row[2:]):
+                src.replace(left.end, right.start, ", ")
+            src.replace(row[-1].end, row[-1].end, ")")
     for row, k, body in declarations(src.tokens):
         head, kind = row[0], row[k]
         if head.text == "private":
