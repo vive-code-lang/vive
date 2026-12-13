@@ -205,6 +205,8 @@ def check():
         probe = tmp / "probe.vive"
         probe.write_text(lanes.read_text().replace("0: movq @width, @spare", """0: movq @width, @spare
     nop; width: nop
+// A source comment at the margin leaves the GNU block open.
+/* The next indented comment belongs to the assembler. */
     /* here */ width: nop
     "width": nop
     jmp width

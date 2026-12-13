@@ -43,6 +43,7 @@ structure Plan where
     All other rows use the same source comment syntax. -/
 def plan (reg : Region) (r : Rows.Row) : Plan :=
   if reg.instructions?.any (AssemblyText.inside r.slice) then ⟨reg,false⟩ else
+  if Surface.Lexer.startsNote r.slice then ⟨reg,true⟩ else
   let head := if Rows.topLevel r.slice then
       if FamilyDirective.defines r.slice then some r else none
     else reg.template?

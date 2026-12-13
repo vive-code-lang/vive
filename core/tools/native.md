@@ -285,7 +285,9 @@ without checking whether the OS saves AVX state. Build the surrounding code
 for the minimum supported CPU so the fallback can run there.
 
 Use `instructions` to write a block of native instructions. Indent its
-rows past the header. Registers, braces and vertical bars use their
+rows past the header. A source comment at the header's indentation
+or farther left keeps the block open. Within an instruction, `#`,
+`//` and `/* ... */` belong to the assembler. Registers, braces and vertical bars use their
 assembly spelling, including `%rax` and `{%k1}` on x86-64 or
 `ld1 {v0.2d}, [%[address]]` on AArch64. Vive quotes braces according
 to the current `target`. A row beginning with `|` supplies its own GNU
