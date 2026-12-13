@@ -162,9 +162,9 @@ pub fn image_capacity(store:&slots<Image>, index:word) -> room:word
 pub variant Binding = Loose | Bound page:word derive copy forget
 pub record Spread left:Image right:Image binding:Binding
 
-pub interface Editor
+pub interface ImagePainter
   fn paint(self:&Self, edit left right:Image, count:word)
-pub dynamic Studio = Editor
+pub dynamic Studio = ImagePainter
 
 pub fn new_spread() -> pages:Spread => Spread(Image(..0), Image(..0), Bound(1))
 

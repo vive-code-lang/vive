@@ -723,8 +723,9 @@ example, after `import wire (Header as owner)`, `owner.extent` gives the
 layout's size and `&owner` borrows a byte owner. A file or package
 qualifier cannot make an invalid declaration name legal. Adding an
 unselected export such as `min` leaves a call to the builtin unchanged.
-Within a module, a public value type cannot share its name with a public
-procedure or interface. Choose an import qualifier distinct from the
+A module cannot export a value type and a separate procedure or interface
+under the same name. An inline `dynamic` declaration names its receiver
+and method group together. Choose an import qualifier distinct from the
 file's declared or imported value types and interfaces. This keeps
 [`Counter(n)`](../../core/tests/integration/packages/import_methods.py) and
 [`Event.Data(x)`](../../core/tests/integration/packages/import_types.py)

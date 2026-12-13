@@ -492,6 +492,8 @@ both imports still work and refer to the same declarations. The
 traces each visible dependency to a manifest selection.
 A public value type cannot share its name with a public procedure or
 interface in the same module, even if they come from separate files.
+An inline [dynamic interface](../tests/integration/packages/interop_exports.py)
+declares its receiver and methods together under one name.
 If you export `pub type Counter = u16`, use a procedure name like
 `make` to keep [`Counter(n)`](../tests/integration/packages/import_methods.py)
 a conversion. In a client, use `import events as e (Event)` to keep

@@ -1361,8 +1361,9 @@ An implicit worker generated while lowering a declaration cannot
 satisfy an authored call in the same module. Printing Core source
 gives the worker a fresh private name and emits its declaration.
 
-A public value type cannot share its name with a public procedure or
-interface in the same module. An import qualifier must be distinct from
+A module cannot export a value type and a separate procedure or interface
+under the same name. An inline `dynamic` declaration names its receiver
+and method group together. Import qualifiers must be distinct from
 declared or imported value type and interface names.
 
 Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. An ordinary call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. An expanded template binds a private worker to the file that supplied that target operand. This rule also covers the mapper in a byte map and the worker named by `via` in a provider or record. The other targets of a `parallel`, `fork`, `dispatch` or `taildispatch` keep their own scope, even when they use the same spelling. In a generated `bind` declaration, the method and implementation can each select a private worker. Each such operand retains its own issuing file at link time. The receiver and specialization ownership rules still use the module that owns the binding. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)

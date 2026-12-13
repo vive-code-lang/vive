@@ -143,8 +143,11 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   if let some calls := complete then
     -- Source and packed module APIs obey the same rule for constructors.
     for (owner,members) in units do
+      let api : FileNames := {toFileExports := members}
       for (name,key) in members.nominals do
-        let protocol := members.protocols.contains name
+        -- An inline dynamic receiver publishes its own method group.
+        let protocol := members.protocols.contains name &&
+          !(api.interface? calls name).any (·.frame.openReceiver?.isSome)
         if !protocol && !members.procedures.contains name then continue
         if (calls.byteDeclaration? key).isSome then continue
         let site := ((calls.typeOrigins.getD key []).head?.map (·.location)).getD owner

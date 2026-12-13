@@ -298,7 +298,7 @@ end
 bind pick<{side}> choose
 """
         package(work, side, body, "methods")
-    joint = package(work, "joint", "pub import Right (Right)\npub import methods (pick)\n",
+    joint = package(work, "joint", "pub import Right as r (Right)\npub import methods (pick)\n",
                     "Left", "Right", "methods")
     (_, pick), = invoke(joint, "interface")["contracts"]["bindings"]
     assert len(pick["targets"]) == 2
