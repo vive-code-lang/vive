@@ -1,46 +1,105 @@
-module owner_outcomes;
-domain Key = 0..15;
-domain Flow = 0..2;
-domain Small = 0..3;
-domain Mode = 0..1;
-domain Code = 0..63;
-domain Cleanup = 0..7;
-domain OpenCode = 1..3;
-domain Done = 0..0;
-resource LiveCursor using finish_live;
-resource HeldCursor using finish_held;
-sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }
-sum Report { Ok(Done), Close(Code), Cleanup(Cleanup), Both(Code,Cleanup), Open(OpenCode) }
-open_live(key:Key) -> Result[LiveCursor,OpenCode];
-close_cursor(take live:LiveCursor,outcome:Mode) -> Closed;
-finish_live(take live:LiveCursor) -> Result[Done,Cleanup];
-finish_held(take held:HeldCursor) -> Result[Done,Cleanup];
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../../../core/design/protocol-obligations/regolith/cursor.vive" as c (Transaction, LiveCursor, HeldCursor)
 
-check_after(flow:Flow,key:Key) -> Done {
-  if flow == 1 { checked := Small(key); }
-  return 0;
-}
-combine(work:Result[Done,Code],final:Result[Done,Cleanup]) -> Report {
-  match final {
-    Ok(_) => { match work { Ok(v)=>{return Ok(v);} Err(e)=>{return Close(e);} } }
-    Err(c) => { match work { Ok(_)=>{return Cleanup(c);} Err(e)=>{return Both(e,c);} } }
-  }
-}
-pub run(flow:Flow,key:Key,outcome:Mode) -> Report {
-  match open_live(key) {
-    Err(e) => { return Open(e); }
-    Ok(live) => {
-      if flow == 2 { checked := Small(key); }
-      match close_cursor(live,outcome) {
-        Ok(held) => {
-          checked := check_after(flow,key);
-          return combine(Ok(0),finish_held(held));
-        }
-        Err(held,e) => {
-          checked := check_after(flow,key);
-          return combine(Err(e),finish_held(held));
-        }
-      }
-    }
-  }
-}
+pub domain Key = 0..=15
+pub domain Flow = 0..=2
+pub domain Mode = 0..=1
+domain Small = 0..=3
+domain Code = 0..=63
+domain Cleanup = 0..=7
+domain OpenCode = 1..=3
+pub variant Report = Ok | Close code:Code | Cleanup cause:Cleanup | Both code:Code cause:Cleanup | Open reason:OpenCode derive copy forget
+
+fn open_live(key:word) -> live:LiveCursor ! why:OpenCode
+  if !try invoke c.begin_txn(key, txn)
+    fail 1
+  if try invoke c.open_cursor(txn, live)
+    return
+  if try invoke c.abort_txn(txn)
+    fail 2
+  fail 3
+
+fn finish(take held:HeldCursor):Cleanup
+  flags:Cleanup := 0
+  if !try invoke c.release_cursor(held, txn)
+    flags = 1
+  if !try invoke c.abort_txn(txn)
+    flags = flags + 2
+  return flags
+
+fn finish_live(take live:LiveCursor)
+  invoke c.close_cursor(live, 0, held, why) either
+  invoke finish(held, ignored) either
+
+fn closed(take held:HeldCursor, flow:Flow, key:Key, refused:bool, raw:word):Report
+  on fail
+    invoke finish(held, ignored) either
+    fail
+  code := Code(raw)
+  if flow == 1
+    checked := Small(key)
+  on fail fail
+  cleanup := finish(move held)?
+  if refused
+    if cleanup != 0 return Both(code, cleanup)
+    return Close(code)
+  if cleanup != 0 return Report.Cleanup(cleanup)
+  return Ok()
+
+fn transition(take live:LiveCursor, flow:Flow, key:Key, outcome:Mode):Report
+  on fail
+    invoke finish_live(live) either
+    fail
+  if flow == 2
+    checked := Small(key)
+  control := word(outcome)
+  on fail fail
+  if try invoke c.close_cursor(live, control, held, why)
+    return closed(move held, flow, key, false, 0)?
+  return closed(move held, flow, key, true, why)?
+
+pub fn run(flow:Flow, key:Key, outcome:Mode):Report
+  match try open_live(word(key))
+    ok(live) => return transition(move live, flow, key, outcome)?
+    err(code) => return Open(code)
+
+fn enter(take txn:Transaction, key:word) -> live:LiveCursor ! txn why:word
+  if try invoke c.open_cursor(txn, live)
+    return
+  fail txn, key
+
+fn retained(flow:Flow, key:Key, outcome:Mode, strict:bool):Report
+  number := word(key)
+  if !try invoke c.begin_txn(number, txn)
+    return Open(1)
+  match try enter(move txn, number)
+    ok(live) => return transition(move live, flow, key, outcome)?
+    err(owner, raw) =>
+      on fail
+        invoke c.abort_txn(owner) either
+        fail
+      if strict
+        reason := Small(raw)
+      if flow == 1
+        checked := Small(key)
+      on fail fail
+      if try invoke c.abort_txn(owner)
+        return Open(2)
+      return Open(3)
+
+fn publish(val report:Report) -> tag first second:word
+  match report
+    Ok => return 0, 0, 0
+    Close(code) => return 1, word(code), 0
+    Cleanup(cause) => return 2, word(cause), 0
+    Both(code, cause) => return 3, word(code), word(cause)
+    Open(reason) => return 4, word(reason), 0
+
+pub fn observe(flow key outcome:word) -> tag first second:word
+  return publish(run(Flow(flow), Key(key), Mode(outcome))?)?
+
+pub fn retain(flow key outcome:word) -> tag first second:word
+  return publish(retained(Flow(flow), Key(key), Mode(outcome), false)?)?
+
+pub fn checked(flow key outcome:word) -> tag first second:word
+  return publish(retained(Flow(flow), Key(key), Mode(outcome), true)?)?

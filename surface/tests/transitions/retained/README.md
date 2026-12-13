@@ -1,4 +1,14 @@
-# Retained-input refusal contract
+# Retaining a transaction on refusal
+
+The [current example and replay](../outcomes/README.md) cover the
+extra cases and reason checks in this directory. Opening a cursor can
+return the original transaction on refusal. The caller must use or
+abort it, even if a subsequent scalar check refuses.
+
+## Earlier qualification
+
+The notes and [draft recipes](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/transitions/retained)
+below record the original binding experiment.
 
 This is an **experimental implemented** slice, frozen at `163cf63` before lowering. It replaces the ordinary
 `open_live` wrapper in the preceding owner-transition client with explicit
