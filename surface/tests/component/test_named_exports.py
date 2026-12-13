@@ -47,6 +47,29 @@ pub fn `quote-price`(..`base-prices`:Rates) -> `true`:word => `base-prices`.`uni
             self.assertEqual(result['observation']['result'], expected)
             self.assertEqual(self.replay(unit, x), result['observation'])
 
+    def test_variant_tag_and_private_slot_can_both_be_named_else(self):
+        source = """variant Choose = else value:word | Zero derive copy forget
+fn make(`else`:word):Choose
+  if `else` == 0 return Zero()
+  item := Choose.`else`(`else`)
+  with edit item as `else`(n)?
+    n = n +% 1
+  return move item
+fn pick(n:word):word = core(`else`)
+  match call make n with else `else` -> hit | Zero -> empty
+  hit: return ok
+  empty: set `else` 123
+  return ok
+end
+pub fn run(x:word):word => pick(x)?
+"""
+        unit = request('emit-core-export', path='tag.vive', source=source, entry='run',
+                       outputDir=self.base)
+        for x, expected in [(8, 9), (0, 123)]:
+            result = request('run', path='tag.vive', source=source, entry='run', inputs=[x])
+            self.assertEqual(result['observation']['result'], expected)
+            self.assertEqual(self.replay(unit, x), result['observation'])
+
     def test_private_window_bound_keeps_the_literal_bytes(self):
         source = """fn first(xs:bytes):word => xs[0]
 fn nth(`else`:word):word => first("@`else`"[`else`,1])?

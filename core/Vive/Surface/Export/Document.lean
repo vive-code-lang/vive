@@ -2,6 +2,7 @@
 import Vive.Source.Headers.Render
 import Vive.Source.HeaderKinds
 import Vive.Source.PathLiteral
+import Vive.Source.Selectors
 import Vive.Std.Manifest
 import Vive.Identifier.Fresh
 import Vive.Surface.Export.Body
@@ -94,7 +95,12 @@ private def physicalWorker (d : Declaration) : Declaration := Id.run do
       let bounds := (w.toSubstring.takeRightWhile (· != '"')).toString
       w.dropRight bounds.length ++ rename bounds
     else rename w
-  return {d with body := d.body.map fun ln => {ln with content := .text (ln.words.map operand)}}
+  return {d with body := d.body.map fun ln =>
+    let (label,words) := Source.statement ln.words
+    let words := words.mapIdx fun i w =>
+      if w != SourceSlots.quotedElse then operand w
+      else if Source.operandRole words i == .place then name else w
+    {ln with content := .text ((label.map (· ++ ":")).toList ++ words)}}
 
 def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
     Document := Id.run do

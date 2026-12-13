@@ -13,6 +13,7 @@ open Grammar.Rule (literal token ref)
 
 def term : Role → Rule
   | .name => token "NAME"
+  | .tag => token "OPERAND-NAME"
   | .word => ref "storage-word"
   | .place => ref "place"
   | .integer => ref "storage-integer"

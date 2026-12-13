@@ -7,7 +7,7 @@ import Vive.Analysis.NameIndex
 namespace Vive.Source.StorageOp
 
 inductive Role where
-  | name | place | word | integer | width | lane | truth | member | layout
+  | name | tag | place | word | integer | width | lane | truth | member | layout
   deriving DecidableEq, Repr
 
 structure Family where
@@ -97,7 +97,7 @@ def dataOps : Section where
     family "u8.from_word" [] [.place,.word],
     family "u8.to_word" [] [.place,.place],
     family "pack" ["unpack"] [.place] (some .place),
-    family "inject" ["case"] [.place,.name] (some .place),
+    family "inject" ["case"] [.place,.tag] (some .place),
     family "value.hash" ["value.eq"] [.place,.place],
     family "value.cmp" [] [.place,.place,.place],
     family "field" [] [.place,.place,.member],

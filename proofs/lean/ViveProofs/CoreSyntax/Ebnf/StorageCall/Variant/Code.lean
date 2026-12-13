@@ -14,7 +14,7 @@ def labelName (value : String) (base i : Nat) := s!"case of {value} ({base},{i})
 def row (line : Line) (value : String) (base n : Nat) (pair : Arm × Nat) : Line :=
   let ((tag,payload,hit),i) := pair
   let miss := labelName value base (min (i+1) (n-1))
-  {line with content := ["case",value,tag] ++ payload ++ ["->",hit,miss]}
+  {line with content := ["case",value,Vive.SourceSlots.operandName tag] ++ payload ++ ["->",hit,miss]}
 
 def visit (line : Line) (value : String) (base n : Nat) (p : Proc) (pair : Arm × Nat) :=
   {p with labels := (labelName value base pair.2,p.body.size) :: p.labels,

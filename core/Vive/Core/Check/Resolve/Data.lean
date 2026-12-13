@@ -86,8 +86,8 @@ def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Resul
     if (d.slot src).ty.isBorrowed && src < d.arguments && (d.slot src).origins.isNone then
       throw "a borrowed parameter cannot be dropped"
     return .drop src
-  | "inject" :: name :: arm :: names => resolveVariant p d false name arm names
-  | "case" :: name :: arm :: names => resolveVariant p d true name arm names
+  | "inject" :: name :: arm :: names => resolveVariant p d false name (SourceSlots.operandLabel arm) names
+  | "case" :: name :: arm :: names => resolveVariant p d true name (SourceSlots.operandLabel arm) names
   | "pack" :: name :: names => resolveProduct p d false name names
   | "unpack" :: name :: names => resolveProduct p d true name names
   | ["u8.from_word", a, b] => return .scalar (← d.typed a .octet) (.octetOfWord (← w b))

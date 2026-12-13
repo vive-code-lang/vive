@@ -31,8 +31,8 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["move",a,b] => SystemOp.Meaning s (.move a b) op
   | ["release",a] => SystemOp.Meaning s (.release a) op
   | ["drop",a] => Drop s a op
-  | "inject"::x::k::args => Variant rs s false x k args op
-  | "case"::x::k::args => Variant rs s true x k args op
+  | "inject"::x::k::args => Variant rs s false x (Vive.SourceSlots.operandLabel k) args op
+  | "case"::x::k::args => Variant rs s true x (Vive.SourceSlots.operandLabel k) args op
   | "pack"::x::args => Transfer rs s false x args op
   | "unpack"::x::args => Transfer rs s true x args op
   | ["u8.from_word",a,b] => two (fun i x => Op.scalar i (.octetOfWord x)) (Typed s a .octet) (SystemOp.Word s b) op

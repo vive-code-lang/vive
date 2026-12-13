@@ -24,6 +24,7 @@ export Vive.Source.StorageOp (Role)
 
 def _root_.Vive.Source.StorageOp.Role.valid : Role → String → Prop
   | .name, s => Name s
+  | .tag, s => OperandName s
   | .word, s => Word s
   | .place, s => Place s
   | .integer, s => Word s ∨ Negative s
@@ -34,7 +35,7 @@ def _root_.Vive.Source.StorageOp.Role.valid : Role → String → Prop
   | .layout, s => Layout s
 
 namespace Role
-export Vive.Source.StorageOp.Role (name place word integer width lane truth member layout valid)
+export Vive.Source.StorageOp.Role (name tag place word integer width lane truth member layout valid)
 end Role
 
 instance : Decidable (Role.valid k s) := by cases k <;> simp only [Role.valid] <;> infer_instance

@@ -99,7 +99,7 @@ def construct (evalField : Expr → String → Bool → Compile String) (hint : 
   let result ← target.elim (freshSlot ty) pure
   let head := match tag with
     | none => ["pack",result]
-    | some name => ["inject",result,name]
+    | some name => ["inject",result,SourceSlots.operandName name]
   emit t.toSite (head ++ operands)
   let some dst := dest | return result
   if result != dst then emit t.toSite ["move",result,dst]

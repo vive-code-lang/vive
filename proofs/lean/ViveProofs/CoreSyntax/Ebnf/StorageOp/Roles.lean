@@ -46,6 +46,7 @@ private theorem word (s : Link g) : Single g (term .word) Word := by
 theorem Link.single (s : Link g) (k : Role) : Single g (term k) k.valid := by
   cases k
   case name => exact fun _ => name_iff
+  case tag => exact fun _ => operandName_iff
   case word => exact word s
   case place => exact place s
   case integer =>

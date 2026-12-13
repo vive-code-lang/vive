@@ -93,7 +93,7 @@ def construct? (site : Site) (key : String) (args : List Input)
   let x ← target.elim (temporary ty) pure
   match tag with
   | none => effect site "pack" (x :: places)
-  | some label => effect site "inject" (x :: label :: places)
+  | some label => effect site "inject" (x :: SourceSlots.operandName label :: places)
   let some out := dst | return some x
   if x != out then effect site "move" [x, out]
   return some out

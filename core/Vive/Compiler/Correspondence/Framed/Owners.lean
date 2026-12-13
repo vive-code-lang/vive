@@ -36,6 +36,7 @@ private def openFields (place : String) (pick : Opening) : Read Unit := do
     effect pick.site "unpack" (place :: parts)
     register pick.site ("pack" :: place :: parts) (!pick.consume)
   | some tag =>
+    let tag := SourceSlots.operandName tag
     effect pick.site "case" (place :: tag :: parts) .propagate
     register pick.site ("inject" :: place :: tag :: parts) (!pick.consume)
 

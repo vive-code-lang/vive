@@ -2,6 +2,7 @@
 import Vive.Core.IR.Program
 import Vive.Core.Syntax.Alternatives
 import Vive.Source.Clauses
+import Vive.SourceSlots.Names
 
 namespace Vive.Core.Syntax.Variants
 
@@ -30,7 +31,7 @@ def matchValue (records : List Record) (p : Proc) (line : Line) (name : String)
     let miss := label (min (i+1) (count-1))
     proc := {proc with
       labels := (label i,proc.body.size) :: proc.labels
-      body := proc.body.push {line with content := ["case",name,tag] ++ payload ++ ["->",hit,miss]} }
+      body := proc.body.push {line with content := ["case",name,SourceSlots.operandName tag] ++ payload ++ ["->",hit,miss]} }
   return proc
 
 end Vive.Core.Syntax.Variants

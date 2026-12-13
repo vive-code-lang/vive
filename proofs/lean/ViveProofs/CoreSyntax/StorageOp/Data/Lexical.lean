@@ -10,10 +10,14 @@ private theorem transfer (names : NamesOn s (k::n::ws)) (h : Transfer rs s mode 
   obtain ⟨_,_,base,⟨_,_,assigned,_⟩,_⟩ := h
   exact ⟨(names.get n).place base,assigned.lexical_on names.tail.tail⟩
 
-private theorem variant (names : NamesOn s (k::n::arm::ws)) (env : NominalNames rs) (h : Variant rs s mode n arm ws op) :
-    Place n ∧ Header.Name arm ∧ ∀ w ∈ ws, Place w := by
+private theorem variant (names : NamesOn s (k::n::arm::ws)) (env : NominalNames rs) (h : Variant rs s mode n (Vive.SourceSlots.operandLabel arm) ws op) :
+    Place n ∧ OperandName arm ∧ ∀ w ∈ ws, Place w := by
   obtain ⟨_,_,_,_,_,base,⟨_,_,r,_,hit,_,tag,_⟩,assigned,_⟩ := h
-  exact ⟨(names.get n).place base,label (env.cases r hit.member) tag,assigned.lexical_on names.tail.tail.tail⟩
+  have declared := label (env.cases r hit.member) tag
+  refine ⟨(names.get n).place base,?_,assigned.lexical_on names.tail.tail.tail⟩
+  by_cases quoted : arm = Vive.SourceSlots.quotedElse
+  · exact .inr quoted
+  · exact .inl (by simpa [Vive.SourceSlots.operandLabel,quoted] using declared)
 
 private theorem host (names : NamesOn s ["field",dst,src,path]) (env : NominalNames rs)
     (h : Args.one Vive.Core.Operation.host (HostField rs s dst src path) op) :

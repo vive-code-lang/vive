@@ -90,7 +90,7 @@ private def dispatch (calls : Callables) (d : Source.Declaration) (receiver meth
     body := body.push (emit (["call",target] ++ actuals ++ ["->",label ++ "ok",label ++ "err"]))
     for (outcome,exit_) in [("ok",signature.ok),("err",signature.err)] do
       body := body.push (emit [label ++ outcome ++ ":"])
-      if !borrowed && retains exit_ then body := body.push (emit ["inject",self.name,tag,slot])
+      if !borrowed && retains exit_ then body := body.push (emit ["inject",self.name,SourceSlots.operandName tag,slot])
       body := body.push (emit ["return",outcome])
   let start := #[{d.header with content := .text ("locals" :: locals.toList)},
                  {d.header with content := .text (["match",self.name] ++ List.intercalate ["|"] arms.toList)}]

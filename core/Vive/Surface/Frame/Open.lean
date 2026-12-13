@@ -56,7 +56,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
       | none => freshSlot t
     parts := parts.push n
     modify fun s => {s with projections := s.projections.insert (root ++ "." ++ field) n}
-  let args := root :: p.tag.toList ++ parts.toList
+  let args := root :: (p.tag.map SourceSlots.operandName).toList ++ parts.toList
   -- Register the inverse only on a hit. A miss still owns the original variant.
   match p.tag with
   | none =>

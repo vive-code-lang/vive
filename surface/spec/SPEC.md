@@ -84,7 +84,7 @@ A source file or package can combine functions and physical procedures. Each has
 
 A named signature supplies the whole contract. Given `signature Step n:word -> value:word, limit:word=4`, the body `fn next:Step => n +% 1` returns the increment and the default limit. A list of expressions supplies named results in order. An expression must follow `=>` on the same line. For an indented body, leave the marker off the header.
 
-A role header ending in `= core` binds [Core instructions](../../core/spec/SPEC.md#vc-002) through the following `end`. Grouped inputs keep their public paths. Each path such as `price.base` names one slot, distinct from any plain identifier. When the signature declares an anonymous success result, write `= core(name)`. Only the instructions see this slot name. If a role is named `` `else` ``, keep the backticks on its slot in the instructions. Bare `else` introduces a refusal target.
+A role header ending in `= core` binds [Core instructions](../../core/spec/SPEC.md#vc-002) through the following `end`. Grouped inputs keep their public paths. Each path such as `price.base` names one slot, distinct from any plain identifier. When the signature declares an anonymous success result, write `= core(name)`. Only the instructions see this slot name. Keep the backticks on a slot named `` `else` `` and on a variant tag with that name in `inject` or `case`. Bare `else` after the operands introduces a refusal target.
 
 Use `pub` to publish a declaration. The function below reads a record and returns a reference into it.
 

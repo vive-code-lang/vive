@@ -57,7 +57,7 @@ theorem call_iff (src : (ln : Line).words = "match"::"call"::target::rest) :
 
 theorem returning (src : (ln : Line).words = "return"::dst::tag::args) :
     appendStatement resolve records p ln = .ok
-      {p with body:=(p.body.push {ln with content:="inject"::dst::tag::args}).push {ln with content:=["return","ok"]}} := by
+      {p with body:=(p.body.push {ln with content:="inject"::dst::Vive.SourceSlots.operandName tag::args}).push {ln with content:=["return","ok"]}} := by
   simp [appendStatement,src,pure,Except.pure]
 
 end Variant
