@@ -42,11 +42,7 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
     cases op
     case' place => cases mode
     all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
-    case range =>
-      simp only [Allocated]
-      split
-      · apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
-      · apply Inventory.push prior; right; reserved_word "slice"
+    case range => apply Inventory.push prior; right; reserved_word "slice"
     case discard | shadow => apply Inventory.push prior; right; reserved_word "unused"
     case direct => exact prior
     case loan =>

@@ -63,10 +63,9 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
         · exact ⟨⟨lent parent prior.1.1,prior.1.2⟩,prior.2⟩
         split <;> exact prior
       case range =>
-        refine ⟨⟨All.push.mpr ⟨?_,parent _ rfl ?_⟩,prior.1.2⟩,prior.2⟩
-        · split <;> first | exact lent parent prior.1.1 | exact prior.1.1
-        · simp only [Line.words,Vive.Source.Instruction.words,List.cons_append,List.headD_cons]
-          split <;> decide)
+        refine ⟨⟨All.push.mpr ⟨prior.1.1,parent _ rfl ?_⟩,prior.1.2⟩,prior.2⟩
+        simp only [Line.words,Vive.Source.Instruction.words,List.cons_append,List.headD_cons]
+        split <;> decide)
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
   have final := rebindResults_keeps third (fun b => Ready d b holds) carried.1 (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
