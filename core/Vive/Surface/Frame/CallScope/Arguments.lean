@@ -127,9 +127,12 @@ namespace Callables
 
 def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
     Except String Callable := do
-  let matched ← c.inferStorage evidence s.associated (unresolved := s.aliasScope)
-  if matched.typeParams.isEmpty then return matched
-  let some scope := s.aliasScope | return matched
+  let some scope := s.aliasScope | return ← c.inferStorage evidence s.associated
+  -- An interface receiver fixes the associated types before the
+  -- surrounding expression supplies a result context.
+  if c.frame.member.isNone then
+    let matched ← c.inferStorage evidence s.associated (unresolved := some scope)
+    if matched.typeParams.isEmpty then return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
 
 def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))

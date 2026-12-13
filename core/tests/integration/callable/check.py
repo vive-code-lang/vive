@@ -89,6 +89,14 @@ def compare(work, client):
 pub fn add(n:word):word
   using c:Reader := fn => n +% step
   return c.read()? +% c.read(3)?
+
+type Count = word
+interface Decode<Item>
+  fn get(x:Self):Item
+fn narrow(x:Count):u8 => u8(x)
+impl Decode<u8> for Count
+  get = narrow
+pub fn decode(x:Count):word => word(Decode.get(x)?)
 """)
     private = HERE / "private.vive"
     closure = HERE / "closure.vive"
@@ -103,6 +111,7 @@ pub fn add(n:word):word
         Probe("run_job", [WORD], WORD, [(42, 42)], closure),
         Probe("borrowed", [WORD], WORD, [(17, 17)], closure),
         Probe("add", [WORD], WORD, [(3, 14)], defaults),
+        Probe("decode", [WORD], WORD, [(255, 255), (256, None)], defaults),
         Probe("via_choice", [WORD], WORD, [(41, 42)], HERE / "generic.vive"),
         Probe("exercise", [WORD], WORD, [(0, 0), (42, 42)], HERE / "generic.vive"),
         Probe("read_twice", [WORD], WORD, [(21, 42)], implement),

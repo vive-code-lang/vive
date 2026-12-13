@@ -129,7 +129,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
           pure id
       let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
       tables := tables.insert id kind
-    let calls := out.calls.publish {provider.calls with associated := {}} (fun n => own.procedures.getD n n)
+    let calls := out.calls.publish provider.calls (fun n => own.procedures.getD n n)
     return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
             own := out.own.insert file own,public_ := out.public_.insert file public_,
             codes := (out.codes.includeDirect provider.codes).includeDirect frame.privateCases,
@@ -158,9 +158,9 @@ def HeaderProviders.compose (p : HeaderProviders) (files : Files) : Except Strin
 def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : HeaderProviders :=
   let calls := providers.calls.bindAliases
   let associated := providers.headers.fold (fun acc file env =>
-    if env.calls.associated.isEmpty then acc else
+    if env.calls.implementations.isEmpty then acc else
     let names := files.names.getD file {}
-    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc (Targets.bound ∘ names.symbol)) calls.associated
+    calls.indexImplementations (names.publicInterface? calls) env.calls.implementations acc (Targets.bound ∘ names.symbol)) calls.associated
   {providers with calls := {calls with associated}}
 
 /-- Derive public alias layouts from the complete nominal index. -/

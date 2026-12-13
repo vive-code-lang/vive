@@ -13,24 +13,14 @@ import Vive.Surface.Frame.TypeNames
 /-! Declarations, imports and the lexical names visible to a caller. -/
 namespace Vive.Surface.Frame
 
-/-- The visible declaration qualifier identifies one ordered group. -/
-structure MemberNames where
-  protocols : Std.HashMap String (List String) := {}
-  privateProtocols : Std.HashSet String := {}
-  deriving Inhabited
-
-def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
-  let some m := c.frame.member | return ns
-  if m.siblings.head? != some m.name then return ns
-  let owner := name.dropRight (m.name.length + 1)
-  return {ns with protocols := ns.protocols.insert owner m.siblings}
-
-def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
-  {own with protocols := shared.protocols.insertMany own.protocols}
+private def addProtocol (groups : Source.Protocols) (name : String) (c : Callable) : Source.Protocols := Id.run do
+  let some m := c.frame.member | return groups
+  if m.siblings.head? != some m.name || name != m.protocol ++ "_" ++ m.name then return groups
+  return groups.insert m.protocol m.siblings
 
 /-- Only a visible interface qualifies its members. A procedure alias
     containing an underscore cannot introduce a new interface. -/
-def interfaceTarget? (groups : Std.HashMap String (List String)) (name : String) : Option String := do
+def interfaceTarget? (groups : Source.Protocols) (name : String) : Option String := do
   guard (!groups.isEmpty)
   let (owner,member,args) ← qualifiedMember? name
   guard ((groups[owner]?).any (·.contains member))
@@ -68,7 +58,9 @@ structure Callables where
   methods : Source.Targets.Methods := {}
   reservedWorkers : Thunk (Std.HashSet String) := .pure {}
   typeOrigins : Std.HashMap String (List Source.Line) := {}
-  members : MemberNames := {}
+  protocols : Source.Protocols := {}
+  /-- Unresolved (interface, receiver, types) from this file's headers. -/
+  implementations : List (String × String × AssociatedTypes) := []
   associated : Associations := {}
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
@@ -194,7 +186,7 @@ def privateReason? (s : Callables) (name : String) : Option String := do
     else some (Source.privateMemberMessage "procedure" stem location)
 
 def memberTarget? (s : Callables) (name : String) : Option String :=
-  interfaceTarget? s.members.protocols name
+  interfaceTarget? s.protocols name
 
 /-- An explicit selection or interface member wins over the active namespace.
     Preserve the missing namespace candidate for incremental builds. -/
@@ -209,7 +201,7 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
 
 def firstTarget? (s : Callables) (protocol : String) (scope? : Option Source.FileExports) :
     Option (String × Callable) := do
-  let protocols := scope?.elim s.members.protocols (·.protocols)
+  let protocols := scope?.elim s.protocols (·.protocols)
   let member ← protocols[protocol]?.bind List.head?
   let n := protocol ++ "_" ++ member
   let target ← scope?.elim (some n) fun ns => ns.procedures[n]?.map Source.Targets.bound
@@ -226,7 +218,7 @@ def lookup (s : Callables) (target : String) : Except String (Option Callable) :
   (s.find? name).mapM fun c => c.specialize args name
 
 def insert (s : Callables) (name : String) (c : Callable) :=
-  {s with own := s.own.insert name c, members := s.members.add name c}
+  {s with own := s.own.insert name c, protocols := addProtocol s.protocols name c}
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}
@@ -237,13 +229,7 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
       let target := Source.peerPath file peer
       {s with grants := s.grants.insert target ((name,c) :: s.grants.getD target [])}
     | _,_ => s
-  let private_ := c.origin.words.head? == some "private"
-  let s := match c.frame.member with
-    | some id =>
-      if !private_ then s else
-      {s with members := {s.members with privateProtocols := s.members.privateProtocols.insert id.protocol}}
-    | none => s
-  if exportedOnly && private_ then s.hide name c.origin else s.insert name c
+  if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin else s.insert name c
 
 /-- A private grant is usable only if its provider is in this file's import closure. -/
 def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := Id.run do
@@ -263,16 +249,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     | _ => none
   let some (spec,receiver,params,bound) := tuple? | return s
   let .ok (name,args) := qualifiedApplication spec | return s
-  return {s with associated := s.associated.insert (.group name receiver) {args,params,bound}}
-
-/-- An importer can share a protocol's spelling without owning any of
-    its implementations. Private groups belong to the declaring file. -/
-def publicBindings (s : Callables) : Associations :=
-  if s.members.privateProtocols.isEmpty then s.associated else
-  s.associated.entries.fold (fun (out : Associations) key types =>
-    match key with
-    | .group name _ => if s.members.privateProtocols.contains name then out else out.insert key types
-    | _ => out.insert key types) {}
+  return {s with implementations := (name,receiver,{args,params,bound}) :: s.implementations}
 
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
@@ -284,23 +261,21 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let emptyOwners := scope.emptyOwners.insertMany declarations.emptyOwners.toList
   let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             hostNames := declarations.hostNames ++ scope.hostNames,
-                            associated := scope.associated.combine declarations.publicBindings}
+                            associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else
       let target := symbol n
-      let members := if c.frame.member.any (fun m => target == m.protocol ++ "_" ++ m.name)
-        then s.members.add target c else s.members
-      {s with shared := s.shared.insert target c, members}) scope
+      {s with shared := s.shared.insert target c, protocols := addProtocol s.protocols target c}) scope
 
 /-- All siblings share the receiver's associated types. Resolve aliases
     once, after the complete file graph has supplied its type declarations. -/
 def indexImplementations (s : Callables) (resolve : String → Option Callable)
-    (entries shared : Associations) (symbol : String → String := id) : Associations := Id.run do
+    (entries : List (String × String × AssociatedTypes)) (shared : Associations)
+    (symbol : String → String := id) : Associations := Id.run do
   let mut out := shared
-  for (key,types) in entries.entries do
-    let .group name raw := key | continue
+  for (name,raw,types) in entries do
     let some c := resolve name | continue
     let ty := s.aliasScope.bind fun aliases => do
       return (← ((← aliases.get.toOption).resolve types.params raw).toOption).spelling
@@ -315,14 +290,14 @@ def indexImplementations (s : Callables) (resolve : String → Option Callable)
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else
     {s with aliases := declarations.aliases, hostNames := declarations.hostNames}.bindAliases
-  let members := s.members.withLocals declarations.members
+  let protocols := s.protocols.insertMany declarations.protocols
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := s.emptyOwners.insertMany declarations.emptyOwners.toList
   let s := {s with own := declarations.own, emptyOwners, localFills := declarations.localFills,
                    tables.sites := declarations.tables.sites,
-                   bindings := declarations.bindings, members,nominals,
+                   bindings := declarations.bindings, protocols,nominals,
                    methods := declarations.methods, reservedWorkers := declarations.reservedWorkers}
-  {s with associated := s.indexImplementations s.firstMember? declarations.associated s.associated}
+  {s with associated := s.indexImplementations s.firstMember? declarations.implementations s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   let shared := s.fileScope.elim s.shared.keys (·.names.keys)

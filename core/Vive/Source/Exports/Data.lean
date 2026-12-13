@@ -4,6 +4,7 @@ import Std.Data.HashMap.Basic
 namespace Vive.Source
 
 abbrev Symbols := Std.HashMap String String
+abbrev Protocols := Std.HashMap String (List String)
 
 structure FileExports where
   procedures : Symbols := {}
@@ -11,7 +12,7 @@ structure FileExports where
   templates : Symbols := {}
   codes : Symbols := {}
   tables : Symbols := {}
-  protocols : Std.HashMap String (List String) := {}
+  protocols : Protocols := {}
   /-- Canonical receiver ID → member → worker. Aliases preserve this map. -/
   inherent : Std.HashMap String Symbols := {}
   /-- Method selections belong to a template's defining file. -/

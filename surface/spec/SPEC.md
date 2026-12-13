@@ -5321,7 +5321,7 @@ Imported and forwarded declarations retain their public bounds. A fixed package 
 
 #### Methods and associated types
 
-An interface declares methods and associated types. The first input is `Self` or `&Self`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
+An interface declares methods and associated types. The first input is `Self` or `&Self`. The receiver's module owns the implementation, or the interface's module does for a primitive receiver. Each implementation supplies every member exactly once. The receiver fixes the associated types in declaration order, including output types absent from the inputs. A transparent receiver alias fixes the same types. For example, if `Decode.get(x)?` yields a `u8`, `word(Decode.get(x)?)` widens that result after the call. After substitution, target and method must agree on types, by-value copying, both exit masks and loan origins. A method promising read access cannot select a target that needs edit access. Specialization checks the selected static requirements.
 
 Use `pub interface` to export a contract. Name its associated types in
 angle brackets, in declaration order. Each indented `fn` declares one

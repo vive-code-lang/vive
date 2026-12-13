@@ -34,7 +34,8 @@ def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports 
   let own := {ns.own with inherent := ns.inherent}.indexMethods
   {ns.toFileExports with methods,inherent := own.inherent}
 
-def interfaces (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
+def publicInterface? (names : FileNames) (s : Surface.Frame.Callables) (name : String) : Option Surface.Frame.Callable := do
+  guard (!names.own.protocols.contains name || names.published.protocols.contains name)
   let method ← names.protocols[name]?.bind List.head?
   let key ← names.procedures[name ++ "_" ++ method]?
   s.shared[key]?
@@ -47,7 +48,7 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
       if names.own.procedures.contains key then return key
     let methods ← names.inherent[receiver]?
     return Targets.bound (← methods[method]?)
-  {s with members := {protocols := names.protocols}, inherent?, nominals := names.types}
+  {s with protocols := names.protocols, inherent?, nominals := names.types}
 
 /-- Physical frames refer to the grant by type. The worker belongs to the
     defining file, so its symbol can change when this file is imported. -/

@@ -75,7 +75,7 @@ def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option St
 /-- Only failed calls need to enumerate suggestions. Never use them for selection. -/
 private def missingMethod (s : Callables) (ty stem : String) : String := Id.run do
   let reason := s!"no method '{stem}' selected for {ty}."
-  let choices := s.members.protocols.keys.filterMap fun owner => do
+  let choices := s.protocols.keys.filterMap fun owner => do
     let name := owner ++ "." ++ stem
     let target ← s.memberTarget? name
     let c ← s.find? target

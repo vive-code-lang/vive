@@ -41,9 +41,11 @@ structure AssociatedTypes where
   bound : Bool := false
   deriving Inhabited
 
-inductive AssociationKey where
-  | group (name receiver : String)
-  | protocol (origin : Option String) (name receiver : String)
+/-- The declaring file and protocol fix the identity behind a local alias. -/
+structure AssociationKey where
+  file : Option String
+  protocol : String
+  receiver : String
   deriving BEq, Hashable, Inhabited
 
 /-- Implementations supply type arguments. A dynamic descriptor or typed closure
@@ -53,9 +55,6 @@ structure Associations where
   bound : Std.HashMap (String × String) String := {}
   deriving Inhabited
 
-def AssociationKey.receiver : AssociationKey → String
-  | .group _ receiver | .protocol _ _ receiver => receiver
-
 def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes)
     (methods : List (String × String) := []) : Associations :=
   let bound := methods.foldl (fun ns (m,target) => ns.insert (key.receiver,m) target) a.bound
@@ -63,8 +62,6 @@ def Associations.insert (a : Associations) (key : AssociationKey) (types : Assoc
 
 def Associations.combine (a more : Associations) : Associations :=
   ⟨a.entries.insertMany more.entries, a.bound.insertMany more.bound⟩
-
-def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 
 namespace Callable
 
@@ -181,14 +178,12 @@ def specialize (c : Callable) (args : List String)
   let err ← exitOf c.frame.err
   return {c with typeParams := [], frame := {c.frame with entry, ok, err}}
 
-def memberKey (c : Callable) (receiver : String) :=
-  let id := c.frame.member.get!
-  AssociationKey.protocol c.modulePath id.protocol receiver
+def memberKey (c : Callable) (receiver : String) : AssociationKey :=
+  ⟨c.modulePath,c.frame.member.get!.protocol,receiver⟩
 
 private def associated? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
     Except String (Option (List String)) := do
-  let some id := c.frame.member | return none
-  let find := fun t => associations.entries[c.memberKey t]? <|> associations.entries[AssociationKey.group id.protocol t]?
+  let find := fun t => associations.entries[c.memberKey t]?
   let (name,args) := match receiver with
     | .named n args => (n,args)
     | ty => (ty.spelling,[])
