@@ -32,6 +32,10 @@ The library's raw handle stays private. Find `cursor_try_destroy` in
 bits are `true`, `false` and `true`. Destruction consumes the handle on
 success and returns it to the caller on refusal.
 
+A public procedure with `"effects":["spawn"]` requires the caller to have
+[worker launch authority](../spec/SPEC.md#worker-launch-authority), even if
+the selected implementation never launches. The bound leaves both exit masks unchanged.
+
 | Invocation | Scope of the JSON reply |
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
@@ -1312,6 +1316,13 @@ already supplies ordering. The optional `requirements` array contains
 the remaining type properties and method duties. For example, comparing
 two `slice<T>` values infers `integer(T)`. Each caller must retain that
 requirement or supply a concrete integer type.
+
+Generic `int.*` operations also infer `integer`. An `integerValue`
+requirement asks the chosen domain to contain the stored `value`.
+`integerOperand` asks the underlying representation to contain the
+operand `value`. `integerWidth` requires an unrestricted result domain
+for wrapping or bitwise operations. Each requirement names the `type`
+to substitute. [Integer example](../tests/integration/integers/generic.vive)
 
 Lending the bytes of a typed view infers `bytePlain` on its **whole
 element type**. The requirement has a `type` field. For example, a

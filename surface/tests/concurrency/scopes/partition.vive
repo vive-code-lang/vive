@@ -1,20 +1,16 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module scoped_windows;
-domain Number = 0..9999;
-domain Failure = 0..0;
-
-paint(edit part:Bytes,value:Number)->Number {
-    count := Number(part.len);
-    for i in 0..count { part[i] = value; }
-    return count;
-}
-
-pub run(edit data:Bytes,low:Number,high:Number)->Result[Number,Failure] !{spawn} {
-    end := Number(data.len);
-    scope jobs {
-        first := (spawn jobs { return paint(data[0..low],1); })?;
-        middle := (spawn jobs { return paint(data[low..high],2); })?;
-        last := (spawn jobs { return paint(data[high..end],3); })?;
-        return Ok((await first)*100 + (await middle)*10 + (await last));
-    }
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn paint(edit part:mutbytes value:word):word
+  for i in 0..part.len
+    part[i] = value
+  return part.len
+pub fn run(edit data:mutbytes low high:word) -> tag:word value:word
+  scope
+    first := spawn paint(edit data[..low],1)?
+    middle := spawn paint(edit data[low..high],2)?
+    last := spawn paint(edit data[high..],3)?
+    a := await first
+    b := await middle
+    c := await last
+    return 0,a*100 + b*10 + c
+  else
+    return 1,0

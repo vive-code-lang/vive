@@ -143,7 +143,7 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
 private def openInputs : Read Unit := do
   if let some l := (← read).source.body.logical then l.openings.forM namePlace
 
-def interpret (flow : List Flow) (outer := false) : Read Unit :=
+def interpret (flow : List Flow) : Read Unit :=
   match flow with
   | [] => pure ()
   | head :: rest => do
@@ -155,9 +155,9 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
       let ctx ← defineLocal (header.drop key) (openInputs *> interpret body)
       return ← withReader (fun _ => ctx) do
         if owned then atom (header.take (key+1))
-        interpret rest outer
+        interpret rest
     | .atom [] => pure ()
-    | .atom words => atom words (outer && rest.isEmpty)
+    | .atom words => atom words
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
@@ -194,7 +194,7 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (scopedBody (interpret body))
     | .recover target => install target
-    interpret rest outer
+    interpret rest
 
 def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
@@ -206,7 +206,7 @@ def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.
     | some (declaration, signature) => {source with declaration, signature, enclosing := none}
   let (ctx, state) := initial enclosing origin
   let site := source.body.tokens[0]!.toSite
-  let (_, out) ← ((openInputs *> interpret flow true *> endBody site).run ctx).run state
+  let (_, out) ← ((openInputs *> interpret flow *> endBody site).run ctx).run state
   if source.enclosing.isNone then return out.program
   let key := source.declaration.procedure.get!.name
   let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"

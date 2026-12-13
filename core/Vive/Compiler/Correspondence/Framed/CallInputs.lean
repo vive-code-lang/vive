@@ -45,20 +45,17 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
-  let findCall (name : String) : Read (Option String) := do
-    let target := resolveTarget ctx name
-    return if ctx.calls.contains (Source.Targets.name target) then some target else none
   if let some method := t.indexedMethod? then
     let some place := first | return none
     let some path ← selected? place | return none
-    let some target ← ctx.calls.methodTarget? ctx.origin t.toSite path.ty method true findCall | return none
+    let target ← liftM <| ctx.calls.requireMethod ctx.origin t.toSite path.ty method
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
   let indexedType := fun place => do return (← selected? place).map (·.ty)
   let symbols := (← syntaxContext).values?
   let cursor : Surface.Cursor := {path := ctx.origin,tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
-  let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType findCall | return none
+  let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => resolved ctx s t target c (some receiver)

@@ -111,6 +111,10 @@ fn pair(?low, val x, ?high) -> low high ! low high
 | Success (`->`) | Both outputs are live. At `x = 7`, they hold 7 and 8. |
 | Refusal (`!`) | Both outputs are also live because the assignments precede the guard. At `x = 8`, they hold 8 and 9. |
 
+A [public caller that can launch workers](../core/std/sync.md#join-two-calls)
+also needs `!{spawn}`. Write it after both exits. In `! left, right !{spawn}`,
+the names describe custody on refusal and the braces grant launch authority.
+
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
 In a logical signature, `view x:word` and `x:word` both give read access
@@ -428,12 +432,11 @@ procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
 You can also name trailing operands without `..`. Supply every destination.
 For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
-success or `reason` on refusal. A bare range also supplies 2. Write
-`scale: scale` to pass a visible place. The same defaults and labels
-work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
-Names such as `view` can denote a field in `page.view` or a fresh
-destination in `if try page.read(value: view)`.
+`if try invoke read(x, value: n, code: reason)` uses scale 2. On
+success it binds `n`. On refusal it binds `reason`. To test the
+outcome and ignore both scalars, write `if try read(x)`. The same rule
+applies to a receiver test such as `if try meter.read(x)`.
+A bare range uses scale 2. Write `scale: scale` to pass a visible place.
 
 For `fn process(take msg:Packet) -> msg ! msg`, both exits give the
 owner back. Test the call with `if try process(move msg)`. In the
@@ -450,22 +453,30 @@ To bind both exits without listing vacant slots, use [`match try`](spec/SPEC.md#
 
 Each name belongs to its arm. For [two workers](spec/SPEC.md#join-two-procedures), use `match parallel left(inputs) | right(inputs)` with a pair of tags per arm and a separate `unstarted` arm.
 
+For several workers with retained inputs and disposable results, start a
+[`scope`](spec/SPEC.md#s-task-001) with `h := spawn f(inputs)?` for each
+child. A final `x := foreground g(inputs)?` runs in the calling thread.
+The next statement runs after every join. Use `await h` exactly once
+on each ordinary path. An `else` block handles denial of a launch.
+Workers that started may already have edited their inputs. A worker
+refusal takes precedence over a later denial. [Runnable example](spec/examples/tasks.vive)
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
-value, write `if try decode(0xff, 2.5, true, result)`.
+value, write `if try invoke decode(0xff, 2.5, true, result)`.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
 return on refusal. On success, execution continues on the next line.
 For simple operands you can write `if !try invoke advance .. return 0`.
 Use `then` to separate a test from another operation on the same line,
-as in `if try adjust count item value then invoke add total value ?`.
+as in `if try invoke adjust count item value then invoke add total value ?`.
 On the next line, write `else` followed by one statement, such as
 `else data[pos] = value`. Each arm can also have its own indented block.
 Use parentheses and commas when an operand needs its own spaces.
-For example, `if try quote(&prices[i], edit i, cents)` borrows the
+For example, `if try invoke quote(&prices[i], edit i, cents)` borrows the
 selected price before the call can change `i`. With matching names
-you can write `if try quote &prices[i] ..`. A missing price takes the
+you can write `if try invoke quote &prices[i] ..`. A missing price takes the
 enclosing failure path before the call. A refusal by `quote` takes
 the `else` branch.
 The operation runs once. Each branch has exactly the places and
@@ -478,7 +489,7 @@ For a generic constructor, give the result type once. With the
 determine the result type, you can write `table := make_table(n)?`.
 A helper can write several results directly into fresh locals or the
 caller’s vacant outputs. In [`observe`](../core/tests/integration/source_forms/logical_calls.vive),
-`pair(..)?` writes `first` and `second` on both exits. Splitting a
+`first second = pair(..)?` writes both places on either exit. Splitting a
 declaration from its initializer or using a type alias preserves this
 choice. Return, move or drop each owner on every exit that holds it.
 
@@ -520,7 +531,7 @@ fn read_small i =>
 fn subtotal n =>
   sum = 0
   for i in ..n
-    if !try read_small(i, part)
+    if !try invoke read_small(i, part)
       part = 0
     sum += part
   return sum
@@ -1087,7 +1098,7 @@ then checks that the argument has that mode.
 
 ```vive
 total := 0
-if try pair(edit a[0].left, edit b[index].right, ..)
+if try invoke pair(edit a[0].left, edit b[index].right, ..)
   total = sum
 ```
 
@@ -1184,7 +1195,7 @@ Both inputs are read before the condition. A zero sample skips the
 output access. Use `for sample place factor place output` to defer
 both the factor read and the output write.
 The filter can use any condition you would put in an `if`, including
-`where try find key value` to bind a result for the body.
+`where try invoke find key value` to bind a result for the body.
 
 Use `for i, sample factor in samples factors` to name the absolute index.
 Use `over ..samples.len` to visit all samples even when lengths differ.
@@ -1404,7 +1415,7 @@ can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
 
 You can also forward a group when handling both exits. For
 `combine(..point:Point, delta=7) -> total ! code`, write
-`if try combine(..left, total: n, code: why)`. The group supplies
+`if try invoke combine(..left, total: n, code: why)`. The group supplies
 its declared inputs. The call uses 7 for `delta`, binds `n` on
 success and binds `why` on refusal. Add a bare `..` after `..left`
 to prefer a local `delta`.
@@ -1523,41 +1534,45 @@ opening any fields, write its type explicitly.
 
 ### Call a method on a place
 
-If `pair` has no type-specific `advance` method, `pair.advance(n)?`
-can call a function named `advance` in scope. Use the ordinary function
-call if the receiver name also names a module or protocol. A storage
-name such as `buffer` can act as a receiver in `buffer.advance(n)?`.
-The exact instruction `buffer.init(data, n)?` keeps its meaning even
-with a free `init` in scope. The function's first parameter determines how
-it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
-The call has the same effect and loan checks as
-`advance(edit pair, n)?`. Write `pairs[i].advance(n)?` to edit one
-indexed pair. The caller evaluates `i` once before `n`. A caller holding only `pair:&Pair`
-cannot make that edit. If the function takes ownership of the receiver,
-name the function and pass `move pair` explicitly.
+A method supplies the place before the dot as the first input. An inherent
+method such as `Pair_read` lives in the module that declares `Pair`. Use
+`methods` to select another function or an interface member for this file.
 
-Use `if try` or `if !try` to handle a method's refusal. Name any vacant
-result places after the inputs. In the [inbox example](../core/tests/integration/source_forms/logical_calls/places.py),
-`if !try lanes[i].inbox.receive(move msg, first)` keeps `msg` live
-if the index is invalid or the inbox refuses it. On success the inbox
-takes `msg` and returns its first byte in `first`. A refusal while
-computing an operand still propagates to the enclosing handler.
+```vive
+record Pair left right:word derive copy forget
+type Row = Pair
 
-A library can offer a shorter spelling for a qualified function.
-For example, the [vector library](../core/std/owned_vector.vive)
-uses `namespace vector for Vector`. If no type-specific method or
-free `push` is in scope, `rows.items.push(move item)?` calls
-`vector_push(edit rows.items, move item)?`. A transparent alias of
-`Vector<T>` works too. If two libraries offer that method for the
-same type, call the function by its full name. Importing the same
-function as both `left.score` and `right.score` leaves one candidate.
-A private function in another module stays private.
+fn Pair_read(p:&Pair):word => p.left + p.right
+fn increment(edit p:Pair, n:word)
+  p.left += n
 
-This also works through a packed library. If two dependencies import the
-same function and only one publishes the method, the shorter spelling
-is available through that dependency. Hiding it leaves the other
-dependency’s full name usable. Both imports must still agree on the
-function’s signature, permissions and definition.
+methods increment as advance
+pub fn total(n:word):word
+  let p:Row = Pair(1, 2)
+  p.advance(n)?
+  return p.read()?
+```
+
+For input 4, `total` returns 7. `p.advance(n)?` supplies `edit p` to
+`increment`. Adding an inherent `Pair_advance` leaves that selection
+unchanged. The alias `Row` shares `Pair`’s methods, so `p.read()?` borrows
+`&p` for `Pair_read`. Use `rows[i].advance(n)?` for an indexed pair.
+The caller evaluates `i` once before `n`. A shared reference cannot make
+that edit. To transfer the receiver, name the function and pass `move p`.
+
+Use `if try row.receive(move msg)` to test a method’s outcome.
+For a physical destination, name the procedure and supply the receiver
+in its frame position. In the [inbox example](../core/tests/integration/source_forms/logical_calls/places.py),
+`if !try invoke messages_receive(edit lanes[i].inbox, move msg, first)`
+keeps `msg` live when the inbox refuses. On success it takes `msg` and
+returns its first byte in `first`.
+
+With `methods Weight.cost, lib.adjust as update`, write `policy.cost(x)?`
+or `row.update()?`. These selections leave ordinary calls such as
+`cost(x)?` unchanged. Choose different method names with `as` if two
+declarations have the same name. Importing another implementation
+cannot displace either selection. An interface-typed closure or open
+host table already designates its interface.
 
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
@@ -1602,7 +1617,21 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
-You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case. To allow transfer to another worker, write `pub opaque mobile variant` or `pub sealed mobile variant`. The checker follows every payload in every alternative.
+
+Declare one case per indented line. End with any permissions you want to request.
+
+```vive
+pub variant State
+  Down
+  Up low high:word
+  derive copy forget
+```
+
+`State.len` is 2 and `State::Up` is 1. The one-line form
+`pub variant State = Down | Up low high:word derive copy forget`
+declares the same two cases. Each payload group has its own type or
+takes the current `places:` default.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
@@ -2096,7 +2125,8 @@ and value functions. If two modules publish `value`, import one with
 
 Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each
-generated declaration has its own visibility. A local or directly
+generated declaration has its own visibility. Use a qualified binding
+as in `instantiate layout.Rows` or `expand layout.Count(row)`. A local or directly
 imported template takes precedence. If two public paths lead to the same
 definition, you can use it once by name. If they lead to different definitions
 with the same name, import the one you want directly. The template expands
@@ -2581,7 +2611,7 @@ as in `u8[0x10]` or `u8[1_024]`.
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
-With a receiver, `row.first<u8[4],word>(n)?` supplies the same
+After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 In aliases and fields, counts can use parentheses and members of an
 imported code family. Write `type Row = u8[(Width.len + 1) * 2]` or,
@@ -2908,7 +2938,7 @@ fn receipt(q:Quote) -> amount
 The sum is still checked at 16 bits. On success it widens to a
 `word`. On overflow, `amount` still holds the fallback.
 
-In `if try total(q.base, q.fee, due)`, the fee also widens to `u16`.
+In `if try invoke total(q.base, q.fee, due)`, the fee also widens to `u16`.
 A later argument can edit `q.fee` without changing the input already
 read. The output `due` uses the declared type `u16`.
 
@@ -3584,7 +3614,7 @@ prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
 define `read := fn => value` in the fragment. Call `read()?` there
-or from another local function. To handle refusal, use `if try read(result)`.
+or from another local function. To handle refusal, use `if try invoke read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
 A stored closure can capture a private local even if the caller has a

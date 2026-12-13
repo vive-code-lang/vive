@@ -4,11 +4,10 @@ import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
-import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.Interface
-import Vive.Surface.Frame.Nominal
+import Vive.Source.Headers.Nominal
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
@@ -36,7 +35,7 @@ structure Context extends HeaderBindings where
 
 def Context.path (ctx : Context) := ctx.file.getD "<source>"
 
-def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,lineTokens r.slice,ctx.file,1⟩
+def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,visibleHeader (lineTokens r.slice),ctx.file,1⟩
 
 structure Scope where
   physicalBody : Bool := false
@@ -52,7 +51,6 @@ structure Scope where
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
-  receiver? : Option String := none
 
 inductive Entry where
   | skip
@@ -103,80 +101,10 @@ def productHead (row : Substring) : Bool :=
   let r := (RowHead.after? r "mobile").getD r
   !RowHead.begins row ["private","type"] &&
     (("packed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind]) ||
-      RowHead.begins r ["sealed","variant"])
+      RowHead.begins r ["sealed"])
 
 def indentedHead (row : Substring) :=
   staticTable row || Frame.Interface.starts row || productHead row
-
-/-- Spread a table's first column or a code family's labels in source order.
-    Publish typed fields so a label such as `read` cannot become a marker. -/
-private def spreadFields (line : Line) (codes : Frame.Codes) (words : List String) : Except String (List String) := do
-  unless words.any (·.startsWith "..") do return words
-  let mut out := #[]
-  let mut flags := #[]
-  let mut first := true
-  for word in words do
-    if word.startsWith ".." then
-      let name := (word.drop 2).takeWhile (· != ':')
-      let suffix := word.drop (2 + name.length)
-      unless Identifier.valid name && suffix.length > 1 do line.problem "expected ..Collection:Type"
-      let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
-      let rows ← (({codes} : Frame.Family.Scope).rows name false arity).mapError (line.location ++ ": " ++ ·)
-      if rows.isEmpty then line.problem s!"expected fields from '{name}'"
-      for i in [:rows.size] do
-        let key := rows[i]![0]?.getD ""
-        unless Identifier.valid key true do line.problem s!"expected a field name in '{name}', found '{key}'"
-        if i > 0 then out := out ++ flags
-        out := out.push (key ++ suffix)
-    else out := out.push word
-    if word.contains ':' then
-      flags := #[]
-      first := true
-    else if first && RecordMembers.isMarker word then flags := flags.push word
-    else first := false
-  return out.toList
-
-/-- Complete groups on each line so a stray name or marker cannot
-    change the next row. Nominal admission still resolves every type. -/
-private def productDeclaration (header : Line) (start : Cursor) (text : String)
-    (defaultType : Option String) (codes : Frame.Codes) : Except String Declaration := do
-  let (_,_,head) := recordModifiers header.words
-  let kind :: name :: rest := head | header.problem "expected a nominal declaration"
-  let complete (line : Line) (words : List String) := do
-    unless ["record","resource"].contains kind do return words
-    if words.head? == some "vtable" || words matches ["dynamic",_] then return words
-    let ws ← spreadFields line codes (Frame.Nominal.initializedFields words defaultType)
-    return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
-  let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
-    if let some n := Surface.Lexer.noteRows? r.slice then
-      return (state,r.after.extent (Bodies.afterNote r n))
-    let words := nominalTokens r.slice
-    let word :: _ := words | return (state,{})
-    let line : Line := ⟨r.number,words,header.file,1⟩
-    unless state.2.isEmpty do line.problem "derive must end the product"
-    if word == "derive" then return ((state.1,words),{})
-    if declarationWord word then
-      line.problem "expected fields, indent only members of the product"
-    let words ← complete line words
-    unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
-      line.problem "expected a complete typed field group on this line"
-    return ((state.1 ++ words.toArray,[]),{})) start (#[],[])
-  if kind == "packed" then
-    unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
-    return {header := {header with content := .text (Frame.Nominal.packedWords name (rest ++ fields.toList))}}
-  let members := recordMembers rest
-  if !fields.isEmpty && !members.fields.isEmpty then
-    header.problem s!"put {kind} fields on the header or in an indented block"
-  let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
-  let body := (← complete header members.fields) ++ fields.toList
-  Frame.Nominal.declaration header (settings ++ body ++ members.derives ++ traits)
-
-def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
-    (codes : Frame.Codes := {}) : Except String Declaration := do
-  let start := ({number := first - 1} : Cursor).row text
-  let (exported,words) := nominalHeader (nominalTokens start.slice)
-  let d ← productDeclaration ⟨first,words,file,1⟩ start.after text defaultType codes
-  return {d with exported}
 
 def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := Id.run do
   let d := ctx.types.declaration decl
@@ -241,6 +169,7 @@ def assemblyPrefix (ts : Array Token) :=
     Braces after the inline body marker can enclose a static expression. -/
 def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
   let some i := tokens.findIdx? (·.text == "{") | return ()
+  if tokens[i-1]!.text == "!" then return ()
   if (Frame.Logical.bodyMarker? tokens true).any (· < i) then return ()
   failAt path tokens[i]!.toSite "S_SYNTAX"
     "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
@@ -269,23 +198,11 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String
   if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
   return some tokens[1]!.text
 
-/-- A binding covers the operations whose first input names the provider's
-    receiver type. The declared procedure name keeps its namespace prefix. -/
-def Scope.bindProvider (s : Scope) (d : Declaration) : Declaration := Id.run do
-  let some receiver := s.receiver? | return d
-  let some proc := d.procedure | return d
-  let some arg := proc.frame.formals.find? (·.live) | return d
-  let some ty := arg.type | return d
-  let .ok heads := Frame.Callables.receiverHeads (ty.splitOn "@").head! | return d
-  if !heads.contains receiver then return d
-  let localName := ((proc.name.drop s.qualifier.length).splitOn "<").head!
-  return {d with procedure := some {proc with frame.providerMethod? := some localName}}
-
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
-  let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
+  let h := {h with declaration := ctx.types.declaration h.declaration h.resolved, codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
@@ -303,8 +220,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
-    let (qualifier,receiver?) ← Bodies.namespaceHeader ctx.path r.number slice
-    return {s with qualifier, receiver? := receiver?.map ctx.types.resolve}
+    return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
   if LocalNames.starts slice then return s
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
   if starts ["private","table"] && !ctx.exportedOnly then
@@ -327,8 +243,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let frame := {frame with logical := some {success := op.outputNames}}
     let (n,c) ← Frame.Callable.ofProcedure (ctx.line r) ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  if [["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],
-      ["method"],["private","method"],["private","asm","proc"]].any starts then
+  if procHeads.any starts || [["foreign"],["private","foreign"],
+      ["method"],["pub","method"],["private","asm","proc"]].any starts then
     let header := ctx.line r
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}

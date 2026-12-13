@@ -76,7 +76,8 @@ structure Binding where
 
 private def parameters (stops : List String) : Parse (Array Token) := do
   let mut params := #[]
-  while !((["{",";","<eof>"] ++ stops).contains (← Surface.peek).text) do
+  while !(([";","<eof>"] ++ stops).contains (← Surface.peek).text) do
+    if (← Surface.peek).text == "{" && !params.back?.any (fun t : Token => t.text == "!") then break
     params := params.push (← Surface.take)
   return params
 

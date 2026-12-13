@@ -163,6 +163,7 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
   | .hashRef d a => return .hashRef (← s .write d) (← s .read a)
   | .equal a b => return .equal (← s .address a) (← s .address b)
   | .compareKeys d a b => return .compareKeys (← s .write d) (← s .address a) (← s .address b)
+  | .openInteger d fn args literals => return .openInteger (← s .write d) fn (← args.mapM (s .read)) literals
   | .call name types args windows => do
     let actuals ← args.mapM (s .actual)
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩

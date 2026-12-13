@@ -38,7 +38,7 @@ def source(tmp, kind, owned):
     names = dict(TABLE=("HashMap" if kind == "map" else "HashSet")+ty,
                  FILL="fill_owners" if owned else "put_range", CUT="cut_owners" if owned else "remove_range")
     names.update({k:kind+"_"+name+ty for k,name in
-                  (("INIT","init"),("LEN","len"),("CAP","capacity_ref"),("RESERVE","reserve"),
+                  (("INIT","init"),("LEN","len"),("CAP","capacity"),("RESERVE","reserve"),
                    ("SHRINK","shrink_to"),("FIT","shrink_to_fit"),("CONTAINS","contains"))})
     for key, word in names.items():
         text = text.replace("@"+key+"@",word)

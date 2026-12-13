@@ -36,43 +36,36 @@ theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s 
   · have bare : ((token s).text == "(") = false := by simpa using left
     simp [left,bare,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
 
-theorem afterFirst_span : Span s (advance (advance s)) := Span.advance.trans .advance
-
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
   ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
 
+def Bound (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
+    (name : Token) (s : Cursor) (out : Use) (t : Cursor) :=
+  name.text = out.name ∧ fs.lookup? name.text = some out.family ∧
+    out.family.statements = statements ∧ Arguments origin s out t
+
+private theorem bound_iff {name : Token} : Reads (Frame.DeclarationFamily.applyTemplate fs kind origin name) s out t ↔
+    Bound origin fs kind name s out t := by
+  unfold Frame.DeclarationFamily.applyTemplate Bound
+  cases hit : fs.lookup? name.text with
+  | none => simp
+  | some f =>
+    by_cases context : f.statements = kind
+    · simp [context,supplied_iff,and_assoc,exists_and_left]
+      constructor
+      · rintro ⟨xs,read,rfl⟩; exact ⟨rfl,rfl,context,xs,read,rfl⟩
+      · rintro ⟨eq,rfl,_,xs,read,chosen⟩
+        exact ⟨xs,read,by simpa [eq] using chosen.symm⟩
+    · simp [context]; rintro _ rfl ctx; contradiction
+
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
-  ((token s).text = invocation statements ∧ Named (advance s) (token (advance s)).text) ∧
-    (token (advance s)).text = out.name ∧ fs.lookup? out.name = some out.family ∧
-    out.family.statements = statements ∧ Arguments origin (advance (advance s)) out t
+  (token s).text = invocation statements ∧ ∃ name u, Path (advance s) name u ∧ Bound origin fs statements name u out t
 
 abbrev UseSpec := Application none
 
 theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin fs stmts s out t := by
-  unfold call Application invocation
-  simp only [reads_bind,reads_expect,reads_identifier,and_assoc,exists_and_left,exists_eq_left',exists_eq_left]
-  cases lk : fs.lookup? (token (advance s)).text with
-  | none =>
-    simp
-    intro _ _ key hit
-    rw [←key,lk] at hit
-    cases hit
-  | some f =>
-    by_cases kind : f.statements = stmts
-    · simp [kind,and_assoc,exists_and_left,supplied_iff]
-      intro _ _
-      constructor
-      · rintro ⟨xs,src,rfl⟩
-        exact ⟨rfl,lk,kind,xs,src,rfl⟩
-      · rintro ⟨eq,hit,_,xs,src,chosen⟩
-        rw [←eq,lk] at hit
-        cases Option.some.inj hit
-        exact ⟨xs,src,by simpa [eq] using chosen.symm⟩
-    · simp [kind]
-      intro _ _ eq hit ctx
-      rw [←eq,lk] at hit
-      exact (kind (congrArg Frame.DeclarationFamily.statements (Option.some.inj hit) |>.trans ctx)).elim
+  simp [call,Application,invocation,reference_iff,bound_iff,and_assoc,exists_and_left]
 
 theorem call_iff : Reads (call fs stmts) s out t ↔ UseSpec fs stmts s out t := call_under
 

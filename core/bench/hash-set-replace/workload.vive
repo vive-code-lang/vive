@@ -58,7 +58,7 @@ fill:
   lt i n else queries
   add id i i
   set key id
-  call set_insert<word> set key inserted else bad_key
+  call set_insert_if_absent<word> set key inserted else bad_key
   drop inserted
   add i i 1
   jump fill
@@ -103,7 +103,7 @@ fill:
   add id i i
   xor tail id 90
   owner.from key id tail else discard
-  call set_insert<owner> set key inserted else bad_key
+  call set_insert_if_absent<owner> set key inserted else bad_key
   drop inserted
   add i i 1
   jump fill

@@ -473,7 +473,7 @@ fn ring(x:word) -> result:Packet<word> = Packet(x, x +% 1)
 fn caller(x:word) -> a b c:word
   let left:Header = lane(x)?
   let right:RingPacket<word> = ring(x)?
-  return left.unwrap()?, right.first, right.second
+  return unwrap(&left)?, right.first, right.second
 """, [WORD])
         assert observe(fn, 19) == (20, 19, 20)
         self.check_framed()

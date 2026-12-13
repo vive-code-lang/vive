@@ -138,8 +138,7 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
           let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
           let start := head.getD (t.column + t.text.length - name.length)
           let prior := row.findRev? (·.column < start)
-          -- A closing bracket can end a permit list before the callee.
-          let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
+          let explicit := prior.any (·.text == "invoke")
           return ⟨name,t,paren,argument,explicit⟩
       else
         match t.text with

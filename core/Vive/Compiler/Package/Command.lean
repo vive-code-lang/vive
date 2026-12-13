@@ -193,19 +193,18 @@ private structure NameQueries where
   modules : List String
   calls : List String
   types : List String
-  members : List (Ty × String)
 
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
   let mut calls : Std.HashSet String := {}
   let mut types : Std.HashSet String := {}
-  let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
-    types := types.insert a.name
+    if a.kind != .method then types := types.insert a.name
     match a.kind with
     | .nominal => types := types.insert a.target
     | .procedure => calls := (calls.insert a.name).insert a.target
+    | .method => calls := calls.insert a.target
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
     for (_,name) in info.aliases do moduleNames := moduleNames.insert name
@@ -214,9 +213,7 @@ private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-      for member in d.memberLookups?.getD [] do
-        members := members.insert member
-  return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
+  return ⟨moduleNames.toList,calls.toList,types.toList⟩
 
 def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let queries := result.nameQueries
@@ -229,7 +226,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
-    ("moduleNames",toJson queries.modules),("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
+    ("moduleNames",toJson queries.modules),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("missingTemplates",toJson missing.toList),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]

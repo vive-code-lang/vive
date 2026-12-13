@@ -42,9 +42,9 @@ def bareDefinition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
 def definition (kind : Bool) := optional (literal "pub") ⋅ bareDefinition kind
-def templateUse := ident ⋅ ref "template-arguments"
+def templateUse := ident ⋅ many (literal "." ⋅ ident) ⋅ ref "template-arguments"
 
-def use (kind : Bool) := literal (Declared.invocation kind) ⋅ (if kind then ref "template-use" else templateUse)
+def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ref "template-use"
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 

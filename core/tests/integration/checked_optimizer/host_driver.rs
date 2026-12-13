@@ -2,6 +2,7 @@
 mod names { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/equal_names.rs")); }
 mod observed { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/observe_status.rs")); }
 mod split { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/split_status.rs")); }
+mod exchange { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/exchange.rs")); }
 mod scan { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/scan_status.rs")); }
 mod window { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/window_status.rs")); }
 mod guarded { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/guarded.rs")); }
@@ -115,6 +116,8 @@ fn main() {
     assert_eq!(observed::evaluate(8), Some(17));
     assert_eq!(split::evaluate(0), Err(7));
     assert_eq!(split::evaluate(8), Ok((8, 9)));
+    assert_eq!(exchange::evaluate(1, 9, true), Ok((9, 2)));
+    assert_eq!(exchange::evaluate(1, 9, false), Err((2, 9)));
     let rows = [9, 41];
     for i in [0, 1, 2, u64::MAX] {
         let value = usize::try_from(i).ok().and_then(|i| rows.get(i)).copied();

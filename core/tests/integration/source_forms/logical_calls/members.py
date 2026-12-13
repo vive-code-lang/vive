@@ -24,6 +24,23 @@ pub fn caller(x:word) -> a b c:word
         self.source.write_text(source.replace("m.stamp", "m.secret"))
         self.assert_rejected([VIVE, "check", self.source], "private to its module")
 
+    def test_indented_case_ordinals(self):
+        fn = self.export("""pub variant State
+  Down
+  Up low high:word
+  derive copy forget
+static codes Tags =
+  static for key in State
+    {key}
+pub fn caller(n:word) -> tag a b:word
+  let choices:word[State.len] = [3 5]
+  s := State.Up(n, 9)
+  match s
+    Down => return Tags::Down, choices[0], 0
+    Up(x,y) => return Tags::Up, choices[State::Up] + x, y
+""", [WORD])
+        assert observe(fn, 23) == (1, 28, 9)
+
     def test_generated_product_fields(self):
         fn = self.export("""places: word
 static table Channels
@@ -181,6 +198,7 @@ private fn score limit marker n => limit + marker * n
 private fn from_row(row(limit):&Window, n) => score(..row, n)?
 private fn adjust(edit row(limit):Window, n)
   limit += n
+methods bump
 private fn bump(edit cell:Cell)
   cell.payload++
 fn caller(n) -> value bound result

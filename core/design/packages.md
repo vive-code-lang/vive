@@ -3962,6 +3962,11 @@ effects, provider trust, static rows and template parameters. A declaration
 can appear under several selectors. To inspect one, run
 `python3 scripts/std_contract.py option`.
 
+For an exclusive-slice procedure, effect and permission positions count
+the public slots from zero. If the first parameter is an exclusive child
+and the second is a lock, an effect on the lock names slot 1.
+The worker's private start and count positions are omitted.
+
 Review additions as well as changed or missing entries. A new variant case
 can make an existing match incomplete. A new method binding can select a
 different body. A `selectedCall` requirement depends on the concrete
@@ -3978,6 +3983,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 ```
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
+
+In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
 
 In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
 

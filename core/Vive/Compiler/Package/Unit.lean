@@ -70,6 +70,7 @@ def clientSignature (d : Proc) : Proc := Id.run do
       | .value n => .value (rename n) | .edit n => .edit (rename n) | .result n => .result (rename n)}
   return {d with
     origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
+    takenInputs? := d.takenInputs?.map (·.map rename)
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
 
 end Vive.Compiler.Package

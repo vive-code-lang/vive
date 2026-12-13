@@ -20,6 +20,7 @@ def indented (file : Option String) (source : String) (first : Nat) (scope : Hea
         tokens := tokens.push (prior.toSite.token (if prior.line == first then "{" else ";"))
     tokens := tokens.push t
   if tokens.back?.any (·.line == first) then tokens := tokens.push (ts.back!.toSite.token "{")
+  else tokens := tokens.push (ts.back!.toSite.token ";")
   tokens := (tokens.push (ts.back!.toSite.token "}")).push ts.back!
   let run := do parse file (← Surface.accept "private") scope <* Surface.expect "<eof>"
   return (← Pass.finish run {path,tokens}).1

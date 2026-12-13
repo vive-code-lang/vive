@@ -7,10 +7,26 @@ import subprocess
 from check import HERE, VIVE, check_source, replay
 
 
+def authority(check):
+    # A fixed implementation can require less authority than its method.
+    declared = """interface Work
+  fn run(n:Self):word !{spawn}
+fn leaf(n:word):word => n
+impl Work for word
+  run = leaf
+pub fn direct(n:word):word => leaf(n)
+fn relay(n:word):word => Work.run(n)
+"""
+    check(declared + "pub fn via(n:word):word !{spawn} => relay(n)")
+    check(declared + "pub fn via(n:word):word => relay(n)", "requires !{spawn}")
+
+
 def policies(work):
     """Refusal and hidden dispatch can change both the handle and the wait."""
     path = work / "policies.vive"
     check = partial(check_source, path)
+
+    authority(check)
 
     forwarded = """private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
 private proc adjust in x:word gate:word spare:word fd:word ok = err =

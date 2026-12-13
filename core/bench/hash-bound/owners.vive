@@ -152,7 +152,7 @@ end
 private proc add_original<P> in set:PolicySet<owner,P> rank:word ok = err =
   locals key:owner inserted:word
   call make_box rank key ?
-  call policy_set_insert<owner,P> set key inserted else returned
+  call policy_set_insert_if_absent<owner,P> set key inserted else returned
   eq inserted 1 else unexpected
   return ok
 returned:
@@ -227,7 +227,7 @@ offer:
   call make_box k key else failed
   call observe 1 0 -> insert insert
 insert:
-  call policy_set_insert<owner,P> set key status else refused
+  call policy_set_insert_if_absent<owner,P> set key status else refused
   call observe 2 status -> counted counted
 counted:
   set h 7

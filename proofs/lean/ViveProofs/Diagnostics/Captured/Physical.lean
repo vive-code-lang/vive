@@ -17,7 +17,7 @@ open CoreSyntax
 structure Literal (path text : String) (line : Line) where
   source : Declaration
   interval : File.Site (some path) (all text).toList source
-  header : File.At text (some path) (all text).toList source.header
+  header : File.HeaderAt text (some path) (all text).toList source.header
   instruction : CoreSyntax.Linked.PhysicalPC text path line
   emitted : instruction.command = ["fault"]
   last : Vive.Source.Rows.Row
