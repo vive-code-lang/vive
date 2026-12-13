@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import protocol (Ready, close_ready)
+import std.result (Result)
+
+domain Done = 0
+type Reply = Result<Done,Done>
+
+fn retire(slot:word[], take ready:Ready@slot):Reply
+  if try invoke close_ready(slot, ready)
+    return Reply.Ok(0)
+  return Reply.Err(0)
+
+# A nonzero increment refuses after the permit has been consumed.
+pub fn report(slot:word[], take ready:Ready@slot, increment:word) -> tag value:word
+  let status:word, payload:Done
+  match retire(slot, move ready)?
+    Ok(done) => status, payload = 0, done
+    Err(code) => status, payload = 1, code
+  adjusted := Done(word(payload) + increment)
+  return status, word(adjusted)

@@ -2,6 +2,9 @@
 
 The read owns a buffer and a finite request ID. When cancellation is in flight, the target and the acknowledgement can arrive in either order. A target receipt returns the buffer immediately. The request ID becomes reusable only after both receipts arrive. This experiment implements that policy as ordinary Vive procedures with public opaque records, an affine permit and two typed exits. It changes no language rule. [Library](protocol.vive) · [Histories frozen before implementation](expectations.json)
 
+For a smaller example, [consume a ready permit](../../../../surface/tests/operations/retire/README.md)
+and inspect the private [helper’s](retire.vive) input and exit contracts.
+
 | Event | Buffer after the event | Request ID after the event |
 | --- | --- | --- |
 | Submission refuses | Remains with caller | Original ready token |
