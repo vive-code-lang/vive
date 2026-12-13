@@ -12,7 +12,7 @@ fn sample(offset total step) -> next
 
 pub fn measure(input) -> result
   storage:Meter := ..0
-  place meter = storage, ..meter.counter, values = meter.samples, meter.count
+  place meter = storage, meter.counter(..), values = meter.samples, meter.count
   step = input
   if try invoke advance(..)
     storage:word := 10
