@@ -69,15 +69,15 @@ private theorem core_retained (bound : (b : CoreBody).bind h = .ok raw)
   dsimp only at bound
   split at bound
   · split at bound
+    · cases bound
     · split at bound
+      · cases bound
       · simp only [pure_bind] at bound
         obtain ⟨name,_,done⟩ := bind_ok bound
-        cases done
-        exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.writeFrame,has]⟩
-      · cases bound
-    · split at bound
-      · cases bound
-      · cases bound; exact ⟨site,p,has⟩
+        split at done
+        · cases done; exact ⟨site,p,has⟩
+        · cases done
+          exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.writeFrame,has]⟩
   · cases bound
 
 private theorem retained {flag : Bool} {core : Option CoreBody}
