@@ -2,59 +2,29 @@ pub record HashInner lane:word words:owner
 pub record HashOuter tag:word inner:HashInner end:word
 pub resource HashPending ticket:word
 
-pub proc hash_views in n:word salt:word result?:word ok n salt result err n salt
-  locals data:owner inner:HashInner item:HashOuter root:ref<HashOuter> middle:ref<HashInner> words:ref<owner> lane_view:ref<word> span_view:span pending:HashPending i:word x:word tag:word lane:word tail:word old:word whole:word part:word payload:word scalar:word token:word
-  owner.new data n else refused
-  set i 0
-fill:
-  lt i n else record
-  mul x i 17
-  add x x salt
-  owner.store data i x else not_ready
-  add i i 1
-  jump fill
-record:
-  and tag salt 7
-  xor lane salt 231
-  xor tail n 90
-  pack inner lane data
-  pack item tag inner tail
+places: word
+arithmetic wrapping
+
+pub fn hash_views n salt -> result
+  let data:owner
+  owner.new data n ?
+  using on fail data
+    for i in ..n
+      data[i] = i * 17 + salt
+  using item := HashOuter(salt & 7, HashInner(salt ^ 231, move data), n ^ 90)
+  let old whole part payload scalar
   value.hash old item
-  ref.local root item
-  ref.field middle root inner
-  ref.field words middle words
-  ref.field lane_view middle lane
-  span.open span_view words 0 n else bad_span
-  set token 17
-  pack pending token
+  using root := &item
+  using middle := &root.inner
+  using words := &middle.words
+  using lane := &middle.lane
+  using span := words[..]
+  # All four hashes run with the nested span and an unsettled resource live.
+  pending := HashPending(17)
   ref.hash whole root
   ref.hash part middle
   ref.hash payload words
-  ref.hash scalar lane_view
+  ref.hash scalar lane
   unpack pending token
-  drop span_view
-  drop lane_view
-  drop words
-  drop middle
-  drop root
-  drop item
-  eq whole old else refused
-  mul result whole 33
-  add result result part
-  mul result result 33
-  add result result payload
-  mul result result 33
-  add result result scalar
-  return ok
-bad_span:
-  drop lane_view
-  drop words
-  drop middle
-  drop root
-  drop item
-  return err
-not_ready:
-  drop data
-refused:
-  return err
-end
+  guard whole == old
+  return ((whole * 33 + part) * 33 + payload) * 33 + scalar

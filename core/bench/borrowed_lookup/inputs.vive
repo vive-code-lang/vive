@@ -11,7 +11,9 @@ pub fn borrow_fold data:&owner edit h
   on fail fault()
   h = (h * 33 + data[0]) * 33 + data[1]
 
-pub fn borrow_rank n mode i query edit rank
-  rank = 2 * ordered_index(n, mode & 1, i)
+# Insert even keys. A missing query is the odd key immediately above its rank.
+pub fn borrow_key n mode i query -> data:owner
+  rank := 2 * ordered_index(n, mode & 1, i)
   hits := if mode < 2 then 3 else 1
   if query != 0 && (i & 3) >= hits then rank += 1
+  return borrow_pair(rank)?

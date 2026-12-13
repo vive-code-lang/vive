@@ -1,144 +1,55 @@
-import std.owned_hash_map (HashMap, map_get, map_get_key_value, map_init, map_insert_if_absent)
-import std.owned_hash_set (HashSet, set_get, set_init, set_insert_if_absent)
+import std.owned_map_storage (map_get, map_get_key_value, map_init, map_insert_if_absent)
+import std.owned_hash_set (set_get, set_init, set_insert_if_absent)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
 pub record ReadKey rank:word adjust:word words:owner
+places: word
+arithmetic wrapping
 
 # Ranks 0 and 1 fold to the same FNV state after adjust. The remaining
 # identical owner field preserves the collision through the final mixer.
-proc make_read_key in rank:word key?:ReadKey ok rank key err rank
-  locals adjust:word k:word data:owner
-  select.eq adjust rank 1 1099511628275 0
-  owner.from data 17 else refused
-  set k rank
-  pack key k adjust data
-  return ok
-refused:
-  return err
-end
+fn make_key rank -> key:ReadKey
+  let data:owner
+  owner.from data 17 ?
+  return ReadKey(rank, if rank == 1 then 1099511628275 else 0, move data)
 
-proc read_key in key:ref<ReadKey> h:word ok = err =
-  locals rank:ref<word> data:ref<owner> x:word
-  ref.field rank key rank
-  ref.word x rank
-  drop rank
-  mul h h 33
-  add h h x
-  ref.field data key words
-  ref.load x data 0 else empty
-  mul h h 33
-  add h h x
-  drop data
-  return ok
-empty:
-  drop data
-  return err
-end
+fn read_key key:&ReadKey edit h
+  using words := &key.words
+  h = (h * 33 + key.rank) * 33 + words[0]
 
-proc read_value in data:ref<owner> h:word ok = err =
-  locals x:word
-  ref.load x data 0 else empty
-  mul h h 33
-  add h h x
-  ref.load x data 1 else empty
-  mul h h 33
-  add h h x
-  return ok
-empty:
-  return err
-end
+# Read the resident fields after releasing the independent query.
+# Then probe again with the resident key while the first result is live.
+pub fn read_map n target -> result
+  using table := map_init<ReadKey,owner>(n)?
+  for i in ..n
+    inserted := map_insert_if_absent(edit table, make_key(i)?, borrow_pair(i)?)?
+  using view := &table
+  let stored:&ReadKey
+  let value:&owner
+  using query := make_key(target)?
+    if !try invoke map_get_key_value(view, &query, stored, value) return 31
+  using stored
+  using value
+  on fail fault()
+  h := 7
+  read_key(stored, edit h)?
+  borrow_fold(value, edit h)
+  using again := map_get(view, stored)?
+  borrow_fold(again, edit h)
+  return h
 
-pub proc read_map in n:word target:word result?:word ok n target result err n target
-  locals table:HashMap<ReadKey,owner> k:ReadKey v:owner query:ReadKey view:ref<HashMap<ReadKey,owner>> needle:ref<ReadKey> stored:ref<ReadKey> value:ref<owner> again:ref<owner> i:word x:word inserted:word
-  call map_init<ReadKey,owner> table n else refused
-  set i 0
-fill:
-  lt i n else lookup
-  call make_read_key i k else bad
-  xor x i 90
-  owner.from v i x else bad_key
-  call map_insert_if_absent<ReadKey,owner> table k v inserted else bad_pair
-  drop inserted
-  add i i 1
-  jump fill
-lookup:
-  call make_read_key target query else bad
-  ref.local view table
-  ref.local needle query
-  set result 7
-  call map_get_key_value<ReadKey,owner> view needle stored value else miss
-  drop needle
-  drop query
-  call read_key stored result else invalid
-  call read_value value result else invalid
-  call map_get<ReadKey,owner> view stored again else invalid
-  call read_value again result else invalid_again
-  drop again
-  drop value
-  drop stored
-  jump done
-miss:
-  drop needle
-  drop query
-  set result 31
-done:
-  drop view
-  drop table
-  return ok
-invalid_again:
-  fault
-invalid:
-  fault
-bad_pair:
-  drop v
-bad_key:
-  drop k
-bad:
-  drop table
-refused:
-  return err
-end
-
-pub proc read_set in n:word target:word result?:word ok n target result err n target
-  locals table:HashSet<ReadKey> k:ReadKey query:ReadKey view:ref<HashSet<ReadKey>> needle:ref<ReadKey> stored:ref<ReadKey> again:ref<ReadKey> i:word inserted:word
-  call set_init<ReadKey> table n else refused
-  set i 0
-fill:
-  lt i n else lookup
-  call make_read_key i k else bad
-  call set_insert_if_absent<ReadKey> table k inserted else bad_key
-  drop inserted
-  add i i 1
-  jump fill
-lookup:
-  call make_read_key target query else bad
-  ref.local view table
-  ref.local needle query
-  set result 7
-  call set_get<ReadKey> view needle stored else miss
-  drop needle
-  drop query
-  call read_key stored result else invalid
-  call set_get<ReadKey> view stored again else invalid
-  call read_key again result else invalid_again
-  drop again
-  drop stored
-  jump done
-miss:
-  drop needle
-  drop query
-  set result 31
-done:
-  drop view
-  drop table
-  return ok
-invalid_again:
-  fault
-invalid:
-  fault
-bad_key:
-  drop k
-bad:
-  drop table
-refused:
-  return err
-end
+pub fn read_set n target -> result
+  using table := set_init<ReadKey>(n)?
+  for i in ..n
+    inserted := set_insert_if_absent(edit table, make_key(i)?)?
+  using view := &table
+  let stored:&ReadKey
+  using query := make_key(target)?
+    if !try invoke set_get(view, &query, stored) return 31
+  using stored
+  on fail fault()
+  h := 7
+  read_key(stored, edit h)?
+  using again := set_get(view, stored)?
+  read_key(again, edit h)?
+  return h

@@ -1,64 +1,21 @@
-import std.btree_set (BTreeSet, btree_set_get, btree_set_init, btree_set_try_insert)
-import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair, borrow_rank)
+import std.btree_set (btree_set_get, btree_set_init, btree_set_try_insert)
+import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_key)
 
-proc probe_set in view:ref<BTreeSet<owner>> key:owner h:word ok view h err view h
-  locals needle:ref<owner> resident:ref<owner>
-  ref.local needle key
-  call btree_set_get<owner> view needle resident else miss
-  drop needle
-  drop key
-  mul h h 33
-  add h h 1
-  call borrow_fold resident h else bad
-  drop resident
-  return ok
-miss:
-  drop needle
-  drop key
-  mul h h 33
-  return ok
-bad:
-  fault
-end
+places: word
+arithmetic wrapping
 
-pub proc borrowed_set_run in n:word mode:word result?:word ok n mode result err n mode
-  locals set:BTreeSet<owner> view:ref<BTreeSet<owner>> key:owner cap:word i:word rank:word query:word
-  set cap 0
-  call btree_set_init<owner> set cap else refused
-  set i 0
-  set rank 0
-  set query 0
-fill:
-  lt i n else probes
-  call borrow_rank n mode i query rank else bad
-  call borrow_pair rank key else bad
-  call btree_set_try_insert<owner> set key else bad_key
-  add i i 1
-  jump fill
-probes:
-  ref.local view set
-  set result 0
-  set i 0
-  set query 1
-next:
-  lt i n else finish
-  call borrow_rank n mode i query rank else bad_view
-  call borrow_pair rank key else bad_view
-  call probe_set view key result else bad_view
-  add i i 1
-  jump next
-finish:
-  drop view
-  drop set
-  return ok
-bad_view:
-  drop view
-  drop result
-bad:
-  drop set
-refused:
-  return err
-bad_key:
-  drop key
-  jump bad
-end
+pub fn borrowed_set_run n mode -> result
+  using set := btree_set_init<owner>(0)?
+  for i in ..n
+    btree_set_try_insert(edit set, borrow_key(n, mode, i, 0)?)?
+  using view := &set
+  h := 0
+  for i in ..n
+    h *= 33
+    let resident:&owner
+    using query := borrow_key(n, mode, i, 1)?
+      if !try invoke btree_set_get(view, &query, resident) continue
+    using resident
+    h += 1
+    borrow_fold(resident, edit h)
+  return h
