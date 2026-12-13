@@ -2382,16 +2382,12 @@ the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. After `static {n} := 9`
 and `static n := 3`, `{n}` is still 9 and `n` is 3. Dedenting
 restores the outer bindings. A literal list can refer to outer parameters.
-A named static table resolves symbolic cells at each use. For a cell
-named `amount` inside `static amount := 3`, both a loop over the table
-and an inline operand selection receive 3. Outside that scope the same
-cell can refer to a runtime place named `amount`. In a fragment or
-generated procedure a cell can name a template parameter. The selector
-uses that invocation's argument, retaining any private places, before
-applying the active static bindings. In the table cells `T.len`,
-`T::member` and `items[i]`, the names resolve as they do in a
-literal list at the selector. A forwarded list, grouped expression
-or projected path occupies one cell.
+A named static table supplies the tokens stored at its definition.
+The selector does not substitute template arguments or local static
+bindings into them. For a cell spelled `amount`, a generated read
+uses the runtime place `amount` even inside `static amount := 3`.
+An inline list `[amount]` at that site supplies 3. A forwarded list,
+grouped expression or projected path occupies one cell.
 For example, `.(static for field in [p.y p.x] => field)` supplies
 `p.y` followed by `p.x` as constructor operands.
 Code-family members keep their spelling even if an outer parameter

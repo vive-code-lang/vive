@@ -39,7 +39,7 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
     simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
 
 def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
-  ∃ bound, p.Binds row bound ∧ Expansion (codes.withRow p.names row) path (bound.push p.marker) body
+  ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
 
 def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String × Nat)) (xs : List Token) :=
   ∃ blocks : List ((Array String × Nat) × Array Token), blocks.map Prod.fst = rows ∧
@@ -50,7 +50,7 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
   | nil => cases h; exact ⟨[],rfl,rfl,by simp⟩
   | cons row rest ih =>
     cases h with
-    | @cons _ _ _ body _ _ _ _ bound nested more =>
+    | @cons _ _ body _ _ _ _ _ bound nested more =>
       obtain ⟨done,names,laid,items⟩ := ih more
       exact ⟨(row,body)::done,by simp [names],by simp [laid],List.forall_mem_cons.mpr ⟨⟨_,bound,nested⟩,items⟩⟩
 
