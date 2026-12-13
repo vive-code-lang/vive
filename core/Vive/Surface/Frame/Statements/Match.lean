@@ -125,7 +125,8 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) (to
   if joins || defaultArm.isNone then mark site done_
 
 /-- A closed match binds each payload in a fresh lexical scope. -/
-private def closedArms (site : Site) (block : Compile Unit) (bind : Token → Compile α) : Compile (Array α) := do
+private def closedArms (site : Site) (block : Compile Unit) (head : Compile Token)
+    (bind : Token → Compile α) : Compile (Array α) := do
   let done_ ← freshLabel
   expect "{"
   let mut arms := #[]
@@ -135,7 +136,7 @@ private def closedArms (site : Site) (block : Compile Unit) (bind : Token → Co
     depth ← armDepth depth
     if depth == 0 then break
     discard <| accept "case"
-    let tag ← name
+    let tag ← head
     let (arm,more) ← withScope do
       let arm ← bind tag
       expect "=>"
@@ -153,7 +154,7 @@ private def closedArms (site : Site) (block : Compile Unit) (bind : Token → Co
 private def booleanMatch (site : Site) (subject : String) (block : Compile Unit) : Compile Unit := do
   let entry := (← get).lines.size
   emit site ["eq",subject,"0"]
-  let arms ← closedArms site block fun key => do
+  let arms ← closedArms site block take fun key => do
     unless ["true","false","_"].contains key.text do problem key "expected true, false or '_'"
     let target ← freshLabel
     mark key.toSite target
@@ -173,7 +174,7 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
   let shapes := (← get).shapes
   let at_ := (← get).lines.size
   emit site ["match",subject]
-  let arms ← closedArms site block fun tag => do
+  let arms ← closedArms site block name fun tag => do
     let fields ← liftM <| shapes.fields ty (some tag.text)
     let target ← freshLabel
     mark tag.toSite target
@@ -225,7 +226,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
       left.enter t (.branch targets[0]! targets[1]!)
       pure none
   modify fun s => {s with closing := enclosing}
-  let written ← closedArms site block fun first => do
+  let written ← closedArms site block name fun first => do
     let mut key := first.text
     let mut bindings := []
     unless parallel && key == "unstarted" do
