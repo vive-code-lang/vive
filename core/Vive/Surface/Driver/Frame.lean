@@ -6,7 +6,7 @@ import Vive.Surface.Driver.Fingerprint
 import Vive.Surface.Driver.Values
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
-import Vive.Compiler.HostCall
+import Vive.Surface.Driver.ScalarMain
 import Vive.Source.Targets
 import Vive.SourceSlots.Names
 
@@ -85,19 +85,34 @@ private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declar
     let paths := i.providers.map fun (path : String) => Program.relativeImport path out
     #[{header := ⟨1,"providers" :: paths,i.root.file,1⟩}]
 
+/-- Imported identities are relative to the generated file. Use the root's
+    public spellings for types it exports, and relocate physical symbols
+    for other types in a forwarding signature or scalar local. -/
+private def Input.linkedTypes (i : Input) (out : FilePath) : Frame.TypeNames := Id.run do
+  let mut types := {}
+  for (file,ns) in i.files.names do
+    if ns.own.nominals.isEmpty then continue
+    let stem := Source.FileNames.modulePrefix (Source.relativeImport file out)
+    for (name,symbol) in ns.own.nominals do
+      types := types.insert symbol (stem ++ name)
+  for (name,symbol) in (i.files.exports.getD i.root.file.get! {}).nominals do
+    types := types.insert symbol ("_source." ++ name)
+  return types
+
 private structure Imports where
   providers : Array Source.Declaration
   path : String
+  types : Frame.TypeNames
 
 private def Input.imports (i : Input) (out : FilePath) : Imports :=
-  ⟨selectedProviders i out, Program.relativeImport (FilePath.mk i.root.file.get!) out⟩
+  ⟨selectedProviders i out, Program.relativeImport (FilePath.mk i.root.file.get!) out, i.linkedTypes out⟩
 
 /-- Builtin protocol imports are file-local. A forwarding file needs
     the libraries named by the selected frame's three authority states. -/
 private def Physical.dependencies (m : Physical) (imports : Imports) (d : Source.Declaration) :
     Array Source.Declaration := Id.run do
   let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
-  let mut ds := imports.providers.push (dep imports.path)
+  let mut ds := imports.providers.push {header := {d.header with content := ["import",imports.path,"as","_source"]}}
   let p := m.locals[Source.Targets.name d.procedure.get!.name]!
   let c := p.capabilities
   if c.used then
@@ -110,19 +125,11 @@ private def Physical.dependencies (m : Physical) (imports : Imports) (d : Source
       if needed then ds := ds.push (dep lib.name)
   return ds
 
-private def Input.qualifier (i : Input) :=
-  let owner := i.files.frames[i.root.file.get!]?.bind (·.sourceModule)
-  owner.elim "" Source.FileNames.modulePrefix
-
-private def Input.exposesMain (i : Input) :=
-  let physical := i.physical.get
-  physical.retainSource && i.qualifier.isEmpty && physical.publishes "main"
-
 /-- Re-admission needs both the selected file and any explicit qualifier
     that gave its public procedures their module identity. -/
-private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
+private def relocated (i : Input) (out : FilePath) (decls : Array Source.Declaration) : Array Source.Declaration := Id.run do
   let (file,src) := i.files.texts.head!
-  let mut ds := i.physical.get.root.declarations
+  let mut ds := decls
   let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
   for (d,index) in imports, (dep,path) in i.files.importsAt file src do
     let alias := dep.alias.elim [] fun name => ["as",name]
@@ -233,26 +240,35 @@ private def Input.aliased (i : Input) (declarations : Array Source.Declaration)
   let worker ← i.physical.get.forward root alias qualifier
   render i worker.procedure.get!.name (declarations.push worker)
 
-/-- Copy portable frames and rebase their imports. Keep the original
-    module as a dependency when admission relies on its defining context. -/
-private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
-    (bound : Option (Except String (Array Json)) := none) : Except String Export.Product := do
+/-- Emit a portable frame or import the original defining context. -/
+private def product (i : Input) (out : FilePath) (name : String) (alias : Option String) : Except String Export.Product := do
   let physical := i.physical.get
   let root ← entryDecl physical.root name
-  let linked := physical.retainSource
-  let qualifier := if linked then i.qualifier else ""
-  let declarations := if linked then physical.dependencies (i.imports out) root else relocated i out
-  if let some values := bound then
-    let values ← entryInput root values
-    let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
-    if i.exposesMain then
-      throw "The fixed-input caller needs its own 'main'. Rename this file's public 'main' or declare it in a typed module."
-    let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
-    let target := if !linked && name == "main" then inner else qualifier ++ name
-    let ds ← if !linked && physical.locals.contains "main" then renameMain declarations inner else pure declarations
-    let main ← Export.wordMain target root args physical.locals[name]?
-    return ← render i "main" (ds.push main)
-  i.aliased declarations root (alias.getD name) qualifier
+  let alias := alias.getD name
+  unless physical.retainSource do return ← i.aliased (relocated i out physical.root.declarations) root alias ""
+  let imports := i.imports out
+  i.aliased (physical.dependencies imports root) (imports.types.declaration root) alias "_source."
+
+/-- Admit the caller beside the already resolved source declarations. Its
+    printed form names the same worker through a lexical import if needed. -/
+private def Input.caller (i : Input) (name : String) (inputs : Except String (Array Json)) :
+    Except String (Source.Module × (FilePath → Except String Export.Product)) := do
+  let physical := i.physical.get
+  let root ← entryDecl physical.root name
+  let values ← entryInput root inputs
+  let abi ← entryInput root (Compiler.HostCall.prepare i.checked name (values.toList.map frameInputText))
+  let d := (← i.checked.entry name).decl
+  let main ← entryInput root (scalarMain root.header d abi)
+  let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
+  let ds ← if physical.locals.contains "main" then renameMain physical.root.declarations inner
+    else pure physical.root.declarations
+  let captured := ds.push (main (if name == "main" then inner else name))
+  return ({i.root with declarations := captured}, fun out =>
+    let printed := if physical.retainSource then
+        let imports := i.imports out
+        (physical.dependencies imports root).push (imports.types.coreBody (main ("_source." ++ name)))
+      else relocated i out captured
+    render i "main" printed)
 
 private def graph (i : Input) : IO Json := do
   let sources := i.sources
@@ -288,13 +304,13 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
     return ← entries.mapM fun n => do
       return describe (doc.setObjVal! "core_entry" (toJson n)) n (← select n)
   let imports := i.imports out
-  let qualifier := if bundled then "" else i.qualifier
+  let qualifier := "_source."
   entries.mapIdxM fun idx n => do
     let pos ← select n
-    let d := physical.root.declarations[pos]!
+    let d := imports.types.declaration physical.root.declarations[pos]!
     let declarations := physical.dependencies imports d
     let p ← if bundled then do
-        let worker ← physical.forward d s!"bundle_entry_{idx}"
+        let worker ← physical.forward d s!"bundle_entry_{idx}" qualifier
         pure (Export.render worker.procedure.get!.name (declarations.push worker))
       else i.aliased declarations d n qualifier
     return describe (productJson p mapped) n pos
@@ -322,18 +338,20 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
   | "emit-core-export" | "emit-core-unit" =>
     return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
-    let dir ← if op == "emit-core" then outputDir r else IO.currentDir
     let entry ← callEntry r
     let inputs := requestInputs r
     -- A service can have several result slots or none. Its own executable
     -- frame carries those rows and the original protocol grants.
     let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
-      (i.exposesMain || Compiler.Service.selected i.checked) && (Compiler.checkExecutable i.checked).isOk
-    let p ← IO.ofExcept <| product i dir entry none (if direct then none else some inputs)
-    if op == "emit-core" then return productJson p mapped
-    let checked ← if direct then pure i.checked else checkExecutableProduct p (Std.HashMap.ofList i.files.sourceTexts)
-    let out ← buildCore checked r (if direct then "frame" else "scalar-0")
-    return executionJson r p out
+      (Compiler.checkExecutable i.checked).isOk
+    let (unit,print) ← if direct then pure (i.root,fun dir => product i dir entry none)
+      else IO.ofExcept (i.caller entry inputs)
+    let report ← if op == "emit-core" || field? r "observationOnly" != some (.bool true) then do
+        pure <| productJson (← IO.ofExcept (print (← outputDir r))) mapped
+      else pure (json [])
+    if op == "emit-core" then return report
+    let checked ← if direct then pure i.checked else IO.ofExcept (Compiler.check (unit :: i.dependencies))
+    return report.setObjVal! "observation" (← buildCore checked r "frame")
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

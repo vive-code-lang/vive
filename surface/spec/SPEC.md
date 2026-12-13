@@ -6565,7 +6565,7 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 #### Build an executable with fixed inputs
 
 <a id="s-build-001"></a>
-**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
+**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. The compiler binds live scalar inputs in declaration order and checks their declared domains. For an existing closed executable `main`, it compiles the checked graph directly. Otherwise, a generated `main` calls the original entry in its resolved file graph. The caller retains the protocol grants and launch bound. It assigns a raw word row to each scalar result, edit or returned take in formal order on the exits where it is live. A vacant row contains `null`. Signed integers use the 64-bit word encoding, Booleans use 0 or 1, and floating values preserve their bits. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
 With no inputs to bind, `build` and `emit-core` can use an executable
 `main` with protocol grants, several result slots or none. A direct build reports profile
