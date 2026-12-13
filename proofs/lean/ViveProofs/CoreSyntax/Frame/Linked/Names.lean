@@ -105,7 +105,10 @@ private theorem preserved {names : FileNames} (run : names.linkDeclaration calls
   apply callback cb
   clear bad
   split at run
-  case' isFalse => obtain ⟨sites,_,run⟩ := Result.bind_ok run
+  case' isFalse =>
+    split at run
+    case' isTrue => obtain ⟨sites,_,run⟩ := Result.bind_ok run
+    all_goals obtain ⟨sites,_,run⟩ := Result.bind_ok run
   all_goals
     obtain ⟨body,_,run⟩ := Result.bind_ok run
     obtain ⟨candidate,_,run⟩ := Result.bind_ok run

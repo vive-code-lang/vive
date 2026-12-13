@@ -123,7 +123,10 @@ theorem joined (linked : (names : FileNames).link m calls = .ok out)
   have direct (ok : renamed.header.words = ["import",lib.name]) : Reference (some names) lib raw.header.words := by
     rw [callback got ok]; exact .direct
   split at read
-  case' isFalse => obtain ⟨sites,_,read⟩ := Vive.Core.Result.bind_ok read
+  case' isFalse =>
+    split at read
+    case' isTrue => obtain ⟨sites,_,read⟩ := Vive.Core.Result.bind_ok read
+    all_goals obtain ⟨sites,_,read⟩ := Vive.Core.Result.bind_ok read
   all_goals
     obtain ⟨body,_,read⟩ := Vive.Core.Result.bind_ok read
     obtain ⟨frame,_,read⟩ := Vive.Core.Result.bind_ok read
