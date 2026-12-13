@@ -93,8 +93,8 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
 theorem declarationCodes (ok : Files.expandHeaders files templates external symbol = .ok out)
     (start : Books external) :
     Books out.catalog.get ∧ ∀ x ∈ out.sources, SourceRead files templates x := by
-  let initial := Thunk.mk fun _ => files.catalogs.foldl (init := external) fun acc (file,rows) =>
-    acc.includeDirect (readCatalog file rows (files.names.getD file {}))
+  let initial := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
+    acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
   have literals : Books initial.get := by
     dsimp only [initial,Thunk.get,Thunk.mk]
     rw [←Array.foldl_toList]
@@ -128,7 +128,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
     simp only [pure_bind] at step
     split at step
     · cases Except.ok.inj step; exact ⟨books,kept⟩
-    obtain ⟨⟨_,_,_⟩,_,step⟩ := bind_ok step
+    obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
     obtain ⟨bound,_,step⟩ := bind_ok step
     cases Except.ok.inj step
     refine ⟨?_,kept⟩

@@ -19,7 +19,7 @@ structure Imports (files : Files) (path : String) (deps : Vive.Surface.Frame.Tem
     env[name]? = some d → Definition files provider name d
 
 theorem imports (h : files.availableFamilies = .ok table) :
-    Imports files path (files.templateScopes table {} path) :=
+    Imports files path ((files.templateScopes table {}).get path) :=
   ⟨fun _ _ => imported_iff h, defined h⟩
 
 theorem resolved_iff (names : Imports files file deps) (scope : prepare file text deps = .ok visible) :

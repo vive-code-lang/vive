@@ -59,6 +59,11 @@ structure Inventory where
   tables : Members := #[]
   inputs : Members := #[]
 
+/-- A change of row can change the issuer, while leaving every binding intact. -/
+def Inventory.sameNames (a b : Inventory) :=
+  let same := fun (x y : Members) => x.isEqv y fun m n => m.1 == n.1 && m.2.1 == n.2.1
+  same a.nominal b.nominal && same a.codes b.codes && same a.tables b.tables && same a.inputs b.inputs
+
 def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.run do
   let raw := lineTokens row.slice
   let public_ := raw.head? == some "pub"

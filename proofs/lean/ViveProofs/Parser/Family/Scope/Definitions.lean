@@ -23,7 +23,7 @@ private theorem merge (a b : HashMap String α) : a.insertMany b = a.union b := 
     HashMap.forIn_eq_forIn_toList]
 
 theorem defined (loaded : files.availableFamilies = .ok table)
-    (owner : (files.templateScopes table {} path).definitions[provider]? = some env)
+    (owner : ((files.templateScopes table {}).get path).definitions[provider]? = some env)
     (found : env[name]? = some d) : Definition files provider name d := by
   unfold Files.templateScopes at owner
   split at owner

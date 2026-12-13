@@ -100,13 +100,14 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
 def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (external : Surface.Frame.Codes) (symbol : String → String → String) : Except String ExpandedFiles := do
   let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
-  let literal := Thunk.mk fun _ => files.catalogs.foldl (init := external) fun acc (file,rows) =>
-    acc.includeDirect (readCatalog file rows (files.names.getD file {}))
+  let literal := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
+    acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
   let mut index := literal
   let mut bound := files
   let mut prepared : Std.HashMap String ExpandedSource := {}
   let mut issued := {}
   unless pending.isEmpty do
+    let original := Analysis.toMapArray files.inventories id
     for component in files.importOrder do
       let mut changes := #[]
       for file in component do
@@ -116,14 +117,11 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
         prepared := prepared.insert file input
         if let some e := input.expansion? then changes := changes.push (file,e,LocalNames.inventory e.source)
       if changes.isEmpty then continue
-      let mut own := bound.names.map fun _ names => names.own
-      let mut published := bound.names.map fun _ names => names.published
+      let mut updated := #[]
       for (file,e,data) in changes do
         issued := issued.insert file (issuedDeclarations e data)
-        let (local_,public_) := bound.dataExports symbol file data
-        own := own.insert file local_
-        published := published.insert file public_
-      bound ← bound.bindExports own published
+        unless original[file]?.any data.sameNames do updated := updated.push (file,data)
+      bound ← bound.bindData symbol updated
       let names := bound.names
       index := index.map fun scope => changes.foldl (init := scope) fun acc (file,e,declared) =>
         let data := readCatalog file declared.catalog (names.getD file {}) e

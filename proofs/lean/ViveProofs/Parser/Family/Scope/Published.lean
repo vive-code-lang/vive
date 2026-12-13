@@ -30,7 +30,7 @@ def Visible (files : Files) (file name : String) (d : DeclarationFamily) :=
     (table.getD file {})[name]? = none
 
 theorem imported_iff (loaded : files.availableFamilies = .ok table) :
-    (files.templateScopes table {} file).lookup? name = some d ↔ Visible files file name d := by
+    ((files.templateScopes table {}).get file).lookup? name = some d ↔ Visible files file name d := by
   simp only [Visible,loaded,Except.ok.injEq,exists_eq_left']
   unfold Files.templateScopes
   split

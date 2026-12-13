@@ -33,14 +33,53 @@ theorem exported (ok : Files.bindExports before own public_ complete = .ok out) 
   split at ok <;> repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
   all_goals exact ⟨_,_,_,(Except.ok.inj ok).symm⟩
 
+open LocalNames (Members Inventory)
+
+private def withoutSites (rows : Members) := rows.map fun r => (r.1,r.2.1,0)
+
+private theorem withoutSites_eq {a b : Members} (same : a.isEqv b fun m n => m.1 == n.1 && m.2.1 == n.2.1) :
+    withoutSites a = withoutSites b := by
+  obtain ⟨size,eq⟩ := Array.isEqv_iff_rel.mp same
+  unfold withoutSites
+  apply Array.ext (by simpa using size)
+  intro i h _
+  have at_ := eq i (by simpa using h)
+  simp only [Bool.and_eq_true,beq_iff_eq] at at_
+  simp only [Array.getElem_map,at_.1,at_.2]
+
+private def symbols (d : Inventory) : Inventory :=
+  {nominal := withoutSites d.nominal,codes := withoutSites d.codes,
+   tables := withoutSites d.tables,inputs := withoutSites d.inputs}
+
+private theorem export_symbols (files : Files) (d : Inventory) :
+    files.dataExports symbol path (symbols d) = files.dataExports symbol path d := by
+  simp only [Files.dataExports,symbols,withoutSites,Array.foldl_map,Vive.Analysis.toMapArray,Array.filter_map,
+    Array.toList_map,List.map_map,Function.comp_def]
+  rw [Array.foldl_map]
+
+/-- Physical rows and issuer sites can change without changing an export or its visibility. -/
+theorem same_bindings (files : Files) {a b : Inventory} (same : a.sameNames b) :
+    files.dataExports symbol path a = files.dataExports symbol path b := by
+  simp only [Inventory.sameNames,Bool.and_eq_true] at same
+  obtain ⟨⟨⟨ns,cs⟩,ts⟩,ps⟩ := same
+  have equal : symbols a = symbols b := by simp only [symbols,withoutSites_eq ns,withoutSites_eq cs,withoutSites_eq ts,withoutSites_eq ps]
+  rw [←export_symbols files a,equal,export_symbols]
+
+theorem published_data (ok : Files.bindData before symbol updates = .ok out) : Published before out := by
+  simp only [Files.bindData,pure_bind] at ok
+  split at ok
+  · cases Except.ok.inj ok
+    exact ⟨_,_,_,rfl⟩
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  exact exported ok
+
 theorem installed (ok : Files.bindFileNames start symbol = .ok out) : Installed start out := by
   simp only [Files.bindFileNames,pure_bind] at ok
   split at ok
   · cases ok; exact .refl _
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,_,rfl⟩ := exported ok
+  obtain ⟨_,_,_,rfl⟩ := published_data ok
   exact ⟨⟨rfl,rfl,rfl⟩,rfl,rfl⟩
 
 theorem named (ok : Files.bindFileNames start symbol = .ok out) : Named start out := (installed ok).1
@@ -67,10 +106,10 @@ theorem generated (ok : Files.expandHeaders start templates codes symbol = .ok o
   simp only [pure_bind] at step
   split at step
   · cases Except.ok.inj step; exact kept
-  obtain ⟨⟨_,_,_⟩,_,step⟩ := bind_ok step
+  obtain ⟨⟨_,_⟩,_,step⟩ := bind_ok step
   obtain ⟨_,export_,step⟩ := bind_ok step
   cases Except.ok.inj step
-  exact kept.trans (exported export_)
+  exact kept.trans (published_data export_)
 
 theorem planned (ok : Files.planHeaders start callers templates codes types symbol = .ok plan) :
     Published start plan.files := by

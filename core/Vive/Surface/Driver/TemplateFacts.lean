@@ -472,7 +472,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   if selected.isEmpty then return (Json.mkObj [],[])
   let spell := display?.elim id (·.resolve)
   let wanted := Std.HashSet.ofList selected.values
-  let scopes := Thunk.mk fun _ => files.templateScopes files.families
+  let scopes := Thunk.mk fun _ => (files.templateScopes files.families).get
   let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
     m.values.map (·.definitionId)
   let mut facts : Std.HashMap String Json := {}

@@ -21,7 +21,7 @@ def Snapshot.lexical (s : Snapshot) (files : Files) : Files :=
   {files with names := s.names,families := s.families}
 
 def Snapshot.imports (s : Snapshot) (files : Files) (path : String) :=
-  (s.lexical files).templateScopes s.families {} path
+  ((s.lexical files).templateScopes s.families {}).get path
 
 /-- An unbound loader reads the inventory itself. A supplied name table
     must already describe the families declared by the retained texts. -/
@@ -38,8 +38,7 @@ theorem inventory (ok : Files.bindFileNames files symbol = .ok linked) (source_ 
     exact ⟨source_.resolve_left (by simpa using bound_),rfl,rfl⟩
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,read,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,_,rfl⟩ := Diagnostics.Captured.exported ok
+  obtain ⟨_,_,_,rfl⟩ := Diagnostics.Captured.published_data ok
   exact ⟨read,rfl,rfl⟩
 
 theorem planned (ok : Files.planHeaders files keys templates codes types symbol = .ok plan)
@@ -51,7 +50,7 @@ theorem planned (ok : Files.planHeaders files keys templates codes types symbol 
   exact (declarationCodes gen start).2
 
 theorem scopes (ok : Files.planHeaders files keys {} codes types symbol = .ok plan) :
-    plan.scopes.map Prod.fst = keys ∧ plan.templates = files.templateScopes files.families {} := by
+    plan.scopes.map Prod.fst = keys ∧ plan.templates = (files.templateScopes files.families {}).get := by
   unfold Files.planHeaders at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok

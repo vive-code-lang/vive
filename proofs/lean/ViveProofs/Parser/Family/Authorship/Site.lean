@@ -72,7 +72,7 @@ theorem layers (h : Parser.Family.Scope.Layers file src deps fs) (home : (file,s
 theorem empty : Scope texts {} := by intro k d hit; simp [Declared.Present] at hit
 
 theorem imported {files : Files} (load : files.availableFamilies = .ok inventory) (path : String) :
-    Scope files.texts (files.templateScopes inventory {} path) := by
+    Scope files.texts ((files.templateScopes inventory {}).get path) := by
   intro k d hit
   rcases hit with direct_ | ⟨_,_,provider,entry⟩
   · obtain ⟨src,name,stored,_,where_⟩ := ((Parser.Family.Scope.imported_iff load).mp direct_).source

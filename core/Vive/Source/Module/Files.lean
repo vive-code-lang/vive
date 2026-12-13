@@ -31,7 +31,7 @@ structure Files where
   /-- All physical imports name sibling files directly. -/
   localImports : Bool := true
   names : Std.HashMap String FileNames := {}
-  catalogs : Array (String × LocalNames.Catalog) := #[]
+  inventories : Array (String × LocalNames.Inventory) := #[]
   preambles : Std.HashMap String ImportHeader := {}
   owners : Symbols := {}
   interfaces : Std.HashSet String := {}
@@ -230,22 +230,24 @@ def Files.availableFamilies (files : Files) : Except String FamilyMap :=
       return available.insert file (← Surface.Frame.declarationFamilies file src)
     else return available
 
+def Files.bindData (files : Files) (symbol : String → String → String)
+    (changes : Array (String × LocalNames.Inventory)) : Except String Files := do
+  if changes.isEmpty then return files
+  let mut own := files.names.map fun _ e => e.own
+  let mut published := files.names.map fun _ e => e.published
+  for (file,data) in changes do
+    let (local_,public_) := files.dataExports symbol file data
+    own := own.insert file local_
+    published := published.insert file public_
+  files.bindExports own published
+
 def Files.bindFileNames (files : Files)
     (symbol : String → String → String := fun _ n => n) : Except String Files := do
   if !files.names.isEmpty then return files
   let importPlan ← files.planImports
   let families ← files.availableFamilies
-  let files := {files with importPlan,families}
-  let mut declarations : ExportIndex := {}
-  let mut published : ExportIndex := {}
-  let mut catalogs := #[]
-  for (file,src) in files.texts do
-    let data := LocalNames.inventory src
-    catalogs := catalogs.push (file,data.catalog)
-    let (own,public_) := files.dataExports symbol file data
-    declarations := declarations.insert file own
-    published := published.insert file public_
-  ({files with catalogs} : Files).bindExports declarations published
+  let inventories := files.texts.toArray.map fun (file,src) => (file,LocalNames.inventory src)
+  ({files with importPlan,families,inventories} : Files).bindData symbol inventories
 
 abbrev ImportComponents := List (List Nat)
 
@@ -276,8 +278,8 @@ def Files.importOrder (files : Files) : List (List String) :=
 /-- Resolve template IDs once. Local declarations take effect in the reader,
     while a nested invocation retains its defining file's complete scope. -/
 def Files.templateScopes (files : Files) (available : FamilyMap)
-    (external : Surface.Frame.DeclarationFamilies := {}) : String → Surface.Frame.TemplateScope :=
-  if available.isEmpty && external.isEmpty then fun _ => {} else
+    (external : Surface.Frame.DeclarationFamilies := {}) : Analysis.NameIndex Surface.Frame.TemplateScope :=
+  if available.isEmpty && external.isEmpty then ⟨fun _ => {}⟩ else
   let registry := available.fold (fun index file defs =>
     let own := (files.names.getD file {}).own.templates
     defs.fold (fun acc name row => acc.insert (own.getD name name) row) index) external
@@ -285,9 +287,9 @@ def Files.templateScopes (files : Files) (available : FamilyMap)
   let definitions := files.templateBindings.map fun _ names => bind names.templates
   let scopes := files.names.map fun _ names => bind names.templates
   let definitions := definitions.insertMany scopes
-  fun file =>
+  ⟨fun file =>
     let own := available.getD file {}
     let direct := (scopes.getD file {}).filter fun name _ => !own.contains name
-    {direct,definitions}
+    {direct,definitions}⟩
 
 end Vive.Source

@@ -37,14 +37,14 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     providers := providers.push p
     available := available.insert file p.names
   if providers.isEmpty && templates.isEmpty then return base
-  let select := files.templateScopes available templates
+  let select := (files.templateScopes available templates).get
   let key := templateKey files
   let mut plans : Array InputGroups.Plan := #[]
   for p in providers do plans ← (p.plan (select p.path) plans key).mapError p.locate
   let results ← InputGroups.resolve plans
   let rows : FamilyMap := available.map fun file defs =>
     defs.map fun name row => {row with signature? := results[(file,key file name)]?}
-  let imports := files.templateScopes rows templates
+  let imports := (files.templateScopes rows templates).get
   return fun file => {base file with inputs? := some ⟨rows.getD file {},imports file⟩}
 
 def Files.headerTypes (files : Files)
@@ -70,7 +70,7 @@ def Files.planHeaders (files : Files) (callers : List String)
     (symbol : String → String → String := fun _ n => n) :
     Except String HeaderPlan := do
   let external := if templates.isEmpty then templates else templates.filter fun _ d => d.signature?.isNone
-  let families := files.templateScopes files.families external
+  let families := (files.templateScopes files.families external).get
   let expanded ← files.expandHeaders families codes symbol
   let files := expanded.files
   let sources := expanded.sources
