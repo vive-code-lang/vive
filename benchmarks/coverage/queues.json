@@ -769,7 +769,7 @@
     ],
     "evidence": [
       "core/bench/heap-retain/README.md",
-      "core/bench/heap-retain/lifecycle.vive.in",
+      "core/bench/heap-retain/workload.vive",
       "core/bench/heap-retain/clock.rs"
     ],
     "cases": [

@@ -35,16 +35,7 @@ def controls(out):
         src, dest = out/(kind+"-source"), out/kind
         src.mkdir()
         dest.mkdir()
-        code = (HERE/"lifecycle.vive.in").read_text()
-        text = dict(KIND=kind,T="owner" if owned else "word",
-                    MAKE="xor tail tag 90\n  owner.from box tag tail else failed_cells" if owned else "set box tag",
-                    READ="ref.load tag item 0 else failed_item" if owned else "ref.word tag item",
-                    READ_ERROR="failed_item:\n  drop item\n  drop r" if owned else "",
-                    PEAK="ref.load tag item 0 else failed_peak" if owned else "ref.word tag item",
-                    PEAK_ERROR="failed_peak:\n  drop item" if owned else "")
-        for marker, replacement in text.items():
-            code = code.replace("@"+marker+"@",replacement)
-        (src/"workload.vive").write_text(code)
+        shutil.copy2(HERE/"workload.vive",src/"workload.vive")
         shutil.copy2(HERE/"clock.rs",src/"clock.rs")
         env[kind] = build(dest,src,{kind:owned})
         check(dest,src,{kind:owned},MODES,model,kind)

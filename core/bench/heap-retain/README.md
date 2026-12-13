@@ -15,3 +15,5 @@ lake env python3 bench/heap-retain/check.py --sanitize
 lake env python3 bench/heap-retain/held_check.py
 lake env python3 bench/heap-retain/negative.py
 ```
+
+The [predicate probe](probe.vive) checks which original items the heap visits. To check the [word and owner lifecycles](workload.vive) against Rust and the allocation counts, run `python3 bench/heap-retain/measure.py --out /tmp/vive-heap-retain` from `core/`. Add `--cpu CPU` to time them on a selected core.
