@@ -81,7 +81,7 @@ private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRe
 private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
     Read (WorkerOperands × Windows.Saved) := do
   if let some p ← op.frameInputs? site .next true then
-    let (args,next) ← p.callee.taskInputs p.inputs cuts
+    let (args,next) ← p.callee.taskInputs p.inputs cuts (complete := true)
     let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
     let words ← workerSlots site p.callee.target.text frame.signature frame.row
     return (⟨words,some (args,frame)⟩,next)

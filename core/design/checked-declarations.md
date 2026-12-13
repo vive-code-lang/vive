@@ -646,6 +646,9 @@ matches the remaining roles to the selected handler's field names in order.
 The resident or two child windows are supplied by the store.
 Within `..`, the replay takes optional inputs from the declaration and
 records any typed slot initialized for a default before dispatch.
+For a complete `invoke` frame, replay keeps a writable word in the
+caller's slot even beside a computed input. The [`bumps` example](../tests/integration/source_forms/frame_places/inputs.py)
+covers a write on refusal and a pair of joined workers.
 In `invoke`, [`frame_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 places each labeled override in the declared range and preserves
 the surrounding operands. When each group occupies one argument,

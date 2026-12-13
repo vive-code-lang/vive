@@ -235,7 +235,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
   arg.readAs (some (← temporary ty))
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
-    (arg : Input) (hint : Option String) (later worker : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
+    (arg : Input) (hint : Option String) (later worker complete : Bool) (changes : Thunk (Core.Result InputEdits)) (i : Nat) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
     let ready ← checkpoint arg.term.site
@@ -267,7 +267,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let ty := f.type <|> actual
-  let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
+  let copy := !complete && !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
@@ -285,7 +285,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   finish held.saved trace (some held)
 
 private def parameter (scope : PlaceScope)
-    (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker : Bool)
+    (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
     (changes : Thunk (Core.Result InputEdits)) (i : Nat) (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
   let ctx ← read
@@ -342,7 +342,7 @@ private def parameter (scope : PlaceScope)
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
       if let some src ← read_ then return ← issued src.name {indices := src.indices} next
-  let (v,seen) ← argument first scope c f arg hint later worker changes i
+  let (v,seen) ← argument first scope c f arg hint later worker complete changes i
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)
@@ -522,7 +522,7 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed separate : Bool) (results : Read (List (Option String))) (cuts? : Option Windows.Saved := none) :
+    (indexed separate : Bool) (results : Read (List (Option String))) (cuts? : Option Windows.Saved := none) (complete := false) :
     Read ({a // c.Written given a ∧ a.scope = scope} × Windows.Saved) := do
   match expand : c.arguments given with
   | .error reason => throw reason
@@ -569,7 +569,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome changes actual.size held
+      let (v, next) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes actual.size held
       let saved := !ctx.calls.parameters.isEmpty && v.read?.any (fun r => r.access.isNone && r.place != v.actual)
       let computed := Surface.Frame.computedInput arg.term
       let reader := computed && c.signature.mode f == .read
@@ -640,24 +640,24 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
-    (results : Read (List (Option String)) := pure []) (separate := !c.signature.retainsOnRefusal) : Read {a // c.Written given a} := do
+    (results : Read (List (Option String)) := pure []) (separate := !c.signature.retainsOnRefusal) (complete := false) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope indexed separate results
+  let r ← c.evaluateIn given scope indexed separate results none complete
   return ⟨r.1.val,r.1.property.1⟩
 
 /-- Window coordinates survive preparation of the next worker until an edit. -/
-def Callee.taskInputs (c : Callee) (given : List Input) (cuts : Windows.Saved) :
+def Callee.taskInputs (c : Callee) (given : List Input) (cuts : Windows.Saved) (complete := false) :
     Read (Arguments × Windows.Saved) := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let (args,next) ← c.evaluateIn given scope false false (pure []) (some cuts)
+  let (args,next) ← c.evaluateIn given scope false false (pure []) (some cuts) complete
   return (args.val,next)
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given indexed results separate).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed results separate complete).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed separate results).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed separate results none complete).run ctx).run start >>=
     fun (r,next) => pure (⟨r.1.val,r.1.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

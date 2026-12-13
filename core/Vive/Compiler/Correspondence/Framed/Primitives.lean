@@ -109,7 +109,7 @@ def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
     (outputs? : Option Bindings := none) (kind := "call") : Read Unit := do
   let separate := !(edge matches .propagate) || !callee.signature.retainsOnRefusal
-  let args ← callee.evaluate given (separate := separate)
+  let args ← callee.evaluate given (separate := separate) (complete := outputs?.isSome)
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []

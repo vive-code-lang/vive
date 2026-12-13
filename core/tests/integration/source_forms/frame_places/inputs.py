@@ -168,10 +168,20 @@ def shared_inputs(work):
 fn add(view item, view:word) -> total:word
   return item +% view
 pub fn shared(seed:word) -> result:word => add(seed, 2)?
+proc bump(n:word, view step:word) ok(=) err(=)
+  n +%= step
+  if step == 1 fail
+pub fn bumps(seed:word):word !{spawn}
+  n := seed
+  if !try invoke bump(n, seed +% 1) return n
+  m := seed
+  invoke parallel bump(n, ..2) | bump(m, seed +% 4)?
+  return n +% m
 """
     path.write_text(source)
-    run_cases(path, shared=[(41, 43)])
+    run_cases(path, shared=[(41, 43)], bumps=[(0, 1), (4, 23)])
     check_framed(path, 'shared')
+    check_framed(path, 'bumps')
     path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))
     rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
     assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
