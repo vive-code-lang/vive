@@ -74,7 +74,7 @@ private theorem spelling_iff (h : Suffix s pos src) (pre : String) (gap : Bool) 
       | trivia _ got next => rwa [(span.unique got).2]
     | visible b =>
       rw [read] at spec
-      have seen : (select true c cs).visible := by rw [spec.2]; split <;> rfl
+      have seen : (select true c cs).visible := by rw [spec.2]; repeat' first | split | rfl
       simp only [h.get,List.head?_cons,Option.getD_some,visible_name seen]
       by_cases semi : c = ';'
       · subst c

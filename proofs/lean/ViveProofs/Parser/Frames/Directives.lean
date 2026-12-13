@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Data
+import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Operands.Calls
 import ViveProofs.Parser.Declarations.Collect
 
@@ -13,15 +14,16 @@ open Vive.Source (Line Declaration)
 open Operands (Operand Words operand_iff arguments_segment_iff)
 open Declarations (Series manyWhile_iff)
 
-def decoded (raw x : String) := Lean.Json.parse raw = .ok (.str x)
+def decoded (raw x : String) :=
+  raw.front = '"' ∧ ∃ bytes : Array UInt8, Grammar.ByteLiterals.Literal raw bytes.toList ∧
+    String.fromUTF8! ⟨bytes⟩ = x
 
 theorem string_iff : Reads (Data.stringValue head raw) s x t ↔ decoded raw x ∧ s = t := by
   unfold Data.stringValue Vive.Source.PathLiteral.quoted decoded
-  cases Lean.Json.parse raw with
-  | error e => simp [Except.bind]
-  | ok val =>
-    cases val <;> simp [Except.bind,Lean.Json.getStr?]
-    exact reads_pure _
+  simp only [←Grammar.ByteLiterals.decode_iff]
+  by_cases text : raw.front = '"'
+  · cases Vive.Core.ByteLiterals.decode raw <;> simp [text,Except.map]
+  · simp [text]
 
 def pathValue (raw x : String) := if raw.startsWith "\"" then decoded raw x else raw = x
 
