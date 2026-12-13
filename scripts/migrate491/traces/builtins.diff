@@ -1,17 +1,6 @@
 --- a/core/Vive/Surface/Frame/Expressions/Value.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Value.lean
-@@ -196,6 +196,10 @@
-       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
-     problem t "nameof expects a field or a code family and its numeric value"
-   if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
-+    let st ← get
-+    if (st.shapes.lookup? (st.calls.nominals.resolve t.text)).isSome then
-+      let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path, t.line, t.column))]
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "word_constructor", site, .str t.text]).compress)
-     if extremum t.text then
-       let args := extremumOperands t args
-       let #[a,b] := args | problem t "min and max require at least two operands"
-@@ -235,7 +239,13 @@
+@@ -235,7 +235,13 @@
      let r ← resultPlace dest
      emit t.toSite (t.text :: r :: args.toList)
      return r

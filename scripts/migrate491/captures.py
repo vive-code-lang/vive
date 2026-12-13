@@ -603,6 +603,39 @@ def _member_defaults(src, fragments, scopes):
         bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
 
 
+def _value_operations(files, scopes):
+    for src in files.values():
+        choices = defaultdict(set)
+        for pos, (source, (name, builtin)) in src.trace("value_ops"):
+            line = f"{src.path}:{src.position(pos)[0]}"
+            # A nested fragment forwards the name until a caller supplies it.
+            site = None
+            for (file, row), _ in src.invocations.get(source, ()):
+                scope = scopes.get(site or line)
+                caller = f"{file}:{row}"
+                if not scope or caller not in scope.callers or name not in scope.inputs & scope.syntax:
+                    break
+                line, site = site or line, caller
+            choices[pos, name, line, site].add(builtin)
+        for (pos, name, line, site), roles in choices.items():
+            if False not in roles:
+                continue
+            if True in roles:
+                src.review(pos, f"Pass {name} for the built-in and `{name}` for the declared call.")
+            elif site:
+                scopes[line].member(name, name, {site: f"`{name}`"})
+            elif src.text.startswith(name, pos):
+                src.replace(pos, pos + len(name), f"`{name}`")
+            else:
+                key, cells = _selector_input(src, pos, {}, name, set())
+                if key == name and all(src.tokens[i].text == name for i in cells):
+                    for i in cells:
+                        t = src.tokens[i]
+                        src.replace(t.start, t.end, f"`{name}`")
+                else:
+                    src.review(pos, f"Supply `{name}` where this generated name calls a declaration.")
+
+
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
@@ -621,7 +654,7 @@ def rewrite(files, sdk=()):
                 if value != name or name in defaults:
                     f.rebound.add(name)
     if not fragments:
-        return
+        return _value_operations(files, {})
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
@@ -794,6 +827,7 @@ def rewrite(files, sdk=()):
         if name in family.inputs and (explicit or name not in family.supplied_names):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
     substitutions.separate_inputs(files, fragments, rows, gaps)
+    _value_operations(files, scopes)
     shared_expansions(fragments, rows, gaps)
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.worker_uses or fragment.conflicts or fragment.scratch or fragment.literal_reads:

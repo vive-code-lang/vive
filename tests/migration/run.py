@@ -85,6 +85,7 @@ OUTCOMES = {
     "slice_separators": 7915,
     "static_binders": 31,
     "static_operands": 67319,
+    "value_operations": 203,
     "instruction_names": 84,
     "instruction_exports": 178,
     "byte_writer": 107,
@@ -694,9 +695,6 @@ def word_constructor(path, draft, vive):
     path.write_text(text)
     args = ["--write", str(path)]
     assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 63
-    assert main(args, draft=draft, vive=vive) == 1
-    assert path.read_text() == text
-    path.write_text(text.replace("type clz", "type Byte"))
     assert main(args, draft=draft, vive=vive) == 0
     assert run(vive, "run", path, "--entry", "main")["result"] == 63
 

@@ -137,9 +137,9 @@ class Draft(Source):
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields", "cell_integer"):
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields", "cell_integer", "value_ops"):
                     payload = (filename, line), payload
-                single = member or name in ("alias_read", "columns", "byte_writers")
+                single = member or name in ("alias_read", "columns", "byte_writers", "value_ops")
                 path, line, column = self.authored(filename, line, column,
                                                    argument=argument or single, single=single and not gap)
                 src = sources.get(path)

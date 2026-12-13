@@ -1,0 +1,15 @@
+places: word
+fn min(a b:word):word => a + b
+fn sizeof<T>():word => 93
+fragment Pick dst
+  dst = clz(1)
+fn main():word
+  builtin := 0
+  expand Pick builtin
+  clz := fn(n:word) => n + 29
+  selected := 0
+  expand Pick selected
+  sum := 0
+  static for op in [min, max]
+    sum += op(7, 3)
+  return builtin + selected + sum + sizeof<u8>()?

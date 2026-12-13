@@ -397,14 +397,6 @@ def _observations(src, events, raw, cells):
 
 def rewrite(src):
     _shared_results(src)
-    for pos, name in sorted(set(src.trace("word_constructor"))):
-        # An imported template can spell a built-in literally or receive
-        # it as syntax. Only the latter sees the caller's constructor.
-        line = src.position(pos)[0]
-        if name in src.bindings["used"] or any(
-                owner == str(src.path) and row == line and name in bindings.values()
-                for rows in src.origins.values() for owner, row, _, _, bindings in rows):
-            src.review(pos, f"The draft used the built-in {name}. Rename the type or its import to keep that operation.")
     casts = {}
     offsets, amounts = set(), {}
     events = src.trace("numbers")

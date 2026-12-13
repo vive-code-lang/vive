@@ -258,8 +258,6 @@ class Function:
             if op == "valid":
                 return f"{m.validator}({args[0]})?"
             if op in ("min", "max"):
-                if op in m.modes or op in m.frames or op in m.domains:
-                    raise Review(f"rename {op} to keep the imported ordering operation")
                 return f"{op}({', '.join(args)})"
             if op == "within":
                 return f"({args[0]} in {args[1]}..={args[2]})"
@@ -304,6 +302,8 @@ class Function:
                 args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
         if self.worker and key in self.worker.callees:
             name, _ = self.worker.callees[key]
+        if name in {"min", "max", "clz", "ctz", "sext", "sar", "mulhi", "sqrt", "fma", "static", "maskof", "nameof"}:
+            name = f"`{name}`"
         return f"{name}({', '.join(args)}){suffix}"
 
     def operator(self, e, nested):
