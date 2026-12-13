@@ -82,7 +82,7 @@ For inputs 4 and 254, the following command returns −250.
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/value-widths.vive --entry difference --inputs '[4,254]'
+./vive run surface/spec/examples/value-widths.vive difference 4 254
 ```
 
 To use the result in another function, write `delta := difference(x, y)?`.
@@ -853,28 +853,25 @@ A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block
 passes the outer `x` and binds the result to the inner `x`.
 
-An indented function with several named results can end with a
-comma-separated tuple at the same indentation as its first statement.
-The values fill the declared results in order. In `dimensions`, the
-last line supplies `h` for `rows` and `w` for `pixels`.
+Return several results in declaration order. In `dimensions`,
+`return h, w` supplies `h` for `rows` and `w` for `pixels`.
 
+<!-- vive:check -->
 ```vive
-private fn dimensions(x y:word) -> rows:u16, pixels:u32
+fn dimensions(x y:word) -> rows:u16, pixels:u32
   h w := u16(y), u32(x)
-  h, w
+  return h, w
 
 fn area(x y:word) -> size:word
   h w := dimensions(x y)?
   return word(h) * word(w)
 ```
 
-The result names can also come from the declaration. In the example
-above, both `dimensions(x y ..)?` and `x.dimensions(y ..)?` bind
-`rows` and `pixels` like
-`rows pixels = dimensions(x y)?`. The final `..` supplies any
-remaining inputs by name. A computed argument works too, as in
-`dimensions(x + 1, y, ..)?`. Use an explicit assignment when the
-caller needs different names.
+With `x` and `y` in scope, `invoke dimensions(..)?` uses the input
+and result names from the declaration. The caller receives `rows`
+and `pixels`. Use `invoke dimensions(x + 1, y, ..)?` to supply
+different inputs, or `h w := dimensions(..)?` to choose new names
+for the results.
 
 Use `=` for a place already in scope, including a vacant output.
 To share a local across branches, declare it before the branch.
@@ -1052,9 +1049,10 @@ store starts empty. A custom allocator needs an explicit constructor. A private
 record with a disposer can publish its empty value as shown below. If a later field refuses, earlier fresh
 owners are released in reverse order.
 
+<!-- vive:check -->
 ```vive
 record Stream cursor:word pending:buffer<u8> rows:slots<word>
-fn new_stream(start:word) -> stream:Stream = Stream(start, ..0)
+fn new_stream(start:word):Stream => Stream(start, ..0)
 ```
 
 This constructs two independent stores. It allocates no payload and
@@ -1063,9 +1061,10 @@ the constructor drops fresh owned fields in reverse order. A named
 `move` still transfers its input only when the whole record is ready.
 An opaque record can define what empty means for callers.
 
+<!-- vive:check -->
 ```vive
 pub opaque mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
-fn new_index() -> index:Index<word> = ..0
+fn new_index():Index<word> => ..0
 ```
 
 Here `..0` creates an empty store and sets the mask to the largest
@@ -1500,10 +1499,11 @@ To edit one field of a stored item using another, pass the whole
 item. For example, `change` reads `hi` and updates `lo` under one
 exclusive borrow.
 
+<!-- vive:check -->
 ```vive
 record Pair repr C lo hi:word derive copy forget
 
-private fn change(edit item(lo hi):Pair)
+fn change(edit item(lo hi):Pair)
   lo += hi
 
 fn caller(i:word) -> code a b:word
@@ -1963,12 +1963,13 @@ Use `all` when every input must pass the same test and `any`
 when one is enough. Here all three peers must be ready and none
 can be waiting.
 
+<!-- vive:check -->
 ```vive
 codes Link = Down Ready
 record Peer repr C state:word waiting:bool derive copy forget
 
-fn ready(a b c:Peer) -> :word
-  all [a b c].state == Link::Ready && !any [a b c].waiting
+fn ready(a b c:Peer):bool
+  return all [a b c].state == Link::Ready && !any [a b c].waiting
 ```
 
 The test runs from left to right and stops once the answer is known.
@@ -1980,11 +1981,12 @@ to each cell. A final `()` calls a method on each receiver, with `?`
 to propagate refusal. Compare the result with an integer literal,
 a code, a named place or a field.
 
+<!-- vive:check -->
 ```vive
 record Run repr C start:word stop:word derive copy forget
-fn Run_size(r:Run) -> :word = r.stop - r.start
-fn fits(a b:Run, needed:word) -> :word
-  all [a b].size()? >= needed
+fn Run_size(r:Run):word => r.stop - r.start
+fn fits(a b:Run, needed:word):bool
+  return all [a b].size()? >= needed
 ```
 
 Each comparison reads its bound after the method returns. When a method
@@ -2016,10 +2018,11 @@ In a match, name the family once for all labels. A bit mask uses
 the assigned codes as bit positions. With `columns flags:u16<Event.mask>=0`,
 a member name selects its bit and `0` supplies the empty mask.
 
+<!-- vive:check -->
 ```vive
 codes Event = Start=1 Resume=2 Stop=7
-fn allowed tag:word -> mask:word
-  match tag as Event
+fn allowed(tag:word):word
+  return match tag as Event
     Start | Resume => maskof(Event, Resume, Stop)
     _ => 0
 ```
@@ -2307,10 +2310,11 @@ value of `i - 1` may be negative. A final negative value such as
 A declaration family can accept rows and generate one procedure per row.
 Here `step_left(10)` returns 12 and `step_right(10)` returns 15.
 
+<!-- vive:check -->
 ```vive
 family Steps(rows)
   static for side delta in rows
-    fn step_{side}(n:word) -> result:word = n + delta
+    fn step_{side}(n:word):word => n + delta
 instantiate Steps([(left, 2), (right, 5)])
 ```
 
@@ -2441,13 +2445,14 @@ Use `static if` to include only the selected rows. For example, with
 [`LECells`](../core/std/byte_layouts.vive) in scope, this loop generates
 a packed read only for widths greater than one byte.
 
+<!-- vive:check -->
 ```vive
-import std/byte_layouts.vive
+import std.byte_layouts (LECells)
 
 fn read_wide(data:bytes, width:word) -> value:word
   static for cell n _ in LECells
     static if n > 1
-      if width == n return data.cell[0]
+      if width == n return data.{cell}[0]
   fail
 ```
 
@@ -2475,9 +2480,10 @@ Each use acts as if you wrote the literal there. Use `static n := marker.len`
 to make the byte count available as a static loop bound. For a visible
 code family, `static n := Color.len` counts members in declaration order.
 
+<!-- vive:check -->
 ```vive
-fn dot_pairs x0 x1 x2 x3:word -> :word
-  sum = 0
+fn dot_pairs(x0 x1 x2 x3:word):word
+  sum := 0
   static for i in ..2
     static left := 2 * i
     static right := left + 1
@@ -2590,8 +2596,7 @@ representable total to a Vive caller. Run it from the repository root.
 
 <!-- vive:run -->
 ```sh
-cd core
-lake exe vive run examples/collect_once.vive demo
+./vive run core/examples/collect_once.vive demo
 ```
 
 ```json
@@ -2625,8 +2630,9 @@ Pass that range directly to a reader with `read("é.\0"[2..])?`.
 You can also compare typed integer windows. For example,
 use one function for different element widths.
 
+<!-- vive:check -->
 ```vive
-fn same<T>(left right:view<T>) -> matches:word = left == right
+fn same<T>(left right:view<T>):bool => left == right
 ```
 
 The comparison borrows both windows and allows them to overlap.
@@ -2988,10 +2994,11 @@ For a module of native floating formulas, add `ambient` to the word
 arithmetic policy. For example, the quotient in `duration` rounds
 according to the calling thread's floating-point controls.
 
+<!-- vive:check -->
 ```vive
 arithmetic wrapping ambient
-fn duration cycles rate:f64 -> :f64 = cycles / rate
-fn average [checked] x y:f64 -> :f64 = (x + y) / 2
+fn duration(cycles rate:f64):f64 => cycles / rate
+fn average [checked] (x y:f64):f64 => (x + y) / 2
 ```
 
 The `[checked]` pin gives `average` ordinary floating operations and
@@ -3149,11 +3156,12 @@ exits, `x = next()?` also publishes that word on refusal.
 
 You can widen both the arguments and the result of a call.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Quote repr C base:u16 fee:u8 fallback derive copy forget
 
-private fn total(base fee:u16) -> due:u16 = base + fee
+fn total(base fee:u16) -> due:u16 => base + fee
 
 fn receipt(q:Quote) -> amount
   amount = q.fallback
@@ -3537,7 +3545,7 @@ also works as `Sample(x)`. A visible procedure of the same name takes precedence
 
 In a logical procedure, use `sqrt(x)` for a square root. Use `fma(a, b, c)`
 to round the product plus the addend once. For example,
-`fn magnitude(x y:f32) -> value:f32 = sqrt(fma(x, x, y * y))` rounds
+`fn magnitude(x y:f32):f32 => sqrt(fma(x, x, y * y))` rounds
 `y * y` first. Both calls follow the enclosing floating-point policy.
 A visible procedure or constructor of the same name takes precedence.
 
@@ -3709,13 +3717,14 @@ A local window can select a shared input or borrow stored bytes through
 a field or a slot. To read from an owner that you need to edit later,
 bind a shared reference first.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Pool values:slots<buffer<u8>>
-fn read(edit rows:Pool, input:bytes, use start id n index) -> :word
+fn read(edit rows:Pool, input:bytes, use start id n index):word
   pool := &rows
   view := if use != 0 then input[start,n] else pool.values[id][..n]
-  view[index]
+  return view[index]
 ```
 
 Only the chosen branch reads its slot and checks its bounds. Both possible
@@ -3835,8 +3844,7 @@ and reuses their evaluated coordinates for the read and write.
 
 <!-- vive:run -->
 ```sh
-cd core
-.lake/build/bin/nativeC reference tests/integration/source_forms/logical_calls.vive recover_owned 3
+./vive run core/tests/integration/source_forms/logical_calls.vive recover_owned 3
 ```
 
 ```json
@@ -3851,15 +3859,16 @@ Use `cell<T>` when moving the owner must leave its item at the same address.
 Index zero names the item. For example, a recursive tree can store a child
 only on branches that have one.
 
+<!-- vive:check -->
 ```vive
 opaque variant Branch = End | Next child:cell<Node>
 opaque record Node visits:word child:Branch
 
-private fn visit(edit node:Node)
+fn visit(edit node:Node)
   node.visits += 1
   visit_child(edit node.child)?
 
-private fn visit_child(edit child:Branch)
+fn visit_child(edit child:Branch)
   if child.tag == Branch::End return
   with edit child as Next(box)?
     visit(edit box[0])?
@@ -3921,9 +3930,10 @@ See [nested moves and refusal](../core/tests/integration/source_forms/opened_mov
 A fragment inserts statements into the caller's scope. Use one when
 several acquisitions need the same cleanup rule.
 
+<!-- vive:check -->
 ```vive
 fragment OpenBuffer(syntax name, syntax elem, capacity)
-  let name:buffer<elem>
+  let {name}:buffer<elem>
   buffer.init name capacity ?
   on fail drop(name)
 
@@ -3935,6 +3945,7 @@ fn make_frame(count rows:word) -> frame:Frame
   pack frame samples offsets
 ```
 
+`let {name}:buffer<elem>` introduces a buffer with the name supplied by the caller.
 If opening `offsets` refuses, the first handler drops `samples`.
 On success, `pack` moves both buffers into `frame`. Each iteration
 of a `static for` has its own scope, so a handler installed there
