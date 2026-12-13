@@ -123,18 +123,18 @@ where
   operation (op : Surface.Token) (a b : Input) : Input :=
     {term := .binary op a.term b.term, eval := fun dst => do
       let x ← holdBefore a.term (← a.word) b.term
-      let y ← b.wordInput
+      let y ← b.numberInput
       consumes [x]
-      arithmetic op x.saved y dst}
+      calculate op x.saved y dst}
 
 def bitSlice? (source start count : Input) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
   if (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
-  liftM (Surface.Frame.checkBitCount count.term)
+  let width ← liftM (Surface.Frame.bitCount count.term)
   let index := if start.term matches .literal _ 0 then none else some start
-  return some (selectBits source index count)
+  return some (selectBits source index {count with term := width})
 
 private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do
   if kind == .word && !value.isNat then return ← put site dst value

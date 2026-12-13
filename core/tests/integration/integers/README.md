@@ -63,6 +63,19 @@ the value and `u8.from_bits(n)` keeps the low byte.
 {"status":"ok","result":766}
 ```
 
+In [uniform](generic.vive), `static width := u8(4)` sets the size
+of a bit window. `word.max.bits[..width]` gives 15 during expansion.
+`x.bits[k,width]` reads the same number of bits at the signed start
+`k`. For −2, bits 4 through 7 are all ones. A negative start refuses.
+
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/integers/generic.vive --entry uniform --inputs '[-2, 4]'
+```
+```json
+{"status":"ok","result":1}
+```
+
 ## Reuse a named integer during expansion
 
 In [selected](generic.vive), `Distance` runs from −3 through 31.

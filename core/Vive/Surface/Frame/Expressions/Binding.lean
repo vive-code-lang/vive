@@ -125,7 +125,9 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   let some (value,field,first,count) := encodedWindow? e | return none
   if (← indexedTable? (.field value field)).isSome then return none
   unless (← encodingType? (← typeOf value)).isSome do return none
-  if let .error message := checkBitCount count then problem field message
+  let count ← match bitCount count with
+    | .ok width => pure width
+    | .error message => problem field message
   let start := if first matches .literal _ 0 then none else some first
   return some (field.toSite,.field value field,start,count)
 

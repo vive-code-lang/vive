@@ -462,6 +462,32 @@ termination_by sizeOf e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
+private def closedWindow? (payload first count : Expr) : Option Expr := do
+  let .field _ field := payload | none
+  guard (field.text == "bits")
+  let .literal _ width ← (bitCount count).toOption | none
+  let op := fun symbol => Expr.binary (field.toSite.token symbol)
+  let selected := if first matches .literal _ 0 then payload else op ">>" payload first
+  if width == 64 then return selected
+  return op "&" selected (.literalAt field.toSite (2^width-1))
+
+/-- Procedures are absent during expansion. Resolve the integer operators
+    here. Runtime set members arrive with their lexical bindings intact. -/
+def selections (scope : Scope) : Expr → Expr
+  | .field x key => .field (selections scope x) key
+  | e@(.index payload site start) =>
+    (closedWindow? (selections scope payload) (selections scope start) (.literalAt site 1)).getD e
+  | e@(.window payload _ start count) =>
+    (closedWindow? (selections scope payload) (selections scope start) count).getD e
+  | .unary op e => .unary op (selections scope e)
+  | .binary op x y => .binary op (selections scope x) (selections scope y)
+  | .call t args =>
+    let xs := args.attach.map fun a => selections scope a.val
+    if extremum t.text && scope.intrinsic t then extremumCall {t with role := .intrinsic} xs else .call t xs
+  | e => e
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
 /-- The caller has already resolved lexical names. A set element has
     the same value regardless of the subject's width. -/
 def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := do
@@ -471,22 +497,10 @@ def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := 
     return n
   | .unary {text := "-", ..} (.literal _ n) => return -(n : Int)
   | _ =>
+    let e := selections scope e
     if let .error site := isBoolean e (some scope) then
       failAt path site "S_SYNTAX" "expected a literal set member or a constant integer expression"
     eval path e.site (plan scope path e)
-
-/-- Procedures are absent during expansion. Resolve the integer operators
-    here. Runtime set members arrive with their lexical bindings intact. -/
-def selections (scope : Scope) : Expr → Expr
-  | .field x key => .field (selections scope x) key
-  | .unary op e => .unary op (selections scope e)
-  | .binary op x y => .binary op (selections scope x) (selections scope y)
-  | .call t args =>
-    let xs := args.attach.map fun a => selections scope a.val
-    if extremum t.text && scope.intrinsic t then extremumCall {t with role := .intrinsic} xs else .call t xs
-  | e => e
-decreasing_by
-  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 /-- Read the same expression grammar used for a logical procedure. -/
 def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do

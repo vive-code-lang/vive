@@ -3316,7 +3316,8 @@ binds `T` to `u16`, `T.bit_width` is 16.
 Initializers and constant list members can use `T.from_bits(x)` for
 integers and read `.bits`, `.msb`, `.low` or `.high` of a fixed-width
 integer or a floating endpoint. For example, `i8.from_bits(255).high`
-is 15 and `f32.nan.high` is `0x7fc0`.
+is 15 and `f32.nan.high` is `0x7fc0`. The same
+[bit windows](#select-bits-of-a-scalar) work in both contexts.
 
 Inside a logical procedure, conversions, numeric properties and constant
 list members use the visible type aliases and domains. In an imported
@@ -4690,9 +4691,9 @@ In a logical function, `x.bits[start,width]` returns a word. Bit zero
 is the least significant bit. Write `x.bits[start]` for one bit or
 `x.bits[..width]` for the low bits. Two literal endpoints also fix
 the width. For example, `x.bits[4..=7]` reads the four bits starting
-at bit 4. After source expansion the width must be an integer literal
-from 0 through 64 or one of the type properties `bit_width`,
-`fraction_bits` or `exponent_bits`. Specialization determines the
+at bit 4. Use an integer literal, a static integer binding or one of
+the type properties `bit_width`, `fraction_bits` or `exponent_bits`
+for the width. It must be from 0 through 64. Specialization determines the
 width in `x.bits[F.fraction_bits,F.exponent_bits]` for `F:float`.
 A value field with one of these names does not supply a static width.
 
@@ -4714,8 +4715,8 @@ literal or a full window produces a word. Thus `u8(255) +% 1.bits`
 gives 256. Use `u8(x.bits)` to check the value or `u8.from_bits(x.bits)`
 to keep its low byte.
 
-The start follows the word index rules. A checked shift refuses a
-start above 63. Wrapping arithmetic reduces the start modulo 64.
+The start is an integer shift count. A checked shift refuses a start
+below 0 or above 63. Wrapping arithmetic reduces the start modulo 64.
 After shifting right, the result keeps the low `width` bits. Positions
 past bit 63 contribute zero. For example, `i8.from_bits(255).bits[60,8]`
 is 15. Width 64 keeps the whole shifted word. Width 0 returns zero

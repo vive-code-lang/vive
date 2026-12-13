@@ -55,15 +55,18 @@ def integerMember? (raw : String) : Option Int := do
 def integerConstant? (raw : String) : Option Int :=
   (number.value? raw).map Int.ofNat <|> integerMember? raw
 
-/-- A type's bit counts are positive and at most one word wide.
-    A value field with the same name is not a type query. -/
-def checkBitCount (count : Expr) : Except String Unit := do
+/-- A computed row cell is a constant count like a literal. A generic
+    type supplies its layout query when the operation is specialized. -/
+def bitCount (count : Expr) : Except String Expr := do
+  let count := match count with
+    | .call {role := .integer _, ..} ⟨[.literal t n]⟩ => Expr.literal t n
+    | _ => count
   if let .literal _ n := count then
     if n > 64 then throw "bit count exceeds word width"
-    return
+    return count
   if let .field _ {role := .typeQuery _, text := op, ..} := count then
     match Source.LayoutQuery.fromOp? op with
-    | some .width | some .fractionBits | some .exponentBits => return
+    | some .width | some .fractionBits | some .exponentBits => return count
     | _ => pure ()
   throw "expected a constant bit count"
 

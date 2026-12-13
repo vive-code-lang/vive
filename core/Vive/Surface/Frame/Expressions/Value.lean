@@ -263,8 +263,8 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
       | some first => do
         let (x,y) ← Observe.group do
           let x ← holdBefore payload (← eval.word payload) first
-          return (x,← eval.wordInput first)
-        op ">>" x y dst
+          return (x,← eval.numberInput first)
+        arithmetic (site.token ">>") x y dst
     if full then return selected
     let mask ← match count with
       | .literal _ width => pure (toString (2 ^ width - 1 : Nat))
