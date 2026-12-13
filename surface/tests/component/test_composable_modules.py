@@ -136,13 +136,17 @@ void release_value(uint64_t value) { observer(value); }
                                             "h.put(edit other, 11, 0)?\n            ref.word right second")
         self.reject(path, path, changed, "'other' has a live read span or reference")
 
-    def test_underscore_owner_survives_payload_wildcards(self):
+    def test_named_owner_survives_payload_wildcards(self):
         path = self.resident()
-        path.write_text(path.read_text().replace("other", "_"))
-        row = sites(path, "  h.put(edit _, move second_key, move value)?")[0]
-        self.assertIn("_", [s["sourceName"] for s in row["slots"] if s["state"] == "live"])
+        path.write_text(path.read_text().replace("other", "_owner"))
+        row = sites(path, "  h.put(edit _owner, move second_key, move value)?")[0]
+        self.assertIn("_owner", [s["sourceName"] for s in row["slots"] if s["state"] == "live"])
         for value, expected in [(217, 222), (7, 0)]:
             self.assertEqual(reference(path, "get", 11, value, 11), {"status": "ok", "result": expected})
+        path.write_text(path.read_text().replace("_owner", "_"))
+        refused = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("unknown place '_'", refused.stderr)
 
     def test_loop_index_shadows_a_consumed_owner(self):
         path = self.resident()
