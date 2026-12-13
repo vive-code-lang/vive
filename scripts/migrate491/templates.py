@@ -1,4 +1,23 @@
 """Preserve draft template visibility, operand evaluation and fragment selection."""
+from itertools import groupby
+
+
+def defaults(tokens, index, name):
+    """Find the authored default for a text operand in the enclosing template."""
+    lines = groupby((tokens[i] for i in range(index, -1, -1)), key=lambda t: t.line)
+    _, line = next(lines)
+    indent = list(line)[-1].column
+    for _, line in lines:
+        row = list(line)[::-1]
+        if row[0].column >= indent or row[0].text == "]":
+            continue
+        indent = row[0].column
+        words = [t.text for t in row]
+        if "fragment" in words[:2] or "family" in words[:2]:
+            return [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
+        if indent == 1:
+            break
+    return ()
 
 
 def rewrite(src):
@@ -55,7 +74,6 @@ def _private(src, row, col):
 
 
 def _bindings(src):
-    from itertools import groupby
     # A literal code list can contain the three names in "static let n = 3".
     literal = None
     private = dict(src.trace("template_private"))

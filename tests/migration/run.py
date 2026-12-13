@@ -40,6 +40,7 @@ OUTCOMES = {
     "receivers": 45,
     "residents": 10212020,
     "schemas": 5,
+    "scoped_codes": 139,
     "scopes": 19,
     "sdk_fragments": 354,
     "search_reads": 311131,

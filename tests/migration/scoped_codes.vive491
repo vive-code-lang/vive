@@ -1,0 +1,23 @@
+codes Color columns value:u8
+  Red 91
+  Blue 17
+codes Status = Idle=5 Green=2
+codes: Color::* Status
+fragment Increase dest unit=Blue
+  dest += unit
+private fn offset(x:word):word
+  codes: Status
+  if x in ::[Idle Green] return ::Idle
+  return 0
+fn main():word
+  Red := 3
+  x := Red
+  y := Blue.value
+  static for k in [Red Blue]
+    x += ::k.value
+  tag := ::Blue
+  if tag in [Blue 2]
+    x += offset(2)?
+  Increase x
+  Increase x 5
+  return x + y

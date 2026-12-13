@@ -1,22 +1,5 @@
 """Select schema owners before the migration binds file and package imports."""
-from itertools import groupby
-
-
-def _defaults(tokens, index, name):
-    lines = groupby((tokens[i] for i in range(index, -1, -1)), key=lambda t: t.line)
-    _, line = next(lines)
-    indent = list(line)[-1].column
-    for _, line in lines:
-        row = list(line)[::-1]
-        if row[0].column >= indent or row[0].text == "]":
-            continue
-        indent = row[0].column
-        words = [t.text for t in row]
-        if "fragment" in words[:2] or "family" in words[:2]:
-            return [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
-        if indent == 1:
-            break
-    return ()
+from .templates import defaults
 
 
 def _alias(src, name):
@@ -108,7 +91,7 @@ def _bind(src, choices):
         for field in range(len(form["fields"])):
             _column(src, form, field, choices, forwarded)
     for i, names in choices.items():
-        for t in _defaults(tokens, i, tokens[i].text) or (tokens[i],):
+        for t in defaults(tokens, i, tokens[i].text) or (tokens[i],):
             if (target := names.get(t.text, t.text)) != t.text:
                 src.replace(t.start, t.end, target)
 

@@ -50,6 +50,14 @@ migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,
 while `key_indexed[0]` reads `Tags.val[0]`.
 
+When the draft selected code families with `codes:`, migration puts
+the family name on each member use. In the
+[scoped example](../tests/migration/scoped_codes.vive491), the bare
+`Blue.value` becomes `Color::Blue.value` and the static loop's
+`::k.value` becomes `Color::{k}.value`. The local named `Red` keeps
+its value. If two expansions need different families at one site,
+pass the family into the template or specialize that site.
+
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
 Bound collection operations keep their original provider and type arguments.

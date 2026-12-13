@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 from typing import NamedTuple
 
-from . import columns
+from . import columns, scoped_codes
 from .assignments import relocate
 from .edits import Source
 
@@ -114,7 +114,8 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
-                path, line, column = self.authored(filename, line, column, argument=argument, single=name == "columns")
+                single = name in ("columns", "bare_members", "member_prefixes")
+                path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
@@ -162,6 +163,7 @@ def collect(sources, events):
         next(iter(sources.values())).collect(events, sources)
     for src in sources.values():
         columns.rewrite(src)
+        scoped_codes.rewrite(src)
 
 
 def observe_files(paths, draft: Path, libraries=()):

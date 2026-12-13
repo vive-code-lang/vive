@@ -1,0 +1,84 @@
+--- a/core/Vive/Surface/Frame/Codes/Data.lean
++++ b/core/Vive/Surface/Frame/Codes/Data.lean
+@@ -81,6 +81,6 @@
+     return hit.bind fun (g,n) => get g n
+ 
+-def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) :=
+-  opened.lookup? name fun _ n => some n
++def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option (String × Nat)) :=
++  opened.lookup? name fun g n => some (g.family,n)
+ 
+ def CodeSymbols.column? (opened : CodeSymbols) (name field : String) : Except String (Option (ColumnName × Nat)) :=
+--- a/core/Vive/Surface/Syntax/Scope.lean
++++ b/core/Vive/Surface/Syntax/Scope.lean
+@@ -75,5 +75,5 @@
+ structure ValueNames where
+   byteAddress? : Expr → Option Expr := fun _ => none
+-  find? : String → Except String (Option Nat) := fun _ => pure none
++  find? : String → Except String (Option (String × Nat)) := fun _ => pure none
+   reflects : String → Bool := fun _ => false
+   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -174,3 +174,3 @@
+ 
+-def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
++def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option (String × Nat)) :=
+   if c.shadows name then .ok none
+@@ -180,3 +180,5 @@
+     conflicting physical storage declared later in its body. -/
+-private abbrev remember (t : Token) : Parse Unit :=
++private abbrev remember (t : Token) (owner : String) : Parse Unit := do
++  let site := Lean.toJson ((← get).path,t.line,t.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "bare_members",site,Lean.toJson (owner,t.text)]).compress)
+   modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+@@ -188,4 +190,4 @@
+   | .ok none => return none
+-  | .ok (some n) =>
+-    remember t
++  | .ok (some (owner,n)) =>
++    remember t owner
+     return some (imported t n)
+@@ -198,3 +200,3 @@
+   | .ok (some (table,n)) =>
+-    remember key
++    remember key table.family
+     return some (.index (.name (table.token key.toSite)) field.toSite (imported key n))
+--- a/core/Vive/Surface/Frame/Logical/CodeScope.lean
++++ b/core/Vive/Surface/Frame/Logical/CodeScope.lean
+@@ -51,5 +51,8 @@
+   match declaration ts with
+   | .error (site,msg) => failAt path site "S_SYNTAX" msg
+-  | .ok (_,names) => .ok names
++  | .ok (_,names) =>
++    let t := ts[0]!
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "code_headers",Lean.toJson (path,t.line,t.column),.null]).compress)
++    .ok names
+ 
+ structure Selection where
+@@ -166,5 +169,16 @@
+ @[specialize] def apply (path : String) (ts : Array Token) (start : Nat) (active : Bool)
+     (edit : Nat → Except String Spelling) : Except String (Array Token) :=
+-  if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts start #[])
++  let observe := fun i => Id.run do
++    let result := edit i
++    let t := ts[i]!
++    let name := match result with
++      | .ok (.prefix n) => n
++      | .ok (.join n _) => if t.text == "::" then n.takeWhile (· != ':') else ""
++      | _ => ""
++    unless name.isEmpty do
++      let site := Lean.toJson (path,t.line,t.column)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_prefixes",site,.str name]).compress)
++    return result
++  if !active || ts.isEmpty then .ok ts else atPath path (spell observe ts start #[])
+ 
+ def prepare (path : String) (ts : Array Token) (start : Nat) (groups : Families) :=
+@@ -179,4 +193,7 @@
+     Except String (Families × Array Token) := do
+   let (start,groups) ← atPath path (settings ts codes inherited)
++  if start != 0 then
++    let t := ts[0]!
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "code_headers",Lean.toJson (path,t.line,t.column),.null]).compress)
+   let body ← prepare path ts start groups
+   return (groups,body)

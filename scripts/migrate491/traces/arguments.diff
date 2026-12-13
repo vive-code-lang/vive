@@ -61,7 +61,7 @@
 +      if let some sites := row.arguments[x.key]? then out := out.insert x.key sites
 +      continue
 +    let single := x.last.pos <= x.begin_.pos + 1
-+    if (single && !x.text.contains '_') || x.text != tokenText x.begin_ x.last.pos then continue
++    if x.text != tokenText x.begin_ x.last.pos then continue
 +    let mut sites : ArgumentSites := []
 +    let mut offset := 0
 +    let mut past := x.site.column
