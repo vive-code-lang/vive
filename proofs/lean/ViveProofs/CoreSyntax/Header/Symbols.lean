@@ -35,10 +35,31 @@ theorem Name.unlinked (h : Name s) : Vive.SourceSlots.marked s = false := by
   rw [(marked s).mp key] at bad
   simp [String.toList,String.data_append] at bad
 
+private theorem marked_tail (h : Vive.SourceSlots.marked s) :
+    Text.Suffix s 2 (s.drop 2).toList :=
+  ⟨['#','`'],(marked s).mp h,rfl⟩
+
+private theorem symbol_spelling : Vive.SourceSlots.symbol s ↔ Name (Vive.SourceSlots.spelling s) := by
+  unfold Vive.SourceSlots.symbol Vive.SourceSlots.symbolEnd? Vive.SourceSlots.spelling
+  split
+  · next h => exact Grammar.Lexical.name_at (marked_tail h)
+  · exact Grammar.Lexical.name_at (Text.Suffix.start s)
+
+theorem symbol_prefix (found : Vive.SourceSlots.symbolEnd? s = some stop) :
+    ∃ head tail, s.toList = head ++ tail ∧ stop = Text.width head ∧ Symbol (String.mk head) := by
+  unfold Vive.SourceSlots.symbolEnd? at found
+  split at found
+  · next h =>
+    obtain ⟨xs,tail,chars,width,name⟩ := Grammar.Lexical.prefix_name (marked_tail h) found
+    have eq : s.toList = ['#','`'] ++ (s.drop 2).toList := congrArg String.toList ((marked s).mp h)
+    refine ⟨['#','`'] ++ xs,tail,by rw [eq,chars,List.append_assoc],?_,.inr ⟨String.mk xs,rfl,name⟩⟩
+    rw [Text.width_append]
+    exact width
+  · obtain ⟨head,tail,chars,width,name⟩ := Grammar.Lexical.prefix_name (Text.Suffix.start s) found
+    exact ⟨head,tail,chars,by simpa using width,.inl name⟩
+
 theorem symbol_iff : Vive.SourceSlots.symbol s ↔ Symbol s := by
-  unfold Vive.SourceSlots.symbol
-  rw [Grammar.Lexical.name_iff _ true]
-  change Name (Vive.SourceSlots.spelling s) ↔ Symbol s
+  rw [symbol_spelling]
   constructor
   · unfold Vive.SourceSlots.spelling
     split
@@ -49,7 +70,7 @@ theorem symbol_iff : Vive.SourceSlots.symbol s ↔ Symbol s := by
     · simpa [Vive.SourceSlots.spelling,(mark n).1,(mark n).2] using h
 
 theorem declaration_iff : Vive.SourceSlots.declaration text = .ok name ↔ Symbol text ∧ name = text := by
-  rw [←symbol_iff,Vive.SourceSlots.symbol,Grammar.Lexical.name_iff _ true]
+  rw [←symbol_iff,symbol_spelling]
   have read : Vive.SourceSlots.declaration text =
       (Vive.SourceSlots.identifier (Vive.SourceSlots.spelling text) >>= fun _ => .ok text) := by
     unfold Vive.SourceSlots.declaration

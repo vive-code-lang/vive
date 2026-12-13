@@ -35,12 +35,19 @@ def privatePrefix := "#`local_"
 def privateName (text : String) :=
   text.front == privatePrefix.front && privatePrefix.isPrefixOf text
 
-/-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
-@[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=
-  let first := name.front
-  let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
-  !name.isEmpty && (first.isAlpha || first == '_') &&
-    Text.scan name rest (inline first.utf8Size) == name.utf8ByteSize
+/-- Byte offset after the identifier starting at a UTF-8 boundary.
+    File-qualified identities start after their private marker. -/
+@[inline] def prefixEnd? (name : String) (allowHyphen := false) (start := 0) : Option Nat :=
+  if start < name.utf8ByteSize then
+    let first := Text.scalarAt name start
+    let rest := fun c : Char => c.isAlphanum || c == '_' || (allowHyphen && c == '-')
+    if first.isAlpha || first == '_' then
+      some (Text.scan name rest (start + inline first.utf8Size))
+    else none
+  else none
+
+@[inline] def valid (name : String) (allowHyphen := false) : Bool :=
+  (prefixEnd? name allowHyphen).any (· == name.utf8ByteSize)
 
 private def escape (n : Nat) := "_" ++ String.mk (Nat.toDigits 16 n) ++ "_"
 

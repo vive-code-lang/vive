@@ -18,6 +18,11 @@ def Name (text : String) (allowHyphen := false) : Prop :=
   | [] => False
   | c :: cs => Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
 
+theorem Name.initial (h : Name s hyphen) : Initial s.front := by
+  rcases s with ⟨_ | ⟨c,cs⟩⟩
+  · exact h.elim
+  · exact h.1
+
 theorem Name.excludes {s : String} (h : Name s hyphen) (invalid : ¬ Subsequent c hyphen) : c ∉ s.toList := by
   unfold Name at h
   split at h
@@ -45,18 +50,40 @@ theorem subsequent_iff (c : Char) (h : Bool) :
   rw [digit]
   simp only [or_left_comm, or_comm, or_assoc]
 
+theorem name_at (suffix : Text.Suffix s i chars) :
+    (Vive.Identifier.prefixEnd? s hyphen i).any (· == s.utf8ByteSize) ↔
+      Name (String.mk chars) hyphen := by
+  cases chars with
+  | nil => simp [Vive.Identifier.prefixEnd?,suffix.empty,Name]
+  | cons c cs =>
+    change _ ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x hyphen
+    simp only [Vive.Identifier.prefixEnd?,inline,if_pos suffix.inside,suffix.scalarAt]
+    split
+    · next ok =>
+      simp only [Option.any,beq_iff_eq,suffix.tail.scan_all,subsequent_iff,(initial_iff _).mp ok,true_and]
+    · next bad => simp [mt (initial_iff _).mpr bad]
+
 theorem name_iff (text : String) (allowHyphen := false) :
-    Vive.Identifier.valid text allowHyphen = true ↔ Name text allowHyphen := by
-  rcases text with ⟨_ | ⟨c, cs⟩⟩
-  · simp [Vive.Identifier.valid, String.isEmpty, String.endPos, String.utf8ByteSize,
-      String.utf8ByteSize.go, Name, String.toList]
-  · let s := String.mk (c :: cs)
-    have suffix : Text.Suffix s 0 (c :: cs) := Text.Suffix.start s
-    change Vive.Identifier.valid s allowHyphen = true ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
-    have first : s.front = c := suffix.char
-    have tail : Text.Suffix s c.utf8Size cs := by simpa using suffix.tail
-    have full : (!s.isEmpty) = true := by simp [String.isEmpty, suffix.not_end.symm]
-    simp only [Vive.Identifier.valid, inline, first, full, Bool.true_and, Bool.and_eq_true, initial_iff,
-      beq_iff_eq, tail.scan_all, subsequent_iff]
+    Vive.Identifier.valid text allowHyphen = true ↔ Name text allowHyphen :=
+  name_at (Text.Suffix.start text)
+
+theorem prefix_name (suffix : Text.Suffix s start chars)
+    (found : Vive.Identifier.prefixEnd? s hyphen start = some stop) :
+    ∃ head tail, chars = head ++ tail ∧ stop = start + Text.width head ∧
+      Name (String.mk head) hyphen := by
+  cases chars with
+  | nil => simp [Vive.Identifier.prefixEnd?,suffix.empty] at found
+  | cons c cs =>
+    let p := fun x : Char => x.isAlphanum || x == '_' || (hyphen && x == '-')
+    simp only [Vive.Identifier.prefixEnd?,inline,if_pos suffix.inside,suffix.scalarAt] at found
+    split at found
+    · next ok =>
+      refine ⟨c :: cs.takeWhile p,cs.dropWhile p,?_,?_,(initial_iff _).mp ok,?_⟩
+      · simp
+      · rw [←Option.some.inj found,suffix.tail.scan,Text.width_cons,Nat.add_assoc]
+      · intro x mem
+        have accepted : p x = true := List.all_eq_true.mp List.all_takeWhile x mem
+        exact (subsequent_iff _ _).mp accepted
+    · contradiction
 
 end ViveProofs.Grammar.Lexical

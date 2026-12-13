@@ -109,10 +109,9 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   rcases h with digit | ⟨_,yes|no⟩
   · intro projected_
     have valid := (Bool.and_eq_true_iff.mp projected_).1
-    unfold Vive.Identifier.valid at valid
-    simp only [Bool.and_eq_true,Grammar.Lexical.initial_iff] at valid
+    have initial := ((Grammar.Lexical.name_iff _ _).mp valid).initial
     simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
-    exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr valid.1.2)
+    exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr initial)
   · simp [projected,yes]
   · simp [projected,no]
 

@@ -27,7 +27,11 @@ def identifier (name : String) : Result String :=
 @[inline] def spelling (name : String) :=
   if marked name then name.drop 2 else name
 
-@[inline] def symbol (name : String) := Identifier.valid (spelling name) true
+@[inline] def symbolEnd? (name : String) :=
+  Identifier.prefixEnd? name true (if marked name then 2 else 0)
+
+@[inline] def symbol (name : String) :=
+  (symbolEnd? name).any (· == name.utf8ByteSize)
 
 def declaration (name : String) : Result String := do
   discard <| identifier (spelling name)

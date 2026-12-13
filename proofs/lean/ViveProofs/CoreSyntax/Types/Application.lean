@@ -191,14 +191,71 @@ private theorem parsed_iff : typeApplication.read source = .ok (name,args) ↔ A
       rw [←src] at plain
       exact (app_iff plain valid.1 src).mpr ⟨valid,list⟩
 
-theorem typeApplication_iff : typeApplication source = .ok (name,args) ↔ Application source name args := by
-  rw [← parsed_iff]
+/-- At a validated constructor boundary the general reader would extract
+    exactly this prefix and pass the same two byte offsets to the scanner. -/
+private theorem scanned (found : Vive.SourceSlots.symbolEnd? s = some i) (more : i ≠ s.utf8ByteSize)
+    (delimited : (Vive.Text.scalarAt s i == '<' && s.back == '>') = true) :
+    typeApplication.read s = (do
+      return (s.extract 0 ⟨i⟩, ← TypeExpr.arguments s ⟨i+1⟩ ⟨s.utf8ByteSize-1⟩)) := by
+  obtain ⟨head,tail,spell,rfl,valid⟩ := Header.symbol_prefix found
+  have rest : Text.Suffix s (Text.width head) tail := ⟨head,String.ext spell,rfl⟩
+  obtain ⟨first,last⟩ := Bool.and_eq_true_iff.mp delimited
+  cases tail with
+  | nil => exact (more rest.empty).elim
+  | cons c tail =>
+    rw [rest.scalarAt,beq_iff_eq] at first
+    subst c
+    obtain ⟨body,rfl⟩ := (closed spell).mp last
+    have clean : '<' ∉ head := valid.excludes (by unfold Subsequent Initial; decide) (by decide)
+    have plain : Plain s.toList := by
+      rintro ⟨xs,dotted⟩
+      have stem := takeHead spell clean
+      rw [Text.takeWhile,dotted,List.takeWhile_append_of_pos (by decide)] at stem
+      have ndot := valid.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
+      rw [←stem] at ndot
+      exact ndot (List.mem_append.mpr (.inl (by decide)))
+    have trim : s.trim = s := by
+      cases head with
+      | nil =>
+        rcases valid with empty | ⟨_,bad,_⟩
+        · exact empty.elim
+        · cases congrArg String.toList bad
+      | cons c cs =>
+        have initial : c.isWhitespace = false := symbol_unspaced valid c List.mem_cons_self
+        rw [Text.trim]
+        apply String.ext
+        change Text.strip s.toList = s.toList
+        rw [spell]
+        simp [Text.strip,Text.dropEnd,initial,show '>'.isWhitespace = false from rfl]
+    have start : Text.Suffix s 0 (head ++ '<' :: (body ++ ['>'])) := by
+      rw [←spell]
+      exact Text.Suffix.start s
+    have extracted : s.extract 0 ⟨Text.width head⟩ = String.mk head := by simpa using start.extract
+    have id_ : declaration (String.mk head).trim = .ok (String.mk head) :=
+      (name_iff clean).mpr ⟨clean,by rw [strip_eq (symbol_unspaced valid)]; rfl,valid⟩
+    simp only [typeApplication.read,trim,not_slice plain,Bool.and_false,Bool.false_eq_true,
+      if_false,Text.before_eq,takeHead spell clean,id_,pure_bind,beq_iff_eq,smaller spell,
+      TypeExpr.applicationArgs,last,if_true,extracted]
+    rw [trim]
+    rfl
+
+theorem typeApplication_eq_read (source : String) : typeApplication source = typeApplication.read source := by
   unfold typeApplication
-  split
-  · next valid =>
-    simp only [Bool.and_eq_true] at valid
-    rw [parsed_iff.mpr (symbol_atom (Header.symbol_iff.mp valid.2))]
-  · rfl
+  cases found : Vive.SourceSlots.symbolEnd? source with
+  | none => rfl
+  | some i =>
+    simp only []
+    split
+    · next full =>
+      have valid : Vive.SourceSlots.symbol source := by simp [Vive.SourceSlots.symbol,found,full]
+      rw [parsed_iff.mpr (symbol_atom (Header.symbol_iff.mp valid))]
+    · next more =>
+      split
+      · next delimited => rw [scanned found (by simpa using more) delimited]
+      · rfl
+
+theorem typeApplication_iff : typeApplication source = .ok (name,args) ↔ Application source name args := by
+  rw [typeApplication_eq_read,parsed_iff]
 
 theorem Application.unique (h : Application s n xs) (other : Application s m ys) : n = m ∧ xs = ys :=
   Prod.mk.inj (Except.ok.inj ((typeApplication_iff.mpr h).symm.trans (typeApplication_iff.mpr other)))

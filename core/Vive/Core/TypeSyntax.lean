@@ -49,11 +49,16 @@ def applicationArgs (source head : String) : Result (List String) := do
 
 end TypeExpr
 
-/-- A bare identifier needs no trimming or delimiter scan. Testing the
-    final character first avoids scanning an applied name twice. -/
+/-- One scan validates the constructor and finds the argument boundary.
+    The general reader also handles whitespace and the dotted slice form. -/
 def typeApplication (source : String) : Result (String × List String) :=
-  if source.back != '>' && SourceSlots.symbol source then .ok (source, [])
-  else read source
+  match SourceSlots.symbolEnd? source with
+  | none => read source
+  | some i =>
+    if i == source.utf8ByteSize then .ok (source, [])
+    else if Text.scalarAt source i == '<' && source.back == '>' then do
+      return (source.extract 0 ⟨i⟩, ← TypeExpr.arguments source ⟨i+1⟩ ⟨source.utf8ByteSize - 1⟩)
+    else read source
 where
   read (source : String) : Result (String × List String) := do
     let s := source.trim

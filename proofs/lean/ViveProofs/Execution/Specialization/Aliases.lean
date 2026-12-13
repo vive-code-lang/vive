@@ -2,6 +2,7 @@
 import Vive.Core.Check.Declared.Working.Bindings
 import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Grammar.Identifier
 import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
@@ -19,9 +20,11 @@ private theorem initial {name : String} (h : name.toList.head? = some '(') : nam
   rfl
 
 private theorem invalid {name : String} (h : name.toList.head? = some '(') : Vive.Identifier.valid name true = false := by
-  unfold Vive.Identifier.valid
-  rw [initial h]
-  simp [show '('.isAlpha = false from rfl]
+  apply Bool.eq_false_iff.mpr
+  intro valid
+  have first := ((Grammar.Lexical.name_iff _ _).mp valid).initial
+  rw [initial h] at first
+  exact (show ¬ Grammar.Lexical.Initial '(' by unfold Grammar.Lexical.Initial; decide) first
 
 private theorem prefix_ {name : String} (h : name.toList.head? = some '(') :
     (name.splitOn ".").head!.toList.head? = some '(' := by
