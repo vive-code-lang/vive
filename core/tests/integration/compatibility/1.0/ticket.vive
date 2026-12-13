@@ -11,3 +11,13 @@ pub fn redeem(n:word):word
     return stamp
   unpack t stamp
   return stamp + 100
+
+pub fn redeem_match(n:word):word
+  t := Ticket(n)
+  match try settle(move t, n > 1)
+    ok(accepted) =>
+      unpack accepted stamp
+      return stamp
+    err(refund) =>
+      unpack refund stamp
+      return stamp + 100

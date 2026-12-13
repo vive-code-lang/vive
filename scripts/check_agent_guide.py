@@ -34,7 +34,7 @@ CASES = [
     ("bounds", "endpoints", [U, 1], None),
     ("bounds", "span_length", [U, 1], 0),
     ("bounds", "following", ["hex:1234", 2, 0], 52),
-    ("bounds", "following", ["hex:1234", 3, 0], 256),
+    ("bounds", "following", ["hex:1234", 3, 0], None),
     ("bounds", "following", ["hex:1234", 1, 0], 256),
     ("bounds", "following", ["hex:1234", 2, U], None),
     ("control", "mode", ["hex:72"], 1),

@@ -103,7 +103,7 @@ def main():
         for variant, body in (
             ("stream", template),
             ("shifted-reset", template.replace(reset, "    pos = blockAt + 1\n", 1)),
-            ("observable-write", template.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
+            ("observable-write", template.replace(reset, reset + "    context.u32be[@countAt] = 235\n", 1)),
         ):
             stream.write_text(body)
             file = directory / (variant + ".vive")

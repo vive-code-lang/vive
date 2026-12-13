@@ -24,7 +24,11 @@ def written (r : Row) := tokens r.slice.toString
 
 def lineAt (file : Option String) (r : Row) := located file r (written r)
 
-theorem Words.start (words : Words none r ws) : written r = ws := Unicode.tokens_iff _ |>.mpr words
+def headerAt (file : Option String) (r : Row) := located file r (visibleHeader (written r))
+
+theorem Words.start (words : Words none r ws) : visibleHeader (written r) = ws := by
+  obtain ⟨raw,read,rfl⟩ := words
+  exact congrArg visibleHeader ((Unicode.tokens_iff _).mpr read)
 
 theorem Words.named (words : Words (some d) r ws) (kind : NamedBlock d) : written r = ws := by
   rcases kind.head with top | top <;>

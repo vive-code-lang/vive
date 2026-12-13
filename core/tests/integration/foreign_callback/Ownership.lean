@@ -334,7 +334,7 @@ private fn replace(edit bag:Stash, n:word)
   drop old
   pack bag item
 
-extern c noescape update(edit bag:Stash) = vv_update via replace
+extern c noescape fn update(edit bag:Stash) = vv_update via replace
 
 fn use(edit bag:Stash)
   invoke update bag ?
@@ -363,7 +363,7 @@ fn outer(edit bag:Stash, edit spare:Stash)
 
 private def windows : IO Unit := do
   let p ← IO.ofExcept <| Compiler.fromSource
-    "extern c threadsafe noescape fill(edit dst:mutbytes) -> n:word = vv_probe\nproc caller in dst:mutbytes start:word n?:word ok = n err =\n  call fill dst[start,1] n ?\n  return ok\nend"
+    "extern c threadsafe noescape fn fill(edit dst:mutbytes) -> n:word = vv_probe\nproc caller in dst:mutbytes start:word n?:word ok = n err =\n  call fill dst[start,1] n ?\n  return ok\nend"
   let q ← IO.ofExcept (Machine.findProc p "caller")
   let leaf ← IO.ofExcept (Machine.findProc p "fill")
   let some (.step (.call _ _ xs ws) ..) := (q.code[0]? : Option Instr) | throw <| IO.userError "missing windowed call"

@@ -36,7 +36,7 @@ structure Site (types : TypeNames) (text : String) (file : Option String) (rows 
     (d : Declaration) (row : Row) : Prop where
   index : rows[d.header.number-1]? = some row
   position : Authored text row
-  produced : Published types (lineAt file row) d
+  produced : Published types (headerAt file row) d
 
 theorem Origin.site (s : Origin env file rows d) (doc : Document text rows stop) :
     ∃ r, Site env text file rows d r := by
@@ -49,15 +49,15 @@ theorem Origin.site (s : Origin env file rows d) (doc : Document text rows stop)
 theorem Site.unique (a : Site types text file rows d r) (b : Site types text file rows d q) : r = q :=
   Option.some.inj (a.index.symm.trans b.index)
 
-theorem Site.at_ (s : Site {} text file rows d r) : At text file rows d.header :=
+theorem Site.at_ (s : Site {} text file rows d r) : HeaderAt text file rows d.header :=
   ⟨r,s.index,s.position,s.produced.header⟩
 
-theorem Site.words (s : Site {} text file rows d r) : Unicode.Sentence r.slice.toString.toList d.header.words := by
+theorem Site.words (s : Site {} text file rows d r) : Words none r d.header.words := by
   rw [s.produced.header]
-  exact (Unicode.tokens_iff _).mp rfl
+  exact ⟨_,(Unicode.tokens_iff _).mp rfl,rfl⟩
 
 theorem Site.external (s : Site env text file rows d r) (signed : External d) :
-    ∃ p, Header.Declared (written r) p ∧ d = env.declaration (annotated (lineAt file r) p) := by
+    ∃ p, Header.Declared (Vive.Source.visibleHeader (written r)) p ∧ d = env.declaration (annotated (headerAt file r) p) := by
   obtain ⟨p,_,ok,eq⟩ := s.produced.external signed
   exact ⟨p,ok,eq⟩
 
@@ -77,9 +77,18 @@ def Here (text : String) (file : Option String) (d : Declaration) (r : Row) :=
   ∃ rows stop, Document text rows stop ∧ Site {} text file rows d r
 
 theorem Here.original (h : Here text file d r) :
-    Authored text r ∧ d.header = lineAt file r ∧ Unicode.Sentence r.slice.toString.toList d.header.words := by
+    Authored text r ∧ d.header = headerAt file r ∧ Words none r d.header.words := by
   obtain ⟨_,_,_,site⟩ := h
   exact ⟨site.position,site.produced.header,site.words⟩
+
+theorem Here.normalized (pos : Here text file d r) :
+    d.header.words = Vive.Source.visibleHeader (written r) :=
+  congrArg Line.words pos.original.2.1
+
+theorem Here.spelled (pos : Here text file d r) (valid : d.header.words.take 2 ≠ ["private","private"]) :
+    Vive.Source.sourceHeader d.header.words = written r := by
+  rw [pos.normalized] at valid ⊢
+  exact Header.source_header _ valid
 
 theorem here (format : standalone text) (parse : Vive.Source.parse text file = .ok m)
     (mem : d ∈ m.declarations.toList) (single : ¬Block d) : ∃ r, Here text file d r := by
@@ -95,13 +104,13 @@ theorem External.single (e : External d) : ¬Block d := by
   rcases ext with rfl | rfl <;> simp at block
 
 theorem Here.signature (pos : Here text file d r) (external : External d) :
-    ∃ p, d.procedure = some p ∧ Header.Declared (written r) p := by
+    ∃ p, d.procedure = some p ∧ Header.Declared (Vive.Source.visibleHeader (written r)) p := by
   obtain ⟨_,_,_,site⟩ := pos
   obtain ⟨sig,grammar,rfl⟩ := site.external external
   exact ⟨sig,rfl,grammar⟩
 
 /-- A stable kind emitted directly as a header with no signature. -/
-def StableTag (k : String) := Names.Stable k ∧ k ∉ ["method","foreign"]
+def StableTag (k : String) := Names.Stable k ∧ k ∉ ["method","extern"]
 
 theorem Published.stable (pub : Published env line d) (ok : StableTag k) (tag : d.words.head? = some k) :
     d = File.header line := by
@@ -115,7 +124,7 @@ theorem Published.stable (pub : Published env line d) (ok : StableTag k) (tag : 
     exact (ok.2 member).elim
 
 theorem Site.stable (site : Site types text file rows d r) (ok : StableTag k) (tag : d.words.head? = some k) :
-    d = File.header (lineAt file r) :=
+    d = File.header (headerAt file r) :=
   site.produced.stable ok tag
 
 end ViveProofs.CoreSyntax.File.Immediate

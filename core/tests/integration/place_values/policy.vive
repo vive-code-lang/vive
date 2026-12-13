@@ -29,9 +29,9 @@ proc distinct in first:word next:word result?:word ok = result err =
   pack policy
   call policy_set_with_hasher<word,LowBits> policy set else no_set
   set key first
-  call policy_set_insert set key one else failed
+  call policy_set_insert_if_absent set key one else failed
   set key next
-  call policy_set_insert set key two else failed
+  call policy_set_insert_if_absent set key two else failed
   add result one two
   drop set
   return ok
@@ -66,7 +66,7 @@ private proc insert_stored in set:PolicySet<StoredKey,LowBits> id:word added?:wo
   slots.init store 0 ?
   set value id
   pack key value store
-  call policy_set_insert set key added else declined
+  call policy_set_insert_if_absent set key added else declined
   return ok
 declined:
   drop key

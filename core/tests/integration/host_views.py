@@ -28,7 +28,7 @@ def main():
         run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
         original = (out / "guarded.rs").stat().st_mtime_ns
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names", "exchange")]
         run([*rust, *(arg for entry in rust_exports for arg in entry)], check=True)
         assert (out / "guarded.rs").stat().st_mtime_ns == original
         with (out / "concrete.rs").open("w") as binding:

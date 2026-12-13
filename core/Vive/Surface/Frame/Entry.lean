@@ -31,7 +31,7 @@ def logicalEntry (file : Option String) (modifier : List String) : Parse Entry :
   let path := (← get).path
   let h ← logicalHeader file modifier
   let declaration := h.declaration
-  if declaration.words.head? == some "foreign" then
+  if declaration.words.head? == some "extern" then
     Surface.expect ";"
     return {declaration}
   let tokens ← logicalBody path h
@@ -43,7 +43,7 @@ def physicalEntry (modifier : List String) (d : Declaration) : Entry :=
 
 def directiveEntry (file : Option String) (modifier : List String) : Parse Entry := do
   let d ← Data.dataDeclaration file modifier
-  if d.words.head? == some "foreign" then
+  if d.words.head? == some "extern" then
     let binding ← liftM d.foreignBinding
     return {declaration := {d with procedure := some binding.procedure}}
   return {declaration := d}

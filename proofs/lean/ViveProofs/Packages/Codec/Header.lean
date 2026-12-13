@@ -70,10 +70,10 @@ theorem line_call {x : Line} (h : x.content = Instruction.ofWords ws) : (line x)
   unfold line Line.words; rw [h]
   exact (CoreSyntax.Call.words_normalize ws).trans (CoreSyntax.Call.call_normalize ws).symm
 
-private theorem flag (b : Bool) (key : String) :
-    (if b then [("keySnapshot",toJson true)] else []).reverse.lookup key =
-      if key = "keySnapshot" then if b then some (toJson true) else none else none := by
-  have eq : (if b then [("keySnapshot",toJson true)] else []) = Json.opt "keySnapshot" (if b then some true else none) := by
+private theorem flag (b : Bool) (name key : String) :
+    (if b then [(name,toJson true)] else []).reverse.lookup key =
+      if key = name then if b then some (toJson true) else none else none := by
+  have eq : (if b then [(name,toJson true)] else []) = Json.opt name (if b then some true else none) := by
     cases b <;> rfl
   rw [eq,lookup_optional]; cases b <;> simp
 
@@ -83,7 +83,7 @@ theorem read_text : Reconstruct text := by
   intro x
   unfold text
   restore_fields
-  cases h : x.keySnapshot <;> simp [read_optional,h] <;> rfl
+  cases h : x.keySnapshot <;> cases g : x.requiresSpawn <;> simp [read_optional,h,g] <;> rfl
 
 theorem text_stable (x : Vive.Core.Line) : text (text x) = text x := rfl
 theorem text_call {x : Vive.Core.Line} (h : x.content = Vive.Source.Instruction.ofWords ws) :

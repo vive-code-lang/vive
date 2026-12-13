@@ -6,6 +6,38 @@ from caller import BYTE, Caller, HERE, NATIVE, VIVE, WORD, observe
 
 
 class Results(Caller):
+    def test_borrowed_selector(self):
+        fn = self.export("""fn suffix(text:bytes) -> view:bytes@text
+  return text[1..]
+pub fn caller(text:bytes):word
+  match suffix(text)?
+    "ok" => return 1
+    _ => return 2
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 3)(0, 111, 107)
+        assert observe(fn, data, 3)[0] == 1
+        assert observe(fn, data, 2)[0] == 2
+        self.check_framed()
+
+    def test_variant_selector(self):
+        fn = self.export("""variant Choice<T> = Left value:T | Right value:T derive copy forget
+
+fn choose(edit seen:word, key:word):Choice<word>
+  seen++
+  guard key < 9
+  if key == 0 return Choice.Left<word>(10)
+  return Choice.Right<word>(key)
+
+pub fn caller(key:word):word
+  seen := 0
+  on fail return seen
+  match choose(edit seen, key)?
+    Left(x) => return seen +% x
+    Right(x) => return seen +% 2 *% x
+""", [WORD])
+        assert [observe(fn, k)[0] for k in (0, 2, 9)] == [11, 5, 1]
+        self.check_framed()
+
     def test_match_contextual_names(self):
         fn = self.export("""fn try(n:word):word => n
 fn parallel(n:word):word => n
@@ -17,6 +49,25 @@ pub fn caller(n:word):word
     _ => return 33
 """, [WORD])
         assert [observe(fn, n)[0] for n in range(3)] == [11, 22, 33]
+        self.check_framed()
+
+    def test_matched_worker_temporaries(self):
+        fn = self.export("""mobile record Job id:word
+fn finish(take j:Job):word
+  unpack j x
+  return x
+pub fn caller(n:word):word !{spawn}
+  match parallel finish(Job(n)) | finish(Job(n + 1))
+    unstarted => return 0
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    ok(a), ok(b) => return a +% b
+""", [WORD])
+        assert observe(fn, 4)[0] == 9
+        out = WORD(99)
+        assert not fn(2**64 - 1, c.byref(out), None, None)
+        assert out.value == 99
         self.check_framed()
 
     def test_matched_refusal(self):
@@ -80,8 +131,9 @@ fn caller n -> sum accepted refused
             src.write_text(bad)
             self.assert_rejected([NATIVE, "export", src, "caller", "vive_caller"], reason)
 
-    def test_forwarded_results(self):
+    def test_partial_result_updates(self):
         fn = self.export("""places: word
+methods pair
 private fn pair(val key) -> low high ! low
   low = key
   guard key < 8
@@ -90,11 +142,11 @@ fn caller key -> hits low high
   hits low high = 0 91 92
   on fail return hits low high
   let keys:word[2] = .(key key)
-  keys[0].pair(..)?
+  low high = keys[0].pair()?
   hits +%= 1
-  pair(high, ..)?
+  low high = pair(high)?
   hits +%= 1
-  pair(high +% 1, ..)?
+  low high = pair(high +% 1)?
   hits +%= 1
 """, [WORD])
         assert observe(fn, 1) == (3, 4, 5)
@@ -110,23 +162,23 @@ private fn split k -> low high
   low high = k, k +% 1
 private fn choose k -> low high
   if k & 1
-    split(k, ..)?
+    invoke split(k, ..)?
     return
-  split(0, ..)?
+  invoke split(0, ..)?
 private fn advance(edit row:Pair)
   place ..row
-  split(high, ..)?
+  low high = split(high)?
 private fn accumulate n =>
   sum = 0
   for i in ..n
-    split(i, ..)?
+    low high := split(i)?
     high++
     sum += low + high
   return sum
 fn caller seed -> first second third
   let low high
   k = seed +% 1
-  choose(..)?
+  invoke choose(..)?
   row := Pair(low high)
   advance(edit row)?
   return accumulate(low)?, row.low, row.high
@@ -252,6 +304,7 @@ private fn item data:bytes<u16le> pos -> sample ! sample
   sample = 99
   if !data.len fail
   sample = data[pos]
+methods load_item
 private fn load_item data:bytes<u16le> pos =>
   return item(..)?
 private fn lookup data:bytes<u16le> pos =>

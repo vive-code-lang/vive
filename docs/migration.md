@@ -34,6 +34,7 @@ A package declares `language = "1"` in `[package]`. Its own version stays the sa
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
 | A function was public by default | An explicit `pub fn`, or `pub proc` for a physical frame. A private helper stays private. |
+| A code family or static table supplied names to other files | Add `pub` to publish the declaration and any lookup it generates. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | Layout selected a return or inline call | An explicit `return` or local `yield` at the original transfer. A physical call uses `invoke`. |

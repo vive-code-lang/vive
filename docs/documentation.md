@@ -67,7 +67,7 @@ to resolve discrepancies between the guide, the specification and a real call.
    Keep both kinds of evidence. Change expectations only when the intended
    behavior changes.
 
-For example, if writers use `map_insert` to replace an existing value, a
+For example, if writers use `map_insert_if_absent` to replace an existing value, a
 second list of method names won't fix the mistake. Put both operations beside
 the decision about duplicate keys. Exercise a second write to the same key,
 then refuse an update and inspect the resident. In a separate task, ask the

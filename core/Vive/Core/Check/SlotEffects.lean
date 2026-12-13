@@ -125,6 +125,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     fresh i; pure (mark s i true)
   | .protocol _ | .choice | .joinStart => pure (s, s)
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM read; pure (mark s dst true)
+  | .openInteger dst _ args _ => unchanged do fresh dst; args.forM read; pure (mark s dst true)
   | .set dst n | .countZeros _ dst n | .alloc dst n | .init dst n | .sinit dst n
   | .destination (.prepare dst n) => unchanged do fresh dst; word n; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)

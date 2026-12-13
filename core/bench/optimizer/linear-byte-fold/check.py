@@ -31,8 +31,8 @@ def frames(transform, post_test=False):
 def check_foreign_names(core, cc, work):
     source = work/"providers.vive"
     source.write_text(f"""import {os.path.relpath(core/"std/crc32.vive", work)}
-private foreign trusted nounwind proc keep c vv_fold_products in n:word ok n err n
-private foreign trusted nounwind proc echo c vv_fold_lane in n:word ok n err n
+extern c proc keep = vv_fold_products in n:word ok n err n
+extern c proc echo = vv_fold_lane in n:word ok n err n
 proc observe in data:bytes n:word ok = err =
   call crc32_ieee_update data n ?
   call keep n ?

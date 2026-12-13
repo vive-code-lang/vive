@@ -206,7 +206,10 @@ A lexical `signature name(...)` shares an interface among `fn name: signature` d
 At the top level of a logical file, `pub signature Name` publishes a
 nonempty input group. It resolves earlier splices, nominal names,
 field selections, modes and argument defaults in the declaring scope.
-A consumer can splice the group by name or under a qualifier.
+A dotted path identifies the whole signature. Given a binding `q.Read`,
+`fn copy:q.Read` uses it as a signature, `..q.Read` splices its inputs
+and `..left:q.Read` prefixes those inputs with `left.`. An import
+qualifier names the provider and does not prefix the input roles.
 Lenders refer to the resulting input paths. A local signature takes
 precedence over an imported group. Direct and public imports follow
 declaration family visibility, including diamond imports and ambiguity
@@ -258,7 +261,7 @@ does not replace that default.
 A complete frame call expands each input group at its declared width,
 even when the call uses only one group. Given a logical procedure
 `combine(..point:Point, delta=7) -> total ! code`, write
-`if try combine(..left, total: n, code: why)` to supply the two
+`if try invoke combine(..left, total: n, code: why)` to supply the two
 members of `left`, use the declared default and name both destinations.
 With `..left, .., total: n, code: why`, a visible `delta` takes precedence
 over the default. The callee’s entry and exit masks still apply.
@@ -571,7 +574,7 @@ In the same file, `calls lane: advance observe` selects `lane_advance` and `lane
 
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
 
-`namespace lane for Packet` offers the subsequent logical procedures whose first live input names `Packet`, including references and generic applications, as receiver methods. For example, `fn advance(edit p:Packet, n:word)` declares `lane_advance` and lets a client write `packet.advance(n)?`. A new procedure namespace ends the binding. [Imported receiver calls](../../core/tests/integration/packages/import_methods.py)
+A file selects receiver methods independently of ordinary procedure names. For example, `methods lane_advance as advance, Reader.read` selects exactly those two procedures for `.advance(…)` and `.read(…)`. See [Methods and associated types](#methods-and-associated-types).
 
 For namespace lookup, a file sees public procedures in its direct imports
 and any files they re-export. Write `pub import path.vive` or `pub imports a b`
@@ -593,9 +596,9 @@ Templates keep their source locations and expand in the caller’s scope.
 The package manifest still selects the files that publish templates to
 dependent packages.
 
-A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
+A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c fn parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. Use `proc` in place of `fn` to position a vacant argument among the live inputs. The ABI preserves that order. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
-In `extern c add(x:word step:word=1) -> word = add_step`, the outer
+In `extern c fn add(x:word step:word=1):word = add_step`, the outer
 `=` binds the C symbol. A logical call `add(x)?` supplies one for
 `step`. The C function still receives both inputs and the result pointer.
 See the [typed provider example](../../core/tests/integration/object_providers/README.md).
@@ -603,7 +606,7 @@ See the [typed provider example](../../core/tests/integration/object_providers/R
 To call a function or macro in a granted header, put its
 [return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
 after the symbol and before any effect clause. For example,
-`extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
+`extern c noescape fn locate(data:bytes) -> key:word = key_at(const char*) nonnull`
 passes a pointer and a byte count. A null result refuses.
 Write hints in C argument order. Use `_` or omit trailing hints
 to pass the corresponding inputs unchanged. A byte view with
@@ -655,7 +658,7 @@ whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md
 for the allowed input, result and refusal shapes.
 
 A stateless callback getter has one fresh word result and the form
-`extern c noescape action() -> ptr:word = callback(Key*) void via advance`.
+`extern c noescape fn action() -> ptr:word = callback(Key*) void via advance`.
 It returns the address of a private `void (*)(Key *)` entry. Each invocation
 passes the pointer as a word to `advance` and discards its checked status.
 For a C call taking a callback address, `fn:Action` casts the word
@@ -755,7 +758,7 @@ A field borrow becomes live when its argument is evaluated. In `inspect(&b.x, bu
 
 ```vive
 places: word
-pub extern c select_vps job id -> present base layers = ff_hsei_select_vps
+pub extern c fn select_vps job id -> present base layers = ff_hsei_select_vps
 ```
 
 In an importing module, `present, first, last = select_vps(job, id)?`
@@ -775,7 +778,7 @@ exits, the bound destination receives its refusal value before
 propagation. For example, `first, second = pair(x)?` publishes both
 destinations on refusal if `pair` declares `-> low high ! low high`.
 To name a refusal-only output or select both continuations explicitly,
-use a physical call with every frame operand.
+use `invoke` with every frame operand.
 [Output ordering, returned borrows and refusal](../../core/tests/integration/source_forms/logical_calls.vive)
 
 A Surface type can spell `ref<T>` as `&T`. The prefix covers the entire
@@ -876,7 +879,7 @@ can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
 `read` and retains its original backing. The selector uses the permissions
 and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls/results.py)
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
 
 A caller with qualified inputs can write `read(..left, width)?`.
 Each forwarded name selects a member of `left`. A single range
@@ -911,56 +914,42 @@ Named operands immediately after a range override individual positions. In `requ
 A logical call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 The range `..source` supplies matching fields of that record,
-including named projections of nested fields. An absent field takes
+including named projections of nested fields. A qualified input
+uses its published path. For an input named `price.base`,
+`charge(..order)?` reads `order.price.base`. An absent field takes
 its declared default or requires an explicit operand. A record range
 does not look up matching locals. For example,
 `request(..packet, limit: limit)?` uses the local `limit`
 whether or not `packet` has a field of that name.
 
-A standalone `f(..)?` also follows the logical input convention if
-every parameter is live on entry, neither exit declares a result,
-and the range supplies any required edit markers. A forwarded
-byte can widen to a word. In `advance(.., clock.tick)?`, the caller
-reads the field before lending `edit clock` to the worker.
+A procedure statement or test without `invoke` supplies live inputs.
+A range in `f(..)?` forwards inputs only. To write several results,
+use a tuple, as in `low high = split(..)?`. To create two locals use
+`low high := split(..)?`.
 
-If the caller writes only places and literals and needs an unnamed
-destination or an implicit mode on an explicit operand, the range
-supplies the whole frame. An unmarked byte window such as
-`data[start,count]` remains a frame operand. Standalone `invoke`,
-`try` and explicit branch continuations forward the whole physical
-frame, including result places. Inside a logical procedure, the same
-ordered override rule applies after `..` in a frame call to a visible
-procedure. Each named operand must be valid at that frame position.
-For example, `if try invoke byte_limits(.., code: status)` binds the
-callee's refusal output `code` to `status`. A bare range forwards required
-places and uses declared defaults for optional inputs.
+Use `invoke` to supply the physical frame in declaration order, including
+vacant destinations for both exits. This also reaches Core providers
+whose signatures are unavailable to the logical frontend. For an
+expanded signature, `..` can fill matching places. Labels immediately
+after the range override them. For example,
+`if try invoke byte_limits(.., code: status)` binds the refusal output
+`code` to `status`.
+A bare range forwards required places and uses declared defaults for optional inputs.
 
-In a logical procedure, an expanded frame call without a range can name
-its trailing operands. A label naming a vacant destination in a
-propagated statement selects the frame call. Supply all destinations
-and all required inputs. Each skipped input takes its declared default.
-Labels must be unique and in declaration order. Given
-`fn read(x:word, scale:word=2) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, 2, n, reason)` even if `scale` is visible.
-A positional frame call still supplies every slot.
-
-A tested receiver call binds its live inputs as a logical call, including
-declared defaults. Supply the vacant places after those inputs. You can
-name a suffix of these places or forward them with `..`. For a method
-with inputs `n, step=2` and exits `-> value ! code`,
-`if try meter.read(n, value: first, code: reason)` uses step 2.
-`if try meter.read(.., step: 3, value: second)` uses the visible `n`
-and binds `second` on success or `code` on refusal.
+Without a range, labels can name a suffix of the frame. Supply all
+destinations and required inputs. Only a declared input default can
+fill a skipped position. Labels must be unique and in declaration
+order. Given `fn read(x:word, scale:word=2) -> value:word ! code:word`,
+`if try invoke read(x, value: n, code: reason)` supplies the same
+frame as `if try invoke read(x, 2, n, reason)`. On success `n` is
+live. On refusal `reason` is live.
 [Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
-In a call statement or a `try` condition without parentheses, an unbound `edit` or `move` before a visible place marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. A visible place named `edit` or `move` remains positional. To introduce a destination with either spelling immediately before an existing place, separate the operands with a written comma, as in `invoke pair(n, edit, saved)?`. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
+In a call statement or a `try` condition without parentheses, `edit` or `move` before a place name marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. Bindings named `edit` or `move` cannot change the operand count. To pass either name as a separate place before another name, use a comma, as in `invoke pair(n, edit, saved)?`. Use `take` to declare a parameter and `move` to mark its operand. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In a logical call or constructor, spaces can separate a group of names, literals and paths such as `rows[i].value`. For example, `Point(x y)` initializes two fields, `max(p.x p.y)` reads the larger one and `if try ordered(a b)` tests a call with two operands. Commas separate these groups from other arguments, as in `update(edit dst, x y, count + 1)?`. An operator keeps its expression together, so `max(x -y, 0)` compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. [Call examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
-
-When an ordinary procedure signature is visible in the current module or a direct import, a statement can omit `invoke` if its operands contain a forwarded range or it names the success or refusal continuation. For example, `insert(..) else retained` uses the physical frame, and `if try insert(..)` branches on the actual call outcome. A range inside a borrowed view argument remains part of that expression. An ordinary value call uses its declared input modes and results. The explicit `invoke` form also reaches Core providers whose signatures are unavailable to the logical frontend.
 
 A bare name in a vacant formal position can introduce a local at that call. If a call in a nested block introduces a scalar, its storage begins vacant on every visit to that call, even when another arm assigns the same name. An existing place must satisfy the vacancy requirement on entry. The callee’s signature determines which exits can read the result. Its type comes from the visible frame, including explicitly substituted type arguments. When a generic result type is still undetermined, supply a place type or the type arguments. An anchored result names its caller’s actual root.
 
@@ -968,9 +957,7 @@ An unnamed expression result can reuse its place on reentry when it is unanchore
 
 An anonymous `_` still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
-A statement such as `split(x, high, low)?` also selects its physical frame when every formal is present and at least one is a vacant destination. Its physical operands bind in declaration order, including places published on refusal. A call supplying only live inputs keeps the expression convention. Grouped or hidden physical frames can use `invoke` explicitly.
-
-In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit `invoke`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
+In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
@@ -1015,7 +1002,7 @@ for i, row place cell in rows dst.u32le where row.active
 A skipped row still supplies its fresh items and assigns its `set` items.
 The `place` named `cell` in this example checks the destination only on
 a store. The condition has the same effects and refusal behavior as
-an ordinary `if`, including tested calls such as `where try find key value`.
+an ordinary `if`, including tested calls such as `where try invoke find key value`.
 The keyword follows the complete traversal header, so an input, index
 or endpoint can itself be named `where`.
 
@@ -1183,17 +1170,16 @@ The same groups work in explicit returns on either exit, as in
 If the first destination is a statement keyword, use commas throughout
 its list, as in `read, write = flags(x)?`.
 
-For one local in a logical or physical procedure, `x:T := expression` supplies
-the same type and lexical scope as `let x:T = expression`. The
+For one local, `x:T := expression` supplies the type of the new place. The
 initializer can read an outer `x`. End a label's line at the colon
 before a fresh binding. On one line, `label: x := value` binds a
 local named `label` with type `x`.
 
-For several locals, `a b:T := expression` and `let a b:T = expression`
-evaluate one initializer in the enclosing scope and bind `a` to its
+For several locals, `a b:T := expression` evaluates one initializer
+in the enclosing scope and binds `a` to its
 value. Each remaining name receives a copy of `a`. The initializer
-must supply one value, and its type must permit copying. An explicit
-`let` can declare additional groups after a comma.
+must supply one value, and its type must permit copying. For vacant
+places, `let a b:T, c:U` declares both groups at once.
 
 An integer input or call result can widen to a [containing integer
 type](#fixed-integers-and-ranges) of the same signedness. To narrow a `word` to a `u32`, use
@@ -1241,9 +1227,11 @@ On the next line, write `else` followed by one statement, such as
 Use an indented body if the child needs its own block.
 [Statement grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/InlineSyntax.lean)
 
-An operation can supply the condition of an `if`, `while` or `until` with `try`. For example, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. `if try slots.has(cells, pos)` takes the occupied branch on success and the vacant branch on refusal. Indented conditions can use the same space-delimited operands as operation statements. In `if try adjust count input next then add sum next ?`, the call binds `next` before the inline body reads it. Prefixing the test with `!try` selects the refusal branch. For example, `if !try reserve(..) return Allocation` returns on refusal and continues with the success outputs after the condition. An indented body can use the declared refusal outputs and returned owners. A tested receiver call evaluates its live inputs as in the corresponding propagated call. The caller supplies vacant places after the inputs in declaration order. For example, `if try queue.push_reserved(move item)` enters the body when the queue accepts the item. On refusal the declared `! item` keeps it in the caller's place. A refusal while computing an operand propagates to the enclosing handler. Each condition executes its operation once. The Core checker validates both continuations and their live places. An explicit fault keeps its ordinary unwind behavior.
+In an `if`, `while` or `until` condition, `try` runs the operation once and tests success. `!try` tests refusal. For example, `if try slots.has(cells, pos)` tests occupancy. A logical call such as `if try queue.push_reserved(move item)` supplies only live inputs. If the signature declares `! item`, the original owner is live on refusal. Fresh results are private temporaries, subject to the usual custody and cleanup rules. To name result places, use `invoke`. For instance, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. In `if try invoke adjust count input next then add sum next ?`, the call binds `next` before the body reads it. A refusal while computing an operand propagates to the enclosing handler. Core checks both continuations. A fault keeps its ordinary unwind behavior.
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
+
+A selector can be a call, as in `match choose(edit count, key)?`. The declared result type determines the patterns. The call runs once and refusal skips every arm. [Variant selector](../../core/tests/integration/source_forms/logical_calls/results.py)
 
 In a statement match, a complete statement after `=>` has the same meaning as that statement on an indented line. For example, `Tag => save(edit item)?` propagates refusal and continues after the match on success. Write `Tag => return save(edit item)?` to exit on success. [Arm layout](../../proofs/lean/ViveProofs/Parser/Layout/Rendering.lean)
 
@@ -1334,7 +1322,7 @@ Ordinary and ambient operations around it retain their own policies.
 ### Construct a native object at its address
 
 With a [region grant](../../core/design/packages.md#keep-one-value-at-a-stable-address),
-`extern region … = initialize via producer` constructs the result at
+`extern region fn … = initialize via producer` constructs the result at
 the supplied address. The producer borrows one seed and returns a
 fresh mobile value with an implicit disposer. The location must be
 vacant, exclusive and disjoint from the seed. Success returns the
@@ -1346,7 +1334,7 @@ disposer. On refusal or fault there is no resident to dispose of.
 The caller grants exclusive access to an initialized, aligned `T` for the
 duration of the block. The declaring module must have a native region grant.
 The compiler lifts the body to a worker taking `edit item:T` and the
-enclosing places it uses. A private `extern region … = edit via` adapter
+enclosing places it uses. A private `extern region fn … = edit via` adapter
 passes the original storage pointer to that worker. Named outputs, captures
 and refusals follow the indexed edit rules. The original owner retains
 its payload across both ordinary exits. A terminal fault destroys
@@ -1527,13 +1515,13 @@ Once the call starts, `if try` selects the branch for its exit.
 
 In an ordinary whole-frame call inside a logical procedure, a subscript
 with one coordinate selects a resident for an `edit` input. It can name
-a field of that resident. For example, `if try insert(store[i].values,
+a field of that resident. For example, `if try invoke insert(store[i].values,
 store[i].edits, item, count)` binds the output `count` on success.
 A chain of subscripts follows the same selection rules. An optional
 `edit` or `move` marker on a frame argument MUST agree with the
 receiving formal. `take` also denotes a move in this position.
-For example, `if try stamp(edit rows[1,count])` selects a mutable
-window. The size check still takes the refusal edge.
+For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
+window. If the window does not fit, the caller's failure handler runs.
 The caller supplies all frame positions, including any names supplied
 by `..`. This form needs a visible logical signature. An invalid
 selection or callee refusal takes the call's refusal edge. Failure
@@ -1755,9 +1743,8 @@ a field of an unopened record requires it to be the sole field.
 
 In a logical `fn`, `using name := expression` binds a local and
 registers its disposal after initialization succeeds. Use
-`using name:Type := expression` or `using name:Type = expression`
-to supply the local's type. `using name = expression` assigns to a
-place before registering it. `using name` registers an initialized
+`using name:Type := expression` to supply the type.
+`using name = expression` assigns to an existing place before registering it. `using name` registers an initialized
 place. An indented body gives any of these forms its own scope.
 Without a body, the enclosing block sets the lifetime.
 On leaving the scope, Vive runs the registered drops in reverse order.
@@ -1856,6 +1843,11 @@ In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposal
 
 ### Share named integer codes
 
+Code families and static tables are private to their defining file.
+Write `pub codes`, `pub static codes` or `pub static table` to
+publish the declaration. A requested lookup has its family's visibility.
+Generating rows from a private table keeps the source table private.
+
 A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. Spaces on either side of the member’s `=` are optional, so `Wait = 7` has the same value. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
 
 <a id="s-frame-003"></a>
@@ -1898,7 +1890,7 @@ family name. Each scope selects which families to open. The same
 lookup applies to each literal alternative in a match arm such as
 `Red | Blue | 9`. An explicit `as Color` selects that family first.
 A place binding
-such as `let Red:word = x` supplies the value of `Red` from that
+such as `Red:word := x` supplies the value of `Red` from that
 declaration onward. A bare import that also names physical storage in
 the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
@@ -2184,9 +2176,13 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. A file can expand fragments visible through its direct imports and their public imports. A fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. Inside an assembly leaf, an `instructions` header also accepts indented lines with literal registers and punctuation. Those lines keep their operands and comments even when a name matches a template parameter. An `expand` call inside the block uses the enclosing template bindings for the fragment name and its arguments. An optional register role in that header, such as `instructions sum:%xmm0`, substitutes the literal register for a whole operand named `@sum` in the block. A marked role can also occupy a complete component in an address such as `(%rax,@index,4)` or a brace suffix such as `@sum{@mask}`. With `instructions .. sum:%xmm0`, a bare `sum` operand also names that register. Write `sum:!%xmm0` to declare `xmm0` as a clobber of the current target at the same time. [Register roles](../../core/spec/SPEC.md#native-assembly) A bare parameter named `instructions` still substitutes as usual. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
+A template name can be a dotted path in the visible scope, as in
+`instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
+identifies the template.
+
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
-An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
+An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
 
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
@@ -2258,7 +2254,7 @@ the four operands of a positional constructor. A fixed array can use
 `[static for i in ..4 => base + i]`. A value call can use
 `target(static for field in Names => read(field)?)?` to supply one
 positional argument per row. A local byte table can
-use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
+use `rows:bytes[] := [static for n in ..4 => data[n,1]]`.
 The selection, expression and closing delimiter occupy one physical
 line. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
@@ -2327,7 +2323,7 @@ A fragment parameter with an annotation receives one value in a private place.
 Use `:expr` for an inferred `:=` initializer. For `:T`, an unmarked
 parameter named `T` supplies the type. Otherwise `T` names a type in
 scope, even if a captured value has that name. Bind the value as
-an ordinary `let name:T = argument`. A named alias can denote a compound
+an ordinary `name:T := argument`. A named alias can denote a compound
 type. Initialize all marked parameters in argument order before the first
 statement or `..body`. Each use of the parameter in the fragment
 refers to that place. A refusal during initialization takes the
@@ -2464,7 +2460,7 @@ Block comments in template declarations, tables and bodies can contain apparent 
 
 For an indented declaration template, the first content row determines the indentation. A left-margin `#` or `//` comment between indented members belongs to the template. A trailing comment before the next module-level declaration retains its original site. [Template extent](../../proofs/lean/ViveProofs/Parser/Family/Block/Read.lean)
 
-A static declaration template can bind the precision in `private ambient scale_{p} p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
+A static declaration template can bind the precision in `ambient fn scale_{p} = p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
 
 `static for shift in [4,2,1]` instantiates a scoped body for each listed literal or named place. A statement such as `drop key, pair, needle` releases its places in the written order.
 
@@ -2524,7 +2520,7 @@ its snapshot back only on an ordinary exit.
 
 A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. To change the mode of declarations following a loop, write the arithmetic directive after the loop. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
-Write `static name := expression` or `static let name = expression` to bind an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
+Write `static name := expression` or `static let name = expression` to bind a Boolean, an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
 
 A whole quoted initializer such as `static marker := "A\0é"` supplies the
 same byte literal at each use. The binding checks its spelling and opens
@@ -2541,11 +2537,11 @@ Static rows can supply the whole property. Inside
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
 A bare name after `.` or `::`, or before a single label colon, accepts
-a symbolic alias. After `static Last := 1`, `maskof(Level, Last: Last)`
+a symbolic alias. After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 
-The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
+A scalar initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader checks Boolean conditions on both paths, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 of a built-in type after substitution of enclosing static bindings.
@@ -2563,8 +2559,8 @@ the expression. Byte and floating columns cannot supply a static word.
 [Code masks](#share-named-integer-codes) are also static word expressions.
 With the `Level` declaration above, `maskof(Level)` and
 `maskof(Level First Last)` both yield 264. Each selected member must
-fit a word mask even if its condition is zero. Conditions use the
-static word rules. A skipped `maskof` does not look up its family.
+fit a word mask even if its condition is false. Conditions require
+static Booleans. A skipped `maskof` does not look up its family.
 [Static mask proof](../../proofs/lean/ViveProofs/Parser/Layout/Static/Mask.lean)
 
 As a whole initializer, `static let name = nameof(Family, expression)`
@@ -2573,7 +2569,7 @@ be a static word. A tag absent from the family is an expansion error.
 The binding has the same scope as a numeric binding. This form also
 applies in assembly fragments and projected code rows.
 
-Inside a procedure, `static if expression` uses the same constant word rules as `static let`. An optional `static else` must be the next sibling at the same indentation. Both bodies are indented. A nonzero value selects the first body. Zero selects the `static else` body, if present. Only the selected statements enter the enclosing scope and undergo type checking. A plain `else` pairs with a run-time `if` after expansion. Boolean literals and comparisons yield zero or one.
+`static if` requires a Boolean constant expression. A true value selects its indented body. A false value selects the optional `static else` body, which must be the next sibling at the same indentation. Only the selected statements enter the enclosing scope and undergo type checking. A plain `else` pairs with a run-time `if` after expansion. A Boolean binding such as `static wide := n > 1` substitutes `true` or `false`, so both `static if wide` and `if wide` can use it directly.
 
 At module scope a static family accepts symbol, word or quoted byte-string rows, substitutes whole parameters and explicit `{parameter}` fragments, and exposes the resulting ordinary declarations.
 
@@ -2725,52 +2721,47 @@ A field sequence reads or writes consecutive packed words beginning at a byte of
 
 An editable word offset, as in `read src[edit pos] u8(tag) u16be(size)`, advances by the width of each field immediately after that access succeeds. If the second field is short, the caller sees the first field and its updated cursor. A write value observes the cursor at its own field. A read destination must be distinct from the edited cursor.
 
-## Implemented scalar development profile
+<a id="implemented-scalar-development-profile"></a>
+## Calling a checked entry
 
-**Scalar-0** is the value-function profile of `./surface/vive`. A body can use nominal word domains, `Bool`, records, alternatives, control flow and provider-backed resources. The selected *entry* determines how a caller supplies arguments and receives the result. A scalar entry can match a structured helper result internally and still return one scalar. Use the [typed CPU profile](#typed-cpu-programs) for logical procedures with explicit layouts or returned loans.
+Select the public entry whose inputs and exits match the caller. Its helpers can use richer types internally. For example, [`answer`](../../core/tests/integration/compatibility/1.0/reply.vive) matches a variant but accepts and returns one word.
 
 ### Choose the entry and its caller
 
-| Command | Input and result contract |
+| Task | Command in a checkout |
 | --- | --- |
-| `check FILE` | Checks the whole module. For value functions, `--core-library` also checks the selected dependency. Read the `core_admission` field to see whether the generated client underwent Core checking. |
-| `api FILE` | Reports the module’s public contracts and declared named sums. Add `--entry NAME` for one public function, its required numeric domains and the ordered definitions of its named input and result sums. A private or unknown name fails selection. |
-| `emit-core`, `run`, `build` | Bind scalar arguments from `--inputs` to a generated Core `main` with a scalar result. `emit-core` produces inspectable source and optional maps. `run` admits and interprets the graph. `build` admits it and compiles a native observation executable. |
-| `run` with views or structured values | Calls the checked export in Reference. A value function may take copyable values, `view data:Bytes`, `edit data:Bytes` and `view data:Words`. Pass [byte pairs or words](../BUILDING.md#pass-inputs-to-an-entry). Editable buffers appear in `mutableBytes` in argument order on success and on a trap. Copyable inputs and results share the same JSON representation. A record uses its declared field names. A `Result` or sum uses the constructor name in `tag` and an array of its active values in `payload`. Either alternative of a `Result` is a successful return. |
-| `emit-core-export` | Generates a procedure taking arguments at call time. Its default name is `surface_export`. Set [an explicit name](#s-export-001) or select a [group of exports](#s-export-002). See [host admission](#vc-013) for structured arguments and results. |
-| `build-lib` | Packages a callable shared library, headers and interface metadata. See the [bundle contract](#s-build-002) and [build and export guide](../BUILDING.md). |
-
-The `api` response includes the profile, module and canonical contract fingerprint. The selected fingerprint depends on the public types reachable from that entry. Reordering a named result’s alternatives changes its tags and fingerprint. Unrelated declarations and function bodies fall outside that fingerprint. The checker still validates the full module. For package discovery, [S-TOOL-002](#s-tool-002) describes the logical signatures exposed by source and compiled archives.
+| Check the source graph | `./vive check FILE` |
+| Inspect input modes, both exits and the physical frame | `./vive signature FILE --entry NAME` |
+| Call a selected entry in Reference | `./vive run FILE NAME VALUE ...` |
+| Build an executable with inputs fixed at build time | [Standalone builds](#s-build-001) |
+| Call the procedure with runtime inputs from another program | [Core source export](#s-export-001), [shared library](#s-build-002) or [native package](../../core/design/packages.md) |
 
 ### Interpret a standalone outcome
 
-The generated `main` checks domain bounds on its bound inputs. It resolves Core provider imports relative to the generated unit and receives no foreign grants. A scalar trap exits through a private terminal Core `err` edge. Surface code has no handler for this edge.
+For an ordinary word result, a successful Reference call reports `status: ok` and the result. On refusal, inspect `status: err`. When there is no refusal payload, `result` is `null`. The process exits with status 0 when it reports either ordinary outcome. Editable byte inputs appear in `mutableBytes` in argument order. [Success and partial writes](#a-complete-source-example)
 
-| Caller | Observable trap |
-| --- | --- |
-| `./surface/vive run` | Reports `{"status":"trap"}` and exits with status 1. |
-| Executable produced by `./surface/vive build` | Reports a Core observation with `status: err`. Its process exits with status 0 after reporting a completed observation. |
-| C caller of the direct scalar export | Receives `false`. Its result slot retains its incoming bits. |
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/compatibility/1.0/reply.vive answer 1
+```
 
-Transport errors, tool failures and timeouts have their own diagnostics. The standalone executable links the Core runtime and includes observation support at `-O0`, `-O2` or [`-Os`](#s-build-001). Include those costs when reporting the artifact size. The [driver](../../core/Vive/Surface/Driver/Native.lean) uses the [pinned Lean toolchain](../../core/lean-toolchain) and the host C toolchain.
+```json
+{"status":"ok","result":103}
+```
+
+An invalid command, a source error or a Reference fault has its own diagnostic. For the accepted input forms, see [passing inputs to an entry](../BUILDING.md#pass-inputs-to-an-entry).
 
 ### Read a callable result
 
-For a scalar signature, Core’s `nativeC export` checks the procedure and emits the C entry. Word parameters follow Surface declaration order. Each output pointer must designate valid, aligned, writable storage. The return flag records whether the entry produced an ordinary result. A trap returns `false` and preserves every output. A direct pure scalar export needs the runtime headers only.
+For a native C call, the selected export determines the parameter list. For example, `nativeC export FILE answer vive_answer` emits a function with this declaration for the source above.
 
-| Source result | Outputs on an ordinary return (`true`) |
-| --- | --- |
-| Scalar or `Bool` | One `uint64_t *result`. A successful `Bool` value of `false` writes zero. |
-| `Result[A,B]` with scalar payloads | Two distinct pointers in tag, payload order. `Ok(value)` publishes `0, value`. `Err(error)` publishes `1, error`. |
-| Closed nominal `sum` | A tag in declaration order, followed by enough words for the largest alternative. Inactive words are zero. |
+```c
+bool vive_answer(uint64_t x0, uint64_t *result);
+```
 
-[Result rules](#s-result-001) cover scalar helpers inside payloads, exact-contract forwarding, exhaustive matches, copyable locals and postfix propagation of an exact error. [Named alternatives](#s-outcome-001) support contextual construction, forwarding, local copies, whole-value assignment and exhaustive matching. A helper MUST have a distinct name from the alternatives of its return type, including `Ok` and `Err`. Scalar helpers and domain conversions resolve in their ordinary contexts. See [private parameters](#s-outcome-005), [public copyable inputs](#s-outcome-006), [inference](#s-infer-002) and [aggregate payloads](#s-outcome-008).
+Supply valid, aligned storage for `result`. On input 1 the function returns true and writes 103. On input 0 it returns false and leaves the result slot untouched. Other signatures can publish different payloads on their refusal exits. A returned Boolean is independent of the call's status. Inspect the [native interface](#native-wrapper-and-target-admission) before choosing the caller's storage.
 
-Callable entries can receive synchronous `Bytes` and `Words` views, checked Core bindings and call-local half-open windows. The [selected capability](#s-library-003) determines which reads and edits are allowed. An explicit [host view](#s-library-005) uses one checked provider and requires a separate [field contract](#s-library-006) for direct access. [Private units](#s-owner-007) can forward views and duties through calls and continuations. Native ownership transfer requires separate host admission.
-
-The [call planner](#s-build-006) can share reachable functions across callers. `--calls shared` emits each reachable helper once. The inline and automatic strategies can also select shared calls. Each strategy preserves the entry contract. See [compilation limits](#vc-019) for host resources and execution fuel.
-
-The [test plan](../TESTING.md) compares independently specified expectations with Core Reference and native results. The [standalone](../../docs/spec/results/surface-scalar.json), [direct export](../../docs/spec/results/surface-exports.json), [named outcome](../../docs/spec/results/surface-structured.json), [Result](../tests/results/README.md), [borrowed byte](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md) and [host ordering](../tests/host-ordering/README.md) records identify the individual sources and tool revisions. See [qualification notes](#qualification-notes) for the scope of those observations.
+The [draft scalar profile](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#implemented-scalar-development-profile) describes the former value-function caller and its transport.
 
 ## Source text and grammar
 
@@ -2787,8 +2778,8 @@ In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`,
 
 Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
 
-Logical field selectors and fresh method destinations use place names.
-For example, `page.view` reads a field and `if try page.read(value: view)`
+Logical field selectors and fresh frame destinations use place names.
+For example, `page.view` reads a field and `if try invoke page_read(&page, value: view)`
 can introduce `view` in the caller. At the start of an expression,
 an unbound `true` or `false` is still a Boolean literal.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
@@ -2830,7 +2821,9 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
-logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+method = place-path, [ "as", CORE-NAME ] ;
+logical-declaration = "methods", method, { ",", method }, NEWLINE
+                    | local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
@@ -2926,7 +2919,7 @@ family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-binding, NEWLINE
                    | "static", "if", logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
-arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
+arithmetic-mode = ( "checked" | "wrapping" | "trap" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "defaults", frame-word, arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
@@ -2936,7 +2929,7 @@ signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], t
 typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
-family-header = "family", template-head ;
+family-header = [ "pub" ], "family", template-head ;
 literal-table = "static", "table", IDENT,
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
                 | "=", NEWLINE, INDENT, generated-rows, DEDENT ) ;
@@ -2952,7 +2945,7 @@ generated-row = literal-table-line | catalog-call
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-binding = "static", ( family-parameter, ":=" | "let", family-parameter, "=" ), logical-value ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
-fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
+fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
 fragment-local = family-parameter | ".." ;
 template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
@@ -2961,10 +2954,9 @@ family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
-family-instance = "instantiate", IDENT, template-arguments
-                | "defaults", "..", IDENT, template-arguments, [ arithmetic-mode ] ;
+family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
-template-use = ( IDENT | family-name ), template-arguments ;
+template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
 (* An unmarked template parameter accepts parenthesized text with one or
    more nonempty fragment-input groups separated by commas.
@@ -3179,8 +3171,9 @@ default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", d
 input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] | input-defaults ;
 parenthesized-inputs = "(", [ input-list ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
-logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
-                  | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
+authority = "!", "{", [ "spawn" ], "}" ;
+logical-signature = ( procedure-inputs, [ logical-exits ] | logical-exits
+                    | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ), [ authority ] ;
 (* A single bare name denotes a declared place first, then a builtin
    or capitalized type, otherwise a named output. A dotted path names
    an exact input group member or a type. A leading colon forces a type. *)
@@ -3201,8 +3194,7 @@ opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ logical-mode ], "..", CORE-NAME
-            | "..", CORE-NAME, ":", CORE-NAME ;
+named-input = logical-input | [ logical-mode ], "..", place-path | "..", CORE-NAME, ":", place-path ;
 logical-error = place-path, { place-path }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
@@ -3276,7 +3268,7 @@ argument-group = argument-cell, argument-cell, { argument-cell } ;
 frame-value-argument = [ place-path, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
                      | argument-group ;
-argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
+argument-range = "..", [ field-literal | place-path ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
@@ -3292,14 +3284,7 @@ frame-primary = "[", static-elements, "]"
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
-(* In a logical statement, only a visible literal fragment without an
-   ordinary binding can use this form. Without parentheses, separate
-   the first input from the name. A bracketed first input then needs
-   another input on the same row and an indented body. *)
-direct-fragment-call = IDENT, "(", [ template-argument, { ",", template-argument } ], ")"
-                     | IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
-fragment-start = family-constant | "&", family-symbol | argument-range ;
-logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
+logical-condition = logical-value | [ "!" ], "try", ( frame-call | "invoke", parallel-call | logical-place-call ) ;
 logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value
                 | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
@@ -3313,9 +3298,9 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = ( conditional-rule | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call | direct-fragment-call | lexical-expression
+                 | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
@@ -3331,7 +3316,7 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | scoped-function, lexical-value-body
+logical-control = logical-scope | ordered-assignment | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
@@ -3339,20 +3324,24 @@ logical-control = ordered-assignment | logical-inline | logical-alternate | ( fr
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "static", "if", logical-value, NEWLINE, INDENT, logical-statements, DEDENT,
                   [ "static", "else", NEWLINE, INDENT, logical-statements, DEDENT ]
-                | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+                | "match", match-subject, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+logical-scope = "scope", NEWLINE, INDENT, launch, { launch }, [ foreground ], [ logical-statements ], DEDENT,
+        [ "else", NEWLINE, INDENT, logical-statements, DEDENT ] ;
+launch = CORE-NAME, ":=", "spawn", frame-call, "?", NEWLINE ;
+foreground = [ destination-names, ":=" ], "foreground", frame-call, "?", NEWLINE ;
 logical-iteration = logical-traversal, [ "where", logical-condition ] ;
 logical-traversal = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], logical-item, "in", logical-value, [ "over", logical-interval ]
                   | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
                     collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;
-logical-item = "set", CORE-NAME | [ "place" ], ( CORE-NAME | opened-place ) ;
+logical-item = [ "set" | "place" ], ( CORE-NAME | opened-place ) ;
 collection-path = [ "&" ], CORE-NAME, { ".", CORE-NAME } ;
-logical-interval = [ logical-value ], "..", logical-value ;
+logical-interval = [ logical-value ], ( ".." | "..=" ), logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;
 place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
-(* In a procedure header the index is an INT or alias-part. *)
-alias-path = alias-part, { ".", alias-part | "[", logical-value, "]" } ;
+(* In a procedure header the coordinate after any @ is an INT or alias-part. *)
+alias-path = alias-part, { ".", alias-part | "[", frame-index, "]" } ;
 alias-part = CORE-NAME | family-name ;
 indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
@@ -3365,7 +3354,9 @@ logical-case-bindings = CORE-NAME, "(", [ case-fields ], ")", "?" ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", case-fields, ")" ;
-logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
+outcome = ( "ok" | "err" ), [ "(", ( CORE-NAME | ".." ), { [ "," ], ( CORE-NAME | ".." ) }, ")" ] ;
+match-subject = logical-value, [ "as", code-name ] | "try", frame-call | parallel-call ;
+logical-arm = ( outcome, [ ",", outcome ] | CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
@@ -4229,7 +4220,7 @@ depends on which source form supplies the expression.
 A private ambient operation can use the native caller's rounding mode,
 sticky flags or contraction settings. Declare it in the module and grant
 that module when exporting the native entry. For example,
-`private ambient dot f32.expr x0*x1 + x2*x3` takes four binary32 inputs.
+`ambient fn dot = f32.expr x0*x1 + x2*x3` takes four binary32 inputs.
 Call it with `invoke dot a b c d result ?`. Logical headers use the Core
 `Source.Ambient` parser and can also use a checked call such as
 `x = add(x,y)?` after declaring the operation. The caller must satisfy
@@ -4237,16 +4228,16 @@ the usual input occupancy, origin and grant requirements.
 
 | Operation | Inputs and results |
 | --- | --- |
-| `private ambient phase f32.native_expr [cos(x0), sin(x0)]` | `invoke phase angle cosine sine ?` publishes both results on success. A predicate returns a word and can share a result list with a float, as in `[x0 < x1, x0*x1]`. |
+| `ambient fn phase = f32.native_expr [cos(x0), sin(x0)]` | `invoke phase angle cosine sine ?` publishes both results on success. A predicate returns a word and can share a result list with a float, as in `[x0 < x1, x0*x1]`. |
 | `from_i32(xN)`, `from_u32(xN)`, `from_i64(xN)`, `from_u64(xN)`, `from_f32(xN)`, `from_f64(xN)` | Each consecutive index has one source kind. Integer arguments travel as words. The worker checks 32-bit inputs before conversion, including canonical sign extension for signed values. The exponent for native `ldexp` and `scalbn` uses this signed 32-bit representation. |
-| `private ambient widen f32.from_f16_bits` and `private ambient narrow f32.to_f16_bits` | Convert between an unsigned IEEE binary16 encoding carried in a word and an `f32`. The `native_from_f16_bits` and `native_to_f16_bits` forms select the driver's ordinary floating policy. |
+| `ambient fn widen = f32.from_f16_bits` and `ambient fn narrow = f32.to_f16_bits` | Convert between an unsigned IEEE binary16 encoding carried in a word and an `f32`. The `native_from_f16_bits` and `native_to_f16_bits` forms select the driver's ordinary floating policy. |
 | `ambient_f32_trunc_u32`, `ambient_f64_trunc_u32`, `ambient_f32_trunc_u64`, `ambient_f64_trunc_u64` | Return an unsigned word when the integer part fits the selected width. Refusal occurs before native conversion, preserving the flags and leaving the result vacant. |
 
 Ambient formulas also support exact `bits` constants, conditional selection
 and admitted native math names. `call_expr` and `native_expr` select a
 private scalar calling policy. `region_expr` uses a native loop when
 its geometry passes preflight and falls back to the original worker
-otherwise. A single comparison such as `private ambient below f32.region_expr x0 < x1`
+otherwise. A single comparison such as `ambient fn below = f32.region_expr x0 < x1`
 can supply a word in the data pass, 1 for true and 0 for false. If a
 preflight decision depends on that word, the planner selects the ordinary
 worker. See [native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
@@ -4404,15 +4395,13 @@ scalar and borrowed-byte host signatures.
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
 
-A value function declares the type of the value it returns. When that type is `Result[A,E]`, the function can complete normally with either `Ok(a)` or `Err(e)`. A logical procedure declares the places that are live on each of its two ordinary exits. A checked operation can also trap while evaluating a value. The caller handles these events at different points.
+A function can complete on either ordinary exit. Its contract names the places and values the caller receives on that path. A stored variant can itself be one such value.
 
 | Event | What the caller observes |
 | --- | --- |
-| A value function returns `Ok(a)` or `Err(e)` | The caller receives the selected tag and its payload. It can [match or propagate the result](#s-result-001). |
-| A procedure takes its refusal exit | The caller follows the refusal continuation with the places declared live on that edge. A [shared package declaration](#mapping-values-to-core-exits) can map each exit to a constructor. |
-| Evaluation traps | The active cleanup policy runs. No fresh result is published. Who holds a resource at that point depends on [when the argument was transferred](#declaring-and-calling-a-value-function). |
-
-In the [returned-match example](examples/returned-match.vive), `choose(0)` returns `Err(0)`. Its caller enters the `Err` arm and computes a quotient. With `mode = 0` the quotient is 10. With `mode = 1` the denominator is zero, so evaluating the arm traps. A nonzero input selects the `Ok` arm and skips the division.
+| Success | The caller receives the success results. A returned variant can carry any of its declared alternatives, including one called `Err`. |
+| Refusal | The caller receives the refusal results and any visible edits. A call with `?` propagates refusal through the active handler or the caller's refusal exit. |
+| Fault | The machine unwinds the active frames. An ordinary refusal handler does not intercept a fault. [Fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup) |
 
 #### Bind the two exits of a call
 
@@ -4430,22 +4419,16 @@ For `fn classify(take job:Job, reject:word) -> accepted:word ! reason:word, job`
 
 A failure while computing an input follows the caller's refusal path. After entry, the selected arm receives exactly the declared exit payload. No tagged object is constructed. For two workers, [match both exits](#join-two-procedures).
 
-#### Declaring and calling a value function
+<a id="declaring-and-calling-a-value-function"></a>
+#### Declaring and calling a function
 
-A value function starts with its name. The `fn` keyword introduces a [logical procedure](#s-frame-002). Ordinary public value functions MUST expose closed parameter and result types. An explicit [numeric scheme](#s-infer-003) closes its dependent types at each requested instance. A private function can use [monomorphic inference](#s-infer-001) when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, [S-INFER-004](#s-infer-004) permits an omitted private result when its copyable type is determined. A declaration without a body must identify an interface requirement, a declared host binding or an explicit [checked library binding](#s-library-001).
+A public declaration exposes a closed signature. Adjacent parameter names share their group's mode, type and any origin. For example, `view left right:bytes, lo hi:word` declares four inputs. A generic signature records the requirements on each type argument. A private function can use [inference](#s-infer-001) when the compiler can determine its contract.
 
-Adjacent parameter names share the group's mode, type and any origin.
-For example, `view left right:Bytes, lo hi:N` declares four inputs in
-that order, with read access to both byte views. A comma ends the group.
-In `x, y:N`, only `y` has an explicit type. The usual inference rules
-apply to each untyped parameter separately. Calls still separate their
-arguments with commas.
+1. Evaluate each argument once in source order. Retain the scalar value read at that point.
+2. Finish preparing the frame, checking storage and argument windows before the callee starts.
+3. Transfer the declared takes on entry. Account for the returned duties on the selected exit.
 
-An argument that transfers ownership changes who must settle the resource. A call proceeds in this order.
-
-1. The caller evaluates the arguments in source order. A nested call may return an owner that the caller holds temporarily while evaluating the remaining arguments.
-2. Before transfer, every taking argument must still refer to a distinct live duty, identified by its lexical binding. The caller handles cleanup if evaluating an argument or checking an access window fails.
-3. At entry, the callee takes custody of the transferred duties, including during its input range checks. A retained loan stays outside implicit cleanup.
+See [call evaluation](#resolved-frame-calls) for edits during preparation and [returned custody](#s-owner-002) for the caller's responsibility if preparation fails.
 
 #### Returning a Result and propagating an error
 
@@ -4454,13 +4437,35 @@ An argument that transfers ownership changes who must settle the resource. A cal
 <a id="s-result-003"></a>
 <a id="s-result-004"></a>
 <a id="s-result-005"></a>
-**S-RESULT-001 through S-RESULT-005 - Results and propagation.** In `Result[A,E]`, `Ok` carries a value of the exact type `A`, and `Err` carries a value of the exact type `E`. A caller can forward a Result with the identical contract, match both constructors, or bind and copy a copyable Result. A scalar Result crosses the value-function boundary as a tag and a payload word. The tag determines the case, including when the payload is zero or false.
+**S-RESULT-001 through S-RESULT-005 - Invocation and stored results.** Postfix `?` responds to the callee's refusal. It leaves a successful result intact, including its tag and payload. To inspect an ordinary exit, write `match try`. To inspect an alternative of a stored value, match the value.
 
-Postfix `?` evaluates its Result operand once. For `Ok(value)`, the enclosing expression continues with `value`. For `Err(error)`, the enclosing function returns the error. Propagation requires identical error types. Each marked owner follows its own cleanup policy. The checker rejects a path that discards an unmarked obligation. [Result cases](../tests/results/README.md)
+<!-- vive:check -->
+```vive
+variant Reply = Ok value:word | Err code:word derive copy forget
 
-[Earlier result rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-result-005)
+fn decide(n:word) -> result:Reply
+  guard n != 0
+  if n < 4
+    return Reply.Err(4 - n)
+  return Reply.Ok(n)
 
-#### Constructing and matching a sum
+pub fn answer(n:word):word
+  reply := decide(n)?
+  match reply
+    Ok(value) => return value
+    Err(code) => return 100 + code
+```
+
+| Input to `answer` | What `decide` does | What the caller returns |
+| --- | --- | --- |
+| 0 | Refuses at the guard | Refusal, with no fresh result |
+| 1 | Succeeds with `Reply.Err(3)` | 103 |
+| 5 | Succeeds with `Reply.Ok(5)` | 5 |
+
+The [runnable caller](../../core/tests/integration/compatibility/1.0/reply.vive) uses an ordinary variant. The outer function never enters the match for input zero.
+
+<a id="constructing-and-matching-a-sum"></a>
+#### Constructing and matching a variant
 
 <a id="s-outcome-001"></a>
 <a id="s-outcome-002"></a>
@@ -4469,15 +4474,7 @@ Postfix `?` evaluates its Result operand once. For `Ok(value)`, the enclosing ex
 <a id="s-outcome-005"></a>
 <a id="s-outcome-006"></a>
 <a id="s-outcome-007"></a>
-**S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives and refutable patterns.** A nominal `sum` declares distinct cases in order and must contain at least one case. Each case declares an ordered payload, which may be empty. The expected type selects a bare tag. A constructor such as `Choice.Item(n)` supplies its own nominal type. For an imported public sum, use the lexical qualifier, as in `r.Choice.Item(n)`. A call such as `r.Item(n)` still selects the declared member of `r`. A helper's name must differ from every alternative of its own result type. Construction evaluates payloads in source order. A trap in any payload prevents publication of the result.
-
-Copying a sum preserves its tag and payload independently of later assignments. A `match` evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use `_` to ignore a copyable field. A refutable binding such as `Ok(n) := helper() else return Err(0);` makes `n` available to the continuation on success. The other path must return or transfer control to an enclosing loop. In a value function, an `if` or `else` branch, a match arm and the `else` of a refutable binding can each use a single explicit return. Its semicolon closes the return, and its scope is the same as a block containing that return.
-
-A refutable binding may take owners from its selected alternative when every other alternative has only copyable fields. Bind each owner by name. Opening a stored owning sum consumes it on either path. The selected owners have the same transfer, cleanup and exit obligations as in an explicit match. A borrowed resident still requires a lexical match arm. If a refusal returns an owner, name it in a match arm as well.
-
-At a value-function export, the tag is the zero-based declaration index. Storage following the tag has room for the widest payload. A sum of nullary cases occupies just the tag. The caller supplies valid active leaves and zero inactive padding. The wrapper stages the output in the same nominal layout. Public inputs require explicit contracts. A private input can use exact [monomorphic inference](#s-infer-002). [Alternative examples](../tests/structured/README.md)
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-001)
+**S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives.** The tag selects one declared case. The order and types of its payload fields come from that case. Use a qualified constructor such as `Reply.Ok(n)`. Matching a value resolves the labels against its type. Handle every possible case or provide a valid fallback.
 
 <a id="s-outcome-008"></a>
 <a id="s-outcome-009"></a>
@@ -4487,11 +4484,7 @@ At a value-function export, the tag is the zero-based declaration index. Storage
 <a id="s-outcome-013"></a>
 <a id="s-outcome-014"></a>
 <a id="s-outcome-015"></a>
-**S-OUTCOME-008 through S-OUTCOME-015 - Compound payloads and returned matches.** A copyable alternative can interleave scalars, booleans, records and other copyable alternatives. Each field binds at its declared type. Every type reachable through a public contract must be public. A Result's error can itself be a copyable record. Active leaves occupy consecutive positions in declaration order. Copies and matches preserve the nominal contract. A failing field guard prevents publication of a partial fresh result.
-
-A match arm can contain a block or a single explicit return. In `return match work { Ok(x) => x; Err(e) => e; };`, the outer return applies to both arms. The match evaluates `work` once, then computes the selected arm's value. Ordinary exhaustiveness, payload binding and return-type checks apply.
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-008)
+**S-OUTCOME-008 through S-OUTCOME-015 - Compound payloads.** Bind or consume the active case's payloads in the chosen arm. A branch that returns must settle or transfer its obligations. Arms that rejoin must leave compatible live states. Empty alternatives carry no payload.
 
 <a id="s-outcome-016"></a>
 <a id="s-outcome-017"></a>
@@ -4511,11 +4504,7 @@ A match arm can contain a block or a single explicit return. In `return match wo
 <a id="s-outcome-031"></a>
 <a id="s-outcome-032"></a>
 <a id="s-outcome-033"></a>
-**S-OUTCOME-016 through S-OUTCOME-033 - Expression matches.** An exhaustive `match` can supply a scalar, record or copyable alternative wherever an expression is required. The expected type or an arm with an independently known type determines the result. Every arm must produce the same nominal type. A constructor payload in an arm is evaluated in that arm's lexical scope, after tag selection. The paths that rejoin must preserve the duties held on entry. Copying the result leaves owners and unrelated loan lifetimes with their existing holders and scopes.
-
-A match can appear alongside live resources, in a marked scope, inside an iteration or while evaluating an argument. A helper can call providers and perform resource operations when its contract and the duties at the join permit them. This rule applies to private callers, public functions and imported helpers. A call closes temporary windows and references before the caller resumes. An arm that returns, traps or propagates a Result follows the cleanup path for that event. [Expression and record cases](../tests/component/test_record_field_scopes.py)
-
-[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-016)
+**S-OUTCOME-016 through S-OUTCOME-033 - Control flow.** In a statement match, an arm executes a statement or an indented block. An explicit `return` leaves the enclosing function. Moving a statement onto its own line does not change its destination. See [control flow](#vc-002) for expressions and local result blocks.
 
 #### Constructing, updating and unpacking a record
 
@@ -4524,66 +4513,12 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 <a id="s-record-003"></a>
 <a id="s-record-004"></a>
 <a id="s-record-005"></a>
-**S-RECORD-001 through S-RECORD-005 - Copyable products.** A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.
-
-In a braced module, a value record can use built-in integer and
-Boolean fields. Name the record in a value
-function, as a field of another value record or as a sum payload,
-as in `sum Range { Empty, Limits(Interval) }`. A fresh binding
-such as `r := Interval(lo, hi);` also selects the value layout.
-
-A return, argument or typed binding can supply an outcome type.
-For example, in `mode() -> m.Mode { return Count(true); }`,
-`Count` can be a tag from the imported module. That call leaves
-a physical record named `Count` available to its clients. A call
-in such a position selects a value record on its own only when
-the module has no imports and the constructor name is neither
-a local sum tag nor one of the Result tags `Ok` and `Err`.
-
-Adjacent field names share the type after the colon. In the
-[interval example](examples/value-record.vive), `lo hi:u8;` declares
-`lo:u8; hi:u8;` in that order. All names must be distinct across
-the record. Construct it with `Interval(lo, hi)` and read
-`limits.lo` and `limits.hi`.
-
-A public, unmarked record whose fields all use unshadowed `word`,
-`bool` or integer widths is available to both value and place
-functions. For example, if `types` exports
-`pub record Count { value:word; }`, import it with `import types as t;`
-and construct it with `c := t.Count(n);`. A value function can
-`return c.value;`. A place function can consume `c` with
-`unpack(c, out);`. The place declaration preserves field order and
-has the ordinary record permissions. The rule also applies through
-a package interface. Layout modifiers, field markers and nominal
-field types keep their own contracts.
-
-In a [mixed module](examples/mixed-records.vive), each remaining bare record
-has its own layout. A value use also selects the records reached
-through that record’s fields. Declaration order does not affect
-the choice. Place records with explicit layout markers, type
-parameters or place-only fields retain the [typed layout](#vc-007).
-An unrelated value function leaves a physical record available
-to local place functions and their clients.
-[Record selection proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Mixed.lean)
-
-A field that names a local domain, sum or value record can select
-the value layout in a data-only library. For example, after
-`pub domain Channel = u8;`, the declaration
-`pub record Sample { channel:Channel; reading:u16; }` exports
-a value record. The field name alone cannot select the layout.
-A type name also used for a primitive place type, such as `word`,
-remains ambiguous without a value use.
-
-`(left,ready) := expression;` evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. [Declarations and records](../tests/records/README.md)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-001)
+**S-RECORD-001 through S-RECORD-005 - Products.** Each record has a nominal identity and an ordered list of fields. Constructor operands supply the corresponding fields. A declared initializer can supply an omitted field. An alias preserves the original field types and order. [Declarations and matching](#vc-007)
 
 <a id="s-record-009"></a>
 <a id="s-record-010"></a>
 <a id="s-record-011"></a>
-**S-RECORD-009 through S-RECORD-011 - Field updates.** A copied field can be replaced with an expression of its exact declared type. Evaluate the right side, including its calls, guards and propagation, before replacing the field. Other fields retain their values. Effects of completed calls remain visible. A field update in a marked scope follows the scope's assignment rules for duties and cleanup. [Field cases](../tests/component/test_record_field_scopes.py)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-009)
+**S-RECORD-009 through S-RECORD-011 - Field edits.** Updating a field requires writable access to that place. A projection through a shared borrow grants no permission to replace the field. The caller retains completed edits on ordinary refusal.
 
 <a id="s-record-012"></a>
 <a id="s-record-013"></a>
@@ -4597,59 +4532,24 @@ remains ambiguous without a value use.
 <a id="s-record-021"></a>
 <a id="s-record-022"></a>
 <a id="s-record-023"></a>
-**S-RECORD-012 through S-RECORD-023 - Ownership and nested products.** A by-value record stores scalars, finalized resources, records, named alternatives and Results in declaration order. If any field owns a resource, the whole record is an owner and occupies one Core place. A public record requires publicly accessible field types. Generated alternatives and Results can themselves own records.
-
-Construction transfers the owning fields. A bound record permits reads of copyable metadata. Unpacking moves every field into a distinct lexical binding. Copying, discarding or overwriting an owned field is invalid. A consuming parameter uses `take`. A constructor, an argument of the exact nominal type, a propagated result or a nested call can transfer the record. A helper can return the record it received. Each transferred value must still be live at the point of transfer.
-
-Cleanup opens the active owning fields and settles them in reverse declaration order. This includes fields acquired while evaluating earlier arguments if a later argument fails. Public visibility alone gives no native ABI for an owning record. The optional worker report for a record with one buffer is specific to that adapter. [Composition fixture](../tests/modules/composition/entry.vive)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-012)
+**S-RECORD-012 through S-RECORD-023 - Nested ownership.** Copying a product requires its copy capability. Moving transfers its stored fields and duties. Unpacking transfers them to their respective destinations. An acquired field with a mandatory obligation must be settled or transferred on every path. [Opening and restoring places](#vc-004)
 
 #### Passing a copyable record through a native entry
 
 <a id="s-record-006"></a>
 <a id="s-record-007"></a>
 <a id="s-record-008"></a>
-**S-RECORD-006 through S-RECORD-008 - Record transport.** A value-function native wrapper flattens a copyable record in recursive field order. It checks each scalar's domain and each Boolean's encoding. For an outcome, it uses a declaration-order tag and storage for the widest alternative. Before entry it validates the supplied tag, the active leaves and the zero padding. A trap prevents publication of fresh output. Both lowering strategies use the same layout and nominal identities.
-
-The `native_words` metadata identifies `word-leaves-v1`, logical parameter names, offsets and widths, result width and physical formal names. `record_words` gives each field's relative position once per record. A logical `repr C` record uses its own C object convention. A copyable record parameter in a value function is passed by value without a `view`, `edit` or `take` qualifier. The selected entry determines the ABI, even if another argument borrows bytes or another procedure owns resources. [Record calling convention](../tests/records/native/CONTRACT.md)
-
-[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-006)
+**S-RECORD-006 through S-RECORD-008 - Native transport.** The selected export determines the parameter and result representation. A `repr C` product has the declared field order and the target's layout and alignment. The caller must supply valid, live storage and meet the borrowing and separation conditions. Use the generated declaration for the selected binding. [Host admission](#vc-013)
 
 #### Mapping values to Core exits
 
-A package module can declare a procedure once and supply an `implements` definition in either language. A Surface call preserves nominal parameter and result types, declared effects, evaluation order and value snapshots. By default, returning either outcome constructor, including `Err`, takes the Core success exit. A shared declaration can instead associate each Core exit with a distinct constructor and its live payload slots. The Surface implementation must establish that no additional checked failure can escape this mapping. An ordinary Core fault follows its unwind path. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
-
-| Core form | Publication rule |
-| --- | --- |
-| `stage results` at the start of a typed producer | The producer can write named success-only scalars as it computes them. Success publishes the values. Refusal publishes its declared results and preserves any earlier writes to mutable inputs. The signature describes both exits. [Core source rule](../../core/spec/SPEC.md#vc-003) |
-| `-> joined` at a call | Both ordinary exits lead to one block. Staged values publish only on success. Core checks the live owners and borrows on each incoming edge. [Core call example](../../core/spec/examples/shared-call-target.vive) |
-| `_` as a typed scalar result argument | The caller discards an unused scalar that is vacant on entry and on refusal. The callee executes and takes its ordinary exit. A Surface call that exports a named result must publish its matching Core value on the declared outcome. [Core call rule](../../core/spec/SPEC.md#vc-003) |
+Logical result order and physical slot order can differ. A fresh result occupies a place that was vacant on entry. A returned take may use the same physical slot as the input. Follow the worker's checked mapping on each exit. A stored variant has a tag and the active payload. Its tag is independent of the worker's ordinary exit. [Core operation rules](../../core/spec/SPEC.md#vc-003)
 
 #### Taking a resource and receiving an owning variant
 
-A provider can return `Result[T,E]` on two physical exits. A direct
-match can consume those payloads without constructing a stored variant.
-If an implemented function, a local binding or a field stores an owning
-result, the compiler declares its private variant.
+Moving a resource into an alternative transfers custody to the resulting value. A consuming match transfers the payload to the chosen arm. A stored value's permissions must cover its possible cases, including any mandatory owner. A direct outcome match instead binds only the roles on the selected exit. [Ticket example](#following-an-owner-through-a-call)
 
-A mixed module can import a value function that constructs such a
-result. When its argument or result needs private storage, the compiler
-lowers the function with the caller's layout. Each independently loaded
-module retains its own private types and construction rights.
-
-An owning provider result can carry an opaque resource or a named alternative. Its storage must be vacant on entry and live only on success. Every visible tag and substituted payload must agree with the checked Core nominal, including concrete type arguments and declared resources. Providers of the same linear Surface type must agree on the stored Core nominal. Construction of a provider-defined opaque variant belongs to its provider. A taking input is consumed on both ordinary exits. Retained views and immutable resource references survive.
-
-A private Core prototype can supply a named Surface sum as one checked, success-only nominal variant. The connector accepts retained word parameters with their exact names and independent Surface snapshots. The standalone consuming profile also accepts one explicit private `take` input of an exact opaque, nongeneric, unanchored ordinary Core type. This profile excludes loans, paired inputs, host-owned inputs and constrained or generic inputs. The provider is scoped to the defining module of each owner. A module-local consumer may expose a copying wrapper. A public source contract exposes the nominal identities of its owner payloads.
-
-| Point in the call | Custody and continuation |
-| --- | --- |
-| Argument evaluation and narrowing | The caller still holds the input's cleanup duty. |
-| Core refusal after transfer | The provider MUST have settled the input. Surface follows the enclosing modeled trap. A second settlement or a synthetic `Err(0)` would violate the contract. |
-| Core success after transfer | The provider MUST have consumed the input and published the owning variant. The caller can match it immediately or store it across other operations. A stored value moves once with its tag, live payload and exact nominal type. |
-| Selected arm | The arm receives its resource bindings and must settle or transfer them on ordinary exit. A guard that traps uses the active arm's declared finalizers. |
-
-The public word ABI carries copyable scalars with their declared tag and payload domains. The consuming profile keeps owning values inside the module and requires explicit settlement on ordinary exits. The buffered-writer qualification exercises six original histories and three separate cleanup controls with a synchronous receipt protocol. Its evidence covers the controlled provider's handoff. OS behavior and asynchronous completion require their own evidence. [Consuming-input contract](../tests/resources/buffered-writer/uncertainty/README.md) · [Runtime qualification](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json) · [Collection and resource examples](../tests/libraries/variant-results/)
+These rules supersede the [draft's value-function result and product conventions](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#vc-003).
 
 #### Inferring a private signature
 
@@ -4743,403 +4643,68 @@ Each live resource that cannot be copied has one owner. The owner has a duty to 
 
 At a branch join, all paths that continue must agree on which duties are live. A branch that returns must account for its own duties. An expression match that rejoins and a loop that starts another iteration must preserve the incoming duties. A loop body can acquire fresh owners if it settles or transfers them before the next iteration.
 
-| If you need to… | Start with |
-| --- | --- |
-| Designate cleanup for a resource supplied by Core | [Opaque owners and finalizers](#s-owner-001) |
-| Call a provider that returns an owner on either exit | [Provider transitions](#s-owner-002) and [argument modes](#s-owner-004) |
-| Choose which error to return when cleanup can fail | [Marked bindings](#s-owner-012) |
-| Use an element or iterator tied to its collection | [Lexical resident loans](#s-loan-001) |
-| Consume a pending duty tied to a caller's view | [Private units](#s-owner-007) |
-| Compose provider operations with different success and refusal frames | [Forwarding](#s-owner-008), [continuations](#s-owner-009), [nested calls](#s-owner-010) and [terminal handlers](#s-owner-011) |
-
 #### Following an owner through a call
 
-In this function, each successful `b.open` gives the caller a box. Each refusal leaves the caller responsible for any box it acquired earlier. [Complete client](../../surface/tests/modules/composition/entry.vive) · [Box operations](../tests/modules/composition/boxes.vive)
+The [ticket client](../../core/tests/integration/compatibility/1.0/ticket.vive) takes a ticket and returns it on either exit. Each branch of the caller consumes the returned ticket by unpacking it.
 
+<!-- vive:check -->
 ```vive
-pub consume(n:b.Value)->b.Value {
-  match b.open(-1) {
-    Err(_) => { return 0; }
-    Ok(first) => {
-      match b.open(-2) {
-        Err(_) => { done := b.close(first); return 0; }
-        Ok(second) => { return b.finish(first,second,n); }
-      }
-    }
-  }
-}
+resource Ticket number:word
+
+fn settle(take t:Ticket, paid:bool) -> t ! t
+  guard paid
+  return move t
+
+pub fn redeem_match(n:word):word
+  t := Ticket(n)
+  match try settle(move t, n > 1)
+    ok(accepted) =>
+      unpack accepted stamp
+      return stamp
+    err(refund) =>
+      unpack refund stamp
+      return stamp + 100
 ```
 
-On the first refusal, the function can return immediately. On the second refusal, it closes `first` before returning. On success, `b.finish` takes both boxes and becomes responsible for them. The caller has discharged its duties on all three paths.
-
-<a id="s-owner-001"></a>
-#### S-OWNER-001 - Declaring an opaque owner and its finalizer
-
-The experimental synchronous `--core-library` profile accepts a private declaration such as `resource Handle using finish;`. Here `Handle` MUST resolve to an opaque, nongeneric ordinary Core nominal type. This implicit binding excludes host-owned types, types with exposed fields, borrowed owners, shared-view anchors and paired roots. The declaration explicitly selects `finish`. A resource flag or matching exit masks alone grant no cleanup authority. For a generic Core operation with explicit `word` arguments, use the [private instance rules](#s-library-002).
-
-A private acquisition prototype has no body and returns `Result[Handle,Error]`. Its Core frame has a vacant place for the owner on entry. Success fills that place. Matching `Ok(handle)` transfers custody to the arm, which must consume or transfer `handle`. Refusal creates no owner and checks the scalar error payload against its domain. An unused scalar success word carries no application payload. The acquisition can also appear in a marked binding, a return or an owning argument under [procedure composition](#s-module-023).
-
-For the original prototype with a single owner, its nominal type and mode identify the Core formal uniquely. The Surface parameter may have a different name. Scalar inputs must match their Core names and are passed as snapshots. Source argument evaluation and Core formal placement each follow their own declared order. Each scalar `Result` arm retains its domain guard and reconstructs any explicitly declared singleton payload. An `edit` prototype retains exclusive custody of the same owner on both ordinary exits. A `take` prototype consumes its input on both. An operation can separately publish an owner through a [declared transition](#s-owner-002). A [call-scoped query](#s-library-024) can borrow a word-buffer owner through an immutable reference and drop that reference on either ordinary exit.
-
-**Choosing a terminal operation.** A designated finalizer MUST have exactly one taking input, the declared owner, and return a `Result`. It MUST consume the owner on success and on refusal. Both result arms MUST be free of owned resources, including resources inside products or sums. Suppose an operation consumes a handle and repacks it into a fresh output place. Calling that operation explicitly is valid if the caller matches the result and settles or transfers its new duty. Designating it as the finalizer would leave that duty without an owner. The checker reports `S_RESOURCE` at the finalizer name after `using` with the message “resource finalizer must consume its owner without returning an owned value on either exit”. Select a terminal operation for `using` and keep the repacking call explicit.
-
-This rule applies to every designation, including an unused declaration. A copyable cleanup value can satisfy it. [S-OWNER-016](#s-owner-016) places further restrictions on scalar payloads and physical outputs for its particular transition. The [independent finalizer cases](../tests/resources/finalizer-owned-results/CONTRACT.md) distinguish owned outputs on either exit, a valid explicit repack and a copyable scalar payload of 5. The [receiver](../tests/resources/finalizer-owned-results/check.py) exercises that scalar control. Copyable record and named payloads require separate qualification. The [adopted expectations](../tests/resources/finalizer-owned-results/ADOPTION.json) and [original replay record](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#s-owner-001) identify the old tools, initial failures and later observations.
-
-**When cleanup runs.** The designation supplies cleanup for a modeled Surface trap while the owner is live. Use explicit calls and matches for ordinary completion, or choose a [marked binding](#s-owner-012) for ordinary error propagation.
-
-| Event in the synchronous profile | Effect on the duty |
-| --- | --- |
-| Arithmetic or a domain guard traps while the owner is live, or a checked shared Surface helper takes its trap continuation | The selected finalizer runs once. Either ordinary finalizer outcome resumes the trap without publishing caller outputs. The discarded trap-cleanup payload receives no further domain guard. |
-| Evaluation of an argument traps before a consuming call | The caller still owns the resource and runs its finalizer. |
-| A consuming call returns, then its payload fails a domain guard | The caller has already transferred the input. The guard MUST NOT trigger a second finalization of that input. |
-| An ordinary `Result` propagates through `?` | The enclosing `Result` must have the exact error type. The error path closes active resident loans and cleans up marked owners from innermost to outermost, using the duties live **after** the operand returns. A live unmarked duty requires explicit settlement or transfer. |
-
-The trap rule covers modeled Surface behavior. Core faults, native faults, process death, asynchronous cancellation and completion of a remote protocol have separate boundaries. Ordinary exit metadata alone cannot establish fault freedom.
-
-Both emitters use typed Core calls and nominal local slots. The linked graph MUST pass Core admission, retain the client's imports and supply any foreign grant for the original declaring module. The public word-only export ABI keeps these owners inside the generated program. The [original source and replay guide](../tests/resources/owned/README.md) describes the first, single-owner profile. Its [thirteen-case oracle and holdouts](../../docs/spec/results/surface-owners.json) and the [direct-owner replay](../../docs/spec/results/surface-owner-direct.json) cover the tested exits, wrapper-free binding and mixed argument order. Use [S-MODULE-023](#s-module-023) for current rules on composing acquisitions, helpers and loops.
+For `n = 2`, success gives `accepted` to the caller and the result is 2. For `n = 1`, refusal gives the ticket back as `refund` and the result is 101. Omitting `! t` would lose the ticket on refusal. [Rejected declaration](../../core/tests/integration/compatibility/1.0/drop-owner.vive)
 
 <a id="s-owner-002"></a>
 <a id="s-owner-003"></a>
-#### S-OWNER-002 through S-OWNER-003 - Returning an owner from a provider
-
-A provider prototype maps each alternative to the places live on its corresponding Core exit. For example, a taking operation can return the original owner on refusal and a replacement on success. The two exits can publish different owner types. For each exit, check which inputs survive, the types of the active payloads, their finalizers and any remaining protocol duties. Physical word layout alone cannot identify the owner or authorize its transition.
-
-A match takes custody of the active owning fields before it checks guarded scalars. A borrowed field keeps its declared backing. When reasoning about cleanup, distinguish a provider's refusal exit, an ordinary returned error and a trap during payload validation. [Provider examples](../tests/modules/composition/provider.vive) · [Earlier transition rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-002)
+**S-OWNER-002 and S-OWNER-003 - Returned custody.** The `move t` argument transfers the caller's obligation on entry. Both exits in this example reuse the physical input slot. The caller obtains a binding for the selected exit. Only that branch owns the returned ticket. A live slot on return does not imply that the caller kept its original ownership throughout the call.
 
 <a id="s-owner-004"></a>
 <a id="s-owner-005"></a>
 <a id="s-owner-006"></a>
-#### S-OWNER-004 through S-OWNER-006 - Passing owners to helpers
+**S-OWNER-004 through S-OWNER-006 - Argument modes.** A shared input lends access without transferring ownership. An edit retains the caller's place on both ordinary exits and exposes completed writes. A take transfers the specified owner. If argument preparation fails before entry, the pending takes remain the caller's responsibility. A completed nested call may already have changed the caller's state. [Evaluation order](#resolved-frame-calls)
 
-Each resource argument must identify the live binding of the declared nominal type. Its defining module and name determine identity, even when another type has the same layout. The mode determines which operations the callee can perform.
+<a id="s-owner-007"></a>
+**S-OWNER-007 - Duties tied to a view.** The duty and its associated view must refer to the same backing. A caller cannot substitute another view with identical contents or the same nominal type. Any move, return or final operation must preserve the checked association until the duty is settled. [Loan origins](#vc-005)
 
-| Mode | Custody across the call |
-| --- | --- |
-| `view` | The caller retains custody. The callee may read through the view. Passing it to an `edit` or `take` parameter is invalid. |
-| `edit` | The callee has exclusive access and may mutate the resource. The owner remains live on both exits. |
-| `take` | The caller transfers the innermost group of live duties together in source order. The call can also take scalar, host or view arguments. Its declared exits determine which owners return. |
+<a id="s-owner-001"></a>
+#### Declaring cleanup for an owner
 
-Nested acquisitions and calls compose if their ownership contracts agree. A short-circuit expression cannot consume an owner on just one path that reaches the same join. A loop back edge preserves the entering custody state, and each exit must account for the duties live there. A pending duty without a permitted finalizer needs an explicit transfer or settlement. [Composition with boxes and loops](../tests/modules/composition/boxes.vive) · [Earlier helper rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-004)
+**S-OWNER-001 - Finalization.** The defining module determines which operation can dispose of a nominal resource. An implicit drop requires a disposer for every live field of a product and every possible alternative of a variant. An operation that can return an owned retry value or pending duty requires explicit handling of that exit. It cannot serve as an unconditional drop. See [native disposers](#keeping-a-host-allocation-alive) and [Core fault cleanup](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
 
-#### Finalizing marked owners on refusal
-
+<a id="candidate-scope-cleanup"></a>
 <a id="s-owner-012"></a>
 <a id="s-owner-013"></a>
 <a id="s-owner-014"></a>
 <a id="s-owner-015"></a>
 <a id="s-owner-016"></a>
-**S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.** Write `using keep handle := acquire(args);` or `using replace handle := acquire(args);` when acquisition returns `Result[Owner,Error]`. On success, `handle` belongs to the enclosing lexical block. To leave that block successfully, the body must explicitly consume or transfer the owner. On acquisition refusal, cleanup starts with the previously acquired owners and the error from `acquire`.
+**S-OWNER-012 through S-OWNER-016 - Lexical cleanup.** `using` registers disposal when initialization succeeds. `using on fail` registers disposal only on the refusal path. A scope exit closes the affected registrations in reverse order. A loop transfer leaves only the scopes between the current statement and its target. End conflicting loans before releasing their backing. [Scoped disposal](#scoped-disposal) · [Refusal handlers](#release-owners-on-refusal)
 
-The acquisition error must have the enclosing Result’s error type. Each finalizer consumes its owner on both ordinary exits. With `using replace`, the finalizer’s error type must also match the enclosing Result. With `using keep`, it may differ because the current error survives. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
+When cleanup can itself fail, handle its outcomes explicitly. Choose which error to return and who owns any retry value. The draft's `using keep` and `using replace` policies have no implicit effect on a 1.x return.
 
-| Binding | Finalizer succeeds | Finalizer refuses |
-| --- | --- | --- |
-| `using keep` | Preserve the current error | Preserve the current error |
-| `using replace` | Preserve the current error | Use the finalizer's error |
-
-Provider payloads must satisfy their declared domains even when cleanup discards the value. An invalid payload traps. `Err(0)` is an ordinary error.
-
-An explicit error return or postfix `?` with the exact enclosing error type starts cleanup **after** the operand returns. The operand can occur in an assignment, a field update, an argument or a return. Propagation ends active resident loans before finalizing owners. Every unmarked duty must already have a disposition. If argument evaluation fails before transfer, the caller still owns the pending arguments. Once a consuming call takes them, the callee owns them even during its entry guards, and the caller removes those duties from its cleanup.
-
-Inside a loop, a newly acquired owner can pass through an alternative, a stored provider transition or a helper. Each continuation must settle the owner or return it to a frame that admits it. An incoming retained view grants access while the owner keeps responsibility for finalization. In `add`, each iteration acquires `temp` with `using keep`. The normal path calls `close(temp)?` explicitly. An earlier `return Err(0)` or a refusal from `read(...)?` starts marked cleanup while `temp` is still live. [Loop body](../tests/modules/composition/boxes.vive) · [Iteration cases](../tests/component/test_iteration_local_transitions.py) · [Finalizer order](../tests/component/test_composable_modules.py) · [Earlier owner rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-012)
-
-#### Candidate scope cleanup
-
-The proposed general form `using name := acquire()?;` would select the library's lexical cleanup policy as soon as acquisition succeeds. A move or an explicit consuming operation would remove the pending cleanup for that scope. Refusal to acquire would create no duty. For the implemented spelling, choose [`using keep` or `using replace`](#s-owner-012) and omit the acquisition `?`.
-
-Under the proposal, cleanup follows dependencies. Nested acquisitions normally unwind in reverse order. A library with fallible cleanup must specify how that failure combines with the primary error and whether it consumes custody, returns a retry owner or yields a pending obligation. Those outcomes must fit the enclosing effect and outcome contract. Each library can choose the appropriate error representation.
-
-<a id="s-owner-007"></a>
-#### S-OWNER-007 - Consuming a duty tied to a view
-
-The experimental `emit-core-unit` profile lets a private function settle a duty already held by its caller. The function takes one `view root:Root` and one `take duty:Duty`. A checked Core terminal ties that duty to the exact retained view. The Surface module declares both resource types privately without `using`. In this example, `retire` must receive the `Ready` associated with its caller's `Slot`. [Complete source](../tests/operations/retire/candidate.vive)
-
-```vive
-module retire;
-domain Done = 0..0;
-resource Slot;
-resource Ready;
-
-close_ready(view slot:Slot, take ready:Ready) -> Result[Done,Done];
-
-retire(view slot:Slot, take ready:Ready) -> Result[Done,Done] {
-    return close_ready(slot,ready);
-}
-```
-
-**Binding the terminal.** The private prototype MUST name both incoming roles exactly once, with `view` and `take` in either order. Its public Core target MUST accept exactly one retained `slice<word>` root and one opaque, non-constructible, non-host-owned nominal anchored directly to that root. It MUST retain the root and consume the duty on both ordinary exits. Each outputless exit requires an explicitly declared singleton numeric payload in the Surface `Result`. In the example, success yields `Ok(0)` and refusal yields `Err(0)`.
-
-The target fixes the closed nominal type arguments, physical types, formal order and anchor identity. The body can rename or reorder its parameters because its declared association uniquely identifies the roles. A different slice over the same range cannot supply the anchor. The profile rejects generic or constrained procedures, alternate or paired roots, projected fields and public pending types. Private units can coexist with ordinary public procedures and imports. Each duty needs its matching terminal, and only the defining module may select the unit for emission. Construction of the duty and access to private provider operations stay with the provider. [Module checks](../tests/component/test_operation_units.py)
-
-**While the duty is live.** The duty has no trap finalizer. The only permitted call is its checked terminal. The body may use literals, copy closed values and compare values whose domains have already been checked. Checked arithmetic and numeric conversions require a settled duty, even for constant operands. A signed literal is a value. A bitwise operation or shift can precede settlement only if lowering needs no refusal edge for it. The duty and its view MUST NOT be copied, reassigned or used as scalars. Branches and loop continuations must agree on custody. An early return or propagation that abandons the duty is rejected.
-
-**After consumption.** Every ordinary return MUST retain the view and discharge the duty. Closed-value operations resume their ordinary domain checks. Since operands are evaluated first, `n + close_ready(slot,ready)?` settles the duty before the addition. A modeled trap at this point retains the view and publishes no output words. The [receiver and rejection cases](../tests/operations/retire/README.md) distinguish terminal success, a consuming refusal, a domain failure after consumption and allocation denial before the duty exists.
-
-`emit-core-unit --entry NAME --core-library FILE --output FILE` generates a private `surface_NAME` with typed root and duty inputs and the closed-value output layout. Provider and reserved-name collisions are errors. The complete graph must pass Core admission. This private entry is separate from `emit-core-export` and the native owning ABI. Its scope ends at synchronous settlement. Split owning outcomes, general pending cleanup, cancellation and OS adapters require their own profiles.
-
-#### Forwarding a checked operation
+<a id="inspecting-and-emitting-a-private-operation"></a>
+#### Composing operations with different exits
 
 <a id="s-owner-008"></a>
-**S-OWNER-008 - Private whole-operation forwarding.** A private Surface
-declaration can call a public operation from a checked `--core-library`
-provider and give its caller every resource that survives the call. Each
-provider parameter describes a *role* in the frame. Its contract specifies
-the exact type, any view it depends on, and whether its slot is live on entry,
-success and refusal. Surface derives the private procedure's signature from
-those roles.
-
-```vive
-module completion;
-finish = core.target_first(value:0);
-```
-
-Here `finish` supplies the provider's `value` argument locally. The caller
-supplies the original word slice, a pending `Read<Both>` and a target receipt
-tied to that slice. Both ordinary exits consume the receipt and retain the
-same slice. On success the caller receives the backing buffer and a separate
-`LateAck` duty. On refusal it recovers the original pending read. Core
-transports each live role in its own slot. The [proposed product
-representation](../tests/operations/split/README.md) is a separate candidate.
-
-The following rules let the author decide who handles each outstanding duty.
-
-| What the private caller needs | Source form |
-| --- | --- |
-| Receive the provider's two exits directly | [Forward the operation](#s-owner-008) |
-| Process returned words or a buffer before returning | [Write a body for an exit](#s-owner-009) |
-| Call another provider operation while preserving the initial outcome | [Nest a call](#s-owner-010) |
-| Supply an extra duty on entry or use a handler to select the outer outcome | [Declare a lexical operation](#s-owner-011) |
-
-Other modules cannot import the forwarding module.
-The forwarding module MUST contain only private provider forwardings. It
-cannot declare types, ordinary bodies or imports. In an ordinary Surface
-module, an explicit import named `core` resolves under
-[S-MODULE-004](#s-module-004). To select the provider, use `core.NAME` in the
-standalone module. The names `core` and `export` are reserved for this form,
-and the emitted `surface_NAME` MUST be distinct from every provider procedure.
-
-The provider operation MUST satisfy all of the following conditions.
-
-- The public declaration has a closed signature. Generic or constrained
-  procedures and finite families are outside this profile.
-- Exactly one `slice<word>` is live on entry and on both ordinary exits. This
-  slice is the *root*. Every dependent role MUST name that exact view, even
-  when another view has the same type or extent.
-- Resource roles are word buffers or opaque ordinary nominal types with all
-  type arguments supplied. Each nominal is anchored directly to the root.
-  Constructible and host-owned nominals, projected anchors, alternative
-  dependencies and paired roots are excluded.
-- Every initial `word` role MUST be live on entry and both exits. Supply each
-  by name exactly once, using an integer literal in `0..4294967295`. The
-  checker rejects unknown names, resource bindings, expressions and Boolean
-  literals. This lets the procedure initialize each word before the call
-  without a fallible conversion while a duty is live.
-
-`emit-core-unit` creates a private `surface_NAME`. It initializes the bound
-words, calls the provider and drops those words on each ordinary exit.
-The provider may overwrite a retained word. The remaining roles keep their
-provider order, exact types, anchors and entry and exit states. The wrapper
-uses existing Core calls and flat slots. It introduces no stored result tag,
-closure, allocation, implicit finalizer, wait, cancellation or trap that
-could abandon a duty. Destructuring, general bodies, captured resources and
-asynchronous adapters are outside the forwarding form.
-
-#### Handling one or both provider exits
-
 <a id="s-owner-009"></a>
-**S-OWNER-009 - Private operation continuations.** Add a body after the
-provider call to handle success, an `else` body to handle refusal, or both.
-An omitted body forwards every live role of that exit. A module with a body
-MUST contain exactly one private operation and satisfies the provider and
-literal requirements of [S-OWNER-008](#s-owner-008). The final brace ends
-the declaration. The explicit `ok`/`err` wrapper used in the syntax study
-remains experimental.
-
-```vive
-module completion;
-finish = core.target_first(value:0) {
-  observed := 777;
-  exchange(data, 0, observed) else {}
-  drop(data);
-  return (observed, late);
-}
-```
-
-On success, `exchange` swaps the first buffered word with `observed`. If
-that index is unavailable, `else {}` continues with `observed` still equal
-to 777. Either way, the body disposes of `data` and returns the word and
-the outstanding `late` duty. If `target_first` itself refuses, the omitted
-outer `else` returns the pending read to the caller.
-
-| Action | Requirement and effect |
-| --- | --- |
-| `name := literal;` | Initialize a private Core word with an integer in `0..4294967295`. Local names MUST be distinct within a branch and MUST NOT shadow provider roles, including hidden literal operands. |
-| `exchange(buffer, index, word) else {}` | Both operands MUST be live, with types `buffer<word>` and `word`. The index MUST be an integer literal in `0..4294967295`. The explicit empty refusal block is required. Refusal preserves both operands. |
-| `drop(name);` | Dispose of a live word or word buffer. The root and opaque duties have no disposer in this form. |
-| `return (roles...);` | Name every remaining live role exactly once, except the root, which stays live implicitly. The list specifies membership. |
-
-An observed word can carry all 64 bits. The body can exchange, drop or
-return it. Arithmetic, comparisons, annotations, domain conversions and
-stored outcomes are outside this profile. A narrowing guard could trap
-while an opaque duty still needs a caller.
-
-Each written body MUST end with a complete return or a
-[terminal call](#s-owner-010). An empty body, a spent role, a missing duty
-or an action after return is invalid. The checker tracks the entire frame,
-including hidden operands and locals. It orders formals by incoming provider
-roles first, surviving locals in order of first initialization (success
-before refusal), then remaining provider outputs in provider order.
-Permuting a return list preserves that order.
-
-When a provider gains a duty, an omitted body forwards it automatically.
-A written body must explicitly account for it. Reusing parsed source
-requires resolving the provider and lexical bindings again. The
-[admission and behavior controls](../tests/operations/composition/ADMISSION.md)
-exercise these obligations through the public tools.
-
-#### Nesting calls while preserving the initial outcome
-
 <a id="s-owner-010"></a>
-**S-OWNER-010 - Bounded nested operation continuations.** A body from
-[S-OWNER-009](#s-owner-009) may end with another checked provider call.
-The initial operation selects the outer outcome. Inner calls select the
-actions and values that lead to the return on that outcome.
-
-```vive
-module settlement;
-finish = core.late_ack() {
-  recycle() {
-    close_ready() both { return (reused:1); }
-  } else { return (reused:0); }
-}
-```
-
-If `late_ack` refuses, its entire refusal frame is forwarded. After it
-succeeds, refusal by `recycle` returns **outer success** with `reused:0`.
-Successful recycling calls `close_ready` and returns `reused:1` on either
-of its exits. The author may use `both { ... }` only when those two
-complete live frames are identical. It selects one policy for processing
-either exit. The provider can still have different effects on the two paths.
-
-A nested call MUST specify both ordinary continuations, either separately
-or with `both`. Each call or return terminates its sequence. Resolve
-`NAME` and `core.NAME` statically among the original provider's public
-operations. Use `core.` when calling an operation named `drop`, `exchange`
-or the private entry's own name.
-
-Write `formal:role` to bind a callee parameter explicitly. Each actual
-MUST have the checked type, exact anchor and entry occupancy. The call
-retains the original root and derives each exit from the corresponding
-provider contract. An omitted resource input requires exactly one matching
-live role. If several match, supply the binding explicitly. Word inputs
-require explicit bindings. An omitted output uses its formal name if the
-slot is compatible and vacant. Each local slot has one fixed type and
-cannot be redeclared while occupied. The hidden literal operands of the
-initial call are dropped before either body runs. The local-word, exchange
-and disposal rules of S-OWNER-009 still apply.
-
-A bare return name accounts for a live role. To publish a named word
-field on initial success, use `field:literal` or `field:word`. The compiler
-collects field labels before provider elaboration and sorts them by ASCII
-spelling. Every success leaf MUST bind that same set exactly once. Labels
-MUST NOT shadow provider slots or live roles. Refusal cannot bind success
-fields. Once a result has named fields, every returned word needs a label.
-Opaque duties remain bare names. Each field occupies its own Core slot.
-Reordering bindings preserves the interface, while renaming a field can
-change its slot.
-
-All leaves for the same outer outcome MUST have the same complete live
-frame. If they differ, `S_TREE_RETURN` reports the earlier return and the
-roles unique to each path, including their types and anchors. To reconcile
-the paths, discharge a duty through a checked call or transfer it to the
-caller. A receipt produced later cannot serve as an earlier input. The
-[public-tool and native qualification](../tests/operations/settlement/nested/source/integration/ADMISSION.md)
-exercises named outputs, forced exits and incompatible frames. Flat
-declarations keep the S-OWNER-009 diagnostics.
-
-#### Bringing a caller-held duty into a terminal handler
-
 <a id="s-owner-011"></a>
-**S-OWNER-011 - Lexical incoming roles and terminal handlers.** A header
-before `=` can declare additional roles that the caller already holds. Each
-path then ends by explicitly selecting an outer outcome or calling a
-provider handler whose exits become the outer exits.
+**S-OWNER-008 through S-OWNER-011 - Continuations.** Use a logical outcome match to bind the selected exit. Use an explicit frame invocation when the caller needs to choose the destinations and follow the physical live sets. Each nested call starts from the actual state left by the previous one. A handler for a later refusal must still account for duties acquired earlier. Every path to a common label or loop header must satisfy its required state.
 
-```vive
-module lexical;
-finish(ack:late_ack.notice(slot)) = core.target_first(value:0) {
-  late_ack(notice:ack) {
-    recycle() { return on_ready(); } else { return on_retired(); }
-  } else { return on_late(); }
-} else { return on_pending(); }
-```
-
-Here `ack:late_ack.notice(slot)` gives `ack` the exact type of the public
-operation's incoming `notice` parameter, anchored to `slot`. The caller
-must already possess that value. The first operation executed is
-`target_first`. On its refusal, `return on_pending();` calls the handler.
-If the handler succeeds, `finish` succeeds. If the handler refuses,
-`finish` refuses. Any untouched roles accompany both outcomes.
-
-A balanced parameter list immediately followed by `=` selects this grammar.
-Each `local:operation.formal(root)` MUST select a non-root incoming formal
-anchored to the initial word slice. The local name MUST be distinct from
-every other input and every initial role, including hidden words. The header
-selects the type and anchor without calling the operation or creating a
-receipt. The declaration has one provider and one root. All initial word
-arguments take the literal bindings of S-OWNER-008.
-
-The initial call and each nested call MUST have separate success and refusal
-bodies. Each block contains exactly one terminal call or return. Explicit
-bindings, inferred resource inputs and vacant outputs follow S-OWNER-010.
-The allowed terminal forms are as follows.
-
-| Form | How the caller's outcome is selected |
-| --- | --- |
-| `return handler(...);` | Call the static provider handler. Forward its success as success and its refusal as refusal, together with untouched roles. To invoke a handler named `ok` or `err`, qualify it as `core.ok` or `core.err`. |
-| `return ok(roles...);` | Return success with every live non-root role named once. |
-| `return err(roles...);` | Return refusal with every live non-root role named once. |
-
-Both outer outcomes MUST be defined. For each outcome, every return MUST
-agree on role identities, types, anchors and occupancy. `S_LEX_RETURN`
-reports incompatible frames. The author supplies any required settlement
-or recovery policy. Return lists specify membership, and new word outputs
-follow ASCII field-name order. Renaming a field can change the private ABI.
-A terminal handler lowers to an ordinary call followed by two complete
-returns. The [lexical qualification](../tests/operations/whole_read/lexical/ADMISSION.md)
-covers handler refusal, retained duties, allocation denial and type-correct
-wrong-value controls with scripted providers.
-
-#### Inspecting and emitting a private operation
-
-`check`, private authoring context and `emit-core-unit` identify the selected
-profile. All context formats, including `source` and `auto`, MUST preserve
-the complete ordered roles, types, anchors and both exit sets.
-
-| Profile | Details available to the author |
-| --- | --- |
-| `private-operation-forwarding` | The bound literals and the provider roles exposed to the caller. |
-| `private-operation-continuation` | The authored declaration and the exits forwarded by identity. Source maps locate explicit actions and associate generated forwarding with the declaration. |
-| `private-nested-operation-continuation` | The source, bound literals, forwarded exits and `result_fields` in contract order. An empty list means returns specify membership alone. |
-| `private-lexical-operation-continuation` | The declaration, header and call locations, resolved bindings, and roles carried across each call. Each emitted instruction has a source origin. |
-
-These are private standalone units. Their public `api` is empty. Imports,
-public entry selection, standalone execution, owning host exports and
-scalar-body editing are outside their tool interfaces. Core admission is
-`not-run` until the emitted graph passes the ordinary Core checker. A
-source snapshot detects edits to the authored declaration during checking.
-After a provider or compiler change, query the provider again and regenerate
-the unit. Previously emitted Core can remain well typed while implementing
-an earlier policy.
-
-The checked frame accounts for custody on both ordinary exits. The provider
-is responsible for authenticating external events and implementing physical
-I/O. Native behavior needs independent validation. The linked receiver
-studies cover their named fixtures and builds. General refinement,
-concurrency guarantees and whole-agent token efficiency require their own
-evidence. [Provider admission](../../core/Vive/Surface/Operations/Provider.lean)
-· [Source grammar](../../core/Vive/Surface/Operations/Syntax.lean)
-· [Frame elaboration](../../core/Vive/Surface/Operations/Elaborate.lean)
+For the physical form of the ticket example, see `redeem` in the same [client](../../core/tests/integration/compatibility/1.0/ticket.vive). Both continuations use `t` directly because the worker returns it in the input slot. Inspect the declaration with the [signature query](../../core/design/checked-declarations.md#inspect-a-call) to see the role-to-slot mapping. The [draft 491 rules](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#ownership-and-finalization) describe the former private provider units and their original qualifications.
 
 ## Access, dependencies and validity
 
@@ -5204,8 +4769,7 @@ An indented logical call can use `scan(data[at,count])?` for a shared
 byte input or `shade(edit packet.tags[0,n])?` for an edit. The second
 coordinate is a byte count. The caller evaluates both coordinates in
 argument order before lending storage. With one index, `data[at]` still
-reads one element. Ordinary braced Source calls use `data[first..stop]`
-with an exclusive endpoint.
+reads one element. Use `data[first..stop]` for an exclusive endpoint.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
@@ -5228,9 +4792,8 @@ With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.
 The caller evaluates the bounds in argument order, opens each range
-with `slice.open` and takes the call's refusal branch if any range
-is invalid. The slices share the parent's storage and cannot escape
-the call.
+with `slice.open` and propagates refusal before entry if any range
+is invalid. The slices share the parent's storage.
 
 For a complete, visible record, `a == b` compares corresponding fields
 in declaration order. `a != b` negates that result. Both operands MUST
@@ -5296,7 +4859,7 @@ exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
 When a local declaration resolves to `bytes[]`, a list initializes its
-immutable row descriptors. For `let parts:bytes[] = [head tail[..n]]`,
+immutable row descriptors. For `parts:bytes[] := [head tail[..n]]`,
 each element is evaluated once in source order as `bytes`. A failing
 window acquisition takes its refusal edge before later elements run.
 Empty lists and repeated sources are valid. The table has a private
@@ -5352,8 +4915,8 @@ counts complete cells only. Cut `.bytes` to include a partial final
 cell. `[0..cut]` preserves the same cut as `[..cut]` for separation,
 and ordered literal endpoints give a constant length. A shared symbolic
 endpoint alone does not establish disjointness when both starts are nonzero.
-The [braced scalar profile](#s-library-013) checks the entire
-argument range before evaluating the next argument.
+The [call rules](#resolved-frame-calls) distinguish evaluating each
+coordinate from checking the complete set of windows before entry.
 
 In an indented logical procedure, `part := data[first,count]` binds a
 shared region in place. The parent determines its type. Byte views yield
@@ -5406,7 +4969,7 @@ borrow distinct fields of one record. Refusal preserves any completed
 writes. A borrowed result cannot outlive this temporary view.
 [Core call rules](../../core/spec/SPEC.md#vc-005)
 
-For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the second window exceeds the buffer, so the call refuses before `change` runs and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)
+For example, `change(data[0,1],data[1,size],x)` lends the first byte for reading and the following `size` bytes for writing. The example starts with `abcd`. With `size = 4`, the caller skips the oversized window and the middle bytes still read `bc`. With `size = 1`, both windows fit. The callee writes `e` and then refuses on a second write past the end of its window. The caller now reads `ec`. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive) · [Expected observations](../../core/std/tests/byte_buffer/check.py)
 
 Core also admits a whole mutable parent alongside `view[offset,0]` in either argument order. The literal count proves the window empty. A count supplied in a word requires its own evidence even when its runtime value is zero. An offset equal to the parent length is valid. A larger offset takes the refusal exit before the callee runs. [Core byte windows](../../core/spec/SPEC.md#vc-005)
 
@@ -5426,11 +4989,11 @@ An index or capacity supplied to a storage operation is read-only unless its pla
 
 #### Calling Core storage procedures
 
-The following contracts apply when a frontend or provider uses the named Core operation. The scalar-0 connector retains its scalar call grammar. Direct Surface S0 operations for buffer contraction and splitting mutable children remain outside the admitted profile.
+The following contracts apply when a frontend or provider uses the named Core operation.
 
 | Core operation | Check before entering the operation | What the caller regains |
 | --- | --- | --- |
-| `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. Surface's private forwarding of an entire operation checks the supplied provider's roles and exits. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
+| `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
 | `split.call` | Supply the root, cut and ordinary operands in one call. The cut must fit the initialized extent. | The same owner on either ordinary exit. An invalid cut refuses before callback entry. Forwarding must preserve the two disjoint child roles. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive) |
 | `ranges.call` | Supply four endpoints relative to one parent. The callee receives two checked, disjoint half-open ranges in request order. | The original parent on either ordinary exit. This instruction belongs to the Core storage interface. [Admission and examples](../../core/spec/SPEC.md#validity-and-references) |
 | `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>` or a fixed array. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit. A failed selection drops the inputs consumed on refusal in reverse parameter order. The handler cannot publish fresh values on refusal. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
@@ -5458,29 +5021,25 @@ A synchronous resident handler can visit the first, last or indexed element of a
 <a id="s-loan-007"></a>
 #### S-LOAN-001 through S-LOAN-007 - Borrowing a resident for a match arm
 
-A registered producer can lend an element or iterator in the success arm of a direct match. Its declared result origin identifies the retained parent reference. The binder in the arm stays tied to that lexical binding, even if a nested declaration shadows the parent's name. Refusal creates no resident. The loan prevents editing or taking the parent. Other owners can still be transferred, acquired with a cleanup marker or returned if their duties permit it.
+An arm can receive a loan whose origin is a retained input. The binding is local to the arm. The lifetime of the borrowed storage depends on the declared origin. A caller can return the loan if its own contract admits that origin and the backing stays live.
 
-| Borrowed resident | Operations while the arm is live |
-| --- | --- |
-| A private word cell | Read its `.value` in a numeric context or name the domain at the read. [Checked projections](#s-library-018) A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private. |
-| An anchored iterator such as [`std.deque.Iter`](#s-library-030) | Call a registered operation with the same live parent binding. The operation can edit the local iterator and publish a copied word. The iterator has no `.value` projection. |
+<!-- vive:check -->
+```vive
+fn payload(src:bytes) -> body:bytes@src
+  guard src.len > 0
+  return src[1..]
 
-Both kinds of handle are local to the arm. The checker rejects copying, storing or returning the handle. For an anchored iterator, each producer MUST name a checked provider target that lends the exact instantiated Core type from the designated parent reference. Producers of the same Surface role MUST agree on the Core type and its arguments, the Surface parent type and the parent's parameter position. Matching physical layouts alone cannot satisfy these conditions.
+pub fn omit_tag(src:bytes) -> data:bytes@src
+  match try payload(src)
+    ok(rest) => return rest
+    err => return src
+```
 
-**Passing an iterator to a helper.** In `step(view q:d.Deque, edit it:d.Iter@q)`, `@q` identifies the parent. The parent parameter can precede or follow the iterator. The checker infers it when exactly one view parameter has the required parent type. With two possible parents, name the intended one explicitly. Each call checks the actual binding, including calls made through another helper. Several distinct iterators can share a parent. A helper can advance an `edit` iterator. A `view` iterator can be passed only with shared access. Both modes retain the iterator on success and refusal. [Deque helpers](../tests/modules/composition/deque_helpers.vive)
+For a nonempty input, `rest` starts one byte into `src`. For an empty input the helper refuses, and `omit_tag` returns the original empty view. Both branches meet `data:bytes@src`. Returning bytes from a different input would violate that contract. [Rejected origin](../../core/tests/integration/compatibility/1.0/wrong-backing.vive)
 
-Resolved origins appear in the Surface API and its fingerprint. A package publishes the parent resource for each public iterator and the resolved parent of each iterator parameter. In a separate `implements` body, parameter positions preserve the association across renaming. A public forwarder inherits the origin. A client may acquire an iterator from one package and lend it within the match arm to a helper in another. The same lifetime applies across separately compiled archives. [Source and archive examples](../../core/tests/integration/packages/oracle_owners.py)
+A helper can advance an anchored iterator through an `edit` parameter while the same parent stays live. Distinct iterators can share a parent. Copying or moving a descriptor preserves its original backing. A temporary loan of a local resident cannot escape its backing's lifetime. End any conflicting loans before moving, editing or disposing of the parent.
 
-**Ending the loan.** Release the resident and any parent reference opened by its arm. A borrowed input or an outer arm keeps its own reference. [Nested match and loop exits](../tests/modules/composition/resident.vive)
-
-| Exit from the arm | Order of operations |
-| --- | --- |
-| `break` or `continue` | Close the loans opened since entry to the target loop. Loans enclosing that loop stay live. |
-| `return` | Evaluate the result, snapshot and check any copyable values, close lexical loans in reverse order, then publish the result. |
-| `?` propagates an error | Close lexical loans, then apply the [marked-owner policies](#s-owner-012). Unmarked duties require explicit settlement or transfer. |
-| Modeled trap | Unwind lexical loans, then settle the owners still live at the failing instruction. |
-
-[Earlier loan rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-loan-001)
+On transfer out of a scope, preserve the loans required by the selected continuation and close the others before releasing their backing. A loop transfer leaves loans enclosing the target loop live. [Cleanup order](#s-owner-012) · [Earlier loan profile](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#s-loan-001)
 
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
@@ -5501,26 +5060,24 @@ A record contains all its fields at once. A sum contains the fields of one selec
 In a typed procedure, write `record` for a product and `variant` for a choice of cases. The store example declares an item with a revision and a generic payload. A change either supplies a replacement item or requests deletion. [Typed store](../../core/tests/integration/typed_modules/store.vive)
 
 ```vive
-pub record Item<T> {
-  revision:word;
-  payload:T;
-}
+pub record Item<T>
+  revision:word
+  payload:T
 
-pub variant Change<T> {
-  Set(item:Item<T>),
+pub variant Change<T>
+  Set item:Item<T>
   Delete
-}
 ```
+
+You can also put the cases on one line after `=`, as in `pub variant Change<T> = Set item:Item<T> | Delete`. Both forms number Set as 0 and Delete as 1. The case order also governs static iteration. Any trailing group of payload names takes the current `places:` type. Put `derive` after the last case.
 
 Supply each field once in declaration order. Here `Item<owner>` carries one owner in its payload. In the store's `round_trip` procedure, `Set(move item)` takes the entire item. Matching `event` transfers the item to `replacement` in the `Set` arm. The `Delete` arm has no payload to transfer.
 
 ```vive
-let event:Change<owner>;
-event = Set(move item);
-match event {
-  Set(replacement) => { item = move replacement; }
-  Delete => { goto no_value; }
-}
+event:Change<owner> := Set(move item)
+match event
+  Set(replacement) => item = move replacement
+  Delete => goto no_value
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)
@@ -5566,7 +5123,7 @@ Use `&items[i]` to borrow a live element of an array, buffer or slice as
 once in order. An invalid index refuses before evaluating the next one.
 The reference can be passed directly, bound to a local, or returned with
 its declared origin. With `places: word`, write `row = &rows[i]` for a new
-inferred place or `let row:ref<T> = &rows[i]` for a scoped local. Byte views,
+inferred place or `row:ref<T> := &rows[i]` for a scoped local. Byte views,
 typed object views and `slice<bytes>` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
 
 A cell can be neither copied nor forgotten. A live loan prevents taking or dropping it. Disposal and worker transfer require the corresponding permission on `T`. A box wraps a cell, so moving the box descriptor preserves the address of its value. [Box operations](../../core/std/box.vive)
@@ -5694,7 +5251,7 @@ The parent keeps borrowed storage live until every started worker has joined. Wr
 | What the caller needs | Form | What comes back |
 | --- | --- | --- |
 | Two procedure calls, each with its own success and refusal places | [`parallel` in a logical `fn`](#join-two-procedures) | A continuation with the live places from each worker, or both incoming frames if launch fails |
-| Copyable results in a value function | [`scope`, `spawn` and `await`](#s-task-001) | A typed observation for each child, consumed inside the scope |
+| Results from one or more children | [`scope`, `spawn` and `await`](#s-task-001) | A typed observation for each child, consumed inside the scope |
 | Two jobs that can request cancellation | [`task_pair`](#run-jobs-with-cancellation) | A `TaskResult` for each job, or the original jobs if launch fails |
 | A buffer of independent jobs | [`task_group`](#run-jobs-with-cancellation) | The unstarted jobs and results indexed by the original positions of the started jobs |
 
@@ -5712,7 +5269,7 @@ In the [two-job example](../../core/std/tests/sync/results.vive), the parent cal
 | `err(e), err(f)` | `e:Rejected`, `f:Rejected` |
 | `unstarted` | `a:Job`, `b:Job` |
 
-A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
+A refused launch leaves both named inputs in the caller's custody and disposes of computed owner temporaries in reverse order. If an input has no implicit disposer, bind it first and pass it with `move` so the `unstarted` arm can settle it. If preparing the right call fails, the left call's [computed owners](../../core/tests/integration/source_forms/logical_calls/results.py) also unwind. Edits during preparation remain visible. Once either worker starts, a fault cannot select `unstarted`.
 
 For explicit frame destinations, `invoke parallel left(frame) | right(frame) -> both, first, second, neither, refused` uses the table's row order. A two-label continuation, `if try`, `?`, `else` or `either` can group outcomes if the continuation accounts for the live places on every incoming path. Workers can recurse and can be lexical functions.
 
@@ -5725,7 +5282,7 @@ A total `fork` has no ordinary unstarted continuation. The Reference interpreter
 - **Lend a view.** The parent may lend live word spans, byte views, shared references and slices through the join. Overlapping readers are allowed. For example, two local references can borrow the same shareable record, or a helper can read a slice and an element of the same vector. Neither worker may edit or take the shared place. Both loans can end on the unstarted path. A writable byte range must be disjoint from the other arm's accesses. [Two readers of one record](../../core/std/tests/sync/results.vive)
 - **Move an owner.** Each transfer needs its own argument slot and a mobile value. A closure can move when all its captures are mobile. Captured places undergo the same checks as explicit arguments. [Resource transfer examples](../../core/bench/concurrency/mobile-buffer/README.md)
 
-For shared references and slices, `sharedElement` requires every reachable field and element to support shared reads. For transfers, Core checks mobility throughout the representation. Both checks follow fields of records and variants and elements of arrays, cells, buffers and sparse slots. A private type or resource opts into immutable access with `derive share` and transfer with `mobile`. Core still checks its fields. A type parameter with no resident field introduces no requirement. Opaque host storage, custom allocators, untyped owners and anchored positions are ineligible for shared reads.
+For shared references and slices, `sharedElement` requires every reachable field and element to support shared reads. For transfers, Core checks mobility throughout the representation. Both checks follow fields of records and variants and elements of arrays, cells, buffers and sparse slots. A resource or a type with restricted construction opts into immutable access with `derive share` and transfer with `mobile`. For example, `pub sealed mobile variant Reply<T> = Empty | Ready value:T` is transferable only when `T` permits transfer. `pub opaque mobile variant` also keeps case inspection in the defining file. Core still checks its fields. A type parameter with no resident field introduces no requirement. Opaque host storage, custom allocators, untyped owners and anchored positions are ineligible for shared reads.
 
 Two byte windows can address disjoint payloads while using the same descriptor, which carries one auxiliary stack of saved words. Every worker receiving that descriptor and every selected callee must leave its stack untouched, including during save, restore, move and bulk cleanup. A worker may use its own private stack. A generic call can publish a `sharedBank` requirement for each shared argument. Core checks it at instantiation. A separately compiled worker reports which argument positions can have their stacks changed.
 
@@ -5733,14 +5290,14 @@ Two byte windows can address disjoint payloads while using the same descriptor, 
 
 A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish `workerSafe` with the procedure's type arguments, or an opaque `selectedCall` for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.
 
-Use `isolated f(inputs, outputs)?` or `if try isolated f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
+Use `isolated invoke f(inputs, outputs)?` or `if try isolated invoke f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
 
-Within an explicit `invoke`, `isolated` or `permit[...]` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
+Within an `invoke` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
 
 To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize `store.file` while the caller holds a guard. [Store guard](../../examples/durable-kv/service/server.vive)
 
 ```vive
-permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)
+permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)
 ```
 
 Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the callee and its arguments. The checker follows selected methods, callbacks and both exits. It rejects an unknown effect or resource and requires a worker-safe callee. For lock ordering, use the separate [deadlock check](#check-locks-joins-and-channels-for-deadlock).
@@ -5756,47 +5313,46 @@ If construction fails, the caller keeps the whole input. After successful constr
 A logical procedure can reserve its own result slot in a fixed `destinations<T>` arena. Given `out:ref<destinations<T>>`, `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` for one vacant index. Pass that exact view with the ticket. Settle it with `slots.fill(out,ticket,item)` to move in the result, or `slots.cancel(out,ticket)` to return the slot to vacancy. Both consume the ticket. After every loan has ended, the owner uses `slots.finish(results,pool)` to recover readable sparse storage. [Core loan rule](../../core/spec/SPEC.md#vc-005) · [Reserve a result slot](../../core/std/sync.md#reserve-a-result-slot)
 
 <a id="s-task-001"></a>
-#### S-TASK-001 - Scoped, copyable results
+#### S-TASK-001 - Scoped calls and observation
 
-A value function returning `Result` can use a task scope when its success value is copyable and its launch error has the single value zero. A scope can occur in a block, branch or loop, with further statements after it. Each launch names the enclosing group and binds an observation of the worker's exact nominal result type. Independently, a public function needs [spawn authority](#s-effect-001) whenever it can reach a launch, even if an early return skips it.
+A `scope` starts one or more children. Each `name := spawn f(inputs)?` binds an observation. An optional `foreground` call ends the launch list and runs on the calling thread. Ordinary statements following the list run after the join. Public callers require [spawn authority](#s-effect-001).
 
-The following fragment launches three children in order. The direct call binding `thousands := digit(d)` immediately after the launches selects a foreground worker because it is independent of every `await`. If that binding is absent, the caller has no foreground worker. [Complete module](../tests/concurrency/scopes/source.vive)
+[Complete example](examples/tasks.vive)
 
 ```vive
-scope digits {
-    units := (spawn digits { return digit(a); })?;
-    tens := (spawn digits { return optional(b); })?;
-    hundreds := (spawn digits { return digit(c); })?;
-    thousands := digit(d);
-    upper := (await hundreds)*100 + thousands*1000;
-    match await tens {
-        Ok(n) => { return Ok(upper + n*10 + (await units)); }
-        Err(e) => { unused := await units; return Err(e); }
-    }
-}
+fn square(x:word):word => x * x
+
+pub fn norm3(a b c:word):word !{spawn}
+  scope
+    first := spawn square(a)?
+    second := spawn square(b)?
+    z := foreground square(c)?
+    x := await first
+    y := await second
+    return x + y + z
 ```
 
-All started workers join before the parent computes `upper`. Each `await` then consumes an observation and yields its result wherever that type is expected. In the `Err` arm the parent consumes `units` before returning, even though the caller needs only the error. The check applies to every ordinary path.
+`norm3(2,3,6)` returns 49. A worker whose square overflows refuses. In either case the parent waits for every started worker.
 
 | Stage | Behavior |
 | --- | --- |
-| Capture | Before the first launch, the parent takes all snapshots and checked loans. A trapping guard here starts no worker. |
-| Launch | Dispatch selects the specialization established for each call. A refusal skips subsequent launches and the foreground worker. The foreground starts only after every launch succeeds. |
-| Join | The parent joins all started workers. If any started worker traps, the parent traps after joining, even if a later launch was refused. Otherwise a launch refusal returns error zero with canonical inactive padding, including for a wider parent result. |
-| Continue | A worker's own `Result` error is ordinary data, even when its representation equals the launch error. Postfix `?` forwards it only when the error type exactly matches the enclosing error type. A trapping continuation can discard unobserved copyable results because all workers have joined. |
+| Prepare | Evaluate the inputs of each call in written order, including the foreground, before any launch. Snapshot scalar reads, reserve loans and check window bounds and separation. An argument failure follows the caller’s refusal policy. Earlier explicit edits remain visible. |
+| Launch | Start the children in order. A denial skips the remaining launches and the foreground. Once all launches succeed, run the foreground concurrently with the children. |
+| Join | Wait for every started worker. Any worker refusal propagates to the caller, even when a later launch was denied. Otherwise a denial enters the optional `else` block following the scope or propagates if there is no handler. Earlier workers may have written to their inputs. |
+| Continue | On complete success, expose the foreground results and the child observations. Returning a variant that represents an application error counts as worker success. [Example](../tests/concurrency/scopes/source.vive) |
 
-**Observation lifetime.** A scope begins with one or more launch bindings. Its continuation can await children in any order, combine results, branch and edit outer values. Each ordinary path must consume every observation exactly once. Branches that rejoin must agree on which observations remain. An outer observation cannot be consumed in a repeating loop or only on the optional side of a short circuit. Before returning, propagating an error, leaving the scope, opening a new task scope or falling through its closing brace, consume every outstanding observation. Lexical identity determines which binding a shadowed name refers to. Scope-local names expire at the closing brace and a later scope may reuse them. Observations cannot be copied, assigned, captured, passed to helpers or returned. The join barrier gives the continuation all its results at once. This profile has no escaping handle, readiness query or independently resumable continuation.
+**Results.** Use `await name` as an expression for one result. Bind several with `x,y := await name`. A standalone `await name` consumes the observation and drops its results. The foreground binds its results directly. For a worker with no results write `foreground f(inputs)?`.
 
-**Capture rules.** The frontend checks capture names and literals against the selected worker's closed, effect-free body. The same rules apply to the foreground and to all callees. A copyable payload can be a scalar, record or outcome with scalar leaves. Each capture gets an independent snapshot with its active tag and defined padding. A shared view must come from one original read-only `Bytes` or `Words` formal. Workers can reuse an incoming `Bytes` value. Lowering creates a separate checked span for each `Words` reader and checks the selected element's domain on access. The host retains the backing until join. This value-function profile excludes provider calls, arbitrary borrowed roots, owning results and nested launches inside a worker. Use a logical procedure for jobs and results that carry mandatory resources.
+**Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
+
+**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with `match parallel`.
 
 <a id="s-task-002"></a>
-#### S-TASK-002 - Disjoint mutable byte-window tasks
+#### S-TASK-002 - Disjoint mutable byte windows
 
-A mutable scope partitions one incoming `edit Bytes` root into adjacent windows. Each worker has one `edit Bytes` input and may write only through its window. In launch order, followed by the optional foreground, the windows must run in increasing or decreasing address order. The lowest begins at zero, each boundary names the same checked binding on both adjacent windows, and the highest ends at the original extent. Empty windows are allowed.
+Workers can edit disjoint windows of a shared mutable byte view. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Empty windows are valid. Shared readers can overlap one another.
 
-For example, a three-worker scope can pass `data[0..low]`, `data[low..high]` and `data[high..end]`, where `end := Number(data.len)` or `end:Number := data.len` binds the original extent. Changing or shadowing the extent invalidates the partition. An ordinary edit parameter passed to a read-only formal retains its original sharing restrictions. The checker follows reads and writes through all loaded callees before issuing Core splits. [Mutable window module](../tests/concurrency/scopes/partition.vive)
-
-All window guards run before dispatch. If the third launch fails, the parent joins the first two workers and recovers full access to the buffer, including their writes. The third window retains its incoming contents. [Launch, join and partial-write tests](../tests/component/test_scoped_tasks.py)
+For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 
 #### Evidence for earlier task profiles
 
@@ -5804,25 +5360,7 @@ The [scalar pair](../tests/concurrency/scalar-pair/README.md), [ordered holdout]
 
 #### Candidate extension for stored observations
 
-The proposed collection and tuple rules let an observation travel through helpers and ordinary collections while its scope retains responsibility for the job. `spawn group { ... }` would return `Result[Observation[T], SpawnError]`. Success registers the child and transfers its declared captures. Refusal leaves the captures with the caller and registers no child. Capture inference follows known uses and callable contracts. It cannot grant shared mutation or transfer a non-mobile value. The scope owns the job even when a helper creates its observation.
-
-A collection holding an observation must keep the scope live through its dependencies. Dropping the observation leaves the scope responsible for its child. `await observation` observes completion under the result policy. A linear result needs an explicit join or recovery operation, or an admitted terminal action owned by the scope. That duty covers completed but unobserved results on error, early return and cancellation. A discardable result needs an explicit discard contract. Runtime capabilities determine task limits, refusal and scheduling. General spawn cannot silently execute a potentially blocking child inline. Traversal has its own [fallback contract](#vc-014).
-
-The following candidate module illustrates the proposed `std.tasks` capability. The grammar probe checks its syntax. If the second spawn refuses, the scope must join the first child and settle its result before returning `Err`. [Candidate source](examples/tasks.vive)
-
-```vive
-module spec.tasks;
-import std.tasks;
-domain Flag = 0..1;
-
-pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
-    scope jobs {
-        left := (spawn jobs { return 1; })?;
-        right := (spawn jobs { return 0; })?;
-        return Ok((await left, await right));
-    }
-}
-```
+Storing a task observation in a collection remains experimental. The scope would need to own every job and settle every unobserved result on error or cancellation. See the [draft proposal](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/spec/SPEC.md#candidate-extension-for-stored-observations).
 
 ## Cancellation and quiescence
 
@@ -5943,16 +5481,6 @@ Imports precede declarations. A qualified name selects a public member of the bo
 
 A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
 
-A value function in a mixed module can import a library that declares only
-domains, records or sums. If `modes` declares `pub sum Mode { Idle, Busy }`,
-its client can write `import modes as m;` and `start() -> m.Mode => Idle();`.
-The compiler checks these declarations with the value functions that
-import them. The capture retains their source for replay. An import
-chain that supplies a place declaration also keeps its physical file
-edges. The compiler checks the types in an intermediate value namespace
-even when the client declares only place functions.
-[Import selection proof](../../proofs/lean/ViveProofs/Imports/Typed.lean)
-
 The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.
 
 **Forwarding.** With `import math.units as u;`, the declaration `pub limited = u.check(limit:10);` binds the scalar formal `limit` to a typed literal. The new public function inherits the target's remaining inputs, result and effects. A repeated formal, unknown name or out-of-range literal refuses admission. With the first import in a standalone file, expose domains used in public contracts with `pub` and expect module-qualified nominal IDs in API metadata. Import-free files use their original unqualified API names.
@@ -6003,21 +5531,20 @@ An optional optimizer summary can say that an index fits a particular view and w
 #### Declaring spawn authority
 
 <a id="s-effect-001"></a>
-**S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Surface value function MAY put `!{spawn}` or `!{}` between its result contract and body. An explicit annotation contributes an `effects` array to the public API and its canonical fingerprint, including an empty array for `!{}`. Omission leaves the field absent. Unknown or duplicate effects, an annotation on a Core binding, or an annotation on an ordinary bodyless function outside a shared package declaration raise `S_EFFECT`. Malformed punctuation is a syntax error.
-
-A shared callable header supplies its advertised grant to a private forwarding implementation. For `leaf = q.id()`, the header must cover the target’s effects, and callers must cover the header’s effects. Further aliases of `leaf` inherit this public bound. A chain of ordinary forwards uses its target’s advertised grant. [Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean)
+**S-EFFECT-001 — Spawn authority.** A public `fn`, `proc` or method that can launch Vive workers MUST declare `!{spawn}`. Write the bound after the result and refusal clauses, before an expression body or provider binding. For example, in `pub fn pair(take a b:Job) -> x y:Value ! a b !{spawn}`, `! a b` returns the jobs on refusal. The separate `!{spawn}` authorizes launch. An inline body keeps the same implicit result with or without the authority bound.
 
 | Declaration | Spawn requirement |
 | --- | --- |
-| Public, no annotation or `!{}` | The body and all transitive calls must be free of spawn requirements. |
-| Public or private, `!{spawn}` | Callers must account for spawn authority even if the current body launches no child. |
-| Private, no annotation | Infer the requirement from the checked call graph. An explicit private annotation sets an upper bound. |
+| Public, no annotation | The declaration grants no spawn authority. |
+| Private, no annotation | Infer authority from the body and the checked call graph. |
+| `!{}` | The body and its callees must require no spawn authority. |
+| `!{spawn}` | Every caller needs spawn authority, even when this implementation never launches. |
 
-A public function MUST declare any spawn authority required transitively. Every originally public declaration MUST retain its explicit or omitted bound across imports and forwarding, including when linking makes its native representation private. Only genuinely private unannotated helpers use private inference. Changing an unrelated private body preserves the selected public API. A body edit uses the parsed body span after the effect annotation.
+A launch in `scope`, `parallel` or a total Core `fork` requires authority. The requirement follows recursive calls, providers with Vive callbacks and method bindings. Selecting a concrete implementation that needs less authority preserves the bound on calls through the method. Calling that implementation directly uses its own contract. A public method that grants no authority cannot bind an implementation that needs it. A missing grant reports `S_EFFECT` at the declaration.
 
-A shared package declaration supplies the callable effect bound, including when the separate implementation is an ordinary function of the same name. For `pub leaf(x:N)->N !{spawn};`, both `implements leaf(x) { return x; }` and `leaf(x:N)->N { return x; }` give callers the declared `!{spawn}` requirement. The ordinary implementation can additionally promise `!{}` for its own body. The checker then rules out task scopes and calls requiring spawn within that body. An implementation that declares `!{spawn}` needs a shared signature that permits it. [Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+Imported and forwarded declarations retain their public bounds. A fixed package promise can shed a spawn requirement. Adding it changes what existing clients are allowed to call. [Core authority rule and proof](../../core/spec/SPEC.md#worker-launch-authority)
 
-The annotation authorizes the source-level interaction. [S-TASK-001](#s-task-001) defines which child executions the value connector admits. Host operations require their own Core grants. The **candidate** general effect system also names finite capabilities such as `alloc`, `io`, `net`, `clock`, `random` and `unsafe`. Its public signatures would declare the full bound, with omission denoting purity. Private effects could be inferred within the bound. Implementations must satisfy the published bound. Progress and external responses require separate guarantees. The proposal leaves dynamic dispatch optional.
+[Worker admission](#vc-008) still checks capture permissions, separation, provider thread safety and joining. Spawn authority says nothing about wait behavior, freedom from deadlock or effects internal to a native provider. Additional source effect names are experimental.
 
 #### Methods and associated types
 
@@ -6040,15 +5567,13 @@ With `import accumulate as lib`, write `impl lib.Accumulate for Total`. Receiver
 
 A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 
-Write `reader.weight(input)?` to pass the place `reader` as the first argument. An explicitly qualified procedure or interface member takes priority. Otherwise Vive tries the written receiver type's procedures, then those of the pointee for a shared reference, then a visible interface bound to the receiver. If these lookups miss, a transparent type alias also admits the ordinary procedures of its fully expanded type. For example, with `type Source = &Decoder`, a `reader:Source` can call `Decoder_weight` through `reader.weight(input)?`. A `Source_weight` procedure or a bound `weight` method still takes precedence. If all type-specific lookups miss, Vive looks for `weight` in the caller's scope. If this lookup also misses, Vive checks the bound namespaces offering `weight`. The declared input must match the receiver after resolving aliases and type arguments. Aliases of the same visible declaration count once, including through packed dependencies. If two distinct procedures match, name the full procedure. Vive selects the method before applying explicit type arguments. For the `Accumulate` implementation above, `total.push<Total,word>(n)?` specifies `Self` and `Item`. With `total.push(n)?`, Vive infers both from the receiver and the other arguments.
+A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
-A package qualifier or a reserved protocol or control namespace cannot
-fall back to a free procedure. For a storage name such as `buffer` or
-`owner`, only an exact [instruction spelling](../../core/Vive/Source/StorageOps.lean)
-prevents that fallback. For example, `owner.advance(n)?` can call a free
-`advance`. The instruction `owner.grow(dst, n)?` keeps both operands.
+Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
 
-The receiver can be a named place or a path through record fields and indexed elements. In `rows[next()?].advance(n)?`, the caller evaluates `next()?` once before `n`, just as in `advance(edit rows[next()?], n)?` when the first input is an edit. Parentheses select a method when a field has the same name. Use parentheses for a receiver call in statement position. If two interfaces match, name the interface. An unconstrained type parameter does not select an implementation. In a generic helper, write `Accumulate.push(edit state,n)?` or add `calls Accumulate: push` to an indented file and write `state.push(n)?`. If the selected procedure declares its first live input as `edit`, a receiver call supplies that edit. For example, `pair.advance(n)?` calls `Pair_advance(edit pair, n)?` when `Pair_advance` declares `edit pair:Pair`. The usual checks for writable storage and conflicting loans still apply. Use `pair:&Pair` to give a procedure read-only access to the record. For this input, `row.pair.read(n)?` borrows `&row.pair` before evaluating `n`. A receiver that is already a shared reference passes through unchanged. Other arguments follow the ordinary call rules. To transfer the receiver, name the procedure and pass `move pair` explicitly. [Imported methods and returned loans](../../core/tests/integration/callable/client.vive)
+With `methods Accumulate.push`, a generic helper can write `state.push(n)?`. The qualified call is `Accumulate.push(edit state, n)?`. Explicit type arguments in `state.push<Total, word>(n)?` specialize the selected procedure. Otherwise Vive infers them from the receiver, its associated types and the arguments.
+
+The receiver can be a named place or a path through fields and indexed elements. Parentheses distinguish a method from a field read. In `rows[next()?].advance(n)?`, the caller evaluates `next()?` once before `n`. An `edit` first input requests exclusive access. A shared reference input borrows the place or passes an existing shared reference through. Both obey the ordinary loan rules. To transfer the receiver, name the function and pass `move` explicitly. [Imported methods and returned loans](../../core/tests/integration/callable/client.vive)
 
 #### Choosing a dynamic implementation
 
@@ -6222,13 +5747,13 @@ An indented declaration can start with `dynamic Name = Interface<Type>` and opti
 
 #### Capturing places in a function
 
-A local `f := fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. `let f = fn ...` gives the same binding. An indented body or an expression body such as `f := fn => count` works too. Without a body, `x := fn`, `x:word := fn` and `let x = fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
+A local `f := fn(x:word):word => x +% count` captures `count` at the function's declaration. The body can also be indented. Without a body, `x := fn`, `x:word := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
-A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
+A stored `f:Transform<word> := fn` with an indented body constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 
-In a logical procedure, `using task:Read := fn { … };` declares a stored
+In a logical procedure, `using task:Read := fn` declares a stored
 function and registers `using task` after construction. The variant
-`using on fail task:Read := fn { … };` registers cleanup only on refusal.
+`using on fail task:Read := fn` registers cleanup only on refusal.
 The callable and its captures must permit disposal and remain live
 on every exit that runs the cleanup.
 Both forms allow `=` in place of `:=`. An indented function body belongs
@@ -6451,7 +5976,7 @@ optional `view` marker requires a host record or a host slice. A
 declaration reads its initializer at that point in the procedure.
 If `view` names the first of two destinations, write a comma as in
 `view, size := pair()?`. To initialize both names from one typed value,
-write `let view x:T = value`.
+bind `view:T := value` followed by `x := view`.
 
 Binding `rows := group.rows` and then `saved := rows` copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the
@@ -6462,7 +5987,7 @@ The application supplies C member paths at export time. Each selection uses its 
 ### Borrow a native allocation
 
 In the module defining a private noncopyable record, declare
-`extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent`.
+`extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent`.
 The final names select distinct `word` fields of the record. Add
 `pub` to make the loan available to callers in other modules.
 The owner stays live on both exits. Only success produces a view.
@@ -6497,11 +6022,11 @@ See the [allocator example](../../core/tests/integration/allocators/pins.vive).
 
 ### C providers and synchronous callbacks
 
-A granted C provider can receive fixed scalars, inline arrays and public C products by value. It writes fresh outputs through staging pointers, and each exit publishes the values its contract declares live. A fresh nominal record of words becomes available with all its fields together on success. A Core foreign leaf with the specific transfer grant can take a whole word buffer on success and retain the input on refusal. The scalar-0 word interface excludes that owner transfer. [Object providers](../../core/tests/integration/object_providers/README.md) · [Record results](../../core/spec/SPEC.md#foreign-word-record-results) · [Core foreign leaves](../../core/spec/SPEC.md#vc-013)
+A granted C provider can receive fixed scalars, inline arrays and public C products by value. It writes fresh outputs through staging pointers, and each exit publishes the values its contract declares live. A fresh nominal record of words becomes available with all its fields together on success. A Core foreign leaf with the specific transfer grant can take a whole word buffer on success and retain the input on refusal. [Object providers](../../core/tests/integration/object_providers/README.md) · [Record results](../../core/spec/SPEC.md#foreign-word-record-results) · [Core foreign leaves](../../core/spec/SPEC.md#vc-013)
 
 The provider must honor layout, valid representations, writable extents, aliasing, retention and the non-unwinding contract. For a `noescape` provider, an initialized `ref<T>` with a C object representation crosses as a const pointer. A `slice<T>` also supplies the element count. Byte descriptors supply the byte count. Borrowed inputs remain live on both exits. Concurrent calls additionally require `threadsafe`. In a logical declaration, `extern c threadsafe noescape` lets a worker lend initialized bytes for the call. One immutable Core `bytes` input can supply two joined workers or two read parameters of a single worker. Each read has its own logical capture. Writable views and owners require exclusive access. [Worker example](../../core/spec/examples/worker-shared-bytes.vive)
 
-Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
+Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape fn walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
 Use `via add_weight(weights, dst)` to bind the named leading parameters to the opaque
 context in declaration order. The first parameter may also be a borrowed byte view or
@@ -6555,32 +6080,28 @@ The C provider may call back zero or more times on the calling thread. It must r
 Use `emit-core-export` to produce Core source for one entry, or `emit-core-exports` to produce a group. A native consumer selects a C symbol and ABI when it admits the resulting Core. For a packaged native library, see [S-BUILD-004](#s-build-004) and the [build guide](../BUILDING.md).
 
 <a id="s-export-001"></a>
-**S-EXPORT-001 - Named callable modules.** For a value function, `--entry` selects the Surface declaration and `--export-name` selects its public Core name. The default Core name is `surface_export`. An explicit name MUST match `[A-Za-z_][A-Za-z_0-9]*` and avoid public procedure names in the supplied provider, including an unused provider. Invalid names or collisions reject before writing the product or its source map. Naming the Core entry preserves the Surface API fingerprint, argument order, results, guards and traps. In `build-lib`, `--export-name` selects the library symbol. [Command options](../../core/Vive/Surface/Driver/Options.lean)
+**S-EXPORT-001 - Named callable modules.** `--entry` selects the public declaration. By default the emitted Core procedure keeps its name. A distinct `--export-name` adds a forwarding tail call with the same frame. The bare name must match `[A-Za-z_][A-Za-z_0-9-]*` and avoid local and imported public procedure names. A generic alias inherits the original type parameters and bounds. An explicit parameter list must match the original. Existing private names in other files do not reserve a public export.
 
+<!-- vive:run -->
 ```sh
-./surface/vive emit-core-export surface/tests/named-exports/left.vive \
-  --entry left --export-name left_entry --calls shared --output /tmp/left.vive
-./surface/vive emit-core-export surface/tests/named-exports/right.vive \
-  --entry right --export-name right_entry --calls shared --output /tmp/right.vive
+output=$(mktemp -d)/reply.vive
+./vive emit-core-export core/tests/integration/compatibility/1.0/reply.vive \
+  --entry answer --export-name reply_answer --output "$output"
+./vive run "$output" reply_answer 1
 ```
 
-A Core client can import these files and call `left_entry` and `right_entry`. Explicitly named shared emission keeps each generated helper private. Helper names MUST avoid the selected public name and public procedures of providers imported into the emitted unit. An unused provider reserves no private helper names. If the public name is `surface_fn_1`, the emitter chooses another helper name. Independent modules can reuse private spellings. Core rejects duplicate public entries and external access to private helpers. The unnamed value export uses its default source, map and helper visibility. [Composition cases](../tests/named-exports/README.md)
+```json
+{"status":"ok","result":103}
+```
 
-For a frame module, the default export name is the original procedure name. A different name adds a forwarding tail call with the same frame. The bare name MUST match `[A-Za-z_][A-Za-z_0-9-]*` and avoid all local and imported public procedure names, including generic names. A generic alias inherits the original type parameters and bounds. An explicit parameter list MUST match the original. Bundle symbols follow the same collision rule. Private names in other files remain available. Relocated file imports resolve to their original targets. At native export, `nativeC export FILE NAME C_SYMBOL` selects the Core entry and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
+The forwarded call returns 103. Resolve any relocated import against its original target. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
 
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
 
 <a id="s-export-002"></a>
-**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select a nonempty ordered list of distinct public entries. You can name a bundled module, such as `std.words`, in place of `FILE`. A new project override invalidates the selection before publication. The command checks the source graph and writes an indexed Core file and source map for each selection. The manifest records each public API, Core entry, call strategy and the source revision. For value entries, `--calls` accepts `inline`, `shared` and `auto`. Each selected signature must satisfy its host ABI, including the declared access for builtin `Bytes` or `Words`. A nominal domain with either spelling stays scalar. [Group planner](../tools/export_groups.py) · [Value export driver](../../core/Vive/Surface/Driver/Request.lean)
+**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select an ordered list of distinct public entries. The [group planner](../tools/export_groups.py) writes Core source and a source map for each entry. The manifest records the source revision, public interfaces and selected Core names.
 
-| Input profile | Default entry in each product | Manifest and admission |
-| --- | --- | --- |
-| Value function | `surface_export` | Top-level `profile` is `scalar-0`, and each `api.profile` names the entry's ABI. `core_admission` is `not-run`. Admit the emitted Core before use. |
-| Frame module | Selected procedure name | `profile` is `frame` and `core_admission` is `checked` for the loaded frame graph. Admit the emitted product for its intended host. |
-
-For a value group, the running compiler checks the providers selected by bundled imports. `--core-library FILE` replaces that selection as in [S-BUILD-003](#s-build-003). Before publication, the provider sources and import targets MUST still match the captured graph. The manifest records its `provider_revision` separately from the Surface `revision`. Generated Core imports the original provider files by relative path. Those files remain dependencies when a consumer admits the products.
-
-Add `--bundle` to name the roots `bundle_entry_0`, `bundle_entry_1` and so on in selection order. The bundle adds `exports.vive`, an ordinary module importing the indexed products. Both the manifest and success response name it in the relative `core_module` field. Value products use private helpers under [S-EXPORT-001](#s-export-001). Frame products forward to the imported source procedures. Each forwarding file imports the builtin protocols used by the selected frame and declares its original grants. To build a native library from the module, use Core's `nativeC export-many` with explicit root and symbol pairs. Emission finishes at Core source. [Group corpus](../tests/export-groups/PLAN.md) · [Read-only group cases](../tests/export-groups/views/CONTRACT.md)
+Add `--bundle` to publish `bundle_entry_0`, `bundle_entry_1` and subsequent roots in selection order. The group includes `exports.vive`, which imports the individual products. The manifest's `core_module` field names this file relative to the output directory. A forwarding product retains the selected entry's builtin protocol imports and required grants. Use `nativeC export-many` with explicit entry and symbol pairs to build native callers. The selected entries must satisfy their target ABI.
 
 **Publishing a group.** The destination MUST be absent, including empty directories and dangling symlinks. Every selection and product MUST validate before reserving the directory. The source bytes and logical import targets MUST still match the checked graph before publication. The command publishes `manifest.json` only after writing all products and completing the final freshness check. A validation failure MUST NOT publish a prefix or overwrite existing contents. An abrupt exit may leave a directory without a manifest. Treat the directory as incomplete and use a fresh destination on retry.
 
@@ -6608,7 +6129,7 @@ floating-point controls before executing either operation. See the
 
 A status-only Core C export in the default pointer ABI returns `bool` without result pointers and spells an empty parameter list `(void)`. Preflight checks the views, and each exit follows its declared write and refusal rules. Surface scalar exports publish scalar words or a tag and payload. The optional Core C11 struct carrier places its call status alongside the word results. A successful call can carry a Surface `Err`. Check the call status before interpreting the outcome tag. [Core host results](../../core/bench/host-results/README.md)
 
-**Calling a Core assembly leaf.** Use `private asm fn` with ordinary typed inputs and results. A leaf can provide several implementations
+**Calling a Core assembly leaf.** Use `asm fn` with ordinary typed inputs and results. A leaf can provide several implementations
 of one checked frame. For example, `target x86_64 cpu.avx512f cpu.avx512cd`
 requires both features at runtime. The first matching alternative in source
 order runs. If none qualifies, the leaf refuses and the caller can take a
@@ -6748,37 +6269,43 @@ To supply a fresh loan to a bound worker, list the public name of the flat borro
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Byte-prefix scans reserve `vv_byte_mismatch` and `vv_byte_word_mismatch`. Raw C providers must avoid `main` and the frame runtime prefix `vv_rt_`. Linking the runtime leaves public names such as `vive_init` available. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
-**Native arithmetic.** A framed declaration such as `private ambient scale f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `private ambient energy f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
+**Native arithmetic.** A framed declaration such as `ambient fn scale = f32.region_expr x0 * from_i32(x1)` permits target arithmetic in a checked loop. The signed input must fit its width. Use `ambient fn energy = f64.region_expr ordered x0 + x1*x1` for an ordered recurrence, including an accumulator stored in a byte view. The target compiler controls multiply-add contraction and the exception flags raised by a comparison in the data pass. For example, a vectorized less-than on a quiet NaN can set `FE_INVALID` while producing 0. Core checks the loop's access bounds and input widths before entering the native region. If those checks cannot establish the required geometry, execution uses the ordinary checked worker. [Native loop arithmetic](../../core/spec/SPEC.md#native-loop-arithmetic)
 
 Private `lrint` and `llrint` expressions return integers under the native rounding environment and target C widths. Core's native module selection and private typed assembly require authority from the declaring module. These are Core target capabilities. [Target admission](../../core/spec/SPEC.md#vc-013)
 
 ### Rust bindings and owned values
 
-The borrowed Rust binding calls the checked native worker and decodes the declared payload on either ordinary exit. It can lend shared or exclusive bytes, word slices, records and strings for the duration of a call. Rust accessors preserve each projection's lifetime. A typed slice and its attached position stay in the worker. A word-facing interface may use internal floating arithmetic subject to Core entry checks. The exposed formals still use their declared host types. [Core host bindings](../../core/spec/SPEC.md#vc-013)
+The borrowed Rust binding calls the checked native worker and decodes the declared payload on either ordinary exit. For a logical function, the tuple follows the selected `->` or `!` list, including returned scalar takes. The binding can lend shared or exclusive bytes, word slices, records and strings for the duration of a call. Rust accessors preserve each projection's lifetime. A typed slice and its attached position stay in the worker. A word-facing interface may use internal floating arithmetic subject to Core entry checks. The exposed formals still use their declared host types. [Core host bindings](../../core/spec/SPEC.md#vc-013)
 
 Core's experimental `nativeOwn` packages a checked graph with explicit grants for opaque Rust values inside ordinary owners, resident loans rooted at a receiver and synchronous incoming `&[u8]`. Admission requires compatible target geometry, live objects, valid borrowed payloads and non-unwinding providers. Moving an owner across threads requires a thread-neutral provider assertion and the transitive Rust bounds. A freestanding anchored or paired record depends on a live view that this host cannot represent, even if the record is disposable. The dependency occupies no runtime field. Surface must retain the dependency or reject the connector.
 
-The owning API offers by-value inputs and `Slot<T>` companions with explicit live or vacant states. Invalid entry occupancy performs no C call or transfer. Once the worker starts, either ordinary exit can consume inputs. Recover occupancy from the selected exit. Private storage placement and C access qualifiers depend on analysis of complete inline footprints, distinct outputs, disjoint backing, pointer origins and address-observing providers. This experiment covers the named Core host path. Surface's scalar-0 ABI stays word-based. [Owning host contract](../../core/spec/SPEC.md#experimental-owning-rust-host) · [Component evidence](../../docs/spec/results/core-owning-host.json)
+The owning API offers by-value inputs and `Slot<T>` companions with explicit live or vacant states. Invalid entry occupancy performs no C call or transfer. Once the worker starts, either ordinary exit can consume inputs. Recover occupancy from the selected exit. Private storage placement and C access qualifiers depend on analysis of complete inline footprints, distinct outputs, disjoint backing, pointer origins and address-observing providers. This experiment covers the named Core host path. [Owning host contract](../../core/spec/SPEC.md#experimental-owning-rust-host) · [Component evidence](../../docs/spec/results/core-owning-host.json)
 
 ## Traversal and parallel work
 
 <a id="vc-014"></a>
 ### VC-014 - Structured traversal preserves access and indices
 
-An [ordinary serial composition](../tests/libraries/scoped-byte-traversal/source.vive)
-uses a count loop and a private edit helper. Each iteration computes the
-original buffer index, checks it against the input extent, and passes a
-call-scoped one-byte window plus that index. A bounds refusal before the call
-does not run the helper. It leaves earlier writes intact. If the helper writes
-and then refuses, that write is visible; when the call returns, the window
-closes and the caller can use the parent again. These are ordinary loop, call
-and loan rules, not whole-range preflight or rollback.
+The [serial byte walker](examples/byte-walk.vive) visits `count` cells
+starting at `first`. Each visit passes the private helper an editable
+one-byte window and the index in the original input. A bounds refusal
+skips the helper and preserves earlier writes. On either ordinary
+return the window closes and the caller can use the full input again.
 
-The [eight-history replay](../tests/libraries/scoped-byte-traversal/QUALIFIED.json)
-checks outcomes, retained writes and native canaries. The separate
-[debugger receiver](../tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
-observes entry and return events on retained O0 builds; final bytes alone do
-not prove how many times the helper ran.
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/byte-walk.vive walk hex:0a141e2832 2 3 3
+```
+
+The helper adds the index plus one to the byte, then refuses at index 3.
+Reference reports `err` and the bytes `[10,20,33,44,50]`. Both writes
+survive. Changing the last argument to 6 lets the final visit write 55
+at index 4.
+
+The [Lean client](../../proofs/lean/checks/TraversalCalls.lean) checks
+the window, callback index and visit order in the selected Reference
+program. The draft walker also has [native observations of eight cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
+at its original revision.
 
 #### Candidate: structured parallel traversal
 
@@ -6811,7 +6338,7 @@ Each `item` is an exclusive single-element loan, not a copied scalar. The parent
 
 Core separately supports serial packed-byte maps with optional reverse source-element visitation and forward destination writes. Each element retains its declared byte order, and reverse maps require separate disjoint views. This Core form adds no Surface syntax or parallel traversal connector.
 
-Core libraries can name a finite set of byte layouts and generate a concrete map for each selected combination. Surface scalar-0 has no byte-map declaration or automatic lowering for this family. [Core layout-family example](../../core/spec/examples/storage-layout-family.vive)
+Core libraries can name a finite set of byte layouts and generate a concrete map for each selected combination. [Core layout-family example](../../core/spec/examples/storage-layout-family.vive)
 
 ## Elaboration and admission
 
@@ -7039,7 +6566,7 @@ lookup uses the stored declaration and its original source location.
 
 Rows in `signatures` are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. For a value function with a stored implementation header, `declaration` locates the implementation in source and archive queries. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
 
-A nonempty checked effect bound appears as `effects`. A package row reports the admitted contract, including a declared spawn bound even if its implementation never spawns. A monomorphic source query includes the checked requirements of private callees. An empty bound, including that of a pure numeric template, omits `effects` in the compact report. The canonical API distinguishes an absent annotation from an explicitly empty one. Callers must satisfy S-EFFECT-001.
+A declared `!{spawn}` appears as `"effects":["spawn"]` even if the implementation never launches. The compact signature report omits `effects` for other declarations. For a private unannotated function, admission infers any requirement from its body. [S-EFFECT-001](#s-effect-001)
 
 | Selection | Result |
 | --- | --- |
@@ -7232,7 +6759,7 @@ When reviewing a change, follow the SF identifier in the first column to the obl
 
 ## Conformance and open boundaries
 
-The [release checks](../../docs/spec/CPU.md#release-checks) run the current value and typed-procedure clients. The grammar probe checks syntax independently. Reference, generated C, provider cases and application recovery are separate observations. The scalar-0 controls and the [root numeric frontend](../../docs/vive/18-domain-frontend.md) keep their own evidence.
+The [release checks](../../docs/spec/CPU.md#release-checks) run the current typed clients and preserved 1.x callers. The grammar probe checks syntax independently. Reference, generated C, provider cases and application recovery are separate observations. The scalar-0 controls and the [root numeric frontend](../../docs/vive/18-domain-frontend.md) keep their own evidence.
 
 The general traversal Plan, device and external completion models have separate entry points and assumptions. The held-out whole-agent cost comparison remains open. A CPU application run cannot establish a general native correctness theorem or complete database parity.
 

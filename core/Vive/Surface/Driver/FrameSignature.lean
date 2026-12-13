@@ -111,12 +111,13 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   { name := target
-    kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
+    kind := if words.head? == some "extern" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
     public_ := !private_
     file := orig.file.getD "<source>"
     line := orig.number, column := orig.column
     typeParams := c.typeParams
+    effects := if c.frame.spawn? == some true then ["spawn"] else []
     parameters := c.inputs.map fun f =>
       let (name,ty) := slot paths f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩

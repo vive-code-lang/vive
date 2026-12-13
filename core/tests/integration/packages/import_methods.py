@@ -69,172 +69,81 @@ def packed_diamond(work):
         invoke(p, "pack", "-o", work / (name + ".vpkg"), error=error)
 
     pack("numbers", "struct Number value:word\ntype Count = Number\n")
-    pack("scoring", "fn Number_score(n:&Number) -> s:word = n.value\n", "numbers")
+    pack("scoring", "pub fn score(n:&Number):word => n.value\n", "numbers")
     pack("adapter", "fn identity(n:word) -> m:word = n\n", "scoring")
-    pack("consumer", "type Counted = Count\nfn score_of(n:Counted) -> s:word = n.score()?\n",
+    pack("consumer", "methods score\ntype Counted = Count\npub fn score_of(n:Counted):word => n.score()?\n",
          "numbers", "adapter")
-
-    # Both branches pack the same full name. Only one exports its receiver spelling.
-    reader = "fn score_of(n:Count) -> s:word = n.score()?\n"
-    for marked, unmarked in (("left", "right"), ("right", "left")):
-        for branch in ("left", "right"):
-            receiver = " for Number" if branch == marked else ""
-            pack("scoring", f"namespace grade{receiver}\nfn score(n:&Number) -> s:word = n.value\n", "numbers")
-            pack(branch, f"fn {branch}_id(x:word) -> y:word = x\n", "scoring")
-        pack("consumer", reader, "left", "right")
-        pack("consumer", reader, unmarked, error="n.score")
 
 
 def receiver_calls(work):
-    source = """struct Counter<T> value:T
+    source = """record Counter<T> value:T derive copy forget
 type Count = Counter<word>
-fn step(edit c:Count)
+type Source = &Count
+pub fn step(edit c:Count)
   c.value +%= 1
-fn read_count<T>(c:&Counter<T>) -> n:T = c.value
+pub fn Counter_value<T>(c:&Counter<T>):T => c.value
+pub fn Count_value(c:&Count):word => 17
+pub fn ref_value(c:&Count):word => 18
+pub fn Source_value(c:&Count):word => 19
 """
-    lib = package(work, "counts", source)
-    app = package(work, "stage", """struct Stage counter:Count
-fn run_stage(x:word) -> n:word
-  let c:Count = .(x)
-  stage := Stage(c)
-  stage.counter.step()?
-  return stage.counter.read_count()?
-""", "counts")
-    indexed = package(work, "stages", """struct Stage counter:Count
-fn run_stage(x:word) -> n:word
+    provider = package(work, "counts", source) / "lib.vive"
+    body = """record Stage counter:Count derive copy forget
+fn read_count(src:Source):word => src.value<word>()?
+pub fn run_stage(x:word):word
   let stages:Stage[1] = ..0
   stages[0].counter.value = x
   stages[0].counter.step()?
-  return stages[0].counter.read_count()?
-""", "counts")
-
-    args = ("run", "--entry", "run_stage", "--inputs", "7")
+  return read_count(&stages[0].counter)?
+"""
+    app = package(work, "stages", "methods step\n" + body, "counts")
 
     def check(expected, cache="cache"):
-        for client in (app, indexed):
-            assert invoke(client, *args, cache=cache)["result"] == expected
+        assert invoke(app, "run", "--entry", "run_stage", "--inputs", "7", cache=cache)["result"] == expected
 
     check(8)
-    (lib / "lib.vive").write_text(source + "fn Counter_step(edit c:Count)\n  c.value +%= 5\n")
-    for cache in ("cache", "cold"):
-        check(12, cache)
-
-    impl = """interface Adjust
+    extra = """pub fn Counter_step(edit c:Count)
+  c.value +%= 5
+interface Adjust
   fn step(edit self:Self)
+fn adjust(edit c:Count)
+  c.value +%= 2
 impl Adjust for Counter<word>
   step = adjust
 """
-    source += "fn adjust(edit c:Count)\n  c.value +%= 2\n"
-    (lib / "lib.vive").write_text(source)
-    check(8)
-    (lib / "lib.vive").write_text(source + impl)
-    for cache in ("cache", "cold-bound"):
-        check(9, cache)
-    (lib / "lib.vive").write_text(source + impl + impl.replace("Adjust","Advance"))
-    for cache in ("cache", "cold-conflict"):
-        for client in (app, indexed):
-            invoke(client, cache=cache, error="ambiguous method 'step'")
-
-    # Explicit types specialize the selected method. Publishing an interface
-    # must still displace a free procedure in an unchanged cached caller.
-    for client in (app, indexed):
-        path = client / "lib.vive"
-        path.write_text(path.read_text().replace(".step()", ".step<Count>()")
-                        .replace(".read_count()", ".score<Count,word>()"))
-    methods = source + impl + "fn score<A,B>(c:&A) -> :word = 31\n"
-    (lib / "lib.vive").write_text(methods)
-    check(31)
-    (lib / "lib.vive").write_text(methods + """interface Reader
-  type Output
-  fn score(self:&Self) -> :Output
-impl<T> Reader for Counter<T>
-  type Output = T
-  score = read_count
-""")
+    provider.write_text(source + extra)
+    for cache in ("cache", "cold"):
+        check(8, cache)
+    client = app / "lib.vive"
+    client.write_text("methods Adjust.step\n" + body)
     check(9)
-    check(9, "cold-explicit")
+    client.write_text(body)
+    check(12)
+    provider.write_text(source)
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="no method 'step' selected")
 
-    (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
-private fn grow_to(edit data:buffer<u8>, size:word)
-  buffer.reserve data size ?
-fn run_stage(buffer:word) -> n:word
-  let owner:buffer<u8>
-  buffer.init(owner,0)?
-  on fail drop(owner)
-  owner.grow_to(buffer)?
-  n = owner.capacity
-  drop owner
-""")
-    assert invoke(app, *args)["result"] == 7
-    (app / "lib.vive").write_text("""private fn retire(take c:Count)
-  drop(c)
-fn close_counter(take c:Count)
-  c.retire()?
-""")
-    invoke(app, error="Pass 'move c'")
-
-
-def receiver_namespaces(work):
-    storage = "struct Counter<T> value:T\ntype Count = Counter<word>\n"
-    step = "fn step(edit c:Count)\n  c.value +%= 1\n"
-    package(work, "counted", storage + "namespace amber for Count\n" + step)
-    rival = package(work, "rival", "namespace blue\n" + step, "counted")
-    source = """type Local = Count
-fn stage(x:word) -> n:word
-  let c:Local = .(x)
-  c.step()?
-  return c.value
-"""
-    scoped = """namespace tally
-private fn amber_step(edit c:Count)
-  c.value = 99
-"""
-    app = package(work, "usingcounts", scoped + source, "counted", "rival")
-    args = ("run", "--entry", "stage", "--inputs", "7")
-    assert invoke(app, "run", "--entry", "tally_stage", "--inputs", "7")["result"] == 8
-    (rival / "lib.vive").write_text("namespace blue for Count\n" + step)
-    for cache in ("cache", "cold-rival"):
-        invoke(app, cache=cache, error="ambiguous method 'step'")
-    (app / "lib.vive").write_text(source.replace("c.step()", "amber_step(edit c)"))
-    assert invoke(app, *args)["result"] == 8
-    (app / "lib.vive").write_text(step.replace("+%= 1", "+%= 3") + source)
-    assert invoke(app, *args)["result"] == 10
-    (app / "lib.vive").write_text("""namespace blue for Count
-private finish(take c:Count)
-  drop(c)
-namespace
-fn close(take c:Count)
-  c.finish()?
-""")
-    invoke(app, error="Pass 'move c'")
-
-    # A bare type parameter offers a method on every receiver, even when
-    # another provider uses a closed type.
-    generic = "namespace fallback for T\nfn step<T>(c:T) -> :word = 31\nnamespace\n"
-    probe = package(work, "fallback", generic + "fn stage(x:word) -> n:word = x.step()?\n", "counted")
-    assert invoke(probe, *args)["result"] == 31
-    (probe / "lib.vive").write_text(generic + source)
-    invoke(probe, error="ambiguous method 'step'")
+    # An unused selection still binds a name at its declaration.
+    client.write_text("methods step, Counter_value as step\n" + body)
+    invoke(app, error="already selects 'step'")
+    provider.write_text(source + extra)
+    client.write_text("methods Adjust.step\npub fn answer():word => 42\n")
+    invoke(app)
+    provider.write_text(source)
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="unknown method 'Adjust.step'")
 
 
 def qualified_receivers(work):
-    service = package(work, "measures", """type Count = word
-namespace grade for Count
-fn score(n:Count) -> :word = n +% 1
-""")
-    body = "fn value(n:word) -> :word = n.score()?\n"
-    imports = "import measures as left\nimport measures as right\n"
+    service = package(work, "measures", "pub fn grade(n:word):word => n +% 1\n")
+    body = "pub fn value(n:word):word => n.score()?\n"
+    imports = "import measures as left\nimport measures as right\nmethods right.grade as score\n"
     app = package(work, "graded", imports + body, "measures")
     for p in (service, app):
         with (p / "vive.toml").open("a") as f:
             f.write(f'[[module]]\nname="{p.name}"\ncore=["lib.vive"]\n')
     assert invoke(app, "run", "--entry", "graded.value", "--inputs", "7")["result"] == 8
-    (app / "lib.vive").write_text(body)
-    invoke(app, error="S_IMPORT")
-    (app / "lib.vive").write_text(imports + body)
-    provider = service / "lib.vive"
-    provider.write_text(provider.read_text().replace("fn score(", "private fn score("))
-    invoke(app, error="S_IMPORT")
+    (service / "lib.vive").write_text("private fn grade(n:word):word => n +% 1\n")
+    invoke(app, error="unknown method 'right.grade'")
 
 
 def projected_inputs(work):
@@ -267,5 +176,5 @@ fn sample(n:word) -> r:word = code(n, Counter(n))?
 
 
 if __name__ == "__main__":
-    run(qualified_selections, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
+    run(qualified_selections, explicit_selections, packed_diamond, receiver_calls,
         qualified_receivers, projected_inputs, conversion_input)

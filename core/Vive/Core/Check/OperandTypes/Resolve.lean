@@ -22,7 +22,7 @@ theorem Matched.resolve (m : Matched d g) (tickets : RootNames d g) (width : d.d
   have size : (d.decl.slots.map (·.name)).length = g.slots.size := by simp [width]
   unfold resolveOp
   repeat' first
-    | simp only [pure_bind,bind_pure,present m.integers,present m.lane,present m.scalars,standard size,backing size,
+    | simp only [pure_bind,bind_pure,present m.typedIntegers,present m.lane,present m.scalars,standard size,backing size,
         m.ordinary tickets origin lookup]
     | split
     | exact ensures_throw _

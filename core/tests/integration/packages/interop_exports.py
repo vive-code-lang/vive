@@ -17,7 +17,7 @@ def native_returns(tmp):
     original = lib.read_text()
     lib.write_text(original.replace('.code(const Key*) value', '.code value'))
     invoke(project, cache, 'check', error='requires one typed pointer')
-    lib.write_text(original.replace('noescape selected', 'selected'))
+    lib.write_text(original.replace('noescape fn selected', 'fn selected'))
     invoke(project, cache, 'check', error='retained noescape word input')
     lib.write_text(original.replace('written used:word', 'written used:i32'))
     invoke(project, cache, 'check', error='C length result requires a word')
@@ -54,7 +54,7 @@ record Item repr C tag:u8 count:word derive copy forget
 interface Visitor
   fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
 dynamic Observer = Visitor
-extern c noescape tally(item:ref<Item>, count:word) -> seen:word = host_tally
+extern c noescape fn tally(item:ref<Item>, count:word) -> seen:word = host_tally
 private fn add_count(item:ref<Item>, count:word) -> seen:word = tally(item, count)?
 fn total(items:slice<Item>) -> seen:word
   acc = 0

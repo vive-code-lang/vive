@@ -2,6 +2,7 @@
 import ../../../std/owned_hash_map.vive
 import ../../../std/owned_vector.vive
 
+methods map_intern_row as intern_row, map_len as len, vector_push_reserved as push_reserved
 private mobile record Row align 64 allocator c pool_alloc pool_free tag:PackedBytes
 
 private fn stamp(value:word) -> out:PackedBytes

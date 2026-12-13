@@ -19,7 +19,7 @@ def closing (layout : Layout) (r : String) := Vive.Source.codeBoundary layout.is
 
 def resume (layout : Layout) (stop : Nat) := if layout.isSome then stop else stop + 1
 
-private theorem header_eq : rawHeader lines pos = (tokens lines[pos]!).drop 1 := by
+private theorem header_eq : rawHeader lines pos = (Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1 := by
   unfold rawHeader
   rw [getElem!_def]
   cases lines[pos]? <;> rfl
@@ -111,8 +111,8 @@ def dataRows (layout : Layout) (stop : Nat) (attrs : Bool) (schema : ExpandedRow
   if layout.isSome then entries else (headerRows attrs schema ++ entries).push ⟨"end",{number:=stop+1}⟩
 
 /-- A requested lookup has the ordinary plan on the projected schema and rows. -/
-def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTypes) (data intro_ : Array ExpandedRow) :=
-  let header : ExpandedRow := ⟨String.intercalate " " (published words),{number}⟩
+def Intro (path : String) (words : List String) (exported : Bool) (number : Nat) (types : ColumnTypes) (data intro_ : Array ExpandedRow) :=
+  let header : ExpandedRow := ⟨String.intercalate " " (published words exported),{number}⟩
   if ((Vive.Source.codeParts words).1.drop 2).contains "lookup" then
     ∃ labels : Array String, Lookup.Expansion (Lookup.block path ((#[header] ++ data).map (·.text)) 0 (Thunk.pure types))
       labels.toList ∧ intro_ = labels.map fun text => {header with text}
@@ -135,7 +135,7 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     Contributions ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path fs index.codes lines (indent schema) (inputs selected) expanded ∧
     (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
     let data := dataRows layout stop attrs schema entries
-    Intro path ((tokens lines[pos]!).drop 1) (pos+1) index.types data intro_ ∧ out = intro_.toList ++ data.toList
+    Intro path ((Vive.Source.catalogWords lines[pos]!.toSubstring).drop 1) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) index.types data intro_ ∧ out = intro_.toList ++ data.toList
 
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
     index.stop = previous.size := by
@@ -176,7 +176,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
   rw [← rows] at each
   let entries := if lexical selected then byName raw else raw
   let data := dataRows layout stop attrs schema entries
-  have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (pos+1) index.types data i) :
+  have done (i : Array ExpandedRow) (title : Intro path (rawHeader lines pos) (Vive.Source.RowHead.begins lines[pos]!.toSubstring ["pub"]) (pos+1) index.types data i) :
       Expansion path lines pos previous fs books index (resume layout stop) (i ++ data).toList := by
     rw [header_eq] at title
     refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_next ..,live,rfl,

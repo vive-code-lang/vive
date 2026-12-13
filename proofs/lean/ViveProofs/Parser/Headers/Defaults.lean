@@ -99,7 +99,7 @@ inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → P
       Places known s {known with defaultType := some type_} t
   | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
       (fields : Groups ["<eof>"] .places {} (declarationGroups (advance s)) xs t) (add : Extension known.named xs table) :
-      Places known s {known with named := table} t
+      Places known s (Vive.Surface.Frame.Logical.addPlaces known xs table) t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
   simp [placeDefaults,namedDefaults,addDefaults,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]

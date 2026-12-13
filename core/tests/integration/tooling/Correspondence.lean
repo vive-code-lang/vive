@@ -92,11 +92,11 @@ private def wire := "module wire;
 fn checksum(src:bytes) -> sum:word { return src[0]?; }
 fn reply(edit dst:mutbytes, status:word) {
   dst.u16le[0] = status;
-  dst.u16le[2] = 0;
-  dst.u64le[4] = 0;
+  dst.u16le[@2] = 0;
+  dst.u64le[@4] = 0;
 }
 pub fn respond(src:bytes, size:word, edit dst:mutbytes) {
-  expected = src.u32le[size]?;
+  expected = src.u32le[@size]?;
   if try checksum(src[0,size],crc) {
     guard expected == crc;
     invoke reply(dst,crc)?;

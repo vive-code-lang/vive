@@ -1,10 +1,10 @@
-private proc score in n:word answer?:word ok = answer err =
+proc score in n:word answer?:word ok = answer err =
   lt n 9 ?
   set answer n
   return ok
 end
 
-private proc build<T> in tag:T val n:word score?:word extra?:word trace?:word ok = score extra trace err = trace
+proc build<T> in tag:T val n:word score?:word extra?:word trace?:word ok = score extra trace err = trace
   stage results
   add n n 1
   set score 7
@@ -22,7 +22,7 @@ refused:
   return err
 end
 
-proc root in n:word value?:word ok = value err =
+pub proc root in n:word value?:word ok = value err =
   locals tag:word first?:word second?:word trace?:word
   set tag 0
   call build<word> tag n first second trace -> got failed
@@ -36,7 +36,7 @@ failed:
   return ok
 end
 
-proc main in value?:word ok value err -
+pub proc main in value?:word ok value err -
   locals input:word success?:word refused?:word
   set input 2
   call root input success ?

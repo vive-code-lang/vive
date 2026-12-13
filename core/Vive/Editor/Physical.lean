@@ -277,16 +277,13 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
 def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
   let row := doc.row call.origin.number
   let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
-  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else row
+  let row := if row[0]?.any (fun t => t.text == "asm" || t.text == "ambient") then row.eraseIdx! 0 else row
   if row[0]?.any (·.text == "extern") then
     let words := Surface.Frame.rowTemplate row
-    -- Provider modifiers are optional. Their reader expects a concrete
-    -- identifier immediately after the last modifier.
-    let modes := words.map fun t => if t.text.contains '{' then {t with text := target} else t
-    let i := if words[1]?.any (·.text == "c") then (Surface.Frame.Logical.providerMode modes).1 else 2
-    if let some t := words[i]? then return t.text
+    if let some i := Surface.Frame.Logical.providerHead? words then
+      if let some t := words[i+1]? then return t.text
   let i := Surface.Frame.Logical.nameIndex row
-  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "ambient") && row[i]?.any (·.column ≥ call.origin.column) then
+  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "proc") && row[i]?.any (·.column ≥ call.origin.column) then
     let (stop,t) := Surface.Frame.Template.entry row i
     unless row[stop]?.any (·.text == ".") do return t.text
   return (call.frame.member.map (·.name)).getD target

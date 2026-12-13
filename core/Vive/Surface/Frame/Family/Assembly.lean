@@ -42,7 +42,7 @@ def directive (line : String) (pad indent : Nat) (keep : Margin) :=
 /-- At a declaration margin only an assembly declaration can open an
     instruction block. Leave all other declarations on their usual path. -/
 def leafEnd? (lines : Array String) (i : Nat) (head := lines[i]!.toSubstring) : Option Nat := do
-  guard (Source.RowHead.begins head ["private","asm"])
+  guard (Source.RowHead.begins head ["asm"])
   let stop := FamilyBody.next lines (fun s =>
     s.trimLeft.front == 'e' && Source.lineTokens s.toSubstring == ["end"]) (i+1)
   guard (lines.any (fun s => FamilyDirective.control s.toSubstring.trimLeft) (i+1) stop)
@@ -110,7 +110,7 @@ def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
     let row := line.toSubstring.trimLeft
     let head := (row.takeWhile fun c => !c.isWhitespace).toString
     FamilyBody.content line && row.front != '|' &&
-      !["private", "target", "clobber", "operand", "instructions", "..body"].contains head
+      !["asm", "target", "clobber", "operand", "instructions", "..body"].contains head
 
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
   let d := {u.family with indent := p.indent}

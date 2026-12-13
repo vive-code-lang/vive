@@ -80,7 +80,7 @@ class AdapterTests(unittest.TestCase):
                     begin = f"private proc {name} {signature}\n"
                     start = restored.index(begin)
                     stop = restored.index("\nend\n", start) + len("\nend\n")
-                    old = (f"private foreign trusted nounwind proc {name} c "
+                    old = (f"extern c proc {name} = "
                            f"{family}_{name[4:]} {signature}\n")
                     restored = restored[:start] + old + restored[stop:]
                 self.assertEqual(restored, source)

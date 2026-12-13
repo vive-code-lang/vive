@@ -42,8 +42,8 @@ proc settle in item:word h:word ok h err h
   return ok
 end
 ''')
-clocks='''private foreign trusted nounwind proc begin_time c clone_clock_start in kind:word ok = err =
-private foreign trusted nounwind proc end_time c clone_clock_stop in kind:word ok = err ='''
+clocks='''extern c proc begin_time = clone_clock_start in kind:word ok = err =
+extern c proc end_time = clone_clock_stop in kind:word ok = err ='''
 objects=[]
 for kind in ('word','held'):
     s=render(out,borrowed=options.borrowed,word=kind=='word',clocks=clocks)

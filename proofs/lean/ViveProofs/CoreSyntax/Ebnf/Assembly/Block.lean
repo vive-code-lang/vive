@@ -12,7 +12,7 @@ open Vive.Core (Line)
 def content (src : List Line) := src.flatMap fun ln => ln.words ++ ["\n"]
 def finish := ["end","\n"]
 def words (name : String) (s : Segments) (body : List Line) :=
-  atoms ["private","asm","proc",name] ++ (s.groups ++ atoms (content body ++ finish))
+  atoms ["asm","proc",name] ++ (s.groups ++ atoms (content body ++ finish))
 
 private theorem unpack (ws : List String) : (atoms ws).flatten = ws := by
   induction ws with
@@ -20,7 +20,7 @@ private theorem unpack (ws : List String) : (atoms ws).flatten = ws := by
   | cons x _ ih => exact congrArg (x :: ·) ih
 
 theorem original (s : Segments) (body : List Line) :
-    (words name s body).flatten = ["private","asm","proc",name] ++ s.words ++ ["\n"] ++ content body ++ finish := by
+    (words name s body).flatten = ["asm","proc",name] ++ s.words ++ ["\n"] ++ content body ++ finish := by
   simp [words,unpack,Segments.flatten]
 
 private theorem newline : Accepts g nl ["\n"] := .token rfl
@@ -60,7 +60,7 @@ theorem Rules.derives (r : Rules g) (n : Header.Name name) (f : Segments.Forms s
   have lit (w : String) : Grouped g (.literal w) [[w]] := .literal (beq_self_eq_true _)
   apply Derives.ref (r.forms "storage-assembly" block (by simp [shapes]))
   have worker := Derives.seq (lit "proc") (Derives.seq id (Derives.seq sig body))
-  have start := Derives.seq (lit "private") (Derives.seq (lit "asm") worker)
+  have start := Derives.seq (lit "asm") worker
   exact start
 
 end ViveProofs.CoreSyntax.Ebnf.Assembly
