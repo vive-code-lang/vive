@@ -317,6 +317,16 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | `vector_truncate` / `vector_clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
 | `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
+For length at most capacity, both below $2^{64}$, the
+[reserved insertion model](../Vive/Core/Reference/Library/Collection/Dense/Insert/Model.lean)
+specifies the exact resulting sequence and tracks the offered item on both
+exits. Reserved push takes at most two Reference steps. Reserved insertion
+takes at most $8+4k$ for $k$ shifted residents. Both leave memory unchanged.
+The [ordinary operations](../Vive/Core/Reference/Library/Collection/Dense/Insert/Growth.lean)
+also account for any capacity request. An invalid insertion index refuses
+before allocation. Their selected Reference bounds are $14$ for push and
+$24+4k$ for insertion.
+
 Use `vector_release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
 
 In a [batch of pinned windows](../tests/integration/allocators/pins.vive),

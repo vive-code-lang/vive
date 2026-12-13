@@ -3,11 +3,11 @@ import ViveProofs.Libraries.Authored.Catalog.Projection
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
-import Vive.Core.Reference.Library.WordVector.Insert.Reader
 import Vive.Core.Reference.Library.WordVector.Erase.Reader
 import Vive.Core.Reference.Library.WordVector.Transfer.Reader
 import Vive.Core.Reference.Library.BufferRepeat.Resize.Reader
 import Vive.Core.Reference.Library.Compaction.Clear
+import Vive.Core.Reference.Library.Collection.Dense.Insert.Indexed
 import Vive.Core.Reference.Library.WordVector.Dedup.Reader
 import Vive.Core.Reference.Library.WordVector.Capacity.Reader
 
@@ -35,10 +35,6 @@ def capacity (q : WordVector.Capacity.Operation) (result : String) :=
     result "Refuses unrepresentable size or denied growth, retaining the original vector"
     "Retains all items in order and the scalar arguments; tracks the exact held count and request history"
     "constant" (q.spec true) (fun p proc => WordVector.Capacity.worker? p proc q)
-def insert (q : WordVector.Insert.Operation) (n : Nat) (result : String) :=
-  project (model "Insert.Operation.spec" result "Refuses an invalid index, unrepresentable growth or denied allocation"
-    "Consumes the item on success. Retains all arguments on refusal, with the exact allocation history"
-    "suffix length") (scalar n false [n-1]) q.spec (fun p => WordVector.Insert.cases_ p q)
 def edit (q : WordVector.Edit.Operation) (layout : Layout) (result refusal : String) :=
   project (model "Edit.Operation.spec" result refusal (if q=.release then "Consumes the vector and releases its capacity"
     else "Retains capacity and memory, preserving the owner on refusal") "input length")
@@ -68,6 +64,21 @@ def trim :=
     "Retains the prefix and releases the excess in order from front to back" "Always succeeds"
     "Retains capacity and the length input" "removed residents"
     Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?
+def offer (indexed reserved : Bool) :=
+  let input := "A vector with length ≤ capacity < 2^64 and an offered item"
+  let success := if indexed then "Inserts the offer at the given boundary and shifts the suffix right"
+                 else "Appends the offered item"
+  let invalid := if indexed then "An index past the end refuses before allocation. " else ""
+  let frame := "Consumes the offer on success. Refusal preserves all inputs. "
+  if reserved then
+    rule "Vive.Core.Reference.Library.Collection.Dense.Insert.spec" input success
+      (invalid ++ "Refuses a full vector") (frame ++ "Capacity and memory stay unchanged.") "shifted residents"
+      (Library.Collection.Dense.Insert.spec indexed) (Library.Collection.Dense.Insert.reserved? indexed)
+  else
+    rule "Vive.Core.Reference.Library.Collection.Dense.Insert.ordinary" input success
+      (invalid ++ "Refuses unrepresentable growth or denied allocation")
+      (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
+      (Library.Collection.Dense.Insert.ordinary indexed) (Library.Collection.Dense.Insert.ordinary? indexed)
 def clear :=
   rule "Vive.Core.Reference.Library.Compaction.Truncate.clear"
     "A buffer of disposable residents"
@@ -101,8 +112,10 @@ def get : Registry
   | "vector_reserve_exact",[.word] => some (capacity .reserveExact "Ensures room for the live items plus an additional count using exact growth")
   | "vector_shrink_to",[.word] => some (capacity .shrinkTo "Shrinks the allocation without going below the length or the minimum")
   | "vector_shrink_to_fit",[.word] => some (capacity .shrinkToFit "Trims the allocation to the live length")
-  | "vector_push",[.word] => some (insert .push 2 "Appends the word at the end")
-  | "vector_insert",[.word] => some (insert .insert 3 "Inserts the word at the selected position, shifting the suffix right")
+  | "vector_push",[_] => some (offer false false)
+  | "vector_insert",[_] => some (offer true false)
+  | "vector_push_reserved",[_] => some (offer false true)
+  | "vector_insert_reserved",[_] => some (offer true true)
   | "vector_remove",[.word] => some (erase .remove 2 "Returns and removes the selected word, shifting the suffix left")
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear

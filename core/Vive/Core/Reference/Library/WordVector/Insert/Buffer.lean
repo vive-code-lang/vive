@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Collection.Dense.Insert.Model
 import Vive.Core.Reference.Library.WordVector.Edit.Storage
 
 /-! To insert into a reserved window, each exchange stores the carried
@@ -23,24 +24,11 @@ theorem Valid.insert (ok : v.Valid) (spare : v.len < v.cap) (i x) : (v.insert i 
 theorem insert_end (v : Buffer) (x) : v.insert v.len x = v.push x := by
   simp [insert,len,push,←Array.length_toList,←Array.push_toList]
 
-private theorem carry (xs : List α) (i : Nat) (hit : i < xs.length) (x : α) :
-    (xs.set i x).take (i+1) ++ xs[i] :: (xs.set i x).drop (i+1) = xs.take i ++ x :: xs.drop i := by
-  induction xs generalizing i with
-  | nil => simp at hit
-  | cons w xs ih =>
-    cases i with
-    | zero => rfl
-    | succ i =>
-      have lt : i < xs.length := by simpa using hit
-      simpa using congrArg (w :: ·) (ih i lt)
-
 theorem carried (hit : i < v.len) (x : UInt64) :
     (v.replace i x).insert (i+1) (v.get i) = v.insert i x := by
   have h : i < v.items.size := hit
-  have eq := carry v.items.toList i (by simpa) x
-  simp only [insert,replace,get,getElem!_pos v.items i h,Array.set!_eq_setIfInBounds,
-    Array.setIfInBounds,dif_pos h,Array.toList_set]
-  rw [←eq]; rfl
+  simp only [insert,replace,get,getElem!_pos v.items i h,Array.set!_eq_setIfInBounds,Array.setIfInBounds,dif_pos h]
+  exact congrArg (fun items => {v with items}) (Collection.Dense.Insert.carried h x)
 
 theorem put (src : Holds f i v) (item : liveAt f j = .ok (.word x)) (spare : v.len < v.cap) :
     runOp policy f m (.put i j) =
