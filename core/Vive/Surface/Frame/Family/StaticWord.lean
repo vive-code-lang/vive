@@ -25,6 +25,11 @@ def checked (path : String) (site : Site) (v : Int) : Except String Int :=
   if 0 ≤ v && v < UInt64.size then .ok v
   else failAt path site "S_SYNTAX" "static value is outside word"
 
+/-- The logical parser exposes integer endpoints as ordinary literals.
+    Leave a floating endpoint available for a subsequent raw bit selector. -/
+def scalarEndpoint? (ty : String) (key : NumericMember) :=
+  (scalarMember? Core.TypeExpr.builtinAtom ty key).filter (fun value => value matches .integer ..)
+
 /-- At expansion time a type can come from an enclosing row. Only
     built-in scalar names are available before declaration resolution. -/
 def endpoint? (e : Expr) : Option Int := do
@@ -86,6 +91,35 @@ def Hint.resolve (path : String) (op : Token) (context : Option Core.IntRep) : H
   | .conflict x y => failAt path op.toSite "S_SYNTAX" s!"convert {x} and {y} to a common integer type"
 
 def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
+
+def Hint.rep : Hint → Core.IntRep
+  | .fixed _ r => r
+  | .literal signed => ⟨signed,.u64⟩
+  | .conflict .. => ⟨false,.u64⟩
+
+def Hint.type : Hint → String
+  | .fixed name _ => name
+  | h => typeName h.rep
+
+/-- An interval supplies a peer to untyped arithmetic. A set checks
+    completed values in the subject's signed representation or as words. -/
+def inputHint (op : Token) (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
+  if h : op.text = "in []" ∧ 0 < args.size then
+    let r := (arg ⟨0,h.2⟩).rep
+    return if r.signed then .fixed r.spelling r else .fixed "word" ⟨false,.u64⟩
+  if (inclusiveRange? op.text).isSome then
+    let hints := Array.ofFn arg
+    let shapes : RecordShapes := {}
+    let some peer := shapes.intervalPeer? args (hints.map Hint.type)
+      | return .fixed "word" ⟨false,.u64⟩
+    let context := Hint.fixed peer ((integer? peer).getD ⟨false,.u64⟩)
+    let subject := match hints[0]? with
+      | some h@(.fixed ..) => h
+      | _ => context
+    for h in hints.push context do
+      if let conflict@(.conflict ..) := subject.join h then return conflict
+    return context
+  return result
 
 def checkRep (path : String) (site : Site) (r : Core.IntRep) (n : Int) : Except String Int :=
   if r == ⟨false,.u64⟩ then checked path site n
@@ -149,13 +183,24 @@ def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token
       return mask ||| (← memberMask path book.text op group args[i.val] (fun _ => arg i))) 0
   return .ofNat bits
 
+def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
+  let .name t := e | failAt path e.site "S_SYNTAX" "expected a byte literal"
+  match Core.ByteLiterals.decode t.text with
+  | .error msg => failAt path t.toSite "S_SYNTAX" msg
+  | .ok bytes => return if bytes.any (fun b => (b.toNat : Int) == x) then 1 else 0
+
 def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int :=
   if op.text == "maskof" then applyMask books path op args arg
+  else if h : op.text = "in bytes" ∧ args.size = 2 then do
+    byteMember path (← arg ⟨0, by omega⟩) args[1]
   else applyWord path op args.size arg
 
 def callContext (op : Token) (rep : Core.IntRep) (i : Nat) : Option Core.IntRep :=
-  if op.text == "if word" && i != 0 then some rep else integer? op.text
+  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some rep else integer? op.text
+
+def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
+  if op.text == "in []" then value >>= checkRep path e.site r else value
 
 /-- Determine operand widths once, then evaluate only selected paths. -/
 structure Plan where
@@ -190,10 +235,11 @@ def binary (path : String) (op : Token) (a b : Plan) : Plan :=
 def call (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
   let inputs := Vector.ofFn children
-  let h := callHint op args.size fun i => (inputs.get i).hint
+  let hints := fun i => (inputs.get i).hint
+  let h := callHint op args.size hints
   ⟨h,fun ctx => do
-    let r ← h.resolve path op ctx
-    applyCall books path op args fun i => (inputs.get i).run (callContext op r i)⟩
+    let r ← (inputHint op args hints h).resolve path op ctx
+    applyCall books path op args fun i => memberLimit path op args[i.val] r ((inputs.get i).run (callContext op r i))⟩
 
 def plan (books : DeclarationFamily.BookSource) (path : String) : Expr → Plan
   | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite (ctx.getD ⟨false,.u64⟩) n⟩
@@ -210,11 +256,6 @@ decreasing_by
     | decreasing_tactic
     | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
         (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
-
-def Hint.rep : Hint → Core.IntRep
-  | .fixed _ r => r
-  | .literal signed => ⟨signed,.u64⟩
-  | .conflict .. => ⟨false,.u64⟩
 
 def eval (path : String) (site : Site) (p : Plan) : Except String Int := do
   checkRep path site p.hint.rep (← p.run none)
@@ -251,6 +292,8 @@ def isBoolean (e : Expr) (closed := false) : Except Site Bool :=
   match e with
   | .boolean .. => pure true
   | .literal .. => pure false
+  | .name t | .field (.name t) _ =>
+    if closed && !Core.ByteLiterals.quoted t.text then throw e.site else pure false
   | .unary op x => do
     let b ← isBoolean x closed
     if op.text == "!" && !b then throw x.site
@@ -293,7 +336,7 @@ def setMember (path : String) (e : Expr) : Except String Int := do
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Constant := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true, scalarEndpoint?}
   match isBoolean e with
   | .ok b =>
     let p := plan books path e

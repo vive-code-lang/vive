@@ -129,7 +129,30 @@ private theorem property_iff : Frame.StaticWord.property books e = .ok v ↔ Pro
       cases found : codes.groupAt? name <;> simp [found,bind,Except.bind,pure,Except.pure]
 
 open CoreSyntax.Types (Each each_iff)
-open Frame.StaticWord (applyWord includes)
+open Frame.StaticWord (applyWord includes inputHint memberLimit)
+
+private theorem memberLimit_iff : memberLimit path op e r value = .ok v ↔
+    value = .ok v ∧ (op.text = "in []" → FitsRep r v) := by
+  by_cases h : op.text = "in []" <;> simp [memberLimit,h,bind_result,checkRep_iff]
+
+def ByteMember (x : Int) (e : Expr) (v : Int) :=
+  ∃ (t : Token) (bytes : Array UInt8), e = .name t ∧ Grammar.ByteLiterals.Literal t.text bytes.toList ∧
+    (if x ∈ bytes.toList.map (fun b => (b.toNat : Int)) then 1 else 0) = v
+
+private theorem byteMember_iff : Frame.StaticWord.byteMember path x e = .ok v ↔ ByteMember x e v := by
+  unfold Frame.StaticWord.byteMember ByteMember
+  simp only [← Grammar.ByteLiterals.decode_iff]
+  split
+  · rename_i t
+    cases h : Vive.Core.ByteLiterals.decode t.text with
+    | error _ => simp [h,failAt]
+    | ok bytes =>
+      have match_ : bytes.any (fun b => (b.toNat : Int) == x) = true ↔
+          x ∈ bytes.toList.map (fun b => (b.toNat : Int)) := by
+        rw [← Array.any_toList]
+        simp only [List.any_eq_true,beq_iff_eq,List.mem_map]
+      simp [h,pure,Except.pure,match_]
+  · simp_all [failAt]
 
 def Included (op : String) : List Int → Bool → Prop
   | [],_ => False
@@ -220,9 +243,14 @@ def EvaluatesIn (books : Frame.DeclarationFamily.BookSource) (path : String)
       else ∃ y, EvaluatesIn books path (if (IntegerOp.shift? op.text).isSome then none else some r) rhs y ∧
         IntegerConstant.evaluate path op x y r.signed r.width = .ok v ∧ FitsRep r v
   | .call op args,v =>
-    ∃ r, (hint (.call op args)).resolve path op context = .ok r ∧
-      let child := fun (i : Fin args.size) z => EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z
-      if op.text = "maskof" then Mask.Value books args child v else Applied op args.size child v
+    let widths := fun (i : Fin args.size) => hint (callOperand op args[i.val])
+    ∃ r, (inputHint op args widths (hint (.call op args))).resolve path op context = .ok r ∧
+      let child := fun (i : Fin args.size) z =>
+        EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r z)
+      if op.text = "maskof" then Mask.Value books args child v
+      else if h : op.text = "in bytes" ∧ args.size = 2 then
+        ∃ x, child ⟨0, by omega⟩ x ∧ ByteMember x args[1] v
+      else Applied op args.size child v
   | e,v => Property books e v ∧ FitsRep (context.getD ⟨v < 0,.u64⟩) v
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
@@ -266,10 +294,17 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     simp only [call,child,plan_hint]
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
+    have input (i : Fin args.size) (z : Int) :
+        memberLimit path op args[i.val] r ((plan books path (callOperand op args[i.val])).run (callContext op r i)) = .ok z ↔
+          EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r z) :=
+      memberLimit_iff.trans (and_congr_left fun _ => ih i)
     simp only [applyCall,beq_iff_eq]
     split
-    · exact Mask.value_iff (fun i _ => ih i)
-    · exact applied_iff (fun i _ => ih i)
+    · exact Mask.value_iff input
+    split
+    · rw [bind_result]
+      exact exists_congr fun _ => and_congr (input ⟨0,by omega⟩ _) byteMember_iff
+    · exact applied_iff input
   | case6 e a b c d f =>
     rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f,EvaluatesIn.eq_6 _ _ _ _ _ a b c d f,←property_iff]
     cases hit : Frame.StaticWord.property books e with
@@ -349,15 +384,28 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     intro y _
     dsimp only
     split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
-  | case5 _ _ ih =>
+  | case5 op args ih =>
     rw [plan]
     simp only [call,child]
     apply (resolveResult ..).bind
     intro r _
+    have input (i : Fin args.size) :
+        Result path (memberLimit path op args[i.val] r ((plan books path (callOperand op args[i.val])).run (callContext op r i))) := by
+      unfold memberLimit
+      split
+      · exact (ih i _).bind fun _ _ => checkRepResult ..
+      · exact ih i _
     unfold applyCall
     split
-    · exact Mask.result (fun i => ih i _)
-    · exact appliedResult (fun i => ih i _)
+    · exact Mask.result input
+    split
+    · apply (input ⟨0,by omega⟩).bind
+      intro x _
+      unfold Frame.StaticWord.byteMember
+      split
+      · split <;> first | exact Result.syntaxError _ _ | trivial
+      · exact Result.syntaxError _ _
+    · exact appliedResult input
   | case6 e a b c d f =>
     rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f]
     dsimp only

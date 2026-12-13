@@ -10,7 +10,8 @@ open Vive.Surface
 open Frame.StaticWord (value eval Constant isBoolean expectedBool)
 
 def input (path : String) (ts : Array Token) (site : Site) : Cursor :=
-  {path,tokens:=(Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),logicalFrame:=true}
+  {path, tokens := (Frame.StaticWord.arguments ts).push (((ts.back?.map Token.toSite).getD site).token "<eof>"),
+   logicalFrame := true, scalarEndpoint? := Frame.StaticWord.scalarEndpoint?}
 
 def Term (s : Cursor) (e : Expr) :=
   ∃ t, Logical.Layer ReadExpr (Reads block) 1 s e t Logical.weight ∧ (token t).text = "<eof>"

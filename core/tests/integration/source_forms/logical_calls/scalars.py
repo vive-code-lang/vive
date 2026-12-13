@@ -50,6 +50,8 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
   n := Count(key)?
   low := Count(2)
   static zero := u8(255) +% 1
+  static inside := u8(1) in (u8.max +% 1)..=1 && 255 in b"\xff"
+  guard inside
   guard 0 in [zero 3]
   guard n in 0..10
   guard u8(1) in (255 +% 1)..=1
@@ -62,6 +64,8 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
         self.check_framed()
         self.source.write_text(src.replace("low := Count(2)", "low := word(2)"))
         self.assert_rejected([VIVE, "check", self.source], "Count")
+        self.source.write_text(src.replace("u8(1) in (u8.max +% 1)..=1", "i8(1) in [1 128]"))
+        self.assert_rejected([VIVE, "check", self.source], "outside i8")
 
     def test_static_integer_width(self):
         source = """pub fn caller() -> low stride signed:word

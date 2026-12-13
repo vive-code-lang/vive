@@ -2637,10 +2637,12 @@ a symbolic alias. After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
 
-A scalar initializer uses ordinary integer and Boolean literals, integer
-operators and conversions, conditional expressions and membership in sets
-or intervals. For example, `x in Op::[Read Write]` compares with two
-assigned values and `x in Op::*` uses the full family.
+A scalar initializer uses integer and Boolean literals, integer operators
+and conversions, conditional expressions and membership in lists, intervals
+or quoted bytes. For example, `x in Op::[Read Write]` compares with two
+assigned values and `x in Op::*` uses the full family. An interval supplies
+the same width as in a function body. In `u8(1) in (255 +% 1)..=1`, the
+lower bound wraps to zero. A list checks every member even after a match.
 Each operation follows the [operand width and widening rules](#fixed-integers-and-ranges).
 For example, `u8(255) +% 1` yields 0 and `1 << u8(8)` yields 256.
 Each numeric result must fit its resolved integer type. A binding

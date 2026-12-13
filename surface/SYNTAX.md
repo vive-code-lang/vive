@@ -2039,8 +2039,10 @@ A call such as `next(edit cursor)? in [-1 1]` runs once and compares
 its result at the declared integer width.
 
 The family prefix applies to every name in `event in Event::[Start Stop]`.
-Use commas if you qualify individual values, as in
-`event in [Start, Event::Stop]`.
+Use commas for qualified names or constant expressions, as in
+`event in [Start, Event::Stop]` or `x in [1 << 4, 31]`.
+Static conditions use the same lists, intervals and quoted byte sets.
+For example, `static eol := 10 in b"\r\n"` binds `true`.
 
 ### Share column types across tables
 
