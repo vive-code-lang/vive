@@ -2,7 +2,7 @@
 import Vive.InputArity
 import Vive.Core.IR.Declarations
 import Vive.Std.GrantSyntax
-import Vive.Source.Signature
+import Vive.Source.Signature.Render
 import Vive.Source.Targets
 import Vive.Surface.Export.Document
 import Vive.Surface.Export.Retained
@@ -177,14 +177,15 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
 
 /-- A value produces one word on success. A physical worker can also
     return it on refusal and can hold different grants on each exit. -/
-private def mainSignature (out : String) (physical? : Option Core.Proc) : List String :=
+private def mainSignature (out : String) (physical? : Option Core.Proc) (spawn? : Option Bool) : Signature :=
   let c := (physical?.map (·.capabilities)).getD {}
-  let exit := fun (ok : Bool) =>
+  let exit : Bool → Source.Exit := fun ok =>
     let live := physical?.elim ok fun p => (if ok then p.yes else p.no).contains out
     let fields := if live then ["result"] else []
-    if c.used then fields ++ Std.GrantSyntax.grantWords (if ok then c.yes else c.no)
-    else "=" :: fields
-  Signature.words ("result?:word" :: Std.GrantSyntax.grantWords c.entry) (exit true) (exit false)
+    ⟨!c.used, fields ++ Std.GrantSyntax.grantWords (if ok then c.yes else c.no)⟩
+  let result := Source.Field.slot {name := "result",type := some "word",live := false}
+  {entry := result :: (Std.GrantSyntax.grantWords c.entry).map .capability,
+    ok := exit true, err := exit false, spawn?}
 
 /-- A scalar boundary has one vacant word anywhere among the live inputs. -/
 private structure WordLayout where
@@ -216,8 +217,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64)
     error "S_UNSUPPORTED" "standalone execution requires a concrete entry. Call the generic procedure from a scalar wrapper."
   unless layout.inputs.length == args.size do
     error "S_INPUT" (inputArityError proc.name layout.inputs args.size)
-  let signature := mainSignature layout.result physical?
-  let frame ← Signature.parse signature
+  let frame := mainSignature layout.result physical? proc.frame.spawn?
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
   if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
@@ -227,7 +227,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64)
   body := body.push {site with content := ["return","ok"]}
   body := body.push {site with content := ["refused:","return","err"]}
   return {
-    header := {site with content := ["proc","main"] ++ signature}
+    header := {site with content := ["proc","main"] ++ frame.render}
     body
     procedure := some ⟨"main",frame,false⟩ }
 

@@ -148,7 +148,7 @@ Both success and refusal exit 0. Read `status` and inspect any returned byte edi
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The driver links the system math library for operations such as square root. The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
+`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The driver links the system math library for operations such as square root. The inputs become part of the program. Its generated `main` keeps the entry’s protocol grants and `!{spawn}` bound. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
