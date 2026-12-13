@@ -1,14 +1,14 @@
 # Test-only issuer authority: append inside the provider's defining module.
-import client.vive
+import "client.vive" (fixture_finish)
 
-private proc fixture_close in slot:slice<word> ready:Ready@slot next?:word ok slot next err slot
+proc fixture_close(slot:slice<word>, ready:Ready@slot, next?:word) ok slot next err slot
   locals p:Permit
   unpack ready p
   unpack p next
   return ok
 end
 
-proc fixture_observe in generation:word stale:word target_refused?:word value?:word ack_refused?:word recycled?:word next_generation?:word ok generation stale target_refused value ack_refused recycled next_generation err generation stale
+pub proc fixture_observe(generation:word, stale:word, target_refused?:word, value?:word, ack_refused?:word, recycled?:word, next_generation?:word) ok generation stale target_refused value ack_refused recycled next_generation err generation stale
   locals home:buffer<word> slot:slice<word> data:buffer<word> ready:Ready@slot op:Read<Submitted>@slot both:Read<Both>@slot late:LateAck@slot done:Settled@slot target:Receipt<Target>@slot ack:Receipt<Ack>@slot initial:word allow:word notice_gen:word mark:word observed:word ack_mark:word reuse:word next:word
   buffer.init home 0 ?
   slice.open slot home 0 0 else no_slot

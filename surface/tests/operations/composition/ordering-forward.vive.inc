@@ -1,10 +1,11 @@
-# Independent fixed positional receiver: 10 * 100 + 20 must be 1020.
-proc fixture_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot observed?:word late?:LateAck@slot ok slot observed late err slot both
-  locals first:word second:word
-  call surface_finish slot both notice first second late ?
-  mul observed first 100
-  add observed observed second
-  drop first
-  drop second
-  return ok
-end
+places first second:word
+
+fn ordered(slot, take both, take notice) -> first second late ! both
+  invoke finish(..)?
+  first = 10
+  second = 20
+
+# The receiver must still report 1020 if the provider reorders its results.
+pub fn fixture_finish(slot, take both, take notice) -> observed late ! both
+  invoke ordered(..)?
+  observed = first *% 100 +% second

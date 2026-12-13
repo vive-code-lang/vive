@@ -1,8 +1,9 @@
-# Same-origin test forwarder; it grants no constructor or host representation.
-proc fixture_finish in slot:slice<word> both:Read<Both>@slot notice:Receipt<Target>@slot data?:buffer<word> late?:LateAck@slot ok slot data late err slot both
-  call surface_finish slot both notice data late -> completed refused
-completed:
+pub proc fixture_finish(slot:slice<word>, both:Read<Both>@slot, notice:Receipt<Target>@slot, observed?:word, late?:LateAck@slot) ok slot observed late err slot both
+  locals data:buffer<word>
+  call surface_finish slot both notice data late ?
+  set observed 777
+  buffer.exchange data 0 observed else release
+release:
+  drop data
   return ok
-refused:
-  return err
 end

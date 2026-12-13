@@ -2,20 +2,10 @@
 from pathlib import Path
 import re
 
+from surface.tests.operations.read_receiver import CORE, edit_procedure, replace_once
+
 LEXICAL = Path(__file__).resolve().parents[2]
-CORE = LEXICAL.parents[4] / 'core'
 PEER = CORE / 'bench/resource/read-continuations'
-
-
-def replace_once(text, old, new):
-    assert text.count(old) == 1, old
-    return text.replace(old, new)
-
-
-def edit_procedure(text, name, change):
-    start = text.index('proc ' + name + '(')
-    end = text.index('\nend', start)
-    return text[:start] + change(text[start:end]) + text[end:]
 
 
 def provider_source(key):

@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 
@@ -13,7 +12,8 @@ ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT))
 
 from surface.tests.operations.whole_read.lexical.source.edits import check as edits
-from surface.tests.operations.whole_read.lexical.source.edits.check import CORE, PEER, replace_once
+from surface.tests.operations.read_receiver import CORE, compile_host, replace_once
+from surface.tests.operations.whole_read.lexical.source.edits.check import PEER
 
 # Names and flags used by the archived receipts.
 PROFILES = {'clang_O0': ['-O0'], 'clang_O2': ['-O2'],
@@ -91,7 +91,6 @@ def main():
     root.mkdir(parents=True)
     baseline = json.loads((ROOT / changes['baseline']).read_text())['runs'][0]
     lean = [args.lake, '-d', CORE, 'env', 'lean', '--run']
-    cc = [os.environ.get('CC', 'cc'), '-std=c11', *shlex.split(os.environ.get('CFLAGS', '-O2'))]
     cases = ['hand-core', *receivers, *(c['id'] for c in changes['cases']
                                        if 'refusal' not in c and c['id'] not in receivers)]
     for key in cases:
@@ -108,13 +107,11 @@ def main():
         observed = run([*lean, PEER / 'Trace.lean', entry])
         (out / 'reference.tsv').write_text(observed)
         assert observed == reference, (key, 'reference')
-        code = run([CORE / '.lake/build/bin/nativeC', 'export', entry, 'probe', 'vive_finish_probe'])
-        (out / 'generated.c').write_text(code)
-        run([*cc, '-I', CORE / 'runtime', '-I', out, PEER / 'host.c', '-o', out / 'host'])
-        observed = run([out / 'host'], baseline['inputs'])
+        host = compile_host(entry, 'probe', 'vive_finish_probe', PEER / 'host.c')
+        observed = run([host], baseline['inputs'])
         (out / 'native.tsv').write_text(observed)
         assert observed == native, (key, 'native')
-    print(f"{len(cases)} clients, {len(baseline['inputs'].splitlines())} histories each, Reference and {cc}")
+    print(f"{len(cases)} clients, {len(baseline['inputs'].splitlines())} histories each, Reference and native")
 
 
 if __name__ == '__main__':

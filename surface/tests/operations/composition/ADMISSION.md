@@ -1,5 +1,7 @@
 # Private operation continuations
 
+This is a pre-1.0 admission record. See the [current client and replay](README.md).
+
 D54/C53 admits this bounded profile through the public Surface loader. The
 source and runtime qualification use committed source and matching Core tools at
 `54450d13`. The earlier probes retain their original evidence and limitations.

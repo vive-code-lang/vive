@@ -1,0 +1,17 @@
+import "protocol.vive" (Both, Read, Receipt, Target, LateAck, target_first)
+import std.swap (swap)
+places slot:word[] both:Read<Both>@slot notice:Receipt<Target>@slot
+places data:buffer<word> late:LateAck@slot observed:word
+
+fn split(slot, take both, take notice) -> data late ! both
+  invoke target_first(.., value: 0)?
+
+fn sample(edit data, edit observed)
+  swap(edit data[0], edit observed)?
+
+pub fn fixture_finish(slot, take both, take notice) -> observed late ! both
+  invoke split(..)?
+  observed = 777
+  invoke sample(..) else release
+  release:
+  drop(data)
