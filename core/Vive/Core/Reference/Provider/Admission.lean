@@ -31,7 +31,7 @@ theorem scoped_view (admitted : checkedParam d s records = .ok shape)
         · simp only [Bool.and_eq_true] at held
           simp [mode,held] at admitted
           repeat' first | contradiction | split at admitted
-      · simp [mode] at admitted
+      · simp [mode] at admitted <;> split at admitted <;> contradiction
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty.byteCarrier = .mutbytes) :
     checkedParam d s = .ok .writeBytes ↔
