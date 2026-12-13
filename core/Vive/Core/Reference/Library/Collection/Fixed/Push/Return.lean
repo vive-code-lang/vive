@@ -90,7 +90,7 @@ private theorem returned (space : r.space) (ready : r.initial.ok) :
 private theorem send (x y : Buffer) :
     ([3,2].map (fun i => (unwrapped r t x y)[i]!)).toArray = Dense.Append.fields x y := rfl
 private theorem receive (x y u v : Buffer) :
-    restoreArgs (moveArgs (unwrapped r t x y) [3,2]) [3,2] (Dense.Append.fields u v)=
+    restoreArgs (unwrapped r t x y) [3,2] (Dense.Append.fields u v)=
       unwrapped r t u v := rfl
 
 def Kernel.budget (g : Kernel p q) (r : Request) := g.child.cert.cost.bound r.row.len

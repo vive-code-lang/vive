@@ -71,7 +71,7 @@ theorem Table.run (w : Table p) (v : UInt64) :
 
 theorem Kernel.fetch (w : Table p) (site : q.code[pc]? = some (.step (.call w.name [] [i] []) next 82))
     (v : UInt64) (input : (slots a s)[i]! = Library.word v)
-    (held : ∀ t, restoreArgs (moveArgs (slots a s) [i]) [i] #[Library.word t] = slots a (s.put i t))
+    (held : ∀ t, restoreArgs (slots a s) [i] #[Library.word t] = slots a (s.put i t))
     (rest : let cell := w.words[v.toNat]?
             Ends k a (if cell.isSome then next else 82) (s.put i (cell.getD v)) value) :
     Ends k a pc s value := by

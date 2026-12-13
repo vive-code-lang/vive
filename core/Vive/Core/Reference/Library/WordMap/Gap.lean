@@ -66,7 +66,7 @@ private theorem find (c : Certificate p q) (v : t.Valid) (miss : t.get k = none)
   exact ⟨s,walk.trans ((step (c.body.site 1) no).trans (ret (c.body.site 5))),rfl⟩
 
 private theorem resume (a b c d : Option Value) :
-    restoreArgs (moveArgs #[a,b,c,none,none] [1,2,3]) [1,2,3] #[b,c,d] = #[a,b,c,d,none] := rfl
+    restoreArgs #[a,b,c,none,none] [1,2,3] #[b,c,d] = #[a,b,c,d,none] := rfl
 
 theorem Certificate.locates (c : Certificate p q) (v : t.Valid) (miss : t.get k = none) :
     Returns p policy (6+4*t.depth k) (frame q (args t k)) m true (output t k) m := by

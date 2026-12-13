@@ -64,7 +64,7 @@ theorem move (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? i = som
 
 private theorem received (t : Table) (pos hole i : Nat) (k : UInt64) (tmp : Temp) :
     let s := slots t hole i (loaded tmp pos k)
-    restoreArgs (moveArgs s [1,6,8]) [1,6,8] (Home.output t.width k) =
+    restoreArgs s [1,6,8] (Home.output t.width k) =
       s.set! 8 (word (home t.width k).toUInt64) := rfl
 
 theorem resident (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x)

@@ -53,7 +53,7 @@ private theorem send (ok : fits r) (h : new=some d) :
   have z : d.len=0 := congrArg Ring.len (Init.Request.success h).1
   simp only [Run.args,Run.slots,Run.end_,move,z,Nat.add_zero];rfl
 private theorem receive (ok : fits r) (h : new=some d) :
-    restoreArgs (moveArgs (stage r r.deq d pos) [3,9,7,8,6]) [3,9,7,8,6] (move r ok h).output=moved r d := by
+    restoreArgs (stage r r.deq d pos) [3,9,7,8,6] (move r ok h).output=moved r d := by
   have z : d.len=0 := congrArg Ring.len (Init.Request.success h).1
   rw [Run.output,joined r ok h]
   simp only [Run.slots,Run.end_,move,z,Nat.add_zero];restoreDeque
@@ -95,7 +95,7 @@ private theorem allocate (ok : fits r) :
     simpa [size,cut] using word_sub ok
   have calc_ : runOp r.policy (opened r len none none) r.mem (.bin .sub 6 (.reg 5) (.reg 1))=.ok ⟨true,f,r.mem⟩ := by
     unfold f;rw [←sub];rfl
-  have resume : restoreArgs (moveArgs f [2,6]) [2,6] (Init.Round.output (init r))=after := by restoreDeque
+  have resume : restoreArgs f [2,6] (Init.Round.output (init r))=after := by restoreDeque
   have call := g.init.call (s:=f) (g.body.site 4) rfl (g.init.cert.creates (init r)) (Nat.le_refl _) resume (created g r ok)
   rw [show budget g+Loop.fuel (size r)+8=(budget g+1+(Loop.fuel (size r)+6))+1 by omega]
   exact call.before (step (g.body.site 3) calc_)

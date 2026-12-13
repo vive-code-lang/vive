@@ -48,7 +48,7 @@ private theorem copied_ (h : ready r) :
   let start := stage r r.answer none
   have pass : ([0,4].map fun i => start[i]!).toArray=call_.args := rfl
   have width : 2≤call_.out.size := Nat.le_refl 2
-  have restore : restoreArgs (moveArgs start [0,4]) [0,4] call_.out=held_ r := rfl
+  have restore : restoreArgs start [0,4] call_.out=held_ r := rfl
   exact c.copy.call (c.body.site 3) pass (c.copy.cert.executes _) width restore (transfer c h)
 private theorem bad (v : Verdict) (h : validated v=false) :
     Returns p r.policy 2 ⟨q,1,stage r v none⟩ r.mem false (slots r none) r.mem := by
@@ -72,7 +72,7 @@ def worker (c : Constructor p q) : Adapter.Implementation spec p q where
   cost := ⟨c.copy.cert.cost.fixed+c.validation.cert.cost.fixed+4,c.copy.cert.cost.rate+c.validation.cert.cost.rate⟩
   executes r := by
     have pass : ([0,2,3].map fun i => (initial r)[i]!).toArray=UTF8.args r := rfl
-    have restore : restoreArgs (moveArgs (initial r) [0,2,3]) [0,2,3] (form r r.answer)=stage r r.answer none := rfl
+    have restore : restoreArgs (initial r) [0,2,3] (form r r.answer)=stage r r.answer none := rfl
     have result := c.validation.call (c.body.site 0) pass (c.validation.cert.executes r) (Nat.le_refl 3) restore (returns c)
     change Returns _ _ _ (Machine.frame q (slots r none)) _ _ _ _
     rw [Machine.frame,entry_vacant_locals c.body.vacant]

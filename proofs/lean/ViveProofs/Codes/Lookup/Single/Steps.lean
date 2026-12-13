@@ -40,7 +40,7 @@ private def field (v : UInt64) : Slots := #[Library.word v]
 
 theorem Kernel.fetch (w : Table p) (site : q.code[pc]? = some (.step (.call w.name [] [i] []) next (refused byLength)))
     (v : UInt64) (input : (slots byLength a s)[i]! = Library.word v)
-    (held : ∀ t, restoreArgs (moveArgs (slots byLength a s) [i]) [i] #[Library.word t] = slots byLength a (s.put i t))
+    (held : ∀ t, restoreArgs (slots byLength a s) [i] #[Library.word t] = slots byLength a (s.put i t))
     (rest : let cell := w.words[v.toNat]?
             Ends k a (if cell.isSome then next else (refused byLength)) (s.put i (cell.getD v)) value) :
     Ends k a pc s value := by
@@ -70,7 +70,7 @@ theorem Kernel.window (site : q.code[pc]? = some (.step (.byteLoad dst 0 arg l) 
 
 theorem Kernel.access (w : Table p) (site : q.code[pc]? = some (.step (.call w.name [] [i] []) next (refused byLength)))
     (v : UInt64) (input : (slots byLength a s)[i]! = Library.word v)
-    (held : ∀ t, restoreArgs (moveArgs (slots byLength a s) [i]) [i] #[Library.word t] = slots byLength a (s.put i t))
+    (held : ∀ t, restoreArgs (slots byLength a s) [i] #[Library.word t] = slots byLength a (s.put i t))
     (hit : ∀ x, w.words[v.toNat]? = some x → Ends k a next (s.put i x) value)
     (miss : w.words[v.toNat]? = none → value = none) :
     Ends k a pc s value := by

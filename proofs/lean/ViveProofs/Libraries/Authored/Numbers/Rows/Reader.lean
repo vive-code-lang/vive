@@ -30,7 +30,7 @@ private theorem returned (ok : r.ready f) (h : i<r.count f) :
   exact jump (b.body.site 19)
 omit b in
 private theorem resume :
-    restoreArgs (moveArgs (r.target f i none) [11,14]) [11,14] (f.scalar (r.call f i)).out=r.stored f i := by
+    restoreArgs (r.target f i none) [11,14] (f.scalar (r.call f i)).out=r.stored f i := by
   simp [restoreArgs,moveArgs,Windows.target,Windows.stored,Windows.form,Array.set!_eq_setIfInBounds,
     Format.scalar,one,Numbers.call,Windows.call,Windows.done,Windows.read,Windows.wrote,Windows.convert,result]
 private theorem more (ok : r.ready f) (h : i<r.count f)
@@ -82,7 +82,7 @@ def make (w : Reference.Library.Worker p (Adapter.Implementation (model f status
       · exact ⟨_,ret (s.site 2),rfl⟩
       · exact ⟨_,ret (s.site 1),rfl⟩
     have pass : ([0,1].map fun i=>r.args[i]!).toArray=(model f status out r).args := rfl
-    have restore : restoreArgs (moveArgs r.args [0,1]) [0,1] (model f status out r).out=r.args := rfl
+    have restore : restoreArgs r.args [0,1] (model f status out r).out=r.args := rfl
     have call_ := w.call (s.site 0) pass (w.cert.executes r) (Nat.le_refl 2) restore end_
     change Returns _ _ (w.cert.cost.fixed+2+w.cert.cost.rate*r.count f) (Machine.frame q r.args) _ _ _ _
     rw [Machine.frame,entry_vacant_locals s.vacant]

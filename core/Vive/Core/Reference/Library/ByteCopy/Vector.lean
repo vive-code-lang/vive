@@ -65,7 +65,7 @@ def worker (t : Target p) (b : Shape q .vector t.name) : Adapter.Implementation 
   executes r := by
     have round := t.cert.executes r
     have pass : ([2,3].map fun i => (measured r)[i]!).toArray=(Round.spec r).args := rfl
-    have restore : restoreArgs (moveArgs (measured r) [2,3]) [2,3] (Round.spec r).out = settled r := rfl
+    have restore : restoreArgs (measured r) [2,3] (Round.spec r).out = settled r := rfl
     have call_ := t.call (b.site 1) pass round (Nat.le_refl 2) restore (body (r:=r) b)
     have done := call_.before (step (b.site 0) opened)
     change Returns _ _ (t.cert.cost.fixed+9+6*r.len) (Machine.frame q (args .vector r none)) _ _ _ _

@@ -35,8 +35,8 @@ private theorem alloc (h : k.valid r) : op (k.ready r) mem (.init k.dest (.reg k
   have req : Reference.request pol mem (r.total k.paired)=(k.ok r,final_) := (if_pos h : r.result k.paired=_).symm
   simp only [runOp,cap,n,req,bind,Except.bind,pure,Except.pure]
   cases k.ok r <;> cases k <;> rfl
-private theorem restore : restoreArgs (moveArgs (k.start r) k.call) k.call (k.origin r).spec.out=k.ready r := by
-  change restoreArgs (moveArgs (k.start r) k.call) k.call #[_ ,_,_] = k.ready r
+private theorem restore : restoreArgs (k.start r) k.call (k.origin r).spec.out=k.ready r := by
+  change restoreArgs (k.start r) k.call #[_ ,_,_] = k.ready r
   cases k <;> simp [Mode.start,Mode.work,Mode.call,Mode.size,Mode.slots,Mode.ready,restoreArgs,moveArgs,Array.set!,Array.setIfInBounds] <;> rfl
 def continuation (k : Mode) (r : Request) (v : Value) (n : Nat) (p : Checked) (q : CheckedProc) :=
   Returns p r.rows.policy n ⟨q,3,k.started r⟩ (r.after k.paired) true (r.args k.paired v) (r.after k.paired)

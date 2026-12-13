@@ -57,7 +57,7 @@ private theorem successful (ok : a.space.ok) :
     rw [show ((dest).head+(dest).len).toUInt64=(dest).head.toUInt64+(dest).len.toUInt64 by simp];rfl
   have sub := Loop.executes (pol:=a.policy) (m:=mem) g.move.cert (a.move ok)
   have send : ([2,3,5,7,4].map fun i => (stage end_ size)[i]!).toArray=(a.move ok).args := by rfl
-  have ready : restoreArgs (moveArgs (stage end_ size) [2,3,5,7,4]) [2,3,5,7,4] (a.move ok).output=a.moved := by
+  have ready : restoreArgs (stage end_ size) [2,3,5,7,4] (a.move ok).output=a.moved := by
     rw [Run.output,a.joined ok,a.rest ok];restoreDeque
   have call := g.move.call (g.body.site 6) send sub (Nat.le_refl _) ready (publish g a ok)
   exact call.before ((step (g.body.site 3) unpack).trans ((step (g.body.site 4) length).trans (step (g.body.site 5) pos)))

@@ -31,7 +31,7 @@ def build : Adapter.Implementation spec p q where
     have pass : ([0,3,4].map fun i=>start[i]!).toArray = a.spec.args := by
       simp only [Measure.spec,Measure.args,w]
       rfl
-    have restored : restoreArgs (moveArgs start [0,3,4]) [0,3,4] a.spec.out = f := by
+    have restored : restoreArgs start [0,3,4] a.spec.out = f := by
       simp only [Measure.spec,Measure.args,w]
       rfl
     have rest : Returns p (policy r) (10+11*count r) ⟨q,if a.okay then 2 else 13,f⟩

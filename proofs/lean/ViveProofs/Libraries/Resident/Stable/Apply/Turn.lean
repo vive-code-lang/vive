@@ -9,9 +9,8 @@ open Vive.Core Reference Library IndexedSort
 namespace Apply
 
 private theorem returned (w : Window) (data values : Storage) (id_ : Nat) (xs : Table) (first i j : Nat) :
-    restoreArgs (moveArgs (regs w data id_ xs first (reg i) (reg j)) [0,1,2,6,7]) [0,1,2,6,7]
+    restoreArgs (regs w data id_ xs first (reg i) (reg j)) [0,1,2,6,7]
         (w.swapArgs values i j) = regs w values id_ xs first (reg i) (reg j) := by
-  rw [Range.restore_moved]
   let dest := regs w values id_ xs first (reg i) (reg j)
   let src := regs w data id_ xs first (reg i) (reg j)
   let from_ := w.swapArgs values i j

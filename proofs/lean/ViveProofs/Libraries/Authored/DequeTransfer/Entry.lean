@@ -19,9 +19,9 @@ private theorem sendSrc (a b) : ([7,5].map fun i => (cursor r a b)[i]!).toArray 
     #[word a,word r.src.cap.toUInt64] := rfl
 private theorem sendDst (a b) : ([8,6].map fun i => (cursor r a b)[i]!).toArray =
     #[word b,word r.dst.cap.toUInt64] := rfl
-private theorem recvSrc (a b c) : restoreArgs (moveArgs (cursor r a b) [7,5]) [7,5]
+private theorem recvSrc (a b c) : restoreArgs (cursor r a b) [7,5]
     #[word c,word r.src.cap.toUInt64] = cursor r c b := by restoreDeque
-private theorem recvDst (a b c) : restoreArgs (moveArgs (cursor r a b) [8,6]) [8,6]
+private theorem recvDst (a b c) : restoreArgs (cursor r a b) [8,6]
     #[word c,word r.dst.cap.toUInt64] = cursor r a c := by restoreDeque
 
 include g in

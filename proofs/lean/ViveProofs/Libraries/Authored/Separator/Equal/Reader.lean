@@ -55,7 +55,7 @@ def slots (other : Bool) (args : Slots) := args.push (bit other)
 private theorem received : (s.next other).size=5 := by
   unfold Request.next;split <;> rfl
 private theorem restore :
-    restoreArgs (moveArgs (slots other s.args) pass) pass (s.next other)=slots other (s.out other) := by
+    restoreArgs (slots other s.args) pass (s.next other)=slots other (s.out other) := by
   unfold Request.next Request.out
   split
   · rename_i v

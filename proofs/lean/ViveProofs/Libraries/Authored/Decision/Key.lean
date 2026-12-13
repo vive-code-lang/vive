@@ -62,7 +62,7 @@ private theorem proceed (ok : w.toNat≤2) :
   rw [expected] at run
   let xs := [0,1,5,4]
   have pass : (xs.map fun i=>(r.before w)[i]!).toArray=#[some r.value,some r.scan.pending,word w,none] := rfl
-  have restore : restoreArgs (moveArgs (r.before w) xs) xs #[some r.value,none,word w,some res]=r.after w := by
+  have restore : restoreArgs (r.before w) xs #[some r.value,none,word w,some res]=r.after w := by
     simp [xs,restoreArgs,moveArgs,Request.before,Request.after,Request.new_,Request.orig,Request.args,
       Array.set!_eq_setIfInBounds,res,a]
   have end_ : Returns p r.policy 1 ⟨q,3,r.after w⟩ r.mem true (r.new_ w) r.mem := ⟨_,ret (b.body.site 3),rfl⟩
@@ -73,7 +73,7 @@ theorem result : (Request.model _ r).run p q := by
   obtain ⟨k,next⟩ := proceed b r w low
   let pair := fun v => #[some (Value.reference r.projected),some (Value.reference r.target),word v]
   have pass : ([2,3,5].map fun i=>(r.before 1)[i]!).toArray=pair 1 := rfl
-  have restore : restoreArgs (moveArgs (r.before 1) [2,3,5]) [2,3,5] (pair w)=r.before w := by
+  have restore : restoreArgs (r.before 1) [2,3,5] (pair w)=r.before w := by
     simp [pair,restoreArgs,moveArgs,Request.before,Request.orig,Request.args,Array.set!_eq_setIfInBounds]
   have done := b.cmp.call (b.body.site 1) pass run (Nat.le_refl 3) restore next
   have init : runOp r.policy (r.orig++Array.replicate 1 none) r.mem (.set 5 (.lit 1))=.ok ⟨true,r.before 1,r.mem⟩ := rfl

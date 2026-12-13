@@ -63,7 +63,7 @@ theorem At.lt (site : q.code[pc]? = some (.step (.cmp .lt x y) yes no))
 /-- The returned fields cover every argument and restore the caller's frame. -/
 structure Restoration (before : Slots) (args : List Nat) (fields after : Slots) : Prop where
   covered : args.length ≤ fields.size
-  resumed : restoreArgs (moveArgs before args) args fields = after
+  resumed : restoreArgs before args fields = after
 
 theorem At.call (target : Target p) (site : q.code[pc]? = some (.step (.call target.name [] args []) yes no))
     (edit : Bank → Bank) (ran : Returns p pol cost (Machine.frame target.proc values) m ok fields after)
@@ -157,7 +157,7 @@ theorem restore_bank {s t : Bank} {args : List Nat}
     (other : ∀ i, i ∉ args → s i = t i) :
     Restoration (packed n s) args fields (packed n t) := by
   refine ⟨by simp only [←returned,gatherArgs_size,Nat.le_refl],?_⟩
-  rw [←returned,Range.restore_moved]
+  rw [←returned]
   apply Range.restore_gathered (by simp)
   intro i inside away
   have bound : i < n := by simpa using inside

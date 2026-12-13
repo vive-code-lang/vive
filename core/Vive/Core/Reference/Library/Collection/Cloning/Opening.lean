@@ -109,7 +109,7 @@ def make (b : shape q false) : Adapter.Implementation (spec false) p q where
     rw [frame_ b]
     exact (settled (s:=s) b).before ((step (b.site 0) len).trans (step (b.site 1) allocated))
 abbrev Worker (p : Checked) := Library.Worker p (Adapter.Implementation reserve p)
-private theorem restore : restoreArgs (moveArgs (measured s true) [1,3]) [1,3] (reserve s.capacity).out=got s true (s.grant true).ok := by
+private theorem restore : restoreArgs (measured s true) [1,3] (reserve s.capacity).out=got s true (s.grant true).ok := by
   have val : (reserve s.capacity).out=#[buffer s true,size s] := rfl
   rw [val]
   cases ok : (s.grant true).ok

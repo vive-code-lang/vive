@@ -61,7 +61,7 @@ private theorem Part.prepared (v : Part) (xs : List Value) :
   cases v <;> rfl
 
 private theorem Part.restored (v : Part) (xs ys : List Value) :
-    restoreArgs (moveArgs (r.slots xs n) v.args) v.args ((v.window r).args ys) = r.slots ys n := by
+    restoreArgs (r.slots xs n) v.args ((v.window r).args ys) = r.slots ys n := by
   cases v <;> rfl
 
 private theorem Part.site (v : Part) (h : Certificate p q) :

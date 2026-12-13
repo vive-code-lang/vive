@@ -56,7 +56,7 @@ def implementation (t : Validator p) (b : Body q (code t.name) 1) : Adapter.Impl
   executes r := by
     have run_ := t.cert.executes r
     have pass : ([0,2,3].map fun i => (entered r.view)[i]!).toArray=UTF8.args r := rfl
-    have restore : restoreArgs (moveArgs (entered r.view) [0,2,3]) [0,2,3] (form r r.answer) = resume r.view r.answer := rfl
+    have restore : restoreArgs (entered r.view) [0,2,3] (form r r.answer) = resume r.view r.answer := rfl
     have call_ := t.call (b.site 0) pass run_ (Nat.le_refl 3) restore (rest b r.view r.answer)
     change Returns _ _ (t.cert.cost.fixed+4+t.cert.cost.rate*r.len) (Machine.frame q (args r.view)) _ _ _ _
     rw [show t.cert.cost.fixed+4+t.cert.cost.rate*r.len=t.cert.cost.bound r.len+1+3 by unfold Adapter.Cost.bound; omega,

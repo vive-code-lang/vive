@@ -21,7 +21,7 @@ private theorem querySite (back : Bool) :
   · exact g.body.site 23
 private def pair (ctx : Context) (u : Probe) (v : UInt64) := #[some (Value.reference u.item),some ctx.key,word v]
 private theorem restore (u : Probe) (v : Bool) :
-    restoreArgs (moveArgs (ctx.ready u true) [6,2,17]) [6,2,17] (pair ctx u (StructuralKeys.bit v))=ctx.ready u v := by
+    restoreArgs (ctx.ready u true) [6,2,17] (pair ctx u (StructuralKeys.bit v))=ctx.ready u v := by
   simp [restoreArgs,moveArgs,Context.ready,Context.work,Context.layout,Context.slots,Array.set!_eq_setIfInBounds,pair]
   cases v <;> rfl
 private theorem compare_ (t : Probe) (valid : ctx.valid t.bounds g.key)

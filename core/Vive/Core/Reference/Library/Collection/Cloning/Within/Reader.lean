@@ -41,7 +41,7 @@ def make (b : Reader p q) : Adapter.Implementation Request.spec p q where
       let target := Opening.reserve r.request
       have pass : ([0,5].map fun i=>(ready r)[i]!).toArray=target.args := rfl
       have out : target.out=#[some r.vector,word r.width.toUInt64] := by unfold Request.vector; rw [same];rfl
-      have restore : restoreArgs (moveArgs (ready r) [0,5]) [0,5] target.out=got r := by rw [out];rfl
+      have restore : restoreArgs (ready r) [0,5] target.out=got r := by rw [out];rfl
       have end_ : Returns p r.policy 4 ⟨q,if target.ok then 5 else 9,got r⟩ target.final r.grant.ok r.spec.out r.grant.mem := by
         have tag : target.ok=r.grant.ok := by rw [same];rfl
         have state : target.final=r.grant.mem := by rw [same];rfl
@@ -92,7 +92,7 @@ private theorem continuation (c : Body q (code name) 3) :
   · have done_ : Returns p r.policy 1 ⟨q,3,open_ r (result r)⟩ m true (args r (result r)) m := ⟨_,ret (c.site 3),rfl⟩
     exact done_.before ((step (c.site 1) unpack).trans (step (c.site 2) (copy_ h)))
 private theorem restored (a b z v x : Option Value) :
-    restoreArgs (moveArgs #[a,b,z,none,none,none] [0,1,2,3]) [0,1,2,3] #[v,b,z,x] =
+    restoreArgs #[a,b,z,none,none,none] [0,1,2,3] #[v,b,z,x] =
       #[v,b,z,x,none,none] := by simp [restoreArgs,moveArgs,Array.set!,Array.setIfInBounds]
 def build (t : Target p) (c : Body q (code t.name) 3) : Adapter.Implementation spec p q where
   cost := ⟨t.cert.cost.fixed+4,0⟩
@@ -100,7 +100,7 @@ def build (t : Target p) (c : Body q (code t.name) 3) : Adapter.Implementation s
     let params := [0,1,2,3]
     have pass : (params.map fun i => (prepared r)[i]!).toArray=r.spec.args := rfl
     have fits : params.length≤r.spec.out.size := by simp only [Request.spec];cases r.grant.ok <;> exact Nat.le_refl 4
-    have restore : restoreArgs (moveArgs (prepared r) params) params r.spec.out=returned r := by
+    have restore : restoreArgs (prepared r) params r.spec.out=returned r := by
       simp only [Request.spec,returned]; cases r.grant.ok
       · exact restored (some r.before) (word r.low) (word r.high) (some r.before) none
       · exact restored (some r.before) (word r.low) (word r.high) none (some r.begin_.token)

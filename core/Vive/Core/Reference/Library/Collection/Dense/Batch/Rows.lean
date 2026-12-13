@@ -84,7 +84,7 @@ theorem Pushes.executes (h : Pushes p q) (r : Request) : r.pushSlice.runs p q h.
       exact ⟨_,ret (h.body.site 5),rfl⟩
     · simp only [Cloning.Repeat.Request.out,Request.pushSlice,ok,↓reduceIte]
       exact h.insertRow r
-  have result := h.copy.call site pass copy (by change 3≤3;decide) (by rw [Range.restore_moved];rfl) rest
+  have result := h.copy.call site pass copy (by change 3≤3;decide) rfl rest
   have start : r.pushSlice.args = r.args r.cap r.items ∧ r.pushSlice.initial = r.mem ∧
       r.pushSlice.policy = r.policy := by
     unfold Request.pushSlice Request.insertRow

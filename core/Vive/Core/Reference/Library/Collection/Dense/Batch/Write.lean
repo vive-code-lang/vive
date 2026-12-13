@@ -109,9 +109,9 @@ private theorem Writes.extended (h : Writes p q) (w : Window) (fit : w.stop < 2^
       w.prepared fit,big,ok,decide_true,Bool.and_true,Bool.false_eq_true,↓reduceIte] at begin_ pass ⊢
   · have tail : Returns p w.dst.policy 3 ⟨q,11,s⟩ w.dst.mem false (w.args w.dst.items) w.dst.mem :=
       ⟨_,ret (h.body.site 11),rfl⟩
-    have done := h.prepare.call site pass begin_ (by change 3≤3;decide) (by rw [Range.restore_moved];rfl) tail
+    have done := h.prepare.call site pass begin_ (by change 3≤3;decide) rfl tail
     exact done
-  · have done := h.prepare.call site pass begin_ (by change 3≤3;decide) (by rw [Range.restore_moved];rfl) (h.append w big ok)
+  · have done := h.prepare.call site pass begin_ (by change 3≤3;decide) rfl (h.append w big ok)
     exact done
 
 theorem Writes.executes (h : Writes p q) (w : Window) : w.spec.runs p q (20+3*w.spec.units) := by

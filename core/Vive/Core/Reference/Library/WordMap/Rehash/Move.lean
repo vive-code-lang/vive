@@ -56,7 +56,7 @@ private theorem place (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving
   exact ⟨tmp,path.trans ((step (c.body.site 11) mov).trans (advance c))⟩
 
 private theorem received (t u : Table) (i : Nat) (k : UInt64) (tmp : Temp) :
-    restoreArgs (moveArgs (prepare t u i k tmp) [6,8,10]) [6,8,10] (Home.output u.width k) =
+    restoreArgs (prepare t u i k tmp) [6,8,10] (Home.output u.width k) =
       (prepare t u i k tmp).set! 10 (word (home u.width k).toUInt64) := rfl
 
 theorem resident (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x)

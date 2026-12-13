@@ -60,7 +60,7 @@ private theorem inspect (h : Begins p q) (x : Input) :
 private theorem passed (x : Input) : ([0,1,2,5].map fun i => (inspected x x.xs)[i]!).toArray = (region x).args x.xs := rfl
 
 private theorem resumed (x : Input) (ys : List Value) :
-    restoreArgs (moveArgs (inspected x x.xs) [0,1,2,5]) [0,1,2,5] ((region x).args ys) = inspected x ys := by
+    restoreArgs (inspected x x.xs) [0,1,2,5] ((region x).args ys) = inspected x ys := by
   apply Array.toList_inj.mp
   simp [restoreArgs,moveArgs,region,Rearrange.Rotate.Range.args,inspected,slots]
 

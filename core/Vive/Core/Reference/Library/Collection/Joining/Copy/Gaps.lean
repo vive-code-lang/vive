@@ -42,7 +42,7 @@ theorem separators (b : Reader p q) (h : onlyGaps r) :
   have pass : ([1,6,8].map fun i=>(ready r)[i]!).toArray = a.args none := by
     simp only [ready,slots,if_neg h.1]
     rfl
-  have restore : restoreArgs (moveArgs (ready r) [1,6,8]) [1,6,8] (a.args a.out) = f := by
+  have restore : restoreArgs (ready r) [1,6,8] (a.args a.out) = f := by
     simp only [f,ready,slots,if_neg h.1]
     rfl
   have rc : a.ok = r.ok true := congrArg Prod.fst (result h)

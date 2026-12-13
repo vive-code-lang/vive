@@ -47,16 +47,18 @@ theorem Prefix.restore {out full : Slots} (pref : Prefix out full) (enough : arg
     (pref.read i (Nat.lt_of_lt_of_le inside enough)).symm
   simpa using Range.restore_map id start args full values
 
+/-- Restore every actual from its returned field. The writes overwrite all
+    slots vacated on entry, so callers can reason from the original frame. -/
 theorem Worker.call (w : Worker p proof)
     (site : caller.code[pc]? = some (.step (.call w.name types args []) yes no))
     (passed : (args.map fun i => s[i]!).toArray = values)
     (run_ : Returns p policy n (frame w.proc values) mem ok out after)
     (enough : args.length ≤ out.size)
-    (resumed : restoreArgs (moveArgs s args) args out = ready)
+    (resumed : restoreArgs s args out = ready)
     (rest : Returns p policy fuel ⟨caller,if ok then yes else no,ready⟩ after tag output final) :
     Returns p policy (n+1+fuel) ⟨caller,pc,s⟩ mem tag output final := by
   subst values
   exact invoke site (parents := []) rfl w.found w.ordinary run_
-    (fun _ pref => (pref.restore enough).trans resumed) rest
+    (fun _ pref => (pref.restore enough).trans ((Range.restore_moved s out args).trans resumed)) rest
 
 end Vive.Core.Reference.Library

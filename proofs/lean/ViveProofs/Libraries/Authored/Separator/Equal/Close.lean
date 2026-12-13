@@ -23,7 +23,7 @@ private theorem scan : op (ctx.wrapped s) m (.pack 5 fields)=.ok ⟨true,ctx.cal
     Context.shell,Context.emit,Context.work,Context.layout,Context.slots,Bounds.role,Bounds.token,Scan.role,
     Array.set!_eq_setIfInBounds,List.mapM,List.mapM.loop,bit,val,Reference.Library.word,bind,Except.bind,pure,Except.pure] <;> rfl
 private theorem restored :
-    restoreArgs (moveArgs (ctx.called s) [0,5,1,4]) [0,5,1,4] #[some (view s.bounds),none,some s.out.role,some s.piece.descriptor]=
+    restoreArgs (ctx.called s) [0,5,1,4] #[some (view s.bounds),none,some s.out.role,some s.piece.descriptor]=
     ctx.finished s := by
   simp [restoreArgs,moveArgs,Context.called,Context.finished,Context.slots,Context.shell,Array.set!_eq_setIfInBounds]
 include g

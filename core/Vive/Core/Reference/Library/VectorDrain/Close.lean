@@ -31,7 +31,7 @@ private theorem transfer (h : Closes p q) (c d : Cursor) (reply : visit false c 
     VectorInto.Query.Certificate.executes h.next.cert.down _
   simp only [pop,Adapter.Call.runs,reply] at run_
   have pass : ([0,2].map fun i => (slots cap c)[i]!).toArray = pair cap c := rfl
-  have ready : restoreArgs (moveArgs (slots cap c) [0,2]) [0,2] (pair cap d item) = slots cap d item := rfl
+  have ready : restoreArgs (slots cap c) [0,2] (pair cap d item) = slots cap d item := rfl
   have site : q.code[0]? = some (.step (.call h.next.name [] [0,2] []) 1 3) := h.body.site 0
   exact h.next.call site pass run_ (by change 2 ≤ 2; decide) ready tail
 
@@ -41,7 +41,7 @@ private theorem empty (h : Closes p q) (c : Cursor) (stop : c.pending.size = 0) 
   let done_ : Slots := #[none,some (.buffer cap c.kept),none]
   have callee := Finishes.empty (p:=p) h.finish.cert.down ⟨cap,c,m,policy⟩ stop
   have pass : ([0,1].map fun i => (slots cap c)[i]!).toArray = pair cap c := rfl
-  have ready : restoreArgs (moveArgs (slots cap c) [0,1]) [0,1] result = done_ := rfl
+  have ready : restoreArgs (slots cap c) [0,1] result = done_ := rfl
   have site : q.code[3]? = some (.step (.call h.finish.name [] [0,1] []) 4 5) := h.body.site 3
   have tail : Returns p policy 1 ⟨q,4,done_⟩ m true result m := ⟨done_,ret (h.body.site 4),rfl⟩
   exact h.finish.call site pass callee (by change 2 ≤ 2; decide) ready tail
