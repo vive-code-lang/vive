@@ -6,7 +6,7 @@ pub import std.owned_vector (
   vector_reserve as reserve, vector_reserve_exact as reserve_exact,
   vector_shrink_to as shrink_to, vector_shrink_to_fit as shrink_to_fit,
   vector_grow_to as grow_to, vector_resize_to as resize_to, vector_truncate as truncate,
-  vector_get as get, vector_exchange as exchange, vector_swap as swap,
+  vector_get as get, vector_compare_at as compare_at, vector_exchange as exchange, vector_swap as swap,
   vector_push as push, vector_push_reserved as push_reserved, vector_pop as pop,
   vector_insert as insert, vector_insert_reserved as insert_reserved, vector_remove as remove,
   vector_swap_remove as swap_remove, vector_extend as extend, vector_clear as clear,

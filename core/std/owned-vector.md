@@ -303,11 +303,16 @@ have replaced it. Use `vector_swap` for two indices of the same vector.
 
 ## Order live elements
 
-`order = vector_compare_at(edit vec, a, b)?` borrows the two
-elements and returns 0 for less, 1 for equal or 2 for greater. Both
-indices must be live. The elements stay in place, even if they own
-other values. Use `vector_order_at` to update an existing order
-only when the comparison succeeds.
+`order = vector_compare_at(&vec, a, b)?` compares the two residents
+and returns 0 for less, 1 for equal or 2 for greater. If either index
+is out of bounds, the call refuses and leaves the previous order intact.
+Use `:=` to bind a new result. The [qualified example](tests/collections/intervals.vive)
+compares residents while two item loans are live.
+
+In a physical frame, pass a vacant output slot. When migrating a
+`vector_order_at` frame with a live result, pass a fresh slot to
+`vector_compare_at` and copy its result into the old slot on success.
+Logical calls with a trailing `edit order` migrate to the assignment above.
 
 Import [vector_sort](vector_sort.vive) for `vector_sort_unstable(edit vec)?`.
 The sort works in place and may reorder equal elements. Import

@@ -62,7 +62,7 @@ def main():
                      dict(kind='nominal', name='Deque', arguments=[parameter]))
             if collection == 'vector':
                 assert interface['nominals'] == []
-                assert procs['vector_order_at']['orderParams'] == ['T']
+                assert procs['vector_compare_at']['orderParams'] == ['T']
                 assert procs['vector_release_empty']['formals'][0]['err'] is True
                 assert procs['vector_get']['formals'][-1]['loanFrom'] == 'vec'
             else:
@@ -92,12 +92,11 @@ def main():
             c.write_text(run(collection + '-export', [CORE / '.lake/build/bin/nativeC', 'export', source, 'roundtrip', 'vive_outcome']).stdout)
             host.write_text(caller(2, 1))
             for cc in ('clang', 'gcc'):
-                compiler = '/usr/sbin/' + cc
                 for profile, flags in (('O2', ['-O2']), ('sanitized', ['-O1', '-g', '-fno-pie', '-no-pie',
                                       '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])):
                     label = collection + '-' + cc + '-' + profile
                     binary = out / (label + '.bin')
-                    run(label + '-compile', [compiler, '-std=c11', *flags, '-I', CORE / 'runtime', c, host, '-o', binary])
+                    run(label + '-compile', [cc, '-std=c11', *flags, '-I', CORE / 'runtime', c, host, '-o', binary])
                     result = run(label, [binary, *values]); assert not result.stderr
                     actual = observations(result); assert actual == expected
                     group['native'][cc + '-' + profile] = actual

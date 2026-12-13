@@ -248,22 +248,14 @@ namespace vector
       drop item
     drop vec
 
-# Compare live elements without opening a hole or releasing either owner.
-pub fragment CompareVectorAt place vec a b place order local left right
-  buffer.borrow left vec a ?
-  buffer.borrow right vec b ?
-  ref.cmp order left right
-
-namespace vector
-  pub fn compare_at<T>(vec, a b) -> order
-    expand CompareVectorAt ..
-
-  pub fn order_at<T> vec, a b edit order
-    expand CompareVectorAt ..
+  # Compare live elements without opening a hole or releasing either owner.
+  pub fn compare_at<T> vec:&Vector<T> a b -> order
+    left := &vec[a]
+    right := &vec[b]
+    ref.cmp order left right
 
   # A successful element loan keeps the caller's vector view alive.
-  pub fn get<T> vec:&Vector<T> index -> item:&T
-    buffer.borrow item vec index ?
+  pub fn get<T> vec:&Vector<T> index -> item:&T => &vec[index]
 
   # Copy one word while keeping every element and the vector in place.
   pub fn read_word(vec:&Vector<word>, index) -> value => vec[index]

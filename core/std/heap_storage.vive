@@ -1,5 +1,5 @@
 import std.indexed_heap (ClimbHeap, HeapPath, IndexedSift)
-import std.owned_vector (Vector, vector_clear, vector_compare_at, vector_order_at, vector_push, vector_reserve, vector_reserve_exact, vector_shrink_to)
+import std.owned_vector (Vector, vector_clear, vector_compare_at, vector_push, vector_reserve, vector_reserve_exact, vector_shrink_to)
 
 pub family HeapOperations
   places: word
@@ -10,7 +10,7 @@ pub family HeapOperations
   fn heap_sift_up<T> edit cells pos
     let parent:word
     expand ClimbHeap 0 pos parent
-      if vector_compare_at(edit cells, parent, pos)? != 0 break
+      if vector_compare_at(&cells, parent, pos)? != 0 break
       buffer.swap cells pos parent ?
 
   fn heap_sift<T> edit vec, base start stop
@@ -98,13 +98,14 @@ namespace heap
       n--
       buffer.swap cells 0 n else empty
       buffer.take cells item else restore
-      order = pos = 0
+      pos = 0
       expand HeapPath pos child (pos < n / 2) (2 * pos + 1)
         right = child + 1
         guard right < n else sink
         both:
-        invoke vector_order_at cells child right order else both
+        invoke vector_compare_at cells child right order else both
         select.lt child order 1 right child
+        drop order
         sink:
         buffer.swap cells pos child else sink
       rise:

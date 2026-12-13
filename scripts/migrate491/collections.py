@@ -6,6 +6,7 @@ from .calls import after_type_args
 
 
 _NAMES = {
+    "owned_vector.vive": {"vector_order_at": "vector_compare_at"},
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {
         "deque_len_ref": "deque_len", "deque_capacity_ref": "deque_capacity",
@@ -138,6 +139,7 @@ def _shared(src, module, name, inputs, i):
 def _call(src, i, name, module, qualified, physical, inputs):
     ts = src.tokens
     t = ts[i]
+    site = ts[i - 2] if qualified else t
     i += 1
     generic = i < len(ts) and ts[i].text == "<" and (
         ts[i].start == t.end or (ts[i].start, True) in src.trace("applications"))
@@ -161,6 +163,14 @@ def _call(src, i, name, module, qualified, physical, inputs):
     if inputs or labels or module == "map.vive" and name == "init":
         positions = {p["name"]: i for i, p in enumerate(inputs)}
         args = list(_arguments(ts, i))
+        if name == "vector_order_at":
+            if (not physical and len(args) == 4 and args[-1][-1].text.isidentifier()
+                    and [p.text for p in args[-1][:-1]] in (["edit"], ["order", ":", "edit"])):
+                dest = args.pop()[-1]
+                src.replace(site.start, site.start, dest.text + " = ")
+                src.replace(args[-1][-1].end, dest.end, "")
+            else:
+                src.review(site.start, "assign vector_compare_at(&vec, a, b)? to order on success")
         if module == "map.vive" and name == "init":
             _init(src, t, args)
         if length and args and [t.text for t in args[-1]] == [".."]:
@@ -239,13 +249,17 @@ def rewrite(src, bindings):
         spelling = qualifier + "." + name if qualified else t.text
         if _call(src, i, name, module, qualified, physical, inputs.get(spelling, inputs.get(name, ()))):
             pending.discard((t.line, name))
-            if not qualified and name == t.text and name in _NAMES.get(module, {}):
+            if not qualified and name == t.text and module in _NAMES:
                 plain[name].append(t)
     if plain and src.imports and not receivers and not any(r["kind"] == "publish" for r in src.imports):
         counts = Counter(t.text for t in ts)
         for name, sites in plain.items():
-            new = _NAMES[origins[name]][name]
-            if len(sites) == counts[name] and new not in counts:
+            names = _NAMES[origins[name]]
+            new = names.get(name)
+            if new is None:
+                continue
+            same = new not in names and origins.get(new) == origins[name] and len(plain.get(new, ())) == counts[new]
+            if len(sites) == counts[name] and (new not in counts or same):
                 src.collection_locals[name] = new
                 for t in sites:
                     src.replace(t.start, t.end, new)

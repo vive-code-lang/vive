@@ -13,6 +13,7 @@ pub fn main()
   using first := vec.iter_next(view, edit position)?
   using other := vec.iter_clone(view, position)?
   using last := vec.iter_next_back(view, edit other)?
+  guard vec.compare_at(view, 1, 0)? == 2
   guard first.rank == 3, last.rank == 11, vec.iter_len(view, position)? == 1
 
   using heap := heap_init<Score>(2)?

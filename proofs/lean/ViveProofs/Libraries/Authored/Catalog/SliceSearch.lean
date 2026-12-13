@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Catalog.Keyed
 import ViveProofs.Libraries.Slices.Match
 import ViveProofs.Libraries.Authored.VectorSearch.Worker
+import ViveProofs.Libraries.Authored.VectorSearch.Compare
 
 /-! Public slice queries compute their answer on the declared keys
     of the elements in the selected window. -/
@@ -115,6 +116,18 @@ def vector (op : VectorSearch.Operation) := Keyed.make (rs:=rs) (ty:=ty) "Vector
     let g ← VectorSearch.inspect rs p q ty op
     return Keyed.worker g.slice.declared (VectorSearch.run g)
 
+open VectorSearch.Compare in
+def comparison : Keyed.Model VectorSearch.Compare.Input := fun _ r =>
+  ⟨args r none,r.mem,r.policy,post r⟩
+open VectorSearch.Compare in
+def compareAt := Keyed.make (rs:=rs) (ty:=ty) "VectorSearch.Compare.post"
+  "A shared vector of residents with declared structural keys and two word indices"
+  "Returns 0, 1 or 2 when the first key is less, equal or greater"
+  "Refuses if either index is out of bounds" "Retains the vector, indices and memory"
+  comparison fun p q => do
+    let g ← inspect rs p q ty
+    return Keyed.worker g.witness.declared (run g)
+
 structure Words where
   left : View
   right : View
@@ -145,6 +158,7 @@ def registry : Registry
   | "vector_lower_bound",[t] => some (vector rs t (.bound .lower))
   | "vector_upper_bound",[t] => some (vector rs t (.bound .upper))
   | "vector_binary_search",[t] => some (vector rs t .binary)
+  | "vector_compare_at",[t] => some (compareAt rs t)
   | "slice_equal_words",[] => some equal
   | _,_ => none
 end Catalog.SliceSearch
