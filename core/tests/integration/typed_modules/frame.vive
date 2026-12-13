@@ -1,33 +1,32 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module frame;
-fn insert(edit cells:slots<word>, index:word) {
-  value = 41;
-  slots.put(cells,index,value)?;
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module frame
 
-fn empty<T>(cells:ref<slots<T>>) {
-  guard cells.len == 0;
-}
+fn insert(edit cells:slots<word>, index:word)
+  value := 41
+  slots.put cells index value ?
 
-fn check(edit cells:slots<word>) { invoke empty<word>(cells)?; }
-fn idle() {}
+fn empty<T>(cells:&slots<T>)
+  guard cells.len == 0
 
-fn forward(edit cells:slots<word>, index:word) {
-  if try invoke parallel check(cells) | idle() {} else { fail; }
-  invoke insert(cells,index)?;
-}
+fn check(edit cells:slots<word>)
+  invoke empty cells ?
 
-pub fn insert_or_default(index:word) -> result:word {
-  let cells:slots<word>;
-  slots.init(cells,1)?;
-  if try invoke forward(cells,index) {} else {
-    item = 42;
-    slots.put(cells,0,item)?;
-  }
-  slots.take(cells,0,result) else missing;
-  drop cells;
-  return;
-missing:
-  drop cells;
-  fail;
-}
+fn idle()
+  return
+
+fn forward(edit cells:slots<word>, index:word)
+  invoke parallel check(cells) | idle() ?
+  invoke insert cells index ?
+
+pub fn insert_or_default(index:word) -> result:word !{spawn}
+  let cells:slots<word>
+  slots.init cells 1 ?
+  if !try invoke forward(cells, index)
+    item := 42
+    slots.put cells 0 item ?
+  slots.take cells 0 result else missing
+  drop cells
+  return
+  missing:
+  drop cells
+  fail
