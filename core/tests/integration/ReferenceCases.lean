@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall.Command
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 
 open Vive.Core
 
@@ -20,21 +20,32 @@ private def regionDifference (actual expected : Array ByteArray) : String := Id.
 
 private abbrev Entries := Std.HashMap String HostEntry
 
-private def prepare (program : Checked) (entries : Entries) (name : String) : IO (HostEntry × Entries) := do
+private structure Reader where
+  graph : Checked
+  file : String
+  published : Vive.Source.Symbols
+
+private def load (source : String) : IO Reader := do
+  let input ← Vive.Compiler.CommandSource.capture source
+  let file := input.files.texts.head!.1
+  return ⟨← Vive.Compiler.checkFiles input.files, file, Vive.Compiler.Entries.published input.files file⟩
+
+private def prepare (reader : Reader) (entries : Entries) (name : String) : IO (HostEntry × Entries) := do
   if let some entry := entries[name]? then return (entry, entries)
-  let entry ← IO.ofExcept (prepareHostEntry program name)
+  let key ← IO.ofExcept (Vive.Compiler.Entries.inFile reader.graph reader.file name reader.published)
+  let entry ← IO.ofExcept (prepareHostEntry reader.graph key)
   return (entry, entries.insert name entry)
 
 private def released (report : RunReport) : Bool :=
   report.ownersCreated == report.ownersReleased.size && report.elementsHeld == 0
 
-private def checkFrames (program : Checked) (records : String) : IO Unit := do
+private def checkFrames (reader : Reader) (records : String) : IO Unit := do
   let mut entries : Entries := {}
   let mut count := 0
   for line in (← IO.FS.readFile records).splitOn "\n" do
     if line.isEmpty then continue
     let [name,src,dst,words,status,output] := line.splitOn " " | throw (IO.userError line)
-    let (entry,next) ← prepare program entries name
+    let (entry,next) ← prepare reader entries name
     entries := next
     let reads := if src == "_" then #[] else (src.splitOn "/").toArray.map bytes
     -- A scalar reader can observe its last byte view without writing it.
@@ -53,7 +64,7 @@ private def checkFrames (program : Checked) (records : String) : IO Unit := do
     count := count + 1
   IO.println s!"Reference matched {count} expected outcomes and byte regions."
 
-private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
+private def positionalCalls (reader : Reader) (counts : Bool) : IO Unit := do
   let mut entries : Entries := {}
   let mut row := 0
   let stdin ← IO.getStdin
@@ -65,10 +76,10 @@ private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
     let args ← IO.ofExcept (parsed.mapError fun message => s!"line {row}: {message}")
     let name :: inputs := args | throw (IO.userError s!"line {row}: expected a procedure and its inputs")
     try
-      let (entry,next) ← prepare program entries name
+      let (entry,next) ← prepare reader entries name
       entries := next
       let run ← IO.ofExcept (Vive.Compiler.HostCall.parseRunArgs inputs)
-      let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name run.positionals)
+      let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare reader.graph entry.proc.decl.name run.positionals)
       let (stop, mem) ← IO.ofExcept (call.invoke entry run.fuel run.policy)
       let report ← IO.ofExcept (entry.report stop mem)
       let views := call.arguments.filter (fun arg => arg.byteRegion.isSome)
@@ -89,7 +100,7 @@ private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
       throw (IO.userError s!"line {row}, {name}: {err}")
 
 def main : List String → IO Unit
-  | ["frames", source, records] => do checkFrames (← Vive.Compiler.load source) records
-  | ["calls", source] => do positionalCalls (← Vive.Compiler.load source) false
-  | ["counts", source] => do positionalCalls (← Vive.Compiler.load source) true
+  | ["frames", source, records] => do checkFrames (← load source) records
+  | ["calls", source] => do positionalCalls (← load source) false
+  | ["counts", source] => do positionalCalls (← load source) true
   | _ => throw (IO.userError "expected frames SOURCE CASES, calls SOURCE or counts SOURCE")
