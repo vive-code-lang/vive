@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Surface.Frame.Codes
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Lexer.Decimal
 
@@ -63,22 +63,17 @@ def arityError (name : String) (count : Nat) (cells : List String) : String :=
   | some label => s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
   | none => s!"'{name}' needs {count} column values"
 
-private def prepare (attrs : CodeGroup.Attributes) (d : Declaration) : Except String Declaration :=
-  match attrs with
-  | .source .. => qualify d id
-  | .compiled _ => pure d
-
 /-- An imported source header can precede elaboration of its own columns.
     A compiled header stores exact values, including hex-encoded byte cells. -/
 def readAttributes (attrs : CodeGroup.Attributes) : Except String Declaration :=
-  prepare attrs attrs.declaration
+  attrs.prepare attrs.declaration
 
 /-- Select the dense row before qualifying its fields. Repeated static
     reads pay for the selected row and its schema. -/
 def readRow (attrs : CodeGroup.Attributes) (table : String) (index : Nat) : Except String Declaration := do
   let d := attrs.declaration
   let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
-  prepare attrs {d with body := #[d.body[0]!,row]}
+  attrs.prepare {d with body := #[d.body[0]!,row]}
 
 /-- Read the same hex bytes from the checked source cell and the archived header. -/
 def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
@@ -89,10 +84,11 @@ def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Lin
   | .source .. => cell {} row col raw
 
 /-- Materialize the selected rows of one byte column as a literal. -/
-def columnToken (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do
-  let fields ← columns d id
-  let some j := byteIndex? fields name | throw s!"expected a bytes column '{label}'"
-  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs fields[j]! j)
+def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do
+  let fields ← group.columns.get.val
+  let some (⟨table,field,.bytes⟩,j) := fields.find? (·.1.name == name)
+    | throw s!"expected a bytes column '{label}'"
+  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs ⟨table,field,.bytes⟩ j)
   return byteToken (String.join parts.toList)
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
@@ -100,7 +96,7 @@ def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let some group := codes.group? family | throw s!"unknown code family '{family}'"
   let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs
-  columnToken attrs d (d.header.words[1]! ++ "." ++ field) label
+  columnToken group attrs d (d.header.words[1]! ++ "." ++ field) label
 
 /-- Use the ordinary qualified cell reader to resolve a named piece.
     A quoted piece and the current member spelling pass through. -/
@@ -113,7 +109,7 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
   let index ← group.value key.family key.member
   let some attrs := group.attributes | throw s!"missing column '{table}'"
-  columnToken attrs (← readRow attrs table index) table token
+  columnToken group attrs (← readRow attrs table index) table token
 
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do

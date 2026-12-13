@@ -490,8 +490,8 @@ def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : 
   let some attrs := group.attributes | throw s!"missing column '{table}'"
   let d ← CodeColumns.readRow attrs table index
   let row := d.body[1]!
-  let fields ← CodeColumns.columns d id
-  let some (⟨field,token,.unsigned width⟩,j) := fields.zipIdx.find? (·.1.name == table)
+  let fields ← group.columns.get.val
+  let some (⟨field,token,.unsigned width⟩,j) := fields.find? (·.1.name == table)
     | throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
   CodeColumns.cell (attrs.scope codes) row ⟨field,token,.unsigned width⟩ raw

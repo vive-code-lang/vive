@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Projection.Rows
-import ViveProofs.CodeColumns.Cells
+import ViveProofs.CodeColumns.Scope.Selection
 import ViveProofs.Text.Qualified
 import ViveProofs.CoreSyntax.Layouts.Order
 
@@ -38,25 +38,25 @@ def Rendered (attrs : CodeGroup.Attributes) (d : Vive.Source.Declaration) (name 
     cs[j]?.map Column.name = some name ∧ cs[j]!.encoding = .bytes ∧
     Matches (Payload attrs j) (d.body.extract 1 d.body.size).toList parts ∧ token = byteToken (String.join parts)
 
-private theorem selected {name : String} (h : Vive.Surface.Frame.CodeColumns.byteIndex? cs name = some j) :
-    cs[j]?.map Column.name = some name ∧ cs[j]!.encoding = .bytes := by
-  unfold Vive.Surface.Frame.CodeColumns.byteIndex? at h
-  obtain ⟨hi,ok,_⟩ := Array.findIdx?_eq_some_iff_getElem.mp h
-  simp only [Bool.and_eq_true,beq_iff_eq] at ok
-  simp only [getElem?_pos cs j hi,Option.map_some,getElem!_pos cs j hi,ok.1,true_and]
-  cases enc : cs[j].encoding <;> simp_all
-
 theorem rendered {label token name : String}
-    (h : Vive.Surface.Frame.CodeColumns.columnToken attrs d name label = .ok token) :
+    (layout : g.columns.get.val = (do return (← Vive.Surface.Frame.CodeColumns.columns d id).zipIdx))
+    (h : Vive.Surface.Frame.CodeColumns.columnToken g attrs d name label = .ok token) :
     Rendered attrs d name token := by
   unfold Vive.Surface.Frame.CodeColumns.columnToken at h
-  obtain ⟨cs,cols,h⟩ := bind_ok h
+  rw [layout] at h
+  obtain ⟨_,indexed,h⟩ := bind_ok h
+  obtain ⟨cs,cols,eq⟩ := bind_ok indexed
+  cases eq
   split at h <;> try contradiction
-  rename_i j index
+  rename_i table field j index
   obtain ⟨parts,read,h⟩ := bind_ok h
   cases h
-  obtain ⟨key,bytes⟩ := selected index
-  exact ⟨cs,j,parts.toList,cols,key,bytes,Matches.array (fun row hex => value attrs j row hex bytes) read,rfl⟩
+  have same := Array.find?_some index
+  have key : table = name := beq_iff_eq.mp same
+  have hit : cs[j]? = some ⟨table,field,.bytes⟩ :=
+    Array.mk_mem_zipIdx_iff_getElem?.mp (Array.mem_of_find?_eq_some index)
+  refine ⟨cs,j,parts.toList,cols,by simp [hit,key],by simp [getElem!_def,hit],?_,rfl⟩
+  exact Matches.array (fun row hex => value attrs j row hex rfl) read
 
 def Joined (codes : Codes) (label token : String) :=
   ∃ family field group attrs d, (label = family ++ "." ++ field ∧ '.' ∉ field.toList) ∧
@@ -74,7 +74,8 @@ theorem joined {label token : String} (h : Vive.Surface.Frame.CodeColumns.joined
   split at h <;> try contradiction
   rename_i attrs schema
   obtain ⟨d,body,h⟩ := bind_ok h
-  exact ⟨family,field,group,attrs,d,Text.qualified_iff.mp key,visible,schema,body,rendered h⟩
+  exact ⟨family,field,group,attrs,d,Text.qualified_iff.mp key,visible,schema,body,
+    rendered (ViveProofs.CodeColumns.Scope.declaration_index group schema body) h⟩
 
 def Single (attrs : CodeGroup.Attributes) (index : Nat) (d : Vive.Source.Declaration) :=
   ∃ row, attrs.declaration.body[index+1]? = some row ∧
@@ -145,7 +146,8 @@ theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece
         | some attrs =>
           simp only [schema] at h
           obtain ⟨d,one,h⟩ := bind_ok h
-          exact ⟨g,n,attrs,d,visible,ordinal idx,schema,single one,rendered h⟩
+          exact ⟨g,n,attrs,d,visible,ordinal idx,schema,single one,
+            rendered (ViveProofs.CodeColumns.Scope.readRow_index g schema one) h⟩
 
 def Pieces (codes : Codes) (inside : Bool) : List String → List String → Prop
   | [], ys => ys = []

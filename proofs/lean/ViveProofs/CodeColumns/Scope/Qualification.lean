@@ -12,6 +12,33 @@ open Vive.Core.Result (bind_ok)
 
 namespace Scope
 
+private theorem last (s : String) (h : s.toList = xs ++ [c]) : s.back = c := by
+  have part : Text.Suffix s (Text.width xs) [c] := ⟨xs,congrArg String.mk h,rfl⟩
+  have size : s.endPos = ⟨Text.width xs + c.utf8Size⟩ := by
+    change String.Pos.mk (Text.width s.toList) = _
+    rw [h]
+    simp
+  rw [String.back,size,part.prev,part.char]
+
+theorem hasType_eq (field ty : String) :
+    hasType field ty = field.endsWith (":" ++ ty) := by
+  unfold hasType
+  dsimp only
+  cases found : field.endsWith (":" ++ ty) with
+  | false => simp
+  | true =>
+    obtain ⟨stem,eq⟩ := (Text.endsWith_iff ..).mp found
+    rcases List.eq_nil_or_concat (":" ++ ty).toList with nil | ⟨rest,c,tag⟩
+    · cases nil
+    · rw [List.concat_eq_append] at tag
+      have tail : field.toList = (stem ++ rest) ++ [c] := by
+        rw [tag,←List.append_assoc] at eq
+        exact eq
+      simp [last field tail,last _ tag]
+
+private theorem wordType (s : String) : hasType s "word" = s.endsWith ":word" := hasType_eq s "word"
+private theorem byteType (s : String) : hasType s "bytes" = s.endsWith ":bytes" := hasType_eq s "bytes"
+
 private def pick (fields : List Field) (site : Line) (e : String × Nat) :=
   item site ((fields.map Prod.snd).toArray[e.2]?.join) e.1
 
@@ -95,7 +122,7 @@ theorem filled_eq (schema : Schema d fields) (plain : fields.any (fun field => f
     (separate : expandMembers d.body = d.body) :
     filled d = {d with header := (filled d).header} := by
   obtain ⟨_,r,h,words,_⟩ := schema
-  simp [filled,complete,separate,completeCells,h,words,plain]
+  simp [filled,complete,separate,completeCells,h,words,byteType,plain]
 
 private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
     qualify d locate = (do
@@ -122,7 +149,7 @@ theorem unchanged (h : ∀ fields, Schema (filled d) fields →
   dsimp only
   cases s : schema? (filled d) with
   | none => rfl
-  | some fields => simp [h _ ((schema_iff _).mp s)]; rfl
+  | some fields => simp [wordType,h _ ((schema_iff _).mp s)]; rfl
 
 /-- A full-width alias without a family annotation changes only the schema.
     Every data row keeps the same location and cells. -/
@@ -135,7 +162,7 @@ theorem alias_iff (h : Schema (filled d) fields) (plain : fields.any (·.contain
   dsimp only
   rw [(schema_iff _).mpr h]
   dsimp only
-  simp only [plain, full, Bool.false_or, Bool.not_false, ↓reduceIte, pure_bind, List.unzip_eq_map]
+  simp only [wordType, plain, full, Bool.false_or, Bool.not_false, ↓reduceIte, pure_bind, List.unzip_eq_map]
   constructor
   · intro ok
     obtain ⟨names,head_,done_⟩ := bind_ok ok

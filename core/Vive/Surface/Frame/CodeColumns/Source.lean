@@ -1,23 +1,39 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.LineLexer
 import Vive.Surface.Frame.CodeColumns.Schema
-import Vive.Surface.Frame.Codes
 import Vive.Core.ByteLiterals.Decode
 
-namespace Vive.Surface.Frame.CodeColumns
+namespace Vive.Surface.Frame
+
+/-- Split before capitals at word boundaries, including the end of an acronym. -/
+def Codes.macroName (name : String) : String := Id.run do
+  let chars := name.toList.toArray
+  let mut symbol := "VIVE_CODES_"
+  let mut prev := '_'
+  for h : i in [:chars.size] do
+    let c := chars[i]
+    if c.isUpper && (prev.isLower || prev.isDigit || (prev.isUpper && chars[i+1]?.any Char.isLower)) then
+      symbol := symbol.push '_'
+    symbol := symbol.push c.toUpper
+    prev := c
+  return symbol
+
+/-- Supply the conventional symbol before ordinary header checks and lookup expansion. -/
+def Codes.namedMacro (words : List String) : List String :=
+  match words with
+  | "codes" :: name :: "c" :: suffix =>
+    if suffix.isEmpty || suffix.head? == some "lookup" then
+      "codes" :: name :: "c" :: Codes.macroName name :: suffix
+    else words
+  | _ => words
+
+namespace CodeColumns
 open Source (Line Declaration)
 
 def vocabulary (d : Declaration) : Declaration :=
   if (schema? d).isNone then d else
   {d with body := (d.body.extract 1 d.body.size).map fun row =>
     {row with content := .text (row.words.take 1)}}
-
-def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {}) : Except String (Codes × CodeGroup) :=
-  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d) names)
-
-def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
-  if (schema? d).isNone then return ← codes.add d
-  return (← codes.declare (vocabulary d) (some (.compiled d))).1
 
 /-- Braced column arguments arrive as one spelling. Separate the label
     without disturbing a qualified code such as Family::Member. -/
@@ -34,8 +50,14 @@ structure CellInput where
   bytes : Bool
   fallback : Option (String × String)
 
+/-- Most fields end in a width digit. Compare the last character before
+    walking back through the rest of a type suffix. -/
+@[inline] def hasType (field ty : String) :=
+  let suffix := ":" ++ ty
+  field.back == suffix.back && field.endsWith suffix
+
 def CellInput.read (column : String × Option String) : CellInput :=
-  ⟨column.1.endsWith ":bytes",column.2.map fun v => (column.1.takeWhile (· != ':') ++ ":",v)⟩
+  ⟨hasType column.1 "bytes",column.2.map fun v => (column.1.takeWhile (· != ':') ++ ":",v)⟩
 
 /-- Identifiers in byte columns are literal spellings. Substitution and
     grouped-member expansion have already chosen the row's own name. -/
@@ -115,7 +137,7 @@ def readBytes (raw : String) : Except String (Array UInt8) := do
 def completeCells (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
-    if fields.any (fun field => field.contains '=' || field.endsWith ":bytes") && fields.any (·.contains ':') then
+    if fields.any (fun field => field.contains '=' || hasType field "bytes") && fields.any (·.contains ':') then
       let parsed := constants fields
       let schema := parsed.map Prod.fst
       let inputs := parsed.map CellInput.read
@@ -144,7 +166,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
   let named := fields.any (·.contains '<')
-  unless named || fields.any (·.endsWith ":word") do return d
+  unless named || fields.any (hasType · "word") do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
     let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
@@ -166,19 +188,8 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
     body := body.push {row with content := .text (name :: values)}
   return {d with body}
 
-def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
-  let some fields := schema? d | return #[]
-  readColumns d.header.words[1]! (locate d.body[0]!) fields
-
 def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
   return (← columns d locate).toList.filterMap Column.numericTable?
-
-def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
-  if (schema? d).isNone then return group.header d
-  for h : i in [:group.members.size] do
-    unless group.members[i].2 == i do
-      (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
-  return d
 
 def Column.table (column : Column) (site : Line) (exported : Bool) (values : Array Line) (flat := false) : Option Declaration :=
   column.width.map fun width =>
@@ -189,4 +200,5 @@ def Column.table (column : Column) (site : Line) (exported : Bool) (values : Arr
       | _ => s!"u{width.bits}"
     {header,body := values,tableType? := some (if flat then .cell ty else .column ty)}
 
-end Vive.Surface.Frame.CodeColumns
+end CodeColumns
+end Vive.Surface.Frame

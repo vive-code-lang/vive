@@ -1,12 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Line
+import Vive.Source.Syntax
 import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Surface.Frame.Tables
-import Vive.Surface.Frame.Codes.Data
+import Vive.Identifier
 
-namespace Vive.Surface.Frame.CodeColumns
-open Source (Line)
+namespace Vive.Surface.Frame
+
+def Codes.familyName (name : String) :=
+  if name.contains '.' then (name.splitOn ".").all (Identifier.valid ·)
+  else Identifier.valid name
+
+namespace CodeColumns
+open Source (Line Declaration)
 
 inductive Encoding where
   | bytes
@@ -94,6 +100,18 @@ def readColumns (family : String) (site : Line) (fields : List String) : Except 
   unless Vive.allDistinct (cols.toList.map Column.name) do site.problem "duplicate code column"
   return cols
 
+/-- A family with attributes has one name per row. Collect names before
+    resolving attribute values so references follow normal import visibility. -/
+def schema? (d : Source.Declaration) : Option (List String) := do
+  guard (d.header.words.head? == some "codes")
+  let "columns" :: fields := (← d.body[0]?).words | none
+  guard (fields.any (·.contains ':'))
+  return fields
+
+def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
+  let some fields := schema? d | return #[]
+  readColumns d.header.words[1]! (locate d.body[0]!) fields
+
 def byteIndex? (fields : Array Column) (name : String) :=
   fields.findIdx? fun col => col.name == name && (col.encoding matches .bytes)
 
@@ -101,4 +119,5 @@ def Column.numericTable? (c : Column) : Option (String × TableKind) :=
   c.width.map fun _ =>
     (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
 
-end Vive.Surface.Frame.CodeColumns
+end CodeColumns
+end Vive.Surface.Frame

@@ -55,28 +55,6 @@ def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Decla
       i := stop
     return {d with body}
 
-/-- Split before capitals at word boundaries, including the end of an acronym. -/
-def Codes.macroName (name : String) : String := Id.run do
-  let chars := name.toList.toArray
-  let mut symbol := "VIVE_CODES_"
-  let mut prev := '_'
-  for h : i in [:chars.size] do
-    let c := chars[i]
-    if c.isUpper && (prev.isLower || prev.isDigit || (prev.isUpper && chars[i+1]?.any Char.isLower)) then
-      symbol := symbol.push '_'
-    symbol := symbol.push c.toUpper
-    prev := c
-  return symbol
-
-/-- Supply the conventional symbol before ordinary header checks and lookup expansion. -/
-def Codes.namedMacro (words : List String) : List String :=
-  match words with
-  | "codes" :: name :: "c" :: suffix =>
-    if suffix.isEmpty || suffix.head? == some "lookup" then
-      "codes" :: name :: "c" :: Codes.macroName name :: suffix
-    else words
-  | _ => words
-
 def Codes.checkHeader (line : Source.Line) (name : String) (options : List String) : Except String Unit := do
   unless Identifier.valid name do line.problem "expected a code family name"
   match options with
@@ -94,12 +72,31 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
   let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
   Codes.checkHeader d.header (SourceSlots.spelling name) options
   let group ← CodeGroup.read d.header d.body
-  let group := match attrs with | none => group | some a => {group with attributes := some a}
+  let group := attrs.elim group group.withAttributes
   return ({codes with direct := codes.direct.insert name group},group)
 
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
   return codes.includeTable d
+
+namespace CodeColumns
+open Source (Line Declaration)
+
+def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {}) : Except String (Codes × CodeGroup) :=
+  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d) names)
+
+def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
+  if (schema? d).isNone then return ← codes.add d
+  return (← codes.declare (vocabulary d) (some (.compiled d))).1
+
+def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
+  if (schema? d).isNone then return group.header d
+  for h : i in [:group.members.size] do
+    unless group.members[i].2 == i do
+      (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
+  return d
+
+end CodeColumns
 
 inductive CodeRead where
   | ordinal

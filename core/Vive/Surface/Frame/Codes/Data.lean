@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Origins
 import Vive.Surface.Token
 import Vive.Source.Exports.Data
 import Vive.Surface.Frame.CodeNames.Pool
-import Vive.Source.Syntax
+import Vive.Surface.Frame.CodeColumns.Source
 
 /-! Code families, their imported rows and scoped member lookup. -/
 namespace Vive.Surface.Frame
@@ -15,6 +15,11 @@ inductive CodeGroup.Attributes where
 def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
   | .source d _ => d.get
   | .compiled d => d
+
+def CodeGroup.Attributes.prepare (attrs : CodeGroup.Attributes) (d : Source.Declaration) : Except String Source.Declaration :=
+  match attrs with
+  | .source .. => CodeColumns.qualify d id
+  | .compiled _ => pure d
 
 /-- Right-to-left insertion keeps the first spelling in declaration order. -/
 def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat String :=
@@ -29,6 +34,15 @@ def CodeGroup.testWords (members : Array (String × Nat)) : List String :=
   if hi + 1 - lo == values.size then [toString lo,"..=",toString hi]
   else "[" :: List.intersperse "," (values.toList.map toString) ++ ["]"]
 
+/-- Qualify only the schema. Resolve data cells in the selected row and
+    the provider's scope when a consumer reads them. -/
+def CodeGroup.columnIndex (attrs : Option CodeGroup.Attributes) :
+    Except String (Array (CodeColumns.Column × Nat)) := do
+  let some a := attrs | return #[]
+  let d := a.declaration
+  let head ← a.prepare {d with body := d.body.extract 0 1}
+  return (← CodeColumns.columns head id).zipIdx
+
 structure CodeGroup where
   family : String
   byName : Std.HashMap String Nat
@@ -38,28 +52,25 @@ structure CodeGroup where
     Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
   test : Thunk {words // words = (CodeGroup.testWords members).toArray} :=
     Thunk.mk fun _ => ⟨(CodeGroup.testWords members).toArray,rfl⟩
+  columns : Thunk {cs // cs = CodeGroup.columnIndex attributes} :=
+    Thunk.mk fun _ => ⟨CodeGroup.columnIndex attributes,rfl⟩
   namePool : Thunk {p // p = NameIndex.pack members} :=
     Thunk.mk fun _ => ⟨NameIndex.pack members,rfl⟩
+
+def CodeGroup.withAttributes (group : CodeGroup) (attrs : CodeGroup.Attributes) : CodeGroup :=
+  {group with attributes := some attrs, columns := Thunk.mk fun _ => ⟨columnIndex (some attrs),rfl⟩}
 
 /-- Indexed reads of one family share their keys, offsets and name bytes. -/
 def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := g.namePool.get.val
 
 instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]}⟩
 
-/-- A family with attributes has one name per row. Collect names before
-    resolving attribute values so references follow normal import visibility. -/
-def CodeColumns.schema? (d : Source.Declaration) : Option (List String) := do
-  guard (d.header.words.head? == some "codes")
-  let "columns" :: fields := (← d.body[0]?).words | none
-  guard (fields.any (·.contains ':'))
-  return fields
-
 /-- Match a declared field on its owning family. Numeric and byte
     columns both have canonical table names, also in imported headers. -/
 def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName := do
   guard (field != "mask")
-  let fields ← CodeColumns.schema? (← group.attributes).declaration
-  guard (fields.any (·.startsWith (field ++ ":")))
+  let fields ← group.columns.get.val.toOption
+  guard (fields.any (·.1.field == field))
   return ⟨group.family,field⟩
 
 /-- A literal row source retains the spelling of every cell until a
@@ -108,10 +119,6 @@ def Codes.unknownFamily (name : String) (member? : Option String := none) :=
   | some member => s!"unknown code '{name}::{member}'"
   | none => s!"unknown code family '{name}'"
 
-def Codes.familyName (name : String) :=
-  if name.contains '.' then (name.splitOn ".").all (Identifier.valid ·)
-  else Identifier.valid name
-
 def Codes.parts? (name : String) : Option (String × String) := do
   guard (name.contains ':')
   let [group,member] := name.splitOn "::" | none
@@ -129,7 +136,7 @@ def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Dec
     | .invalid e => .invalid e
   {codes with staticTables, direct := codes.direct.map fun _ group =>
     match group.attributes with
-    | some (.source d names) => {group with attributes := some (.source (d.map locate) names)}
+    | some (.source d names) => group.withAttributes (.source (d.map locate) names)
     | _ => group}
 
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
