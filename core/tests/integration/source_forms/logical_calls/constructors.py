@@ -438,11 +438,10 @@ pub fn caller(x) -> a b c
 
     def test_unit_update(self):
         fn = self.export("""places: word
-arithmetic wrapping
-fn down(edit n)
+arithmetic checked
+fn down [wrapping] (edit n)
   n--
 
-arithmetic checked
 record Row value:u8 derive copy forget
 fn advance(edit cursor) -> i
   old := cursor
