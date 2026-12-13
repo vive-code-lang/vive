@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.Binding
+import Vive.Core.Result.Lists
+import Std.Data.HashMap.Lemmas
+
+namespace ViveProofs.CoreSyntax.Import
+open Vive.Source
+open Vive.Core.Result (bind_ok each forIn_inv)
+
+/-- Selection checks the published identity at each local worker name.
+    The empty suffix covers a direct selection. The others cover interfaces. -/
+theorem checked_procedures (scope : ImportScope)
+    (ok : scope.check units file owner shared own lexical descriptor = .ok ()) :
+    ∀ d ∈ scope.selected.toList,
+    let src := units.getD d.source {}
+    ∀ suffix ∈ "" :: (src.protocols.getD d.name []).map ("_" ++ ·), ∀ target,
+      src.procedures[d.name ++ suffix]? = some target →
+      lexical.procedures[d.local_ ++ suffix]? = some target := by
+  unfold ImportScope.check at ok
+  obtain ⟨_,read,_⟩ := bind_ok ok
+  rw [← Array.forIn_toList] at read
+  refine each read ?_
+  intro d prev ack ok
+  dsimp only at ok
+  split at ok
+  case isFalse => contradiction
+  simp only [pure_bind] at ok
+  split at ok
+  · contradiction
+  simp only [pure_bind] at ok
+  obtain ⟨_,loop,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  refine ⟨⟨_,rfl⟩,each loop ?_⟩
+  intro suffix _ b step
+  split at step
+  · contradiction
+  split at step
+  · next key lookup =>
+      split at step
+      · contradiction
+      next equal =>
+        cases Except.ok.inj step
+        simp at equal
+        refine ⟨⟨_,rfl⟩,?_⟩
+        simp [lookup,equal]
+  · next lookup =>
+      cases Except.ok.inj step
+      refine ⟨⟨_,rfl⟩,?_⟩
+      intro target hit
+      exact (lookup target hit).elim
+
+/-- Supplying procedure parameters preserves every previously visible worker,
+    including names imported by another file. -/
+theorem composed_procedure (p : HeaderProviders) (start : Files) {file key target : String}
+    (ok : p.compose start = .ok out)
+    (before : (start.names.getD file {}).procedures[key]? = some target) :
+    (out.names.getD file {}).procedures[key]? = some target := by
+  unfold HeaderProviders.compose at ok
+  obtain ⟨names,loop,done⟩ := bind_ok ok
+  cases Except.ok.inj done
+  rw [Std.HashMap.forIn_eq_forIn_toList] at loop
+  refine forIn_inv loop (fun ns => (ns.getD file {}).procedures[key]? = some target) before ?_
+  rintro ⟨peer,env⟩ _ acc b prev step
+  dsimp only at step
+  split at step
+  · cases Except.ok.inj step
+    exact prev
+  simp only [pure_bind] at step
+  obtain ⟨scope,bindings,step⟩ := bind_ok step
+  cases Except.ok.inj step
+  change ((acc.insert peer scope).getD file {}).procedures[key]? = some target
+  rw [Std.HashMap.getD_insert]
+  split
+  case isFalse => exact prev
+  next eq =>
+    rw [beq_iff_eq] at eq
+    subst peer
+    rw [Std.HashMap.forIn_eq_forIn_toList] at bindings
+    refine forIn_inv bindings (fun ns => ns.procedures[key]? = some target) prev ?_
+    rintro ⟨n,line⟩ _ ns b known ok
+    dsimp only at ok
+    split at ok
+    · split at ok
+      · contradiction
+      · next worker found allowed =>
+          cases Except.ok.inj ok
+          change (ns.procedures.insert n worker)[key]? = some target
+          by_cases same : n = key
+          · subst n
+            simp [known] at allowed
+            simp [allowed]
+          · simp [Std.HashMap.getElem?_insert, same, known]
+    · contradiction
+    · contradiction
+
+end ViveProofs.CoreSyntax.Import

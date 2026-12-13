@@ -256,7 +256,10 @@ definition. Package implementations use their package binding environment.
 A procedure parameter cannot replace a different procedure or a value
 type in the same file. If `import prices (price as get)` conflicts
 with `import proc get`, rename the selection or remove the parameter
-to call the selected worker.
+to call the selected worker. The [worker binding proofs](../../proofs/lean/ViveProofs/CoreSyntax/Import/Workers.lean)
+show that a successful selection check preserves the provider’s worker
+identity under the local name, including each selected interface method.
+Supplying procedure parameters leaves all existing procedure bindings intact.
 
 When a procedure parameter or a sibling procedure has the same name as
 a visible numeric table, `rate[i]` indexes the table and takes the error

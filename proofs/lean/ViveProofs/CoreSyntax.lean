@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Import.Methods
 import ViveProofs.CoreSyntax.Import.Nominals
+import ViveProofs.CoreSyntax.Import.Workers
 import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
