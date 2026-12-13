@@ -5229,7 +5229,7 @@ pub fn norm3(a b c:word):word !{spawn}
 
 **Lifetime.** Consume every observation exactly once on each ordinary path. Bind the results before a calculation that might refuse. Branches that rejoin must agree on which observations remain. Names expire at the end of the block. A child observation cannot be copied, passed to a helper, captured or returned. A fault unwinds eligible results after the join.
 
-**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. Their successful results must permit disposal if a peer refuses or a later launch is denied. For a transfer, a mandatory result or an independent refusal payload, bind the individual exits with `match parallel`.
+**Worker contract.** The same worker safety, sharing and mobility rules apply as for [two procedures](#join-two-procedures). Workers must retain their inputs and have no refusal payload. A lone child without a foreground can return a [mandatory resource](../tests/component/test_scoped_tasks.py). Bind it with `await` and consume or transfer it. With peers, successful results must permit disposal if a peer refuses or a later launch is denied. Use `match parallel` to transfer inputs, receive mandatory results from peers or bind independent refusal payloads.
 
 <a id="s-task-002"></a>
 #### S-TASK-002 - Disjoint mutable byte windows

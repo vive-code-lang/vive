@@ -78,14 +78,15 @@ def denialFlag : Source.Formal :=
 /-- A right arm starts on a child thread. The left arm starts subsequent
     children in order and runs the foreground. Only a launch denial sets
     the flag. Any worker refusal takes precedence over an inner denial. -/
-private def join (site : Site) (left right : Arm) : Compile Arm := do
+private def join (site : Site) (left right : Arm) (peer : Bool) : Compile Arm := do
   let slots := right.slots ++ left.slots
   let drop := fun (a : Arm) => a.results.map fun (f,_) => ["drop",f.name]
   let gate := ["parallel"] ++ left.call ++ ["|"] ++ right.call ++
     ["->","both","left_only","right_only","refused","unstarted"]
+  -- Without a foreground the innermost left worker only returns ok.
+  let peerFailure := if peer then drop right ++ [["return","err"]] else []
   let target ← helper site (slots.map Prod.fst ++ [denialFlag]) <|
-    [gate,["both:"],["return","ok"],["right_only:"]] ++ drop right ++
-    [["return","err"],["left_only:"]] ++ drop left ++
+    [gate,["right_only:"]] ++ peerFailure ++ [["both:"],["return","ok"],["left_only:"]] ++ drop left ++
     [["refused:"],["set","denied","0"],["return","err"],
      ["unstarted:"],["set","denied","1"],["return","err"]]
   return ⟨target,slots,true⟩
@@ -203,7 +204,8 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       | some arm => pure arm
       | none => do pure ⟨← helper site [] [["return","ok"]],[],false⟩
     let mut left := initial
-    for (child,right) in children.reverse do left ← join child.call.target.toSite left right
+    for (child,right) in children.reverse do
+      left ← join child.call.target.toSite left right (front.isSome || left.joined)
     left ← splitWindows left fun entry target args =>
       helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]

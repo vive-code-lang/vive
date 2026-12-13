@@ -54,12 +54,13 @@ private def create (site : Site) (entry : List Source.Formal) (body : List Comma
 
 /-- A right-side refusal overrides any launch denial reported on the
     left. An unstarted gate sets the denial flag without issuing results. -/
-private def gate (site : Site) (left child : Arm) : Read Arm := do
+private def gate (site : Site) (left child : Arm) (peer : Bool) : Read Arm := do
   let slots := child.slots ++ left.slots
   let drop := fun (arm : Arm) => arm.results.map fun (f,_) => Command.effect "drop" [f.name] .next
   let joined := left.call ++ ["|"] ++ child.call ++ ["->","ok","left","right","neither","denied"]
-  let body := [Command.effect "parallel" joined .next,.label "ok",.finish true,.label "right"] ++
-    drop child ++ [.finish false,.label "left"] ++ drop left ++
+  let refusal := if peer then drop child ++ [.finish false] else []
+  let body := [Command.effect "parallel" joined .next,.label "right"] ++ refusal ++
+    [.label "ok",.finish true,.label "left"] ++ drop left ++
     [.label "neither",.effect "set" ["denied","0"] .next,.finish false,
      .label "denied",.effect "set" ["denied","1"] .next,.finish false]
   return ⟨← create site (slots.map Prod.fst ++ [denialFlag]) body,slots,true⟩
@@ -114,7 +115,8 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     let start : Arm ← match foreground with
       | some (_,arm) => pure arm
       | none => do pure ⟨← create site [] [.finish true],[],false⟩
-    let dispatch ← children.foldlM (fun left (_,origin,child) => gate origin left child) start
+    let dispatch ← children.foldlM
+      (fun left (_,origin,child) => gate origin left child (foreground.isSome || left.joined)) start
     let dispatch ← splitWindows dispatch fun entry target args =>
       create site entry [.effect "call" (target :: args) .propagate,.finish true]
     effect site "set" [flag,"0"]
