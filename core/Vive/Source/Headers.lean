@@ -102,7 +102,7 @@ def productHead (row : Substring) : Bool :=
   let r := (RowHead.after? r "private").getD r
   let r := (RowHead.after? r "mobile").getD r
   !RowHead.begins row ["private","type"] &&
-    (("struct" :: "packed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind]) ||
+    (("packed" :: Frame.TypeNames.dataKinds).any (fun kind => RowHead.begins r [kind]) ||
       RowHead.begins r ["sealed","variant"])
 
 def indentedHead (row : Substring) :=
@@ -143,7 +143,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let (_,_,head) := recordModifiers header.words
   let kind :: name :: rest := head | header.problem "expected a nominal declaration"
   let complete (line : Line) (words : List String) := do
-    unless ["record","struct","resource"].contains kind do return words
+    unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
     let ws ← spreadFields line codes (Frame.Nominal.initializedFields words defaultType)
     return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
@@ -167,13 +167,9 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let members := recordMembers rest
   if !fields.isEmpty && !members.fields.isEmpty then
     header.problem s!"put {kind} fields on the header or in an indented block"
-  let settings := rest.take (rest.length - members.fields.length - members.derives.length)
-  let body := settings ++ (← complete header members.fields) ++ fields.toList
-  let modifier := header.words.take (header.words.length - head.length)
-  if kind == "struct" then
-    unless traits.isEmpty && members.derives.isEmpty do header.problem "struct already derives copy and forget"
-    return ← Frame.Nominal.declaration header (Frame.Nominal.structWords modifier name body)
-  Frame.Nominal.declaration header (modifier ++ [kind,name] ++ body ++ members.derives ++ traits)
+  let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
+  let body := (← complete header members.fields) ++ fields.toList
+  Frame.Nominal.declaration header (settings ++ body ++ members.derives ++ traits)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) : Except String Declaration := do
@@ -269,9 +265,9 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
-  let tokens := Frame.Logical.explicitHeader (← Surface.lexFrame ctx.path r.slice.toString r.number)
+  let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
   if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
-  return some tokens[2]!.text
+  return some tokens[1]!.text
 
 /-- A binding covers the operations whose first input names the provider's
     receiver type. The declared procedure name keeps its namespace prefix. -/

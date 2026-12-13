@@ -1,0 +1,71 @@
+"""Preserve draft data names, field permissions and C product layouts."""
+from itertools import groupby
+
+
+def declarations(tokens):
+    """Visit declaration scopes, skipping bodies such as interface members."""
+    rows = [list(row) for _, row in groupby(tokens, key=lambda t: t.line)]
+    i = 0
+    while i < len(rows):
+        row = rows[i]
+        i += 1
+        k = 0
+        while k < len(row) and row[k].text in {"private", "mobile", "sealed"}:
+            k += 1
+        if k == len(row):
+            continue
+        kind = row[k].text
+        if kind == "static":
+            k += 1
+            kind = row[k].text
+            if kind in {"for", "expand"}:
+                continue
+        if kind == "family" or (kind == "codes" and row[k+1].text == ":"):
+            continue
+        first = i
+        while i < len(rows) and rows[i][0].column > row[0].column:
+            i += 1
+        if kind in {"type", "record", "resource", "variant", "struct", "opaque", "host", "packed", "codes", "table"}:
+            yield row, k, rows[first:i]
+
+
+def name_end(tokens):
+    """Angle brackets and template substitutions can contain whitespace."""
+    depth = 0
+    end = tokens[0].start
+    for t in tokens:
+        if t.start > end and not depth:
+            break
+        depth += t.text.count("<") + t.text.count("{") - t.text.count(">") - t.text.count("}")
+        end = t.end
+    return end
+
+
+def rewrite(src):
+    for row, k, body in declarations(src.tokens):
+        head, kind = row[0], row[k]
+        if head.text == "private":
+            if kind.text in {"type", "table"}:
+                src.replace(head.start, row[1].start, "")
+            else:
+                modifier = "pub" if kind.text == "resource" else "pub opaque"
+                src.replace(head.start, head.end, modifier)
+        else:
+            src.replace(head.start, head.start, "pub ")
+        if kind.text != "struct":
+            continue
+        src.replace(kind.start, kind.end, "record")
+        name = name_end(row[k+1:])
+        src.replace(name, name, " repr C")
+        if body:
+            tail = body[-1][-1].end
+            end = src.text.find("\n", tail)
+            end = len(src.text) if end < 0 else end
+            indent = src.text[src.offset(body[0][0].line):body[0][0].start]
+            prefix = "\n" + indent
+            if src.text[end-1:end] == "\r":
+                end -= 1
+                prefix = "\r" + prefix
+        else:
+            end, prefix = row[-1].end, " "
+        src.replace(end, end, prefix + "derive copy forget", order=1)

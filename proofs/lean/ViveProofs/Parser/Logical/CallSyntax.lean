@@ -108,7 +108,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
       obtain ⟨_,⟨_,fields,_⟩,_⟩ := path
       have key : AngleSyntax g core _ _ := lexicalName (Bool.and_eq_true_iff.mp root).1
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
-      exact start.seq (item.seq .absent).right.present
+      exact start.seq item.right.present
     | pos arg =>
       have item := fieldLiteral forms scope.advance arg .absent (fun _ => rfl)
       exact start.seq item.left.present

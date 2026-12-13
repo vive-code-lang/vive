@@ -107,10 +107,6 @@ def member : Parse (List String) := do
 def dataWords (kind : String) (groups : List (List String)) :=
   if kind == "variant" && !groups.isEmpty then "=" :: List.intercalate ["|"] groups else groups.flatten
 
-/-- Request the ordinary C layout and both value permissions at record admission. -/
-def structWords (modifier : List String) (name : String) (fields : List String) :=
-  modifier ++ ["record",name,"repr","C"] ++ fields ++ ["derive","copy","forget"]
-
 def packedWords (name : String) (fields : List String) := "type" :: name :: "packed" :: fields
 
 def members (kind : String) : Parse (List String) := do
@@ -128,9 +124,6 @@ def alias (name : String) : Parse (List String) := do
 def definition (kind name : String) (modifier : List String) : Parse (List String) := do
   if kind == "type" then return ← alias name
   if kind == "packed" then return packedWords name (← members kind)
-  if kind == "struct" then
-    let alignment ← setting "align"
-    return structWords modifier name (alignment ++ (← members kind))
   let words ← settings kind name modifier
   let traits ← derives
   return words ++ (← members kind) ++ traits

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.Surface.ModuleGraph.Capture
 
 namespace Vive.Compiler.Entries
 open Core
@@ -29,13 +28,8 @@ def select (members : List CheckedProc) (scope name : String)
       else candidates.map (·.decl.name)
     throw s!"ambiguous procedure '{name}' in {scope}, select one of {String.intercalate ", " choices}"
 
-/-- A Surface import can share the root's physical module. Its worker
-    retains the defining file, which scopes an unqualified source name. -/
-def inFile (p : Checked) (file name : String) (linked? : Option Surface.Frontend.LinkedModule := none)
-    (exported : CheckedProc → Bool := fun _ => false) :=
-  let local_ := fun (d : Proc) =>
-    let authored := linked?.bind (·.authoredNames[d.name]?)
-    d.origin == file && (d.name == name || authored.all (·.1 == file))
-  select (p.procs.filter fun q => local_ q.decl || exported q) file name
+/-- A file query selects its own declarations and explicit re-exports. -/
+def inFile (p : Checked) (file name : String) (exported : CheckedProc → Bool := fun _ => false) :=
+  select (p.procs.filter fun q => q.decl.origin == file || exported q) file name
 
 end Vive.Compiler.Entries

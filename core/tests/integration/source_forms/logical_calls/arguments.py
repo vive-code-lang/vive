@@ -65,8 +65,9 @@ fn caller(seed:u8) -> accepted value last
     return 1 total row.tag
   return 0 reason row.tag
 """, [c.c_uint8])
-        assert observe(fn, 7) == (1, 1800, 8)
-        assert observe(fn, 255) == (0, 255, 0)
+        assert observe(fn, 7) == (1, 1799, 8)
+        assert observe(fn, 0) == (0, 0, 1)
+        assert observe(fn, 255) == (1, 65535, 0)
         self.check_framed()
 
     def test_computed_frame(self):
@@ -86,10 +87,9 @@ fn caller seed delta -> hits count result
     return hits count value
   return hits count bad
 """, [WORD, WORD])
-        # A named place observes the later edit at dispatch. The computed
-        # first operand captures the incoming value. Operand overflow occurs
-        # after next edits count and before collect can increment hits.
-        assert observe(fn, 3, 2) == (1, 4, 15)
+        # Both operands capture count. Overflow happens after next edits
+        # count and before collect can increment hits.
+        assert observe(fn, 3, 2) == (1, 4, 14)
         assert observe(fn, 0, 2) == (1, 1, 7)
         assert observe(fn, 2**64 - 1, 1) == (0, 0, 99)
         self.check_framed()

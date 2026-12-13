@@ -23,7 +23,7 @@ The checked read-worker library illustrates the distinction. On cancellation suc
 
 ## Native prototype
 
-The lab adapter uses the existing `vive_parallel` helper and its usual two worker records. It returns the left status in bit one and the right status in bit zero. Decoding the byte selects the correct owners to release. A caller that only needs to know whether both succeeded can test for `3`. Both properties are checked in Lean. The probe runs with two real threads and with forced `pthread_create` refusal, which takes the sequential fallback for these nonblocking workers. [Adapter](status.c) · [Native probe](observe.c)
+The lab adapter uses the existing `vv_rt_parallel` helper and its usual two worker records. It returns the left status in bit one and the right status in bit zero. Decoding the byte selects the correct owners to release. A caller that only needs to know whether both succeeded can test for `3`. Both properties are checked in Lean. The probe runs with two real threads and with forced `pthread_create` refusal, which takes the sequential fallback for these nonblocking workers. [Adapter](status.c) · [Native probe](observe.c)
 
 The following x86-64-v3 object sizes include the wrapper and its callback. The comparison wrappers use the same worker records, calls and compile flags. Eager AND reads both completed flags. The existing C implementation spells the result with short-circuit AND.
 

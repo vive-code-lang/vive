@@ -60,9 +60,10 @@ structure Entry where
   locals? : Option (Array String)
   assembly : Bool
   modeUse? : Option (Nat × String)
+  exported : Bool
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,e.modeUse?,none,none⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,e.modeUse?,none,none,e.exported⟩
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
@@ -118,7 +119,8 @@ theorem Clean.member (h : Clean b) (mem : row ∈ b.rows) : ¬Forbidden (row.toL
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
   staged : e.assembly ↔ Directive.Assembly lines[e.index]!.toList []
-  header : Document (Declared.Definition e.statements e.assembly) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
+  exported : e.exported ↔ Directive.Starts lines[e.index]!.toList "pub"
+  header : Document (Declared.Definition e.statements e.assembly e.exported) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (e.index+1) e.body
   allowed : Clean e.body
 
@@ -126,8 +128,12 @@ theorem Definition.marker (h : Definition path lines e) :
     e.assembly = Vive.Surface.Frame.FamilyDirective.assembly lines[e.index]!.toSubstring :=
   Bool.eq_iff_iff.mpr (h.staged.trans (Directive.assembly_row _).symm)
 
+theorem Definition.visibility (h : Definition path lines e) :
+    e.exported = Vive.Surface.Frame.FamilyDirective.starts lines[e.index]!.toSubstring "pub" :=
+  Bool.eq_iff_iff.mpr (h.exported.trans (Directive.starts_row _).symm)
+
 theorem Definition.distinct (h : Definition path lines e) : (e.params.map (·.key)).toList.Nodup := by
-  obtain ⟨_,_,_,⟨_,_,_,head,_⟩,_⟩ := h.header
+  obtain ⟨_,_,_,⟨_,_,_,_,_,head,_⟩,_⟩ := h.header
   exact head.distinct
 
 theorem Definition.extent (h : Definition path lines e) :

@@ -10,7 +10,7 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 
 | Task | Source |
 | --- | --- |
-| Bytes, typed rows, owners or several results | Indented `fn` (public) or `private fn` |
+| Bytes, typed rows, owners or several results | `fn` in this file, `pub fn` for importers |
 | Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
 | Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
 | Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
@@ -23,12 +23,11 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 ```vive
 places: word
 
-fn score(n) => n * 3 + 1
+pub fn score(n) => n * 3 + 1
 
-fn main() =>
-  score(5)?
+pub fn main() => score(5)?
 
-fn test_score()
+pub fn test_score()
   guard score(0)? == 1
   guard score(5)? == 16
   if try score(word.max, unexpected) fail
@@ -156,7 +155,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 
 `std/bitmap.vive` has `bitmap_exchange(edit words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate at least two, left to right. `pick := if early then a else b` infers a shared signed or floating type. `delta := -2` defaults to i64. Annotate narrower endpoints, e.g. `lo:i16 := i16.min`.
+`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate all operands left to right. Selections keep the common type. For `b:u8`, `max(b, 255) +% 1` yields 0. `delta := -2` defaults to i64.
 
 `+ - *`, unary minus and shifts check by default. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Its remainder is zero. Group comparisons like `(a < b) == expected`. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 
@@ -235,6 +234,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 
 | Form | Use |
 | --- | --- |
+| `match try parse(src)` | Bind both exits in `ok(y) => …` and `err(code) => …`. Omit parentheses for an empty exit. |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
 | `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
@@ -274,7 +274,7 @@ In `following`, overflow propagates. A bad window or read yields 256. **Window f
 
 ### Evaluate once, publish deliberately
 
-Result calls save scalars left to right. Frame calls pass live places after evaluating arguments. Save earlier values before edits.
+Calls read scalars and `val` inputs left to right, including in `invoke`. To pass an updated value, finish the edit first.
 
 Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 
@@ -335,20 +335,20 @@ fn ticks(k) =>
 - `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
 - `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
-- `for i in ..n` starts at 0. `repeat n` omits the index. `repeat` with an indented body and `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
+- `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
 
 ## 5. Represent data and lend it to a caller
 
 ### Products, field names and edits
 
-`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. A record lacking `forget` needs disposal. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
+`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
 
 `region.vive`
 
 ```vive
-struct Point x y:word
-struct Region origin(*):Point w h:u16
+pub record Point x y:word derive copy forget
+pub record Region origin(*):Point w h:u16 derive copy forget
 
 fn region(x y:word w h:u16): Region
   origin := Point(..)
@@ -365,7 +365,7 @@ fn measure(dx dy:word): word
   return area(&r)? + r.origin.x
 ```
 
-`origin(*):Point` promotes both fields of the nested Point, `origin(x):Point` just x. If y overflows, `translate` preserves both coordinates. Sequential `set r.origin(x: r.x + dx, y: r.y + dy)` could already have changed x.
+`origin(*):Point` exposes both fields, `origin(x):Point` only x. If y overflows, `translate` preserves x and y. Sequential `set` can change x first.
 
 | Need | Spelling |
 | --- | --- |
@@ -380,7 +380,7 @@ fn measure(dx dy:word): word
 
 In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the parameter to `p.y`. Parameters, results and explicit selections outrank wildcards.
 
-`with edit item as ..` opens disjoint fields. Both exits retain prior edits. `place cell = rows[i]` saves i and follows that position in the **current** collection. Aliases hold no loan, references borrow and copies preserve snapshots.
+`with edit item as ..` opens disjoint fields. Both exits retain edits. `place cell = rows[i]` saves i and tracks that position without a loan. Copies preserve snapshots.
 
 ### Borrow a field of an unknown type
 
@@ -641,7 +641,7 @@ fn check_quote(src expected:bytes): word
 
 ```vive
 namespace types Cloud
-struct Point x y:i16
+record Point repr C x y:i16 derive copy forget
 
 fn distance(rows:Point[]): word
   sum := 0
@@ -666,7 +666,7 @@ fn shifted(dx:i16): word
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
 - **Name the slice** `xs:Row[] := items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
 - `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
-- `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
+- `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Without `over`, unequal lengths refuse before any visit. With `over`, a short input can refuse after edits.
 
 `blend.vive`
@@ -733,7 +733,7 @@ Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at lea
 ```vive
 imports std/radix_sort
 
-struct Event kind time source:word
+record Event repr C kind time source:word derive copy forget
 signature Batch edit rows scratch:mutview<Event>
 private fn at(e:Event): word = e.time
 private fn group(e:Event): word = e.kind
@@ -1088,7 +1088,7 @@ imports std/strided_range
 places: word
 signature Run origin count stride
 signature Runs ..source:Run ..target:Run
-struct Stats reads writes:word=0 peak:word=2
+record Stats reads writes:word=0 peak:word=2 derive copy forget
 
 private fn blocks(..Runs, width:word=8) -> reads writes
   return affine_slot_count(..source, width)?, affine_slot_count(..target, width)?
@@ -1198,8 +1198,8 @@ interface Weight
   type Item
   fn cost(self:&Self, x:Item) -> word
 
-struct Rate factor:word
-struct Fixed price:word
+record Rate factor:word derive copy forget
+record Fixed price:word derive copy forget
 
 private fn bill(r:&Rate, x:word): word = r.factor * x
 private fn flat(f:&Fixed, x:word): word = f.price
@@ -1245,7 +1245,7 @@ For arithmetic on T, generate width-specific implementations.
 `widths.vive`
 
 ```vive
-struct Range<T> lo hi:T
+record Range<T> lo hi:T derive copy forget
 interface Extent
   type Width
   fn length(self:&Self) -> Width
@@ -1317,7 +1317,7 @@ Codes increment from zero or an assignment like `Done = 7`. Integer columns take
 ```vive
 static table Gains
   red 3, green 17, blue 9
-struct Color ..Gains:u8
+record Color repr C ..Gains:u8 derive copy forget
 
 fn tone(i:u8): Color
   tabulate 16
@@ -1330,7 +1330,7 @@ fn rgb(i:word): word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` declares fields in row order, fixing C layout. The rows initialize locals. Use `p.{field}` inside `static for field in Color` or `static for (field, index) in Color`.
+`..Gains:u8` fixes field order. Named tables store literal cells. Inline lists see enclosing bindings. Use `p.{field}` inside `static for field in Color` or `static for (field, index) in Color`.
 
 `static for op n in [+% 1, *% 2]` with body `x op= n` adds one then doubles, wrapping both. Infix operators retain their normal precedence.
 
@@ -1353,7 +1353,7 @@ static table Limits =
     static mask := (1 << bits) - 1
     (size, mask)
 
-family Caps(rows)
+pub family Caps(rows)
   static for size limit in rows
     fn cap_{size}(n:word) -> result:word
       expand Clamp(result, n, limit)
@@ -1363,7 +1363,7 @@ instantiate Caps(Limits)
 fn both(n:word) -> low high:word = cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
+Input 40 yields 15 and 40. Use `pub family` or `pub fragment` to export a template. Use `expand` for every fragment. Its statements share the caller’s refusal path. An ordinary call never selects a fragment.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
@@ -1442,20 +1442,20 @@ fn main()
 `workers.vive`
 
 ```vive
-places: word
+fn square(n:word):word => n * n
 
-private fn square(n) -> value = n * n
-
-fn norm(a b) =>
-  parallel square(a, x) | square(b, y) ?
-  return x + y
+pub fn norm(a b:word):word
+  match parallel square(a) | square(b)
+    ok(x), ok(y) => return x + y
+    ok(_), err => fail
+    err, ok(_) => fail
+    err, err => fail
+    unstarted => return square(a)? + square(b)?
 ```
 
-Include all destinations. Both workers join before the reads. `norm(3,4)` returns 25. Measure launch and join natively.
+`norm(3,4)` returns 25. Both workers join before the selected arm runs. Only `unstarted` keeps both incoming frames untouched. A worker can refuse after an edit.
 
-`parallel left(a, x, e) | right(b, y, f) -> both, first, second, neither, unstarted` delivers `(x,y)`, `(x,f)`, `(e,y)`, `(e,f)` or the **original jobs** `(a,b)` respectively. Name a returned input once, e.g. `left(a, x)` for `take a:owner -> x:word ! a`. Indent `first:` and subsequent statements equally. Propagate with `?` only if all paths meet your contract.
-
-**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
+**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Scalar reads and `val` aggregates with `copy forget` get separate snapshots. Give edits and transfers disjoint storage. Private types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
 
 ## 13. Write braced value functions
 
@@ -1844,7 +1844,7 @@ cc -std=c11 -Icore/runtime levels/check.c levels/liblevels.a -pthread -lm -o lev
 levels/check
 ```
 
-At byte 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a struct. Entry refusal changes nothing. Completed edits survive.
+At byte 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a record. Entry refusal changes nothing. Completed edits survive.
 
 Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 
@@ -1861,7 +1861,7 @@ Choose who keeps a refused item in `std/slot_state.vive`.
 
 Match headers to the runtime (`vive/runtime`). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
 
-- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `struct Row id:word`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return `vv_slice`.
+- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `record Row repr C id:word derive copy forget`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return `vv_slice`.
 - Export an owned `record Image` or `private mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
 - Define `VIVE_CPP_NAMES` before the header in C++17+ for `vive::types::Row` or `vive::codes::Color` from `codes Color c`.
 - C++20 with `VIVE_CPP_SPANS` adds `vive::borrowed::vive_sample(bytes, 1, &out)`. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both move and reset.
@@ -2036,7 +2036,7 @@ Check failing and passing calls.
 | Missing origin | Use `@input` and keep it live or return an owned copy. |
 | Outstanding borrow | End loans before resizing or disposal. Open sibling fields or disjoint windows. |
 | Wrong output | Check exit, tuple order, narrowing, endianness, units and state after refusal. |
-| Unsupported export | Specialize. Check host types and exit masks. For a changing scalar accept a value and return its update. |
+| Unsupported export | Specialize. Check host types and exits. Scalar `edit` takes a pointer in C. |
 
 ### Ask the compiler a small question
 

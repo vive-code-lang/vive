@@ -137,6 +137,12 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return ← floatConstant t expr dest
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
+    let context := (← dest.mapM placeType).join <|> expected
+    let shapes := (← get).shapes
+    let select := fun result => choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+    if context.any shapes.isInteger && !contextualInteger e then
+      if let some ty := shapes.selectionType? false yes no (← bindingHint true yes) (← bindingHint true no) then
+        return ← scalarResult t.toSite ty dest expected select
     let result ← if let some slot := dest then pure slot
       else freshSlot ((← get).initialType (← bindingType e) e)
     if let (.literal _ first, .literal _ second) := (yes, no) then
@@ -158,7 +164,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let b ← eval.word no
         selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
         return result
-    choose t.toSite (eval.branch test) (eval.value yes (some result)) (eval.value no (some result))
+    select result
     return result
   if membership t.text then
     return ← eval.materialize e dest
@@ -202,36 +208,26 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let args := extremumOperands t args
       let #[a,b] := args | problem t "min and max require at least two operands"
       let s ← get
-      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
+      let target := (← dest.mapM placeType).join <|> expected
+      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) target then
         if (s.shapes.floatName? ty).isSome then
           let (x,y) ← eval.pair a b dest
           let p := (← floatType? x).getD ty
           return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
         return ← scalarResult t.toSite ty dest expected fun out => do
-          let (x,y) ← eval.pair a b (some out) (compared := true)
+          let (x,y) ← eval.pair a b (some out)
+          let x ← if integerAtom a && integerAtom b then assignSlot a.site (some (← freshSlot ty)) x else pure x
           let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
           let p ← integerPredicate t.toSite "lt" x y
           let (u,v) := if t.text == "min" then (x,y) else (y,x)
           choose t.toSite (fun yes no => emit t.toSite ["eq",p,"1","->",yes,no])
             (assignSlot t.toSite (some out) u) (assignSlot t.toSite (some out) v)
-      let target := (← dest.mapM placeType).join.filter s.shapes.fixedInteger
-      let (x,y) ← if let some ty := target then do
-        let (x,y) ← eval.pair a b
-        let widen := fun (e : Expr) (src : String) => do
-          let from_ ← placeType src
-          unless s.shapes.extremumFits ty src from_ do problem t s!"{t.text} operand does not fit {ty}"
-          if from_.any s.shapes.fixedInteger then promoteInteger e.site src "word" .word else pure src
-        pure (← widen a x, ← widen b y)
-      else do
-        let #[x,y] ← eval.operands args | problem t "min and max take two words"
-        pure (x,y)
-      let r ← resultPlace (if target.isSome then none else dest)
+      if let some ty := (← dest.mapM integerType?).join then
+        problem t s!"{t.text} operand does not fit {ty}"
+      let #[x,y] ← eval.operands args | problem t "min and max take two words"
+      let r ← resultPlace dest
       let (yes,no) := if t.text == "min" then (x,y) else (y,x)
       emit t.toSite ["select.lt",r,x,y,yes,no]
-      if let some ty := target then
-        let out ← dest.elim (freshSlot ty) pure
-        castInto t.toSite out r
-        return out
       return r
     let args ← eval.operands args
     let r ← resultPlace dest
@@ -275,11 +271,6 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return ← assignSlot t.toSite target x
   if let some result ← eval.application? e expected dest checked then return result
   requireVisibleCall {t with text := ← callTarget t.text}
-  let nominal := match qualifiedMember? t.text with
-    | some (owner,_,_) => owner
-    | none => Source.Targets.name t.text
-  if let some reason := (← get).calls.nominals.ambiguity? nominal then
-    syntaxP <| Surface.parseError t "S_TYPE" reason
   let call := {target := t, args, callee := Callable.valueFrame args.size}
   let results ← eval.callResults call (dest.map fun n => #[Destination.place n])
   return results[0]!

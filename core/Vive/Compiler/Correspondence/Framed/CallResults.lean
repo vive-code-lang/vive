@@ -104,6 +104,11 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
     return (f.name, slot)
   return ⟨callee, inputs, fresh, destinations⟩
 
+def Callee.matchFrame (callee : Callee) (given : List Input) : Read (Arguments × CallFrame) := do
+  let declared := (← get).newlyDeclared
+  let args := (← callee.evaluate given).val
+  return (args, ← prepare callee.target.toSite callee.signature args.row none none declared)
+
 inductive Transfer where
   | publish (src dst : String)
   | release (src : String)
@@ -278,8 +283,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     (expected : Option String) (edge : Option Core.Check.Continuation := none)
     (outputs? : Option Bindings := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let dispatch? ← if edge.isSome && outputs?.isNone then some <$> label else pure none
-  let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
+  let args := (← callee.evaluate given true (resultHints dest expected)).val
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with
@@ -316,7 +320,6 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let target ← r.worker target?
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
-    if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
     let plan ← if edit : EditCall.EditedRow args owner slot then
         liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Editor.Navigation.Mixed
+import ViveProofs.Diagnostics.Editor.Navigation.Document
 
 /-! Through the complete client session, every standalone checked definition points to its lexical binding in the live source buffer. -/
 namespace ViveProofs.Diagnostics.Editor

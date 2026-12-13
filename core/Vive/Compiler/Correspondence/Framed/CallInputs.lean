@@ -277,8 +277,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
   let trace ← if let some field := selected then pure (some {field with middle? := some (value,← checkpoint arg.term.site)})
     else if copy || generic || actual.any (← read).isScalar then pure (some (InputRead.mk value (← checkpoint arg.term.site) none none))
     else pure none
-  let capture ← if generic && later then
-    pure (decide (i < (← liftM changes.get).getD (some value) 0))
+  let capture ← if f.byValue && later && actual.isSome && !actual.any (← read).isScalar then pure true
+    else if generic && later then
+      pure (decide (i < (← liftM changes.get).getD (some value) 0))
     else pure false
   if copy || capture then
     let start := (← get).program.commands.size
@@ -442,7 +443,7 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed : Bool) (dispatch? : Option String) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
+    (indexed : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok ⟨supplied,formals,args⟩ =>
@@ -485,14 +486,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           else held := {held with slots := {}}
           actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
           continue
-      -- In a positional edit a plain scalar names its slot at dispatch.
-      -- Later indices and bounds can still change its value.
-      if let some at_ := dispatch? then
-        if let .name key := arg.term then
-          let place ← name key.text
-          if (← typeOf place).any (fun ty => ctx.isScalar ty || ctx.calls.abstractInput ty) then
-            actual := actual.push ⟨f.name,place,some ⟨place,at_,none,none⟩,at_,at_,none⟩
-            continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) changes actual.size held
       if c.signature.mode f == .take && Surface.Frame.computedInput arg.term then
@@ -517,11 +510,6 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           if restored.contains f then keepUntilTaken site place
       onRefusal := some (← get).scope.rescue.closing
       closing outer
-    if let some at_ := dispatch? then
-      for f in fields, arg in actual, i in [:actual.size] do
-        if arg.first == at_ then
-          let value ← c.signature.widenInput scope.shapes f arg.actual typeOf (promoteInteger c.target.toSite)
-          actual := actual.set! i {arg with actual := value, read? := some ⟨value,at_,none,none⟩}
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
@@ -531,20 +519,20 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
-    (results : Read (List (Option String)) := pure []) (dispatch? : Option String := none) : Read {a // c.Written given a} := do
+    (results : Read (List (Option String)) := pure []) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope indexed dispatch? results
+  let r ← c.evaluateIn given scope indexed results
   return ⟨r.val,r.property.1⟩
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given indexed results dispatch?).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed results).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed dispatch? results).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed results).run ctx).run start >>=
     fun (r,next) => pure (⟨r.val,r.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

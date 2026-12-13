@@ -53,7 +53,7 @@ private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFun
   {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
 inductive Admission where
-  | file (checked : Core.Checked) (files : Source.Files) (authored : Thunk Syntax)
+  | file (checked : Core.Checked) (files : Source.Files)
   | project (linked : Project.Linked)
 
 /-- Ordinary admission is enough to check a completed draft. -/
@@ -77,26 +77,12 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-private def Syntax.ofFile (file : String) (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
-  let mut x : Syntax := {names? := values[file]?.map Surface.Driver.ValueNames.ofFrontend}
-  for (path,_) in texts do
-    let some f := values[path]? | continue
-    let labels := f.graph.pathsByLabel
-    for u in f.graph.modules do x := x.addModule u.path u.source u.parsed
-    for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return x
-
-def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := [])
-    (authoring := true) : IO Snapshot := do
-  let initial : Source.Snapshot := {frontends? := if authoring then some {} else none}
-  let snap ← Source.Snapshot.capture [file] overlay {} initial providers
-  let files ← IO.ofExcept snap.toFiles.bindFrameImports
-  let values := snap.frontends?.getD {}
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := []) : IO Snapshot := do
+  let files ← Source.loadEntry file overlay providers
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
-  let authored := Thunk.mk fun _ => Syntax.ofFile file files.texts values
-  return ⟨.file checked files authored,requirements,modules,files.sourcePaths⟩
+  return ⟨.file checked files,requirements,modules,files.sourcePaths⟩
 
 def ofProject (project : Project) : IO Snapshot := do
   let linked ← IO.ofExcept project.link
@@ -135,16 +121,16 @@ private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
 
 def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
   match s.admission with
-  | .file _ files _ => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
+  | .file _ files => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
   | .project linked => linked.images.findSome? fun (_,img) =>
     (img.docs.toList.find? (·.2.path == path)).map Prod.fst
 
 /-- Recover editable body ranges and value contracts from the admitted sources. -/
 def Snapshot.program (s : Snapshot) : IO Program := do
   match s.admission with
-  | .file _ files authored =>
+  | .file _ files =>
     let texts := Std.HashMap.ofList files.sourceTexts
-    return ⟨s,texts.map Document.parse,authored.get⟩
+    return ⟨s,texts.map Document.parse,{}⟩
   | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
 
 def load (r : Input) : IO Program := do

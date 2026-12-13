@@ -5,7 +5,7 @@ bool holdout_allocations_denied;
 void holdout_config(int deny) {
     holdout_allocations_denied = deny != 0;
     char *opts[] = {"holdout", "--allocation-fails"};
-    vive_config(1 + holdout_allocations_denied, opts);
+    vv_rt_config(1 + holdout_allocations_denied, opts);
 }
 
 /* Copy every ABI word once, with the count at the end so Rust can pop it and

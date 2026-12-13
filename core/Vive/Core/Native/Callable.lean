@@ -54,7 +54,7 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
   let runtime := copied || l.frames.runtime
-  let providers ← Native.checkForeignSymbols l symbol runtime
+  let providers ← Native.checkForeignSymbols l symbol
   let concurrent := Native.Mask.required p
   let wrapper ← match binding with
     | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent

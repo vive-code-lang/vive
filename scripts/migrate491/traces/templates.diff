@@ -22,3 +22,19 @@
        let u ← resolve path fs r active
        let kids ← inserted u r (active.enter r u) []
        let marker := hole u
+--- a/core/Vive/Surface/Frame/Family/Collection.lean
++++ b/core/Vive/Surface/Frame/Family/Collection.lean
+@@ -1,4 +1,5 @@
+ -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Lean.Data.Json
+ import Vive.Surface.Frame.Family.Arithmetic
+ import Vive.Surface.Frame.Family.Named
+ import Vive.Surface.Frame.Logical.Traversal
+@@ -164,6 +165,7 @@
+     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
+   let locals := FragmentLocals.resolve args body.rows locals
+   let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,s.modeUse?,none,none⟩
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_headers", Lean.toJson path, Lean.toJson first]).compress)
+   return {s with pos := body.stop, families := s.families.insert n.text family}
+ 
+ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do

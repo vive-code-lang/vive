@@ -80,7 +80,7 @@ bool vive_test(const uint64_t *, size_t, uint64_t *);
 int main(void) {
     uint64_t word = 9, result = 0;
     if (!vive_test(&word, 1, &result) || result != PRESENT) return 1;
-    vive_branch = false;
+    vv_rt_branch = false;
     return !vive_test(&word, 1, &result) || result != ABSENT;
 }
 ''')

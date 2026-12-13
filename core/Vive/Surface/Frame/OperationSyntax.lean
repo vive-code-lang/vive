@@ -114,4 +114,14 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
     let fields ← (records.fields value (some tag)).toOption
     return fields.map fun (_,t) => records.caseType value shared t
 
+/-- Snapshot scalar reads and private copies. An extra aggregate copy
+    remains after the join, so it must be safe to forget. -/
+def CallMode.workerCopy? (mode : CallMode) (calls : Callables) (shapes : RecordShapes)
+    (ty : String) : Option String := do
+  guard (mode == .read || mode == .value)
+  match shapes.scalar? ty with
+  | some .word => some "set"
+  | some _ => some "dup"
+  | none => if mode == .value && calls.canForget shapes ty then some "dup" else none
+
 end Vive.Surface.Frame

@@ -41,7 +41,7 @@ private def fields : Fuel → Nat → Parse (List Variable)
 /-- Read the callee and the range claim before its regular arguments.
     The comma-expression form still has a closing parenthesis to read. -/
 def start (pair : String) : Parse (Start × String) := fun ts => do
-  let claim := "vive_pair_first(&" ++ pair ++ ")"
+  let claim := "vv_rt_pair_first(&" ++ pair ++ ")"
   let (pre,ts) := optionalText ("(" ++ claim ++ ",") ts
   let .name symbol :: .symbol "(" :: ts := ts | none
   guard (symbol.startsWith "vv_p_")

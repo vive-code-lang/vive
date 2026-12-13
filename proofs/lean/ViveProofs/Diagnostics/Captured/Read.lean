@@ -11,10 +11,9 @@ open Vive.Source (Files Module Declaration parse parseCore FileNames)
 open CoreSyntax.Linked (Physical)
 
 /-- The physical parser branch of the snapshot reader, selected
-    in the absence of a retained frame or linked brace module. -/
+    in the absence of a retained frame. -/
 structure Reads (files : Files) (path : String) : Prop where
   frame : files.frames[path]? = none
-  braces : files.surfaceModules[path]? = none
 
 def parseAt (files : Files) (path text : String) :=
   match files.frameImports[path]? with
@@ -33,7 +32,7 @@ def relink (files : Files) (path : String) (raw : Module) : Module :=
 theorem moduleAt_linked (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
     ∃ raw, parseAt files path text = .ok raw ∧ unit = relink files path raw := by
   cases imp : files.frameImports[path]? <;>
-    simp only [Files.moduleAt,reader.frame,reader.braces,Option.isNone_none,if_true,imp,pure_bind] at read
+    simp only [Files.moduleAt,reader.frame,Option.isNone_none,if_true,imp,pure_bind] at read
   all_goals
     obtain ⟨raw,input,remaining⟩ := Result.bind_ok read
     refine ⟨raw,by simpa [parseAt,imp] using input,?_⟩

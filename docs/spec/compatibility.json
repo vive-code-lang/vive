@@ -3871,6 +3871,30 @@
         "VC-002",
         "VC-012"
       ]
+    },
+    {
+      "id": "source-1.0-wrong-backing",
+      "path": "core/tests/integration/compatibility/1.0/wrong-backing.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-005"
+      ],
+      "diagnostic": "must derive from 'first'"
+    },
+    {
+      "id": "source-1.0-drop-owner",
+      "path": "core/tests/integration/compatibility/1.0/drop-owner.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-004"
+      ],
+      "diagnostic": "'t' must be vacant"
     }
   ],
   "cpu_conformance": [
@@ -4276,6 +4300,17 @@
         "VC-019"
       ],
       "unittest": true
+    },
+    {
+      "id": "source-1.0",
+      "path": "core/tests/integration/compatibility/1.0/check.py",
+      "contracts": [
+        "VC-002",
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-020"
+      ]
     }
   ]
 }

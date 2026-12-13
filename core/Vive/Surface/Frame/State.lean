@@ -24,7 +24,7 @@ structure MatchContext where
 
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
     (logical : Option LogicalExits) : Option ValueNames :=
-  if members.index matches .none then Option.none
+  if members matches .none then Option.none
   else some {
     find? := members.find?
     column? := members.column?
@@ -115,7 +115,6 @@ structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
-  missingTypes : Std.HashSet String := {}
   memberLookups : Std.HashSet (Core.Ty × String) := {}
   tables : Tables := {}
   matchStack : List MatchContext := []

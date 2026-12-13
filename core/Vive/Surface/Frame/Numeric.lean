@@ -182,6 +182,7 @@ def contextualInteger : Expr → Bool
   | .unary op x => (op.text == "~" || op.text == "-") && contextualInteger x
   | .binary op x y =>
     contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
   | _ => false
 
 private def untyped : Expr → Bool
@@ -216,20 +217,15 @@ def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   | none => "word"
   | some peer => if untyped e then peer else ty
 
-/-- A conditional or extremum keeps word promotion when both inputs fit.
-    Selecting floats needs ambient arithmetic only for an extremum. -/
+/-- A conditional or extremum selects in the common operand type.
+    Only untyped arms can inherit their destination's width. -/
 def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b : Expr)
-    (x y : String) : Option String := do
+    (x y : String) (context : Option String := none) : Option String := do
   if floating then
     if let some ty := shapes.floatPair? x y then return ty
-  let ty := shapes.operandType a b x y
-  guard (shapes.canBeNegative ty)
-  return ty
-
-/-- Test the evaluated operand before word promotion erases its domain. -/
-def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (source : Option String) : Bool :=
-  if let some n := value.toNat? then (shapes.integerDomain? target).any (·.contains n)
-  else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
+  if let some ty := context.filter shapes.fixedInteger then
+    if contextualInteger a && contextualInteger b then return ty
+  (some (shapes.operandType a b x y)).filter shapes.fixedInteger
 
 /-- Select a typed operation from the data operands, then the context.
     A fixed-width count can require conversion even for word data. -/

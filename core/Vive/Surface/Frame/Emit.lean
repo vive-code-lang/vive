@@ -231,19 +231,6 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
   body
   if (← get).mark != keep && (← fallsThrough) then closeTo keep
 
-/-- The frame reader has reserved the body's token spellings for fresh
-    names. Only matching type families need a provider query. A short
-    procedure chosen from an open family can also become a constructor. -/
-private def State.typeQueries (s : State) (header : Option (List String)) : Option (List String) := Id.run do
-  let types := s.calls.nominals
-  let mut seen := s.missingTypes.insertMany (header.getD [])
-  if !types.prefixes.isEmpty then
-    for name in s.reserved do
-      unless Lexer.letter (Lexer.byteAt name 0) do continue
-      let call := s.missingCalls.contains name || s.missingTypes.contains name
-      seen := types.queries name seen call
-  return if seen.isEmpty then none else some seen.toList
-
 def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
@@ -260,7 +247,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    missingTypes? := s.typeQueries declaration.missingTypes?
     memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
 
 end Vive.Surface.Frame
