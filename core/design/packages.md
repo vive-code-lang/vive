@@ -1623,19 +1623,17 @@ share the list of operations and generate each group in its own
 source file. For example, put this declaration in `ops.vive`.
 
 ```text
-codes Steps
-  columns amount:u8
+pub codes Steps columns amount:u8
   Red 2
   Blue 3
-end
 ```
 
 In `scalar.vive`, generate one worker for each row.
 
 ```text
-import ops.vive
+import "ops.vive" (Steps)
 static for (member, step) in Steps
-  fn add_{member}(x:word) -> out:word = x +% step
+  pub fn add_{member}(x:word):word => x +% step
 ```
 
 The vector source can import `ops.vive` and iterate over `Steps` too.
@@ -1643,7 +1641,7 @@ List only the vector source in `separate`. The file that runs a
 declaration loop owns the workers it generates, even when the list
 or the template comes from another file.
 
-A short predicate such as `fn empty data:bytes -> :word = data.len == 0`
+A short predicate such as `pub fn empty(data:bytes):bool => data.len == 0`
 can be imported into a caller even when the length is unknown.
 Reading the length of a byte view, typed view or slice counts as one scalar
 operation. Reading its contents falls outside this rule. The
@@ -2152,7 +2150,7 @@ function returning C `int`. The usual byte counts, floating-point
 representations and `len:T*` outputs apply.
 
 ```vive
-struct Item tag:u32 stamp:word
+pub record Item repr C tag:u32 stamp:word derive copy forget
 extern c noescape fn apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_, out:uint64_t*) value
 ```
 
@@ -2233,13 +2231,13 @@ the [allocator example](../tests/integration/allocators/pins.vive)
 releases the page when the owner goes out of scope.
 
 ```vive
-private record PageOwner pin:PagePin address extent:word
+pub opaque mobile record PageOwner pin:PagePin address extent:word
 extern region fn page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
 ```
 
 Calling `data := page_bytes(edit page)?` borrows the storage in place.
 No C function is needed to return the view. Add `pub` before `extern`
-to let another module call it. Keep the owner private and noncopyable.
+to let another module call it. Keep the owner opaque and noncopyable.
 While `data` or a view derived from it is live, the caller cannot
 inspect, move, lend again or drop the page. Other fields of a larger
 object containing the page remain usable.
@@ -2272,9 +2270,10 @@ that keep the record live. This [example](../tests/integration/allocators/pins.v
 stores a table of keys followed by one flag per key.
 
 ```vive
-mobile record Book page:PageOwner
+import std.byte_views (byte_views_mut)
+pub mobile record Book page:PageOwner
 
-fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
+pub fn columns(edit book:Book, count:word) -> keys:mutview<u32>@book, flags:mutview<u16>@book
   boundary := count * sizeof<u32>()
   data := page_bytes(edit book.page)?
   return byte_views_mut(edit data, count, boundary, count)?
@@ -2319,7 +2318,7 @@ of **elements** as the extent. The element must accept all bit
 patterns. Padding between fields is allowed.
 
 ```vive
-struct PageRow tag:u8 count:word
+pub record PageRow repr C tag:u8 count:word derive copy forget
 extern region fn counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
 ```
 
@@ -2336,7 +2335,7 @@ The extent field counts **elements**. For flat bytes use `slice<u8>`.
 For noncontiguous storage use `slice<bytes>`.
 
 ```vive
-private record PageTable pin:PagePin address count:word
+pub opaque record PageTable pin:PagePin address count:word
 extern region fn page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
 ```
 
@@ -2355,7 +2354,7 @@ lend it back without copying it. These declarations require a
 `region:` grant for their defining module.
 
 ```vive
-private record Location<T> address:word
+pub opaque record Location<T> address:word
 extern region fn publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
 extern region fn resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
 ```
@@ -2377,8 +2376,8 @@ address before invoking the worker and passes the vacant storage as its
 result slot. Only success publishes the disposer.
 
 ```vive
-private make_number(seed:&word) -> value:word
-  let n:word = seed
+fn make_number(seed:&word) -> value:word
+  n:word := seed
   return n
 
 extern region fn fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
@@ -2392,7 +2391,7 @@ allocation.
 extern region fn native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
 
 fn storage_size<T>() -> size alignment:word
-  using witness:buffer<T> = ..0
+  using witness:buffer<T> := ..0
   size alignment = native_layout<T>(&witness)?
 ```
 
@@ -2425,7 +2424,7 @@ that substitutes an address word for each mobile object it edits.
 
 ```vive
 record Log entries:buffer<word>
-private append(edit log:Log, value:word)
+fn append(edit log:Log, value:word)
   entry := value
   buffer.reserve log.entries 1 ?
   buffer.put log.entries entry ?
@@ -2447,17 +2446,18 @@ fault. The enclosing owner can still run its normal disposer.
 
 If the worker can fault, the compiler checks that it can construct
 this empty value without allocation. Buffers and sparse tables are
-empty. Arrays and public products initialize their elements and fields
-recursively. A public variant uses its first case. A private nominal
-needs `derive zero`. Declared integer overrides apply and every integer
-must fit its range. A nonempty cell has no such replacement.
+empty. Arrays and records with accessible fields initialize their elements
+and fields recursively. A variant with accessible constructors uses its
+first case. An opaque type needs `derive zero`. Declared integer overrides
+apply and every integer must fit its range. A nonempty cell has no such
+replacement.
 The [window example](../tests/integration/allocators/pins.vive) retains
 an open window on refusal and restores the closed case on fault.
 
 ### Borrow several byte regions
 
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
-and its element count. In Vive, `block = entries[i]` borrows one
+and its element count. In Vive, `block := entries[i]` borrows one
 immutable byte view. Keep the array and every nonempty region live for
 the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
@@ -2467,7 +2467,7 @@ adjacent rows, lend just those descriptors.
 A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
 
-Inside a procedure, `let parts:bytes[] = [header payload[..n]]` captures
+Inside a procedure, `parts:bytes[] := [header, payload[..n]]` captures
 a fixed list of borrowed byte views in source order. Each window checks
 its bounds when acquired. Index `parts[i]` or pass `parts` to a helper
 taking `bytes[]`. The table occupies storage in this call's frame and
@@ -2478,11 +2478,12 @@ Once the host supplies the regions, one expression borrows the selected
 region without an element count or copy.
 
 ```vive
+import std.byte_views (byte_view)
 record Entry repr C key:word active:bool derive copy forget
 
-fn read_key(parts:slice<bytes>, i j:word) -> key:word
-  rows = byte_view<Entry>(parts[i])?
-  row = rows[j]
+pub fn read_key(parts:slice<bytes>, i j:word) -> key:word
+  rows := byte_view<Entry>(parts[i])?
+  row := rows[j]
   return row.key
 ```
 
@@ -2490,7 +2491,9 @@ The region must start at an aligned address and contain a whole number of
 entries. The read checks the selected entry’s fields. The descriptor table and
 its nonempty regions must remain live and immutable during the call.
 
-A function-like macro routes `vive_scale(x, &result)` to a private
+### Pass an export to a C++ template
+
+For an inline export, a function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
 the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external
 symbol, which remains in the library. Use `VIVE_INLINE_FN(vive_scale)` to
@@ -2498,8 +2501,6 @@ pass the local function to a C++ template or a C callback. It has the
 same parameter types and success result as the external function. Its
 address is local to one translation unit. Recompile callers when the
 generated header changes.
-
-#### Pass an export to a C++ template
 
 A helper can take the name of any concrete export and call
 `vive::entry<Request>`. The pointer has the original signature. It selects
@@ -2552,7 +2553,8 @@ of heap owners. Resetting the handle releases any items left in the
 queue. Use `Deque<word>` to store scalar values directly.
 
 ```vive
-fn queue(edit state:slots<Queue>, push value:word) -> out:word
+import std.slot_state (EnsureState)
+pub fn queue(edit state:slots<Queue>, push value:word) -> out:word
   expand EnsureState state (new_queue()?)
   edit.call operate state 0 push value out ?
 ```
@@ -2597,7 +2599,9 @@ and let Surface release the refused item. Compare both forms of
 cleanup in the [pin example](../tests/integration/allocators/pins.vive).
 
 ```vive
-fn keep_pins(edit pins:slots<PagePin>, next:word)
+import std.slot_state (state_insert, state_put, state_reserve_index)
+methods state_reserve_index
+pub fn keep_pins(edit pins:slots<PagePin>, next:word)
   pins.state_reserve_index(0)?
   state_insert(edit pins, 0, claim(0)?)?
   pins.state_reserve_index(next)?
@@ -2697,16 +2701,18 @@ does not release the value behind it.
 Use `dispose c` when the host already supplies the release function.
 A queued item can outlive the host call that created it. Keep the
 host object at a stable address and represent one retained reference
-with a private token. Only the token moves when the queue grows.
+with an opaque token. Only the token moves when the queue grows.
 
 ```vive
-private record PagePin dispose c release_page page:word
-record Window<T> pin:PagePin rows:T
+import std.slot_state (state_store)
+methods state_store as store
+pub opaque mobile record PagePin dispose c release_page page:word
+pub record Window<T> pin:PagePin rows:T
 extern c fn retain page:word = retain_page
 
-fn remember(edit windows:slots<Window<word>>, i page count:word)
+pub fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
-  let item:Window<word> = Window(PagePin(page), count)
+  item:Window<word> := Window(PagePin(page), count)
   on fail drop(item)
   windows.store(i, move item)?
 ```
@@ -2736,7 +2742,7 @@ fn claim(page:word) -> pin:PagePin
   retain(page)?
   return PagePin(page)
 
-fn PagePin_id(pin:ref<PagePin>) -> id:word = pin.page
+fn PagePin_id(pin:ref<PagePin>) -> id:word => pin.page
 
 fn read_id(page:word) -> id:word
   using pin := claim(page)?
@@ -2772,7 +2778,7 @@ entire batch. Independent completions need independent lifetimes.
 
 The [image example](../tests/integration/packages/queue/image.vive)
 uses `edit pixels:buffer<u32>` to grow a buffer, then moves it into
-a private record. With `VIVE_CPP_SPANS`, pass the move-only buffer by
+the `Image` record. With `VIVE_CPP_SPANS`, pass the move-only buffer by
 reference. Its `span()` covers exactly `size()` initialized elements.
 Use the buffer directly where a function takes a contiguous range.
 Use `pixels.empty()` to test for zero initialized elements. On a
@@ -2813,7 +2819,7 @@ its owner. After an edit, even one that refuses, read the current
 same call remain visible.
 
 Use a buffer for a dense sequence and a slot store for an index
-space with vacancies. Both can keep private records across calls.
+space with vacancies. Both can keep opaque records across calls.
 
 ### Borrow a variant payload from an opaque buffer
 
