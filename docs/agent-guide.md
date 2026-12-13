@@ -622,10 +622,10 @@ pub fn check_quote(src expected:bytes): word
 | `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` counts elements, `.stride` bytes per element. `edit rows[..n][i].data[j..]` lends a writable array suffix. |
 | `span` | Read-only words. Borrow a span whole or `xs[first..stop]` from a span or word owner. |
-| `owner` | Owned words. Index `a[i]` or `row.data[i]`. |
+| `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |
-| `slots<T>` | Sparse storage with occupied and vacant positions. A valid index can still be empty. |
-| `cell<T>` | Single owned heap cell. Index zero selects its item. |
+| `slots<T>` | Sparse storage. In-range slots can be vacant. |
+| `cell<T>` | One owned heap item at index zero. |
 
 Readers can share spans and views in `invoke`. Logical calls also share references. `f(data[..cut], edit data[cut..])?` lends disjoint read/write windows. Signed indices check nonnegativity **after** evaluation at declared width. An unrestricted scalar slice can supply a temporary, nonescaping shared native view. `u8[3][2]` holds two rows of three bytes.
 

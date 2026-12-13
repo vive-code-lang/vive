@@ -997,9 +997,12 @@ count or initial words are evaluated before allocation. The refusal edge
 leaves that destination vacant.
 
 A Surface read of `row.data[i]` for an `owner` field borrows the field
-through the record and uses `ref.load` at word index `i`. An indexed write
-uses `owner.store` on the editable field. A compound update reads and writes
-at the same saved index.
+through the record and uses `ref.load` at word index `i`.
+`items[r][i]` and `rows[r].data[i]` first borrow the indexed resident.
+The inner word index runs only after the outer borrow succeeds. The read
+releases its loan without moving the owner. An indexed write to an editable
+record field uses `owner.store`. A compound update uses the same saved index
+for both operations.
 
 Core provides read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`. Pass `source[start,count]` to a live `span` parameter to open the same range for a call. Both bounds count words. If the range does not fit, the call takes its refusal edge before entry. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 

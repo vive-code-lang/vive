@@ -248,28 +248,14 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
 
 def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Expr)
     (dest : Option String) : Compile String := do
-  if let some ty ← fieldType? base then
+  let declared ← fieldType? base
+  if let some ty := declared then
     if let some (kind,elem) := (← get).shapes.indexed? ty then
       let place ← resolvePlace (s.token "[") base
       let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
       let out ← match dest with | some d => pure d | none => freshSlot elem
       readIndexed s kind elem root (← eval.coordinateInput idx) out (root != place.root)
       return out
-    if idx.bytePosition?.isNone then
-      match base,(← get).calls.wordView? ty with
-      | .name t, some kind =>
-        let out ← resultPlace dest
-        let root ← resolveOperand t
-        emit s [kind ++ ".load",out,root,← eval.coordinateInput idx,"?"]
-        return out
-      | .field _ tag, some "owner" =>
-        let out ← resultPlace dest
-        let place ← resolvePlace tag base
-        let loan ← place.borrow (s.token "[") none
-        emit s ["ref.load",out,loan,← eval.coordinateInput idx,"?"]
-        emit s ["drop",loan]
-        return out
-      | _,_ => pure ()
   else if let some ⟨t,kind,_⟩ ← indexedTable? base then
     if let .bytes col := kind then
       return ← byteCell t s col (← eval.coordinateInput idx) dest
@@ -283,6 +269,22 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
       return ← assignSlot s dest out
     return r
+  if idx.bytePosition?.isNone then
+    let ty ← if declared.isSome then pure declared else pure ((← indexedPath? base).map (·.ty))
+    match base,ty.bind (← get).calls.wordView? with
+    | .name t, some kind =>
+      let out ← resultPlace dest
+      let root ← resolveOperand t
+      emit s [kind ++ ".load",out,root,← eval.coordinateInput idx,"?"]
+      return out
+    | _, some "owner" =>
+      -- Acquire the field or resident before evaluating its word index.
+      let out ← resultPlace dest
+      let loan ← eval.value (.unary (s.token "&") base)
+      emit s ["ref.load",out,loan,← eval.coordinateInput idx,"?"]
+      emit s ["drop",loan]
+      return out
+    | _,_ => pure ()
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
   if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
   if let some p ← packedIndex? base idx then

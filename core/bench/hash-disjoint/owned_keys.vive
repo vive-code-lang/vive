@@ -10,9 +10,8 @@ instantiate Fixture owner owned_key
 fn selected(values:&slots<owner>, width code) -> mask
   bits := 256
   for i in ..width
-    let value:&owner
-    if !try slots.borrow(value, values, i) continue
-    guard value[0] == 700 + query_rank(code, i)?
+    if !try slots.has(values, i) continue
+    guard values[i][0] == 700 + query_rank(code, i)?
     bits |= 1 << i
   return bits
 

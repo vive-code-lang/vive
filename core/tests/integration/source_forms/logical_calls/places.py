@@ -70,6 +70,37 @@ pub fn caller(n i:word):word
         assert [observe(fn, 41, i)[0] for i in (0, 1, 2)] == [42, 3, 99]
         self.check_framed()
 
+    def test_resident_word_read_checks_outer_slot_before_inner_index(self):
+        fn = self.export("""record Row data:owner
+fn at(edit steps:word, i:word):word
+  steps++
+  return i
+pub fn caller(i j:word):word
+  let rows:slots<Row>
+  slots.init rows 2 ?
+  using rows
+  using on fail row := Row(owner.from(7, 13)?)
+    slots.put rows 0 row ?
+  steps := 0
+  on fail return steps * 100
+  x := rows[at(edit steps, i)?].data[at(edit steps, j)?]
+  let old:Row
+  slots.take rows i old ?
+  drop old
+  return steps * 100 + x
+""", [WORD, WORD])
+        assert [observe(fn, *ij)[0] for ij in ((0, 1), (0, 2), (1, 0), (2, 0))] == [213, 200, 100, 100]
+        self.check_framed()
+
+        self.source.write_text("""fn erase(edit items:slots<owner>):word
+  let old:owner
+  slots.take items 0 old ?
+  drop old
+  return 0
+pub fn caller(edit items:slots<owner>):word => items[0][erase(edit items)?]
+""")
+        self.assert_rejected([VIVE, "check", self.source], "live read span or reference")
+
     def test_field_and_fresh_method_place(self):
         fn = self.export("""record Page repr C view:word derive copy forget
 fn Page_read(page:&Page) -> value:word

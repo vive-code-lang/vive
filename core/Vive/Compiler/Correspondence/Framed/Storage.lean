@@ -308,9 +308,13 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (bitLiteral e.site 1) then return ← bits.eval dst
-  if ← ownerField base.term then
+  let p ← selected? base.term
+  let calls := (← read).calls
+  if (← ownerField base.term) || p.any (fun row => calls.storageType? row.ty matches some .owner) then
     let out ← result dst
-    let loan ← borrow e.site base.term none
+    let loan ← match p with
+      | none => borrow e.site base.term none
+      | some row => borrowPath e.site base.term.site row base.coordinates none
     effect e.site "ref.load" [out,loan,← pos.coordinateInput] .propagate
     effect e.site "drop" [loan]
     return out

@@ -1365,6 +1365,11 @@ allows reads. An editable owner also allows writes and arithmetic updates.
 An out-of-bounds index refuses. The update saves the index before evaluating
 the right operand.
 
+Read a stored owner with `items[r][i]` or an owner field with
+`rows[r].data[i]`. The read borrows the resident at `r` before evaluating
+`i`. A vacant or out-of-bounds `r` refuses without evaluating `i`.
+The word index cannot edit or consume the borrowed storage.
+
 <!-- vive:check -->
 ```vive
 record Row data:owner
@@ -1372,6 +1377,8 @@ record Row data:owner
 pub fn pair(n:word):Row => Row(owner.from(n, n + 1)?)
 
 pub fn read(row:&Row, i:word):word => row.data[i]
+
+pub fn from_slot(items:&slots<owner>, r i:word):word => items[r][i]
 
 pub fn bump(edit row:Row, i:word)
   row.data[i] +%= 1
