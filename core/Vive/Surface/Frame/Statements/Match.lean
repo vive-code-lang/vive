@@ -295,10 +295,11 @@ def readMatch (t : Token) (block : Compile Unit) (total := false) : Compile Unit
     if ← accept "try" then return ← callMatch t.toSite false block
     if ← accept "parallel" then return ← callMatch t.toSite true block
   let source ← syntaxP valueExpression
-  let ty := unanchored (← Expressions.bindingHint true source)
+  let input ← Expressions.bindingHint true source
+  let ty := unanchored input
   if ty == "bytes" || ty == "mutbytes" then
     return ← byteMatch t.toSite (← expressionValue source) block total
-  if let some (record,shared) := (← get).shapes.variant? ty then
+  if let some (record,shared) := (← get).shapes.variant? input then
     return ← variantMatch t.toSite (← expressionValue source) record shared block
   let family ← if ← accept "as" then do
       let label ← name

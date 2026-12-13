@@ -441,8 +441,16 @@ surface = ["lib.vive"]
 
 def consumed_anchors(work):
     source = work / 'consume_parent.vive'
+    source.write_text("""pub opaque record Cursor anchored bytes index:word
+pub sealed variant Step anchored bytes = Ready cursor:Cursor | Done
+pub fn open(view:bytes, take step:Step@view) -> cursor:Cursor@view
+  match step
+    Ready(held) => return move held
+    Done => fail
+""")
+    subprocess.run([BIN / 'vive', 'check', source], check=True, capture_output=True)
     for declaration, construct in (
-        ('private record Item anchored bytes data:bytes', 'pack item root'),
+        ('opaque record Item anchored bytes data:bytes', 'pack item root'),
         ('sealed variant Item anchored bytes = Some data:bytes | None', 'inject item Some root'),
     ):
         # Moving the only descriptor would let the write bypass the live payload.
