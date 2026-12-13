@@ -1,7 +1,7 @@
 """Preserve places and qualified calls that hid reserved spellings."""
 from collections import defaultdict
 
-from .values import fresh
+from .edits import fresh
 
 
 def _private(src):
