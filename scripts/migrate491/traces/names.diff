@@ -1,6 +1,12 @@
 --- a/core/Vive/Surface/Syntax/Cursor.lean
 +++ b/core/Vive/Surface/Syntax/Cursor.lean
-@@ -81,4 +81,9 @@
+@@ -19,4 +19,5 @@
+   procedureNames : Std.HashMap String String := {}
+   collectedCalls : Option (List String) := none
++  probingOpening : Bool := false
+   logicalFrame : Bool := false
+   fieldNames : NamedPlaces := {}
+@@ -81,4 +82,9 @@
    unless Identifier.valid label.text do syntaxError label "expected a field name"
    return label
 +
@@ -23,9 +29,18 @@
 @@ -10,4 +10,5 @@
  @[inline] def placeToken : Parse Token := do
    let t ← Surface.take
-+  draftName t true
++  unless (← get).probingOpening do draftName t true
    unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
    return t
+@@ -149,5 +150,6 @@
+   unless marker.text == ".." || (← Surface.peekAt 1).text == "(" do return none
+-  let .ok (root,fields) cursor := openingTarget (← get) | return none
++  -- Observe the names only if the opening and its separator both match.
++  let .ok _ cursor := openingTarget {(← get) with probingOpening := true} | return none
+   unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
+-  set cursor
++  let (root,fields) ← openingTarget
+   return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields,[]⟩])
 --- a/core/Vive/Surface/Frame/Operands/Paths.lean
 +++ b/core/Vive/Surface/Frame/Operands/Paths.lean
 @@ -123,7 +123,8 @@

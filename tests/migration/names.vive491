@@ -1,4 +1,4 @@
-fn marked(flag:bool):word => if flag then 9 else 0
+fn marked(flag:bool):word => (if true == flag then 9 else 0)
 
 fn add(true:word):word
   false := true + 7
