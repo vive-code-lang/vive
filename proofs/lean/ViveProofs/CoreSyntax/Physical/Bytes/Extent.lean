@@ -67,19 +67,15 @@ theorem extent_iff : ByteFields.extentWord ls record text = .ok out ↔ Extent l
 
 theorem Extent.unchanged (h : ¬Ending s) : Extent ls record s s := .plain (fun ⟨_,own⟩ => h own.1)
 
-theorem owner_of_name (valid : Name s) : Owner (s ++ ".extent") s := by
-  have ne : s.toList ≠ [] := by
-    intro h
-    unfold Name Grammar.Lexical.Name at valid
-    rw [h] at valid
-    exact valid
+theorem owner_of_symbol (valid : Header.Symbol s) : Owner (s ++ ".extent") s := by
+  have ne : s.toList ≠ [] := fun h => valid.nonempty (String.ext h)
   have eq : s ++ ".extent" = s ++ "." ++ "extent" := by rw [String.append_assoc]; rfl
   rw [eq]
   exact ⟨⟨_,ne,rfl⟩,rfl⟩
 
 theorem Collection.owner (h : Collection rows ls) (m : l ∈ ls) : Owner (l.name ++ ".extent") l.name :=
   let ⟨_,_,decl⟩ := h.member.mp m
-  owner_of_name decl.key
+  owner_of_symbol decl.key
 
 theorem Collection.extent (h : Collection rows ls) (m : l ∈ ls) (recv : record l.name = false) :
     Extent ls record (l.name ++ ".extent") (toString l.extent) :=

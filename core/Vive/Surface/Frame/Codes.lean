@@ -92,7 +92,7 @@ def Codes.checkHeader (line : Source.Line) (name : String) (options : List Strin
 def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeGroup.Attributes := none) :
     Except String (Codes × CodeGroup) := do
   let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
-  Codes.checkHeader d.header name options
+  Codes.checkHeader d.header (SourceSlots.spelling name) options
   let group ← CodeGroup.read d.header d.body
   let group := match attrs with | none => group | some a => {group with attributes := some a}
   return ({codes with direct := codes.direct.insert name group},group)

@@ -34,6 +34,16 @@ theorem Token.name (h : Header.Name s) : Token s := by
   refine literal (by rw [shown]; simp) (fun ch mem => ⟨unspaced h ch mem,?_,?_,?_⟩)
   all_goals rintro rfl; exact h.excludes (by unfold Subsequent Initial; decide) mem
 
+theorem Token.symbol (h : Header.Symbol s) : Token s := by
+  rcases h with h | ⟨key,rfl,h⟩
+  · exact .name h
+  obtain ⟨_,tight,part⟩ := Token.name h
+  constructor
+  · simp [String.toList,String.data_append]
+  · exact symbol_unspaced (.inr ⟨key,rfl,h⟩)
+  · change Part 0 ('#' :: '`' :: key.toList)
+    exact .step (.other (by decide) (by decide) (by decide)) (.step (.other (by decide) (by decide) (by decide)) part)
+
 private theorem under (s : Shift n c m) (d : Nat) : Shift (d+n) c (d+m) := by
   cases s <;> constructor <;> assumption
 
@@ -90,9 +100,9 @@ theorem Token.applied (base : Token name_) (args : ∀ x ∈ xs, Token x) : Toke
         ⟨rfl,List.forall_mem_append.mpr ⟨tight,by simp⟩⟩⟩
   · exact follow base.balanced (.step .enter closes)
 
-private theorem plain_name {cs} (h : Header.Name n) : Plain (n.toList ++ '<' :: cs) := by
-  have none_ := h.excludes (c := '.') (by unfold Subsequent Initial; decide)
-  have angle := h.excludes (c := '<') (by unfold Subsequent Initial; decide)
+private theorem plain_name {cs} (h : Header.Symbol n) : Plain (n.toList ++ '<' :: cs) := by
+  have none_ := h.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
+  have angle := h.excludes (c := '<') (by unfold Subsequent Initial; decide) (by decide)
   let keep : Char → Bool := (· != '<')
   rintro ⟨tail,eq⟩
   have split_ := congrArg (List.takeWhile keep) eq
@@ -105,14 +115,17 @@ private theorem plain_name {cs} (h : Header.Name n) : Plain (n.toList ++ '<' :: 
 
 /-- The production parser reads every well-named application of
     packed arguments, with exact operand boundaries and order. -/
-theorem application (h : Header.Name n) (args : ∀ x ∈ xs, Token x) : Application (Types.applied n xs) n xs := by
+theorem symbol_application (h : Header.Symbol n) (args : ∀ x ∈ xs, Token x) : Application (Types.applied n xs) n xs := by
   by_cases empty : xs = []
-  · subst xs; exact atom h
-  have packed := Token.applied (Token.name h) args
+  · subst xs; exact symbol_atom h
+  have packed := Token.applied (Token.symbol h) args
   unfold Application
   rw [strip_eq packed.tight,form empty]
   refine .app (plain_name h) ?_ (bundle empty args).split
-  exact ⟨h.excludes (by unfold Subsequent Initial; decide),by rw [strip_name h]; rfl,h⟩
+  exact ⟨h.excludes (by unfold Subsequent Initial; decide) (by decide),by rw [strip_eq (symbol_unspaced h)]; rfl,h⟩
+
+theorem application (h : Header.Name n) (args : ∀ x ∈ xs, Token x) : Application (Types.applied n xs) n xs :=
+  symbol_application (.inl h) args
 
 /-- Delimited applications can be recovered even when their outer tag is
     an internal encoding rather than a source identifier. -/

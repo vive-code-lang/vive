@@ -118,7 +118,8 @@ private theorem hostHeader (ok : RecordSource.header origin line = .ok raw) : Ho
     | nil => cases ok
     | cons name rest =>
       obtain ⟨⟨_, _⟩, _, ok⟩ := Vive.Core.Result.bind_ok ok
-      obtain ⟨_, _, ok⟩ := Vive.Core.Result.bind_ok ok
+      dsimp only at ok
+      split at ok <;> try contradiction
       split at ok <;> cases ok
       intro isHost
       change (kind == "host") = true at isHost

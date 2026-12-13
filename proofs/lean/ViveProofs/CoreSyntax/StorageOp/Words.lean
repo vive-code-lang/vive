@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.Text.Signed
 import ViveProofs.Text.Split
@@ -17,7 +17,9 @@ def Path (s : String) :=
   let parts := s.splitOn "."
   2 ≤ parts.length ∧ ∀ n ∈ parts, Name n
 
-def Member (s : String) := Path s ∧ (s.splitOn ".").length = 2
+def Member (s : String) := match s.splitOn "." with
+  | [base,field] => Header.Symbol base ∧ Name field
+  | _ => False
 
 def Extent (s : String) := Member s ∧ (s.splitOn ".").getLast? = some "extent"
 
@@ -30,7 +32,9 @@ def Place (s : String) := Name s ∨ Path s
 def Word (s : String) := Place s ∨ Unsigned s
 
 instance : Decidable (Path s) := by unfold Path; infer_instance
-instance : Decidable (Member s) := by unfold Member; infer_instance
+instance : Decidable (Member s) := by
+  haveI (n : String) : Decidable (Header.Symbol n) := decidable_of_iff (Vive.SourceSlots.symbol n) Header.symbol_iff
+  unfold Member; split <;> infer_instance
 instance : Decidable (Extent s) := by unfold Extent; infer_instance
 
 instance : Decidable (Negative s) := by
@@ -52,8 +56,8 @@ theorem path_iff : Path s ↔ ∃ parts, Text.Delimited '.' s.toList parts ∧ 2
   simp only [←Text.splitOn_iff,exists_eq_left',Path]
   rfl
 
-theorem member_iff : Member s ↔ ∃ base field, s.splitOn "." = [base,field] ∧ Name base ∧ Name field := by
-  unfold Member Path
+theorem member_iff : Member s ↔ ∃ base field, s.splitOn "." = [base,field] ∧ Header.Symbol base ∧ Name field := by
+  unfold Member
   generalize s.splitOn "." = xs
   cases xs with
   | nil => simp
@@ -65,7 +69,7 @@ private theorem lower : Name "extent" := by
   unfold Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   dsimp; decide
 
-theorem extent_iff : Extent s ↔ ∃ base, s.splitOn "." = [base,"extent"] ∧ Name base := by
+theorem extent_iff : Extent s ↔ ∃ base, s.splitOn "." = [base,"extent"] ∧ Header.Symbol base := by
   rw [Extent,member_iff]
   constructor
   · rintro ⟨⟨a,b,e,name,_⟩,last⟩

@@ -2,6 +2,7 @@
 import Vive.C.Objects.Headers
 import Vive.Core.Native
 import ViveProofs.Packages.Symbol.Label
+import ViveProofs.CoreSyntax.Header.Symbols
 
 /-! Separate C object layouts use an injective encoding of the
     concrete type. Header guards additionally identify the C fields
@@ -42,13 +43,30 @@ private theorem blocked (s : String) : ¬ valid (component s) := by
     rw [first] at h
     exact initials d h
 
-theorem exposed (eq : Naming.exposed x = Naming.exposed y) : x = y := by
-  unfold Naming.exposed at eq
+private theorem unmarked (h : Naming.linkedLabel s) : Vive.SourceSlots.marked s = false := by
+  have first := beq_iff_eq.mp (Bool.and_eq_true_iff.mp h).1
+  simp [Vive.SourceSlots.marked,first]
+
+theorem publicSpelling_twice (s : String) : Naming.publicSpelling (Naming.publicSpelling s) = s := by
+  by_cases flag : Vive.SourceSlots.marked s
+  · by_cases id : Naming.linkedLabel (s.drop 2)
+    · simp only [Naming.publicSpelling,flag,id,unmarked id,Bool.false_eq_true,↓reduceIte]
+      exact ((CoreSyntax.Header.marked s).mp flag).symm
+    · simp [Naming.publicSpelling,flag,id]
+  · by_cases id : Naming.linkedLabel s
+    · simp [Naming.publicSpelling,flag,id,(CoreSyntax.Header.mark s).1,(CoreSyntax.Header.mark s).2]
+    · simp [Naming.publicSpelling,flag,id]
+
+private theorem plain (eq : (if valid x then x else component x) = (if valid y then y else component y)) : x = y := by
   by_cases a : valid x <;> by_cases b : valid y <;> simp [a,b] at eq
   · exact eq
   · exact (blocked y (eq ▸ a)).elim
   · exact (blocked x (eq.symm ▸ b)).elim
   · exact Wire.Component.injective.mp eq
+
+theorem exposed (eq : Naming.exposed x = Naming.exposed y) : x = y := by
+  have same : Naming.publicSpelling x = Naming.publicSpelling y := plain eq
+  simpa only [publicSpelling_twice] using congrArg Naming.publicSpelling same
 
 private theorem numbered {xs : List Ty} (m : x ∈ xs) : xs[xs.idxOf x]? = some x := by
   have found : xs.findIdx? (· == x) = some (xs.idxOf x) :=

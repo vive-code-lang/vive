@@ -13,20 +13,12 @@ open Vive.Core (TypeExpr reservedTypeName)
 open Header (bind_iff)
 
 def TypeName (s : String) :=
-  Header.Name s ∧ TypeExpr.builtinAtom s = none ∧ s ∉ Types.compoundNames
+  Header.Symbol s ∧ TypeExpr.builtinAtom s = none ∧ s ∉ Types.compoundNames
 
-theorem name_iff : RecordSource.typeName input = .ok name ↔ TypeName input ∧ input = name := by
-  simp only [RecordSource.typeName,bind_iff,Header.identifier_iff]
-  constructor
-  · rintro ⟨s,⟨valid,rfl⟩,run⟩
-    split at run
-    · contradiction
-    · rename_i no
-      simp [Types.reserved_eq] at no
-      exact ⟨⟨valid,no.1,by simpa using no.2⟩,Except.ok.inj run⟩
-  · rintro ⟨⟨valid,atom,compound⟩,rfl⟩
-    have no : reservedTypeName input = false := by simp [Types.reserved_eq,atom,compound]
-    exact ⟨_,⟨valid,rfl⟩,by simp [no]; rfl⟩
+private theorem name_iff (d : Types.Declaration raw ⟨n,ps,[]⟩) : ¬reservedTypeName n ↔ TypeName n := by
+  obtain ⟨_,_,app,_⟩ := d.2
+  have valid : Header.Symbol n := Types.Head.name app
+  simp [TypeName,valid,Types.reserved_eq]
 
 def build (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (n : String) (ps fs : List String) : RecordSource :=
   {location := ln.location, origin := path, name := n, params := ps, fields := fs,
@@ -54,15 +46,18 @@ theorem shape_iff {ln : RecordHeader} {m : Modifiers} (valid : m.allowed k) (tex
   cases tail with
   | nil => simp [Shape,throw]
   | cons raw fs =>
-    simp only [bind_iff,Prod.exists,Types.declaredName_iff,name_iff]
+    simp only [bind_iff,Prod.exists,Types.declaredName_iff]
     constructor
-    · rintro ⟨n,ps,name,_,⟨good,_⟩,done⟩
+    · rintro ⟨n,ps,name,done⟩
+      split at done
+      · contradiction
+      have good := (name_iff name).mp (by assumption)
       split at done
       · contradiction
       · exact ⟨raw,fs,n,ps,rfl,⟨name,good⟩,(owned _ _ _).mp (by assumption),(Except.ok.inj done).symm⟩
     · rintro ⟨_,_,n,ps,eq,⟨name,good⟩,ok,rfl⟩
       obtain ⟨rfl,rfl⟩ := List.cons.inj eq
-      exact ⟨n,ps,name,n,⟨good,rfl⟩,by rw [if_neg ((owned _ _ _).mpr ok)]; rfl⟩
+      exact ⟨n,ps,name,by rw [if_neg ((name_iff name).mpr good),if_neg ((owned _ _ _).mpr ok)]; rfl⟩
 
 theorem header_iff : Start ln.words ∧ RecordSource.header path ln = .ok out ↔ Source path ln out := by
   constructor

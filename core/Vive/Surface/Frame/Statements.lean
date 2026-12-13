@@ -371,7 +371,7 @@ end Logical
 /-- The declaring module supplies the empty value through an ordinary checked constructor. -/
 def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :
     Except String (Array Source.Declaration) := do
-  let some (_,fields) := d.emptyValue? | Interface.elaborate calls d
+  let some (raw,fields) := d.emptyValue? | Interface.elaborate calls d
   let (_,_, kind :: ty :: tail) := Source.recordModifiers d.words | d.header.problem "expected a nominal declaration"
   let file := d.header.file
   let path := file.getD "<source>"
@@ -379,13 +379,14 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
     if kind == "variant" then do
       let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
       let some (tag :: _) := arms.head? | d.header.problem "derive zero needs a variant case"
-      pure (Source.Targets.name ty ++ "." ++ tag)
+      pure (Source.Targets.name raw ++ "." ++ tag)
     else pure "."
   let defaults := String.join (fields.map fun (k,n) => s!", {k}: {n}")
-  let text := s!"pub fn {calls.zeroFactory ty}() -> result:{ty} => {constructor}(..0{defaults})"
+  let text := s!"pub fn {raw}() -> result:{raw} => {constructor}(..0{defaults})"
   let tokens ← lex path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
-  let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
+  let worker := (calls.nominals.declaration h.declaration).renameProcedure (calls.zeroFactory ty)
+  let h := {h with declaration := {worker with emptyValue? := some (ty,fields)}}
   let helper ← Logical.lower path file h "" d.header.number shapes calls
   return #[d] ++ helper
 

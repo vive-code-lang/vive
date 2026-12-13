@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Header.Clauses
 import ViveProofs.Grammar.Identifier
-import ViveProofs.Text.Qualified
+import ViveProofs.Text.Suffix
 
 /-! Source identifiers and the optional vacancy suffix on an entry slot. -/
 
@@ -36,34 +36,6 @@ theorem Name.first (h : Name name) : ∃ c cs, name.toList = c :: cs ∧ Initial
   cases es : name.toList with
   | nil => rw [es] at h; contradiction
   | cons c cs => rw [es] at h; exact ⟨c,cs,rfl,h.1⟩
-
-def ColumnKey (n owner field : String) :=
-  n = owner ++ "." ++ field ∧ Name owner ∧ Grammar.Lexical.Name field
-
-theorem ColumnKey.components (h : ColumnKey n owner field) :
-    Vive.Identifier.qualified n = some (owner,field) :=
-  Text.qualified_iff.mpr ⟨h.1, h.2.2.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)⟩
-
-theorem ColumnKey.unique (h : ColumnKey n owner field) (k : ColumnKey n root label) :
-    (owner,field) = (root,label) := Option.some.inj (h.components.symm.trans k.components)
-
-theorem ColumnKey.not_plain (h : ColumnKey n owner field) (plain : Name n) : False := by
-  have no := plain.excludes (c := '.') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  cases (Text.unqualified no).symm.trans h.components
-
-theorem columnName_iff : Vive.SourceSlots.columnName s = true ↔ ∃ owner field, ColumnKey s owner field := by
-  unfold Vive.SourceSlots.columnName
-  constructor
-  · intro test
-    cases e : Vive.Identifier.qualified s with
-    | none => simp [e] at test
-    | some pair =>
-      obtain ⟨root,key⟩ := pair
-      simp only [e,Option.any,Bool.and_eq_true,Grammar.Lexical.name_iff] at test
-      exact ⟨root,key,(Text.qualified_iff.mp e).1,test⟩
-  · rintro ⟨root,key,h⟩
-    simp only [h.components,Option.any,Bool.and_eq_true,Grammar.Lexical.name_iff]
-    exact h.2
 
 def vacancy (vacant : Bool) : List Char := if vacant then ['?'] else []
 

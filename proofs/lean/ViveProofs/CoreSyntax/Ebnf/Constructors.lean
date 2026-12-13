@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Ebnf.Numbers
 import ViveProofs.CoreSyntax.Types.Spelling
 
 /-! Constructor forms supplied by the maintained storage-type production.
-    The NAME alternative also covers builtin identifiers and constructors.
+    The SYMBOL alternative also covers builtin identifiers and constructors.
     Array counts and range endpoints have independent numeric forms. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Rules Rule Supplies)
@@ -16,7 +16,7 @@ private abbrev comma := literal ","
 private abbrev bound := ref "signed-bound"
 private abbrev reprType := ref "integer-type"
 private abbrev arguments := storageType ⋅ Rule.many (comma ⋅ storageType)
-private abbrev named := token "NAME" ⋅ Rule.optional (literal "<" ⋅ arguments ⋅ literal ">")
+private abbrev named := token "SYMBOL" ⋅ Rule.optional (literal "<" ⋅ arguments ⋅ literal ">")
 private abbrev counted := literal "array<" ⋅ storageType ⋅ comma ⋅ token "NAT" ⋅ literal ">"
 private abbrev dotted := literal "slice." ⋅ storageType
 private abbrev interval := literal "range<" ⋅ bound ⋅ comma ⋅ bound ⋅ Rule.optional (comma ⋅ reprType) ⋅ literal ">"
@@ -28,10 +28,10 @@ theorem dotted_type (rules : Supplies g constructors) (child : Packed g storageT
     Packed g storageType ("slice." ++ s) :=
   ((Packed.lit "slice.").seq child).grant (rules "storage-type" dotted (by simp [constructors]))
 
-theorem named_type (rules : Supplies g constructors) (head : Header.Name n)
+theorem named_type (rules : Supplies g constructors) (head : Header.Symbol n)
     (all : ∀ s ∈ args, Packed g storageType s) : Packed g storageType (applied n args) := by
   apply Packed.grant (link := rules "storage-type" named (by simp [constructors]))
-  have h := Packed.name (g := g) head
+  have h := Packed.symbol (g := g) head
   by_cases empty : args = []
   · subst args
     have s : Packed g named (n ++ "") := h.seq Packed.absent

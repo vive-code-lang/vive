@@ -15,8 +15,10 @@ open Vive.Source (Declaration tokens)
 open Vive.Core (WordTable)
 open Vive.Frontend (locatedLine)
 
+private theorem Sound.symbol (ok : Sound c) : Header.Symbol c.name := .inl (c.named ok.name)
+
 theorem Sound.header (ok : Sound c) : Physical.Tables.HeaderForm (Vive.Source.tokens c.header) c.name c.table.width :=
-  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,.inl (c.named ok.name)⟩
+  ⟨_,.inl (c.header_tokens ok.name),.inl rfl,.inl ok.symbol⟩
 
 theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [] := by
   have := List.length_pos_iff.mp ok.nonempty
@@ -28,7 +30,7 @@ theorem Sound.grammar (ok : Sound c) (r : Ebnf.Tables.Rules g) :
   have row : Ebnf.Tables.Row (Vive.Source.tokens (text c.ns)) :=
     ⟨ok.nonempty_row,fun _ m => let ⟨_,entry⟩ := ok.series.member m; Ebnf.Tables.value entry⟩
   have block : Ebnf.Tables.Block g (Vive.Source.tokens c.header) [Vive.Source.tokens (text c.ns)] :=
-    ⟨r.header_iff.mpr ⟨false,_,_,_,[],c.header_tokens ok.name,c.named ok.name,.inl rfl,.inl rfl⟩,by simpa⟩
+    ⟨r.header_iff.mpr ⟨false,_,_,_,[],c.header_tokens ok.name,ok.symbol,.inl rfl,.inl rfl⟩,by simpa⟩
   simpa [Ebnf.Tables.content,Ebnf.Tables.printed] using block.derives r
 
 def Source (c : Column) (d : Declaration) :=
@@ -40,7 +42,7 @@ theorem Sound.head (h : Sound c) (src : Source c d) :
 
 theorem Sound.headerForm (h : Sound c) (src : Source c d) :
     Physical.Tables.HeaderForm d.header.words c.name c.table.width d.isColumn :=
-  ⟨_,.inr (h.head src),.inl rfl,.inl (c.named h.name)⟩
+  ⟨_,.inr (h.head src),.inl rfl,.inl h.symbol⟩
 
 theorem Sound.private_ (h : Sound c) (src : Source c d) : d.isPrivate = true := by
   rw [Declaration.isPrivate,h.head src]; rfl

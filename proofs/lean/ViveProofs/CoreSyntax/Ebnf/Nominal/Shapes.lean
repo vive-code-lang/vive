@@ -11,6 +11,7 @@ local infixr:60 " ⋅ " => Rule.seq
 abbrev mod (w : String) := Rule.optional (literal w)
 abbrev opt (rule : String) := Rule.optional (ref rule)
 abbrev name := token "NAME"
+abbrev symbol := token "SYMBOL"
 abbrev generic := token "GENERIC-NAME"
 abbrev nl := token "NL"
 abbrev typed := ref "typed-slot"
@@ -18,7 +19,7 @@ abbrev typed := ref "typed-slot"
 abbrev representation := literal "repr" ⋅ literal "C"
 abbrev alignment := literal "align" ⋅ token "NAT"
 abbrev allocation := literal "allocator" ⋅ literal "c" ⋅ token "C-SYMBOL" ⋅ token "C-SYMBOL"
-abbrev disposal := literal "dispose" ⋅ mod "clobbers_fp" ⋅ Rule.alt (literal "c" ⋅ token "C-SYMBOL") (literal "via" ⋅ name)
+abbrev disposal := literal "dispose" ⋅ mod "clobbers_fp" ⋅ Rule.alt (literal "c" ⋅ token "C-SYMBOL") (literal "via" ⋅ symbol)
 abbrev extensionFile := literal "open" ⋅ literal "in" ⋅ token "PATH"
 abbrev attrs := Rule.optional extensionFile ⋅ Rule.optional representation ⋅ Rule.optional alignment ⋅ Rule.optional allocation ⋅ Rule.optional disposal
 abbrev via := literal "via" ⋅ name
@@ -44,11 +45,11 @@ abbrev body := generic ⋅ ref "record-layout" ⋅ ref "storage-product"
 abbrev record := mod "private" ⋅ mod "mobile" ⋅ literal "record" ⋅ body
 abbrev either (s : String) := Rule.optional (Rule.alt (literal "private") (literal s))
 abbrev resource := either "mobile" ⋅ literal "resource" ⋅ body
-abbrev host := literal "host" ⋅ name ⋅ ref "storage-product"
-abbrev owner := literal "opaque" ⋅ name ⋅ nl
+abbrev host := literal "host" ⋅ symbol ⋅ ref "storage-product"
+abbrev owner := literal "opaque" ⋅ symbol ⋅ nl
 abbrev options := generic ⋅ opt "record-origin" ⋅ mod "=" ⋅ ref "storage-arms" ⋅ tail
 abbrev variant := either "sealed" ⋅ mod "mobile" ⋅ literal "variant" ⋅ options
-abbrev vtable := mod "private" ⋅ literal "record" ⋅ name ⋅ literal "vtable" ⋅ ref "vtable-members" ⋅ nl
+abbrev vtable := mod "private" ⋅ literal "record" ⋅ symbol ⋅ literal "vtable" ⋅ ref "vtable-members" ⋅ nl
 
 abbrev nominal := ref "storage-nominal"
 

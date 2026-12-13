@@ -18,7 +18,7 @@ structure FileNames extends FileExports where
 
 namespace FileNames
 
-def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
+def modulePrefix (mod : String) := "#`module_" ++ Identifier.component mod ++ "_"
 
 def declarationSymbol (names : FileNames) (n : String) := names.own.procedures.getD n n
 

@@ -101,7 +101,7 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 <a id="s-module-023"></a>
 **S-MODULE-023 - Composition by procedure.** Files may import each other. Each selected name must resolve to a declaration. A cycle of re-exports with no defining declaration or a cycle in the expansion of an input group is an error. Calls can recurse. Each procedure has one checked signature in its declaring scope. This rule does not establish termination. [Mutually importing callers](#s-module-001) · [Signature expansion cases](../../core/tests/integration/packages/import_templates.py)
 
-A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
+A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. An identifier resembling a generated worker or type name cannot capture an import or select a private declaration. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
 When several manifest keys name the same provider, importing through any
 of them selects the same declarations. A qualified import that denotes

@@ -58,7 +58,8 @@ private theorem endpoint_iff : integerEndpoint? s fn t xs = some upper ↔ Endpo
 private theorem Endpoint.valid (h : Endpoint s fn t xs upper) (hit : x ∈ xs) : Role.integer.valid x := by
   obtain ⟨_,name,arg,_,rfl,path,valid,_⟩ := h
   cases List.mem_singleton.mp hit
-  refine .inl (.inl (.inr (member_iff.mpr ⟨_,_,path,valid,?_⟩).1))
+  refine .inl (.inl (.inr ?_))
+  simp [Path,path,valid]
   cases upper <;> unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial <;> dsimp <;> decide
 
 def OpenInputs (s : OperandScope) (t : Ty) : List String → List (OpenArg Nat) → Prop

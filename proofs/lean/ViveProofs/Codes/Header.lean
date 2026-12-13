@@ -32,11 +32,11 @@ theorem header_iff : Codes.checkHeader line name options = .ok () ↔ Header nam
 
 /-- The header after optional lookup generation. -/
 def Declared (name : String) (options : List String) (xs : List String) (entries : List Entry) : Prop :=
-  Header name options ∧ Numbered xs entries
+  Header (Vive.SourceSlots.spelling name) options ∧ Numbered xs entries
 
 theorem declared {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts)
     (ok : Codes.declare prior d = .ok (out,g)) :
-    Header name opts ∧ Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
+    Header (Vive.SourceSlots.spelling name) opts ∧ Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
   simp only [Codes.declare,head] at ok
   obtain ⟨_,header,rest⟩ := bind_ok ok
   obtain ⟨_,read,done⟩ := bind_ok rest
@@ -57,7 +57,7 @@ theorem declare_iff {d : Vive.Source.Declaration} (head : d.header.words = "code
 
 theorem added {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: name :: opts)
     (ok : Codes.add prior d = .ok out) :
-    Header name opts ∧ ∃ g, Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
+    Header (Vive.SourceSlots.spelling name) opts ∧ ∃ g, Group g (names d.body) ∧ out = {prior with direct := prior.direct.insert name g} := by
   simp only [Codes.add,head,List.head?_cons,beq_self_eq_true,↓reduceIte] at ok
   obtain ⟨⟨_,_⟩,pass,done⟩ := bind_ok ok
   cases done

@@ -22,7 +22,7 @@ structure Rules (g : Grammar.Rules) : Prop where
 theorem declared (h : NameForm raw n params) : Written g generic [raw] :=
   Written.generic (.inr ⟨_,h.1⟩)
 
-theorem concrete (h : NameForm raw n []) : Written g name [raw] := by
+theorem concrete (h : NameForm raw n []) : Written g symbol [raw] := by
   obtain ⟨⟨_,args,ps,app,all,roles⟩,valid,_⟩ := h
   have none : ps = [] := List.map_eq_nil_iff.mp roles.1.symm
   subst ps
@@ -30,7 +30,7 @@ theorem concrete (h : NameForm raw n []) : Written g name [raw] := by
   rcases app.spelling with text | ⟨_,_,_,bad,_⟩
   · apply Written.small
     rw [text]
-    exact Packed.name valid
+    exact Packed.symbol valid
   · contradiction
 
 namespace Rules

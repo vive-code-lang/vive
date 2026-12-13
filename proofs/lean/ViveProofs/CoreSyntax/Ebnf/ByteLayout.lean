@@ -18,7 +18,7 @@ def byteLayout := literal "u8" ∥ literal "u16le" ∥ literal "u16be" ∥ liter
 
 def byteField := token "NAME" ⋅ literal ":" ⋅ ref "byte-layout" ⋅ literal "@" ⋅ token "WORD-LITERAL"
 
-def byteFields := Rule.optional (literal "pub") ⋅ literal "bytefields" ⋅ token "NAME" ⋅ token "WORD-LITERAL" ⋅ ref "byte-field" ⋅
+def byteFields := Rule.optional (literal "pub") ⋅ literal "bytefields" ⋅ token "SYMBOL" ⋅ token "WORD-LITERAL" ⋅ ref "byte-field" ⋅
   many (ref "byte-field") ⋅ token "NL"
 
 structure ByteRules (g : Rules) : Prop where

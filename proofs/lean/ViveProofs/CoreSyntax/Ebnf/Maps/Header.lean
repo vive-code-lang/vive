@@ -33,11 +33,15 @@ private theorem direction (rev : Bool) : Written g reverse_ (reversal rev) := by
 
 private theorem body (r : Rules g) (spec : Shape hidden args) : Written g request (args ++ ["\n"]) := by
   obtain ⟨h,_,⟨rfl,_,name,qualified⟩,resolved⟩ := spec
-  have mapper : Written g (.token "MODULE") [h.mapper] := Written.one (.token qualified)
+  have mapper : Written g (.alt id_ (.token "MODULE")) [h.mapper] := by
+    rcases Bool.or_eq_true_iff.mp qualified with linked | path
+    · exact (Written.linked (Header.symbol_iff.mp linked)).left
+    · have q : Written g (.token "MODULE") [h.mapper] := Written.one (.token path)
+      exact q.right
   have last := mapper.seq ((context h.capture).seq ((Written.authority h.spawn?).seq Written.nl))
   have args := (pair_ r resolved).seq last
   simpa [Physical.Maps.words,Physical.Maps.tail,List.append_assoc] using
-    (Written.name name).seq ((direction h.reverseInput).seq args)
+    (Written.linked name).seq ((direction h.reverseInput).seq args)
 
 theorem Rules.map (r : Rules g) (spec : Start ws) : Written g (ref "storage-map") (ws ++ ["\n"]) := by
   obtain ⟨hidden,args,rfl,form⟩ := spec

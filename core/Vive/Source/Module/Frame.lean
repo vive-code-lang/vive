@@ -85,9 +85,7 @@ private def workerNames (text : String) : Thunk (Std.HashSet String) := Thunk.mk
 /-- Callers inherit the selected empty-value worker through the nominal grant. -/
 def bindWorkers (text : String) (calls : Surface.Frame.Callables) : Surface.Frame.Callables := Id.run do
   let mut bound := {calls with reservedWorkers := workerNames text}
-  for (ty,name) in calls.emptyOwners do
-    let worker := bound.freshWorker name
-    bound := {bound with emptyOwners := bound.emptyOwners.insert ty worker}
+  for (ty,worker) in calls.emptyOwners do
     bound := bound.hide worker calls.typeOrigins[ty]!.head!
   return bound
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.StorageOp.Scope
 
 /-! Selection of the first declaration with a matching name. The
@@ -27,7 +28,7 @@ def FieldsNamed (rs : List Record) :=
 
 structure NominalNames (rs : List Record) : Prop where
   fields : FieldsNamed rs
-  name : ∀ r ∈ rs, Header.Name r.name
+  name : ∀ r ∈ rs, Header.Symbol r.name
   cases : ∀ r ∈ rs, ∀ arm ∈ r.cases, Header.Name arm.1
   host : ∀ r ∈ rs, r.isHostView → r.cases = []
 

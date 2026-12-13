@@ -34,7 +34,7 @@ def addField (name : String) (extent : UInt64) (fields : List ByteField) (entry 
 def parse (words : List String) : Result ByteFields := do
   let "bytefields" :: name :: size :: entries := words
     | throw "expected 'bytefields Name extent field:layout@offset ...'"
-  let name ← SourceSlots.identifier name
+  let name ← SourceSlots.declaration name
   let extent ← literal size
   if entries.isEmpty then throw s!"empty byte layout '{name}'"
   let fields ← entries.foldlM (addField name extent) []

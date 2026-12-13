@@ -52,11 +52,11 @@ theorem Groups.derives (r : Rules g) (gs : Groups g src) : Accepts g sections (c
   rw [e,List.append_assoc]
   exact .seq first (.seq rest (.seq (literal_iff.mpr rfl) newline))
 
-theorem Rules.derives (r : Rules g) (n : Header.Name name) (f : Segments.Forms s frame) (gs : Groups g src) :
+theorem Rules.derives (r : Rules g) (n : Header.Symbol name) (f : Segments.Forms s frame) (gs : Groups g src) :
     Grouped g (ref "storage-assembly") (words name s src) := by
   have sig := (r.methods.form s).mpr ⟨frame,f⟩
   have body := grouped (gs.derives r)
-  have id : Grouped g (.token "NAME") [[name]] := grouped (name_iff.mpr ⟨name,rfl,n⟩)
+  have id : Grouped g (.token "SYMBOL") [[name]] := grouped (symbol_iff.mpr ⟨name,rfl,n⟩)
   have lit (w : String) : Grouped g (.literal w) [[w]] := .literal (beq_self_eq_true _)
   apply Derives.ref (r.forms "storage-assembly" block (by simp [shapes]))
   have worker := Derives.seq (lit "proc") (Derives.seq id (Derives.seq sig body))

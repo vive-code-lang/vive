@@ -43,7 +43,7 @@ theorem taggedHeader (r : Rules g) (h : Modifiers.allowed m .variant) (d : Writt
   | sealedMobile => exact (Written.lit "sealed").right.present.seq ((keyword "mobile").seq start)
 
 theorem table (r : Rules g) (h : Modifiers.allowed m .record) (fixed : m.movable = false)
-    (label : Written g name [n]) (fields : Written g (ref "vtable-members") ws) :
+    (label : Written g symbol [n]) (fields : Written g (ref "vtable-members") ws) :
     Written g (ref "storage-vtable") (m.text .record (n :: "vtable" :: (ws ++ ["\n"]))) := by
   apply Written.grant (link := r.forms _ vtable (by simp [shapes]))
   have start := (Written.lit "record").seq (label.seq ((Written.lit "vtable").seq (fields.seq Written.nl)))

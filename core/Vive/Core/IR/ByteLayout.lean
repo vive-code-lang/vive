@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result
 import Vive.IEEE.Format
-import Vive.Identifier
+import Vive.SourceSlots.Names
 
 namespace Vive.Core
 
@@ -31,10 +31,10 @@ def ByteLayout.spelling (layout : ByteLayout) : String :=
   if layout == .u8 then "u8"
   else "u" ++ toString (8 * layout.bytes) ++ (if layout.bigEndian then "be" else "le")
 
-/-- A canonical carrier name survives transport as an ordinary identifier.
+/-- A canonical carrier name retains its declaration identity in transport.
     Its members belong to the declaration, just as record fields do. -/
 def PackedName.accept (s : String) :=
-  Identifier.valid s true && s != "array" && (ByteLayout.parse s).toOption.isNone &&
+  SourceSlots.symbol s && s != "array" && (ByteLayout.parse s).toOption.isNone &&
     !["f32le","f32be","f64le","f64be"].contains s
 
 abbrev PackedName := {s : String // PackedName.accept s}

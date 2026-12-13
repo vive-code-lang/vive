@@ -73,7 +73,7 @@ theorem Assembly.source (src : Assembly cg (Member cg) hd xs) : ∃ body last,
     Ebnf.Assembly.Source cg (locate path (words false hd)) (body.map (located path)) := by
   obtain ⟨head,body,last,e,closing,groups⟩ := src
   obtain ⟨name,s,pref,id,canon,sig⟩ := assembly_pieces head
-  exact ⟨body,last,e,closing,name,s,pref,id,canon,sig,coreGroups groups⟩
+  exact ⟨body,last,e,closing,name,s,pref,.inl id,canon,sig,coreGroups groups⟩
 
 theorem Assembly.original (r : Ebnf.Reference md) (src : Assembly r.rules (Member r.rules) hd xs) :
     ∃ body last tokens, active true xs = body ++ [last] ∧

@@ -5,9 +5,9 @@ import ViveProofs.Packages.Publication
 import Vive.Core.Check.Declared.Signature
 
 /-! Publication keeps the header and source position of each local
-    callable. A worker with an internal spelling is private. A worker
-    with a lexical spelling has exactly its authored name and site, and
-    the publication's hidden set determines its exported visibility. -/
+    callable. A worker with an issuer suffix is private. Other
+    declaration symbols retain their site, and the publication's
+    hidden set determines their exported visibility. -/
 namespace ViveProofs.Packages.Publication.Naming
 open Vive.Core
 open Result
@@ -103,28 +103,30 @@ theorem published (ran : admit id_ modules deps old origins hidden symbols = .ok
   have identified := tagged (hidden := hidden) origin (fun _ m => parsed read m)
   refine ⟨identified,?_,advertised shape⟩
   exact identified.imp_right fun h => h.2.1
-private theorem reserved (ok : WorkerName true n) : '@' ∉ n.toList := by
-  have bad : ∀ h, ¬Grammar.Lexical.Subsequent '@' h := by
-    intro h
-    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-    cases h <;> decide
-  rcases ok with plain | ⟨_,owner,field,rfl,h,f⟩
-  · exact plain.excludes (bad _)
-  · simp
-    exact ⟨h.excludes (bad _),f.excludes (bad _)⟩
-
 theorem Valid.internal_iff (ok : Valid d) : '@' ∈ d.name.toList ↔ ¬ WorkerName true d.name := by
   rcases ok.1 with priv | public_
-  · exact ⟨fun _ h => reserved h priv.2,fun _ => priv.2⟩
-  · exact ⟨fun tag _ => reserved public_ tag,fun h => (h public_).elim⟩
+  · exact ⟨fun _ h => h.noIssuer priv.2,fun _ => priv.2⟩
+  · exact ⟨fun tag _ => public_.noIssuer tag,fun h => (h public_).elim⟩
+
+/-- A plain worker has neither a link marker nor a column or issuer suffix. -/
+theorem Valid.lexical_iff (ok : Valid d) :
+    CoreSyntax.Header.Name d.name ↔ '@' ∉ d.name.toList ∧ '.' ∉ d.name.toList ∧ Vive.SourceSlots.marked d.name = false := by
+  constructor
+  · intro name
+    refine ⟨(show CoreSyntax.Header.Symbol d.name from .inl name).noIssuer,?_,name.unlinked⟩
+    exact name.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  · rintro ⟨no,dot,plain⟩
+    rcases ok.1 with priv | key | ⟨_,owner,field,key⟩
+    · exact (no priv.2).elim
+    · exact key.lexical_iff.mpr plain
+    · simp [key.1] at dot
 
 theorem Valid.named (ok : Valid d) : d.name ≠ "" := by
   cases ok.1 with
   | inl priv => intro eq; simp [Private,eq] at priv
   | inr valid =>
     rcases valid with name | ⟨_,owner,field,key⟩
-    · obtain ⟨_,_,form,_⟩ := name.first
-      intro eq; simp [eq] at form
+    · exact name.nonempty
     · intro eq
       have dot : '.' ∈ d.name.toList := by simp [key.1]
       simp [eq] at dot
@@ -132,7 +134,7 @@ theorem Valid.named (ok : Valid d) : d.name ≠ "" := by
 theorem Exposed.public_iff (h : Exposed srcs hidden d) :
     d.isPrivate = false ↔ WorkerName true d.name ∧ hidden.contains d.name = false := by
   rcases h with priv | ⟨flag,lex,_⟩
-  · have no : ¬ WorkerName true d.name := fun valid => reserved valid priv.2
+  · have no : ¬ WorkerName true d.name := fun valid => valid.noIssuer priv.2
     simp [no,priv.1]
   · simp [flag,lex]
 

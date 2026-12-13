@@ -28,7 +28,7 @@ private def PackedField.parse (text : String) : Result (String × PackedField) :
 abbrev PackedFields := Std.HashMap String PackedField
 
 def packedDeclaration (name : String) (entries : List String) : Result (PackedName × PackedFields) := do
-  let name ← SourceSlots.identifier name
+  let name ← SourceSlots.declaration name
   if reservedTypeName name || (PackedFormat.scalar? name).isSome then throw s!"reserved name '{name}'"
   let some id := PackedName.ofDeclaration? name | throw s!"invalid layout name '{name}'"
   if entries.isEmpty then throw s!"packed layout '{name}' needs a field"
@@ -68,7 +68,7 @@ def parseAlias (location : String) : List String → Result Alias
     let (id,_) ← packedDeclaration name fields
     return ⟨name,[],.concrete (.packedBytes false (.packet id)),location⟩
   | "domain" :: name :: "=" :: spec => do
-    let n ← SourceSlots.identifier name
+    let n ← SourceSlots.declaration name
     if reservedTypeName n then throw s!"{location}: reserved type name '{n}'"
     return ⟨n,[],.concrete (.integer (← IntType.declared n spec)),location⟩
   | ["type",lhs,"=",rhs] => do

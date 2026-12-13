@@ -1,18 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Arguments
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 
 /-! Application spelling after removing exterior whitespace. The
     first opening delimiter separates the constructor from its
     arguments. The dotted slice shorthand supplies one argument. -/
 namespace ViveProofs.CoreSyntax.Types
 open Vive.Core (typeApplication TypeExpr)
-open Header (Name)
+open Header (Name Symbol)
 open Grammar.Lexical (Initial Subsequent)
-open Vive.SourceSlots (identifier)
+open Vive.SourceSlots (declaration)
 
 def Constructor (chars : List Char) (name : String) :=
-  '<' ∉ chars ∧ name = String.mk (Text.strip chars) ∧ Name name
+  '<' ∉ chars ∧ name = String.mk (Text.strip chars) ∧ Symbol name
 
 def Plain (chars : List Char) := ¬∃ rest, chars = "slice.".toList ++ rest
 
@@ -45,15 +45,22 @@ theorem strip_eq {xs : List Char} (h : ∀ c ∈ xs, c.isWhitespace = false) : T
 
 theorem strip_name (h : Header.Name s) : Text.strip s.toList = s.toList := strip_eq (unspaced h)
 
-theorem atom (h : Header.Name n) : Application n n [] := by
+theorem symbol_unspaced (h : Symbol s) : ∀ c ∈ s.toList, c.isWhitespace = false := by
+  rcases h with h | ⟨key,rfl,h⟩
+  · exact unspaced h
+  simpa [String.toList,String.data_append] using unspaced h
+
+theorem symbol_atom (h : Symbol n) : Application n n [] := by
   unfold Application
-  rw [strip_name h]
+  rw [strip_eq (symbol_unspaced h)]
   apply Head.atom
   · rintro ⟨xs,eq⟩
-    have clean := h.excludes (c := '.') (by unfold Subsequent Initial; decide)
+    have clean := h.excludes (c := '.') (by unfold Subsequent Initial; decide) (by decide)
     rw [eq] at clean
     exact clean (List.mem_append.mpr (.inl (by decide)))
-  · exact ⟨h.excludes (by unfold Subsequent Initial; decide),by rw [strip_name h]; rfl,h⟩
+  · exact ⟨h.excludes (by unfold Subsequent Initial; decide) (by decide),by rw [strip_eq (symbol_unspaced h)]; rfl,h⟩
+
+theorem atom (h : Header.Name n) : Application n n [] := symbol_atom (.inl h)
 
 private theorem partition (xs : List Char) : '<' ∉ xs ∨ ∃ left right, '<' ∉ left ∧ xs = left ++ '<' :: right := by
   induction xs with
@@ -119,8 +126,8 @@ private theorem body_iff (spelling : (s : String).toList = head ++ '<' :: (body 
   rw [part.size,Text.width_append,show Text.width ['>'] = 1 by decide,← Nat.add_assoc,Nat.add_sub_cancel]
   exact arguments_span_iff part
 
-private theorem name_iff {s : String} (clean : '<' ∉ s.toList) : identifier s.trim = .ok n ↔ Constructor s.toList n := by
-  rw [Header.identifier_iff,Text.trim]
+private theorem name_iff {s : String} (clean : '<' ∉ s.toList) : declaration s.trim = .ok n ↔ Constructor s.toList n := by
+  rw [Header.declaration_iff,Text.trim]
   simp only [Constructor,clean,not_false_eq_true,true_and]
   exact ⟨fun ⟨valid,rfl⟩ => ⟨rfl,valid⟩, fun ⟨rfl,valid⟩ => ⟨valid,rfl⟩⟩
 
@@ -144,7 +151,7 @@ private theorem app_iff (h : Plain source.trim.toList) (clean : '<' ∉ head)
     (spelling : source.trim.toList = head ++ '<' :: (body ++ ['>'])) :
     typeApplication.read source = .ok (name,args) ↔ Constructor head name ∧ Arguments body args := by
   have last := (closed spelling).mpr ⟨_,rfl⟩
-  have id_ (n : String) : identifier (String.mk head).trim = .ok n ↔ Constructor head n :=
+  have id_ (n : String) : declaration (String.mk head).trim = .ok n ↔ Constructor head n :=
     name_iff (s := String.mk head) clean
   simp only [typeApplication.read,Text.before_eq,TypeExpr.applicationArgs,not_slice h,takeHead spelling clean,
     smaller spelling,last,beq_iff_eq,Bool.and_false,Bool.false_eq_true,if_false,if_true,pure_bind]
@@ -190,15 +197,15 @@ theorem typeApplication_iff : typeApplication source = .ok (name,args) ↔ Appli
   split
   · next valid =>
     simp only [Bool.and_eq_true] at valid
-    rw [parsed_iff.mpr (atom ((Grammar.Lexical.name_iff _ _).mp valid.2))]
+    rw [parsed_iff.mpr (symbol_atom (Header.symbol_iff.mp valid.2))]
   · rfl
 
 theorem Application.unique (h : Application s n xs) (other : Application s m ys) : n = m ∧ xs = ys :=
   Prod.mk.inj (Except.ok.inj ((typeApplication_iff.mpr h).symm.trans (typeApplication_iff.mpr other)))
 
-theorem Head.name (h : Head xs n args) : Name n := by
+theorem Head.name (h : Head xs n args) : Symbol n := by
   cases h with
-  | slice => simp [Name,Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent] <;> decide
+  | slice => apply Or.inl; simp [Name,Grammar.Lexical.Name,Grammar.Lexical.Initial,Grammar.Lexical.Subsequent] <;> decide
   | atom _ valid | app _ valid _ => exact valid.2.2
 
 theorem Head.bound (h : Head xs n args) (m : arg ∈ args) : arg.length < xs.length := by

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier
+import Vive.SourceSlots.Names
 
 /-! The physical syntax shared by nominal declaration admission
     and Surface field projection. -/
@@ -78,11 +78,11 @@ def dispose (words : List String) : Option String × List String :=
   | "dispose" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some symbol,rest) else (none,words)
   | "dispose" :: "via" :: worker :: rest =>
-    if Identifier.valid worker true then (some ("via:" ++ worker),rest) else (none,words)
+    if SourceSlots.symbol worker then (some ("via:" ++ worker),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "c" :: symbol :: rest =>
     if cDisposer symbol then (some ("fp:" ++ symbol),rest) else (none,words)
   | "dispose" :: "clobbers_fp" :: "via" :: worker :: rest =>
-    if Identifier.valid worker true then (some ("fp:" ++ ("via:" ++ worker)),rest) else (none,words)
+    if SourceSlots.symbol worker then (some ("fp:" ++ ("via:" ++ worker)),rest) else (none,words)
   | _ => (none,words)
 
 def origins : List String → Option String × Option String × Option (String × String) × List String

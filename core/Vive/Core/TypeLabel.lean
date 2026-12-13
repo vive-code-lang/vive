@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeConstructors
-import Vive.Identifier
+import Vive.SourceSlots.Names
 
 namespace Vive.Core.Naming
 
@@ -31,8 +31,21 @@ def symbolSpellings : Ty.Spellings := {
 
 def typeLabel := Ty.spell symbolSpellings
 
+def linkedLabel (s : String) :=
+  s.front == 'm' && (s.startsWith "module_" || s.startsWith "mixed_")
+
+/-- Preserve imported C object labels. A local type with that spelling
+    receives the usual length-delimited escape. -/
+def publicSpelling (s : String) :=
+  if SourceSlots.marked s then
+    let label := s.drop 2
+    if linkedLabel label then label else s
+  else if linkedLabel s then "#`" ++ s else s
+
 /-- Exposed C names preserve ordinary identifiers. Escaped components
     start with a decimal length. -/
-def exposed (s : String) := if Identifier.valid s then s else Identifier.component s
+def exposed (s : String) :=
+  let label := publicSpelling s
+  if Identifier.valid label then label else Identifier.component label
 
 end Vive.Core.Naming

@@ -53,13 +53,13 @@ def words (name count : String) (groups : List (List String)) :=
   "bytefields" :: name :: count :: groups.map pack
 
 def Notation (count : String) (groups : List (List String)) (out : ByteFields) :=
-  Header.Name out.name ∧ Numeral count out.extent.toNat ∧ groups ≠ [] ∧ Each Field groups out.fields
+  Header.Symbol out.name ∧ Numeral count out.extent.toNat ∧ groups ≠ [] ∧ Each Field groups out.fields
 
 theorem notation_iff (link : ByteRules g) : Accepts g (ref "storage-bytefields") ts ↔
     ∃ marker count groups out, ts = marker ++ terminals out.name count groups ∧
       (marker = [] ∨ marker = ["pub"]) ∧ Notation count groups out := by
   rw [reference link.decl,byteFields,sequence]
-  simp only [optional,literal_iff,keyword,name_first]
+  simp only [optional,literal_iff,keyword,symbol_first]
   have rhs {r} : Accepts g (token "WORD-LITERAL" ⋅ ref "byte-field" ⋅ many (ref "byte-field") ⋅ token "NL") r ↔
       ∃ count size groups fs, Numeral count (UInt64.toNat size) ∧ groups ≠ [] ∧ Each Field groups fs ∧
         r = count :: (groups.flatten ++ ["\n"]) := by

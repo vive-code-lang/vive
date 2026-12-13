@@ -37,17 +37,17 @@ private theorem dispose (shape : Physical.Nominal.Disposal input s rest) (ok : D
     simp [writeMark,Physical.Nominal.disposal,Physical.Nominal.plain valid]
     exact ((Written.lit "dispose").seq (Written.absent.seq ((Written.lit "c").seq (Written.symbol cs)).left)).present
   | via valid =>
-    have name := (Grammar.Lexical.name_iff _ _).mp valid
+    have name := Header.symbol_iff.mp valid
     simp [writeMark,Physical.Nominal.disposal]
-    exact ((Written.lit "dispose").seq (Written.absent.seq ((Written.lit "via").seq (Written.name name)).right)).present
+    exact ((Written.lit "dispose").seq (Written.absent.seq ((Written.lit "via").seq (Written.linked name)).right)).present
   | externalFP valid =>
     have cs := name_valid ok (Physical.Nominal.plain valid).2.2.2 (Physical.Nominal.fp_target _)
     simp [writeMark,Physical.Nominal.disposal,Physical.Nominal.plain valid]
     exact ((Written.lit "dispose").seq ((Written.lit "clobbers_fp").present.seq ((Written.lit "c").seq (Written.symbol cs)).left)).present
   | viaFP valid =>
-    have name := (Grammar.Lexical.name_iff _ _).mp valid
+    have name := Header.symbol_iff.mp valid
     simp [writeMark,Physical.Nominal.disposal]
-    exact ((Written.lit "dispose").seq ((Written.lit "clobbers_fp").present.seq ((Written.lit "via").seq (Written.name name)).right)).present
+    exact ((Written.lit "dispose").seq ((Written.lit "clobbers_fp").present.seq ((Written.lit "via").seq (Written.linked name)).right)).present
 
 private theorem peerName {words rest : List String} (h : Physical.Nominal.Peer words peer rest) :
     Written g (.optional extensionFile) (writeMark Physical.Nominal.peerWords peer) := by

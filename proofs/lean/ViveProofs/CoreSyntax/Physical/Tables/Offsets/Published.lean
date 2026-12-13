@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.Physical.Tables.Offsets
 open Vive.Source (Declaration)
 open Vive.Core (WordTable WordWidth)
 open Vive.Frontend (declarations locatedLine)
-open Header (Name)
+open Header (Symbol)
 
 private theorem typed (src : Typed path d p) (known : HeaderForm d.header.words n w) :
     Declared n path (locatedLine path d.header).location d.isPrivate w (body path d).toList p (d.sourceName?.getD n) := by
@@ -17,7 +17,7 @@ private theorem typed (src : Typed path d p) (known : HeaderForm d.header.words 
   obtain ⟨e,eq⟩ := form.unique known
   rwa [e,eq] at h
 
-theorem title_form (valid : Name n) : HeaderForm (title d n w).words n w := by
+theorem title_form (valid : Symbol n) : HeaderForm (title d n w).words n w := by
   refine ⟨spelling w,?_,.inl rfl,.inl valid⟩
   change Tag (start d.isPrivate n w) _
   cases d.isPrivate

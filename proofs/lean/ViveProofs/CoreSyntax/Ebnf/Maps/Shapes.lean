@@ -9,14 +9,14 @@ open Grammar (Rule)
 open Grammar.Rule (literal token ref many alt optional)
 local infixr:60 " ⋅ " => Rule.seq
 
-abbrev id_ := token "NAME"
+abbrev id_ := token "SYMBOL"
 abbrev nl := token "NL"
 abbrev layout := ref "byte-layout"
 abbrev pair := alt (layout ⋅ layout) (literal "inplace" ⋅ layout)
 abbrev public_ := Rule.optional (literal "pub")
 abbrev reverse_ := Rule.optional (literal "reverse")
 abbrev capture := Rule.optional (literal "with" ⋅ alt (literal "word") (literal "bytes"))
-abbrev request := id_ ⋅ reverse_ ⋅ pair ⋅ token "MODULE" ⋅ capture ⋅ MethodRules.authority ⋅ nl
+abbrev request := id_ ⋅ reverse_ ⋅ pair ⋅ alt id_ (token "MODULE") ⋅ capture ⋅ MethodRules.authority ⋅ nl
 abbrev header := public_ ⋅ literal "map" ⋅ request
 
 def shapes : Grammar.Rules := [("storage-map",header)]

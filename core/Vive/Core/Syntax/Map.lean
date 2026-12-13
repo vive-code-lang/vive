@@ -28,8 +28,8 @@ def MapHeader.parse (args : List String) : Result MapHeader := do
   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
   let (spawn?,opts) := Source.splitSpawn opts
   let capture ← readCapture opts
-  let name ← SourceSlots.identifier name
-  unless (mapper.splitOn ".").all (Identifier.valid · true) do throw s!"invalid map procedure '{mapper}'"
+  let name ← SourceSlots.declaration name
+  unless SourceSlots.symbol mapper || (mapper.splitOn ".").all (Identifier.valid · true) do throw s!"invalid map procedure '{mapper}'"
   return {name, src, dst, mapper, capture, reverseInput, spawn?}
 
 def MapHeader.spec (h : MapHeader) (isPrivate : Bool) : Result MapSpec := do

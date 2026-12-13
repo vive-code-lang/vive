@@ -29,7 +29,7 @@ theorem fields (h : declarations ms = .ok out) : FieldsNamed out.program.records
   obtain ⟨_,_,_,_,_,_,read⟩ := scope.member_iff.mp m
   exact named read plain value
 
-private theorem head (h : Source path ln raw) : Header.Name raw.name := by
+private theorem head (h : Source path ln raw) : Header.Symbol raw.name := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,form,_,rfl⟩ := h
   exact form.2.1
 

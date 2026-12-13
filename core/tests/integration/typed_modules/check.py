@@ -88,6 +88,57 @@ pub fn plus(x:word):word => enabled()? +% x
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
+def typed_linked_names(work):
+    (work / "firm.vive").write_text("""type Secret = u16
+record Inner raw:word derive copy forget
+pub fn issue(x:word):Inner => Inner(x)
+pub fragment Measure(place dst)
+  dst = sizeof<Inner>()
+pub fn read(obj:&Inner):word => obj.raw
+pub record Elem repr C raw:word derive copy forget
+pub fn inc(x:word):word => x +% 1
+""")
+    client = work / "linked.vive"
+    client.write_text("""import firm
+pub record module_12_firm_2e_vive_Elem repr C raw:u8 derive copy forget
+fn module_12_firm_2e_vive_inc(x:word):word => x +% 9
+pub fn combine(a:&firm.Elem, b:&module_12_firm_2e_vive_Elem):word
+  return firm.inc(a.raw)? +% module_12_firm_2e_vive_inc(word(b.raw))?
+pub fn linked(x:word):word
+  a := firm.Elem(x)
+  b := module_12_firm_2e_vive_Elem(u8.from_bits(x))
+  return combine(&a, &b)?
+""")
+    def roundtrip(entry, expected):
+        run_native_and_reference(work, client, entry, [(257, expected)])
+        copy = work / "rendered.vive"
+        subprocess.run([BIN / "surfaceCompiler", "emit-core-export", client, "--entry", entry, "-o", copy], check=True)
+        assert json.loads(subprocess.check_output([BIN / "vive", "run", copy, entry, "257"]))["result"] == expected
+
+    roundtrip("linked", 268)
+    client.write_text(client.read_text().replace("combine(&a, &b)", "combine(&b, &a)"))
+    mismatch = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert mismatch.returncode == 1 and "firm.Elem" in mismatch.stderr and "module_12_firm_2e_vive_Elem" in mismatch.stderr
+    client.write_text("""import firm
+pub fn received(x:word):word
+  obj := firm.issue(x)?
+  return firm.read(&obj)?
+""")
+    roundtrip("received", 257)
+    client.write_text("""import firm (Measure)
+pub fn measured(x:word):word
+  size := x
+  expand Measure(size)
+  return size
+""")
+    roundtrip("measured", 8)
+    secret = "module_12_firm_2e_vive_Secret"
+    for name in (secret, f"`#{secret}`", f"`#\\`{secret}`"):
+        client.write_text(f"import firm\npub fn score(x:word):word => word({name}.from_bits(x))\n")
+        error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+        assert error.returncode == 1, error
+
+
 def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
         (work / f"{name}.vive").write_text(f"""module {name}
@@ -749,6 +800,7 @@ if __name__ == '__main__':
         indexed_imports(work)
         value_imports(work)
         selected_providers(work)
+        typed_linked_names(work)
         typed_path_scopes(work)
         typed_template_paths(work)
         typed_helper_paths(work)

@@ -31,7 +31,7 @@ theorem Author.header :
   obtain ⟨spell,rest⟩ := Prod.mk.inj a.position
   obtain ⟨orig,rest⟩ := Prod.mk.inj rest
   obtain ⟨loc,_⟩ := Prod.mk.inj rest
-  have named : CoreSyntax.Header.Name q.name := spell.symm ▸ name
+  have named : CoreSyntax.Physical.Tables.WorkerName a.declaration.isColumn q.name := spell.symm ▸ name
   exact ⟨tag,named,orig.trans owner,loc.trans pos,a.public_.symm.trans priv⟩
 
 def Issued (modules : List Module) (scope : Vocabulary) (hidden : Std.HashSet String) (q : Proc) :=
@@ -47,11 +47,8 @@ theorem Issued.internal {hidden : Std.HashSet String} (h : Issued ms scope hidde
     q.isPrivate ↔ '@' ∈ q.name.toList ∨ hidden.contains q.name := by
   rcases h with priv | ⟨⟨auth⟩,flag⟩
   · exact ⟨fun _ => .inl priv.2,fun _ => priv.1⟩
-  have lex : CoreSyntax.Header.Name q.name := auth.header.name
-  have unmarked : '@' ∉ q.name.toList := by
-    apply CoreSyntax.Header.Name.excludes lex
-    unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
-    decide
+  have key : CoreSyntax.Physical.Tables.WorkerName auth.declaration.isColumn q.name := auth.header.name
+  have unmarked := key.noIssuer
   rw [flag]
   exact ⟨Or.inr,fun h => h.resolve_left unmarked⟩
 

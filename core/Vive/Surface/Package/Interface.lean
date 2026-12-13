@@ -8,7 +8,7 @@ abbrev Result := Except String
 
 /-- Each component starts with a separator outside the UTF-8 hex alphabet. -/
 def physicalName (parts : List String) : String :=
-  parts.foldl (fun out part => part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')) "mixed"
+  parts.foldl (fun out part => part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')) "#`mixed"
 
 def memberName (package module name : String) := physicalName [package,module,name]
 

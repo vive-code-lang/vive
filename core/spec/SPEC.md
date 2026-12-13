@@ -1741,18 +1741,28 @@ These operations run in the ordinary typed procedure graph with the existing cus
 
 #### Typed storage grammar and operations
 
+In normalized declarations, `SYMBOL` is a name or a linked identity
+beginning with a hash and a backtick, followed by a name. This marker
+cannot occur in a source identifier, even a quoted one. Refer to imports
+by their qualified or selected names. A value inferred from a call can
+have a private type. For an imported template expansion or an inferred
+type with no visible spelling, text export publishes the entry from its
+original file. C object labels beginning
+with `module_` or `mixed_` identify imports. Local types with those
+prefixes use escaped labels. Read the generated header for the C spelling.
+
 ```ebnf
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 signed-bound = [ "-" ], NAT ;
 record-layout = [ "open", "in", PATH ], [ "repr", "C" ], [ "align", NAT ], [ "allocator", "c", C-SYMBOL, C-SYMBOL ],
-                [ "dispose", [ "clobbers_fp" ], ( "c", C-SYMBOL | "via", NAME ) ] ;
+                [ "dispose", [ "clobbers_fp" ], ( "c", C-SYMBOL | "via", SYMBOL ) ] ;
 storage-type = integer-type | "bool" | "f32" | "f64"
              | "range<", signed-bound, ",", signed-bound, [ ",", integer-type ], ">"
              | "array<", storage-type, ",", NAT, ">"
              | ( "view<" | "mutview<" ), storage-type, ">"
              | "word" | "owner" | "span" | "bytes" | "mutbytes"
              | ( "bytes<" | "mutbytes<" ), packed-layout, ">"
-             | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
+             | SYMBOL, [ "<", storage-type, { ",", storage-type }, ">" ]
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
              | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
@@ -1772,11 +1782,11 @@ storage-arm = NAME, { { NAME }, typed-slot } ;
 storage-arms = storage-arm, { "|", storage-arm } ;
 storage-variant = [ "private" | "sealed" ], [ "mobile" ], "variant", GENERIC-NAME,
                   [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
-storage-host = "host", NAME, storage-product ;
-storage-opaque = "opaque", NAME, NL ;
+storage-host = "host", SYMBOL, storage-product ;
+storage-opaque = "opaque", SYMBOL, NL ;
 vtable-member = NAME, { [ "edit" ], typed-slot } ;
 vtable-members = vtable-member, { "|", vtable-member } ;
-storage-vtable = [ "private" ], "record", NAME, "vtable", vtable-members, NL ;
+storage-vtable = [ "private" ], "record", SYMBOL, "vtable", vtable-members, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = ( "in", TYPED-SLOTS | "(", GROUPED-SLOTS, ")" ),
                     "ok", LIVE-NAMES, "err", LIVE-NAMES, [ "!{spawn}" | "!{}" ], NL ;
@@ -1797,7 +1807,7 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "pub" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
-storage-assembly = "asm", "proc", NAME, storage-signature,
+storage-assembly = "asm", "proc", SYMBOL, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;
 assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
@@ -1817,16 +1827,16 @@ storage-directive = "locals", TYPED-SLOTS, NL
 table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
-table-header = [ "pub" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
+table-header = [ "pub" ], "table", SYMBOL, table-width, [ "offsets", SYMBOL, table-width ] ;
 storage-table = table-header, NL, { table-row } ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
 packed-layout = byte-layout | "f32le" | "f32be" | "f64le" | "f64be" ;
-storage-bytefields = [ "pub" ], "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
+storage-bytefields = [ "pub" ], "bytefields", SYMBOL, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
-storage-map = [ "pub" ], "map", NAME, [ "reverse" ],
+storage-map = [ "pub" ], "map", SYMBOL, [ "reverse" ],
               ( byte-layout, byte-layout | "inplace", byte-layout ),
-              MODULE, [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
+              ( SYMBOL | MODULE ), [ "with", ( "word" | "bytes" ) ], [ "!{spawn}" | "!{}" ], NL ;
 place = NAME | FIELD-PATH ;
 storage-word = place | WORD-LITERAL ;
 storage-integer = storage-word | NEGATIVE-DECIMAL ;
@@ -1970,7 +1980,7 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 
 A `LOAN-ROOT` names a lending input. Use its full path for a grouped input, as in `@price.data`. Each alternative in `@a|b` or member of `@a&b` can use a path. The compiler also uses marked names in lowered slots. These marks have no source spelling.
 
-A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
+A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` joins a layout or host type `SYMBOL` and a field name with a dot. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

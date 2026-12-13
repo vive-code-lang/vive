@@ -322,17 +322,14 @@ theorem DomainSpec.declared (h : DomainSpec s name spec ty t) :
 
 theorem DomainSpec.alias (h : DomainSpec s name spec ty t) :
     Vive.Core.parseAlias loc ("domain" :: name :: "=" :: spec) = .ok a ↔
-      Vive.Identifier.valid name true ∧ !Vive.Core.reservedTypeName name ∧
+      CoreSyntax.Header.Symbol name ∧ !Vive.Core.reservedTypeName name ∧
       Arithmetic.Representable ty.storage ∧ a = ⟨name,[],.concrete (.integer ty),loc⟩ := by
   unfold Vive.Core.parseAlias
-  by_cases valid : Vive.Identifier.valid name true
-  · by_cases reserved : Vive.Core.reservedTypeName name
-    · simp [Vive.SourceSlots.identifier,valid,reserved,bind,Except.bind]
-    simp [except_bind_ok_iff,Vive.SourceSlots.identifier,valid,reserved,
-      h.declared,pure,Except.pure,and_assoc,exists_and_left]
-    exact fun _ => eq_comm
-  · simp [Vive.SourceSlots.identifier,valid]
-    split <;> simp [bind,Except.bind]
+  simp only [except_bind_ok_iff,CoreSyntax.Header.declaration_iff,and_assoc,exists_and_left,exists_eq_left]
+  by_cases reserved : Vive.Core.reservedTypeName name
+  · simp [reserved,bind,Except.bind]
+  simp [except_bind_ok_iff,reserved,h.declared,pure,Except.pure,and_assoc,exists_and_left]
+  exact fun _ _ => eq_comm
 
 def Normalized (h : Vive.Source.Line) (words : List String) (d : Vive.Source.Declaration) :=
   let path := h.file.getD "<source>"

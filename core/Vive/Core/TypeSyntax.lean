@@ -52,14 +52,14 @@ end TypeExpr
 /-- A bare identifier needs no trimming or delimiter scan. Testing the
     final character first avoids scanning an applied name twice. -/
 def typeApplication (source : String) : Result (String × List String) :=
-  if source.back != '>' && Vive.Identifier.valid source (allowHyphen := true) then .ok (source, [])
+  if source.back != '>' && SourceSlots.symbol source then .ok (source, [])
   else read source
 where
   read (source : String) : Result (String × List String) := do
     let s := source.trim
     if s.front == 's' && s.startsWith "slice." then return ("slice", [s.drop 6])
     let head := Text.before s '<'
-    let name ← SourceSlots.identifier head.trim
+    let name ← SourceSlots.declaration head.trim
     if head == s then return (name, [])
     return (name, ← TypeExpr.applicationArgs s head)
 
@@ -87,7 +87,7 @@ def TypeExpr.render : TypeExpr → String
 
 /-- Name and canonical argument spellings of a call, including nested types. -/
 def nameArg (source : String) : Result (String × List String) := do
-  if Vive.Identifier.valid source true || SourceSlots.columnName source then return (source, [])
+  if SourceSlots.symbol source || SourceSlots.columnName source then return (source, [])
   let .app name args ← TypeExpr.read source | throw "expected a procedure name"
   return (name, args.map TypeExpr.render)
 

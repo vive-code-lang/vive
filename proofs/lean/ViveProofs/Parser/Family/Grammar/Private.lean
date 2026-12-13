@@ -23,6 +23,17 @@ private theorem outside (h : Lexeme ('#' :: tail)) : False := by
   | punctuation p => exact (by decide +kernel : '#' ∉ singles) p.begins
   | quoted q _ => exact (by decide : ¬Quote '#') q
 
+def Unspellable (word : String) :=
+  ¬Lexeme word.toList ∧ ¬ThroughQuote '`' (word.toList ++ ['`'])
+
+theorem unspellable {word : String} (shape : word.toList = '#' :: '`' :: rest) : Unspellable word := by
+  unfold Unspellable
+  rw [shape]
+  refine ⟨outside,?_⟩
+  cases rest <;> intro h <;> cases h with
+  | plain _ _ _ next =>
+    cases next with | plain _ keep _ _ => exact keep rfl
+
 theorem private_inaccessible {word : String} (h : word = "<eof>" ∨ Lexeme word.toList) :
     ¬Frame.privateName word := by
   intro valid
@@ -30,18 +41,13 @@ theorem private_inaccessible {word : String} (h : word = "<eof>" ∨ Lexeme word
   · exact (by decide : ¬Frame.privateName "<eof>") valid
   have starts := (privateName_iff word).mp valid
   obtain ⟨_,prefix_⟩ := (Text.startsWith_iff ..).mp starts
-  rw [prefix_] at h
-  exact outside h
+  exact (unspellable prefix_).1 h
 
 theorem private_unquoted {word : String} (h : ThroughQuote '`' (word.toList ++ ['`'])) :
     ¬Frame.privateName word := by
   intro valid
   have starts := (privateName_iff word).mp valid
   obtain ⟨rest,prefix_⟩ := (Text.startsWith_iff ..).mp starts
-  rw [prefix_] at h
-  change ThroughQuote '`' ('#' :: '`' :: 'l' :: _) at h
-  cases h with
-  | plain _ _ _ next =>
-    cases next with | plain _ keep _ _ => exact keep rfl
+  exact (unspellable prefix_).2 h
 
 end ViveProofs.Parser.Family

@@ -45,7 +45,7 @@ def applied (name : String) (args : List String) : String :=
 private theorem Constructor.compact (h : Constructor chars name) : String.mk (squeeze chars) = name := calc
   _ = Text.compact (String.mk (Text.strip chars)) := congrArg String.mk (Text.squeeze_strip ..).symm
   _ = Text.compact name := congrArg Text.compact h.2.1.symm
-  _ = name := packed_name h.2.2
+  _ = name := Text.compact_eq _ (symbol_unspaced h.2.2)
 
 def Dotted (source name : String) (xs : List String) :=
   ∃ child, name = "slice" ∧ xs = [child] ∧ source = "slice." ++ compact child

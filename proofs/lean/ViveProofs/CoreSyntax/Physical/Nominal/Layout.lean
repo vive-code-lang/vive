@@ -103,16 +103,16 @@ theorem plain (h : RecordMembers.cDisposer n) :
 inductive Disposal : List String → Option String → List String → Prop where
   | external (valid : RecordMembers.cDisposer symbol) :
       Disposal ("dispose" :: "c" :: symbol :: tail) (some symbol) tail
-  | via (valid : Vive.Identifier.valid n true) :
+  | via (valid : Vive.SourceSlots.symbol n) :
       Disposal ("dispose" :: "via" :: n :: tail) (some ("via:" ++ n)) tail
   | externalFP (valid : RecordMembers.cDisposer symbol) :
       Disposal ("dispose" :: "clobbers_fp" :: "c" :: symbol :: tail) (some ("fp:" ++ symbol)) tail
-  | viaFP (valid : Vive.Identifier.valid n true) :
+  | viaFP (valid : Vive.SourceSlots.symbol n) :
       Disposal ("dispose" :: "clobbers_fp" :: "via" :: n :: tail) (some ("fp:" ++ ("via:" ++ n))) tail
   | absent (noC : ∀ s tail, RecordMembers.cDisposer s → words ≠ "dispose" :: "c" :: s :: tail)
-      (noVia : ∀ n tail, Vive.Identifier.valid n true → words ≠ "dispose" :: "via" :: n :: tail)
+      (noVia : ∀ n tail, Vive.SourceSlots.symbol n → words ≠ "dispose" :: "via" :: n :: tail)
       (noCFP : ∀ s tail, RecordMembers.cDisposer s → words ≠ "dispose" :: "clobbers_fp" :: "c" :: s :: tail)
-      (noViaFP : ∀ n tail, Vive.Identifier.valid n true → words ≠ "dispose" :: "clobbers_fp" :: "via" :: n :: tail) :
+      (noViaFP : ∀ n tail, Vive.SourceSlots.symbol n → words ≠ "dispose" :: "clobbers_fp" :: "via" :: n :: tail) :
       Disposal words none words
 
 theorem Disposal.words (h : Disposal input s tail) : input = writeMark disposal s ++ tail := by

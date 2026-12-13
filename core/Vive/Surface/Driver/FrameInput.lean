@@ -68,15 +68,30 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
         declarations := declarations.push (d.renameProcedure (n ++ p.name.drop key.length))
   return {root with declarations}
 
+/-- Imported expansions keep their lexical scope. Inferred places
+    can also carry a private nominal the caller has no name for. -/
+private def needsScope (files : Source.Files) (root : Source.Module) :=
+  let file := root.file.get!
+  let captured := (files.preparedFrames[file]?.bind (·.expansion)).any fun e =>
+    e.sites.any fun row => row.file.isSome && row.file != e.localFamilyFile
+  let names : Thunk Frame.TypeNames := Thunk.mk fun _ =>
+    Source.preferredNames (files.names.getD file {}).nominals
+  let hidden := fun (ty : String) => ty.contains '#' && (names.get.resolve ty).contains '#'
+  captured || root.declarations.any fun d =>
+    !d.callSites.isEmpty ||
+    d.procedure.any (fun p => p.frame.formals.any fun f => f.type.any hidden) ||
+    d.body[0]?.any fun l => match l.content with
+      | .text ("locals" :: slots) => slots.any fun s =>
+        s.contains '#' && hidden ((s.dropWhile (· != ':')).drop 1)
+      | _ => false
+
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
 private def physicalModule (root : Source.Module) (program : Core.Program) (bound : Bool) : Physical := Id.run do
   let origin := root.file.getD ""
   let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
-  -- A lowered call alone loses the module that issued a private call.
-  let mut retainSource := bound || program.records.any (·.peer == some origin) ||
-    root.declarations.any (fun d => d.callSites.any (·.2 != origin))
+  let mut retainSource := bound || program.records.any (·.peer == some origin)
   let mut members := false
   for p in program.procs do
     if p.origin == origin then
@@ -126,7 +141,7 @@ def load (path : FilePath) (source : String) (r : Json) : IO Input := do
       -- A lowered header omits import proc. Keep the declarations that
       -- supplied its worker, including bindings in a dependent file.
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.localScope.calls.bindings.isEmpty
-      physicalModule root program bound)⟩
+      physicalModule root program (bound || needsScope files root))⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

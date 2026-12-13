@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Syntax.RawProc
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.Header.Frame
 
 /-! Lexical map headers retain their optional reversal and captured
@@ -8,7 +9,7 @@ import ViveProofs.CoreSyntax.Header.Frame
 namespace ViveProofs.CoreSyntax.Physical.Maps
 open Vive.Core (MapCapture)
 open Vive.Core.Syntax (MapHeader)
-open Header (Name identifier_iff bind_iff)
+open Header (Symbol declaration_iff bind_iff)
 
 def options : Option MapCapture → List String
   | none => []
@@ -41,7 +42,7 @@ private theorem split_tail (cap : Option MapCapture) (a : Option Bool) :
 def words (h : MapHeader) := h.name :: (reversal h.reverseInput ++ [h.src,h.dst,h.mapper] ++ tail h.capture h.spawn?)
 
 def HeaderForm (args : List String) (h : MapHeader) :=
-  args = words h ∧ (h.reverseInput = false → h.src ≠ "reverse") ∧ Name h.name ∧ (h.mapper.splitOn ".").all (Vive.Identifier.valid · true)
+  args = words h ∧ (h.reverseInput = false → h.src ≠ "reverse") ∧ Symbol h.name ∧ (Vive.SourceSlots.symbol h.mapper || (h.mapper.splitOn ".").all (Vive.Identifier.valid · true))
 
 private theorem flag (ys : List String) (hit : (if ys.head? == some "reverse" then ys.drop 1 else ys) = x::xs) :
     ys = reversal (ys.head? == some "reverse") ++ x::xs ∧ ((ys.head? == some "reverse") = false → x ≠ "reverse") := by
@@ -66,7 +67,7 @@ theorem header_iff : MapHeader.parse ws = .ok h ↔ HeaderForm ws h := by
         simp only [Header.splitSpawn_eq] at ok
         obtain ⟨cap,read,more⟩ := bind_iff.mp ok
         obtain ⟨name,id,e⟩ := bind_iff.mp more
-        obtain ⟨valid,eq⟩ := identifier_iff.mp id
+        obtain ⟨valid,eq⟩ := declaration_iff.mp id
         subst name
         split at e
         case isFalse => cases e
@@ -79,7 +80,7 @@ theorem header_iff : MapHeader.parse ws = .ok h ↔ HeaderForm ws h := by
     · cases ok
   · rintro ⟨rfl,flag_,id,valid⟩
     obtain ⟨n,a,b,worker,cap,rev,grant⟩ := h
-    have key := identifier_iff.mpr ⟨id,rfl⟩
+    have key := declaration_iff.mpr ⟨id,rfl⟩
     have params := option_iff.mpr (rfl : options cap = options cap)
     cases rev
     · have no := flag_ rfl

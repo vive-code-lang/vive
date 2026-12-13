@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Physical.Tables.Procedure
 import ViveProofs.CoreSyntax.Linked.Program
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 
 /-! Literal tables are ordinary workers in the linked inventory.
     Visibility and the original declaration body travel with the
@@ -12,23 +12,29 @@ open Vive.Core.Syntax (RawProc)
 open Vive.Source (Declaration)
 open Vive.Frontend (locatedLine Inputs)
 open Vive.Frontend.Inputs (worker)
-open Header (Name ColumnKey identifier_iff bind_iff)
+open Header (Symbol ColumnKey declaration_iff bind_iff)
 
 def raw (ln : Line) (hidden : Bool) (n : String) (w : WordWidth) : RawProc :=
   {header := ln,name := n,sig := [],isPrivate := hidden,tableWidth := some w}
 
 def WorkerName (column : Bool) (n : String) :=
-  Name n ∨ column = true ∧ ∃ owner field, ColumnKey n owner field
+  Symbol n ∨ column = true ∧ ∃ owner field, ColumnKey n owner field
+
+theorem WorkerName.noIssuer (h : WorkerName column n) : '@' ∉ n.toList := by
+  rcases h with plain | ⟨_,owner,field,rfl,h,f⟩
+  · exact plain.noIssuer
+  · simp
+    exact ⟨h.noIssuer,f.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)⟩
 
 private theorem name_iff : RawProc.tableName column s = .ok n ↔ WorkerName column s ∧ n = s := by
   let tagged := column && Vive.SourceSlots.columnName s
   have shape : tagged = true ↔ column = true ∧ ∃ owner field, ColumnKey s owner field := by
     simp only [tagged,Bool.and_eq_true,Header.columnName_iff]
-  change (if tagged then .ok s else Vive.SourceSlots.identifier s) = .ok n ↔ _
+  change (if tagged then .ok s else Vive.SourceSlots.declaration s) = .ok n ↔ _
   simp only [WorkerName,←shape]
   by_cases hit : tagged
   · simp [hit,eq_comm]
-  · simp [hit,identifier_iff]
+  · simp [hit,declaration_iff]
 
 theorem raw_iff : RawProc.table ln hidden args column = .ok result ↔
     ∃ n wd s, args = [n,s] ∧ Spells s wd ∧ WorkerName column n ∧ result = raw ln hidden n wd := by

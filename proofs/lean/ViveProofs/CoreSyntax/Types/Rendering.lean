@@ -94,7 +94,7 @@ private theorem ordinary {es ts} (valid : Scope scope) (fields : Each (Meaning (
     subst ts; cases fields; simp [TypeExpr.packed?,bytes]
   simp [TypeExpr.packed?,bytes,guard]
 
-theorem Printed.app (h : Scope scope) (head : Header.Name n) (kind : Regular n (ts.map Ty.spelling))
+theorem Printed.app (h : Scope scope) (head : Header.Symbol n) (kind : Regular n (ts.map Ty.spelling))
     (all_ : ∀ y ∈ ts, Printed scope y) (found : scope.resolveApp [] n ts = .ok t) :
     Printed scope t := by
   have labels : ∀ s ∈ ts.map Ty.spelling, Token s := by
@@ -104,7 +104,7 @@ theorem Printed.app (h : Scope scope) (head : Header.Name n) (kind : Regular n (
   have both : Token t.spelling ∧ Application t.spelling n (ts.map Ty.spelling) := by
     rcases formatted h kind.1 found with standard|⟨x,rfl,rfl,shape⟩
     · rw [standard]
-      exact ⟨Token.applied (Token.name head) labels,application head labels⟩
+      exact ⟨Token.applied (Token.symbol head) labels,symbol_application head labels⟩
     rw [shape]
     exact dotted (all_ x List.mem_cons_self).token
   obtain ⟨_,terms,meanings⟩ := components all_

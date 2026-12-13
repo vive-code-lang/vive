@@ -254,6 +254,6 @@ theorem parameters (t : Ty) (m : x ∈ (shape t).parameters) : Token x := by
   · cases List.mem_singleton.mp m
     exact .name CoreSyntax.Types.prefixName
   · cases List.mem_singleton.mp m
-    exact .name (format_name _)
+    exact .symbol (format_name _)
 
 end ViveProofs.Packages.Symbol.Encoding

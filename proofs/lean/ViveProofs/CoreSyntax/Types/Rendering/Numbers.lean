@@ -66,14 +66,14 @@ private instance named (s : String) : Decidable (Header.Name s) := by
   unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   split <;> infer_instance
 
-theorem format_name (f : PackedFormat) : Header.Name f.spelling := by
+theorem format_name (f : PackedFormat) : Header.Symbol f.spelling := by
   cases f with
   | packet key =>
     have valid := key.property
     simp only [PackedName.accept, Bool.and_eq_true] at valid
-    exact (Grammar.Lexical.name_iff _ true).mp valid.1.1.1
-  | integer l => cases l <;> decide
-  | floating p b => cases p <;> cases b <;> decide
+    exact Header.symbol_iff.mp valid.1.1.1
+  | integer l => apply Or.inl; cases l <;> decide
+  | floating p b => apply Or.inl; cases p <;> cases b <;> decide
 
 private theorem format_regular (f : PackedFormat) : f.spelling ≠ "array" := by
   cases f with
@@ -120,14 +120,14 @@ theorem Printed.packed (scope : TypeScope) (w : Bool) (f : PackedFormat) (valid 
   let name := if w then "mutbytes" else "bytes"
   have head : Header.Name name := by cases w <;> decide
   have regular : Regular name [f.spelling] := by cases w <;> simp [Regular,name]
-  have args : ∀ x ∈ [f.spelling], Token x := by simp; exact .name (format_name f)
+  have args : ∀ x ∈ [f.spelling], Token x := by simp; exact .symbol (format_name f)
   have spell : (Ty.packedBytes w f).spelling = applied name [f.spelling] := by rw [Ty.spelling,Ty.spell]; rfl
   constructor <;> rw [spell]
   · exact Token.applied (Token.name head) args
   let unit := TypeExpr.app f.spelling []
   have format : TypeExpr.packed? name [unit] = some (w,f) := by
     cases w <;> simp [name,unit,TypeExpr.packed?,valid] <;> rfl
-  exact ⟨_,.named (application head args) regular (.cons (simple (format_name f) (format_regular f)) .nil),
+  exact ⟨_,.named (application head args) regular (.cons (.named (symbol_atom (format_name f)) ⟨format_regular f,fun _ => rfl⟩ .nil) .nil),
     Meaning.packed format⟩
 
 private theorem arrayName : Header.Name "array" := by decide

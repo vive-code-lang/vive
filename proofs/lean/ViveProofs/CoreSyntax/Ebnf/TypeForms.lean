@@ -23,9 +23,9 @@ private theorem three (n a b c : String) : applied n [a,b,c] = n ++ "<" ++ a ++ 
   change n ++ "<" ++ (a ++ "," ++ b ++ "," ++ c) ++ ">" = _
   simp [String.append_assoc]
 
-private theorem prefix_type (rules : Supplies g constructors) (name : Header.Name "array") (child : Packed g storageType elem) :
+private theorem prefix_type (rules : Supplies g constructors) (name : Header.Symbol "array") (child : Packed g storageType elem) :
     Packed g storageType (applied "array" [elem,"prefix"]) := by
-  have mark : Packed g storageType "prefix" := named_type rules Types.prefixName (args := []) (by simp)
+  have mark : Packed g storageType "prefix" := named_type rules (.inl Types.prefixName) (args := []) (by simp)
   exact named_type rules name (by simpa using And.intro child mark)
 
 private theorem source_range (rules : Supplies g constructors) (num : Numbers g) (r : Arithmetic.RangeAdmission xs d) :

@@ -16,7 +16,7 @@ def Read (hd : Line) (src : Array Line) (raw : RawProc) (f : Signature) :=
     Signature.parse raw.sig = .ok f
 
 def Source (g : Grammar.Rules) (hd : Line) (src : List Line) :=
-  ∃ name, ∃ s : Segments, hd.words = ["asm","proc",name] ++ s.words ∧ Header.Name name ∧
+  ∃ name, ∃ s : Segments, hd.words = ["asm","proc",name] ++ s.words ∧ Header.Symbol name ∧
     s.canonical ∧ Grouped g (ref "storage-signature") s.groups ∧ Groups g src
 
 theorem Rules.read_iff (r : Rules g) : (∃ raw frame, Read hd src raw frame) ↔ Source g hd src.toList := by

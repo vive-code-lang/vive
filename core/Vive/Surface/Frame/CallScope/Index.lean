@@ -93,7 +93,7 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
         | (_,_, "record" :: _ :: members) =>
           if fields.isEmpty && (Source.recordMembers members).disposer.isNone then name :: s.localFills else s.localFills
         | _ => s.localFills
-      let worker := d.procedure.elim ("__vive_empty_" ++ name) (Source.Targets.name ·.name)
+      let worker := d.procedure.elim ("#`zero_" ++ Identifier.component name) (Source.Targets.name ·.name)
       {s with emptyOwners := s.emptyOwners.insert name worker, localFills}
   let some name := declared | return s
   let origins := s.typeOrigins.getD name []

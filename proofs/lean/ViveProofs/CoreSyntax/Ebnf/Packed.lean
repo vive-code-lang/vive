@@ -46,6 +46,9 @@ theorem alt_iff : Packed g (.alt x y) s ↔ Packed g x s ∨ Packed g y s := by
 theorem name (valid : Header.Name n) : Packed g (.token "NAME") n :=
   ⟨[n],name_iff.mpr ⟨n,rfl,valid⟩,(pack_one n).symm⟩
 
+theorem symbol (valid : Header.Symbol n) : Packed g (.token "SYMBOL") n :=
+  ⟨[n],symbol_iff.mpr ⟨n,rfl,valid⟩,(pack_one n).symm⟩
+
 theorem num (h : Text.Natural s n) : Packed g (.token "NAT") s :=
   ⟨[s],number_iff.mpr ⟨s,n,rfl,h⟩,(pack_one s).symm⟩
 

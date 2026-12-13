@@ -4,17 +4,17 @@ import ViveProofs.CoreSyntax.Types.Declaration
 /-! A call can name a procedure, a column worker or an applied procedure. -/
 namespace ViveProofs.CoreSyntax.Types
 open Vive.Core (TypeExpr nameArg)
-open Header (Name bind_iff)
+open Header (Symbol bind_iff)
 
-def TargetName (s : String) := Name s ∨ ∃ owner field, Header.ColumnKey s owner field
+def TargetName (s : String) := Symbol s ∨ ∃ owner field, Header.ColumnKey s owner field
 
 inductive NameArgs : String → String → List String → Prop
   | atom (valid : TargetName s) : NameArgs s s []
   | app (compound : ¬TargetName s) (args : Form s (.app n ts)) : NameArgs s n (ts.map TypeExpr.render)
 
 theorem nameArgs_iff : nameArg text = .ok (name,ws) ↔ NameArgs text name ws := by
-  have id : (Vive.Identifier.valid text true || Vive.SourceSlots.columnName text) ↔ TargetName text := by
-    simp only [TargetName,Bool.or_eq_true,Grammar.Lexical.name_iff,Header.columnName_iff,Name]
+  have id : (Vive.SourceSlots.symbol text || Vive.SourceSlots.columnName text) ↔ TargetName text := by
+    simp only [TargetName,Bool.or_eq_true,Header.symbol_iff,Header.columnName_iff]
   constructor
   · intro h
     by_cases valid : TargetName text

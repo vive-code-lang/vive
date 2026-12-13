@@ -20,9 +20,22 @@ def identifier (name : String) : Result String :=
     else
       s!"invalid name '{name}'. Start with a letter or underscore, then use letters, digits, underscores or hyphens."
 
+/-- File and package identities cannot be written as ordinary or
+    backtick-quoted identifiers. -/
+@[inline] def marked (s : String) := s.front == '#' && s.startsWith "#`"
+
+@[inline] def spelling (name : String) :=
+  if marked name then name.drop 2 else name
+
+@[inline] def symbol (name : String) := Identifier.valid (spelling name) true
+
+def declaration (name : String) : Result String := do
+  discard <| identifier (spelling name)
+  return name
+
 /-- A column worker belongs to one schema and one field. -/
 def columnName (name : String) :=
-  (Identifier.qualified name).any (fun s => Identifier.valid s.1 true && Identifier.valid s.2)
+  (Identifier.qualified name).any (fun s => symbol s.1 && Identifier.valid s.2)
 
 /-- Typed storage marks an initially vacant slot with a question mark after its name. -/
 def storageSlotName (spelling : String) : Result (String × Bool) := do

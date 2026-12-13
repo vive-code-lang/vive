@@ -46,7 +46,7 @@ theorem Collection.layout (h : Collection rows ls) (m : l ∈ ls) : Layout ls l.
 theorem ByteDeclaration.place (h : ByteDeclaration words l) (m : f ∈ l.fields) : Place l.fields f.name f :=
   Found.of_mem m (fun _ known same => h.by_name known m same)
 
-theorem ByteDeclaration.key (h : ByteDeclaration words l) : Name l.name :=
+theorem ByteDeclaration.key (h : ByteDeclaration words l) : Header.Symbol l.name :=
   let ⟨_,_,_,n,_⟩ := h; n
 
 theorem ByteDeclaration.member_name (h : ByteDeclaration words l) (mem : f ∈ l.fields) : Name f.name := by
@@ -57,8 +57,8 @@ theorem ByteDeclaration.member_name (h : ByteDeclaration words l) (mem : f ∈ l
 theorem plain (h : Name s) : '.' ∉ s.toList :=
   h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
 
-theorem qualify (a : Name name) (b : Name field) : Pair (name ++ "." ++ field) '.' name field :=
-  ⟨rfl,plain a,plain b⟩
+theorem qualify (a : Header.Symbol name) (b : Name field) : Pair (name ++ "." ++ field) '.' name field :=
+  ⟨rfl,a.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide),plain b⟩
 
 inductive Address (ls : List ByteFields) (text : String) : Option ByteField → Prop
   | ordinary (h : '.' ∉ text.toList) : Address ls text none

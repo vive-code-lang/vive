@@ -6,7 +6,7 @@ import Vive.Frontend.Header
 import Vive.Core.IR.CCall
 import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.Text.Natural
 
@@ -42,6 +42,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "PATH" => text.endsWith ".vive" || text.contains '/'
     | "MODULE" => (text.splitOn ".").all (Vive.Identifier.valid · true)
     | "NL" => text == "\n"
+    | "SYMBOL" => Vive.SourceSlots.symbol text
     | "NAME" | "LABEL" => Vive.Identifier.valid text true
     | "TYPE" => ((Vive.Frontend.Header.annotation "" text).bind (fun ann => Vive.Core.TypeExpr.read ann.1)).isOk
     | "TYPE-ARG" => (Vive.Core.TypeExpr.read text).isOk
@@ -76,6 +77,13 @@ theorem number_iff : Accepts g (.token "NAT") ws ↔ ∃ text n, ws = [text] ∧
       exact ⟨_,n,rfl,(Text.toNat_iff _).mp read⟩
   · rintro ⟨t,n,rfl,val⟩
     exact .token (Option.isSome_iff_exists.mpr ⟨n,(Text.toNat_iff t).mpr val⟩)
+
+theorem symbol_iff : Accepts g (.token "SYMBOL") ws ↔ ∃ text, ws = [text] ∧ Header.Symbol text := by
+  constructor
+  · intro h
+    cases h with | token t => exact ⟨_,rfl,Header.symbol_iff.mp t⟩
+  · rintro ⟨text,rfl,h⟩
+    exact .token (Header.symbol_iff.mpr h)
 
 theorem name_iff : Accepts g (.token "NAME") ws ↔ ∃ text, ws = [text] ∧ Header.Name text := by
   constructor
@@ -168,12 +176,22 @@ theorem optional : Accepts g (.optional shape) ws ↔ ws = [] ∨ Accepts g shap
     · exact .absent
     · exact .present shape
 
-theorem name_first : Accepts g (.seq (.token "NAME") right) ws ↔
-    ∃ name rest, ws = name :: rest ∧ Header.Name name ∧ Accepts g right rest := by
+private theorem token_first {g k right ws} {P : String → Prop}
+    (id : ∀ xs, Accepts g (.token k) xs ↔ ∃ n, xs = [n] ∧ P n) :
+    Accepts g (.seq (.token k) right) ws ↔
+      ∃ n rest, ws = n :: rest ∧ P n ∧ Accepts g right rest := by
   rw [sequence]
-  simp only [name_iff]
+  simp only [id]
   constructor
   · rintro ⟨_,_,rfl,⟨t,rfl,val⟩,d⟩; exact ⟨t,_,rfl,val,d⟩
   · rintro ⟨t,_,rfl,val,d⟩; exact ⟨[t],_,rfl,⟨t,rfl,val⟩,d⟩
+
+theorem name_first : Accepts g (.seq (.token "NAME") right) ws ↔
+    ∃ name rest, ws = name :: rest ∧ Header.Name name ∧ Accepts g right rest :=
+  token_first fun _ => name_iff
+
+theorem symbol_first : Accepts g (.seq (.token "SYMBOL") right) ws ↔
+    ∃ name rest, ws = name :: rest ∧ Header.Symbol name ∧ Accepts g right rest :=
+  token_first fun _ => symbol_iff
 
 end ViveProofs.CoreSyntax.Ebnf

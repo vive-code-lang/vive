@@ -9,7 +9,8 @@ def render (names : Source.Symbols) (message : String) : String := Id.run do
   let mut out := ""
   let mut word := ""
   for c in message.toList do
-    if c.isAlphanum || c == '_' then word := word.push c
+    if c.isAlphanum || c == '_' || c == '-' || (c == '#' && word.isEmpty) || (c == '`' && word == "#") then
+      word := word.push c
     else
       out := (out ++ names.getD word word).push c
       word := ""

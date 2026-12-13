@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Physical.Tables.Offsets.Build
 namespace ViveProofs.CoreSyntax.Physical.Tables.Offsets
 open Vive.Source (Declaration Line)
 open Vive.Core (WordWidth)
-open Header (Name)
+open Header (Symbol)
 
 def visible (hidden : Bool) := if hidden then ["private"] else []
 
@@ -16,7 +16,7 @@ def start (hidden : Bool) (n : String) (w : WordWidth) := visible hidden ++ ["ta
 def clause (idx : String) (w : WordWidth) := ["offsets",idx,spelling w]
 
 def Has (d : Declaration) (n : String) (w : WordWidth) (idx : String) (iw : WordWidth) :=
-  d.header.words = start d.isPrivate n w ++ clause idx iw ∧ Name n ∧ Name idx
+  d.header.words = start d.isPrivate n w ++ clause idx iw ∧ Symbol n ∧ Symbol idx
 
 def title (d : Declaration) (n : String) (w : WordWidth) : Line :=
   {d.header with content := .text (start d.isPrivate n w)}

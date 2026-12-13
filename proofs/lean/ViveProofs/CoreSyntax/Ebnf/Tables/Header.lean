@@ -9,14 +9,14 @@ namespace ViveProofs.CoreSyntax.Ebnf.Tables
 open Grammar.Rule (ref)
 open Physical.Tables (spelling Spells width_iff HeaderForm)
 open Physical.Tables.Offsets (Has)
-open Header (Name)
+open Header (Symbol)
 
-def Extra (ws : List String) := ws = [] ∨ ∃ i s w, ws = ["offsets",i,s] ∧ Name i ∧ Spells s w
+def Extra (ws : List String) := ws = [] ∨ ∃ i s w, ws = ["offsets",i,s] ∧ Symbol i ∧ Spells s w
 
 def marker (pub : Bool) := if pub then ["pub"] else []
 
 def Prelude (ws : List String) := ∃ pub name s w suffix,
-  ws = marker pub ++ ["table",name,s] ++ suffix ∧ Name name ∧ Spells s w ∧ Extra suffix
+  ws = marker pub ++ ["table",name,s] ++ suffix ∧ Symbol name ∧ Spells s w ∧ Extra suffix
 
 private theorem widths_iff (r : Rules g) {ws} : Accepts g widths ws ↔ ∃ s w, ws = [s] ∧ Spells s w := by
   rw [table_width_iff r.width]
@@ -24,7 +24,7 @@ private theorem widths_iff (r : Rules g) {ws} : Accepts g widths ws ↔ ∃ s w,
 
 private theorem option (r : Rules g) : Accepts g (.optional extra) ws ↔ Extra ws := by
   rw [optional,keyword]
-  simp only [name_first,widths_iff r]
+  simp only [symbol_first,widths_iff r]
   refine or_congr Iff.rfl ⟨?_,?_⟩
   · rintro ⟨_,rfl,i,_,rfl,n,s,w,rfl,label⟩
     exact ⟨i,s,w,rfl,n,label⟩
@@ -33,7 +33,7 @@ private theorem option (r : Rules g) : Accepts g (.optional extra) ws ↔ Extra 
 
 theorem Rules.header_iff (r : Rules g) : Accepts g (ref "table-header") ws ↔ Prelude ws := by
   rw [reference (r.forms "table-header" header (by simp [shapes])),sequence]
-  simp only [keyword,name_first]
+  simp only [keyword,symbol_first]
   simp only [sequence,widths_iff r,option r]
   simp only [optional,literal_iff]
   constructor

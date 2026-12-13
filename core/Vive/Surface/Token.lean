@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier
+import Vive.SourceSlots.Names
 import Vive.Surface.Lexer.ASCII
 
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
@@ -82,7 +82,7 @@ structure Token extends Site where
 def Site.token (s : Site) (text : String) : Token := {s with text}
 
 def ColumnName.token (col : ColumnName) (site : Site) : Token :=
-  {site.token col.family with role := .column col}
+  {site.token (SourceSlots.spelling col.family) with role := .column col}
 
 /-- Exclusive end of the authored spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width

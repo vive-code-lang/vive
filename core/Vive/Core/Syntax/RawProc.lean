@@ -6,7 +6,7 @@ import Vive.Core.Syntax.Assembly
 /-! Raw procedure declarations collected before linked names and layouts are resolved. -/
 namespace Vive.Core.Syntax
 
-open Vive.SourceSlots (identifier)
+open Vive.SourceSlots (declaration)
 
 def expectedDeclaration : List String → String
   | ["end"] => "unexpected 'end'. Remove this line. A dedent closes an indented declaration."
@@ -42,7 +42,7 @@ def RawProc.mapping (header : Line) (isPrivate : Bool) (sourceName? : Option Str
 /-- Only a column produced by a schema has a qualified worker name. -/
 def RawProc.tableName (column : Bool) (name : String) : Result String :=
   if column && SourceSlots.columnName name then .ok name
-  else identifier name
+  else declaration name
 
 def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) (column := false) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
@@ -50,7 +50,7 @@ def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) (column :=
 
 def RawProc.ambient (header : Line) (name spelling : String) (expr : List String) : Result RawProc := do
   let op ← Source.Ambient.operation spelling expr
-  return { header, name := ← identifier name, sig := ← Source.Ambient.signature op,
+  return { header, name := ← declaration name, sig := ← Source.Ambient.signature op,
            isPrivate := true, nativeLeaf := some (.ambient op) }
 
 /-- Instructions following a pipe keep assembler punctuation and comments. -/
@@ -58,7 +58,7 @@ def RawProc.assembly (header : Line) (args : List String) (body : Array Line) : 
   let "proc" :: name :: sig := args | throw "expected asm proc NAME in ..."
   let variants ← body.foldlM Assembly.add []
   if variants.isEmpty then throw "empty assembly implementation"
-  return {header, name := ← identifier name, sig, isPrivate := true, foreignMode := .noescape,
+  return {header, name := ← declaration name, sig, isPrivate := true, foreignMode := .noescape,
           nativeLeaf := some (.assembly variants.reverse)}
 
 end Vive.Core.Syntax

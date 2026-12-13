@@ -2,6 +2,8 @@
 import Vive.Surface.Package.Manifest
 import ViveProofs.Text.UTF8
 import ViveProofs.Text.Hex
+import ViveProofs.Parser.Family.Grammar.Private
+import ViveProofs.Wire.Component
 
 /-! The physical package key is a sequence of UTF-8 strings. A byte
     contributes two hexadecimal digits, and each component starts
@@ -37,11 +39,37 @@ private theorem materialized (parts : List String) (seed : String) :
     rw [List.foldl_cons,ih,fold_bytes,Text.Hex.appended]
     simp [segments,component,Text.Hex.encode,String.push]
 
-theorem physical_parts (parts : List String) : (physicalName parts).toList = "mixed".toList ++ segments parts :=
-  materialized parts "mixed"
+theorem physical_parts (parts : List String) : (physicalName parts).toList = "#`mixed".toList ++ segments parts :=
+  materialized parts "#`mixed"
+
+open Vive.Source.FileNames (modulePrefix)
+
+theorem package_unspellable (parts : List String) : Parser.Family.Unspellable (physicalName parts) :=
+  Parser.Family.unspellable (physical_parts parts)
+
+theorem file_unspellable (file member : String) : Parser.Family.Unspellable (modulePrefix file ++ member) := by
+  have shape : (modulePrefix file ++ member).toList =
+      "#`module_".toList ++ (Vive.Identifier.component file ++ "_" ++ member).toList := by
+    simp [modulePrefix,String.toList,String.data_append,List.append_assoc]
+  exact Parser.Family.unspellable shape
+
+theorem file_symbol_iff : modulePrefix file ++ a = modulePrefix other ++ b ↔ file = other ∧ a = b := by
+  constructor
+  · intro same
+    have eq := congrArg String.toList same
+    simp only [modulePrefix,String.toList,String.data_append,List.append_assoc] at eq
+    obtain ⟨rfl,tail⟩ := Wire.Component.boundary (List.append_cancel_left eq)
+    exact ⟨rfl,String.ext (List.append_cancel_left tail)⟩
+  · rintro ⟨rfl,rfl⟩; rfl
+
+theorem file_symbol_apart (file n : String) (parts : List String) : modulePrefix file ++ n ≠ physicalName parts := by
+  intro same
+  have eq := congrArg String.toList same
+  rw [physical_parts] at eq
+  simp [modulePrefix,String.toList,String.data_append,List.append_assoc] at eq
 
 theorem member_parts (pkg mod name : String) :
-    (memberName pkg mod name).toList = "mixed_".toList ++ (component pkg ++ '_' :: (component mod ++ '_' :: component name)) := by
+    (memberName pkg mod name).toList = "#`mixed_".toList ++ (component pkg ++ '_' :: (component mod ++ '_' :: component name)) := by
   rw [memberName,physical_parts]; simp [segments]
 
 private theorem flat_length {α β : Type} (xs : List α) (f : α → List β) (nonempty : ∀ x, (f x).length > 0) :

@@ -10,11 +10,6 @@ open Vive.Core
 open Vive.SourceSlots (identifier)
 open Header (Resolve slot)
 
-def RecordSource.typeName (name : String) : Result String := do
-  let name ← identifier name
-  if reservedTypeName name then throw s!"reserved type name '{name}'"
-  return name
-
 structure RecordSource where
   location : String
   origin : String
@@ -37,7 +32,7 @@ def RecordSource.header (origin : String) (ln : RecordHeader) : Result RecordSou
   let isResource := kind == "resource"
   let isHostOwned := kind == "opaque"
   let (name, params) ← declaredName raw
-  let _ ← typeName name
+  if reservedTypeName name then throw s!"reserved type name '{name}'"
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn, ln.emptyValue?⟩

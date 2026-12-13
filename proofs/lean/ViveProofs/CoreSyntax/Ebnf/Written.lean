@@ -52,6 +52,8 @@ theorem small (p : Packed g shape (Text.compact s)) : Written g shape [s] := by
 theorem lit (w : String) : Written g (.literal w) [w] := one (literal_iff.mpr rfl)
 theorem name (h : Header.Name w) : Written g (.token "NAME") [w] := one (name_iff.mpr ⟨_,rfl,h⟩)
 theorem symbol (h : Vive.Core.Foreign.isCSymbol w) : Written g (.token "C-SYMBOL") [w] := one (.token h)
+theorem linked (h : Header.Symbol w) : Written g (.token "SYMBOL") [w] := one (symbol_iff.mpr ⟨_,rfl,h⟩)
+
 theorem generic (h : Generic w) : Written g (.token "GENERIC-NAME") [w] := one (generic_iff.mpr ⟨_,rfl,h⟩)
 theorem num (h : Text.Natural w n) : Written g (.token "NAT") [w] := one (number_iff.mpr ⟨_,n,rfl,h⟩)
 theorem nl : Written g (.token "NL") ["\n"] := one (.token (by decide))
