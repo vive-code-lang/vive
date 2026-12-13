@@ -825,7 +825,7 @@ The offer takes a and refuses b unchanged. `slot.offer(move b)` supplies `edit s
 
 ```vive
 resource Pending request:word
-private record Receipt request:word
+opaque record Receipt request:word
 
 fn begin(id:word) -> work:Pending = Pending(id)
 
@@ -960,7 +960,7 @@ The set consumes even duplicates. The vector preserves first occurrence order, s
 
 `Vector<T>` aliases `buffer<T>`. Pass indices, lengths and extra capacities directly. Reserve known counts once. Precheck all indices for atomic swaps. `vector_push(edit xs, Row(..))?` disposes of a rejected temporary.
 
-For FIFO use `std/owned_deque.vive`, `deque_init(n)?`, `deque_len(&q)?`, `deque_push_back(edit q, move item)?`, `deque_pop_front(edit q)?`. `deque_get(&q, i)?` lends in logical order. Store `private record Window q:Deque<u8> total:word` in `slots<Window>`. Subtract each eviction. Precompute the next total, append, then commit without rescanning.
+For FIFO use `std/owned_deque.vive`, `deque_init(n)?`, `deque_len(&q)?`, `deque_push_back(edit q, move item)?`, `deque_pop_front(edit q)?`. `deque_get(&q, i)?` lends in logical order. Store `opaque record Window q:Deque<u8> total:word` in `slots<Window>`. Subtract evictions, compute the new total, append, then commit.
 
 ### Maps
 
@@ -999,7 +999,7 @@ Use a local or `val k` for `&k`. Release resident loans before editing. One look
 ```vive
 imports std/owned_hash_map
 
-private record LowerOnly
+opaque record LowerOnly
 
 private fn lower(old:&word, edit offer:word)
   let previous:word
@@ -1031,7 +1031,7 @@ fn best(next:word): word
 ```vive
 imports std/owned_hash_map
 
-private record Change target:word derive copy forget
+opaque record Change target:word derive copy forget
 
 private fn replace(edit resident:word, edit previous:word, edit request:Change)
   previous = resident
@@ -1151,7 +1151,7 @@ pub imports index
 `data/index.vive`
 
 ```vive
-private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+pub opaque mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
 pub signature ReadMask(index:&Index<word>, shift:word=0)
 fn index_mask<T>(index:&Index<T>): word = index.mask
 ```
@@ -1170,7 +1170,7 @@ data = { artifact = "../data.vpkg" }
 `cache/lib.vive`
 
 ```vive
-private mobile record Cache index:Index<word> hits:word
+opaque mobile record Cache index:Index<word> hits:word
 fn shifted(..ReadMask): word = index_mask(index)? >> shift
 private fn hit(edit row:Cache): word
   row.hits++
@@ -1453,7 +1453,7 @@ Include all destinations. Both workers join before the reads. `norm(3,4)` return
 
 `parallel left(a, x, e) | right(b, y, f) -> both, first, second, neither, unstarted` delivers `(x,y)`, `(x,f)`, `(e,y)`, `(e,f)` or the **original jobs** `(a,b)` respectively. Name a returned input once, e.g. `left(a, x)` for `take a:owner -> x:word ! a`. Indent `first:` and subsequent statements equally. Propagate with `?` only if all paths meet your contract.
 
-**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Opaque and sealed types need compatible fields and `mobile` for transfer or `derive share` for sharing. Check provider thread safety. Cancellation cannot undo writes.
+**Pass incoming views** to `parallel`. For local windows call `both(src[..cut], src[cut..])?`, then launch inside `fn both(a b:bytes)`. Repeat incoming immutable `bytes` freely. Give scalars distinct slots and edits or transfers disjoint storage. Opaque and sealed types need `mobile` for transfer, `derive share` for sharing and eligible fields. Check provider thread safety. Cancellation cannot undo writes.
 
 ## 13. Write braced value functions
 
@@ -1705,7 +1705,7 @@ pub fn length(src:bytes) -> n:word {
 
 In a braced `proc`, try `a b:u8 := 0;`. **Primitives take slots or literals.** Stage `size = end - start;` before `bytes.window(out, src, start, size)?;`. Update with `n += 1;`. Guard a bounded value function’s inputs before `invoke bounded(x, result)?;`.
 
-`ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `private record Side anchored bytes length:word` and `private record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
+`ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `opaque record Side anchored bytes length:word` and `opaque record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
 
 ## 15. Read or write a physical Core procedure
 
@@ -1859,7 +1859,7 @@ Choose who keeps a refused item in `std/slot_state.vive`.
 Match headers to the runtime (`vive/runtime`). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
 
 - `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `record Row repr C id:word derive copy forget`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return `vv_slice`.
-- Export an owned `record Image` or `private mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
+- Export an owned `record Image` or `pub opaque mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
 - Define `VIVE_CPP_NAMES` before the header in C++17+ for `vive::types::Row` or `vive::codes::Color` from `codes Color c`.
 - C++20 with `VIVE_CPP_SPANS` adds `vive::borrowed::vive_sample(bytes, 1, &out)`. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both move and reset.
 
@@ -2010,7 +2010,7 @@ fn test_codes()
 
 Run `./vive test foreign`. Grant the defining package, version and source path. Link external implementations with `--provider-object FILE`. Match the C declaration. `value` accepts zero as data, `zero` requires status zero. `nonnegative` checks signed status, `nonnull` an address. Without a return convention use Vive’s Boolean outcome and staged outputs.
 
-Match one C hint per operand. A view with `_` passes pointer **and** length. Literal `data:const void*` passes just the pointer. The next `_` needs a **separate word** n. Pass `src.len`. `out:uint64_t*` supplies code. `private record Pin dispose c unpin id:word` calls `void unpin(uint64_t)` on disposal. Construct after acquisition. Grant that file.
+Match one C hint per operand. A view with `_` passes pointer **and** length. Literal `data:const void*` passes just the pointer. The next `_` needs a **separate word** n. Pass `src.len`. `out:uint64_t*` supplies code. `opaque record Pin dispose c unpin id:word` calls `void unpin(uint64_t)` on disposal. Construct after acquisition. Grant that file.
 
 For indirect calls pass a trusted address first. **Parenthesize hints after `*fp`**, starting at input two. Null refuses. Match the exact C pointer type, here `uint64_t (*)(uint64_t)`.
 
