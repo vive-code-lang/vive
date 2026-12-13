@@ -4,9 +4,12 @@ places: word
 
 # Read the least significant bit of each octet first. Refusals preserve pos.
 pub fn bits_read_le src:bytes edit pos, width -> value
-  guard width <= 64
-  past := pos + width
   length := src.len * 8
+  if width == 1
+    bit := (src[pos >> 3] >> (pos & 7)) & 1
+    pos += 1
+    return bit
+  past := pos + width
   guard past <= length
   if width == 0 return 0
   padding := 64 - width
