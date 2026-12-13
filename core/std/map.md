@@ -175,6 +175,16 @@ recovers the map and candidate without a write. These claims cover
 the ticket operations. Hashing and the preceding key search are
 outside their scope.
 
+For a word key and word value, use `offer_key` and `install_value`
+to check selection and insertion. The
+[word reader](../Vive/Core/Reference/Library/WordMap/Entry.lean)
+relates the selected probe to a lookup across all resident pairs.
+It assumes a legal table with distinct, reachable keys and bounded load.
+The borrowed `occupied_open` and consuming `entry` use the same search.
+`occupied_remove` repairs the probe chain. On an allocation refusal,
+`vacant_insert` retains the ticket and offered value. The memory
+result accounts for the allocator attempt.
+
 ## Store keys without values
 
 Use `std.set` when each resident is itself a key. `try_insert` refuses a

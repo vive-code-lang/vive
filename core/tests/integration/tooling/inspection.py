@@ -491,6 +491,7 @@ def owned_collections():
     rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, worker in (("new_map", "map_init"), ("new_set", "set_init"),
+                           ("offer_key", "map_entry"), ("install_value", "map_vacant_insert"),
                            ("resident_key", "map_occupied_key"), ("cancel_entry", "map_vacant_close"),
                            ("restore_entry", "map_close"),
                            ("obtain", "map_copy_or_insert"), ("add", "set_try_insert"),

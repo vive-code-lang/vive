@@ -9,6 +9,12 @@ pub fn new_map(n:word) -> map:table.Map<word,word>
 pub fn new_set(n:word) -> set:members.Set<word>
   return members.init(n)?
 
+pub fn offer_key(take map:table.Map<word,word>, take candidate:word) -> result:table.Lookup<word,word> ! map candidate
+  result = table.entry(move map candidate)?
+
+pub fn install_value(take entry:table.VacantEntry<word,word>, take value:word) -> map:table.Map<word,word> ! entry value
+  map = table.vacant_insert(move entry value)?
+
 pub fn resident_key(view:&table.OccupiedEntry<owner,owner>) -> key:&owner@view
   return table.occupied_key(view)?
 

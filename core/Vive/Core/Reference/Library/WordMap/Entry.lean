@@ -1,0 +1,143 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.WordMap.Remove.Read
+import Vive.Core.Reference.Library.WordMap.Write.Read
+
+/-! Entry selection ends just after taking a hit. Removing through that
+    ticket resumes the same probe-chain repair as direct removal. -/
+namespace Vive.Core.Reference.Library.WordMap.Entry
+open Adapter
+open Remove (Mark Part Frame field reg keyRef)
+
+def ticket (t : Table) (key : UInt64) (hit : Bool) : Value :=
+  let i := t.cursor key
+  let row := if hit then (t.put i none).storage else t.storage
+  .record [.record [row,.word (mask t.width)],.word i.toUInt64,.word (digest key),.word key]
+
+inductive Mode where | existing | offer
+def spec (k : Mode) (x : KeyRequest) : Call :=
+  let give (args out : Slots) (ok : Bool) : Call := ⟨args,x.mem,x.policy,x.table.width,ok,out,x.mem⟩
+  let held := ticket x.table x.key
+  match k with
+  | .existing =>
+    let query := some (Value.reference (.word x.key))
+    let args := #[some x.table.owner,query,none,none]
+    match x.table.get x.key with
+    | some v => give args #[none,query,some (held true),word v] true
+    | none => give args args false
+  | .offer =>
+    let result := match x.table.get x.key with
+      | some v => Value.record [.word 0,held true,.word v]
+      | none => Value.record [.word 1,held false]
+    give #[some x.table.owner,word x.key,none] #[none,none,some result] true
+
+private def mark (hit : Bool) : Part :=
+  .tuple [Remove.owner (if hit then .taken else .before),field .pos,field .hash,field .key]
+private def pat (k : Mode) (b : Bool) : Pattern Mark Part :=
+  match k with
+  | .existing =>
+    let args : Frame := #[Remove.map false,keyRef,.vacant,.vacant]
+    ⟨args,b,if b then #[.vacant,keyRef,.object (mark true),reg .value] else args,0⟩
+  | .offer =>
+    let result : Part := if b then .tuple [.word (.lit 0),mark true,field .value] else .tuple [.word (.lit 1),mark false]
+    ⟨#[Remove.map false,reg .key,.vacant],true,#[.vacant,.vacant,.object result],0⟩
+def paths [DecidableEq Instr] (k : Mode) (p : Checked) : Family (spec k) Bool Mark Part p where
+  all := [false,true]
+  covers := by decide
+  input := Remove.Sample
+  request _ x := ⟨x.table,x.valid,x.key,x.policy,x.mem⟩
+  complete x := ⟨_,Remove.Sample.of x.table x.valid x.key x.policy x.mem,rfl⟩
+  world _ := Remove.env
+  pattern := pat k
+  meaning b x := by simp only [spec,x.lookup];cases k <;> cases b <;> rfl
+  reader := Remove.reader p
+def certify? [DecidableEq Instr] (k : Mode) (p : Checked) (q : CheckedProc) := (paths k p).certify? q
+
+def remove (x : Remove.Sample true) : Call :=
+  ⟨#[some (ticket x.table x.key true),none,none],x.mem,x.policy,x.table.width,true,
+    #[none,some (Remove.result x.table x.key).owner,word x.key],x.mem⟩
+def remove? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation remove p q) := do
+  let c ← (Remove.reader p true).check q #[.object (mark true),.vacant,.vacant]
+    #[.vacant,Remove.map true,reg .key] true
+  return ⟨c.cost,fun x => by
+    unfold remove
+    rw [←Remove.physical x]
+    exact c.executes x⟩
+end Vive.Core.Reference.Library.WordMap.Entry
+
+namespace Vive.Core.Reference.Library.WordMap.Entry.Insert
+open Adapter
+open Write (Case Mark Part Sample)
+
+abbrev Absent := {r : Write.Request // r.table.get r.key=none}
+def spec (x : Absent) : Call :=
+  let r := x.val
+  let a := #[some (ticket r.table r.key false),word r.value,none]
+  let b := if r.allocation.ok then #[none,none,some (r.final .insert).owner] else a
+  ⟨a,r.mem,r.policy,r.units,r.allocation.ok,b,r.allocation.mem⟩
+
+private abbrev Path := {s : Case // s≠.hit}
+private def all : List Path := [⟨.free,by decide⟩,⟨.exhausted,by decide⟩,⟨.denied,by decide⟩,⟨.grown,by decide⟩]
+private theorem covers (s : Path) : s∈all := by
+  rcases s with ⟨k,h⟩;cases k <;> simp [all]
+  exact h rfl
+private def absent (k : Path) (x : Sample k.val) : Absent := ⟨x.r,x.miss k.property⟩
+private theorem complete (r : Absent) : ∃ k x, absent k x=r := by
+  obtain ⟨s,x,e⟩ := Write.Sample.covers r.val
+  have h : s≠.hit := by
+    intro hit
+    have eq := x.found
+    simp [e,Write.Request.found,r.property,hit] at eq
+  exact ⟨⟨s,h⟩,x,Subtype.ext e⟩
+
+private def bank (store : Write.State) (mask_ : Mark) : Part := .tuple [.atom store,.word (.ref mask_)]
+private def held (store : Write.State) (mask_ : Mark) : Write.Slot :=
+  .object (.tuple [bank store mask_,.word (.ref .pos),.word (.ref .hash),.word (.ref .key)])
+private def input := #[held .original .mask,Write.reg .value,.vacant]
+private def out (s : Case) : Write.Frame :=
+  if s.ok then #[.vacant,.vacant,.object (bank .written (Write.mark s))]
+  else #[held (Write.ready s) (Write.mark s),Write.reg .value,.vacant]
+private def pattern (k : Path) : Pattern Mark Part := ⟨input,k.val.ok,out k.val,Write.mem k.val⟩
+
+private theorem metadata (x : Sample s) :
+    (Write.env x).scalar (Write.mark s)=mask x.r.next.width ∧
+    (Write.env x).memory (Write.mem s)=x.r.allocation.mem := by
+  unfold Write.mark Write.mem
+  cases h : s.moves
+  · obtain ⟨a,m⟩ := x.stayed h
+    rw [a,m];exact ⟨rfl,rfl⟩
+  · exact ⟨rfl,rfl⟩
+
+private theorem output (k : Path) (x : Sample k.val) :
+    (Write.env x).slots (out k.val)=(spec (absent k x)).out := by
+  have meta := (metadata x).1
+  simp only [out,spec,absent,x.ok]
+  cases h : k.val.ok
+  · have same : x.r.next=x.r.table := Rehash.unchanged (x.ok.trans h)
+    have eq : (Write.env x).value (held (Write.ready k.val) (Write.mark k.val))=
+        some (ticket x.r.table x.r.key false) := by
+      change some (Value.record [.record [(Write.env x).object (.atom (Write.ready k.val)),.word ((Write.env x).scalar (Write.mark k.val))],
+        .word (x.r.table.cursor x.r.key).toUInt64,.word (digest x.r.key),.word x.r.key]) = _
+      rw [Write.current x,meta,same];rfl
+    rw [←eq];rfl
+  · have wrote : x.r.writes .insert := by
+      simp [Write.Request.writes,Write.Request.found,x.miss k.property,x.ok,h]
+    have final : x.r.final .insert=x.r.written := by simp [Write.Request.final,wrote]
+    have eq : (Write.env x).value (.object (bank .written (Write.mark k.val)))=some (x.r.final .insert).owner := by
+      change some (Value.record [x.r.written.storage,.word ((Write.env x).scalar (Write.mark k.val))]) = _
+      rw [Table.owner,x.r.final_width,meta,final];rfl
+    rw [←eq];rfl
+
+def paths [DecidableEq Instr] (p : Checked) : Family spec Path Mark Part p where
+  all := all
+  covers := covers
+  input s := Sample s.val
+  request := absent
+  complete := complete
+  world _ := Write.env
+  pattern := pattern
+  meaning k x := by
+    simp only [pattern,Pattern.eval,output,(metadata x).2,←x.ok]
+    rfl
+  reader s := (Write.paths p .insert).reader s.val
+def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) := (paths p).certify? q
+end Vive.Core.Reference.Library.WordMap.Entry.Insert

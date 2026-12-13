@@ -10,6 +10,7 @@ import Vive.Core.Reference.Library.WordMap.Write.Read
 import Vive.Core.Reference.Library.WordMap.Remove.Read
 import Vive.Core.Reference.Library.WordMap.Iteration.Read
 import Vive.Core.Reference.Library.MapEntry
+import Vive.Core.Reference.Library.WordMap.Entry
 
 /-! Raw word map lifecycle, hash lookup, mutation and iteration.
     Shared queries and returned keys retain their physical loans. -/
@@ -111,6 +112,23 @@ def closeAll : Raw.Contract :=
   ⟨model "Iteration.Discard.Mode.spec" "Disposes every remaining pair and returns the empty table" always
     "Transfers the map with capacity and memory retained" "remaining slots plus live pairs" cursor,_,mode.spec,Iteration.Discard.recover?⟩
 
+private def select (kind : Entry.Mode) : Contract :=
+  let (result,refusal,frame) := match kind with
+    | .existing => ("Returns the occupied ticket and stored value",miss,
+        "Retains the borrowed query and memory. A miss retains the original table")
+    | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
+        "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. Memory is unchanged")
+  ⟨model "Entry.spec" result refusal frame "table width",_,Entry.spec kind,Entry.certify? kind⟩
+
+private def withdraw : Contract :=
+  ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
+    "Preserves capacity, every other binding and memory" "table width" ("A ticket selected on a hit. " ++ valid),
+    _,Entry.remove,Entry.remove?⟩
+private def install : Contract :=
+  ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
+    "On refusal retains the ticket and value. Records exact allocation effects" "maximum probe or rehash work"
+    ("A ticket selected on a miss. " ++ valid),_,Entry.Insert.spec,Entry.Insert.certify?⟩
+
 def method : String → Option Raw.Contract
   | "map_init" => some init
   | "map_clear" => some clear
@@ -134,6 +152,10 @@ def method : String → Option Raw.Contract
   | "map_insert_if_absent" => some (write .insert "Inserts a missing key and returns 1. On a duplicate, retains the old value and returns 0")
   | "map_copy_or_insert" => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
   | "map_put" => some (write .upsert "Inserts or replaces the value at the key")
+  | "map_open" => some (select .existing)
+  | "map_entry" => some (select .offer)
+  | "map_occupied_remove" => some withdraw
+  | "map_vacant_insert" => some install
   | "map_remove_entry" => some (remove true)
   | "map_remove" => some (remove false)
   | "map_into_iter" => some (enter .into)
