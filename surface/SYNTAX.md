@@ -1655,7 +1655,7 @@ callers cursors and disjoint edits. [Access checks](../core/tests/integration/pa
 
 ### Declare a record layout
 
-Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
+You can use a record or variant before its declaration. A transparent alias shares its target’s constructor and field permissions. Use `pub` to publish a type name. For example, `pub opaque record Meter read stamp:word secret:word` lets a client read the stamp on a meter it receives. It cannot create a meter, change its stamp or read its secret. A `pub sealed variant` lets a client match cases that only the defining file can construct. Use `pub opaque variant` when clients must go through your operations to inspect a case.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,

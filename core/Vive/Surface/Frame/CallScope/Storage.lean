@@ -67,6 +67,18 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
+/-- Bind aliases against full target layouts in this caller's scope. Core
+    resolves alias chains once, independently of declaration order. -/
+def aliasShapes (s : Callables) (shapes : RecordShapes) : RecordShapes := Id.run do
+  if s.aliases.isEmpty then return shapes
+  let scope := s.typeScope
+  let mut shapes := shapes
+  for row in s.aliases do
+    let ["type",lhs,"=",_] := row.words | continue
+    let some (_,body) := scope.alias? (Source.Targets.name lhs) | continue
+    shapes := shapes.add ["type",lhs,"=",body.spelling]
+  return shapes
+
 /-- A collection or its element can use a forward alias. The type
     scope resolves the alias. Field visibility comes from this file. -/
 def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Option (String × String) := do

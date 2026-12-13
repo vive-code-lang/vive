@@ -342,7 +342,7 @@ fn ticks(k) =>
 
 ### Products, field names and edits
 
-`pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
+Types can follow their callers. `pub` exports the type name. `pub opaque record Item read id:word seal:word` exposes only id. Clients can match a `pub sealed variant`. `derive copy forget` needs both permissions on every field. Dispose records lacking `forget`. `repr C` includes padding. Equality ignores padding and needs visible, comparable fields. Records and resources allow `..Fields:T` and trailing `places:` defaults.
 
 `region.vive`
 
