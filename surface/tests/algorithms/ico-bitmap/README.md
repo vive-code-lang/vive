@@ -1,19 +1,34 @@
-# ICO bitmap packets from a Surface header snapshot
+# Rewriting an ICO bitmap packet
 
-The [Surface worker](source.vive) captures the original DIB height, depth and
-palette in a private record. It selects the palette and writes the BMP pixel
-offset and halved height into the same packet. Its native entry returns scalar
-outcome fields. FFmpeg allocates the packet, reads the DIB and owns the stream
-metadata. The [test substitution](registered.patch) calls the worker at the
-registered ICO demuxer's BMP site. PNG packets follow the original FFmpeg path.
-The [contract and upstream pin](CONTRACT.md) explain the palette limit and
-error behavior.
+FFmpeg owns the input, packet and stream metadata. The [registered
+demuxer](registered.patch) calls the [Vive worker](source.vive)
+when it has read a BMP image. PNG images follow FFmpeg’s original path.
+See the [contract](CONTRACT.md) for the palette rules and return values.
 
-Run the [15 direct byte histories](check.py) with Core's pinned Lake on PATH:
+The worker reads three little-endian fields before the first write.
+For this 1-bit image with an unspecified palette, it records two colors,
+sets the pixel offset to 62 and halves the height.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/algorithms/ico-bitmap/source.vive --entry rewrite --inputs hex:000000000000000000000000000000000000010000000200000001000100000000000000000000000000000000000000000000000000 0
+```
+
+```json
+{"status":"ok","result":[1,1,2],"mutableBytes":[[0,0,0,0,0,0,0,0,0,0,62,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0]]}
+```
+
+The [direct replay](check.py) compares this worker and the
+[module client](modules/README.md) with the same 15 independent byte
+histories. Choose a new output directory for the report and generated
+programs. Each client runs from source and from a relocated bundle,
+through Reference and native C at O0 and O3.
 
 ```sh
-python3 surface/tests/algorithms/ico-bitmap/check.py --cc clang
+python3 surface/tests/algorithms/ico-bitmap/check.py /tmp/vive-ico --cc clang
 ```
+
+## FFmpeg integration
 
 For the registered demuxer, configure a separate build of FFmpeg revision
 `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. From its empty build directory:
@@ -32,11 +47,16 @@ python3 surface/tests/algorithms/ico-bitmap/integration.py \
   "$FFMPEG_SOURCE" "$FFMPEG_BUILD" --cc clang --report /tmp/ico-observations.json
 ```
 
-The receiver builds the original demuxer into one observer and links the
-normal inline and shared Surface products into two others. It checks complete
-packet bytes against independent expectations, then compares stream fields,
-metadata and return status with stock. Per-call counters distinguish actual
-BMP dispatch, checked palette refusal and trap.
+The receiver compares complete packet bytes with independent expectations.
+It also compares stream fields, metadata and terminal status with stock
+FFmpeg. It tests the source and the relocated bundle separately. The
+[modular receiver](modules/README.md) uses the same input files, checks
+and registered C entry. Each run reports BMP dispatches, palette refusals
+and traps.
+
+## Earlier Darwin measurements
+
+These results describe the [earlier workers and runner](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/algorithms/ico-bitmap).
 
 On Darwin arm64, the direct byte replay exited 0 with 30 Reference and
 60 native observations. The application replay exited 0. Across 11 containers,
@@ -46,10 +66,6 @@ failed during host I/O, before dispatch. In the mixed BMP/PNG/BMP input only
 the two BMP images entered the worker. This includes FFmpeg's existing
 first-stream bit-depth update for multi-image files. The study measures
 packet behavior; it has no execution-time measurements.
-
-The [module comparison](modules/README.md) replays these inputs with a
-reusable DIB header and the standard little-endian library. It measures the
-entry, both authored files, the full import graph and the public API separately.
 
 The [Darwin observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-document-clients-darwin-20261113.tar.gz)
 retain complete packet bytes, dispatch counts, process exits, generated

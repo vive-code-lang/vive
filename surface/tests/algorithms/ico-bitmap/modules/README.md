@@ -1,11 +1,27 @@
-# Reusing the DIB header and std.le in the ICO demuxer
+# Reading the ICO header with std.le
 
-The [standalone client](../source.vive) and this three-module version implement
-the same FFmpeg packet rewrite. The [entry](ico_bitmap.vive) owns palette and
-bitmap policy. The [DIB module](dib_fields.vive) owns the header type and field
-offsets. Both import the same ordinary [std.le](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/le.vive).
-The public result keeps the same three native word outputs. The Source API now
-names the depth and palette domains in their defining module.
+The [field reader](dib_fields.vive) returns a copyable header with the
+DIB height, depth and palette. The [entry](ico_bitmap.vive) resolves
+the palette and writes the BMP fields. Both import the SDK’s
+[little-endian functions](../../../../../core/std/le.vive).
+The [standalone client](../source.vive) uses fixed-width fields on the
+packet directly.
+
+The [parent guide](../README.md) runs both clients against the literal
+byte histories and describes how to build FFmpeg. Select this client for
+the registered demuxer with `--source`.
+
+```sh
+python3 surface/tests/algorithms/ico-bitmap/integration.py "$FFMPEG_SOURCE" "$FFMPEG_BUILD" \
+  --source surface/tests/algorithms/ico-bitmap/modules/ico_bitmap.vive \
+  --cc clang --report /tmp/ico-module-observations.json
+```
+
+## Earlier Darwin measurements
+
+The source and token counts below describe the [earlier
+implementations](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/algorithms/ico-bitmap). The standalone worker then implemented
+little-endian reads and writes with local loops.
 
 At `521a13e8a`, both normal Surface call modes passed the original 15 byte
 histories (30 Reference, 60 native) and eleven registered ICO histories apiece.
@@ -15,7 +31,7 @@ packet, stream field, terminal status and worker counter. These are reused
 inputs. The previous frontend at `1dfdd5d81` rejected this graph with `S_VIEW`
 (exit 2).
 
-## Authored and loaded source
+### Authored and loaded source
 
 Counts use tiktoken 0.12.0 and the exact UTF-8 files, including comments and
 whitespace. Each file was tokenized individually and counted once. The API
@@ -62,22 +78,6 @@ smallest full graph. A new consumer of the header would change the comparison.
 The [control sources and observations](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-module-controls-20261113.tar.gz)
 include complete public reports. After restoring `ico-module-controls`, run its
 `saved.py --recount` to recheck both tokenizers.
-
-## Replay
-
-Vendor the maintained source into an isolated import root. Both checks use
-the same independent expectations and registered demuxer as the standalone
-qualification. Build the pinned FFmpeg as described in the [parent guide](../README.md).
-
-```sh
-project=$(mktemp -d)
-mkdir -p "$project/std"
-cp surface/tests/algorithms/ico-bitmap/modules/*.vive "$project/"
-cp surface/std/le.vive "$project/std/"
-python3 surface/tests/algorithms/ico-bitmap/check.py --source "$project/ico_bitmap.vive"
-python3 surface/tests/algorithms/ico-bitmap/integration.py "$FFMPEG_SOURCE" "$FFMPEG_BUILD" \
-  --source "$project/ico_bitmap.vive" --report /tmp/ico-module-observations.json
-```
 
 The [Darwin comparison](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/ico-record-module-cost-20261113.tar.gz)
 retains both observer reports, the frozen packet expectations, four source

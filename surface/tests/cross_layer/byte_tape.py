@@ -40,7 +40,7 @@ def run(args, cwd=ROOT):
     return result.stdout
 
 
-def observe(library, entry, mode, *, report=None, save=None, symbol='vive_byte_tape'):
+def observe(library, entry, mode, *, report=None, save=None, symbol='vive_byte_tape', client=None):
     byte, word = ctypes.c_uint8, ctypes.c_uint64
     byte_pointer = ctypes.POINTER(byte)
     function = getattr(ctypes.CDLL(str(library)), symbol)
@@ -59,7 +59,7 @@ def observe(library, entry, mode, *, report=None, save=None, symbol='vive_byte_t
         expected = (case.words is not None, case.words if case.words is not None else sentinels,
                     prefix + case.final + suffix)
         if report is not None:
-            report['native'].append(dict(entry=entry.name, route=mode[0], optimization=mode[1],
+            report['native'].append(dict(client=client, entry=entry.name, route=mode[0], optimization=mode[1],
                 id=case.name, ok=ok, raw_outputs=list(actual[1]), backing=list(actual[2]),
                 expected=dict(ok=expected[0], raw_outputs=list(expected[1]), backing=list(expected[2]))))
             if save is not None:
@@ -84,7 +84,7 @@ def check(project, entries, work, *, lake, cc=None, report=None, save=None, tool
         for (entry, case), actual in zip(cases, rows, strict=True):
             expected = case.reference()
             if report is not None:
-                report['reference'].append(dict(entry=entry.name, route=route, observed=actual,
+                report['reference'].append(dict(client=project.stem, entry=entry.name, route=route, observed=actual,
                                                 expected=expected))
                 if save is not None:
                     save()
@@ -92,7 +92,8 @@ def check(project, entries, work, *, lake, cc=None, report=None, save=None, tool
                 raise ValueError((entry.name, route, case.name, actual, expected))
         for opt, library in view_clients.libraries(program, names, work/route, cc, core, run):
             for entry in entries:
-                observe(library, entry, (route, opt), report=report, save=save, symbol='vive_' + entry.name)
+                observe(library, entry, (route, opt), report=report, save=save,
+                        symbol='vive_' + entry.name, client=project.stem)
 
 
 def main(projects):

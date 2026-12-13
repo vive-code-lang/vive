@@ -14,6 +14,8 @@ from media import container, histories
 
 ROOT = HERE.parents[3]
 CORE = ROOT / "core"
+sys.path.insert(0, str(ROOT))
+from surface.tests.cross_layer.view_clients import routes
 
 
 def run(argv, **kwargs):
@@ -41,13 +43,10 @@ def receivers(work, source, build, cc, entry):
     demuxer = work / "ico.o"
     run([*options, "-DHAVE_AV_CONFIG_H", "-DBUILDING_avformat", "-I", source / "libavformat",
          "-c", patch_root / "libavformat/icodec.c", "-o", demuxer])
-    for mode in ("inline", "shared"):
-        graph = work / (mode + ".vive")
-        run([ROOT / "surface/vive", "emit-core-export", entry,
-             "--entry", "rewrite", "--calls", mode, "--output", graph])
+    for mode, graph, names in routes(entry, ["rewrite"], work):
         unit = work / (mode + ".c")
         with unit.open("w") as out:
-            run([CORE / ".lake/build/bin/nativeC", "export", graph, "surface_export",
+            run([CORE / ".lake/build/bin/nativeC", "export", graph, names["rewrite"],
                  "vive_ico_rewrite"], stdout=out)
         worker = work / (mode + ".o")
         run([cc, "-std=c11", "-O3", "-I", CORE / "runtime", "-include", HERE / "ico_rewrite.h",

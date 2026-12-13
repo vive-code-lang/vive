@@ -1,15 +1,13 @@
 """Check ICO header rewrites through the ordinary Surface, Core and native entry points."""
-import argparse
 import json
 from pathlib import Path
 import struct
 import sys
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.tests.cross_layer.byte_tape import Case, Entry, check
+from surface.tests.cross_layer.byte_tape import Case, Entry, main
 
 
 def cases():
@@ -31,17 +29,6 @@ def cases():
         yield Case(name, buf, (palette,), None, buf)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--lake", default="lake")
-    p.add_argument("--cc")
-    p.add_argument("--source", type=Path, default=HERE / "source.vive",
-                   help="Surface entry providing rewrite for the same packet cases")
-    args = p.parse_args()
-    with tempfile.TemporaryDirectory(prefix="vive-ico-bytes-") as tmp:
-        check(args.source.resolve(), [Entry("rewrite", True, 3, list(cases()))],
-              Path(tmp), lake=args.lake, cc=args.cc)
-
-
 if __name__ == "__main__":
-    main()
+    entries = [Entry("rewrite", True, 3, list(cases()))]
+    main([(HERE / "source.vive", entries), (HERE / "modules/ico_bitmap.vive", entries)])
