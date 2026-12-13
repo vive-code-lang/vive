@@ -11,14 +11,14 @@ open Vive.Core Reference Machine
 export Vive.Core.Reference.Interleaving.Bridge.Sites (legal replayable)
 
 theorem replayable.site {q : CheckedProc} {pc : Nat} (ok : replayable p) (member : q ∈ p.procs) (hit : q.code[pc]? = some ins) :
-    legal q pc :=
-  List.all_eq_true.mp (List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 q member) pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
+    legal q pc ins :=
+  Vive.Analysis.Indexed.allArray_at (List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 q member) hit
 
 theorem replayable.fork {q : CheckedProc} {pc : Nat} (ok : replayable p) (member : q ∈ p.procs)
     (hit : q.code[pc]? = some (.step .joinStart y n)) :
     ∃ site, Parallel.site q pc = .ok site ∧ Interleaving.serialGate q.decl.body[pc]!.totalFork y n := by
   have h := replayable.site ok member hit
-  simp only [legal,hit,Bool.and_eq_true] at h
+  simp only [legal,Bool.and_eq_true] at h
   cases e : Parallel.site q pc with
   | error _ => simp [e,Except.isOk,Except.toBool] at h
   | ok _ => exact ⟨_,rfl,h.2⟩

@@ -7,12 +7,12 @@ import ViveProofs.Concurrency.Serial.Order
 namespace ViveProofs.Concurrency.Serial
 open Vive.Core Reference Machine
 
-theorem ordinary {f : Frame} (ok : legal f.proc f.pc) (site : f.proc.code[f.pc]? = some ins) :
+theorem ordinary (ok : legal q pc ins) :
     direct ins ∨ ∃ y n, ins = .step .joinStart y n := by
   unfold direct
   split
   · exact .inr ⟨_,_,rfl⟩
-  · simp [legal,site] at ok
+  · contradiction
   · exact .inl rfl
 
 theorem replay (ok : replayable p) (before : Known p f stack) (run : exec p policy fuel f stack m = .ok (result_,z)) :
@@ -24,7 +24,7 @@ theorem replay (ok : replayable p) (before : Known p f stack) (run : exec p poli
     | succ fuel =>
       cases pc : f.proc.code[f.pc]?
       · simp [exec,advance,pc,bind,Except.bind,throw] at run
-      rcases ordinary (replayable.site ok before.1 pc) pc with plain | ⟨y,n,rfl⟩
+      rcases ordinary (replayable.site ok before.1 pc) with plain | ⟨y,n,rfl⟩
       · obtain ⟨u,moved,more⟩ := Result.bind_ok run
         have step := regular (cfg := cfg) pc plain moved
         cases u with

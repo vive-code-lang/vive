@@ -76,7 +76,7 @@ theorem eachGate.member {q : CheckedProc} (check : eachGate p rule) (member : q 
     (gate : Parallel.site q pc = .ok site) : rule site = true := by
   have proc := List.all_eq_true.mp check q member
   have loc := (ParallelReturn.site_calls _ _ _ gate).2.1
-  have can := List.all_eq_true.mp proc pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp loc).1)
+  have can := Vive.Analysis.Indexed.allArray_at proc loc
   simpa only [gate,Except.toOption,Option.all_some] using can
 
 theorem eachGate.lookup {q : CheckedProc} (check : eachGate p rule) (known : Hosted.Registered p names q)

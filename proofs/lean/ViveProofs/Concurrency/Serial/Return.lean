@@ -47,7 +47,7 @@ theorem reconstruct {p : Checked} (ok : replayable p) (closed : p.procs.all (·.
       have go := first step
       cases pc : f.proc.code[f.pc]?
       · simp [Interference.advance,pc,Machine.advance,Except.map,bind,Except.bind,throw] at go
-      rcases ordinary (replayable.site ok before.1 pc) pc with plain | ⟨y,u,rfl⟩
+      rcases ordinary (replayable.site ok before.1 pc) with plain | ⟨y,u,rfl⟩
       · rw [Interference.agrees (a := ⟨f,stack⟩) pc plain] at go
         cases moved : Machine.advance p policy f stack m <;> simp only [moved,Except.map] at go
         · contradiction

@@ -28,8 +28,11 @@ def bodies (p : Checked) (name : String) : Result (List CheckedProc) := do
 
 def part (arms : List CheckedProc) (mode : Instr → Bool) := arms.all fun q => q.code.all mode
 
-def eachGate (p : Checked) (ok : Parallel.Site → Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
-  (Parallel.site q pc).toOption.all ok
+def eachGate (p : Checked) (ok : Parallel.Site → Bool) := p.procs.all fun q =>
+  Analysis.Indexed.allArray q.code fun pc ins =>
+    match ins with
+    | .step .joinStart .. => (Parallel.site q pc).toOption.all ok
+    | _ => true
 
 def direct : Instr → Bool
   | .jump .. | .ret .. => true

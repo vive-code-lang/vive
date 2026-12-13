@@ -18,13 +18,12 @@ def check (p : Checked) (name : String) := (bodies p name).toOption.any (part ·
 def guarded (p : Checked) :=
   part p.procs ordinaryExit || eachGate p fun site => check p site.left.name && check p site.right.name
 
-def legal : CheckedProc → Nat → Bool := fun q pc =>
-  match q.code[pc]? with
-  | some (.step .joinStart y n) =>
+def legal (q : CheckedProc) (pc : Nat) : Instr → Bool
+  | .step .joinStart y n =>
       (Parallel.site q pc).isOk && Interleaving.serialGate q.decl.body[pc]!.totalFork y n
-  | some (.step .choice ..) => false
+  | .step .choice .. => false
   | _ => true
 
-def replayable (p : Checked) := guarded p && p.procs.all fun q => (List.range q.code.size).all (legal q)
+def replayable (p : Checked) := guarded p && p.procs.all fun q => Analysis.Indexed.allArray q.code (legal q)
 
 end Vive.Core.Reference.Interleaving.Bridge.Sites
