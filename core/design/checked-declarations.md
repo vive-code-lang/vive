@@ -91,7 +91,7 @@ VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resour
 ```
 
 When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
-checkout root so the loader can find both `core/std` and `surface/std`.
+checkout root so the loader can find the standard library.
 The Surface query commands supply the location automatically.
 
 For [file queries](../Vive/Core/Declarations/Projection.lean), import
@@ -490,7 +490,7 @@ before the result widens to a word.
 
 | Query | Scope |
 | --- | --- |
-| `FILE` | Full reports for public declarations defined in the entry file. |
+| `FILE` | Full reports for workers the entry file publishes, including re-exports. |
 | `PROJECT` or `--entries` | Compact inventory of locally defined concrete bodies, including private helpers. Use a named query to expand a row. |
 | `FILE PROCEDURE` or `PROJECT MEMBER` | One entry with its selected bodies, including imported workers. In a project, use the inventory's `procedure` or `sourceName`, a unique short name, or `path.vive::name` relative to the root manifest. Ambiguous names list the available choices. |
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
@@ -513,37 +513,31 @@ The report names the export in `symbol` and the disabled passes in
 this request. Omit `--without loop-lowering` to check the default
 export and read the source and graph claims.
 
-Use `--core-library PROVIDER` with a standalone Surface client to select
-its Core provider. A mixed module retains those provider paths when it
-replays value and place bodies. It works with a named entry, `--entries` and `--typing`.
-For a standard library, use the same name as in an import. From the checkout
-root, `./dev coverage std.search bounds --core-library std/search.vive`
-selects the value module and its physical provider. A local `std/search.vive`
-in the working directory takes precedence over either bundled source.
-For packaged imports use a project query. See [package inspection](packages.md).
+For a standard module, use its import name. From the checkout root,
+`./dev coverage std.search lower_bound` checks the lower bound search.
+If a standalone client uses `import proc adjust`, pass `--core-library
+PROVIDER` to select the file that publishes `adjust`. This works with
+a named entry, `--entries` and `--typing`. For package dependencies,
+query the [project](packages.md).
 
-A direct forwarding declaration such as `std.deque.iter` has no
-separate client worker. To check its concrete use, save this client
-as `/tmp/iter_probe.vive`. It reads the iterator's length while the
-borrow from `deq` is live.
+To check a generic library operation at a concrete type, save this
+client as `/tmp/iter_probe.vive`. It reads the iterator's length while
+the borrow from `deq` is live.
 
 ```vive
-module iter_probe;
-import std.deque as lib;
-pub iter(view deq:lib.Deque) -> Result[lib.Count,lib.Refused] {
-  match lib.iter(deq) {
-    Err(e) => { return Err(e); }
-    Ok(it) => { return lib.iter_len(deq,it); }
-  }
-}
+import std.owned_deque (Deque, deque_iter, deque_iter_len)
+pub fn iter(edit deq:&Deque<word>):word
+  using it := deque_iter(edit deq)?
+  return deque_iter_len(deq, edit it)?
 ```
 
 ```sh
-./dev coverage /tmp/iter_probe.vive iter --core-library core/std/deque_into_iter.vive
+./dev coverage /tmp/iter_probe.vive iter
 ```
 
-The row describes this client's `iter` and its selected provider
-workers. Read `sourceProgram` and `librarySemantics` for that graph.
+Read `exports[0].bodies` for `iter` and the two deque operations
+specialized at `word`. Under `proofs`, `sourceProgram`, `sourceFramed`
+and `sourceOwnership` each report `proved`.
 
 Append `--host-types METADATA` to a file query to bind native layout facts
 for an opaque owner at its declaring module. Each line uses the `nativeOwn`
