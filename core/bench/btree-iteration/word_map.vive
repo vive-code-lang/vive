@@ -1,20 +1,9 @@
 import std.btree (BTreeMap, btree_init, btree_try_insert)
 
-pub proc build_word_tree in keys:bytes tree?:BTreeMap<word,word> ok = tree err =
-  locals capacity:word i:word key:word value:word
-  bytes.len capacity keys
-  call btree_init<word,word> tree capacity ?
-  set i 0
-fill:
-  lt i capacity else ready
-  bytes.load key keys i else failed
-  xor value key 90
-  call btree_try_insert<word,word> tree key value else failed
-  add i i 1
-  jump fill
-ready:
-  return ok
-failed:
-  drop tree
-  return err
-end
+pub fn build_word_tree keys:bytes -> tree:BTreeMap<word,word>
+  tree = btree_init(keys.len)?
+  using on fail tree
+  for i in ..keys.len
+    key := keys[i]
+    value := key ^ 90
+    btree_try_insert(edit tree, move key, move value)?
