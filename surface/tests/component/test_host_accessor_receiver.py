@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tests.fixtures.ordering import provider_interface
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.host-ordering.algorithm.accessor_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_accessors')
@@ -203,6 +203,7 @@ class HostAccessorReceiver(unittest.TestCase):
             self.assertEqual(runner.read_regular(original), 'same bytes')
             with self.assertRaises(ValueError): runner.read_regular(link)
 
+    @frozen_sources(e, runner)
     def test_failure_keeps_partial_streams_even_if_protection_capture_fails(self):
         initial = runner.implementation_state()
         def process(argv, **kwargs):

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.projection-catalog.accounting.qualification')
 old = import_module('surface.tests.component.test_projection_catalog_runtime')
@@ -212,6 +212,7 @@ class ProjectionAccountingQualification(unittest.TestCase):
             else: a['files']['control.vive']['kind'] = 'symlink'
             with self.subTest(mode=mode), self.assertRaises(ValueError): self.validate(data)
 
+    @frozen_sources(e)
     def test_failed_first_actor_retains_streams_and_manual_protection_without_real_execution(self):
         calls = []
         def process(argv, **kwargs):
@@ -242,6 +243,7 @@ class ProjectionAccountingQualification(unittest.TestCase):
             self.assertFalse(data['native_execution']); self.assertEqual(data['remaining_outputs'], [])
             with self.assertRaises(ValueError): self.validate(data)
 
+    @frozen_sources(e)
     def test_real_orchestration_validates_three_mocked_identities_before_actor4_failure(self):
         calls = []
         def process(argv, **kwargs):
@@ -261,6 +263,7 @@ class ProjectionAccountingQualification(unittest.TestCase):
             else: raise subprocess.TimeoutExpired(argv, 180, output=b'Core admission prefix\n', stderr=b'admission interruption\n')
             return subprocess.CompletedProcess(argv, 0, text, '')
         parent = e.ROOT / '.local/object-model-research'
+        parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='projection-identities-synthetic-', dir=parent) as directory:
             out = Path(directory) / 'out'
             with patch.object(e, 'run_process', side_effect=process), patch.object(e.shutil, 'which', side_effect=lambda value: value), \
@@ -280,6 +283,7 @@ class ProjectionAccountingQualification(unittest.TestCase):
 
     def test_malformed_cli_build_pin_refuses_before_directory_or_actor(self):
         parent = e.ROOT / '.local/object-model-research'
+        parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='projection-pin-synthetic-', dir=parent) as directory:
             out = Path(directory) / 'out'
             with patch.object(e, 'run_process') as process, self.assertRaises(ValueError):

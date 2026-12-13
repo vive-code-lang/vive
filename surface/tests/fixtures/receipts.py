@@ -1,4 +1,24 @@
-"""Synthetic Git reads for receipt validators."""
+"""Synthetic workspaces and Git reads for receipt validators."""
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+
+@contextmanager
+def frozen_sources(evidence, *runners):
+    """Give a simulated run the files its recorded revision actually contained."""
+    with TemporaryDirectory() as d:
+        root = Path(d).resolve()
+        (root / ".local").mkdir()
+        for name in evidence.FREEZES:
+            path = root / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text(evidence.frozen(name))
+        with ExitStack() as patches:
+            for module in (evidence, *runners):
+                patches.enter_context(patch.object(module, "ROOT", root))
+            yield
 
 
 def revision_reader(source, build, objects, *, prior=None):

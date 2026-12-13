@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.host-ordering.algorithm.misuse_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_misuse')
@@ -217,6 +217,7 @@ class HostMisuseReceiver(unittest.TestCase):
         for path in ('.local', '.local/../other', '/tmp/output', '.local/a//b'):
             with self.subTest(path=path), self.assertRaises(ValueError): e.relative_root(path)
 
+    @frozen_sources(e, runner)
     def test_fake_actor_orchestration_preserves_every_product(self):
         """Materialize only fixture text; every Git/compiler/Lean actor is fake."""
         with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as temporary:
@@ -240,6 +241,7 @@ class HostMisuseReceiver(unittest.TestCase):
                 self.assertEqual(product.exists(), pub['state'] == 'existing')
                 if product.exists(): self.assertEqual(product.read_text(), 'vive-preserve-misuse-output\n')
 
+    @frozen_sources(e, runner)
     def test_interrupted_actor_retains_streams_and_post_protection(self):
         with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as temporary:
             out = Path(temporary) / 'interrupted'

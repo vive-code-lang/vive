@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tests.fixtures.ordering import provider_interface, result_procedure
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.host-ordering.algorithm.comparison_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_comparison')
@@ -192,6 +192,7 @@ class HostComparisonReceiver(unittest.TestCase):
             with self.subTest(action=action), self.assertRaises(ValueError): self.validate(data)
         with self.assertRaises(ValueError): e.decode('{"ok":true,"ok":false}')
 
+    @frozen_sources(e, runner)
     def test_fake_orchestration_retains_failed_streams_and_retires_owned_output(self):
         """All actors are fake; a small marker file stands in for a Rust binary."""
         with tempfile.TemporaryDirectory(dir=e.ROOT / '.local') as temporary:

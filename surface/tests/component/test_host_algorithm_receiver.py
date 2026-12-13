@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tests.fixtures.ordering import provider_interface
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.host-ordering.algorithm.evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_algorithm')
@@ -190,6 +190,7 @@ class HostAlgorithmReceiver(unittest.TestCase):
             self.assertEqual(runner.read_regular(original), 'same bytes')
             with self.assertRaises(ValueError): runner.read_regular(link)
 
+    @frozen_sources(e, runner)
     def test_runner_retains_partial_streams_when_failure_capture_also_fails(self):
         initial = runner.implementation_state()
         def process(argv, **kwargs):

@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tests.fixtures.ordering import provider_interface
-from surface.tests.fixtures.receipts import revision_reader
+from surface.tests.fixtures.receipts import frozen_sources, revision_reader
 
 e = import_module('surface.tests.projection-catalog.runtime')
 FROZEN = e.contracts()
@@ -252,6 +252,7 @@ class ProjectionCatalogRuntime(unittest.TestCase):
             self.assertEqual(e.read_exact(target), 'same\n')
             with self.assertRaises(ValueError): e.read_exact(link)
 
+    @frozen_sources(e)
     def test_timeout_records_attempt_raw_streams_failed_seal_and_no_native_launch(self):
         calls = []
         def process(argv, **kwargs):
