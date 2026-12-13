@@ -7,10 +7,20 @@ namespace Vive.Source
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])
 
-@[inline] private def splitChar (s : String) (c : Char) := s.split (· == c)
+/-- The end test also supplies the bound for both scalar reads. -/
+private def splitAux (s : String) (c : Char) (b i : String.Pos) (acc : List String) : List String :=
+  if h : s.atEnd i then (s.extract b i :: acc).reverse
+  else
+    let j := s.next' i h
+    if s.get' i h == c then splitAux s c j j (s.extract b i :: acc)
+    else splitAux s c b j acc
+termination_by s.endPos.1 - i.1
+decreasing_by all_goals exact Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (String.lt_next s _)
+
+@[inline] private def splitChar (s : String) (c : Char) := splitAux s c 0 0 []
 
 private theorem splitFields_aux (s : String) (c : Char) (b i : String.Pos) (acc : List String) :
-    s.splitOnAux (String.singleton c) b i 0 acc = s.splitAux (· == c) b i acc := by
+    s.splitOnAux (String.singleton c) b i 0 acc = splitAux s c b i acc := by
   have start : (String.singleton c).get 0 = c := rfl
   have next : (String.singleton c).next 0 = ⟨c.utf8Size⟩ := by
     rw [String.next,start]
@@ -18,10 +28,12 @@ private theorem splitFields_aux (s : String) (c : Char) (b i : String.Pos) (acc 
   have last : (String.singleton c).atEnd ⟨c.utf8Size⟩ := by
     change decide (0 + c.utf8Size ≤ c.utf8Size)
     simp
-  rw [String.splitOnAux.eq_1,String.splitAux.eq_1]
+  rw [String.splitOnAux.eq_1,splitAux.eq_1]
   by_cases end_ : s.atEnd i
   · simp [end_]
-  rw [if_neg end_,dif_neg end_,start]
+  have access : s.get' i end_ = s.get i := rfl
+  have step : s.next' i end_ = s.next i := rfl
+  rw [if_neg end_,dif_neg end_,start,access,step]
   by_cases same : s.get i == c
   · have previous : s.next i - (⟨c.utf8Size⟩ : String.Pos) = i := by
       exact congrArg String.Pos.mk (by simp [String.next,eq_of_beq same])
