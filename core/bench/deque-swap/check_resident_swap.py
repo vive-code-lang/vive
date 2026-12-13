@@ -8,7 +8,7 @@ CORE=HERE.parents[1]
 MASK=2**64-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import worker_declaration, worker_symbol
+from core.bench.host_oracle import export_workers, worker_declaration
 from core.tests.integration.reference_cases import check_owner_rows
 
 
@@ -68,8 +68,8 @@ def observe(unit,name):
 def run(out,issuer):
     out.mkdir();bins=issuer/'.lake/build/bin';source=HERE/'resident_swap.vive'
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',source]))
-    unit=sp.check_output([bins/'nativeC','export',source,'swap_trace','vive_swap'],text=True)
-    name = worker_symbol(issuer, source, "swap_trace", "deque_swap")
+    unit, workers = export_workers(issuer, source, "swap_trace", "vive_swap", ["deque_swap"])
+    name = workers["deque_swap"]
     for role,code in [('pristine',unit),('observed',observe(unit,name))]:
         d=out/role;d.mkdir();(d/'unit.c').write_text(code)
         flags=['-DPRISTINE'] if role=='pristine' else []
@@ -99,18 +99,9 @@ def run(out,issuer):
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     bad=out/'borrowed-source.vive'
     bad.write_text('''import std.owned_deque (Deque, deque_get, deque_swap)
-proc bad in q:Deque<word> left:word right:word ok = err =
-  locals r:ref<Deque<word>> item:ref<word>
-  ref.local r q
-  call deque_get<word> r left item else empty
-  call deque_swap<word> q left right -> broken broken
-broken:
-  drop item
-  fault
-empty:
-  drop r
-  return ok
-end
+fn bad edit q:Deque<word>, left right:word
+  using item := deque_get(&q, left)?
+  deque_swap(edit q, left, right)?
 ''')
     p=sp.run([bins/'vive','check',bad],text=True,capture_output=True);(out/'borrowed-source.stderr').write_text(p.stderr)
     assert p.returncode==1 and 'live read span or reference' in p.stderr,p.stderr

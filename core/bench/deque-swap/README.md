@@ -4,7 +4,21 @@
 
 The implementation checks the endpoint, takes the indexed item straight into the output and moves the endpoint into the vacated cell. If the positions coincide, the endpoint is already vacant. For distinct occupied positions, the Reference operation moves the endpoint into the vacancy. The local Lean proofs follow the actual `slots.has`, `slots.take` and `slots.move` operations, including their effects on the allocation table. The native emitter and host C compiler remain trusted. [Reference proofs](Removal.lean)
 
-The checked probe uses a resource with no implicit disposer. It observes the original slot and allocation when each value leaves the ring and explicitly releases every resource. GCC 13 and Clang 18 each passed 384 Rust comparisons, 984 native histories and 13 Reference cases. Each native run matched 4,932 original payload and position observations and handled 520 allocation failures. Run `python3 bench/deque-swap/check.py --sanitize` from `core/` with the prepared `vive` and `nativeC` tools on hand. [Probe](probe.vive) · [Physical observations](audit.c)
+The [removal](probe.vive) and [exchange](resident_swap.vive) probes share
+[ring setup and disposal](../deque-filter/items.vive) with range drain and
+retention. Each item has a distinct identity and a mandatory payload. The
+exchange probe repeats the payload tags so equal values still have to keep
+their original allocations. Both probes drain the live prefix on refusal.
+
+The removal probe [records the original slot and allocation](audit.c) when each value leaves the ring. GCC 13 and Clang 18 each passed 384 Rust comparisons, 984 native histories and 13 Reference cases. Each native run matched 4,932 original payload and position observations and handled 520 allocation failures.
+
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation)
+and run both probes.
+
+```sh
+python3 bench/deque-swap/check.py --sanitize
+python3 bench/deque-swap/check_resident_swap.py "$(mktemp -d)/swap" "$PWD"
+```
 
 ## Performance
 

@@ -1,5 +1,6 @@
 import "../deque-filter/items.vive" (Ring)
 import "trace.vive" (Drain)
 
-instantiate Ring Resident true
+resource Resident id:word payload:owner
+instantiate Ring Resident true 3
 instantiate Drain Resident true fill finish_ring fold_item dispose_item

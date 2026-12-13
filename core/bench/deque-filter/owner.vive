@@ -1,5 +1,6 @@
 import "items.vive" (Ring)
 import "trace.vive" (Filter)
 
-instantiate Ring Resident true
+resource Resident id:word payload:owner
+instantiate Ring Resident true 3
 instantiate Filter Resident true fill finish_ring dispose_item

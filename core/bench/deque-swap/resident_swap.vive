@@ -1,77 +1,18 @@
-import std.owned_deque (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap)
+import "../deque-filter/items.vive" (Ring)
+import std.owned_deque (deque_capacity, deque_init, deque_len, deque_swap)
 
 pub resource Resident id:word box:owner
+instantiate Ring Resident true 3
+arithmetic wrapping
+places: word
 
-proc settle in item:Resident h:word ok h err h
-  locals id:word box:owner tag:word
-  unpack item id box
-  owner.load tag box 0 else failed
-  mul h h 33
-  add h h id
-  mul h h 33
-  add h h tag
-  drop box
-  return ok
-failed:
-  drop box
-  return err
-end
-
-pub proc swap_trace in cap:word n:word front:word left:word right:word result?:word ok = result err =
-  locals q:Deque<Resident> item:Resident box:owner i:word id:word tag:word tail:word h:word size:word borrowed:ref<Deque<Resident>>
-  set h 7
-  call deque_init<Resident> q cap else refused
-  set i 0
-fill:
-  lt i n else swap
-  and tag i 3
-  xor tail tag 90
-  owner.from box tag tail else clean
-  set id i
-  pack item id box
-  lt i front -> prepend append
-prepend:
-  call deque_push_front<Resident> q item -> advance lost
-append:
-  call deque_push_back<Resident> q item -> advance lost
-advance:
-  add i i 1
-  jump fill
-swap:
-  call deque_swap<Resident> q left right -> changed invalid
-changed:
-  set h 11
-  jump digest
-invalid:
-  set h 13
-digest:
-  ref.local borrowed q
-  call deque_capacity<Resident> borrowed size else bad_view
-  drop borrowed
-  mul h h 33
-  add h h size
-  drop size
-  call deque_len<Resident> q size else clean
-  mul h h 33
-  add h h size
-drain:
-  call deque_pop_front<Resident> q item else finish
-  call settle item h -> drain drain
-finish:
-  call deque_release_empty<Resident> q -> done drain
-done:
-  set result h
-  return ok
-bad_view:
-  drop borrowed
-  jump clean
-lost:
-  call settle item h -> clean clean
-clean:
-  call deque_pop_front<Resident> q item else empty
-  call settle item h -> clean clean
-empty:
-  call deque_release_empty<Resident> q -> refused clean
-refused:
-  return err
-end
+pub fn swap_trace cap n front left right -> result
+  h := 13
+  q := deque_init<Resident>(cap)?
+  on fail finish_ring(move q, false, edit h)
+  fill(edit q, n, front)?
+  if try deque_swap(edit q, left, right) then h = 11
+  h = h * 33 + deque_capacity(&q)?
+  h = h * 33 + deque_len(&q)?
+  finish_ring(move q, true, edit h)
+  return h
