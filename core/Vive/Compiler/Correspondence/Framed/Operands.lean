@@ -91,7 +91,7 @@ def fixed (ty : String) : Read Bool :=
 
 def floatName? (ty : String) : Read (Option String) := do
   let source := (← read).source
-  if source.body.logical.bind (·.floatParam) == some ty then return some ty
+  if source.body.logical.floatParam == some ty then return some ty
   return source.environment.shapes.floatName? ty
 
 def floating (ty : String) : Read Bool :=
@@ -99,7 +99,7 @@ def floating (ty : String) : Read Bool :=
 
 def encodingType? (ty : String) : Read (Option Core.Ty) := do
   let source := (← read).source
-  return source.environment.shapes.bitType? ty (source.body.logical.bind (·.floatParam))
+  return source.environment.shapes.bitType? ty source.body.logical.floatParam
 
 def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
   let c ← read
@@ -181,7 +181,7 @@ def typeFor : Expr → Read String
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
-    if Surface.Frame.negativeAtom e && (← read).source.body.logical.isSome then return "i64"
+    if Surface.Frame.negativeAtom e then return "i64"
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
@@ -500,7 +500,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
 abbrev mayWrite := Surface.Frame.mayEdit
 
 def Context.isScalar (c : Context) (ty : String) : Bool :=
-  c.source.environment.shapes.isScalar ty (c.source.body.logical.bind (·.floatParam))
+  c.source.environment.shapes.isScalar ty c.source.body.logical.floatParam
 
 def scalarType? (place : String) : Read (Option String) := do
   return (← typeOf place).filter (← read).isScalar
@@ -527,7 +527,7 @@ def Environment.singleVisit (env : Environment) : Bool :=
 
 def beginResult (site : Site) (place ty : String) (scratch := false) : Read Unit := do
   let ctx ← read
-  let fp := ctx.source.body.logical.bind (·.floatParam)
+  let fp := ctx.source.body.logical.floatParam
   if ctx.calls.clearOnReentry ctx.source.environment.shapes ty fp (← get).singleVisit scratch then
     effect site "clear" [place]
 
@@ -550,9 +550,7 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
 
 def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
-  if ctx.source.body.logical.isSome then
-    Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
-  else mayWrite e
+  Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
 
 def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   if let .unary t moved := rhs then

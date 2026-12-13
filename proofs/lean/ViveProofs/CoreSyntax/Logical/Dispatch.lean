@@ -32,7 +32,7 @@ def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array 
   let h := headerAt ctx r
   let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h
   ∃ exits ts, h.exits = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) (h.collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites ts ∧
-    Frame.lower ctx.path ctx.file h.declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+    Frame.lower ctx.path ctx.file h.declaration ⟨ts,exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
       (Layout.groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables codes = .ok group
 
 def Lowered (ctx : Context) (s : State) (text : String) (row : Row) (t : State) (skip : Extent) :=
@@ -80,7 +80,7 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
       Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw true) ts (headerAt ctx row) ∧
       ∃ exits, (headerAt ctx row).exits = .ok exits ∧
-        Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+        Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
   cases input with

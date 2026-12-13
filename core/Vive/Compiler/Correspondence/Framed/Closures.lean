@@ -11,20 +11,12 @@ open Core.Check (Continuation)
 open Surface (Parse Token Site)
 open Surface.Frame.Logical (Header)
 
-private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : String)
-    (params : List String) : Core.Result Receiver := do
-  let state : Surface.Frame.State := {
-    cursor := {path := ctx.origin, tokens := #[]}
-    calls := ctx.calls, signature := ctx.source.signature, file := site.file}
-  let (env, _) ← Surface.Pass.finish (Surface.Frame.Closure.Environment.resolve site spec stem params) state
-  return env
-
 private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Context × Environment) := do
-  let some owner := ctx.source.body.logical | throw "expected a logical closure scope"
+  let owner := ctx.source.body.logical
   let exits ← h.exits owner.arithmetic owner.qualifier
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
-                                 body := {ctx.source.body with logical := some exits}}
+                                 body := {ctx.source.body with logical := exits}}
   let (ctx_, state) := initial source ctx.origin
   return ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
 
@@ -40,7 +32,7 @@ private def endLocal (site : Site) (resume? : Option String) : Read Surface.Fram
   return ⟨returned,continues⟩
 
 private def callerReturn (site : Site) (results : List Source.Formal) : Read Unit := do
-  let owner := (← read).source.body.logical.get!
+  let owner := (← read).source.body.logical
   for (r,dst) in results.zip owner.success do
     let src ← Framed.name r.name
     if r.type == some "word" then effect site "set" [dst,src]
@@ -54,14 +46,14 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let name ← liftM (Core.declaredProc owner)
   let ⟨stem,worker,target⟩ := ctx.workerName .closure (toString (← get).helperCount)
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
-  let recv ← liftM (b.spec.mapM (lookupReceiver ctx site · stem name.params))
+  let recv ← liftM (b.spec.mapM (Surface.Frame.Closure.Environment.resolve ctx.calls ctx.origin site · stem name.params))
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical.get! ty? recv worker)
+  let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
   let outer := b.selection?.any (·.forwards)
-  let results := if outer then Surface.Frame.Closure.forwardedResults stem ctx.source.signature ctx.source.body.logical.get! else []
-  let declared := if outer then Surface.Frame.Closure.returning h results ctx.source.body.logical.get!.resultDefaults else h
+  let results := if outer then Surface.Frame.Closure.forwardedResults stem ctx.source.signature ctx.source.body.logical else []
+  let declared := if outer then Surface.Frame.Closure.returning h results ctx.source.body.logical.resultDefaults else h
   let resume := stem ++ "_resume"
   let r := inherited (← get) ctx declared storage
   let (inner, start) ← liftM (child ctx declared r)

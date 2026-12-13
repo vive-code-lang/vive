@@ -23,7 +23,7 @@ def declarationSite (d : Source.Line) : Compile String := do
   return s!"{path}:{d.number}:{d.column}"
 
 def readOnlyReason? (name : String) (consume := false) : Compile (Option String) := do
-  let some l := (← get).logical | return none
+  let l := (← get).logical
   unless l.readOnly.contains name do return none
   let change := if consume then s!"'take {name}' to consume it" else s!"'edit {name}' to update it"
   return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change} or 'val {name}' to work on a copy."
@@ -56,7 +56,7 @@ def nameType (name : String) : Compile (Option String) := do
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def floatName? (ty : String) : Compile (Option String) := do
-  if (← get).logical.bind (·.floatParam) == some ty then return some ty
+  if (← get).logical.floatParam == some ty then return some ty
   return (← get).shapes.floatName? ty
 
 def isFloatType (ty : String) : Compile Bool :=
@@ -78,8 +78,7 @@ def hasCall (name : String) : Compile Bool := do
 def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
-  let qualifier := (st.logical.map (·.qualifier)).getD ""
-  let (target,missing) := st.calls.resolveTarget qualifier name
+  let (target,missing) := st.calls.resolveTarget st.logical.qualifier name
   if let some key := missing then rememberMiss key
   return target
 
@@ -93,7 +92,7 @@ def callAt (t : Token) : Compile String := do
   let name := Source.Targets.name t.text
   -- Members generated together belong to this instantiation. An unrelated
   -- declaration in the caller cannot supply a missing literal helper.
-  let qualifier := (st.logical.map (·.qualifier)).getD ""
+  let qualifier := st.logical.qualifier
   let member := if name.startsWith qualifier then name else qualifier ++ name
   if (s.own[member]?).any (·.origin.file == some file) then
     return s.nominals.call (member ++ t.text.drop name.length)

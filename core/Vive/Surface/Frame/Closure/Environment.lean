@@ -40,16 +40,16 @@ namespace Environment
 
 def receiver (e : Environment) := Interface.applied e.constructor e.params
 
-def resolve (site : Source.Line) (spec stem : String) (params : List String) : Compile Environment := do
-  let s ← get
-  let (name,args) ← liftM <| qualifiedApplication (s.calls.nominals.call spec)
-  let c ← liftM <| Interface.contract s.calls site name
+def resolve (calls : Callables) (path : String) (site : Source.Line) (spec stem : String)
+    (params : List String) : Except String Environment := do
+  let (name,args) ← qualifiedApplication (calls.nominals.call spec)
+  let c ← Interface.contract calls site name
   let [(member,method)] := c.methods |
-    liftM (site.problem s!"a closure implements one method, but '{name}' declares {c.methods.length}")
-  let file := ((_root_.System.FilePath.mk s.cursor.path).fileStem).getD "source"
+    site.problem s!"a closure implements one method, but '{name}' declares {c.methods.length}"
+  let file := ((_root_.System.FilePath.mk path).fileStem).getD "source"
   let ctor := stem ++ "_env_" ++ Identifier.component file
   let arguments := Interface.applied ctor params :: args
-  let call ← liftM <| method.specialize arguments
+  let call ← method.specialize arguments
   return ⟨ctor,params,name ++ "_" ++ member,arguments,call⟩
 
 def retains (e : Environment) (exit_ : Source.Exit) :=

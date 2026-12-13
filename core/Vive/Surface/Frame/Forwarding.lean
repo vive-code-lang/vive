@@ -6,25 +6,31 @@ import Vive.Surface.Frame.Range
     The editor and both call readers use the same position and override rules. -/
 namespace Vive.Surface.Frame
 
+private def invalidRange := "expected one forwarded argument range within the declared places"
+
 /-- Align the explicit prefix and suffix with the declaration. Only the
     fields between them need a synthesized operand. -/
 def expandRangeM (site : Token) (args : List α) (fields : List β)
     (isRange : α → Bool) (middle : α → List β → Compile (List α)) : Compile (List α) := do
   match alignArguments args fields isRange with
   | .direct => return args
-  | .invalid => problem site "expected one forwarded argument range within the declared places"
+  | .invalid => problem site invalidRange
   | .gap before gap omitted after_ => return before ++ (← middle gap omitted) ++ after_
 
 def expandRange (site : Token) (args : List α) (fields : List β)
     (isRange : α → Bool) (operand : α → β → α) : Compile (List α) :=
   expandRangeM site args fields isRange fun gap omitted => pure (omitted.map (operand gap))
 
-def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
-  expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
+/-- Copy the matching formal slice when the operands already name places. -/
+def forwardPlaces (args fields : List α) (spelling : α → String) : Except String (List α) :=
+  match alignArguments args fields (fun arg => spelling arg == "..") with
+  | .direct => .ok args
+  | .invalid => .error invalidRange
+  | .gap before _ omitted after_ => .ok (before ++ omitted ++ after_)
 
 /-- A group member is visible only under its public path. -/
 def State.hasRole (s : State) (name : String) :=
-  s.cursor.hasPlace name && !s.logical.any (·.inputGroups.paths.contains name)
+  s.cursor.hasPlace name && !s.logical.inputGroups.paths.contains name
 
 /-- A result can acquire a fresh name. Required inputs need a visible place. -/
 def State.forwardRole (s : State) (site : Token) (key : String) (live : Bool) (place : String → α) : Compile α :=
@@ -39,7 +45,7 @@ def forwardActuals (site : Token) (args : List String) (fields : List β)
   expandRangeM site args fields (· == "..") fun _ omitted => do
     let s ← get
     omitted.mapM fun field =>
-      s.forwardRole site (key field) (s.logical.isNone || live field) id
+      s.forwardRole site (key field) (live field) id
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

@@ -10,21 +10,20 @@ namespace Vive.Surface.Frame
 open Expressions
 
 def condition (yes no : String) : Compile Unit := do
-  if (← get).logical.isSome then
-    let negated := (← peek).text == "!"
-    let i := if negated then 1 else 0
-    if (← peekAt i).text == "try" then
-      let op := (← peekAt (i+1)).text
-      if placeName op && !(negated && op == "in") then
-        if negated then discard take
-        discard take
-        let (accepted,refused) := if negated then (no,yes) else (yes,no)
-        if let some call ← logicalCall? true then
-          discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
-          return
-        let enclosing := (← get).closing
-        let (site,words) ← operationHead callOperands
-        return ← branchInputs site enclosing (emitBranch site words) accepted refused
+  let negated := (← peek).text == "!"
+  let i := if negated then 1 else 0
+  if (← peekAt i).text == "try" then
+    let op := (← peekAt (i+1)).text
+    if placeName op && !(negated && op == "in") then
+      if negated then discard take
+      discard take
+      let (accepted,refused) := if negated then (no,yes) else (yes,no)
+      if let some call ← logicalCall? true then
+        discard <| evaluator.callResults call none (test? := some ⟨accepted,refused⟩)
+        return
+      let enclosing := (← get).closing
+      let (site,words) ← operationHead callOperands
+      return ← branchInputs site enclosing (emitBranch site words) accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
@@ -320,7 +319,6 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
       if fall then mark s done_
     else mark s no
   | "repeat" =>
-    if !(← get).logical.isSome then return false
     discard take
     let body ← freshLabel
     let test ← freshLabel
@@ -355,7 +353,7 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
     mark s stop
   | "for" =>
     discard take
-    let inputs ← syntaxP (Logical.traversalHead (← get).logical.isSome)
+    let inputs ← syntaxP Logical.traversalHead
     counted s inputs (itemBody inputs.fields)
   | "break" | "continue" =>
     unless (← peekAt 1).text == ";" do return false

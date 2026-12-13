@@ -68,7 +68,7 @@ def State.refusal? (s : State) : Option String :=
 /-- Select a fault only for the operation on already evaluated operands.
     Leave the enclosing refusal handler in force for calls and bounds checks. -/
 @[inline] def numericChecks (site : Site) (checked : Bool) (action : Compile α) : Compile α := do
-  unless checked && (← get).logical.any (·.arithmetic.word == .trap) do return ← action
+  unless checked && (← get).logical.arithmetic.word == .trap do return ← action
   let saved := (← get).recoveryLabel
   let label ← freshLabel
   modify fun s => {s with recoveryLabel := some ⟨label,0⟩, faults := s.faults.push (site,label)}
@@ -152,7 +152,7 @@ def emitBranch (site : Site) (words : List String) (yes no : String) : Compile U
     occupancy, including when a loop revisits the call. -/
 def beginResult (site : Site) (slot ty : String) (scratch := false) : Compile Unit := do
   let st ← get
-  if st.calls.clearOnReentry st.shapes ty (st.logical.bind (·.floatParam)) st.singleVisit scratch then
+  if st.calls.clearOnReentry st.shapes ty st.logical.floatParam st.singleVisit scratch then
     emit site ["clear",slot]
 
 def emitFailure (site : Site) : Compile Unit := do
@@ -245,7 +245,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     body := lines
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
-    wordArithmetic := s.logical.map (·.arithmetic)
+    wordArithmetic := some s.logical.arithmetic
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

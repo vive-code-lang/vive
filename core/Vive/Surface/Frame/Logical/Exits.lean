@@ -21,9 +21,8 @@ def LogicalExits.complete (x : LogicalExits) (ok : Bool) (es : List Expr) :=
     if defaults.isEmpty then es else es ++ defaults.map (defaultLiteral e.site)
 
 /-- Read the full constant row used to choose a match prefilter. -/
-def literalResults? (exits? : Option LogicalExits) (c : Cursor) : Option (List Nat) := do
+def literalResults? (exits : LogicalExits) (c : Cursor) : Option (List Nat) := do
   let row ← terminalRow? c
-  let some exits := exits? | return row
   let defaults := exits.defaultsAfter true row.length
   if defaults.isEmpty then return row
   guard (defaults.all (· >= 0))

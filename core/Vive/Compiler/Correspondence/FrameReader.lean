@@ -10,8 +10,8 @@ open Core
 def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State := do
   let e := s.environment
   let (decl,sig) := s.enclosing.getD (s.declaration,s.signature)
-  Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body.tokens s.body.logical
-    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes) (members := s.body.members)
+  Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body
+    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes)
 
 private def labelled (d : Vive.Source.Declaration) : Surface.Frame.ObservedBody :=
   match d.body[0]?.map (·.words) with

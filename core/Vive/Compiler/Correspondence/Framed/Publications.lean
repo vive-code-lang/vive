@@ -33,7 +33,7 @@ def ReturnSite.verify (site : ReturnSite) (checks : Frame.Lifetime.Checks s q) :
     A lifted function declares its own results before captures are added. -/
 def FrameOrigin.outputs (from_ : FrameOrigin) (s : Frame.Source) (ok : Bool) : Option (List String) :=
   match from_ with
-  | .authored => s.body.logical.map (exitNames · ok)
+  | .authored => some (exitNames s.body.logical ok)
   | .lifted header .. => header.logical.map (fun h => if ok then h.success else h.failure)
   | _ => none
 
@@ -43,8 +43,8 @@ abbrev Program.Declared (p : Program) (s : Frame.Source) :=
 
 abbrev Program.Signatures (p : Program) (s : Frame.Source) :=
   ∀ site ∈ p.exits.toList,
-    site.declared?.map (exitNames · true) = p.origin.outputs s true ∧
-    site.declared?.map (exitNames · false) = p.origin.outputs s false
+    some (exitNames site.parser.exits true) = p.origin.outputs s true ∧
+    some (exitNames site.parser.exits false) = p.origin.outputs s false
 
 namespace Body
 variable {src : Frame.Source} {ctx : Selection.Context} {g : Checked} {q : CheckedProc}
@@ -139,8 +139,8 @@ theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan
     ∃ result : Returned ok [e], site.tuple? = some ⟨(ok,[e]),result⟩ ∧
       result.values.map ReturnedPlace.destination = [dst] := by
   obtain ⟨yes,no⟩ := proof.signatures _ plan _ mem
-  have name : site.declared?.map (exitNames · ok) = some [dst] := by cases ok <;> first | exact yes.trans one | exact no.trans one
-  obtain ⟨result,found⟩ := site.singleton name parsed
+  have name : some (exitNames site.parser.exits ok) = some [dst] := by cases ok <;> first | exact yes.trans one | exact no.trans one
+  obtain ⟨result,found⟩ := site.singleton (Option.some.inj name) parsed
   exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
 def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc)

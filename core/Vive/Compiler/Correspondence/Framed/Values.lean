@@ -12,7 +12,7 @@ open Surface (Expr Token Site Comparison)
 open Surface.Frame (clipped)
 
 private def intrinsic (ctx : Context) (n : String) :=
-  ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
+  !(ctx.calls.contains n) &&
     (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
 
 private def floatInputType (args : List Input) : Read String := do
@@ -147,7 +147,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       if let some n := Surface.Frame.negatedInteger? e then
         let number := "-" ++ toString n
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-        if n != 0 && dst.isNone && expected.isNone && (← read).source.body.logical.isSome then
+        if n != 0 && dst.isNone && expected.isNone then
           return ← put t.toSite (some (← temporary "i64")) number
       let v ← input.toInput.number input.toInput dst
       minus t v dst expected

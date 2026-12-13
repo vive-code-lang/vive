@@ -66,8 +66,7 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     let count ← b.word
     consumes [held]
     return (held.saved, count)
-  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term &&
-      (← read).source.body.logical.isSome then
+  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term then
     let first ← a.eval (some (← temporary "i64"))
     return (first, ← b.number a (some first))
   let input := fun (x other : Input) => do

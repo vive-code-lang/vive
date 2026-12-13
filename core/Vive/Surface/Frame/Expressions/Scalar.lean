@@ -232,7 +232,7 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
       | problem t "expected a floating arithmetic operator"
     return ← floatArithmetic s ty op.spelling [x,y] dest
   let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
-  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
+  let op := if (← get).logical.arithmetic.word == .wrapping then parsed.wrapping else parsed
   let checked := op matches .add | .sub | .mul | .div | .rem | .shiftL | .shiftR
   if !wordOnly then
     let types := (← get).shapes

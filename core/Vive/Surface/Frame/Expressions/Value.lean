@@ -89,7 +89,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   if op.text == "-" then
     if let .literal _ n := arg then
       if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
-      if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
+      if n != 0 && dest.isNone && expected.isNone then
         return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
     let x ← if contextualInteger arg then eval.intOperand arg arg dest else eval.value arg
@@ -144,14 +144,13 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         return ← eval.selectWord test (some result) a b
     select result
     return result
-  if (← get).logical.isSome then
-    if let [receiver,method] := t.text.splitOn "." then
-      let root ← resolve receiver
-      if let some ty ← placeType root then
-        if (← get).calls.writesBytes t.selectorSite ty method then
-          let #[offset,source] := args | problem t "write expects an offset and a byte view"
-          let (pos,src) ← eval.pair offset source
-          return ← writeBytes t root pos src dest
+  if let [receiver,method] := t.text.splitOn "." then
+    let root ← resolve receiver
+    if let some ty ← placeType root then
+      if (← get).calls.writesBytes t.selectorSite ty method then
+        let #[offset,source] := args | problem t "write expects an offset and a byte view"
+        let (pos,src) ← eval.pair offset source
+        return ← writeBytes t root pos src dest
   if let some (ty,repr) ← bitsConstructor? t.text then
     let #[arg] := args | problem t "from_bits expects one word"
     let x ← if repr matches .fp .. then eval.wordInput arg else eval.word arg
@@ -179,7 +178,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let some book := catalogName? args[0]! | problem t "nameof expects a code family and its numeric value"
       return ← codeSpelling t book (← eval.wordInput args[1]!) dest
     problem t "nameof expects a field or a code family and its numeric value"
-  if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
+  if Callables.wordBuiltin t.text && !(← hasCall t.text) then
     if extremum t.text then
       let args := extremumOperands t args
       let #[a,b] := args | problem t "min and max require at least two operands"

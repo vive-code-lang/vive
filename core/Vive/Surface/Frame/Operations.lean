@@ -67,8 +67,6 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
 private def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     (store : Option String := none) : Compile (List String) := do
   let named := args.contains ".."
-  let logical := (← get).logical.isSome
-  unless named || logical do return args
   let some ⟨c,slots?⟩ := known
     | if named then problem start s!"unknown signature for {start.text}" else pure args
   let skip := if store.isSome then 1 else 0
@@ -77,14 +75,12 @@ private def callPlaces (start : Token) (known : Option CallLayout) (args : List 
     return args
   let formals := slots.drop skip
   let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
-  if logical then
-    let (callee,fields) ← inferOutputStorage c formals actuals store
-    let values ← if store.isSome then pure actuals else
-      c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do
-        promoteInteger start.toSite (← resolve x) ty d
-    declareCallOutputs start callee fields actuals
-    return values
-  return actuals
+  let (callee,fields) ← inferOutputStorage c formals actuals store
+  let values ← if store.isSome then pure actuals else
+    c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do
+      promoteInteger start.toSite (← resolve x) ty d
+  declareCallOutputs start callee fields actuals
+  return values
 
 inductive CallArguments where
   | places (args : List String)
@@ -101,8 +97,7 @@ private def declarePrimitiveOutputs (site : Site) (op : String) (args : List Str
       discard <| declare (site.token dst) "word"
 
 private def recordOperands (start : Token) (args : List String) (unpack : Bool) : Compile (List String) := do
-  let declareFields := unpack && (← get).logical.isSome
-  unless declareFields || args.contains ".." do return args
+  unless unpack || args.contains ".." do return args
   let record :: parts := args | problem start "expected a record place"
   let shapes := (← get).shapes
   let ty ← nameType record
@@ -113,13 +108,13 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
     else pure (ty.bind fun t => (shapes.fields t).toOption)
   let some fields := fields? | return args
   let names ← forwardActuals start parts fields Prod.fst (fun _ => !unpack)
-  if declareFields then
+  if unpack then
     for (n,(_,ty)) in names.zip fields do
       if ← needsPlace n then discard <| declare (start.toSite.token n) ty
   return record :: names
 
 private def primitiveOperands (start : Token) (op : String) (args : List String) : Compile (List String) := do
-  if (← get).logical.isSome then declarePrimitiveOutputs start.toSite op args
+  declarePrimitiveOutputs start.toSite op args
   if (Source.LayoutQuery.fromOp? op).isSome then return (← get).calls.nominals.layoutOperands args
   if op == "edit.call" then
     let handler :: store :: index :: rest := args
@@ -182,12 +177,12 @@ def operationHead (callArgs : Token → Option CallLayout → Compile CallArgume
     unless policy matches .primitive do
       let t := start.toSite.token op
       let c := (← lookupCall t).map Callable.layout
-      let args ← if (← get).logical.isSome then callArgs t c else CallArguments.places <$> arguments
+      let args ← callArgs t c
       return (start.toSite, ← invocation t c policy worker args)
     if op == "call" || op.startsWith "call." then
       problem start "use 'invoke' for a physical call"
     let raw ← primitiveOperands start op (← arguments)
-    let hasScope := (← get).logical.any (!·.qualifier.isEmpty)
+    let hasScope := !(← get).logical.qualifier.isEmpty
     let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
     return (start.toSite, ← resolveOperands words)
   let some site ← syntaxP parallelHead | one false

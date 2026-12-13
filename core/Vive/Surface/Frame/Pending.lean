@@ -30,7 +30,7 @@ structure Logical.ScopedBody where
   deriving Inhabited
 
 structure Body extends Logical.ScopedBody where
-  logical : Option LogicalExits := none
+  logical : LogicalExits
   deriving Inhabited
 
 structure Entry where

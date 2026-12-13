@@ -29,7 +29,7 @@ private theorem first (x : Vive.Source.Declaration) (xs : Array Vive.Source.Decl
   simp
 
 theorem lower_iff (decl : Declaration) : decl.lower path file = .ok d ↔
-    ∃ state, elaborate path file (source decl) decl.body = .ok state ∧ state.procedureBody (source decl) = d := by
+    ∃ state, elaborate path file (source decl) {tokens := decl.body, logical := default} = .ok state ∧ state.procedureBody (source decl) = d := by
   simp [Declaration.lower,Vive.Surface.Frame.lower,source,except_bind_ok,pure,Except.pure,first]
 
 theorem preserve (d : Vive.Source.Declaration) (state : State) :
@@ -53,7 +53,7 @@ theorem value_iff :
 
 inductive Framed (path : String) (s : Cursor) : Token × DeclValue → Cursor → Prop
   | parsed (proc : Procedure (some path) s decl t)
-      (lower : elaborate path (some path) (source decl) decl.body = .ok state)
+      (lower : elaborate path (some path) (source decl) {tokens := decl.body, logical := default} = .ok state)
       (name : Grammar.Lexical.Name decl.procedure.name) (shape : ValueType decl.procedure.frame sig) :
       Framed path s (project decl.header decl.procedure sig (state.procedureBody (source decl)).body) t
 
@@ -66,7 +66,7 @@ private theorem projected (decl : Declaration) (state : State) :
 
 private theorem framed_raw (live : Live s) : Reads (framedFunction path) s v t ↔
     ∃ decl state, Procedure (some path) s decl t ∧
-      elaborate path (some path) (source decl) decl.body = .ok state ∧
+      elaborate path (some path) (source decl) {tokens := decl.body, logical := default} = .ok state ∧
       ∃ d, valueSignature? (state.procedureBody (source decl)) = some d ∧ (d.name,d.value) = v := by
   simp only [framedFunction,reads_bind,reads_peek,procedure_iff live,lift_iff,lower_iff,and_assoc,exists_and_left,exists_eq_left']
   constructor

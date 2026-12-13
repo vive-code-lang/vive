@@ -12,8 +12,8 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
-  let logical ← liftM <| h.exits s.logical.get!.arithmetic s.logical.get!.qualifier
-  let shadow := fun key => scope.contains key || h.hides s.logical.get!.inputGroups key
+  let logical ← liftM <| h.exits s.logical.arithmetic s.logical.qualifier
+  let shadow := fun key => scope.contains key || h.hides s.logical.inputGroups key
   let enclosing : Enclosing :=
     ⟨s.cursor.placeNames.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ ← enclosing.inputs shadow storage fun _ => freshLabel
@@ -25,7 +25,7 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls, projections
-    reserved := s.reserved.union outer, logical := some logical, calls := s.calls
+    reserved := s.reserved.union outer, logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?, isTable := s.cursor.isTable}
@@ -63,7 +63,7 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 
 def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit := do
-  let exits := (← get).logical.get!
+  let exits := (← get).logical
   for (r,dst) in results.zip exits.success do
     let src ← resolveArgument r.name
     if r.type == some "word" then emit t ["set",dst,src]
@@ -82,9 +82,9 @@ def read (run : Option String → Compile Forward) : Compile Token := do
   let ⟨stem,worker,target⟩ := parent.workerName .closure (toString parent.helpers.size)
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
   if b.selection?.isNone then liftM <| Callable.checkName site t.text
-  let env ← b.spec.mapM (Environment.resolve site · stem parent.calls.parameters)
+  let env ← liftM <| b.spec.mapM (Environment.resolve parent.calls parent.cursor.path site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical.get! ty? env worker)
+  let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical ty? env worker)
   let tokens ← if h.expression.isEmpty then do
       let ts ← syntaxP <| bracedBody t.text
       if h.inputGroups.widths.isEmpty then pure ts
@@ -93,8 +93,8 @@ def read (run : Option String → Compile Forward) : Compile Token := do
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
   let outer := b.selection?.any (·.forwards)
-  let results := if outer then forwardedResults stem parent.signature parent.logical.get! else []
-  let declared := if outer then returning h results parent.logical.get!.resultDefaults else h
+  let results := if outer then forwardedResults stem parent.signature parent.logical else []
+  let declared := if outer then returning h results parent.logical.resultDefaults else h
   let resume := stem ++ "_resume"
   let (compiled,used,forward) ← body (run (if outer then some resume else none)) declared tokens storage
   let h := if forward.exits then declared else h

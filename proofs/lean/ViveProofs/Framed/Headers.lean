@@ -16,9 +16,8 @@ def destinations (header : Header) (ok : Bool) :=
 
 theorem header_results {src : Frame.Source} (captured : AuthoredAt snapshot file codes row header src.body)
     (ok : Bool) : FrameOrigin.authored.outputs src ok = some (destinations header ok) := by
-  obtain ⟨_,_,e,got,stored⟩ := captured.metadata
-  have fields := Parser.Layout.exit_names header got
-  cases ok <;> simp [FrameOrigin.outputs,exitNames,destinations,stored,fields.2.1,fields.2.2.1]
+  have fields := Parser.Layout.exit_names header captured.ambientExits
+  cases ok <;> simp [FrameOrigin.outputs,exitNames,destinations,fields.2.1,fields.2.2.1]
 
 variable {src : Frame.Source} {ctx : Selection.Context} {g : Checked} {q : CheckedProc} {b : Body src ctx g q}
 

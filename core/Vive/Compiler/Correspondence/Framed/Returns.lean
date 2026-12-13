@@ -27,7 +27,7 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
   let saved ← valueInto e storage
   if slot.direct && (← get).scope.rescue.target.isNone &&
-      !(← read).source.body.logical.any (·.failure.contains dst) then
+      !(← read).source.body.logical.failure.contains dst then
     register e.site ["drop",dst] false
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
@@ -67,7 +67,7 @@ private def publish (site : Site) (scope : ExitScope) (es : List Expr) (out : Li
   | _,_ => do (← stage out es).mapM (Held.publish site)
 
 private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned ok es) := do
-  let some exits := (← read).source.body.logical | throw "expected logical return"
+  let exits := (← read).source.body.logical
   let out := exitNames exits ok
   let s ← get
   let scope : ExitScope := ⟨s.scope.names,s.types,(← read).source.environment.shapes⟩
@@ -79,7 +79,7 @@ private def returned (site : Site) (ok : Bool) (es : List Expr) : Read (Returned
   else throw "the interpreted exit differs from its written operands"
 
 def logicalExit (site : Site) (ok : Bool) (exprs : List Expr) : Read Unit := do
-  let some exits := (← read).source.body.logical | throw "expected logical return"
+  let exits := (← read).source.body.logical
   let destinations := exitNames exits ok
   match exprs with
   | [] => finish site ok
@@ -103,14 +103,13 @@ private def recordExit (reading : ReturnSite) : Read Unit :=
 def handleReturn (ctx : SyntaxContext) (words : Phrase) (site : Site) (stmt : Statement)
     (parsed : Statement.parse ctx words = .ok stmt) : Read Bool := do
   unless writtenExit words do return false
-  let declared := (← read).source.body.logical
-  match h : Statement.results? declared stmt with
+  match h : Statement.results? ctx.exits stmt with
   | none =>
-    recordExit ⟨words,ctx,declared,none,by simp [parsed,Except.map,h]⟩
+    recordExit ⟨words,ctx,none,by simp [parsed,Except.map,h]⟩
     return false
   | some (ok, es) =>
     let row ← returned site ok es
-    recordExit ⟨words,ctx,declared,some ⟨(ok,es),row⟩,by simp [parsed,Except.map,h]⟩
+    recordExit ⟨words,ctx,some ⟨(ok,es),row⟩,by simp [parsed,Except.map,h]⟩
     return true
 
 end Vive.Compiler.Correspondence.Framed

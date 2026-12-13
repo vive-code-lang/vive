@@ -54,8 +54,8 @@ def Statement.tuple? : Statement → Option (Bool × List Expr)
 /-- A single expression returning to several declared destinations
     is a call binding. A single expression for one named result
     publishes that operand directly. -/
-def Statement.results? (declared : Option Surface.Frame.LogicalExits) : Statement → Option (Bool × List Expr)
-  | .returnValues ok [e] => if ((declared.map (exitNames · ok)).getD []).length = 1 then some (ok,[e]) else none
+def Statement.results? (declared : Surface.Frame.LogicalExits) : Statement → Option (Bool × List Expr)
+  | .returnValues ok [e] => if (exitNames declared ok).length = 1 then some (ok,[e]) else none
   | s => s.tuple?
 
 def writtenExit (phrase : Phrase) :=
@@ -64,12 +64,11 @@ def writtenExit (phrase : Phrase) :=
 structure ReturnSite where
   header : Phrase
   parser : SyntaxContext
-  declared? : Option Surface.Frame.LogicalExits
   tuple? : Option TupleReturn
-  parses : (Statement.parse parser header).map (Statement.results? declared?) = .ok (tuple?.map TupleReturn.spec)
+  parses : (Statement.parse parser header).map (Statement.results? parser.exits) = .ok (tuple?.map TupleReturn.spec)
 
 private theorem ReturnSite.emitted (site : ReturnSite)
-    (h : (Statement.parse site.parser site.header).map (Statement.results? site.declared?) = .ok (some (ok,es))) :
+    (h : (Statement.parse site.parser site.header).map (Statement.results? site.parser.exits) = .ok (some (ok,es))) :
     ∃ result : Returned ok es, site.tuple? = some ⟨(ok,es),result⟩ := by
   have link := site.parses.symm.trans h
   obtain ⟨⟨spec,r⟩,found,eq⟩ := Option.map_eq_some'.mp (Except.ok.inj link)
@@ -85,7 +84,7 @@ theorem ReturnSite.tuple (site : ReturnSite)
   rfl
 
 theorem ReturnSite.singleton (site : ReturnSite)
-    (one : site.declared?.map (exitNames · ok) = some [dst])
+    (one : exitNames site.parser.exits ok = [dst])
     (parsed : Statement.parse site.parser site.header = .ok (.returnValues ok [e])) :
     ∃ result : Returned ok [e], site.tuple? = some ⟨(ok,[e]),result⟩ := by
   apply site.emitted

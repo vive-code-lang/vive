@@ -79,11 +79,4 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
     exact ⟨text,retained,payload body same⟩
   · cases body
 
-theorem file_origin (ok : (fileCatalog files p).lookup n = .ok (some s)) (logical : Logical s) :
-    ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ proc, Requested n s proc ∧ FileBody files q.decl.origin proc s := by
-  obtain ⟨q,mem,key,origin⟩ := file_frame ok
-  rcases origin with generated | ⟨proc,asked,entry⟩
-  · simp [Logical,generated.physical] at logical
-  exact ⟨q,mem,key,proc,asked,entry⟩
-
 end ViveProofs.Parser.Layout.Retained

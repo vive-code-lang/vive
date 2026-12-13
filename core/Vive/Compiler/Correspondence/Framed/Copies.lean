@@ -47,7 +47,7 @@ private def bytewise (site : Site) (base start src count : String) : Read Unit :
   mark site done_
 
 def copyBytes? (t : Token) (args : List Input) (dst : Option String) : Read (Option String) := do
-  unless t.text.endsWith ".write" && (← read).source.body.logical.isSome do return none
+  unless t.text.endsWith ".write" do return none
   let [root, _] := t.text.splitOn "." | return none
   let base ← name root
   let some ty ← typeOf base | return none

@@ -20,12 +20,12 @@ structure RangeSource where
   test : Option Predicate
 
 def rangeHead (ctx : SyntaxContext) (header : Phrase) : Core.Result (Token × RangeSource) := do
-  let (inputs,rest) ← Surface.Pass.finish (Surface.Frame.Logical.traversalHead ctx.logical) (header.cursor ctx)
+  let (inputs,rest) ← Surface.Pass.finish Surface.Frame.Logical.traversalHead (header.cursor ctx)
   let test ← predicate? header rest.pos
   return (inputs.index,{inputs,test})
 
 def SourceShape (ctx : SyntaxContext) (header : Phrase) (binder : Token) (source : RangeSource) : Prop :=
-  ∃ rest, Surface.Pass.finish (Surface.Frame.Logical.traversalHead ctx.logical) (header.cursor ctx) = .ok (source.inputs,rest) ∧
+  ∃ rest, Surface.Pass.finish Surface.Frame.Logical.traversalHead (header.cursor ctx) = .ok (source.inputs,rest) ∧
     predicate? header rest.pos = .ok source.test ∧ binder = source.inputs.index
 
 theorem rangeHead_written (run : rangeHead ctx header = .ok (binder, source)) :

@@ -56,27 +56,23 @@ theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n)
           exact ⟨by simp [retained,regular], (Option.some.inj (Except.ok.inj found)).symm⟩
   · cases found
 
-theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
-    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some raw) ∧
-      s = raw.specialize inst.types := by
-  obtain ⟨inst,raw,where_,look,_,rfl⟩ := lexical_source found
-  exact ⟨inst,raw,where_,look,rfl⟩
-
 private theorem original (known : retained (some s) = some s) : ¬Retained.Synthetic s := by
   rintro ⟨b,none_,rfl⟩
   exact (retained_iff _).mp known b rfl none_
 
 variable {input : Checked}
 
-theorem file_source (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s))
-    (logical : Retained.Logical s) : Located (InFile files input) named n s := by
-  obtain ⟨inst,raw,where_,look,rfl⟩ := selection_source found
-  exact ⟨inst,raw,where_,Retained.file_origin look logical,rfl⟩
+theorem file_source (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s)) :
+    Located (InFile files input) named n s := by
+  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
+  obtain ⟨d,mem,key,origin⟩ := Retained.file_frame look
+  exact ⟨inst,raw,where_,⟨d,mem,key,origin.resolve_left (original lexical)⟩,rfl⟩
 
-theorem package_source (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s))
-    (logical : Retained.Logical s) : Located (InPackage units input) named n s := by
-  obtain ⟨inst,raw,where_,look,rfl⟩ := selection_source found
-  exact ⟨inst,raw,where_,Retained.package_origin look logical,rfl⟩
+theorem package_source (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s)) :
+    Located (InPackage units input) named n s := by
+  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
+  obtain ⟨d,mem,key,a,publisher,origin⟩ := Retained.package_frame look
+  exact ⟨inst,raw,where_,⟨d,mem,key,a,publisher,origin.resolve_left (original lexical)⟩,rfl⟩
 
 /-- The original layout tokens, its structured body and the concrete
     worker reached by the graph use one checked lexical reading. -/
@@ -96,33 +92,14 @@ theorem interpreted {whole : Whole.Certificate catalog v} (c : Certificate whole
   exact ⟨actual,live,b,eq,properties,b.source⟩
 
 theorem file_definition {whole : Whole.Certificate (fileCatalog files input) v} (c : Certificate whole)
-    (hit : c.meaning.findProc? n = some q) (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s))
-    (logical : Retained.Logical s) : Located (InFile files input) named n s ∧ Interpreted s v.context graph n q :=
-  ⟨file_source found logical,interpreted c hit found⟩
+    (hit : c.meaning.findProc? n = some q) (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s)) :
+    Located (InFile files input) named n s ∧ Interpreted s v.context graph n q :=
+  ⟨file_source found,interpreted c hit found⟩
 
 theorem package_definition {whole : Whole.Certificate (packageCatalog units input images) v} (c : Certificate whole)
     (hit : c.meaning.findProc? n = some q)
-    (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s))
-    (logical : Retained.Logical s) : Located (InPackage units input) named n s ∧ Interpreted s v.context graph n q :=
-  ⟨package_source found logical,interpreted c hit found⟩
-
-/-- A selected lexical worker has an authored parent block in the
-    actual input. -/
-theorem file_frame {whole : Whole.Certificate (fileCatalog files input) v} (c : Certificate whole)
-    (hit : c.meaning.findProc? n = some q) (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s)) :
-    Located (InFile files input) named n s ∧ Interpreted s v.context graph n q := by
-  refine ⟨?_,interpreted c hit found⟩
-  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
-  obtain ⟨d,mem,key,origin⟩ := Retained.file_frame look
-  exact ⟨inst,raw,where_,⟨d,mem,key,origin.resolve_left (original lexical)⟩,rfl⟩
-
-theorem package_frame {whole : Whole.Certificate (packageCatalog units input images) v} (c : Certificate whole)
-    (hit : c.meaning.findProc? n = some q)
     (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s)) :
-    Located (InPackage units input) named n s ∧ Interpreted s v.context graph n q := by
-  refine ⟨?_,interpreted c hit found⟩
-  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
-  obtain ⟨d,mem,key,a,publisher,origin⟩ := Retained.package_frame look
-  exact ⟨inst,raw,where_,⟨d,mem,key,a,publisher,origin.resolve_left (original lexical)⟩,rfl⟩
+    Located (InPackage units input) named n s ∧ Interpreted s v.context graph n q :=
+  ⟨package_source found,interpreted c hit found⟩
 
 end ViveProofs.Framed

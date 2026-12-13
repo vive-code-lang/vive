@@ -50,7 +50,7 @@ where
 
 def State.operandSources (s : State) (gap : Expr) (fields : Expr → Option RecordShape)
     (target : Option Source.LogicalCall) :=
-  Frame.operandSources gap fields target ((s.logical.map (·.inputGroups)).getD {})
+  Frame.operandSources gap fields target s.logical.inputGroups
     (fun t => if s.cursor.hasPlace t.text then some (s.cursor.placeExpr t) else none)
 
 def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
@@ -186,7 +186,7 @@ private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
 private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
   unless args.any FrameActual.sourceRange do return args
   let st ← get
-  let scope := (st.logical.map (·.inputGroups)).getD {}
+  let scope := st.logical.inputGroups
   let place : Expr → String → FrameActual := fun e _ => match e with
     | .name t => .place t.text
     | _ => .input e
@@ -217,7 +217,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String := fun _ _ => "")
     (byValue : β → Bool := fun _ => true) (target : Option Source.LogicalCall := none) : Compile (List Expr) := do
   let s ← get
-  let scope := (s.logical.map (·.inputGroups)).getD {}
+  let scope := s.logical.inputGroups
   let args ← if scope.widths.isEmpty then pure args else do
     let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
     match groupArguments scope target args fields id (fun _ e => e) mk key mode with

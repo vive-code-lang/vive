@@ -53,12 +53,4 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
     exact ⟨q,member,rfl,a,first,.inr ⟨proc.name,name,origin ▸ package_read body same⟩⟩
   · cases cell
 
-theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some s)) (logical : Logical s) :
-    ∃ q ∈ p.procs, q.decl.name = n ∧ ∃ a, publisher sources n = some a ∧
-      ∃ proc, Requested n s proc ∧ PackageBody a q.decl.origin proc s := by
-  obtain ⟨q,mem,key,a,who,origin⟩ := package_frame ok
-  rcases origin with generated | ⟨proc,asked,entry⟩
-  · simp [Logical,generated.physical] at logical
-  exact ⟨q,mem,key,a,who,proc,asked,entry⟩
-
 end ViveProofs.Parser.Layout.Retained

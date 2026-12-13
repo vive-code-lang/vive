@@ -129,7 +129,7 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
         emit t.toSite ["drop",view]
       else exchangePath t.toSite member ty tail.toArray names.toArray "value"
       emit t.toSite ["return","ok"]
-    let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
+    let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file, logical := default}
     return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
 
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
@@ -262,7 +262,7 @@ def store : Compile Unit := do
     return
   let lhs := match target with | .propagate _ p => p | _ => target
   writableProjection lhs
-  let (op,rhs) ← syntaxP (Logical.Updates.writeValue (← get).logical.isSome)
+  let (op,rhs) ← syntaxP Logical.Updates.writeValue
   expect ";"
   if let some path ← indexedPath? lhs then
     return ← storeIndexed (← placeToken t path.base) lhs path op rhs

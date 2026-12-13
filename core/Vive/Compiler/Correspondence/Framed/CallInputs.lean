@@ -27,7 +27,7 @@ def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame
 def operandHints (ctx : Context) (s : Environment) :=
   PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
-def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
+def inputGroups (ctx : Context) := ctx.source.body.logical.inputGroups
 
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
@@ -35,7 +35,6 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
     s.scope.fieldNames,inputViews ctx s,"",inputGroups ctx⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
-  if ctx.source.body.logical.isNone then return none
   if let some method := t.indexedMethod? then
     let some place := first | return none
     let some path ← selected? place | return none

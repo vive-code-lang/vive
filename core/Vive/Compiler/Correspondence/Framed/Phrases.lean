@@ -77,10 +77,9 @@ inductive Statement where
 structure SyntaxContext where
   values? : Option ValueNames := none
   path : String
-  logical : Bool
   places : Std.HashSet String
   fieldNames : Surface.NamedPlaces := {}
-  exits? : Option Frame.LogicalExits := none
+  exits : Frame.LogicalExits
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
@@ -89,7 +88,7 @@ structure SyntaxContext where
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
-  {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
+  {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := true,
    fieldNames := ctx.fieldNames, scalarEndpoint? := ctx.scalarEndpoint?, isTable := ctx.isTable}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
@@ -145,9 +144,9 @@ private def commaList (p : Parse α) : Parse (List α) := do
   while ← accept "," do xs := xs.push (← p)
   return xs.toList
 
-private def locals (logical compact : Bool) : Parse Statement := do
+private def locals (compact : Bool) : Parse Statement := do
   unless compact do expect "let"
-  if logical && (← accept "..") then return .fieldLocals (← named)
+  if ← accept ".." then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
     let shared := g.initial?.map fun _ => Expr.name g.first
@@ -201,7 +200,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
     if let some ⟨c, some slots⟩ := known.map Frame.Callable.layout then
-      let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
+      let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits}
       match Pass.finish (Frame.frameResidents site written c slots ctx.views) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
@@ -250,13 +249,13 @@ def invocation : Expr → Option (Token × Array Expr)
 
 private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
-  let names := ctx.exits?.elim [""] (fun e => if ok then e.success else e.failure)
+  let names := if ok then ctx.exits.success else ctx.exits.failure
   let es ← results names
   -- A lone invocation can forward its whole result. Resolve its
   -- width when interpreting the call, before supplying defaults.
   if let [e] := es then
     if (invocation e).isSome then return .returnValues ok es
-  return .returnValues ok (ctx.exits?.elim es (·.complete ok es))
+  return .returnValues ok (ctx.exits.complete ok es)
 
 private def sequence (reading : Bool) : Parse Statement := do
   discard take
@@ -274,27 +273,26 @@ private def sequence (reading : Bool) : Parse Statement := do
     if (← peek).text == "<eof>" then break
   return .fields base start fields.toList
 
-private def placeWrite (logical : Bool) : Parse Statement := do
+private def placeWrite : Parse Statement := do
   let target ← Frame.valueExpression 12
-  let (op,rhs) ← Frame.Logical.Updates.writeValue logical
+  let (op,rhs) ← Frame.Logical.Updates.writeValue
   if let .name key := target then
     return .assign key false (Surface.Parser.updated op target rhs)
   return .write target rhs op
 
 private def statement (ctx : SyntaxContext) : Parse Statement := do
-  let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
   let binding := Frame.localHead (← get)
-  if binding matches .typed _ then return ← locals logical true
-  if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
+  if binding matches .typed _ then return ← locals true
+  if ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
-  if logical && ((binding matches .tuple) || (← Frame.roleAssignment next)) then
+  if (binding matches .tuple) || (← Frame.roleAssignment next) then
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
     if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList
     return .tuple keys fresh (← results (keys.map Frame.tupleRole))
-  if logical && first == "place" && (next == ".." || Frame.placeName next) then
+  if first == "place" && (next == ".." || Frame.placeName next) then
     discard take
     -- Each sibling sees the places introduced so far. Locate its
     -- syntax here and resolve its coordinates in that lexical scope.
@@ -303,12 +301,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       discard <| Frame.Logical.placeBinding Surface.expression
       return (start,(← get).pos - start)
     return .aliases (← commaList span)
-  if logical && Frame.Logical.Updates.writesPlace (← get) first next then
-    return ← placeWrite logical
-  if logical then
-    if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then
-      expect ":="
-      return .openedLocal root fields (← Frame.valueExpression)
+  if Frame.Logical.Updates.writesPlace (← get) first next then
+    return ← placeWrite
+  if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then
+    expect ":="
+    return .openedLocal root fields (← Frame.valueExpression)
   if next == "=" || next == ":=" then
     let dst ← named
     discard take
@@ -320,29 +317,29 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       return .chain names.toList (← Frame.valueExpression)
     return .assign dst (next == ":=") (← Frame.valueExpression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
-    return ← placeWrite logical
-  if logical && first == "using" && next != "(" then
+    return ← placeWrite
+  if first == "using" && next != "(" then
     discard take
     let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
     if failureOnly then discard take; discard take
     let place ← named
     if let some ty ← Frame.localAnnotation then
       expect ":="
-      return .usingPlace ⟨place,some ty,some (← Frame.localInitializer)⟩ failureOnly true
+      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="
       then take *> (some <$> Frame.valueExpression) else pure none
     return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
-  if first == "let" && next != "(" then return ← locals logical false
+  if first == "let" && next != "(" then return ← locals false
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if logical && !ctx.exits?.any (·.masked) && Frame.Logical.Layout.Line.exitWord first then
+  if !ctx.exits.masked && Frame.Logical.Layout.Line.exitWord first then
     let t ← take
     return ← values ctx (t.text == "return")
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
     discard take
     return .guard (← commaList Frame.valueExpression) (← suffix true)
-  if logical && ["drop", "clear"].contains first && next != "(" then
+  if ["drop", "clear"].contains first && next != "(" then
     discard take
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
@@ -355,11 +352,10 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
   | .error reason =>
     -- A comparison within expression arguments has the same opening
     -- token as type arguments in an explicit place operation.
-    if ctx.logical then
-      if let .ok e := words.read ctx Frame.valueExpression then
-        match e with
-        | .call .. | .propagate _ (.call ..) => return .invoke e
-        | _ => pure ()
+    if let .ok e := words.read ctx Frame.valueExpression then
+      match e with
+      | .call .. | .propagate _ (.call ..) => return .invoke e
+      | _ => pure ()
     throw reason
 
 end Vive.Compiler.Correspondence.Framed

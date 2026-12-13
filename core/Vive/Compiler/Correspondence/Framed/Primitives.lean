@@ -52,26 +52,24 @@ structure Actuals (op : Operation) where
   places : List String
   windows? : Option (Written op)
 
-def Operation.supplied (op : Operation) (logical : Bool) (formals : List String) : Read (List String × Option (Written op)) := do
-  if logical then
-    match h : op.windows? with
-    | some xs =>
-      let rows ← Windows.arguments xs formals
-      return (rows.val.actual.map Windows.Row.text, some ⟨rows.val,by rw [rows.property.1]; exact h⟩)
-    | none => pure ()
+def Operation.supplied (op : Operation) (formals : List String) : Read (List String × Option (Written op)) := do
+  match h : op.windows? with
+  | some xs =>
+    let rows ← Windows.arguments xs formals
+    return (rows.val.actual.map Windows.Row.text, some ⟨rows.val,by rw [rows.property.1]; exact h⟩)
+  | none => pure ()
   return (← liftM (forwarded op.operands formals id),none)
 
 def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op) := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
-  let (args,windows) ← op.supplied c.source.body.logical.isSome names
-  if c.source.body.logical.isSome then
-    if let some ⟨callee,some slots⟩ := signature.map Callable.layout then
-      let values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
-        promoteInteger site (← name x) ty d
-      freshResults site callee args
-      return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
+  let (args,windows) ← op.supplied names
+  if let some ⟨callee,some slots⟩ := signature.map Callable.layout then
+    let values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
+      promoteInteger site (← name x) ty d
+    freshResults site callee args
+    return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
@@ -158,11 +156,10 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   if op == "tabulate" then return args.map (← read).source.environment.codes.extent
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args then
     let c ← read
-    if c.source.body.logical.isSome then
-      if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
-        for (dst,ty) in dsts.zip types do
-          if (← needsPlace dst) then
-            discard <| introduce dst (c.source.defaults.named.getD dst ty)
+    if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
+      for (dst,ty) in dsts.zip types do
+        if (← needsPlace dst) then
+          discard <| introduce dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
@@ -170,7 +167,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let source := (← read).source
   let some fields := (source.environment.shapes.fields ty).toOption | return args
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
-  if op == "unpack" && source.body.logical.isSome then
+  if op == "unpack" then
     for (n, (_, field)) in expanded.zip fields do
       if (← needsPlace n) then discard <| introduce n field
   return root :: expanded
@@ -189,14 +186,13 @@ def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
 private def editorArgs (c : Context) (site : Site) (target store : String) (written : List String) :
     Read (EditCall.Extra written) := do
-  let signature ← if c.source.body.logical.isSome || written.contains ".." then liftM (c.calls.lookup target) else pure none
+  let signature ← liftM (c.calls.lookup target)
   if signature.isNone && written.contains ".." then throw s!"unknown signature for {target}"
   let fields := signature.elim [] (fun t => (t.frame.formals.drop 1).map (·.name))
   match h : forwarded written fields id with
   | .error why => throw why
   | .ok actual =>
-    if c.source.body.logical.isSome then
-      if let some callee := signature then freshResults site callee actual (some store)
+    if let some callee := signature then freshResults site callee actual (some store)
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
 private def callbackPlan (c : Context) (more : String → String → (xs : List String) → Read (EditCall.Extra xs)) (site : Site) (op : Operation) :
@@ -234,21 +230,19 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
 
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
-  let logical := c.source.body.logical.isSome
   if op.invokes then
-    if logical && op.windows?.isNone then
+    if op.windows?.isNone then
       if let some args := op.selections? then return ← issueResident site op args edge
     return ← op.invoke site target edge
   if target = "edit.call" then return ← op.issueEditor c site edge
   if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
   if target = "split.call" then return ← op.issuePair true c site edge
   if target = "ranges.call" then return ← op.issuePair false c site edge
-  if logical then
-    for dst in op.operands.take (Surface.Frame.wordResults target) do
-      if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
+  for dst in op.operands.take (Surface.Frame.wordResults target) do
+    if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts target op.operands
   let args := arguments c (← get).scope.names target xs
-  if logical && ["clear", "drop"].contains target && args.length > 1 then
+  if ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]
   else effect site target args edge
 

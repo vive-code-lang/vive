@@ -17,7 +17,7 @@ structure Inherited where
 
 def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Header) (storage : List String := []) : Inherited := Id.run do
   let formals := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
-  let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.get!.inputGroups key
+  let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.inputGroups key
   let visible := s.scope.declared.toList.mergeSort
   let stem := visible.foldl reserve ctx.privateStem.val
   let names := s.scope.names

@@ -49,7 +49,7 @@ private def operation : Compile Unit := do
   let codes := (← get).codes
   let words := if words.head? == some "tabulate" then words.map codes.extent else words
   if let op :: places := words then
-    if ["drop","clear"].contains op && places.length > 1 && (← get).logical.isSome then
+    if ["drop","clear"].contains op && places.length > 1 then
       return ← cleanupPlaces site op places
   let branch := Expressions.branchInputs site enclosing (emitBranch site words)
   if ← accept "either" then
@@ -173,43 +173,41 @@ private def checkResultDefaults (s : State) (l : LogicalExits) : Compile Unit :=
 
 private def compileBody (contents : Compile Unit) (resume? : Option String := none) : Compile Closure.Forward := do
   let s ← get
-  let logical := s.logical.map (scalarModes s)
-  modify fun st => {st with logical}
+  let l := scalarModes s s.logical
+  modify fun st => {st with logical := l}
   let start := (← peek).toSite
-  if logical.any (fun l => !l.clearFailure.isEmpty) then
+  if !l.clearFailure.isEmpty then
     let label ← freshLabel
     modify fun s => {s with failureLabel := label}
-  if let some l := logical then
-    checkResultDefaults s l
-    l.openings.forM namePlace
+  checkResultDefaults s l
+  l.openings.forM namePlace
   contents; expect "<eof>"
   let returned := resume?.isSome && (← get).lines.any (fun line => line.words == ["return","ok"] || line.words.head? == some "tail")
   let continues ← fallsThrough
-  if let some l := logical then
-    if continues then
-      closeExit start l
-      if returned then
-        emit start ["set",resume?.get!,"1"]
-        emit start ["return","err"]
-      else emit start ["return","ok"]
-    for (chain,target) in (← get).cleanupBodies do
-      for (label,step) in chain do
-        mark step.site label
-        emit step.site step.words
-      emit start (if target.isEmpty then ["return","err"] else ["jump",target])
-    let st ← get
-    if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
-      mark start st.failureLabel
-      for n in l.clearFailure do emit start ["clear",n]
+  if continues then
+    closeExit start l
+    if returned then
+      emit start ["set",resume?.get!,"1"]
       emit start ["return","err"]
-    for (site,label) in (← get).faults do
-      mark site label
-      emit site ["fault"]
+    else emit start ["return","ok"]
+  for (chain,target) in (← get).cleanupBodies do
+    for (label,step) in chain do
+      mark step.site label
+      emit step.site step.words
+    emit start (if target.isEmpty then ["return","err"] else ["jump",target])
+  let st ← get
+  if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
+    mark start st.failureLabel
+    for n in l.clearFailure do emit start ["clear",n]
+    emit start ["return","err"]
+  for (site,label) in (← get).faults do
+    mark site label
+    emit site ["fault"]
   return ⟨returned,returned && continues⟩
 
 /-- A dotted path may name a field, a collection or a byte selector.
     Other dotted names remain available to calls and primitive operations. -/
-private def dottedStore (logical : Bool) : Compile Bool := do
+private def dottedStore : Compile Bool := do
   let mut i := 1
   while (← peekAt i).text == "." do
     let field ← peekAt (i+1)
@@ -217,9 +215,8 @@ private def dottedStore (logical : Bool) : Compile Bool := do
     if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
       return true
   match (← peekAt i).text with
-  | "=" | ":=" => return logical
-  | "[" => return true
-  | op => return logical && (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
+  | "=" | ":=" | "[" => return true
+  | op => return (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "="
 
 /-- Brackets can also introduce an array on an exit or grants on an invocation.
     An assignment selects an indexed place even when its name is a keyword. -/
@@ -239,8 +236,8 @@ mutual
     let cursor := (← get).cursor
     let binding := localHead cursor
     let closure := Closure.read (fun slot => compileBody contents slot)
-    if logical.isSome && matchValueHead cursor binding then valueMatch t block
-    else if logical.isSome && Closure.starts cursor binding then discard closure
+    if matchValueHead cursor binding then valueMatch t block
+    else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
@@ -251,47 +248,47 @@ mutual
         else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup
       set {s with pastLabel := true, labelPlaces := labels, labelCleanup := cleanup}
       mark n.toSite n.text
-    else if logical.isSome && ["read","write"].contains t.text &&
+    else if ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if logical.isSome && ((binding matches .tuple) || (← syntaxP (roleAssignment next))) then tupleAssign
-    else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store
+    else if (binding matches .tuple) || (← syntaxP (roleAssignment next)) then tupleAssign
+    else if t.text == "place" && (next == ".." || placeName next) then nameFields
+    else if Logical.Updates.writesPlace (← get).cursor t.text next then store
     else if next == ":=" || next == "=" then assignLocals (← name)
-    else if logical.isSome && (← assignOpened?) then pure ()
-    else if (next == "." && (← dottedStore logical.isSome)) || (next == "[" && indexedStore cursor t.text) then
+    else if (← assignOpened?) then pure ()
+    else if (next == "." && (← dottedStore)) || (next == "[" && indexedStore cursor t.text) then
       store
-    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
-    else if logical.isSome && t.text == "yield" then
+    else if ["drop","clear"].contains t.text && next != "(" then readCleanup t
+    else if t.text == "yield" then
       discard take
       yieldValue t
-    else if logical.any (!·.masked) && Logical.Layout.Line.exitWord t.text then
-      logicalExit (← take) logical.get!
+    else if !logical.masked && Logical.Layout.Line.exitWord t.text then
+      logicalExit (← take) logical
     else if t.text == "return" && next != "(" then
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
       discard take; let n ← name; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges
-    else if logical.isSome && t.text == "static" && next == "bytes" then bindStaticBytes t
-    else if logical.isSome && t.text == "edit" && placeName next then discard closure
+    else if t.text == "static" && next == "bytes" then bindStaticBytes t
+    else if t.text == "edit" && placeName next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
-    else if logical.isSome && t.text == "using" && next != "(" then usingPlace t closure
-    else if logical.isSome && t.text == "on" && next == "fail" then readHandler t statement
-    else if logical.isSome && t.text == "match" && !(next == "(" && t.endColumn == (← peekAt 1).column) then
+    else if t.text == "using" && next != "(" then usingPlace t closure
+    else if t.text == "on" && next == "fail" then readHandler t statement
+    else if t.text == "match" && !(next == "(" && t.endColumn == (← peekAt 1).column) then
       readMatch t block
-    else if logical.isSome && t.text == "case" && next != "(" then
+    else if t.text == "case" && next != "(" then
       problem t "case must be inside match"
-    else if logical.isSome && t.text == "await" && placeName next then Tasks.await t
-    else if logical.isSome && t.text == "scope" && next == "{" then Tasks.scope t statement block
-    else if logical.isSome && t.text == "retry" then retryBlock t block
-    else if logical.isSome && t.text == "with" then withBlock contents block
+    else if t.text == "await" && placeName next then Tasks.await t
+    else if t.text == "scope" && next == "{" then Tasks.scope t statement block
+    else if t.text == "retry" then retryBlock t block
+    else if t.text == "with" then withBlock contents block
     else if t.text == "{" then block
     else if t.text == ";" then
       -- Indented layout stamps the inserted delimiter at the start of its line.
       let prev := cursor.tokens[cursor.pos-1]!
       let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
-      problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
+      problem at_ "unexpected ';'. The newline ends this statement."
     else if ← structured? t block itemBody then pure ()
-    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement?) then pure ()
+    else if ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else operation
 
   private partial def contents : Compile Unit := do
@@ -311,9 +308,10 @@ end
 /-- Lexical elaboration names each operand and continuation before Core
     resolves storage, selects workers or assigns instruction positions. -/
 def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
-    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
+    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
-    (codes : Codes := {}) (members : CodeSymbols := .none) : Except String State := do
+    (codes : Codes := {}) : Except String State := do
+  let ⟨⟨tokens,members⟩,logical⟩ := body
   let proc := declaration.procedure.get!
   let (calls,shapes) := calls.enter proc.name shapes
   let signature := proc.frame
@@ -321,17 +319,17 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
-  let values := members.valueNames? shapes calls logical
+  let values := members.valueNames? shapes calls logical.qualifier
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
-      path,tokens,placeNames := scope,logicalFrame := logical.isSome
+      path,tokens,placeNames := scope,logicalFrame := true
       values?
       scalarEndpoint? := shapes.scalarEndpoint? calls
       isTable := codes.isTable tables
     }
     procedure := proc.name
-    ambientArithmetic := logical.any (·.arithmetic.ambient)
+    ambientArithmetic := logical.arithmetic.ambient
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   s.checkMembers
@@ -340,10 +338,9 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
-    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {})
-    (members : CodeSymbols := .none) : Except String (Array Source.Declaration) := do
-  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables (codes := codes) (members := members)
+    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+  let s ← elaborate path file declaration body shapes calls groupFormals placeTypes tables (codes := codes)
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical
@@ -369,13 +366,12 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  let calls := bodyCalls calls sites
-  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
+  Frame.lower path file h.declaration ⟨body,logical⟩ shapes (bodyCalls calls sites) groupFormals h.headers.defaults.forBody tables codes
 
 end Logical
 
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
-  return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
+  return (← Frame.lower path file {header := d.header, procedure := some d.procedure} {tokens := d.body, logical := default})[0]!
 
 /-- The declaring module supplies the empty value through an ordinary checked constructor. -/
 def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :

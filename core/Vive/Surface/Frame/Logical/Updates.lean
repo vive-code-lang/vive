@@ -22,8 +22,8 @@ private def initializer : Parse Expr := do
   if ← Surface.accept checkedField then return .unary marker (← valueExpression)
   valueExpression
 
-def writeValue (allowUpdate : Bool) : Parse (Option Token × Expr) := do
-  let op ← if allowUpdate then Surface.Parser.assignmentOp false else Surface.expect "=" *> pure none
+def writeValue : Parse (Option Token × Expr) := do
+  let op ← Surface.Parser.assignmentOp false
   return (op,← initializer)
 
 structure Span where

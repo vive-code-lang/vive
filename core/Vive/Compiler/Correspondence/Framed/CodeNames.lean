@@ -10,7 +10,7 @@ open Surface (Site Expr)
 open Surface.Frame (BytePool)
 
 def reflectionAvailable (ctx : Context) (target : String) : Bool :=
-  ctx.source.body.logical.isSome && !ctx.calls.contains target &&
+  !ctx.calls.contains target &&
     (ctx.source.environment.shapes.lookup? (ctx.calls.nominals.resolve target)).isNone
 
 def intrinsicName (ctx : Context) (target : String) : Bool :=

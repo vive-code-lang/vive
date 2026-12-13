@@ -95,7 +95,7 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
   let (indices,seen) ← b.capture seen s.scope.names.place fun position => do
     if let .literal _ n := position then return Surface.PlaceIndex.literal n
     let value ← coordinateInput (Surface.Frame.placeCoordinate cursor position)
-    if ctx.source.body.logical.any (·.readOnly.contains value) then return Surface.PlaceIndex.saved value
+    if ctx.source.body.logical.readOnly.contains value then return Surface.PlaceIndex.saved value
     let saved ← temporary
     effect position.site "set" [saved,value]
     return Surface.PlaceIndex.saved saved
@@ -230,8 +230,7 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   let e ← resultOperand e
-  if (← read).source.body.logical.isSome then
-    if ← applyCall? e (some [.binding token.text fresh]) then return
+  if ← applyCall? e (some [.binding token.text fresh]) then return
   if fresh then initialValue token (← valueType e) e
   else discard <| valueInto e (← writablePlace token.text)
 
@@ -296,7 +295,7 @@ def atom (words : Phrase) : Read Unit := do
     if let .operation op suffix := stmt then
       if let .edge route := suffix then
         if ← localWindowCall? first.val.toSite op route then return
-      if ctx.logical && !op.invokes then
+      if !op.invokes then
         if let .ok e := words.read ctx Surface.Frame.valueExpression then
           if ← applyCall? e none then return
     stmt.act first.val.toSite ctx words h

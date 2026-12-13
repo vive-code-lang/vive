@@ -46,14 +46,9 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   types : owner.types = snapshot.names.types
   imports : owner.imports = imported file snapshot.text line
   source : Body h file (contents snapshot.text line) (line+1) (h.collections codes owner.environment.shapes snapshot.names.types) snapshot.sites owner.body.toScopedBody
-  ambientExits : ∃ exits, h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok exits ∧
-    owner.body.logical = some exits
+  ambientExits : h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
-
-theorem AtHeader.exits (source : AtHeader snapshot file codes resolve line h owner) :
-    ∃ mode scopeName exits, h.exits mode scopeName = .ok exits ∧ owner.body.logical = some exits :=
-  ⟨_,_,source.ambientExits⟩
 
 def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
   if direct then worker = owner else Helper file proc owner worker
@@ -90,7 +85,7 @@ theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environmen
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
           k.imports.trans (preceding_imports readScope),
           by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
-          ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
+          by rw [k.body]; exact e,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
       · exact ⟨owner,at_,(lifted_iff.mp ok).2⟩
@@ -160,17 +155,16 @@ theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
   exact ⟨line,header,found,route.imports.trans at_.imports⟩
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
-    ∃ line header exits, snapshot.headers[line]? = some header ∧
+    ∃ line header, snapshot.headers[line]? = some header ∧
       Body header file (contents snapshot.text line) (line+1) (header.collections (codes header) s.environment.shapes snapshot.names.types) snapshot.sites s.body.toScopedBody ∧
-      s.body.logical = some exits ∧ exits.declaration = header.declaration.header ∧
-      exits.success = header.outputs.map (·.name) ∧ exits.failure = header.failure := by
+      s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
+      s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
   have body : s.body = owner.body := route.body
-  obtain ⟨mode,scopeName,exits,e,stored⟩ := h.exits
-  have names := exit_names header e
+  have names := exit_names header h.ambientExits
   have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
   rw [body,shapes]
-  exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
+  exact ⟨line,header,found,h.source,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
     Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve authored := by

@@ -93,7 +93,7 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     return (l, ← eval.word rhs)
   -- Comparisons take their integer domain from an operand. A typed
   -- arithmetic destination can supply it without storing either literal.
-  if (compared || dest.isNone) && signedLiterals lhs rhs && (← get).logical.isSome then
+  if (compared || dest.isNone) && signedLiterals lhs rhs then
     let first ← eval.value lhs (some (← freshSlot "i64"))
     return (first, ← eval.intOperand rhs lhs (some first))
   let input := fun (e other : Expr) => do

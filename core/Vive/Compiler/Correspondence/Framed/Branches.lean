@@ -51,7 +51,7 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
     descriptor. Its supplied coordinates and grant belong to the
     positional invocation, including when the caller tests its exit. -/
 def localWindowCall? (site : Surface.Site) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
-  unless (op.policy matches .invoke) && (← syntaxContext).logical do return false
+  unless op.policy matches .invoke do return false
   let fields := op.selections?.isNone && op.operands.any (fun key => key != ".." && key.contains '.')
   let some written := op.windows? <|> (if fields then some (op.operands.map .place) else none) | return false
   positionalWindow site op written edge

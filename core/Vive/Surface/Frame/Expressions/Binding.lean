@@ -22,7 +22,6 @@ structure ResolvedCall where
 /-- Method syntax supplies the receiver as the first argument to an ordinary
     procedure. Resolve it before choosing a result context. -/
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
-  unless (← get).logical.isSome do return none
   let calls := (← get).calls
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
@@ -93,7 +92,7 @@ def awaitResult (op : Token) (arg : Expr) : Compile (String × String) := do
 
 def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
-  return s.logical.isSome && !(← hasCall name) &&
+  return !(← hasCall name) &&
     (s.shapes.lookup? (s.calls.nominals.resolve name)).isNone
 
 def intrinsicReflection (t : Token) : Compile Bool :=
@@ -142,7 +141,7 @@ def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) :=
 
 def encodingType? (ty : String) : Compile (Option Core.Ty) := do
   let s ← get
-  return s.shapes.bitType? ty (s.logical.bind (·.floatParam))
+  return s.shapes.bitType? ty s.logical.floatParam
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
   | .index (.field value field) site first =>
@@ -269,7 +268,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
         return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
-    if negativeAtom e && (← get).logical.isSome then return "i64"
+    if negativeAtom e then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg

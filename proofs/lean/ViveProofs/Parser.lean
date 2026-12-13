@@ -115,8 +115,6 @@ identify a captured procedure header at the exact source site. A
 lifted worker, including a resident buffer edit, is a helper from
 elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.
-`file_origin` and `package_origin` specialize this result to logical
-bodies.
 `Family.Directive.requested_iff` relates template preprocessing to the
 visible directive that triggers it. `CoreSyntax.Comments.intervals`
 locates every masked block at a maximal lexical comment in the file,

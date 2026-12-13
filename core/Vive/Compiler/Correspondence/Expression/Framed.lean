@@ -10,11 +10,11 @@ private def accepts : Ty → Bool
   | .word | .bytes | .mutbytes => true
   | _ => false
 
-private def expressionRows (places : List String) (tokens : Array Surface.Token) :
+private def expressionRows (places : List String) (frame : Surface.Frame.Body) :
     Result (List Framed.Statement) := do
-  let mut ctx : Framed.SyntaxContext := {path := "<frame>", logical := true, places := .ofList places}
+  let mut ctx : Framed.SyntaxContext := {path := "<frame>", exits := frame.logical, places := .ofList places}
   let mut body := []
-  let some rows := Framed.block tokens | throw "expected a straight-line body"
+  let some rows := Framed.block frame.tokens | throw "expected a straight-line body"
   for row in rows do
     let .statement words _ := row | throw "expected a straight-line statement"
     let stmt ← Framed.Statement.parse ctx words
@@ -27,7 +27,7 @@ private def expressionRows (places : List String) (tokens : Array Surface.Token)
     defining site, including a local override of the enclosing file. -/
 def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expression.Source := do
   if s.enclosing.isSome then throw "lifted commands must be read in their enclosing scope"
-  let some logical := s.body.logical | throw "requires a logical expression"
+  let logical := s.body.logical
   let ps ← s.ports
   let some result := ps.getLast? | throw "requires one word result"
   unless result.ty == Ty.word && !result.entry && result.yes && !result.no &&
@@ -37,7 +37,7 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expres
     unless a.entry && a.yes && a.no && a.roots.isNone do throw "requires retained inputs"
     let place : Link.Place := ⟨a.ty,true,true,true,a.value,none,none,none⟩
     pure (a.name,place)
-  let body ← expressionRows (ps.map (·.name)) s.body.tokens
+  let body ← expressionRows (ps.map (·.name)) s.body
   let mut names := {}
   for token in s.body.tokens do
     let some target := s.resolve token.text | continue

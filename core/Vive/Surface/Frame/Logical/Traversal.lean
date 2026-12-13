@@ -89,14 +89,13 @@ private def lower (site : Site) : Parse Expr := do
   if rangeMark (← Surface.peek) then return .literalAt site 0
   valueExpression
 
-def traversalHead (logical : Bool) : Parse TraversalHead := do
+def traversalHead : Parse TraversalHead := do
   let ordinal ← if (← Surface.peekAt 1).text == "," then do
       let name ← parseName
       Surface.expect ","
       pure (some name)
     else pure none
-  let (first,rest) ← if logical then traversalItems
-    else pure (({item := ← parseName} : ItemBinder),#[])
+  let (first,rest) ← traversalItems
   Surface.expect "in"
   let (source,companions) ← if rest.isEmpty then do pure (← lower (← Surface.peek).toSite,#[])
     else traversalSources first rest
@@ -116,7 +115,7 @@ def traversalHead (logical : Bool) : Parse TraversalHead := do
 def filterTest? (line : Array Token) : Option Nat := do
   guard (line[0]!.text == "for" && line.any (·.text == "try"))
   let tokens := line.push (line.back!.toSite.token "<eof>")
-  let .ok _ rest := traversalHead true {path := "",tokens,pos := 1,logicalFrame := true} | none
+  let .ok _ rest := traversalHead {path := "",tokens,pos := 1,logicalFrame := true} | none
   guard (line[rest.pos]?.any (·.text == "where"))
   let i := rest.pos + 1
   let marker := if line[i]?.any (·.text == "!") then i+1 else i

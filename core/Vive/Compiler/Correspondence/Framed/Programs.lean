@@ -134,21 +134,17 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let scalar := fun x =>
     let ty := types.getD x ""
     ["word", "bool"].contains ty || source.environment.shapes.fixedInteger ty
-  let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
-  let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
+  let clearSuccess := source.body.logical.clearSuccess.filter scalar
+  let clearFailure := source.body.logical.clearFailure.filter scalar
   let scope : Scope := {
-    ambient := source.body.logical.any (·.arithmetic.ambient)
+    ambient := source.body.logical.arithmetic.ambient
     declared := Std.HashSet.ofList (declared.map (·.name))}
   return (⟨source, origin, calls, clearSuccess, clearFailure, ⟨_,rfl⟩, {}⟩,
           {types, scope, newlyDeclared := (declared.filter (!·.live)).map (·.name)})
 
-def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String)
-    (moduleKey? : Option String := none) : Surface.Frame.WorkerName :=
-  let state : Surface.Frame.State := {
-    procedure := ctx.source.declaration.procedure.get!.name
-    cursor := {path := ctx.origin,tokens := #[]}, signature := ctx.source.signature, file := none
-    calls := ctx.calls}
-  state.workerName kind suffix moduleKey?
+@[inline] def Context.workerName (ctx : Context) (kind : Surface.Frame.WorkerKind) (suffix : String)
+    (moduleKey? : Option String := none) :=
+  Surface.Frame.workerName ctx.calls ctx.source.declaration.procedure.get!.name kind suffix moduleKey?
 
 /-- Repeated uses of a path or ambient operation name one worker.
     The ordinal is shared with later local function declarations. -/
@@ -378,7 +374,7 @@ def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
 def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
 
 def endBody (site : Site) : Read Unit := do
-  if (← read).source.body.logical.isSome && (← fallsThrough) then finish site true
+  if ← fallsThrough then finish site true
   for (group,tail) in (← get).pending do
     for (target,step) in group do
       mark step.site target
@@ -405,7 +401,7 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
-  let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
+  let qualifier := ctx.source.body.logical.qualifier
   return (ctx.calls.resolveTarget qualifier spelling).1
 
 def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
@@ -417,31 +413,11 @@ def inputViews (ctx : Context) (s : Environment) :=
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
-  let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical
+  let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical.qualifier
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
-  return ⟨values,c.origin, c.source.body.logical.isSome, s.scope.declared,
+  return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
     c.source.environment.codes.isTable c.source.environment.tables,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join, inputViews c s⟩
-
-theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
-  let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}
-  constructor
-  · intro h
-    unfold forwarded at h
-    obtain ⟨⟨a, t⟩, read, eq⟩ := Core.Result.bind_ok h
-    cases eq
-    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual t := by
-      unfold Surface.Pass.finish at read
-      split at read <;> try contradiction
-      cases read
-      assumption
-    exact (forwardPlaces_iff.mp run).1
-  · intro h
-    have run : Surface.Frame.forwardPlaces default xs fields spelling s = .ok actual s :=
-      forwardPlaces_iff.mpr ⟨h, rfl⟩
-    simp only [forwarded, Surface.Pass.finish]
-    rw [run]
-    rfl
 
 end Vive.Compiler.Correspondence.Framed

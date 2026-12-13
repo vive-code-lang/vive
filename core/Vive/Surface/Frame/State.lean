@@ -17,14 +17,14 @@ inductive BlockValue where
   | slot (place? : Option String) (join : String) (keep : Nat)
 
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
-    (logical : Option LogicalExits) : Option ValueNames :=
+    (qualifier : String) : Option ValueNames :=
   if members matches .none then Option.none
   else some {
     find? := members.find?
     column? := members.column?
     reflects := fun n => (n == "maskof" || n == "nameof") &&
       !calls.contains n && (shapes.lookup? (calls.nominals.resolve n)).isNone &&
-      !logical.any (fun l => !l.qualifier.isEmpty && calls.lexical (l.qualifier ++ n)) }
+      (qualifier.isEmpty || !calls.lexical (qualifier ++ n)) }
 
 /-- Actions for places whose lifetime ends at a structured scope boundary.
     A moved record is restored on refusal alone. -/
@@ -112,7 +112,7 @@ structure State where
   tables : Tables := {}
   blockValue? : Option BlockValue := none
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
-  logical : Option LogicalExits := none
+  logical : LogicalExits
   shapes : RecordShapes := {}
   closing : List Close := []
   lastClose : Nat := 0
@@ -156,16 +156,20 @@ def workerPrefix (kind : WorkerKind) (base : String) := "_" ++ kind.label ++ "_"
 
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
-def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKey? : Option String := none) : WorkerName := Id.run do
-  let name := s.procedure.takeWhile (· != '<')
+def workerName (calls : Callables) (procedure : String) (kind : WorkerKind) (suffix : String)
+    (moduleKey? : Option String) : WorkerName := Id.run do
+  let name := procedure.takeWhile (· != '<')
   let shared? := if kind == .ambient then some suffix
-    else if s.calls.parameters.isEmpty then moduleKey? else none
-  let stem := s.calls.freshWorker <| match shared? with
+    else if calls.parameters.isEmpty then moduleKey? else none
+  let stem := calls.freshWorker <| match shared? with
     | some key => "_" ++ kind.label ++ "_module_" ++ key
     | none => workerPrefix kind name ++ suffix
-  let args := s.calls.parameters
+  let args := calls.parameters
   let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"
-  return ⟨stem, stem ++ s.procedure.drop name.length, target⟩
+  return ⟨stem, stem ++ procedure.drop name.length, target⟩
+
+@[inline] def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKey? : Option String := none) :=
+  Frame.workerName s.calls s.procedure kind suffix moduleKey?
 
 @[inline] def syntaxP (p : Parse α) : Compile α := fun st =>
   match p st.cursor with
@@ -180,7 +184,7 @@ def State.workerName (s : State) (kind : WorkerKind) (suffix : String) (moduleKe
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
 def State.isScalar (st : State) (ty : String) : Bool :=
-  st.shapes.isScalar ty (st.logical.bind (·.floatParam))
+  st.shapes.isScalar ty st.logical.floatParam
 
 def State.singleVisit (st : State) : Bool :=
   !st.pastLabel && st.loopTargets.isEmpty && st.retryLabel.isNone

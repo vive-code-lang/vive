@@ -45,7 +45,7 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
 
 private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : List Token := []) : Compile Unit := do
   let e ← prepareSelection input
-  if ty.isNone && (← get).logical.isSome then
+  if ty.isNone then
     if ← bindCall? #[n] e true then return
   let ty ← ty.elim (bindingType e) pure
   initialValue n ty e
@@ -53,7 +53,7 @@ private def bindInitial (n : Token) (ty : Option String) (input : Expr) (rest : 
 
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
-  if (← get).logical.isSome && (← accept "..") then
+  if ← accept ".." then
     let target ← name
     expect ";"
     let some ty ← nameType target.text | problem target "expected a typed record place"
@@ -197,7 +197,7 @@ private def stageReturn (destinations : List String) (values : List Expr) :
     -- Loans open in the result slot. On implicit refusal, undo a new
     -- grant unless the failure exit keeps it. A handler owns its cleanup.
     if !single && slot.direct && (← get).recoveryLabel.isNone &&
-        !(← get).logical.any (·.failure.contains dst) then
+        !(← get).logical.failure.contains dst then
       closeOnExit e.site ["drop",dst] false
     return place
   let sources ← if single then prepare else Expressions.stageOperands prepare
@@ -266,7 +266,7 @@ def tupleAssign : Compile Unit := do
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
 def assignLocals (first : Token) : Compile Unit := do
   if ← accept ":=" then
-    bindInitial first none (← syntaxP localInitializer)
+    bindInitial first none (← syntaxP valueExpression)
     return ← expect ";"
   expect "="
   let mut targets := #[first]
@@ -274,9 +274,8 @@ def assignLocals (first : Token) : Compile Unit := do
     targets := targets.push (← name)
     expect "="
   let e ← prepareSelection (← syntaxP valueExpression)
-  if (← get).logical.isSome && targets.size == 1 then
-    if ← bindCall? targets e then return ← expect ";"
-  if targets.size == 1 then expressionTo (← writablePlace first) e
+  if targets.size == 1 then
+    unless ← bindCall? targets e do expressionTo (← writablePlace first) e
   else
     targets := targets.reverse
     let destinations ← targets.mapM fun n => writablePlace n
@@ -304,7 +303,7 @@ def scopedPlace : Compile Token := do
   if let some raw ← syntaxP localAnnotation then
     let ty := (← get).calls.nominals.annotation raw
     expect ":="
-    bindInitial place (some ty) (← syntaxP localInitializer)
+    bindInitial place (some ty) (← syntaxP valueExpression)
     expect ";"
   else if ["=",":="].contains (← peek).text then assignLocals place
   else expect ";"

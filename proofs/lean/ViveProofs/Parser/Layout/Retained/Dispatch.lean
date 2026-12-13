@@ -11,8 +11,6 @@ open Vive.Compiler.Correspondence
 open Vive.Core (Result)
 open Vive.Core.Result (bind_ok)
 
-def Logical (s : Frame.Source) := s.body.logical.isSome = true
-
 def Requested (key : String) (s : Frame.Source) (proc : String) :=
   proc = key ∨ ∃ b d, s.slice? = some b ∧ b.original? = some d ∧ d.name = proc
 
@@ -20,11 +18,7 @@ def Requested (key : String) (s : Frame.Source) (proc : String) :=
     Its catalog entry contains the projection and an empty body. -/
 def Synthetic (s : Frame.Source) :=
   ∃ b : Slices.Projection, b.original? = none ∧
-    s = {signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params}
-
-theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
-  obtain ⟨_,_,rfl⟩ := h
-  rfl
+    s = {signature := default,body := default,slice? := some b,params := b.worker.params}
 
 theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Frame.Source)}
     (ok : withProjection index q fetch = .ok (some s)) :

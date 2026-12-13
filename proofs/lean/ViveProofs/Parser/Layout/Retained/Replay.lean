@@ -21,12 +21,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.toScopedBody
-  ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
-    body.logical = some exits
-
-theorem AuthoredAt.metadata (source : AuthoredAt capturedText file codes row h body) :
-    ∃ mode ns exits, h.exits mode ns = .ok exits ∧ body.logical = some exits :=
-  ⟨_,_,source.ambientExits⟩
+  ambientExits : h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
     ∃ row h, AuthoredAt capturedText file (h.collections (codes h) s.environment.shapes capturedText.names.types) row h s.body := by
@@ -48,8 +43,8 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
     surroundings of the forward pass. -/
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
   let exits ← h.exits h.arithmetic h.qualifier
-  let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes
-    (Frame.Logical.bodyCalls ctx.calls ctx.sites) (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
+  let ds ← Frame.lower ctx.path ctx.file h.declaration {body with logical := exits} s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+    (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h)
   return (s.appendFrame ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
@@ -80,11 +75,10 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     (mode : h.arithmetic = ambient capturedText.text row.number)
     (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
-      let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
-        (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
+      let ds ← Frame.lower ctx.path ctx.file h.declaration body s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
+        (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h)
       return (s.appendFrame ds,row.after.extent (indented row).2)) := by
-  obtain ⟨e,read,ok⟩ := source.ambientExits
-  rw [source.step headers sites chosen,run,mode,ns,read,ok]
+  rw [source.step headers sites chosen,run,mode,ns,source.ambientExits]
   rfl
 
 end ViveProofs.Parser.Layout.Retained

@@ -147,7 +147,7 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
     body
 
 private def openInputs : Read Unit := do
-  if let some l := (← read).source.body.logical then l.openings.forM namePlace
+  (← read).source.body.logical.openings.forM namePlace
 
 def interpret (flow : List Flow) : Read Unit :=
   match flow with
@@ -185,7 +185,7 @@ def interpret (flow : List Flow) : Read Unit :=
             simp at h
             omega
           let result := match commands with
-            | [.atom word] => Surface.Frame.literalResults? ctx.exits? (word.cursor ctx)
+            | [.atom word] => Surface.Frame.literalResults? ctx.exits (word.cursor ctx)
             | _ => none
           arms := arms.push (Arm.mk pattern (interpret commands) result)
         | _ => throw "expected a case arm"

@@ -86,10 +86,9 @@ theorem repeat_recorded {op : Operation} {ctx : Context}
   · contradiction
 
 private theorem supplied_window {op : Operation} {given : Option (Written op)}
-    (source : op.windows? = some terms) (read_ : ((supplied op true fs).run ctx).run s = .ok ((args,given),t)) :
+    (source : op.windows? = some terms) (read_ : ((supplied op fs).run ctx).run s = .ok ((args,given),t)) :
     ∃ w, given = some w := by
   unfold supplied at read_
-  simp only [↓reduceIte] at read_
   split at read_
   · obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok read_
     cases eq
@@ -99,15 +98,13 @@ private theorem supplied_window {op : Operation} {given : Option (Written op)}
     cases fail
 
 private theorem actuals_window {op : Operation} {row : Actuals op}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (source : op.windows? = some terms)
     (read_ : ((actuals site op target).run ctx).run s = .ok (row,t)) : ∃ w, row.windows? = some w := by
   unfold actuals at read_
   obtain ⟨⟨sig,t'⟩,_,next⟩ := Core.Result.bind_ok read_
   obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next
-  rw [logical] at origin
   obtain ⟨v,rfl⟩ := supplied_window source origin
   dsimp only at after_
-  simp only [logical,↓reduceIte] at after_
   cases sig with
   | none => cases after_; exact ⟨v,rfl⟩
   | some _ =>
@@ -117,11 +114,11 @@ private theorem actuals_window {op : Operation} {row : Actuals op}
     exact ⟨v,rfl⟩
 
 private theorem invoke_window {op : Operation}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (source : op.windows? = some terms)
     (read_ : ((invoke site op target edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = target ∧ p.args.written = terms := by
   obtain ⟨⟨args,_⟩,origin,rest⟩ := Core.Result.bind_ok read_
-  obtain ⟨w,got⟩ := actuals_window logical source origin
+  obtain ⟨w,got⟩ := actuals_window source origin
   obtain ⟨⟨_,state⟩,_,choice⟩ := Core.Result.bind_ok rest
   simp only [got] at choice
   obtain ⟨⟨a,_⟩,_,more⟩ := Core.Result.bind_ok choice
@@ -133,13 +130,13 @@ private theorem invoke_window {op : Operation}
 
 /-- An explicit invocation records its parsed window expressions. -/
 theorem window_recorded {op : Operation} {ctx : Context}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
+    (source : op.windows? = some terms)
     (explicit : op.invokes = true)
     (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
   rw [perform_run] at read_
   unfold performIn at read_
-  simp [explicit,logical,source] at read_
-  exact invoke_window logical source read_
+  simp [explicit,source] at read_
+  exact invoke_window source read_
 
 end Vive.Compiler.Correspondence.Framed

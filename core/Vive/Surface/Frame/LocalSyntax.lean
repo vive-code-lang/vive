@@ -27,12 +27,6 @@ def localHead (c : Cursor) : LocalHead := Id.run do
   if !placeName head || Logical.Calls.reserved.contains head then return .other
   return typed.elim .tuple .typed
 
-/-- A physical frame can also declare a local table of byte descriptors. -/
-def localInitializer : Parse Expr := do
-  if !(← get).logicalFrame && (← peek).text == "[" then
-    return ← Surface.Parser.brackets valueExpression
-  valueExpression
-
 def localAnnotation : Parse (Option String) := do
   if ← Surface.accept ":" then some <$> declaredWord [",",";","=",":="] else pure none
 
@@ -57,10 +51,10 @@ def localGroup (compact : Bool) : Parse LocalGroup := do
     let name ← parseName
     let ty ← localAnnotation
     Surface.expect ":="
-    return ⟨name,[],ty,some (← localInitializer),true⟩
+    return ⟨name,[],ty,some (← valueExpression),true⟩
   let (first,rest) ← localNames parseName
   let ty ← localAnnotation
-  let initial ← if compact then Surface.expect ":=" *> (some <$> localInitializer) else pure none
+  let initial ← if compact then Surface.expect ":=" *> (some <$> valueExpression) else pure none
   return ⟨first,rest,ty,initial,false⟩
 
 end Vive.Surface.Frame

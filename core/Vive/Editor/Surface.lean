@@ -98,7 +98,7 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
   let named := fun (arg : Bool × Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
   let expand := Frame.namedRange site.paren args fields (fun arg => Frame.rangeArgument arg.2) named
     fun gap omitted labels => Frame.placeOverrides omitted labels key (fun _ => pure gap)
-  let (mapped,_) ← (expand.finish {cursor := a.cursor,signature := default,file := none}).toOption
+  let (mapped,_) ← (expand.finish {cursor := a.cursor,signature := default,file := none,logical := default}).toOption
   mapped.findIdx? Prod.fst
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do

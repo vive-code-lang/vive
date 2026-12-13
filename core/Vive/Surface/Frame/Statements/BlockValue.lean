@@ -19,7 +19,7 @@ def yieldValue (t : Token) : Compile Unit := do
     expect ";"
     return ← emitFailure t.toSite
   match target with
-  | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail")) (← get).logical.get!
+  | .exit ok => logicalExit (t.toSite.token (if ok then "return" else "fail")) (← get).logical
   | .slot place? join keep =>
     let value ← syntaxP resultOperand
     expect ";"

@@ -103,7 +103,7 @@ def withProjection (index : Slices.Index) (q : CheckedProc)
     (read : Proc → SourceLookup → Result (Option Frame.Source)) : Result (Option Frame.Source) := do
   let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))
   let some orig := b.original? | return some {
-    signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params}
+    signature := default,body := default,slice? := some b,params := b.worker.params}
   return (← read orig (.projected q.decl.origin b)).map fun s => {s with slice? := some b}
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/

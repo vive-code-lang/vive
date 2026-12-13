@@ -39,7 +39,7 @@ def logicalEntry (file : Option String) (modifier : List String) : Parse Entry :
 
 def physicalEntry (modifier : List String) (d : Declaration) : Entry :=
   let header := {d.header with content := modifier ++ d.header.words}
-  {declaration := {header,procedure := some d.procedure},body := some {tokens := d.body}}
+  {declaration := {header,procedure := some d.procedure},body := some {tokens := d.body, logical := default}}
 
 def directiveEntry (file : Option String) (modifier : List String) : Parse Entry := do
   let d ← Data.dataDeclaration file modifier

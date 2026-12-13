@@ -24,7 +24,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
         else if NumericTables.starts d.words then NumericTables.expand d
         else Surface.Frame.elaborateDeclaration env.calls env.shapes d
       | some body =>
-        Surface.Frame.lower path p.unit.file d body.tokens body.logical (members := body.members)
+        Surface.Frame.lower path p.unit.file d body
           (shapes := env.shapes) (calls := calls) (tables := env.tables)
     let (seen,group) := if body?.isSome then helpers.collect group else (helpers,group)
     helpers := seen
