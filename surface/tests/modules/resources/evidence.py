@@ -3,6 +3,8 @@ import copy
 import json
 from pathlib import Path
 
+from surface.tests.retained_evidence.core_source import frozen
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 
@@ -29,7 +31,7 @@ def validate(evidence):
                 grants += [dict(id=label+'-'+kind, stdout_empty=True)
                            for kind in ('ungranted', 'wrong-grant')]
     for case in refusals:
-        count = 1 if 'append' in case else (HERE/case['target']).read_text().count(case['replace'][0])
+        count = 1 if 'append' in case else frozen(evidence['freeze_commit'], HERE / case['target']).count(case['replace'][0])
         assert count > 0
         transforms.append(dict(id=case['id'], target=case['target'],
             action='append' if 'append' in case else 'replace-all', occurrences=count,

@@ -2,7 +2,16 @@
 
 Byte and token measurements use the original captured text.
 """
+from functools import cache
 import re
+import subprocess
+
+
+@cache
+def frozen(revision, path):
+    """Read a fixture as it stood when the original observations were recorded."""
+    return subprocess.check_output(['git', 'show', f'{revision}:./{path.name}'],
+                                   cwd=path.parent, text=True)
 
 
 def declarations(source):

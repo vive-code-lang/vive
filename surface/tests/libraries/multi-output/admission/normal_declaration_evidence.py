@@ -1,5 +1,5 @@
 """Check normal declaration admission and unchanged singleton refusal literals."""
-from surface.tests.retained_evidence.core_source import declarations
+from surface.tests.retained_evidence.core_source import declarations, frozen
 import json
 from pathlib import Path
 import re
@@ -16,7 +16,8 @@ def validate(data):
         assert re.fullmatch('[0-9a-f]{40}', data[key])
     corpus = json.loads((HERE / 'declarations.json').read_text())['cases']
     singletons = HERE.parent.parent / 'singletons'
-    original = (singletons / 'program.vive').read_text()
+    original = frozen(data['base_contract_freeze'], singletons / 'program.vive')
+    singleton_provider = declarations(frozen(data['base_contract_freeze'], singletons / 'library.vive'))
     rejected = json.loads((singletons / 'cases.json').read_text())['rejected']
     commands = {r['label']: r for r in data['commands']}
     assert len(commands) == len(data['commands']) == 164
@@ -93,7 +94,7 @@ def validate(data):
             reply = json.loads(command(name + '-' + action, [*argv, '--core-library', provider,
                 '--core-query', 'compiled', '--lake', '$LAKE'], 2))
             assert row['reply'] == reply and reply['diagnostic']['code'] == 'S_LIBRARY'
-            assert row['source'] == expected_source and declarations(row['provider']) == (singletons / 'library.vive').read_text()
+            assert row['source'] == expected_source and declarations(row['provider']) == singleton_provider
             assert row['output_publications'] == 0
             counts['singleton_refusals'] += 1
     assert wanted == set(artifacts) and used == set(commands)

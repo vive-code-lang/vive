@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .candidate_sources import read
+from surface.tests.retained_evidence.core_source import frozen
 
 HERE = Path(__file__).resolve().parent
 LIBRARIES = HERE.parents[1]
@@ -70,7 +71,7 @@ def families():
         rows.append(dict(id='singleton-' + str(i), entry=case['entry'], inputs=case['inputs'],
                          ok=expected['status'] == 'returned', words=expected.get('words', []), fault=None))
     result.append(dict(id='legacy-singletons', profile='singletons', freeze='existing-frozen-corpus',
-        source=(singleton / 'program.vive').read_text(), provider=(singleton / 'library.vive').read_text(),
+        source=frozen('fb5e040c', singleton / 'program.vive'), provider=frozen('fb5e040c', singleton / 'library.vive'),
         dependencies={}, width=2, cases=rows, manual=None))
     return result
 
