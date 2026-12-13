@@ -115,6 +115,14 @@ def bodyRows (lines : Array String) (first : Nat) : List ExpandedRow :=
   (lines.toList.zipIdx first).filterMap fun (text,number) =>
     if !FamilyBody.content text then none else some {text,origin:={number}}
 
+/-- Raw directives in a projected fragment keep the same selector
+    origins as statement fragments, including forwarded operands. -/
+def fragmentScope (codes : Codes) (source : Expansion) : Codes :=
+  {codes with definition? := fun t => do
+    let row ← source.sites[t.sourceLine-1]?
+    let owner ← row.module? t.sourceColumn
+    codes.declaration? owner}
+
 /-- Resolve one contribution after substituting its enclosing loop. Project
     the fragment's own loops over its physical rows, reporting a malformed
     body at its authored site. Generated members identify their invocation. -/
@@ -123,7 +131,8 @@ def contribution (grouped : Bool) (path : String) (families : TemplateScope) (co
   let prepared : FamilyPass.Prepared := ⟨families,{},false,(row :: body).toArray,Thunk.pure (.ok codes)⟩
   let some source ← FamilyFragment.finish path prepared | return #[row]
   let lines := (source.source.splitOn "\n").toArray
-  let members_ ← (emit grouped codes path lines {} 2 (bodyRows lines 1) #[]).mapError (source.locateError (some path))
+  let members_ ← (emit grouped (fragmentScope codes source) path lines {} 2 (bodyRows lines 1) #[]).mapError
+    (source.locateError (some path))
   return members_.map fun r => {text:=r.text,origin:={number:=row.origin.number}}
 
 /-- Bind each supplied block to its own invocation after the outer table

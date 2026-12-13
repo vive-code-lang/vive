@@ -2153,7 +2153,10 @@ preceding `if` at the same indentation. Only the selected body emits
 rows or evaluates nested directives. The resulting members determine
 the ordinals, lookup and C header. A changed input can cause a previously
 excluded member to enter the catalog. These rules also apply when the
-input comes from a compiled package. [Derived catalog](../SYNTAX.md#derive-a-catalog)
+input comes from a compiled package. A fragment's literal selectors
+read its defining file's codes and tables. A selector supplied through
+an argument keeps the caller's scope.
+[Derived catalog](../SYNTAX.md#derive-a-catalog)
 
 In a projected row, `(alias_{member} member)` names two entries with the same cells. The compiler substitutes the loop bindings and expands each group before sorting. Place `order by name` before the first member row, after any schema, to sort the expanded rows lexically by member name before the compiler assigns values. Duplicate names are errors. Name lookup, lookup by a byte column, static iteration and the C header all use this final order. [Combining code families](../../core/design/packages.md#derive-a-lookup-from-several-code-families)
 

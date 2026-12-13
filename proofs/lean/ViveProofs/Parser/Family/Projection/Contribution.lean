@@ -25,8 +25,8 @@ theorem physical_member (h : row ∈ bodyRows lines 1) :
   simp [Nat.add_comm]
 
 def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
-  r = parent ∨ ∃ src : String, ∃ ys : List ExpandedRow,
-    Rows grouped codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
+  r = parent ∨ ∃ src : Vive.Surface.Frame.Expansion, ∃ ys : List ExpandedRow,
+    Rows grouped (fragmentScope codes src) path (physical src.source) {} none 2 (bodyRows (physical src.source) 1) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
 theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
@@ -45,7 +45,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     have eq' : raw.toList = ys := eq
     rw [Array.toList_map,eq'] at mem
     obtain ⟨y,hit,rfl⟩ := List.mem_map.mp mem
-    exact .inr ⟨src.source,ys,rows,y,hit,rfl⟩
+    exact .inr ⟨src,ys,rows,y,hit,rfl⟩
 
 private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes rs acc = .ok out)
     (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, FragmentPiece grouped path codes item r := by
