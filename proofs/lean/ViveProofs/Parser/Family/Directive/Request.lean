@@ -50,7 +50,7 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
       Action.binding key text = d
   | "if" =>
     ∃ n, Layout.Static.NamedValue books path (operands env ts 2) ts[0]!.toSite n ∧
-      Action.rows (whenEnabled (n != 0)) (some (n != 0)) = d
+      n.boolean ∧ Action.rows (whenEnabled (n.number != 0)) (some (n.number != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d
   | "for" => ∃ f, Loop books path ts env f ∧ Action.rows f none = d
@@ -71,7 +71,8 @@ theorem read_iff {d : Action} :
   unfold Starts
   split
   all_goals simp only [Layout.bind_result,Prod.exists,Layout.Static.binder_iff,loop_iff,
-    Layout.Static.initializer_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
+    Layout.Static.initializer_iff,Layout.Static.named_iff,Layout.Static.condition_iff,
+    and_assoc,exists_and_left,exists_eq_left',pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
   simp [Layout.Static.otherwise_iff,finish_iff]
 

@@ -1,4 +1,2 @@
-module checked_division_example;
-pub domain Count = 0..18446744073709551615;
-pub quotient(a:Count,b:Count)->Count { return a / b; }
-pub remainder(a:Count,b:Count)->Count { return a % b; }
+pub fn quotient(a b:word):word => a / b
+pub fn remainder(a b:word):word => a % b

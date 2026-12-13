@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Emission.Arm
+import ViveProofs.Parser.Layout.Emission.Form
 import ViveProofs.Parser.Layout.Emission.Inline
 import ViveProofs.Parser.Priority
 
@@ -9,7 +9,7 @@ import ViveProofs.Parser.Priority
     destination, operator and operand together. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (Emission Ending emit inlineStatement?)
+open Vive.Surface.Frame.Logical.Layout (Emission Ending emitStatement emit inlineStatement?)
 open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
@@ -51,16 +51,11 @@ theorem updated (ts : Array Token) : (tableUpdate ts).toList = ordinary ts := by
 def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
   match form with
   | .handler i => out.toList = recoveryTokens ts i
-  | .assignment i => Conditional.Arms (body ts i) (ts.extract 0 (i+1)) out
-  | .result => Conditional.Arms ts #[ts[0]!.toSite.token "return"] out
+  | .assignment i => Conditional.Arms (ts.extract (i+1) ts.size) (ts.extract 0 (i+1)) out
   | .transfer i => out.toList = transferTokens ts i
-  | .alternatives i keys => out.toList = keyCases ts i keys
-  | .arm i true => out.toList = pattern ts i
-  | .arm i false => MatchArm ts i out
   | .plain _ => out.toList = ordinary ts
 
 def endOf (ts : Array Token) : Form → Ending
-  | .arm _ true => .block ts[0]!
   | .plain true => if ts[0]!.text = "using" ∧ ¬ StoredHeader ts then .binding ts[0]! else .block ts[0]!
   | .plain false => if ts.back!.text = ":" then .complete else .semi ts[0]!.toSite
   | _ => .complete
@@ -80,13 +75,7 @@ theorem spell_iff : spell path ts form = .ok e ↔ Output ts form e := by
   cases form with
   | handler i => rw [spell,immediate]; simp [Output,Tokens,endOf,handler,recoveryTokens]
   | assignment i => rw [spell,awaited,Conditional.arms_iff]; rfl
-  | result => rw [spell,awaited,Conditional.arms_iff]; rfl
   | transfer i => rw [spell,immediate]; simp [Output,Tokens,endOf,exit,transferTokens]
-  | alternatives i keys => rw [spell,immediate,alternatives_eq]; rfl
-  | arm i open_ =>
-    cases open_
-    · rw [spell,awaited,caseBody_iff]; rfl
-    · rw [spell,immediate,caseHead_eq]; rfl
   | plain open_ =>
     rw [spell,immediate,updated]
     cases open_ <;> simp [Output,Tokens,endOf,ending,Bool.eq_false_iff,storedHeader_iff]
@@ -97,17 +86,36 @@ def Simple (ts : Array Token) (deep : Bool) (e : Emission) :=
 private theorem read_iff : read path ts deep = .ok e ↔ Simple ts deep e := by
   simp only [Frame.Logical.Layout.Line.read,Simple,←classify_iff,exists_eq_left',spell_iff]
 
-def Emitted (ts : Array Token) (deep : Bool) (e : Emission) :=
+def Statement (ts : Array Token) (deep : Bool) (e : Emission) :=
   ((∀ i, ¬Child ts deep i) ∧ Simple ts deep e) ∨
     ∃ i child, Child ts deep i ∧ Simple (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
 
-theorem emit_iff : emit path ts deep = .ok e ↔ Emitted ts deep e := by
-  unfold emit Emitted
+theorem statement_iff : emitStatement path ts deep = .ok e ↔ Statement ts deep e := by
+  unfold emitStatement Statement
   simp only [←child_iff,←read_iff (path:=path),←enclose_iff (path:=path)]
   cases inlineStatement? ts deep with
   | none => simp
   | some i =>
     cases h : read path (ts.extract (i+1) ts.size) false <;> simp [h,bind,Except.bind]
+
+def Arm (ts : Array Token) (i : Nat) (e : Emission) :=
+  if i+1 < ts.size then
+    ∃ child, Statement (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
+  else e.tokens.toList = pattern ts i ∧ e.ending = .block ts[0]!
+
+def Emitted (ts : Array Token) (deep : Bool) (e : Emission) :=
+  ((∀ i, ¬Arrow ts i) ∧ Statement ts deep e) ∨ ∃ i, Arrow ts i ∧ Arm ts i e
+
+theorem emit_iff : emit path ts deep = .ok e ↔ Emitted ts deep e := by
+  unfold emit Emitted
+  simp only [←arrow_iff,←statement_iff (path:=path)]
+  cases arrow ts with
+  | none => simp
+  | some i =>
+    simp only [Option.some.injEq,exists_eq_left',Arm,←statement_iff (path:=path),←enclose_iff (path:=path)]
+    split
+    · cases h : emitStatement path (ts.extract (i+1) ts.size) false <;> simp [h,bind,Except.bind]
+    · rw [immediate,caseHead_eq]; simp
 
 theorem Emitted.unique (a : Emitted ts deep e) (b : Emitted ts deep f) : e = f :=
   Except.ok.inj (((emit_iff (path:="")).mpr a).symm.trans (emit_iff.mpr b))

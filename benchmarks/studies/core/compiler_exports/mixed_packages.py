@@ -48,7 +48,7 @@ def worker_placement(work, runner, rounds, calls):
             for name in (*roots,'less'):
                 language=('surface' if name=='less' else 'core') if arm=='mixed' else arm
                 files[language].append(name+'-'+language[0]+'.vive')
-            (project/'vive.toml').write_text('[package]\nname="comparisons"\nversion="1"\n'
+            (project/'vive.toml').write_text('[package]\nlanguage="1"\nname="comparisons"\nversion="1"\n'
                 '[[module]]\nname="ordering"\ninterface="api.vive"\n'
                 +''.join(f'{lang}={json.dumps(paths)}\n' for lang,paths in files.items())
                 +'[exports]\n'+''.join(f'"ordering.{n}"="vive_{n}"\n' for n in roots))
@@ -143,7 +143,7 @@ def main():
                     client=area/('client-'+layout)
                     client.mkdir()
                     (client/'client.vive').write_text('import packet\nproc root in input:bytes val index:word answer?:word ok = answer err =\n  call packet.valid input index answer ?\n  return ok\nend\n')
-                    (client/'vive.toml').write_text('[package]\nname="client"\nversion="1"\n[[module]]\nname="app"\ncore=["client.vive"]\n[dependencies]\npackets={artifact="../'+archive.name+'"}\n[exports]\n"app.root"="vive_packet_accept"\n')
+                    (client/'vive.toml').write_text('[package]\nlanguage="1"\nname="client"\nversion="1"\n[[module]]\nname="app"\ncore=["client.vive"]\n[dependencies]\npackets={artifact="../'+archive.name+'"}\n[exports]\n"app.root"="vive_packet_accept"\n')
                     libraries[arm,layout]=build('build-'+layout,directory=client)
             for layout in ('source','opaque','visible'):
                 a,b=[instructions(libraries[arm,layout],work/'instructions') for arm in ('surface','core')]

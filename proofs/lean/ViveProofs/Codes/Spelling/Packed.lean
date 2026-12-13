@@ -38,7 +38,7 @@ theorem packed_literal (words : Array Nat) (width : Nat) :
       .ok (words.toList.flatMap fun n => octets width n.toUInt64).toArray := by
   apply decode_iff.mpr
   let data := words.toList.flatMap fun n => octets width n.toUInt64
-  refine ⟨data.flatMap escaped ++ ['"'],?_,literal_body data⟩
+  refine .binary ?_ (literal_body data)
   unfold BytePool.words
   rw [←Array.foldl_toList]
   change (_ : String).toList ++ ['"'] = _

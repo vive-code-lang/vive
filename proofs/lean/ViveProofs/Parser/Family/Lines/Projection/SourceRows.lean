@@ -102,11 +102,17 @@ private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Sou
   | none => exact ok
   | some img => exact located img ok
 
+private theorem publicWords (row : Vive.Source.Headers.HeaderRow) :
+    Written (Vive.Source.catalogWords row.slice) := by
+  unfold Vive.Source.catalogWords
+  exact fun _ mem => header_words row _ (List.mem_of_mem_drop mem)
+
 theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   unfold codeHeaders
   dsimp only
   apply Array.foldl_induction (fun _ (s : Vive.Surface.Frame.Codes × Vive.Surface.Frame.ColumnTypes) => Books s.1) init
   intro i codes inv
+  generalize rows[i] = row
   dsimp only [Id.run]
   split
   · split <;> exact inv
@@ -125,7 +131,7 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   refine declared inv ?_ dec
   apply remapped
   refine expandedMembers (annotated (codeDeclaration_rows ?_ read))
-  exact header_words rows[i]
+  exact publicWords row
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)
@@ -137,6 +143,9 @@ private theorem module_books {m : Vive.Source.Module}
   apply forIn_inv loop (fun x => Books x.2.1) init
   intro d mem x b inv run
   dsimp only at run
+  split at run
+  · cases run; exact inv
+  simp only [pure_bind] at run
   split at run
   case' isTrue code =>
     obtain ⟨q,qual,run⟩ := bind_ok run

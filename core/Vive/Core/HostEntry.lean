@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.ExitMasks
+import Vive.Analysis.NameIndex
 
 /-! Public procedure admission shared by the reference machine and native bindings. -/
 namespace Vive.Core
@@ -29,6 +30,28 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
 
 theorem Proc.withHostExit_eq (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) :
     d.withHostExit ok width read = read (d.liveOnExit ok) := rfl
+
+/-- The union has storage order. Each exit lists the values in caller order. -/
+structure HostResults where
+  fields : List (Slot × Nat)
+  yes : List (Slot × Nat)
+  no : List (Slot × Nat)
+
+/-- A physical interface selects vacant places in formal order. For a
+    logical call, the mask lists retained inputs followed by the authored
+    payload. A returned take also needs publication if it arrived by value. -/
+def Proc.hostResults (d : Proc) (vacant : List (Slot × Nat))
+    (byValue : Ty → Bool := Ty.isScalar) : HostResults :=
+  let taken := d.takenInputs?.getD []
+  let candidates := if taken.isEmpty then vacant else
+    Analysis.withMembers d.args.length taken fun move =>
+      d.args.zipIdx.filter fun (s,_) => !s.live || (move s.name && byValue s.ty)
+  d.withExitMasks candidates.length fun yes no =>
+    let fields := candidates.filter fun (s,_) => yes s.name || no s.name
+    if d.takenInputs?.isSome && !fields.tail.isEmpty then
+      let named := Analysis.NameIndex.first (fun (s,_) => s.name) fields
+      ⟨fields,d.yes.filterMap named.get,d.no.filterMap named.get⟩
+    else ⟨fields,fields.filter (yes ·.1.name),fields.filter (no ·.1.name)⟩
 
 /-- The C status ABI publishes results on success. -/
 def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do

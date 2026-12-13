@@ -31,9 +31,8 @@ theorem Header.span (h : Header file marks s x t) : Span s t := by obtain ⟨_,s
 
 def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array Token) (t : Cursor) :=
   if h.expression.isEmpty then
-    ∃ tokens, Body s tokens t ∧ ∃ assigned, Frame.Logical.AssignmentRules.braced path tokens = .ok assigned ∧
-      ∃ ordered, Layout.ResultRules.Expansion assigned true ordered ∧
-      ∃ bound, Frame.Logical.InputGroup.bind path h ordered true = .ok bound ∧
+    ∃ tokens, Body s tokens t ∧
+      ∃ bound, Frame.Logical.InputGroup.bind path h tokens true = .ok bound ∧
       Frame.Logical.normalizeBody path (Frame.Logical.markedInputs bound) = .ok body
   else
     (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared h ∧
@@ -41,10 +40,10 @@ def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array T
 
 theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s body t := by
   unfold Tail Frame.logicalBody
-  split <;> simp [body_iff,Layout.bind_result,Layout.expression_iff,Layout.ResultRules.expansion,lift_iff,and_assoc,exists_and_left]
+  split <;> simp [body_iff,Layout.bind_result,Layout.expression_iff,lift_iff,and_assoc,exists_and_left]
   · constructor
-    · rintro ⟨ts,_,read,assigned,a,o,r,b,bind,norm,rfl⟩; exact ⟨ts,read,assigned,a,o,r,b,bind,norm⟩
-    · rintro ⟨ts,read,assigned,a,o,r,b,bind,norm⟩; exact ⟨ts,t,read,assigned,a,o,r,b,bind,norm,rfl⟩
+    · rintro ⟨ts,_,read,b,bind,norm,rfl⟩; exact ⟨ts,read,b,bind,norm⟩
+    · rintro ⟨ts,read,b,bind,norm⟩; exact ⟨ts,t,read,b,bind,norm,rfl⟩
   · intro _
     constructor
     · rintro ⟨v,body,done,eq⟩
@@ -59,9 +58,9 @@ theorem Tail.span (h : Tail path hdr s body t) : Span s t := by
   · rw [←h.2.2]; exact .advance
 
 inductive Logical (file : Option String) (marks : List String) (s : Cursor) : Entry → Cursor → Prop
-  | provider (head : Header file marks s h u) (external_ : h.declaration.words.head? = some "foreign")
+  | provider (head : Header file marks s h u) (external_ : h.declaration.words.head? = some "extern")
       (stop : (token u).text = ";") : Logical file marks s {declaration := h.declaration} (advance u)
-  | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "foreign")
+  | procedure (head : Header file marks s h u) (local_ : h.declaration.words.head? ≠ some "extern")
       (tail : Tail s.path h u body t) (exits : Headers.Exits h .checked "" out) :
       Logical file marks s {declaration := h.declaration,body := some ⟨{tokens := body},some out⟩} t
 
@@ -82,9 +81,9 @@ theorem Logical.span (h : Logical file marks s x t) : Span s t := by
   | procedure head _ tail => exact head.span.trans tail.span
 
 inductive Directive (file : Option String) (marks : List String) (s : Cursor) : Entry → Cursor → Prop
-  | raw (header : Directives.Directive file marks s d t) (plain : d.words.head? ≠ some "foreign") :
+  | raw (header : Directives.Directive file marks s d t) (plain : d.words.head? ≠ some "extern") :
       Directive file marks s {declaration := d} t
-  | foreign (header : Directives.Directive file marks s d t) (marker : d.words.head? = some "foreign")
+  | foreign (header : Directives.Directive file marks s d t) (marker : d.words.head? = some "extern")
       (valid : CoreSyntax.Header.Foreign d.words binding) :
       Directive file marks s {declaration := {d with procedure := some binding.procedure}} t
 

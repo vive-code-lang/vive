@@ -24,7 +24,7 @@ def Issued (hop : Hop) :=
     Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot hop.child
 
 structure Edge (path : String) (fs : Context) (active : Active) (hop : Hop) : Prop where
-  invoked : Called hop.caller active
+  invoked : Invokes hop.caller
   use : Call path fs hop.caller active hop.use
   row : Issued hop
 
@@ -68,7 +68,7 @@ theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     | leaf _ rest | branch _ _ rest => exact ih rest
 
 theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) :
-    rs[j]? = some p ∧ Chain path fs (activeAt fs (n+j)) p hs r := by
+    rs[j]? = some p ∧ Chain path fs (activeAt (n+j)) p hs r := by
   induction at_ generalizing n rs with
   | leaf =>
     cases h with | next root _ => cases root; exact ⟨rfl,.nil⟩

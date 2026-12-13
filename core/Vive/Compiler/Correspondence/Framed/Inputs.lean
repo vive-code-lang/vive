@@ -111,7 +111,6 @@ structure Input where
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
   indexReads : Array (Read String) := #[]
-  checked? : Option (String → Read String) := none
   hint? : Option (Bool → Read String) := none
   resultPath? : Option (ResultPath Input) := none
   borrowed? : Option Input := none
@@ -163,7 +162,6 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
   if !checked then return ← arg.readAs (some dst)
   let some target ← typeOf dst | return ← arg.readAs (some dst)
   unless (← read).source.environment.shapes.checkedPayload target arg.term do return ← arg.readAs (some dst)
-  if let some receive := arg.checked? then return ← receive dst
   if arg.term matches .name .. | .field .. | .index .. then
     if (← arg.typeHint) == target then return ← arg.readAs (some dst)
   let hint := if arg.term matches .call .. | .propagate .. then some target else none

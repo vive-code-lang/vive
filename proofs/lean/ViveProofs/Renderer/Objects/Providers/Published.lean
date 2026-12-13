@@ -59,7 +59,7 @@ theorem issued_source {r : Exports.Request} (ok : r.emit p root = .ok product) :
 /-- An observable service declares the same provider prototypes as a
     standalone native function. The host still supplies their definitions. -/
 theorem service (request : Vive.Compiler.Service.Prepared) (made : request.render = .ok unit) :
-    ∃ ps, checkForeignSymbols request.lowering "main" true = .ok ps ∧
+    ∃ ps, checkForeignSymbols request.lowering "main" = .ok ps ∧
       ∀ row ∈ ps, foreignPrototype row.1 row.2 ∈ unit.declarations := by
   cases request
   obtain ⟨ps, checked, rendered⟩ := Result.bind_ok made

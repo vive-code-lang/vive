@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers.Render
+import Vive.Source.HeaderKinds
 import Vive.Source.PathLiteral
 import Vive.Identifier.Fresh
 import Vive.Surface.Export.Body
@@ -57,7 +58,7 @@ private def writeWords (result? : Option String) (words : List String) (text : S
 
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
   if (Frame.TypeNames.declared? d).isSome then return writeWords name d.nominalWords text
-  let words := match d.header.words with
+  let words := match sourceHeader d.header.words with
     | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
     | "providers" :: paths => "providers" :: paths.map PathLiteral.render
     | other => other

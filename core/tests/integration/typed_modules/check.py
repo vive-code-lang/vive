@@ -330,6 +330,7 @@ def table_frame(work):
     package = work / 'frame'
     package.mkdir()
     (package/'vive.toml').write_text("""[package]
+language = "1"
 name = "frame"
 version = "1"
 [[module]]

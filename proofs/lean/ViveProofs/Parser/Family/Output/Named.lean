@@ -30,15 +30,15 @@ def enclosed (line : Nat) (prior from_ final after_ : ArithmeticMode) (body : Li
   (marks line prior from_ ++ body) ++ marks line final after_
 
 def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
-  ∃ body final, Instance u "" body ∧ current u.initialMode body final ∧
-    rows = enclosed line prior u.initialMode final (u.after?.getD prior) body
+  ∃ body final, Instance u "" body ∧ current u.family.arithmetic body final ∧
+    rows = enclosed line prior u.family.arithmetic final prior body
 
 private theorem instance_iff {u : Use} :
     copy (fun i => u.family.expandRow i u.bindings "" u.keys u.privateRoots) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
   copy_iff named_row
 
 /-- Both flat copies and loop expansion run in the definition's mode,
-    then select the caller's requested mode at the invocation site. -/
+    then restore the caller’s mode. -/
 theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List ExpandedRow → Prop}
     (read : ∀ {mid}, run = .ok mid ↔ ∃ body, made body ∧ Flow (s.selectMode line first) body mid) :
     (run >>= fun mid => pure (mid.selectMode line after_)) = .ok t ↔
@@ -67,12 +67,12 @@ theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List Expa
 theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmetic rows ∧ Flow s rows t :=
   enclosed_iff instance_iff
 
-theorem caller_mode (h : named u line s = .ok t) : t.arithmetic = u.after?.getD s.arithmetic := by
+theorem caller_mode (h : named u line s = .ok t) : t.arithmetic = s.arithmetic := by
   obtain ⟨mid,_,eq⟩ := Vive.Core.Result.bind_ok h
   cases eq
   exact switch_mode mid line _
 
-theorem Named.caller_mode (h : Named u line prior rows) : current prior rows (u.after?.getD prior) := by
+theorem Named.caller_mode (h : Named u line prior rows) : current prior rows prior := by
   let s : Buffer := {arithmetic:=prior}
   let t := rows.foldl Buffer.add s
   have flow : Flow s rows t := flow_iff.mp rfl

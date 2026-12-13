@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../../../core/std/owned_vector.vive
+methods vector_truncate
 record Pair repr C left right:u32 derive copy forget
 record Span repr C start pick:word value:Pair derive copy forget
 

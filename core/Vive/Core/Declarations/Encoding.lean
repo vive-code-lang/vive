@@ -53,6 +53,10 @@ def requirement (explain : Bool) (use : Requirements.Use) : Value :=
     | some app => ("kind", encode "selectedCall") :: application app
     | none => match use.goal with
       | .property kind t => [("kind", encode kind.name), ("type", encode t)]
+      | .integerLimit ty limit => ("type", encode ty) :: match limit with
+        | .unrestricted => [("kind", encode "integerWidth")]
+        | .operand n => [("kind", encode "integerOperand"), ("value", encode n)]
+        | .stored n => [("kind", encode "integerValue"), ("value", encode n)]
       | .bytePlain t => [("kind", encode "bytePlain"), ("type", encode t)]
       | .binding app => ("kind", encode "binding") :: application app "method"
       | .restricted app policy =>
@@ -75,6 +79,7 @@ instance : Encode Procedure := ⟨fun p => object <|
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
   (if p.deadlockFree then [("deadlockFree",encode true)] else []) ++
+  (if p.spawn then [("effects",encode ["spawn"])] else []) ++
   optional "methodBindings" p.methodBindings? ++
   optional "interface" (p.interfaceMember?.map fun m =>
     object [("name",encode m.protocol),("method",encode m.name),("associated",encode (p.params.drop 1))]) ++

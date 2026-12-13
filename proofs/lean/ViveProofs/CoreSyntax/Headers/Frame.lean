@@ -12,46 +12,10 @@ open Vive.Surface.Frame (TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
 open Vive.Source.LocalNames (Scope)
 
-/-- A rewritten call has exactly one visible candidate. Record the
-    spelling and each absent alternative for incremental resolution. -/
-theorem openedCall (s : Vive.Surface.Frame.Callables) (changed : target ≠ name)
-    (result : s.prefixTarget shapes params name = .ok (target,misses)) :
-    ∃ hit absent,
-      (s.localTargets.prefixes.map (· ++ Vive.Source.Targets.name name)).partition s.contains = ([hit],absent) ∧
-      target = hit ++ name.drop (Vive.Source.Targets.name name).length ∧
-      misses = Vive.Source.Targets.name name :: absent := by
-  unfold Vive.Surface.Frame.Callables.prefixTarget at result
-  simp only [pure_bind] at result
-  split at result
-  · cases result; contradiction
-  split at result
-  · cases result; contradiction
-  generalize (s.localTargets.prefixes.map (· ++ Vive.Source.Targets.name name)).partition s.contains = pair at result ⊢
-  obtain ⟨hits,absent⟩ := pair
-  cases hits with
-  | nil => cases result; contradiction
-  | cons hit tail =>
-    cases tail with
-    | nil => cases result; exact ⟨hit,absent,rfl,rfl,rfl⟩
-    | cons _ _ => cases result
-
-/-- An explicit lexical binding wins over every opened family. -/
-theorem selectedType (s : TypeNames) (bound : s.bindings[name]? = some target) :
-    s.lookup? name = some target := by
-  simp [TypeNames.lookup?, bound]
-
-/-- Removing a binding for a generic parameter protects it from the
-    family lookup while the declaration is read. -/
-theorem shadowedType (s : TypeNames) (opened : s.prefixes.isEmpty = false) (name : String) :
-    (s.erase name).lookup? name = some name := by
-  apply selectedType
-  simp [TypeNames.erase, opened, TypeNames.insert]
-
-theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : s.bindings[name]? = none)
-    (first : s.provider? (a ++ name) = some x) (second : s.provider? (b ++ name) = some y)
-    (different : x ≠ y) : s.lookup? name = none := by
-  simp [Id.run, TypeNames.lookup?, TypeNames.opened?, TypeNames.selection, opened, unbound, first, second, different]
-  split <;> simp [Except.toOption]
+/-- Erasing the lexical binding for a generic parameter leaves its name unchanged. -/
+theorem shadowedType (s : TypeNames) (name : String) :
+    (s.erase name).lookup? name = none := by
+  simp [TypeNames.erase, TypeNames.lookup?]
 
 def start (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (localNames : Scope) (codes : Codes) : Context :=

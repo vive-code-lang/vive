@@ -10,16 +10,9 @@ namespace Vive.Surface.Frame
     evaluating a later operand could write that place. Compound values
     already have temporary storage. Edit, move and loan operands retain
     their identity across evaluation of the other arguments. -/
-private def namesScalar : Expr → Bool
-  | .name t => !t.isDecimal
-  | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
-  | .field .. => true
-  | .propagate _ e => namesScalar e
-  | .call n _ => wordConstructor n.text
-  | _ => false
-
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
-  unless later && namesScalar e do return src
+  unless later do return src
+  unless ← (← get).shapes.namesScalar callTarget e do return src
   let some ty ← placeType src | return src
   unless (← get).isScalar ty do return src
   let dst ← freshSlot ty
@@ -133,11 +126,10 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
       if key.1.toNat?.isNone then saved := saved.insert key offset
   return (bounds[0]!,bounds[1]!,saved)
 
-def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : WindowCaptures) : Compile (String × WindowCaptures) := do
+def windowCoordinates (eval : Expr → Compile String) (root : String) (first count : Expr)
+    (later : Bool) (saved : WindowCaptures) : Compile (String × String × WindowCaptures) := do
   let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
-  let (a,n,next) ← windowBounds eval first count later saved stride
-  return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
+  windowBounds eval first count later saved stride
 
 end Expressions
 

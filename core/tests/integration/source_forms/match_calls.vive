@@ -1,16 +1,15 @@
-places: word
-private fn tick(edit count)
+fn tick(edit count:word)
   count++
 
-private fn visit(edit count, op)
+fn visit(edit count:word, op:word)
   match op
-    0 => tick(edit count)?
-    1 => invoke tick(edit count)?
-    2 => guard count
+    0 => return tick(edit count)?
+    1 => tick(edit count)?
+    2 => guard count != 0
   count += 10
 
-fn caller n -> a b c
-  early = late = tested = n
+pub fn caller(n:word) -> a b c:word
+  early late tested:word := n
   visit(edit early, 0)?
   visit(edit late, 1)?
   visit(edit tested, 2)?

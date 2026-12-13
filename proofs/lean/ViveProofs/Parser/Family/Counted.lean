@@ -3,7 +3,7 @@ import ViveProofs.Parser.Number
 import ViveProofs.Parser.Family.Table
 import ViveProofs.Parser.Layout.Static.Binding
 
-/-! A static range selects one scalar row per integer in a half-open interval. -/
+/-! A static range selects one scalar row per integer in its interval. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
@@ -15,7 +15,7 @@ def NumericBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
 def EvaluatedBound (codes : Frame.Codes) (s : Cursor) (size n : Nat) :=
   let site := s.tokens[s.pos]!.toSite
   let words := (s.tokens.extract s.pos (s.pos+size)).push (site.token "<eof>")
-  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ v.toNat = n
+  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ v.number.toNat = n
 
 private theorem evaluated_iff :
     Frame.Family.Range.value codes s size = .ok n ↔ EvaluatedBound codes s size n := by
@@ -40,18 +40,20 @@ private theorem afterBound_span (scope) (s : Cursor) :
     split <;> omega
   exact ⟨⟨rfl,Nat.le_of_lt yes⟩,yes⟩
 
+abbrev RangeMark (t : Token) := t.text = ".." ∨ t.text = "..="
+
 def ExplicitRange (s : Cursor) (scope : Option Frame.Family.Scope := none) :=
   let dots := token s (Frame.Family.rangeWidth scope s)
-  dots.text = ".." ∧ (token s).line = dots.line
+  RangeMark dots ∧ (token s).line = dots.line
 
 def RangeStart (scope : Option Frame.Family.Scope) (s : Cursor) (lo : Nat) (dots : Cursor) :=
-  if (token s).text = ".." then 0 = lo ∧ s = dots
+  if RangeMark (token s) then 0 = lo ∧ s = dots
   else ExplicitRange s scope ∧ RangeBound scope s lo ∧ afterBound scope s = dots
 
 def Counted (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor)
     (scope : Option Frame.Family.Scope := none) :=
   arity = 1 ∧ ∃ lo dots hi, RangeStart scope s lo dots ∧ RangeBound scope (advance dots) hi ∧
-    afterBound scope (advance dots) = t ∧ Frame.Family.rangeRows lo hi = rows
+    afterBound scope (advance dots) = t ∧ Frame.Family.rangeRows lo (hi + ((token dots).text == "..=").toNat) = rows
 
 theorem ordinal_at (lo hi i : Nat) :
     (Frame.Family.rangeRows lo hi)[i]? = if i < hi-lo then some #[toString (lo+i)] else none := by
@@ -59,7 +61,7 @@ theorem ordinal_at (lo hi i : Nat) :
 
 def SelectRows (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  Counted arity s rows t scope ∨ ((token s).text ≠ ".." ∧ ¬ExplicitRange s scope) ∧ Table scope tuple arity s rows t
+  Counted arity s rows t scope ∨ (¬RangeMark (token s) ∧ ¬ExplicitRange s scope) ∧ Table scope tuple arity s rows t
 
 private theorem numericBound_iff :
     Reads (Frame.Family.numericBound scope part) s n t ↔ NumericBound scope s n ∧ advance s = t := by
@@ -85,21 +87,23 @@ private theorem rangeBound_iff :
         change (EStateM.Result.error m _ = .ok n t) ↔ _
         simp
 
+private theorem mark_iff : Frame.Family.rangeMark t ↔ RangeMark t := by
+  simp [Frame.Family.rangeMark,RangeMark]
+
 private theorem explicit_iff :
     Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s)) ↔ ExplicitRange s scope := by
-  simp [Frame.Family.explicitRange,ExplicitRange]
+  simp [Frame.Family.explicitRange,ExplicitRange,mark_iff]
 
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
-  by_cases fromZero : (token s).text = ".."
-  · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
+  by_cases fromZero : Frame.Family.rangeMark (token s) = true
+  · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
   · cases start : Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s))
-    all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,fromZero,←explicit_iff,start,
-      rangeBound_iff,reads_ite,table_iff,and_left_comm,and_assoc,exists_and_left]
-    intro _
+    all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,←mark_iff,fromZero,←explicit_iff,start,
+      rangeBound_iff,reads_ite,table_iff,and_assoc,exists_and_left]
     constructor
-    · rintro ⟨lo,h,hi,k,stop,eq⟩; exact ⟨lo,h,_,hi,k,rfl,stop,eq⟩
-    · rintro ⟨lo,h,_,hi,k,rfl,stop,eq⟩; exact ⟨lo,h,hi,k,stop,eq⟩
+    · rintro ⟨lo,a,one,b⟩; exact ⟨one,lo,a,b⟩
+    · rintro ⟨one,lo,a,b⟩; exact ⟨lo,a,one,b⟩
 
 theorem SelectRows.span (h : SelectRows scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   rcases h with ⟨_,_,dots,_,lo,_,rfl,_⟩ | ⟨_,lit⟩

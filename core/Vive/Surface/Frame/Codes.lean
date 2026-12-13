@@ -155,7 +155,7 @@ abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
     (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : Except String (Array Token) := do
   let some group := codes.group? name
-    | failAt path token.toSite "S_SYNTAX" (codes.unknownFamily name (if member == "[" then none else some member))
+    | failAt path token.toSite "S_SYNTAX" (Codes.unknownFamily name (if member == "[" then none else some member))
   if member == "[" && result.back?.any (·.text == "in") then
     return result.push {token with text := "["}
   if member == "*" then

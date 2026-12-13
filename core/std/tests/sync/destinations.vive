@@ -42,7 +42,7 @@ private fn race(out:ref<destinations<word>>, id) -> win
   return 0
 
 private fn launch(a b:ref<destinations<word>>) -> one two
-  parallel race(a,1,one) | race(b,2,two) ?
+  invoke parallel race(a,1,one) | race(b,2,two) ?
 
 fn contest [deadlock_free]() -> valid
   let item
@@ -76,7 +76,7 @@ fn scatter() -> sum
   if try slots.claim(l,a,i)
     i = 1
     if try slots.claim(r,b,i)
-      if try parallel write(a,l,17) | write(b,r,25)
+      if try invoke parallel write(a,l,17) | write(b,r,25)
         slots.finish cells pool
         on fail drop(cells)
         slots.take cells 0 left ?

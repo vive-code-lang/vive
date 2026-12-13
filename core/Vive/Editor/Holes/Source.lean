@@ -6,7 +6,6 @@ import Vive.Surface.Preamble
 namespace Vive.Editor.Holes
 
 open Surface (Token)
-open Surface.Frame.Logical (implicitHeader explicitHeader)
 open Lean.Lsp (Range TextEdit)
 
 inductive Kind where
@@ -52,7 +51,7 @@ private def locate (tokens : Array Token) (braced : Bool) : Array Marker := Id.r
   for i in [:tokens.size-1] do
     let a := tokens[i]!
     let b := tokens[i+1]!
-    let logical := a.text == "fn" || implicitHeader tokens i
+    let logical := a.text == "fn"
     if depth == 0 && Identifier.valid b.text &&
         (logical || a.text == "proc" || (!braced && a.text == "implements")) then
       frame := true
@@ -88,7 +87,7 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
         else suspension
       pure (Kind.exit (prior.text == "return"),prior,last,text)
     else if same && !raw && depth == 0 && ["=","=>"].contains prior.text &&
-        (braced || (explicitHeader row).any (·.text == "fn")) then do
+        (braced || row.any (·.text == "fn")) then do
       if braced then
         let some semi := next | throw s!"{name}: missing ';'"
         pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")

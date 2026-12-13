@@ -118,20 +118,15 @@ def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
 def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
 
 def layoutKey (s : Callables) (key : String) : Bool :=
-  key.startsWith "bytes<" || s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
+  s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
 
 def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
-  -- The resolved member on a selected cell carries its canonical view type.
-  if name.startsWith "bytes<" && byteStorage ty then
-    return .member ⟨← (← s.storageType? name).packedFormat?,none⟩
+  guard (byteStorage ty)
   if let some fmt := ty.packedFormat? then
     if name == "bytes" then return .layout none
-    if fmt.isPacket then return .member (← s.packetField? fmt name)
-  guard (byteStorage ty)
-  if let some fmt := Core.PackedFormat.scalar? name then return .layout (some fmt)
-  let fmt ← s.namedLayout? name
-  if fmt.isPacket then return .layout (some fmt)
-  return .member ⟨fmt,none⟩
+    if let some field := s.packetField? fmt name then return .member field
+  let fmt ← Core.PackedFormat.scalar? name <|> s.namedLayout? name
+  return .layout (some fmt)
 
 private def byteName (s : Callables) (key : String) :=
   key == "bytes" || (Core.PackedFormat.scalar? key).isSome || s.layoutKey key
@@ -179,15 +174,6 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
   if let some (_,ty) ← s.byteReceiver? declared e then
     if ty.byteCarrier == .bytes then return some ty
   return (← sliceChoice? declared e).map Core.Ty.slice
-
-/-- Resolve a packed traversal to the underlying byte storage and its
-    selected cell type. This only describes a place, without reading it. -/
-def cellPlace? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
-    (src : Expr) : m (Option (Expr × Core.PackedFormat)) := do
-  let .field base key := src | return none
-  let some fmt := Core.PackedFormat.scalar? key.text | return none
-  let some (root,_) ← s.byteReceiver? declared base | return none
-  return some (root,fmt)
 
 def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
@@ -272,6 +258,14 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     return windowResult "span.open" .span
   | t => sequenceWindow? t target edit writable
 
+/-- Separate a checked grant from an invocation that handles refusal
+    locally or changes the incoming frame on that exit. -/
+def argumentWindow? (s : Callables) (src : String) (f : Source.Formal) : Option (String × String) := do
+  let target := f.type.bind s.storageType?
+  let edit := (target <|> s.storageType? src).any Core.Ty.isExclusiveView
+  let (op,ty) ← s.window? src edit f.type
+  return (op,(target.filter Core.Ty.isWindow).elim ty (·.spelling))
+
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
@@ -338,11 +332,10 @@ end Callables
 
 /-- Resolve child selections using the same place and index types as calls.
     The closure holds the lexical names visible when this statement starts. -/
-def RecordShapes.withSelections (shapes : RecordShapes) (calls : Callables) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
-    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {}) : Option ValueNames :=
   let find := fun root =>
-    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+    shapes.placeType? types (bindings.getD root root) <|>
       shapes.indexedAliasType? aliases root
   let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
     if let .field name := access then guard (shapes.selectedNames.contains name)
@@ -351,13 +344,7 @@ def RecordShapes.withSelections (shapes : RecordShapes) (calls : Callables) (sym
       if let some child := shapes.selected? ty name then return .child child
     guard (shapes.payload? ty access).isSome
     return .payload
-  let declared := fun e => (shapes.placeEvidence find e).bind calls.storageType?
-  let address : Expr → Option Expr := fun e => do
-    let (root,ty) ← calls.byteReceiver? (m := Id) declared e
-    let format ← ty.referent.packedFormat?
-    guard (!format.isPacket)
-    return .field root (e.site.token format.spelling)
-  some {(symbols.getD {}) with selected? := some select, byteAddress? := address}
+  some {(symbols.getD {}) with selected? := some select}
 
 /-- A resident worker forms the window when it receives the selected
     element. Its bounds were evaluated in the caller's argument order. -/

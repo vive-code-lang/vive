@@ -1,34 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.FileSource
 import Vive.Compiler.Correspondence.Sources.Readers
-import Vive.Source.Module.Values
-import Vive.Surface.ModuleGraph.Traversal
+import Vive.Surface.Frontend
 
 /-! Restore the captured source closure of a file or provider client. -/
 namespace Vive.Compiler.Correspondence
 open Core
 
 open Catalog (declaredProvider frameLayouts missing)
-
-private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
-  let some snapshot := files.surfaceCaptures[file]? | missing
-  let docs := files.lexicalTexts.insertMany files.texts
-  let f ← files.admitValues (← Surface.ModuleGraph.restore snapshot docs)
-  let scope := files.names.getD file {}
-  let (layouts,_) ← f.physical
-  return ValueSources.of f.toPipeline layouts (names.resolve file ∘ scope.symbol)
-
-private def mixedSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
-  let (_,_,front) ← match files.surfaceCaptures[file]? with
-    | some c => files.admitFrame (← Surface.ModuleGraph.restore c (files.lexicalTexts.insertMany files.texts))
-    | none =>
-      let some text := files.texts.lookup file | missing
-      Source.frameWithValues file text (some file)
-  let some front := front | missing
-  let scope := files.names.getD file {}
-  let (_,targets) := Source.valueCalls front.graph
-  let (layouts,_) ← front.physical (Source.sharedTargets front targets)
-  return ValueSources.of front.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
 def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
   {names := Definitions.index p,modules := src.parsed}
@@ -45,17 +24,6 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
   let children := deferredIndex fun _ => do
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
-  let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
-  let pending := indexDocuments files.frames.toList fun file unit =>
-    let imports := files.frameImports.getD file {}
-    let env := (Source.FrameInterface.ofModule unit.unit).map imports.includeProvider
-    let values := Thunk.mk fun _ => mixedSources files names file
-    let entries := FrameEntries.of unit
-    let scope := files.names.getD file {}
-    let readers := env.map fun e =>
-      Readers.of (p.procs.filter (·.decl.origin == file)) (·.decl) fun lookup =>
-        frameSource layouts e entries file scope.types (lookup.resolve names ∘ scope.symbol)
-    (readers,values)
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty && !Source.hasEmbedded text then none else
@@ -67,14 +35,6 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     if Frame.providerForwarder p proc then return none
     withProjection (← children.get) proc fun target lookup => do
       let origin := lookup.origin
-      if let some module := values[origin]? then
-        let some c := (← module.get).lookup target.name | missing
-        return some (.value c)
-      if let some doc := pending[origin]? then
-        let (readers,module) := doc.get
-        if let some source ← ((← readers).get lookup).read target then return some source
-        let some c := (← module.get).lookup target.name | missing
-        return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
       directSource doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 

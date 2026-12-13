@@ -60,14 +60,15 @@ private theorem end_column {line : Line} (s : State) (current : s.current = some
   simp [State.add,current,mark,unmodified,finishBlock,raw,State.publish,pure,Except.pure,bind,Except.bind]
 
 private theorem scan {r : Row} (h : File.Authored content r)
-    (ok : current = none ∨ ∃ d, current = some d ∧ d.words.head? = some "table") :
+    (ok : ∃ d, current = some d ∧ d.words.head? = some "table") :
     instruction current file r = File.lineAt file r := by
   apply (File.line_iff h).mpr
   refine ⟨File.written r,?_,rfl⟩
-  rcases ok with rfl | ⟨d,rfl,head⟩ <;> simp [File.Words,File.ordinary, *]
-  all_goals exact (CoreSyntax.Unicode.tokens_iff _).mp rfl
+  obtain ⟨d,rfl,head⟩ := ok
+  simp [File.Words,File.ordinary,head]
+  exact (CoreSyntax.Unicode.tokens_iff _).mp rfl
 
-def columnAt (file : Option String) (hd row : Row) := declared (File.lineAt file hd) (File.lineAt file row)
+def columnAt (file : Option String) (hd row : Row) := declared (File.headerAt file hd) (File.lineAt file row)
 
 structure Span (content : String) (c : Column) (hd row last : Row) : Prop where
   firstRow : File.Authored content hd
@@ -78,31 +79,33 @@ structure Span (content : String) (c : Column) (hd row last : Row) : Prop where
 theorem Span.source (h : Span content c hd row last) : Source c (columnAt file hd row) := by
   obtain ⟨head,body,_⟩ : hd.slice.toString = c.header ∧ row.slice.toString = Render.text c.ns ∧ last.slice.toString = "end" := by
     simpa [Column.lines] using h.text
-  exact ⟨congrArg Vive.Source.tokens head,_,rfl,congrArg Vive.Source.tokens body⟩
+  exact ⟨congrArg (Vive.Source.visibleHeader ∘ Vive.Source.tokens) head,_,rfl,congrArg Vive.Source.tokens body⟩
 
 theorem Span.read (h : Span content c hd row last) (v : Sound c) (s : State) (closed : s.current = none) :
     ([hd,row,last].foldlM (fun state line => state.read types file line) s) = .ok (s.publish (columnAt file hd row)) := by
-  let l := File.lineAt file hd
+  let l := File.headerAt file hd
   let b := File.lineAt file row
   let z := File.lineAt file last
   obtain ⟨header_,body_,end_⟩ : hd.slice.toString = c.header ∧ row.slice.toString = Render.text c.ns ∧ last.slice.toString = "end" := by
     simpa [Column.lines] using h.text
   have open_ : l.words = ["private","table",c.name,CoreSyntax.Physical.Tables.spelling c.table.width] :=
-    (congrArg Vive.Source.tokens header_).trans (c.header_tokens v.name)
+    v.head (h.source (file:=file))
   have row_ : b.words = Vive.Source.tokens (Render.text c.ns) := congrArg Vive.Source.tokens body_
   have last_ : z.words = ["end"] := (congrArg Vive.Source.tokens end_).trans end_tokens
   let a := {s with current := some (File.header l)}
   let t := {s with current := some (declared l b)}
   have one : s.read types file hd = .ok a := by
-    rw [State.read,scan h.firstRow (.inl closed)]
+    have header : instruction none file hd = l := (File.line_iff h.firstRow).mpr
+      ⟨_,⟨File.written hd,(CoreSyntax.Unicode.tokens_iff _).mp rfl,rfl⟩,rfl⟩
+    rw [State.read,closed,header]
     exact start s closed open_
   have head : (File.header l).words.head? = some "table" := by simp [Declaration.words,File.header,open_]
   have two : a.read types file row = .ok t := by
-    rw [State.read,scan h.payloadRow (.inr ⟨_,rfl,head⟩)]
+    rw [State.read,scan h.payloadRow ⟨_,rfl,head⟩]
     exact payload a rfl v row_
   have same : {t with current := none} = s := by cases s; cases closed; rfl
   have three : t.read types file last = .ok (s.publish (columnAt file hd row)) := by
-    rw [State.read,scan h.finalRow (.inr ⟨declared l b,rfl,head⟩),end_column t rfl open_ last_,same]
+    rw [State.read,scan h.finalRow ⟨declared l b,rfl,head⟩,end_column t rfl open_ last_,same]
     rfl
   simp [one,two,three,bind,Except.bind,pure,Except.pure]
 

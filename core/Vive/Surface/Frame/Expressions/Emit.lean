@@ -98,7 +98,7 @@ def ambient (site : Site) (ty op : String) (args : List String) (output : String
   unless ty == "f32" || ty == "f64" do
     problem (site.token op) "ambient operators require concrete f32 or f64 operands"
   let worker ← internWorker .ambient (ty ++ "_" ++ op) fun name st => do
-    let header := ["private","ambient",name.stem,ty ++ "." ++ op]
+    let header := ["private","ambient","fn",name.stem,"=",ty ++ "." ++ op]
     return {header := ⟨site.line,.text header,st.file,site.column⟩}
   let result ← resultSlot site output
   emit site (["call",worker.stem] ++ args ++ [result,"?"])
@@ -121,11 +121,11 @@ def readInteger (site : Site) (dst src : String) (r : IntegerRead) : Compile Uni
     let cell ← freshSlot ty
     emit site ["dup",cell,src]
     return cell
-  integerInto site r.fit.promotion? dst value
+  numericChecks site (r.fit matches .checked) (integerInto site r.fit.promotion? dst value)
 
 def castInto (site : Site) (dst src : String) : Compile Unit := do
   let s ← get
-  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst))
+  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst) true)
 
 /-- A typed operation owns its arithmetic domain. Publish a total
     promotion only once the operation has produced a value. -/

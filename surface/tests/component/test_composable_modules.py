@@ -62,7 +62,7 @@ class ComposableModules(unittest.TestCase):
 
             # Native-only observation of the actual finalizer order.
             provider = folder / 'logged.vive'
-            provider.write_text('private foreign trusted nounwind proc retired c vive_retired in x:word ok = err =\n'
+            provider.write_text('extern c proc retired = vive_retired in x:word ok = err =\n'
                 + PROVIDER.read_text().replace('unpack box x', 'unpack box x\n  call retired x ?'))
             shim = b'''
 void (*observer)(uint64_t);

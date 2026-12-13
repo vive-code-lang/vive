@@ -14,7 +14,6 @@ structure ModuleImage where
   origin : String
   dependencies : List String
   lines : Array String
-  surface : Option Surface.ModuleCapture := none
   deriving FromJson, ToJson, Inhabited
 
 /-- Linked declarations authenticate frame layouts and compiler-issued operations.
@@ -23,7 +22,6 @@ structure Snapshot where
   root : String
   modules : Array ModuleImage
   frames : Array Frame
-  lexicalSources : Array (String × String) := #[]
   probe? : Option ProbeCase := none
   deriving FromJson, ToJson
 
@@ -34,11 +32,9 @@ private def Snapshot.source (s : Snapshot) : Result Checked := do
   let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
   let files : Source.Files := {
     texts
-    lexicalTexts := Std.HashMap.ofList s.lexicalSources.toList
     dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
-  let captures := s.modules.filterMap (fun m => m.surface.map (m.origin,·))
-  Compiler.fromFiles (← files.restore captures)
+  Compiler.fromFiles (← files.bindFrameImports)
 
 /-- The checked module images and the frames they issue before any block edits. -/
 structure Snapshot.Linked where
@@ -117,10 +113,8 @@ def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request ×
 
 private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) : Snapshot :=
   let modules := files.texts.toArray.map fun (name,text) =>
-    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray,
-     surface := files.surfaceCaptures[name]? : ModuleImage}
-  let lexicalSources := (files.sourceTexts.drop files.texts.length).toArray
-  {root := linked.entry.name, frames := linked.frames, modules, lexicalSources}
+    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
+  {root := linked.entry.name, frames := linked.frames, modules}
 
 /-- Save the exact input of an admitted probe, including any graph edits. -/
 def ProgramInput.capture (input : ProgramInput) (entry : Root) : Result Snapshot := do

@@ -14,8 +14,8 @@ namespace Declared
 theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
   readLine_iff signature_iff
 
-theorem definition_read : readLine (reader kind assembly) path row n = .ok out ↔
-    Document (Definition kind assembly) path row n out :=
+theorem definition_read : readLine (Frame.DeclarationFamily.reader kind assembly exported) path row n = .ok out ↔
+    Document (Definition kind assembly exported) path row n out :=
   readLine_iff definition_iff
 
 theorem application_iff : application path row lineNum fs stmts = .ok out ↔ Document (UseSpec fs stmts) path row lineNum out :=
@@ -27,7 +27,8 @@ theorem Document.distinct (h : Document (Signature statements) path row lineNum 
 
 theorem Document.resolves (h : Document (Application source fs statements) path row lineNum out) :
     fs.lookup? out.name = some out.family ∧ out.family.statements = statements := by
-  obtain ⟨_,_,_,⟨_,_,lookup,tag,_⟩,_⟩ := h
+  obtain ⟨_,_,_,⟨_,_,_,_,key,lookup,tag,_⟩,_⟩ := h
+  rw [key] at lookup
   exact ⟨lookup,tag⟩
 
 def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome || !r.origin.caller.isEmpty then some r.origin else none

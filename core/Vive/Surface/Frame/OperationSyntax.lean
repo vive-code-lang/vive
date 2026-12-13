@@ -17,9 +17,9 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-/-- An unmarked target can be either a visible procedure or a primitive. -/
+/-- A procedure’s physical frame is selected by invoke. -/
 inductive CallPrefix where
-  | infer
+  | primitive
   | invoke
   | isolated
   | permit (items : List String)
@@ -27,19 +27,31 @@ inductive CallPrefix where
 /-- A procedure called `isolated` or `permit` is still an ordinary
     target when immediately followed by its operands. -/
 def CallPrefix.parse (worker := false) : Parse CallPrefix := do
+  if worker then return .invoke
   let first := (← Surface.peek).text
-  if !worker && first == "permit" && (← Surface.peekAt 1).text == "[" then
+  if first == "permit" && (← Surface.peekAt 1).text == "[" then
     discard Surface.take
     Surface.expect "["
     let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> parseWord ["]"]
     Surface.expect "]"
-    discard <| Surface.accept "invoke"
+    Surface.expect "invoke"
     return .permit items
-  if !worker && first == "isolated" && placeName (← Surface.peekAt 1).text then
+  if first == "isolated" && placeName (← Surface.peekAt 1).text then
     discard Surface.take
-    discard <| Surface.accept "invoke"
+    Surface.expect "invoke"
     return .isolated
-  return if ← Surface.accept "invoke" then .invoke else .infer
+  return if ← Surface.accept "invoke" then .invoke else .primitive
+
+/-- One invocation supplies both physical frames. Parentheses immediately
+    after `parallel` instead belong to a procedure with that name. -/
+def parallelHead : Parse (Option Site) := do
+  let t ← Surface.peek
+  if t.text == "parallel" && placeName (← Surface.peekAt 1).text then
+    Surface.syntaxError t "use 'match parallel' for exit patterns or 'invoke parallel' for physical frames"
+  unless t.text == "invoke" && (← Surface.peekAt 1).text == "parallel" &&
+      placeName (← Surface.peekAt 2).text do return none
+  discard Surface.take
+  return some (← Surface.take).toSite
 
 structure CallHead where
   start : Token
@@ -53,7 +65,7 @@ def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String
   match policy with
   | .permit items => return Core.Effects.callSpelling (← items.mapM (permitActual args))
   | .isolated => return "call.isolated"
-  | .invoke | .infer => return "call"
+  | .invoke | .primitive => return "call"
 
 /-- A joined operand may start with a private root and still name a field
     or index. Only the complete simple name can introduce a slot. -/
@@ -113,5 +125,15 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
     let (value, shared) ← records.variant? spelling
     let fields ← (records.fields value (some tag)).toOption
     return fields.map fun (_,t) => records.caseType value shared t
+
+/-- Snapshot scalar reads and private copies. An extra aggregate copy
+    remains after the join, so it must be safe to forget. -/
+def CallMode.workerCopy? (mode : CallMode) (calls : Callables) (shapes : RecordShapes)
+    (ty : String) : Option String := do
+  guard (mode == .read || mode == .value)
+  match shapes.scalar? ty with
+  | some .word => some "set"
+  | some _ => some "dup"
+  | none => if mode == .value && calls.canForget shapes ty then some "dup" else none
 
 end Vive.Surface.Frame

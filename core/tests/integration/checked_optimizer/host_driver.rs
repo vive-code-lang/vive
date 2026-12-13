@@ -2,6 +2,7 @@
 mod names { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/equal_names.rs")); }
 mod observed { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/observe_status.rs")); }
 mod split { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/split_status.rs")); }
+mod exchange { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/exchange.rs")); }
 mod scan { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/scan_status.rs")); }
 mod window { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/window_status.rs")); }
 mod guarded { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/guarded.rs")); }
@@ -20,6 +21,7 @@ impl dynamic::Host for Binding {
 
 mod concrete { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/concrete.rs")); }
 mod swap { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/swap.rs")); }
+mod ones { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/ones.rs")); }
 mod root32 { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/root32.rs")); }
 mod recursive { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/recursive.rs")); }
 
@@ -91,6 +93,10 @@ fn main() {
     assert_eq!(swap::evaluate(&input, &mut dest), Some(0x010203040506));
     assert_eq!(dest, [6, 5, 4, 3, 2, 1, 0xa5]);
     assert_eq!(swap::evaluate(&input[..5], &mut dest), None);
+    let mut pos = 0;
+    assert_eq!(ones::evaluate(&[7], &mut pos, 2), None);
+    assert_eq!(ones::evaluate(&[7], &mut pos, 3), Some(3));
+    assert_eq!(pos, 4);
     assert_eq!(root32::evaluate(u64::from(4f32.to_bits())), Some(u64::from(2f32.to_bits())));
     assert_eq!(recursive::evaluate(3), Some(()));
     assert_eq!(names::evaluate("field\0α", "field\0β"), Some(0));
@@ -110,6 +116,8 @@ fn main() {
     assert_eq!(observed::evaluate(8), Some(17));
     assert_eq!(split::evaluate(0), Err(7));
     assert_eq!(split::evaluate(8), Ok((8, 9)));
+    assert_eq!(exchange::evaluate(1, 9, true), Ok((9, 2)));
+    assert_eq!(exchange::evaluate(1, 9, false), Err((2, 9)));
     let rows = [9, 41];
     for i in [0, 1, 2, u64::MAX] {
         let value = usize::try_from(i).ok().and_then(|i| rows.get(i)).copied();

@@ -24,7 +24,7 @@ def graph(work, family, size, diamond):
             deps.insert(0, i - 2)
         pkg = work / f'p{i}'
         pkg.mkdir()
-        manifest = f'[package]\nname="p{i}"\nversion="1"\n[dependencies]\n'
+        manifest = f'[package]\nlanguage="1"\nname="p{i}"\nversion="1"\n[dependencies]\n'
         manifest += ''.join(f'p{d}="../p{d}"\n' for d in deps)
         name = f'f{i}'
         if family == 'logical':
@@ -145,7 +145,7 @@ def native_source(shape, size):
         else:
             header, call = f"fn entry0 {' '.join(names)}", ""
         body = ''.join(f'  result += {name}\n' for name in names)
-        return ['entry0'], f"defaults word wrapping\n{header} -> result\n  result = 7\n{body}{call}"
+        return ['entry0'], f"places: word\narithmetic wrapping\n{header} -> result\n  result = 7\n{body}{call}"
     entries = [f'entry{i}' for i in range(size)]
     frame = ' in n:word out?:word ok = out err =\n'
     fanout = shape == 'fanout'
@@ -176,7 +176,7 @@ def probes(shape, size, delta):
 
 def edits(work, shape, size, count, tools, *, admit_only=False):
     entries, src = native_source(shape, size)
-    (work / 'vive.toml').write_text('[package]\nname="measure"\nversion="1"\n[exports]\n' +
+    (work / 'vive.toml').write_text('[package]\nlanguage="1"\nname="measure"\nversion="1"\n[exports]\n' +
                                     ''.join(f'{n}="vive_{n}"\n' for n in entries))
     rows = []
     word = ctypes.c_uint64

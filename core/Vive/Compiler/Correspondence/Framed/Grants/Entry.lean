@@ -11,9 +11,10 @@ open Core Reference
 variable {inv : Invocation} {p : Frame.Order.Program} {x : Bound plan inv p q e input}
   {actual : List Nat} {slots args returned : Slots} {seen : Windows.Prior}
 
-def Bound.clip? (x : Bound plan inv p q e input) := match x.method with
-  | some (.slice ..) | some (.view ..) => none
-  | _ => x.window
+def Bound.clip? (x : Bound plan inv p q e input) :=
+  match localCut x.method (input.grant?.bind Grant.opened?).isSome with
+  | some _ => none
+  | none => x.window
 
 theorem Bound.position (x : Bound plan inv p q e input) : inv.args[x.pos]? = some x.descriptor := by
   obtain ⟨_,_,_,_,hit⟩ := x.actual

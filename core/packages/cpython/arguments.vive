@@ -22,7 +22,7 @@ fn py_positional args kw count
 fn py_args_copy kw -> PyRef = py_adopt(copy_keywords(kw)?)?
 
 private fn match_name kw duplicate remove, name:bytes -> PyRef
-  Hold key py_text(name)?
+  expand Hold key py_text(name)?
   raw = lookup(kw key)?
   if !raw
     guard !py_pending()?
@@ -84,7 +84,7 @@ fragment PyArguments args:expr kw:expr Names required=Names.len positional=Names
 family PyFunction entry target Names
   fn entry module args kw =>
     on fail py_signature_error()?
-    PyArguments args kw Names Names.len Names.len 0 value{i}
+    expand PyArguments args kw Names Names.len Names.len 0 value{i}
     on fail fail
     result := target(static for i, name in Names => py_read(value{i})?)?
     py_detach(py_box(result)?)?

@@ -2,7 +2,6 @@
 import Vive.Source.Bodies
 import Vive.Source.Module.Files
 import Vive.Source.Module.Frame
-import Vive.Source.ValueContracts
 
 /-! Translate standalone text or the prepared declarations of a captured
     file. Collect errors and modules in source order. -/
@@ -12,7 +11,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     Except String (Module × Surface.Frame.Callables) := do
   let unit := p.unit.bindCounts imports.calls.nominals
   let env := imports.includeProvider (← FrameInterface.ofModule unit)
-  let calls := env.calls.indexProviders
+  let calls := env.calls
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
   for d in unit.declarations do
@@ -38,7 +37,7 @@ def hasEmbedded (src : String) :=
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
-  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
    tables,codes := interface.codes,shapes := interface.shapes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
@@ -46,7 +45,9 @@ def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
 def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
-  let hasCall := fun name => prepared.scope.calls.contains name || imports.calls.contains name
+  let hasCall := fun name =>
+    prepared.scope.calls.contains name || imports.calls.contains name ||
+    (prepared.scope.calls.memberTarget? name).isSome || (imports.calls.memberTarget? name).isSome
   let hasCode := fun name => (prepared.scope.codes.group? name).isSome || (imports.codes.group? name).isSome
   prepared.localNames.check imports.knowsType hasCall hasCode
 
@@ -67,27 +68,15 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     | some p => pure p
     | none =>
       if needsFrameImports source then
-        prepareFrame source file (imports.bodyTemplates source file) false {inputs? := imports.inputs?} imports.codes
+        prepareFrame source file imports.templates false {inputs? := imports.inputs?} imports.codes
       else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
-def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
-  (← Surface.Frontend.admit graph).lowerLinked
-
-/-- The pure reader handles standalone text and replay snapshots. File loading also
-    supplies all lexical imports captured by the filesystem reader. -/
-def parse (source : String) (file : Option String := none) : Except String Module := do
-  if Surface.Frame.isModule source then
-    let path := file.getD "<source>"
-    let (_,frame,_) ← frameWithValues path source file
-    return (← lowerFrame frame path).1
-  if isSurface source then
-    let path := file.getD "<source>"
-    let parsed ← Surface.parseModule path source
-    return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
+/-- Standalone text and captured files use the same declaration and body reader. -/
+def parse (source : String) (file : Option String := none) : Except String Module :=
   parseCore source file
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
@@ -97,8 +86,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
       let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
       pure (m,some calls)
     | none => do
-      let m ← if let some linked := files.surfaceModules[path]? then pure (files.valueUnit path linked.unit)
-        else if let some imports := files.frameImports[path]? then
+      let m ← if let some imports := files.frameImports[path]? then
           parseCore text (some path) imports files.preparedFrames[path]?
         else parse text (some path)
       pure (m,none)

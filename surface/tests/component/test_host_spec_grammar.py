@@ -15,22 +15,22 @@ class HostSpecGrammar(unittest.TestCase):
         cls.grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
 
     def test_private_ambient_formulas_and_packed_store(self):
-        self.grammar.accepts("""private ambient scalar f32.expr x0 + x1
-private ambient strict f64.call_expr sqrt(x0 + bits((0)))
-private ambient stable f64.region_expr ordered x0*x0
-private ambient phase f64.native_expr [sin(x0), cos(x0)]
-private ambient widen f32.from_f16_bits
+        self.grammar.accepts("""ambient fn scalar = f32.expr x0 + x1
+ambient fn strict = f64.call_expr sqrt(x0 + bits((0)))
+ambient fn stable = f64.region_expr ordered x0*x0
+ambient fn phase = f64.native_expr [sin(x0), cos(x0)]
+ambient fn widen = f32.from_f16_bits
 fn store(dst:mutbytes, big:word)
   dst.u32(big)[0] = 1
 """)
-        for text in ("private ambient pair f32.call_expr [x0,x1]", "fn store(dst:mutbytes)\n  dst.u32()[0] = 1"):
+        for text in ("ambient fn pair = f32.call_expr [x0,x1]", "fn store(dst:mutbytes)\n  dst.u32()[0] = 1"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.grammar.accepts(text)
 
     def test_logical_else_if_tuple_arms_and_template_binding(self):
         self.grammar.accepts("""places: word
 static for op in [first, second]
-  extern c leaf_{op}(x) -> y = vive_{op}
+  extern c fn leaf_{op}(x) -> y = vive_{op}
 fn classify tag -> y
   if tag == 1
     return 2
@@ -46,7 +46,7 @@ fn pair tag -> left right
 
     def test_nominal_fields_and_substituted_precision_and_effect(self):
         self.grammar.accepts("""static for p in [f32,f64]
-  private ambient twice_{p} p.native_expr x0 + x0
+  ambient fn twice_{p} = p.native_expr x0 + x0
 record Cursor order read key:word
 record Group order left order right:word
 record Mark order order:word
@@ -58,10 +58,10 @@ resource Frame read owner:word
 sealed variant Choice = Empty | Present value:word derive copy forget
 places: word
 static for op in [exchange, fetch_add]
-  extern c threadsafe {op}_raw id operand -> old ! old = vv_atomic_{op} nowait atomic.{op}@id
+  extern c threadsafe fn {op}_raw id operand -> old ! old = vv_atomic_{op} nowait atomic.{op}@id
 """)
         self.grammar.accepts("frame module demo; record Cursor { read order key: word; }")
-        for text in ("record Cursor order order key:word", "private ambient twice p.native_expr x0 + x0"):
+        for text in ("record Cursor order order key:word", "ambient fn twice = p.native_expr x0 + x0"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.grammar.accepts(text)
 
@@ -74,6 +74,13 @@ fn convert(x) -> y
     return x
   consume x>>1 ?
   return get()?
+""")
+
+    def test_inclusive_static_range_supplies_record_fields(self):
+        self.grammar.accepts("""static table Channels =
+  static for i in 1..=3
+    axis_{i}
+record Point ..Channels:u8
 """)
 
     def test_multiline_tables_with_multiple_and_indexed_binders(self):
@@ -145,17 +152,13 @@ fn pick(take choice:Choice,n:word) -> out:word
     def test_escaped_backtick_stays_inside_one_symbol(self):
         self.grammar.accepts(r'frame module symbols; proc `a\`b`() ok() err() {}')
 
-    def test_escapes_follow_the_operand_context(self):
-        text = 'module names; import "{}";'
-        physical = 'fn run(x:word) -> out:word\n  return consume("{}")\n'
-        for source in (text, physical):
-            self.grammar.accepts(source.format(r'café\0\\u{d800}'))
-        self.grammar.accepts(text.format(r'\u{1f309}'))
-        self.grammar.accepts(physical.format(r'\xff'))
-        for source, escape in ((text, r'\xff'), (text, r'\u{d800}'),
-                               (physical, r'\u{41}'), (physical, r'\x1')):
-            with self.subTest(escape=escape), self.assertRaises(ValueError):
-                self.grammar.accepts(source.format(escape))
+    def test_text_and_byte_escapes(self):
+        source = 'pub fn run():word => consume({})?\n'
+        for token in (r'"café\0\\u{d800}"', r'"\u{1f309}"', r'b"\xff"'):
+            self.grammar.accepts(source.format(token))
+        for token in (r'"\xff"', r'"\u{d800}"', r'b"\u{41}"', r'b"\x1"'):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                self.grammar.accepts(source.format(token))
 
     def test_physical_names_in_nested_expressions(self):
         self.grammar.accepts('''module names;

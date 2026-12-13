@@ -77,7 +77,7 @@ private def header (checked : Checked) (view receiver : Ty) (table : TableNames)
 
 private def render (files : Source.Files) (viewSpec receiverSpec symbol : String)
     (options : ExportOptions) (policy : Loops.PolicyFile) : Result (String × String) := do
-  Native.HostABI.checkSymbol symbol true
+  Native.HostABI.checkSymbol symbol
   let p := (← Frontend.declarations (← files.modules)).program
   let env := (← files.callScope files.texts.head!.1).nominals
   let view := Ty.named (env.resolve viewSpec) []

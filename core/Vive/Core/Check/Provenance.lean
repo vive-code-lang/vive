@@ -104,7 +104,7 @@ structure CheckedGraph (unit : Prepared) where
 theorem checked_graph (done : checkBindings p mode finish imports memo excludes = .ok result)
     (ready : prepareBindings p mode imports memo excludes = .ok unit) :
     ∃ (g : CheckedGraph unit) (table : Requirements.Table), Requirements.infer g.safety g.visits imports.requirements = .ok table ∧
-      Capabilities.check unit.checked = .ok () ∧
+      Spawn.check unit.checked = .ok () ∧ Capabilities.check unit.checked = .ok () ∧
       finish unit (if specializes unit.checked then some g.safety else none) table = result := by
   obtain ⟨_,prepared,run⟩ := bind_ok done
   cases Except.ok.inj (prepared.symm.trans ready)
@@ -129,8 +129,9 @@ theorem checked_graph (done : checkBindings p mode finish imports memo excludes 
     obtain ⟨_,_,run⟩ := bind_ok run
     obtain ⟨table,inferred,run⟩ := bind_ok run
     obtain ⟨_,_,run⟩ := bind_ok run
+    obtain ⟨_,authority,run⟩ := bind_ok run
     obtain ⟨_,grant,last⟩ := bind_ok run
-    exact ⟨table,inferred,grant,Except.ok.inj last⟩
+    exact ⟨table,inferred,authority,grant,Except.ok.inj last⟩
 
 /-- Final validation returns the same prepared unit to its consumer. -/
 theorem prepared_schedule
@@ -139,7 +140,7 @@ theorem prepared_schedule
       Capabilities.check unit.checked = .ok () ∧
       finish unit selected req = result := by
   obtain ⟨unit,done,_⟩ := bind_ok accepted
-  obtain ⟨_,_,_,grant,last⟩ := checked_graph accepted done
+  obtain ⟨_,_,_,_,grant,last⟩ := checked_graph accepted done
   exact ⟨unit,_,_,done,grant,last⟩
 
 theorem prepared_output

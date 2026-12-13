@@ -29,9 +29,9 @@ private def Emitter.constructAt (e : Emitter) : Result (Ty × List String) := do
   let call := e.toModule.symbol target ++ "(" ++ String.intercalate ", " args ++ ")"
   let setup := if banked then [
     "  struct vive_row row = {0};",
-    "  vive_init_private(&row, 1);",
+    "  vv_rt_init_private(&row, 1);",
     "  struct vive_row *frame[] = {" ++ e.bank 1 ++ ", &row};"] else []
-  let release := if banked then ["  vive_dispose(&row, 1);"] else []
+  let release := if banked then ["  vv_rt_dispose(&row, 1);"] else []
   return (item, setup ++ [s!"  int status = {call};"] ++ release ++ ["  if (status <= 0) return status;"])
 
 private def Emitter.initializeBody (e : Emitter) (prototype : String) (t : Ty) (write : List String) : String :=
@@ -86,9 +86,9 @@ private def Emitter.editBody (e : Emitter) (prototype : String) : Result String 
   if !banked && !unwind then return C.function prototype [.text s!"  return {call};"]
   let setup := if banked then [
     s!"  struct vive_row rows[{fresh}] = " ++ "{0};",
-    s!"  vive_init_private(rows, {fresh});",
+    s!"  vv_rt_init_private(rows, {fresh});",
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " banks.toList ++ "};"] else []
-  let dispose := if banked then [s!"  vive_dispose(rows, {fresh});"] else []
+  let dispose := if banked then [s!"  vv_rt_dispose(rows, {fresh});"] else []
   let recover := if unwind then ["  if (status < 0) { " ++ String.intercalate " " reset.toList ++ " }"] else []
   let body := setup ++ [s!"  int status = {call};"] ++ recover ++ dispose ++ ["  return status;"]
   return C.function prototype (body.map (.text ·))
@@ -139,7 +139,7 @@ private def Emitter.callbackPointer (e : Emitter) (prototype base out : String) 
   let arg := if (e.inputs.getD target []).contains 0 then "value" else "&value"
   let banks := e.frames.banked target
   let setup := if banks then ["  struct vive_row rows[1] = {0};",
-                              "  vive_init_private(rows, 1);",
+                              "  vv_rt_init_private(rows, 1);",
                               "  struct vive_row *banks[] = {&rows[0]};"] else []
   let finish := if banks then e.frames.dispose target "rows" 0 1 else []
   let args := if banks then "banks, " ++ arg else arg

@@ -21,8 +21,6 @@ def logicalHeader (file : Option String) (modifier : List String) : Parse Logica
 def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
   if h.expression.isEmpty then
     let tokens ← bracedBody h.declaration.procedure.get!.name
-    let tokens ← liftM <| Logical.AssignmentRules.braced path tokens
-    let tokens ← liftM <| Logical.ResultRules.expand path tokens true
     let bound ← liftM <| Logical.InputGroup.bind path h tokens true
     liftM <| Logical.normalizeBody path (Logical.markedInputs bound)
   else
@@ -33,7 +31,7 @@ def logicalEntry (file : Option String) (modifier : List String) : Parse Entry :
   let path := (← get).path
   let h ← logicalHeader file modifier
   let declaration := h.declaration
-  if declaration.words.head? == some "foreign" then
+  if declaration.words.head? == some "extern" then
     Surface.expect ";"
     return {declaration}
   let tokens ← logicalBody path h
@@ -45,7 +43,7 @@ def physicalEntry (modifier : List String) (d : Declaration) : Entry :=
 
 def directiveEntry (file : Option String) (modifier : List String) : Parse Entry := do
   let d ← Data.dataDeclaration file modifier
-  if d.words.head? == some "foreign" then
+  if d.words.head? == some "extern" then
     let binding ← liftM d.foreignBinding
     return {declaration := {d with procedure := some binding.procedure}}
   return {declaration := d}
@@ -77,8 +75,6 @@ def declarations (file : Option String) (vis : String) (mobile : Bool) : Parse (
   return [← readEntry file vis mobile]
 
 def readBatch (file : Option String) (ordinary : Bool) : Parse (List Entry) := do
-  let c ← get
-  if Logical.implicitHeader c.tokens c.pos then return [← logicalEntry file []]
   let vis ← visibility ordinary
   let mobile ← Surface.accept "mobile"
   declarations file vis mobile

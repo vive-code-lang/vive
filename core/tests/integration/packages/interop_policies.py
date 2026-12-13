@@ -34,6 +34,7 @@ vive_valid = ["input"]
     consumer=tmp/'consumer'
     consumer.mkdir()
     app_manifest='''[package]
+language="1"
 name="application"
 version="1"
 [[module]]

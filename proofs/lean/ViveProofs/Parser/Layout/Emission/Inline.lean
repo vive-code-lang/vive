@@ -7,10 +7,7 @@ namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout (thenStatement? encloseStatement Emission Ending)
 open Vive.Surface.Frame.Logical.Conditional (boundary)
-open Vive.Surface.Frame.Logical.Layout.Line (word transfer pending arrow)
-
-def OwnsElse (ts : Array Token) (i : Nat) :=
-  ∀ j, Conditional.First ts ["else"] 1 j → Command ts (i+1) j
+open Vive.Surface.Frame.Logical.Layout.Line (word transfer pending)
 
 def Inline.start (ts : Array Token) := if Has ts 0 "else" then 1 else 0
 
@@ -18,7 +15,7 @@ def Inline (ts : Array Token) (deep : Bool) (at_ : Nat) :=
   let start := Inline.start ts
   let branch := ts.extract start ts.size
   deep = false ∧ Has ts start "if" ∧ ∃ i, Open branch false ∧
-    Transfer branch true false i ∧ Has branch i "then" ∧ OwnsElse branch i ∧
+    Transfer branch true false i ∧ Has branch i "then" ∧
     i+start+1 < ts.size ∧ i+start = at_
 
 private theorem selected {p : Prop} [Decidable p] (f : Unit → Option α) :
@@ -42,14 +39,10 @@ theorem inline_iff : thenStatement? ts deep = some pos ↔ Inline ts deep pos :=
   rw [binds]
   refine exists_congr fun i => ?_
   simp only [selected,transfer_iff,Transfer,pending_iff,true_and,and_assoc]
-  repeat' refine and_congr_right fun _ => ?_
-  simp only [OwnsElse,←Conditional.boundary_some]
-  cases boundary branch ["else"] <;> simp only [pure_bind] <;> simp only [selected,Option.pure_def,word_iff,
-    command_iff,beq_iff_eq,decide_eq_true_eq,reduceCtorEq,Option.some.injEq,
-    false_implies,implies_true,forall_const,true_and,forall_eq',and_assoc]
+  simp only [Option.pure_def,Option.some.injEq,decide_eq_true_eq]
 
 theorem Inline.nonempty (i : Inline ts deep pos) : 0 < (ts.extract (pos+1) ts.size).size := by
-  obtain ⟨_,_,_,_,_,_,_,inside,rfl⟩ := i
+  obtain ⟨_,_,_,_,_,_,inside,rfl⟩ := i
   simp only [Array.size_extract,Nat.min_self]
   omega
 
@@ -82,16 +75,29 @@ def Closed : Ending → List Token → Prop
   | .semi at_, tail => tail = [at_.token ";"]
   | _, _ => False
 
-/-- The header includes a leading 'else' or the condition up to its
-    'then'. The child terminates before the closing brace. -/
+def pattern (ts : Array Token) (i : Nat) :=
+  ts[0]!.toSite.token "case" :: (ts.extract 0 (i+1)).toList
+
+theorem caseHead_eq : (Frame.Logical.Layout.Line.caseHead ts i).toList = pattern ts i := by
+  simp [Frame.Logical.Layout.Line.caseHead,pattern]
+
+def inlineHead (ts : Array Token) (pos : Nat) :=
+  if Has ts pos "=>" then pattern ts pos else (ts.extract 0 (max pos 1)).toList
+
+theorem inlineHead_eq : (Frame.Logical.Layout.inlineHeader ts pos).toList = inlineHead ts pos := by
+  simp only [Frame.Logical.Layout.inlineHeader,inlineHead,word_iff]
+  split <;> simp [caseHead_eq]
+
+/-- An inline arm retains the pattern and arrow. An inline branch retains
+    its condition or leading 'else'. Both enclose the entire child. -/
 def Enclosed (ts : Array Token) (pos : Nat) (child e : Emission) :=
   let site := ts[0]!.toSite
   e.ending = .complete ∧ ∃ tail, Closed child.ending tail ∧
-    e.tokens.toList = (ts.extract 0 (max pos 1)).toList ++ [site.token "{"] ++ child.tokens.toList ++ tail ++ [site.token "}"]
+    e.tokens.toList = inlineHead ts pos ++ [site.token "{"] ++ child.tokens.toList ++ tail ++ [site.token "}"]
 
 theorem enclose_iff : encloseStatement path ts pos child = .ok e ↔ Enclosed ts pos child e := by
   unfold encloseStatement Enclosed
   cases h : child.ending <;> cases e <;>
-    simp [Closed,Emission.write,h,Vive.Surface.failAt,←Array.toList_inj,and_comm,eq_comm]
+    simp [Closed,Emission.write,h,Vive.Surface.failAt,inlineHead_eq,←Array.toList_inj,and_comm,eq_comm]
 
 end ViveProofs.Parser.Layout.Emission

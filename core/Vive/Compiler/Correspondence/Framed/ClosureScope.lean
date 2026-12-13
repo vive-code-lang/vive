@@ -18,14 +18,14 @@ structure Inherited where
 def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Header) (storage : List String := []) : Inherited := Id.run do
   let formals := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
   let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.get!.inputGroups key
-  let visible := (s.scope.declared.union s.implicitPlaces).toList.mergeSort
+  let visible := s.scope.declared.toList.mergeSort
   let stem := visible.foldl reserve ctx.privateStem.val
   let names := s.scope.names
   let enclosing : Surface.Frame.Closure.Enclosing :=
     ⟨visible,fun n => names.bindings.getD n n,names.place,s.scope.fieldNames,names.projections,s.types,ctx.source.environment.shapes,ctx.localCalls⟩
   let inputs ← enclosing.inputs shadow storage fun i => pure (stem ++ "capture" ++ toString i)
   let projections := inputs.projections.insertMany h.inputGroups.members
-  let scope : Scope := {declared := inputs.visible, names := {projections}}
+  let scope : Scope := {declared := formals.union inputs.visible, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
   return ⟨inputs.captures,inputs.outer,inputs.calls,scope⟩
 

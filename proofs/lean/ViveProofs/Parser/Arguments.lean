@@ -74,9 +74,7 @@ theorem place_bare (s : Cursor) (t : Token) :
       | nil => exact old
       | cons head tail ih => exact ih _ rfl
     let select := fun (e : Expr) (item : PlaceIndex × List String) =>
-      let idx := match item.1 with
-        | .saved n => Expr.name (alias ("#" ++ n))
-        | .literal v => Expr.literal (alias (toString v)) v
+      let idx := item.1.expression alias
       item.2.foldl (fun x field => Expr.field x (alias field)) (Expr.index e t.toSite idx)
     have items (xs : List (PlaceIndex × List String)) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
@@ -86,7 +84,8 @@ theorem place_bare (s : Cursor) (t : Token) :
       | cons head tail ih =>
         apply ih
         rcases head with ⟨idx,fs⟩
-        cases idx <;> apply keep <;> simp [Expr.bareName?,alias,Token.toSite,Token.constructorName]
+        cases idx <;> rename_i _ byte <;> cases byte <;> apply keep <;>
+          simp [PlaceIndex.expression,Expr.bareName?,alias,Token.toSite,Token.constructorName]
     exact items path.items _ (keep path.fields _ rfl)
 
 inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
@@ -232,7 +231,7 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
 def headWords := ["[", ".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
-    (plain : (mode && tok.text.startsWith "\"") = false) :
+    (plain : (mode && Vive.Core.ByteLiterals.quoted tok.text) = false) :
     primary tok mode word = (do
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
@@ -349,7 +348,7 @@ private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y
     | more dot part => exact .inl ⟨dot,part.1,_,part.2,rfl⟩
 
 theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
-    (digit : (token s).text.front.isDigit = false) (plain : (mode && (token s).text.startsWith "\"") = false) :
+    (digit : (token s).text.front.isDigit = false) (plain : (mode && Vive.Core.ByteLiterals.quoted (token s).text) = false) :
     Reads (primary (token s) mode word) s e t ↔ Qualified mode ReadExpr s e t := by
   rw [implementation ordinaryName digit plain]
   simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,reads_record,arguments_iff,

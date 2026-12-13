@@ -7,10 +7,29 @@ import subprocess
 from check import HERE, VIVE, check_source, replay
 
 
+def authority(path):
+    # A fixed implementation can require less authority than its method.
+    declared = """places: word
+interface Work
+  fn run(n:Self):word !{spawn}
+fn leaf(n:word) !{} => n
+impl Work for word
+  run = leaf
+pub fn direct(n:word):word => leaf(n)
+fn relay(n:word):word => Work.run(n)
+"""
+    check_source(path, declared + "pub fn via(n:word):word !{spawn} => relay(n)")
+    result = subprocess.check_output([VIVE, "run", path, "via", "17"])
+    assert json.loads(result) == {"status": "ok", "result": 17}
+    check_source(path, declared + "pub fn via(n:word):word => relay(n)", "requires !{spawn}")
+
+
 def policies(work):
     """Refusal and hidden dispatch can change both the handle and the wait."""
     path = work / "policies.vive"
     check = partial(check_source, path)
+
+    authority(path)
 
     forwarded = """private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
 private proc adjust in x:word gate:word spare:word fd:word ok = err =
@@ -83,7 +102,7 @@ private fn use(a:word,b:word)
 fn root [deadlock_free]()
   invoke make(x)?
   invoke make(y)?
-  parallel use(x,y) | use(x,y) either
+  invoke parallel use(x,y) | use(x,y) either
 """
     check(ordered)
     check(ordered.replace("| use(x,y)", "| use(y,x)"), "circular wait")
@@ -99,7 +118,7 @@ fn root [deadlock_free]()
 fn idle()
   return
 fn joined()
-  parallel main() | idle() either
+  invoke parallel main() | idle() either
 """)
     for name in ("main", "joined"):
         proof = json.loads(subprocess.check_output([VIVE, "coverage", path, name, "--waits"]))
@@ -125,12 +144,12 @@ private fn idle()
   return
 fn root [deadlock_free](edit s:Shared<word>)
   shared_clone s other either
-  parallel edit_one(other) | edit_one(s) either
+  invoke parallel edit_one(other) | edit_one(s) either
   shared_release other either
 """
     check(joined)
-    check(joined.replace("  parallel edit_one(other) | edit_one(s) either", """  shared_lock s held n either
-  parallel edit_one(other) | idle() either
+    check(joined.replace("  invoke parallel edit_one(other) | edit_one(s) either", """  shared_lock s held n either
+  invoke parallel edit_one(other) | idle() either
   shared_unlock held n s either"""), "circular wait")
     print("Effect permits, callback isolation and wait-cycle checks passed")
 

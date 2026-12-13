@@ -18,7 +18,7 @@ docs:
 
 docs-check:
 	$(PYTHON) scripts/check_docs.py
-	$(PYTHON) scripts/specs.py --readers
+	$(PYTHON) scripts/specs.py --check
 
 docs-budget:
 	$(PYTHON) scripts/check_agent_guide.py --tokens

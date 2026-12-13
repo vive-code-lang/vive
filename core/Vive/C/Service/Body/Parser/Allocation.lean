@@ -20,7 +20,7 @@ private def make (fn : String) : Parse Allocation := fun ts =>
   | _,_ => none
 
 private def allowed : Parse (Nat × Expr)
-  | .name "vive_allocation_allowed" :: .symbol "(" :: ts => do
+  | .name "vv_rt_allocation_allowed" :: .symbol "(" :: ts => do
     let (i,.symbol "," :: ts) ← bank ts | none
     let (n,.symbol ")" :: .symbol "&&" :: ts) ← expression ts | none
     return ((i,n),ts)
@@ -101,7 +101,7 @@ private def range (vs : Vars) (ts : Tokens) : Option ((Nat × Expr) × Tokens) :
   return ((i,offset),ts)
 
 def copyCells (vs : Vars) : Parse Last
-  | .name "if" :: .symbol "(" :: .name "vive_copy_cells" :: .symbol "(" :: ts => do
+  | .name "if" :: .symbol "(" :: .name "vv_rt_copy_cells" :: .symbol "(" :: ts => do
     let ((dst,d),ts) ← range vs ts
     let ((src,s),ts) ← range vs ts
     let (n,.symbol "," :: ts) ← expression ts | none
