@@ -174,12 +174,21 @@ def _locals(files, fragments, owner):
                     if not ((f := owner.get(_write_site(src, slot))) and slot["name"] in f.scratch)]
 
 
+def _selectors(src, owner):
+    # A declaration selector runs before the file has expanded rows.
+    # Its authored site sees the collections supplied by each instantiation.
+    for (line, column), name in src.trace("selector_reads"):
+        if template := owner.get(f"{src.path}:{line}"):
+            for call in template.callers:
+                yield src.offset(line, column), (call.rsplit(":", 1)[0], name)
+
+
 def _syntax_reads(files, owner, words):
     bindings = {src: src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
                 for src in files.values()}
     for src in files.values():
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
-        for pos, (path, value) in src.trace("syntax_read"):
+        for pos, (path, value) in chain(src.trace("syntax_read"), _selectors(src, owner)):
             site = f"{src.path}:{src.position(pos)[0]}"
             fragment = owner.get(site)
             caller = files.get(Path(src.locate(path)))
@@ -288,7 +297,7 @@ def rewrite(files, sdk=()):
                                       if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
-    _syntax_reads(files, owner, words)
+    _syntax_reads(files, owner | families, words)
     for src in files.values():
         for pos, (path, name, declaration) in src.trace("signature_read"):
             line, _ = src.position(pos)

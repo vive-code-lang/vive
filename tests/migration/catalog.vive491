@@ -7,3 +7,7 @@ fragment Compute dst
   Measure dst
   Pick dst
   dst += maskof(Order, B) + Order.len
+family Build(name)
+  static n := Order.len
+  static for k in Order
+    fn {name}_{k}():word => n + Order::k

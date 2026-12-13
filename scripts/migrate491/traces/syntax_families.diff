@@ -46,10 +46,25 @@
  
 --- a/core/Vive/Surface/Frame/Codes.lean
 +++ b/core/Vive/Surface/Frame/Codes.lean
-@@ -193,4 +193,5 @@
+@@ -180,6 +180,13 @@
+     | _ => return result.push ordinal
+ 
++def selectionRead (path : String) (token : Token) (raw : Option Nat) (name := token.text) : String :=
++  match raw with
++  | none => syntaxRead path token name
++  | some offset =>
++    let data := Lean.toJson ((token.line+offset,token.column),name)
++    "VIVE491 " ++ (Lean.Json.arr #[.str "selector_reads",.str path,data]).compress
++
+ def Codes.resolveWith (codes : Codes) (path : String) (tokens : Array Token)
+-    (readCell : Option ColumnReader) : Except String (Array Token) :=
++    (readCell : Option ColumnReader) (raw : Option Nat := none) : Except String (Array Token) :=
+   go 0 none #[]
+ where
+@@ -194,4 +201,5 @@
            if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
        if let some ⟨name,member,extra,read⟩ := label then
-+        if subset.isNone && !path.isEmpty then dbg_trace (syntaxRead path token name)
++        if subset.isNone && !path.isEmpty then dbg_trace (selectionRead path token raw name)
          go (i+1+extra) (if member == "[" then some name else subset)
            (← codes.expand path result token name member read readCell)
 --- a/core/Vive/Surface/Frame/CodeNames.lean
@@ -70,26 +85,77 @@
          if let some reason := codes.ambiguity? n.text then problem n reason
 --- a/core/Vive/Surface/Frame/Family/StaticWord.lean
 +++ b/core/Vive/Surface/Frame/Family/StaticWord.lean
-@@ -101,4 +101,5 @@
+@@ -96,9 +96,10 @@
+   return bit
+ 
+-def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
++def applyMask (books : DeclarationFamily.BookSource) (path : String) (raw : Option Nat) (op : Token) (args : Array Expr)
+     (arg : Fin args.size → Except String Int) : Except String Int := do
+   let some book := args[0]?.bind Expr.bareName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
    let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
    let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (codes.unknownFamily book.text)
-+  dbg_trace (syntaxRead path book)
++  dbg_trace (selectionRead path book raw)
    let bits ← if args.size == 1 then
      Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
-@@ -132,5 +133,8 @@
-   | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
+@@ -108,14 +109,14 @@
+   return .ofNat bits
+ 
+-def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
++def applyCall (books : DeclarationFamily.BookSource) (path : String) (raw : Option Nat) (op : Token) (args : Array Expr)
+     (arg : Fin args.size → Except String Int) : Except String Int :=
+-  if op.text == "maskof" then applyMask books path op args arg
++  if op.text == "maskof" then applyMask books path raw op args arg
+   else applyWord path op args.size arg
+ 
+-def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Except String Int
++def eval (books : DeclarationFamily.BookSource) (path : String) (raw : Option Nat) : Expr → Except String Int
+   | .literal t n => checked path t.toSite n
+   | .boolean _ b => pure (if b then 1 else 0)
+   | .unary op x => do
+-    let n ← eval books path x
++    let n ← eval books path raw x
+     if op.text == "!" then return if n == 0 then 1 else 0
+     if op.text == "~" then return (UInt64.size : Int) - 1 - n
+@@ -123,14 +124,17 @@
+     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
+   | .binary op lhs rhs => do
+-    let x ← eval books path lhs
++    let x ← eval books path raw lhs
+     if op.text == "&&" && x == 0 then return 0
+     if op.text == "||" && x != 0 then return 1
+-    let y ← eval books path rhs
++    let y ← eval books path raw rhs
+     let .ok n := IntegerConstant.evaluate path op x y false
+       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
+     checked path op.toSite n
+-  | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
++  | .call op args => applyCall books path raw op args (fun i => eval books path raw (callOperand op args[i.val]))
    | e => match property books e with
 -    | .ok n => checked path e.site n
 +    | .ok n => do
 +      if let .field (.name root) key := e then
-+        if key.text == "len" then dbg_trace (syntaxRead path root)
++        if key.text == "len" then dbg_trace (selectionRead path root raw)
 +      checked path e.site n
      | .error msg => failAt path e.site "S_SYNTAX" msg
  termination_by e => sizeOf e
+@@ -150,5 +154,5 @@
+   let (e,c) ← Pass.finish (expression <* expect "<eof>")
+     {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
+-  eval books path (Predicates.constant c raw (if test then "test" else "") e)
++  eval books path raw (Predicates.constant c raw (if test then "test" else "") e)
+ 
+ def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
+@@ -174,5 +178,5 @@
+   unless ts.any (·.text.contains ':') do return ← value books path ts site test raw
+   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+-  let words ← codes.resolveWith path ts (some (column codes))
++  let words ← codes.resolveWith path ts (some (column codes)) raw
+   value books path words site test raw
+ 
 @@ -203,4 +207,5 @@
    let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
    let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (codes.unknownFamily family.text)
-+  dbg_trace (syntaxRead path family)
++  dbg_trace (selectionRead path family raw)
    let some spelling := g.spelling? (toString n)
      | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
 --- a/core/Vive/Surface/Frame/Family/Header.lean
@@ -97,7 +163,7 @@
 @@ -145,4 +145,5 @@
        match s.boundRows group.text (tuple || arity > 1) arity with
        | .ok rows =>
-+        dbg_trace (syntaxRead (← get).path group)
++        dbg_trace (selectionRead (← get).path group s.migrationOrigin?)
          let bound := s.contextualRows group rows
          if rows != bound then
 --- a/core/Vive/Surface/Syntax/Cursor.lean

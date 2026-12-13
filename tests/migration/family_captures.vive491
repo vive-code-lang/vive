@@ -1,7 +1,9 @@
 import catalog.vive
 codes Order = A B C
 codes: Order::*
+instantiate Build(read)
 fn main():word
   dst := 0
   Compute dst
+  guard read_C()? == 5
   return dst
