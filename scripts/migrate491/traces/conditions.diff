@@ -4,7 +4,7 @@
    return dst
 +
 +def migrationTest (e : Expr) (parent : Option Site := none) : Compile Expr := do
-+  if Predicates.boolean e || (← get).shapes.boolean (← bindingHint true e) then return e
++  if ← migrationBoolean e true then return e
 +  return Predicates.report (← get).cursor "test" e parent
  
 @@ -75,2 +79,5 @@
@@ -198,15 +198,18 @@
  import Vive.Surface.Frame.CallScope.Arguments
 +import Predicates
  import Vive.Surface.Frame.CallScope.Methods
-@@ -271,2 +272,7 @@
+@@ -271,2 +272,10 @@
  
++def migrationBoolean (e : Expr) (includeLeaf : Bool) : Compile Bool :=
++  Predicates.boolean (fun x => do return (← get).shapes.boolean (← bindingHint true x)) e includeLeaf
++
 +def migrationWord (e : Expr) : Compile Expr := do
-+  unless Predicates.boolean e do return e
++  unless ← migrationBoolean e false do return e
 +  let shadow ← hasCall (← callTarget "word")
 +  return Predicates.report (← get).cursor (if shadow then "indicator" else "word") e
 +
  /-- An implicit assignment can give a slot its type even when an earlier
-@@ -275,3 +281,3 @@
+@@ -275,3 +284,3 @@
    let s ← get
 -  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
 +  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType (← migrationWord e))
@@ -236,3 +239,26 @@
      return ← resolve (".".intercalate (n.text :: fields))
 +  let a ← if hint.isNone then migrationWord a else pure a
    eval.input a (some ((← get).shapes.inputType a f hint)) hint
+--- a/core/Vive/Surface/Frame/Logical/ColumnTest.lean
++++ b/core/Vive/Surface/Frame/Logical/ColumnTest.lean
+@@ -41,10 +41,10 @@
+ 
+-def Selection.term (s : Selection) (test cell : List Token) :=
+-  if s.inverted then s.at_.token "!" :: s.at_.token "(" :: cell ++ test ++ [s.at_.token ")"]
++def Selection.term (s : Selection) (stop : Site) (test cell : List Token) :=
++  if s.inverted then s.at_.token "!" :: cell.head!.toSite.token "(" :: cell ++ test ++ [stop.token ")"]
+   else cell ++ test
+ 
+-def Selection.emit (s : Selection) (test : Array Token) :=
+-  let terms := s.column.cells.toList.map fun cell => s.term test.toList cell.toList
++def Selection.emit (s : Selection) (stop : Site) (test : Array Token) :=
++  let terms := s.column.cells.toList.map fun cell => s.term stop test.toList cell.toList
+   let op := s.at_.token (if s.every then "&&" else "||")
+-  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [s.at_.token ")"]).toArray
++  (s.at_.token "(" :: (terms.intersperse [op]).flatten ++ [stop.token ")"]).toArray
+ 
+@@ -54,3 +54,3 @@
+       let (stop,_) ← suffix.finish {path,tokens := ts,pos := e.column.stop}
+-      let more := out ++ ts.extract copied i ++ e.emit (ts.extract e.column.stop stop)
++      let more := out ++ ts.extract copied i ++ e.emit ts[stop-1]!.toSite (ts.extract e.column.stop stop)
+       scan path ts (max (i+1) stop) stop more

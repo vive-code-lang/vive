@@ -17,9 +17,14 @@ private partial def sites (e : Expr) : List (Nat × Nat) :=
   | .call _ xs => xs.toList.flatMap sites
   | _ => []
 
-def boolean : Expr → Bool
-  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => boolean a && boolean b
-  | e => predicateSyntax e || (e matches .boolean ..)
+/-- Choices and XOR acquire a Boolean result when both values are
+    Boolean. A leaf already declared bool keeps its draft storage. -/
+def boolean [Monad m] (leaf : Expr → m Bool) (e : Expr) (includeLeaf := true) : m Bool :=
+  match e with
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ | .binary {text := "^", ..} a b => do
+    if ← boolean leaf a then boolean leaf b else pure false
+  | _ => if predicateSyntax e || (e matches .boolean ..) then pure true
+         else if includeLeaf then leaf e else pure false
 
 /-- The consuming operator owns a nested test. The same argument can also
     supply an integer somewhere else in the fragment. -/
@@ -45,8 +50,11 @@ def grouped (c : Cursor) (e : Expr) (raw : Option Nat := none) : Expr :=
 
 partial def constant (c : Cursor) (raw : Option Nat) (role : String) (e : Expr)
     (parent : Option Site := none) : Expr :=
+  let bit := Id.run (boolean (fun _ => pure false) e)
   let e := if role == "group" then grouped c e raw
-    else if role == "test" && !boolean e then report c role e parent raw
+    else if role == "test" && !bit then report c role e parent raw
+    -- Draft constants substituted digits, including inside generated identifiers.
+    else if role == "" && parent.isNone && bit then report c "indicator" e parent raw
     else e
   let child := fun kind x => constant c raw kind x (some e.site)
   match e with

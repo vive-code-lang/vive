@@ -26,6 +26,10 @@ def _extent(tokens, pairs, first, last):
         mark = tokens[last + 1].text
         if mark in ("(", "[") and last + 1 in pairs:
             last = pairs[last + 1]
+        elif mark == "{" and pairs.get(last + 1) == last + 3:
+            last += 3
+        elif tokens[last].text == "}" and (mark.isidentifier() or mark.isdigit()):
+            last += 1
         elif mark in (".", "::"):
             last += 2
         elif mark == ":" and tokens[last + 2].text == ":":
@@ -45,7 +49,7 @@ def _rewrite(src, tokens, pairs, first, last, kind):
         src.replace(start, stop, lambda render: "word(" + render(start, stop) + ")", order=-1)
         return
     if kind == "indicator":
-        # In the draft, a user function can shadow the word conversion.
+        # Keep an untyped constant, or avoid a shadowed word conversion.
         src.replace(start, stop, lambda render: f"(if {render(start, stop)} then 1 else 0)", order=-1)
         return
     if kind == "group":
