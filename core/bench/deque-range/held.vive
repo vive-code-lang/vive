@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, DequeIter, deque_init, deque_iter_next, deque_iter_next_back, deque_pop_back, deque_push_back, deque_push_front, deque_range, deque_release_empty)
 
-resource Duty payload:owner
+pub resource Duty payload:owner
 
-private proc push in q:Deque<Duty> id:word front:word ok = err =
+proc push in q:Deque<Duty> id:word front:word ok = err =
   locals item:Duty box:owner tail:word
   xor tail id 90
   owner.from box id tail ?
@@ -21,7 +21,7 @@ retained:
 end
 
 # The mandatory item stays in the ring while its reference outlives the cursor.
-private proc pick in root:ref<Deque<Duty>> start:word stop:word back:word id?:word ok = id err =
+proc pick in root:ref<Deque<Duty>> start:word stop:word back:word id?:word ok = id err =
   locals it:DequeIter<Duty>@root held:ref<Duty> box:ref<owner>
   call deque_range<Duty> root start stop it else invalid
   eq back 0 -> first last
@@ -49,7 +49,7 @@ invalid:
   return ok
 end
 
-proc held_range in a:word b:word plan:word back:word result?:word ok = result err =
+pub proc held_range in a:word b:word plan:word back:word result?:word ok = result err =
   locals q:Deque<Duty> root:ref<Deque<Duty>> item:Duty box:owner start:word stop:word cap:word done:word id:word h:word
   set cap 2
   set done 0

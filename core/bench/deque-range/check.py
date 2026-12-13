@@ -56,7 +56,7 @@ def expected(case, denied):
 
 
 def negative(tmp):
-    lib = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
+    lib = "std.owned_deque (Deque, DequeIter, deque_iter_next, deque_iter_next_back, deque_pop_front, deque_range)"
     local = ("proc bad in q:Deque<word> start:word stop:word ok = err =\n"
              "  locals root:ref<Deque<word>> it:DequeIter<word>@root item:ref<word> moved:word\n"
              "  ref.local root q\n  call deque_range<word> root start stop it else no_range\n")

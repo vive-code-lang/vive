@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_insert, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove)
 
-resource ShiftItem tag:word box:owner
+pub resource ShiftItem tag:word box:owner
 
-private proc fill in q:Deque<ShiftItem> n:word front:word ok = err =
+proc fill in q:Deque<ShiftItem> n:word front:word ok = err =
   locals i:word tag:word tail:word box:owner item:ShiftItem
   set i 0
 next:
@@ -28,7 +28,7 @@ done:
   return ok
 end
 
-private proc settle in item:ShiftItem h:word ok h err h
+proc settle in item:ShiftItem h:word ok h err h
   locals tag:word box:owner value:word
   unpack item tag box
   owner.load value box 0 else release
@@ -41,7 +41,7 @@ release:
   return ok
 end
 
-private proc drain in q:Deque<ShiftItem> h:word ok h err h
+proc drain in q:Deque<ShiftItem> h:word ok h err h
   locals item:ShiftItem
 again:
   call deque_pop_front<ShiftItem> q item else empty
@@ -52,7 +52,7 @@ done:
   return ok
 end
 
-private proc remove_one in q:Deque<ShiftItem> index:word h:word ok = err =
+proc remove_one in q:Deque<ShiftItem> index:word h:word ok = err =
   locals item:ShiftItem
   call deque_remove<ShiftItem> q index item -> removed missing
 removed:
@@ -65,7 +65,7 @@ done:
   return ok
 end
 
-proc shift_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
+pub proc shift_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
   locals q:Deque<ShiftItem> h:word
   set h 7
   call deque_init<ShiftItem> q cap else refused
@@ -84,7 +84,7 @@ refused:
   return err
 end
 
-private proc insert_one in q:Deque<ShiftItem> index:word tag:word h:word ok = err =
+proc insert_one in q:Deque<ShiftItem> index:word tag:word h:word ok = err =
   locals item:ShiftItem box:owner key:word tail:word
   and key tag 1
   xor tail key 90
@@ -103,7 +103,7 @@ refused:
   return err
 end
 
-proc insert_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
+pub proc insert_trace in cap:word n:word front:word count:word first:word second:word result?:word ok = result err =
   locals q:Deque<ShiftItem> h:word tag:word
   set h 7
   call deque_init<ShiftItem> q cap else refused

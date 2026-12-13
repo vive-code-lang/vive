@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_append, deque_capacity_ref, deque_init, deque_len, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_reserve_exact, deque_split_off)
 
-resource Held tag:word box:owner
+pub resource Held tag:word box:owner
 
-private proc fill in q:Deque<Held> n:word front:word base:word ok = err =
+proc fill in q:Deque<Held> n:word front:word base:word ok = err =
   locals i:word tag:word tail:word box:owner item:Held
   set i 0
 next:
@@ -28,7 +28,7 @@ done:
   return ok
 end
 
-private proc consume in q:Deque<Held> h:word ok h err h
+proc consume in q:Deque<Held> h:word ok h err h
   locals n:word item:Held tag:word box:owner value:word
   call deque_len<Held> q n else next
   mul h h 33
@@ -55,7 +55,7 @@ end
 
 # Construct independently wrapped sequences, then consume the resulting
 # owners in logical order. Refused transfers leave both sequences observable.
-proc transfer_trace in cap:word n:word m:word front_a:word front_b:word mode:word arg:word result?:word ok = result err =
+pub proc transfer_trace in cap:word n:word m:word front_a:word front_b:word mode:word arg:word result?:word ok = result err =
   locals a:Deque<Held> b:Deque<Held> suffix:Deque<Held> view:ref<Deque<Held>> item:Held tag:word box:owner h:word flag:word zero:word hundred:word need:word actual:word
   set h 7
   set zero 0

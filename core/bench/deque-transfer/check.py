@@ -109,7 +109,7 @@ def model(case, deny):
 
 
 def refusals(tmp):
-    lib = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
+    lib = "std.owned_deque (Deque, deque_append, deque_front, deque_split_off)"
     examples = {
         "self-append": ("proc bad in q:Deque<word> ok = err =\n"
                         "  call deque_append<word> q q -> yes no\nyes:\n  return ok\nno:\n  return err", "duplicate slot in call"),

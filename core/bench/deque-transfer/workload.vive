@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_append, deque_drop, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_reserve, deque_split_off)
 
-private proc geometry in n:word mode:word ac?:word an?:word bc?:word bn?:word ok = ac an bc bn err =
+proc geometry in n:word mode:word ac?:word an?:word bc?:word bn?:word ok = ac an bc bn err =
   set ac n
   set an n
   set bc 0
@@ -38,7 +38,7 @@ done:
   return ok
 end
 
-private proc transform<T> in a:Deque<T> b:Deque<T> n:word mode:word ok = err =
+proc transform<T> in a:Deque<T> b:Deque<T> n:word mode:word ok = err =
   locals at:word suffix:Deque<T> len:word extra:word
   lt mode 2 -> done append
 append:
@@ -70,7 +70,7 @@ refused:
   return err
 end
 
-private proc fill_word in q:Deque<word> count:word base:word front:word ok = err =
+proc fill_word in q:Deque<word> count:word base:word front:word ok = err =
   locals i:word tag:word item:word
   set i 0
 next:
@@ -95,7 +95,7 @@ done:
   return ok
 end
 
-private proc pop_word in q:Deque<word> h:word ok h err h
+proc pop_word in q:Deque<word> h:word ok h err h
   locals size:word item:word tag:word
   call deque_len<word> q size else failed
   mul h h 33
@@ -117,7 +117,7 @@ rejected:
   return err
 end
 
-proc ring_word in n:word mode:word result?:word ok = result err =
+pub proc ring_word in n:word mode:word result?:word ok = result err =
   locals a:Deque<word> b:Deque<word> ac:word an:word bc:word bn:word front:word zero:word extra:word h:word
   set zero 0
   set h 7
@@ -149,7 +149,7 @@ refused:
   return err
 end
 
-private proc fill_owner in q:Deque<owner> count:word base:word front:word ok = err =
+proc fill_owner in q:Deque<owner> count:word base:word front:word ok = err =
   locals i:word tag:word item:owner tail:word
   set i 0
 next:
@@ -175,7 +175,7 @@ done:
   return ok
 end
 
-private proc pop_owner in q:Deque<owner> h:word ok h err h
+proc pop_owner in q:Deque<owner> h:word ok h err h
   locals size:word item:owner tag:word
   call deque_len<owner> q size else failed
   mul h h 33
@@ -202,7 +202,7 @@ invalid:
   return err
 end
 
-proc ring_owner in n:word mode:word result?:word ok = result err =
+pub proc ring_owner in n:word mode:word result?:word ok = result err =
   locals a:Deque<owner> b:Deque<owner> ac:word an:word bc:word bn:word front:word zero:word extra:word h:word
   set zero 0
   set h 7

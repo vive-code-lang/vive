@@ -1,7 +1,7 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_insert, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_remove)
 
 # Keep the backing, elements and length fixed across at most 64 indexed removals.
-private proc shift_batch<T> in q:Deque<T> n:word mode:word ok = err =
+proc shift_batch<T> in q:Deque<T> n:word mode:word ok = err =
   locals i:word limit:word last:word near:word index:word side:word insert:word item:T
   and insert mode 8
   and mode mode 7
@@ -69,7 +69,7 @@ done:
   return ok
 end
 
-proc shift_word in n:word mode:word h?:word ok = h err =
+pub proc shift_word in n:word mode:word h?:word ok = h err =
   locals q:Deque<word> i:word quarter:word value:word item:word
   call deque_init<word> q n else refused
   shr quarter n 2
@@ -108,7 +108,7 @@ refused:
   return err
 end
 
-proc shift_owner in n:word mode:word h?:word ok = h err =
+pub proc shift_owner in n:word mode:word h?:word ok = h err =
   locals q:Deque<owner> i:word quarter:word value:word item:owner tail:word
   call deque_init<owner> q n else refused
   shr quarter n 2

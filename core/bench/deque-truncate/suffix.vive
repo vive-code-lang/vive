@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_clear, deque_init, deque_len, deque_pop_back, deque_push_back, deque_push_front, deque_release_empty, deque_truncate)
 
-private proc insert in ring:Deque<owner> id:word front:word ok = err =
+proc insert in ring:Deque<owner> id:word front:word ok = err =
   locals item:owner tail:word
   xor tail id 90
   owner.from item id tail else refused
@@ -17,7 +17,7 @@ done:
   return ok
 end
 
-proc suffix_trace in n:word pivot:word limit:word mode:word result?:word ok = result err =
+pub proc suffix_trace in n:word pivot:word limit:word mode:word result?:word ok = result err =
   locals ring:Deque<owner> cap:word i:word id:word front:word h:word ok_flag:word len:word item:owner value:word
   set h 7
   set ok_flag 0

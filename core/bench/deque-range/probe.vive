@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, DequeIter, deque_init, deque_iter_len, deque_iter_next, deque_iter_next_back, deque_push_back, deque_push_front, deque_range)
 
-private proc read_range_item in item:ref<owner> h:word ok = err =
+proc read_range_item in item:ref<owner> h:word ok = err =
   locals value:word tail:word
   ref.load value item 0 ?
   ref.load tail item 1 ?
@@ -11,7 +11,7 @@ private proc read_range_item in item:ref<owner> h:word ok = err =
   return ok
 end
 
-private proc visit in root:ref<Deque<owner>> start:word stop:word mode:word h:word ok = err =
+proc visit in root:ref<Deque<owner>> start:word stop:word mode:word h:word ok = err =
   locals iter:DequeIter<owner>@root item:ref<owner> size:word back:word mixed:word
   call deque_range<owner> root start stop iter else bad_bounds
   mul h h 33
@@ -46,7 +46,7 @@ bad_bounds:
   return ok
 end
 
-proc range_trace in cap:word n:word front:word start:word stop:word mode:word result?:word ok = result err =
+pub proc range_trace in cap:word n:word front:word start:word stop:word mode:word result?:word ok = result err =
   locals q:Deque<owner> root:ref<Deque<owner>> item:owner i:word tail:word h:word
   call deque_init<owner> q cap else refused
   set i 0

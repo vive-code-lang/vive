@@ -1,6 +1,6 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_clear, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_truncate)
 
-private proc front_count in n:word mode:word count?:word ok = count err =
+proc front_count in n:word mode:word count?:word ok = count err =
   set count 0
   eq mode 0 -> done contig
 contig:
@@ -11,7 +11,7 @@ done:
   return ok
 end
 
-private proc change<T> in ring:Deque<T> n:word mode:word extra?:word ok = extra err =
+proc change<T> in ring:Deque<T> n:word mode:word extra?:word ok = extra err =
   locals keep:word
   set extra 0
   lt mode 2 -> done choose
@@ -42,7 +42,7 @@ refused:
   return err
 end
 
-private proc fill_word in ring:Deque<word> count:word base:word front:word ok = err =
+proc fill_word in ring:Deque<word> count:word base:word front:word ok = err =
   locals i:word tag:word item:word
   set i 0
 next:
@@ -67,7 +67,7 @@ done:
   return ok
 end
 
-proc suffix_word in n:word mode:word result?:word ok = result err =
+pub proc suffix_word in n:word mode:word result?:word ok = result err =
   locals ring:Deque<word> front:word zero:word extra:word kept:word h:word tag:word item:word
   set zero 0
   call front_count n mode front else refused
@@ -96,7 +96,7 @@ refused:
   return err
 end
 
-private proc fill_owner in ring:Deque<owner> count:word base:word front:word ok = err =
+proc fill_owner in ring:Deque<owner> count:word base:word front:word ok = err =
   locals i:word tag:word item:owner tail:word
   set i 0
 next:
@@ -122,7 +122,7 @@ done:
   return ok
 end
 
-proc suffix_owner in n:word mode:word result?:word ok = result err =
+pub proc suffix_owner in n:word mode:word result?:word ok = result err =
   locals ring:Deque<owner> front:word zero:word extra:word kept:word h:word tag:word item:owner
   set zero 0
   call front_count n mode front else refused

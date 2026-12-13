@@ -64,7 +64,7 @@ def model(case, denied):
 
 
 def refusals(tmp):
-    module = os.path.relpath(CORE/"std/owned_deque.vive",tmp)
+    module = "std.owned_deque (Deque, deque_clear, deque_front, deque_truncate)"
     examples = {
         "mandatory": ("resource Held box:owner\nproc bad in ring:Deque<Held> at:word ok = err =\n"
                       "  call deque_truncate<Held> ring at ?\n  return ok\nend", "no implicit disposer"),

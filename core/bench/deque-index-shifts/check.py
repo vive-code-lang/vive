@@ -64,8 +64,7 @@ def expected(case, denied):
 
 def reject_borrowed_removal(tmp):
     path = tmp / "borrowed.vive"
-    lib = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
-    path.write_text(f"""import {lib}
+    path.write_text("""import std.owned_deque (Deque, deque_remove)
 proc bad in q:Deque<word> index:word ok = err =
   locals loan:ref<Deque<word>> item:word
   ref.local loan q
