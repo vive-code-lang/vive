@@ -239,7 +239,7 @@ namespace map
 # The caller exclusively owns the value until close; abandoning the ticket
 # drops the resident key and the rest of the map.
 
-fn hm_open<K,V> open in owned_map_core.vive take map edit query:K -> entry value ! map, hash pos:word
+fn hm_open<K,V> open in owned_map_core.vive take map, query -> entry value ! map, hash pos:word
   let b:HmBucket<K,V>
   with edit map as ..
     invoke hm_probe cells mask query hash pos resident_bucket ?
@@ -248,7 +248,7 @@ fn hm_open<K,V> open in owned_map_core.vive take map edit query:K -> entry value
   drop(hash)
   pack entry .. tag resident
 
-pub fn map_open<K,V> take map edit query:K -> entry value ! map
+pub fn map_open<K,V> take map, query -> entry value ! map
   invoke hm_open .. ?
 
 namespace map

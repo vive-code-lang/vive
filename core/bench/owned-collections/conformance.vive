@@ -270,11 +270,11 @@ pub fn abandon -> result
   let query value:Ticket
   using on fail map
     using missing := ticket(8)?
-      if try invoke map_open(move map, edit missing, bad_entry, unexpected)
+      if try invoke map_open(move map, &missing, bad_entry, unexpected)
         drop(bad_entry, unexpected)
         fail
     using on fail query = ticket(2)?
-    entry item := map_open(move map, edit query)?
+    entry item := map_open(move map, &query)?
     drop entry
     value = move item
   using on fail value

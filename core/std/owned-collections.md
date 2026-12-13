@@ -205,7 +205,7 @@ Try the [cell exchange](../tests/integration/objects/storage.vive) from the repo
 
 The first exchange puts 31 in the cell and 0 in the caller’s word. The handler refuses because the old cell was zero. The second exchange reads the 31 left in the cell, so it succeeds and the caller gets 31 back.
 
-`map_open map query ticket value` extracts an existing value and retains the query. A miss returns the map. On a hit, the ticket owns the map, stored key, cached hash and bucket index. `map_close ticket value map` restores that slot without another hash or allocation. The map becomes accessible again after close. For a disposable ticket, dropping it destroys the remaining table and key. The extracted value stays with the caller. [Packet lookup](../examples/owned-collections.vive)
+`map_open(move map, query)` extracts an occupied ticket and its value through a shared `query:&K`. Pass `&key` when you own the key. A miss returns the map. On a hit, the ticket owns the map, stored key, cached hash and bucket index. `map_close ticket value map` restores that slot without another hash or allocation. The map becomes accessible again after close. For a disposable ticket, dropping it destroys the remaining table and key. The extracted value stays with the caller. [Packet lookup](../examples/owned-collections.vive)
 
 Use [`std.map.entry`](map.md#insert-or-update-at-the-same-key) if the absence of a key should lead to insertion. Its underlying worker is `map_entry`. Match its `HashMapLookup<K,V>` result immediately or store it for a later decision.
 

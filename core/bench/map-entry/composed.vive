@@ -5,7 +5,7 @@ pub opaque record Vacant map:HashMap<owner,owner> key:owner
 places map:HashMap<owner,owner> key value:owner vac:Vacant
 
 pub fn open_entry take map key -> occ:MapEntry<owner,owner>, value ! vac
-  if try invoke map_open(move map, edit key, occ, value)
+  if try invoke map_open(move map, &key, occ, value)
     drop key
     return
   vac = Vacant(move map, move key)

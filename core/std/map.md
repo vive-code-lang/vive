@@ -124,6 +124,12 @@ branches before using the table again.
 | `Occupied(ticket, old)` | The `OccupiedEntry<K,V>` keeps the resident key. You own the old value. The equal candidate is disposed of. | `occupied_close` restores the old value or a replacement. `occupied_remove` returns the map and resident key. |
 | `Vacant(ticket)` | The `VacantEntry<K,V>` keeps the candidate and its cached hash. | `vacant_insert` stores a value. If growth fails, you keep the ticket and value. `vacant_close` returns the map and candidate. |
 
+If you only want an existing entry, use
+`ticket value := table.occupied_open(move map, query)?` with a
+shared `query:&K`. A hit transfers the occupied ticket and its value.
+A miss refuses and keeps the map. The query remains yours on either
+exit. [Lookup with a retained key](../bench/map-entry/composed.vive)
+
 `occupied_key(&ticket)` and `vacant_key(&ticket)` borrow the key.
 If you already have a shared ticket view, pass it directly. End the
 loan before moving the ticket. An occupied close fills the recorded
