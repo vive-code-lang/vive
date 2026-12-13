@@ -77,6 +77,33 @@ asm fn machine_f64_trunc_i64:ConvertBits
   | cvttsd2si %%xmm0, %[result]
 end
 
+# MIPS subtracts 2^31 or 2^63 in the upper half of the unsigned range,
+# then sets that bit in the result of the signed conversion.
+asm fragment MipsUnsigned threshold size read insert sign
+  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
+  clobber f0 f2 fcc0
+  instructions
+    .set push
+    .set noreorder
+    dmtc1 %[bits], $f0
+    ori %[result], $zero, {threshold}
+    dsll32 %[result], %[result], 16
+    dmtc1 %[result], $f2
+    c.le.d $fcc0, $f2, $f0
+    bc1t $fcc0, 1f
+    nop
+    trunc.{size}.d $f2, $f0
+    b 2f
+    {read} %[result], $f2
+    1: sub.d $f0, $f0, $f2
+    trunc.{size}.d $f2, $f0
+    {read} %[result], $f2
+    nor %[result], %[result], $zero
+    {insert} %[result], $zero, {sign}, 1
+    nor %[result], %[result], $zero
+    2:
+    .set pop
+
 # The baseline SSE2 conversion of two adjacent unsigned words executes
 # both signed conversions around 2^31. Its exceptional result and flags
 # can differ from truncating two scalar 64-bit results to a word.
@@ -108,28 +135,7 @@ asm fn machine_f64_trunc_u32:ConvertBits
   | vcvt.u32.f64 s0, d0
   | vmov %Q[result], s0
   | mov %R[result], #0
-  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
-  clobber f0 f2 fcc0
-  | .set push
-  | .set noreorder
-  | dmtc1 %[bits], $f0
-  | ori %[result], $zero, 0x41e0
-  | dsll32 %[result], %[result], 16
-  | dmtc1 %[result], $f2
-  | c.le.d $fcc0, $f2, $f0
-  | bc1t $fcc0, 1f
-  | nop
-  | trunc.w.d $f2, $f0
-  | b 2f
-  | mfc1 %[result], $f2
-  | 1: sub.d $f0, $f0, $f2
-  | trunc.w.d $f2, $f0
-  | mfc1 %[result], $f2
-  | nor %[result], %[result], $zero
-  | dins %[result], $zero, 31, 1
-  | nor %[result], %[result], $zero
-  | 2:
-  | .set pop
+  expand MipsUnsigned 0x41e0 w mfc1 dins 31
 end
 asm fn narrow_f64_trunc_u32 low high -> result
   target __riscv __ILP32__ __riscv_d
@@ -221,28 +227,7 @@ asm fn machine_f64_trunc_u64:ConvertBits
   | mtvsrd 0, %[bits]
   | fctiduz 0, 0
   | mfvsrd %[result], 0
-  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
-  clobber f0 f2 fcc0
-  | .set push
-  | .set noreorder
-  | dmtc1 %[bits], $f0
-  | ori %[result], $zero, 0x43e0
-  | dsll32 %[result], %[result], 16
-  | dmtc1 %[result], $f2
-  | c.le.d $fcc0, $f2, $f0
-  | bc1t $fcc0, 1f
-  | nop
-  | trunc.l.d $f2, $f0
-  | b 2f
-  | dmfc1 %[result], $f2
-  | 1: sub.d $f0, $f0, $f2
-  | trunc.l.d $f2, $f0
-  | dmfc1 %[result], $f2
-  | nor %[result], %[result], $zero
-  | dinsu %[result], $zero, 63, 1
-  | nor %[result], %[result], $zero
-  | 2:
-  | .set pop
+  expand MipsUnsigned 0x43e0 l dmfc1 dinsu 63
   target __arm__ __ARM_PCS_VFP
   clobber d4 d5 d6 d7
   | vmov d7, %Q[bits], %R[bits]
@@ -421,8 +406,7 @@ static for F in [f32, f64]
       if sign != 0 return i64.min.bits
       return i64.max
     if mag < ((F.exponent_bias + F.fraction_bits) << F.fraction_bits)
-      let rounded:F
-      invoke rounded_{F} value rounded ?
+      rounded := rounded_{F}(value)?
       mag = rounded.bits & mask
     whole := integral_magnitude_{F}(mag)?
     if sign != 0 return 0 -% whole
@@ -437,100 +421,61 @@ ambient fn below_integer = f64.lt
 # Targets without a machine variant can still convert representable values.
 static for precision width in [f32 i32, f32 i64, f64 i32, f64 i64]
   pub fn native_{precision}_trunc_{width} value:precision -> result
-    bits := value.bits
-    invoke machine_{precision}_trunc_{width} bits result else portable
-    return
-    portable:
-    invoke checked_{precision}_{width} value result ?
+    if try invoke machine_{precision}_trunc_{width} value.bits result return
+    return checked_{precision}_{width}(value)?
 
 pub fn native_f64_trunc_u32 value:f64 -> result
   bits := value.bits
   let raw:word
-  invoke machine_f64_trunc_u32 bits raw else narrow
-  return raw.low
-  narrow:
-  let high low:word
-  low high = ..bits
-  invoke narrow_f64_trunc_u32 low high raw else portable
-  return raw.low
-  portable:
-  invoke checked_f64_u32 value result ?
+  if try invoke machine_f64_trunc_u32 bits raw return raw.low
+  low high := ..bits
+  if try invoke narrow_f64_trunc_u32 low high raw return raw.low
+  return checked_f64_u32(value)?
 
 pub fn native_f64x2_trunc_u32 a b:f64 -> x y
-  let pair first:word
-  let aa bb:word
-  aa, bb = a.bits, b.bits
-  invoke packed_f64x2_trunc_u32 aa bb pair else scalar
-  return pair.low, pair.high
-  scalar:
-  invoke native_f64_trunc_u32 a first ?
-  invoke native_f64_trunc_u32 b y ?
-  x = first
-
+  let pair:word
+  if try invoke packed_f64x2_trunc_u32 a.bits b.bits pair return pair.low, pair.high
+  return native_f64_trunc_u32(a)?, native_f64_trunc_u32(b)?
 
 pub fn native_f64_trunc_u64 value:f64 -> result
   raw := value.bits
-  invoke machine_f64_trunc_u64 raw result else narrow
-  return
-  narrow:
+  if try invoke machine_f64_trunc_u64 raw result return
   let lo hi nan_upper:word
-  let high low:word
-  low high = ..raw
-  invoke unsigned_x87_low low high lo else software
-  invoke unsigned_x87_high low high hi ?
-  return (hi.low << 32) | lo.low
-  software:
+  low high := ..raw
+  if try invoke unsigned_x87_low low high lo
+    invoke unsigned_x87_high low high hi ?
+    return (hi.low << 32) | lo.low
   # These soft conversions truncate the encoded magnitude without touching FP state.
-  invoke software_unsigned_nan nan_upper else portable
-  if raw.msb != 0 return 0
-  let exponent fraction:word
-  exponent, fraction = raw.bits[f64.fraction_bits,f64.exponent_bits], raw.bits[..f64.fraction_bits]
-  if exponent < f64.exponent_bias return 0
-  if exponent == 2047 && fraction != 0 && (nan_upper & 1) == 0 return 0
-  if exponent >= 1087 return word.max
-  return integral_magnitude_f64(raw)?
-  portable:
-  invoke checked_f64_u64 value result ?
+  if try invoke software_unsigned_nan nan_upper
+    if raw.msb != 0 return 0
+    exponent, fraction := raw.bits[f64.fraction_bits,f64.exponent_bits], raw.bits[..f64.fraction_bits]
+    if exponent < f64.exponent_bias return 0
+    if exponent == 2047 && fraction != 0 && (nan_upper & 1) == 0 return 0
+    if exponent >= 1087 return word.max
+    return integral_magnitude_f64(raw)?
+  return checked_f64_u64(value)?
 
 pub fn native_f64_rint_i64 value:f64 -> result
   bits := value.bits
-  invoke machine_f64_rint_i64 bits result else narrow
-  return
-  narrow:
+  if try invoke machine_f64_rint_i64 bits result return
   let lo hi invalid:word
-  let high low:word
-  low high = ..bits
-  invoke rint_x87_low low high lo else software
-  invoke rint_x87_high low high hi ?
-  return (hi.low << 32) | lo.low
-  software:
-  invoke software_round_flags invalid else portable
-  return software_rint_f64(value, bits, invalid)?
-  portable:
-  let whole:f64
-  invoke rounded_f64 value whole ?
-  invoke checked_f64_i64 whole result ?
+  low high := ..bits
+  if try invoke rint_x87_low low high lo
+    invoke rint_x87_high low high hi ?
+    return (hi.low << 32) | lo.low
+  if try invoke software_round_flags invalid return software_rint_f64(value, bits, invalid)?
+  return checked_f64_i64(rounded_f64(value)?)?
 
 pub fn native_f32_rint_i64 value:f32 -> result
   bits := value.bits
-  invoke machine_f32_rint_i64 bits result else software
-  return
-  software:
+  if try invoke machine_f32_rint_i64 bits result return
   let invalid:word
-  invoke software_round_flags invalid else widen
-  return software_rint_f32(value, bits, invalid)?
-  widen:
-  let complete:f64
-  invoke widen_rint value complete ?
-  invoke native_f64_rint_i64 complete result ?
+  if try invoke software_round_flags invalid return software_rint_f32(value, bits, invalid)?
+  return native_f64_rint_i64(widen_rint(value)?)?
 
 pub fn native_f64_floor_i64 value:f64 -> result
-  bits := value.bits
-  invoke machine_f64_floor_i64 bits result else portable
-  return
-  portable:
-  let lower truncated, whole:f64
-  invoke checked_f64_i64 value truncated ?
-  invoke from_integer truncated whole ?
-  invoke below_integer value whole lower ?
-  result = truncated -% lower
+  if try invoke machine_f64_floor_i64 value.bits result return
+  truncated := checked_f64_i64(value)?
+  whole := from_integer(truncated)?
+  lower := below_integer(value, whole)?
+  return truncated -% lower
