@@ -61,34 +61,32 @@ private def Context.cachedParameters (c : Context) (kind : Property) (ty : Ty) :
 private def Context.sourceName (ctx : Context) (name : String) : String :=
   ctx.procs[name]?.elim name (·.decl.sourceName)
 
-private def Context.witness (ctx : Context) (use : Use) : String :=
-  let origin := match use.origin with
-    | .call name => Origin.call (ctx.sourceName name)
-    | op => op
-  s!"{use.location}: {origin.describe}"
+private def Context.describe (ctx : Context) : Origin → String
+  | .call name => (Origin.call (ctx.sourceName name)).describe
+  | op => op.describe
 
 def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact) := do
   let program := ctx.program
   let fact := fun g => Fact.mk procedure { use with goal := g }
   let properties := fun (kind : Property) (ty : Ty) => do
     let some ps := ctx.parameters kind ty
-      | throw s!"{ctx.witness use}: {kind.refusal ty}"
+      | throw s!"{use.location}: {ctx.describe use.origin}: {kind.refusal ty}"
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
   | .integerLimit ty limit =>
     if ty matches .var _ then return [fact use.goal]
-    (limit.check ty).mapError fun why => s!"{ctx.witness use}: {why}"
+    (limit.check ty).mapError fun why => s!"{use.location}: {ctx.describe use.origin}: {why}"
     return []
   | .bytePlain ty =>
     unless TypeGrowth.isGround ty do return [fact use.goal]
     discard <| (ObjectShape.opening program.records (.view false ty) .bytes).mapError fun why =>
-      s!"{ctx.witness use}: '{ty.spelling}': {why}"
+      s!"{use.location}: {ctx.describe use.origin}: '{ty.spelling}': {why}"
     return []
   | .sharedBank app i =>
     let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
     let reached ← (BankEffects.shared program.methods ctx.banks.get (app,i) pending).mapError
-      fun why => s!"{ctx.witness use} shares its auxiliary bank with {why}"
+      fun why => s!"{use.location}: {ctx.describe use.origin} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>
       if pending key then some (fact (.sharedBank key.1 key.2)) else none
   | .restricted app policy =>
