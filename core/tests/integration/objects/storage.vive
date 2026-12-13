@@ -290,11 +290,12 @@ pub fn edit_entry() -> result
   item := Entry(..0)
   invoke map_insert_if_absent table key item inserted ?
   key = 7
-  if try invoke map_edit(table, key, value, request, found)
+  query := &key
+  if try invoke map_edit(table, query, value, request, found)
     drop table
     fail
   guard value == 0
-  invoke map_edit table key value request found ?
+  found = map_edit(edit table, query, edit value, edit request)?
   guard found != 0
   result = value
   drop table

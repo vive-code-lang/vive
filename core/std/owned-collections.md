@@ -82,15 +82,16 @@ To keep the payload in your own rows, use a
 [byte index](map.md#assign-ordinals-to-borrowed-byte-strings).
 
 An iterator helper with type parameters `K,V` can use `..ReadMap`
-for `edit map:&HashMap<K,V>`. See [`map_iter`](owned_map_core.vive).
+for `map:&HashMap<K,V>`. See [`map_iter`](owned_map_core.vive).
 This passes the reference through the call and keeps `map` available
 as a lender for the result.
 
 A typed `..0` starts an empty map. Use `map_init` to reserve space for
 a number of live bindings. On a `HashMap<K,V>` called `ids`, read the
-count with `ids.len()`. With a key in a local variable, `ids.get(edit key)?`
-borrows the value, `ids.copy(edit key)?` returns a copy and
-`ids.remove(edit key)?` removes the binding and returns its value.
+count with `map_len(&ids)`. With a key in a local variable,
+`map_get(&ids, &key)?` borrows the value, `map_copy(&ids, &key)?`
+returns a copy and `map_remove(edit ids, &key)?` removes the binding
+and returns its value. If you already hold a shared key, pass it directly.
 
 Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Storage operations](owned_map_storage.vive)
 
@@ -179,7 +180,7 @@ let visit = fn(edit count:word)
 expand UpdateMapValue totals (keys[i]) 0 visit
 ```
 
-Write `found = table.map_edit(edit key state args)?` to update one value
+Write `found = map_edit(edit table, &key, edit state, edit args)?` to update one value
 in place. In the module defining your argument type `A`, bind
 `map_edit_value<A,S,V>` to a handler. Its three editable inputs are the
 stored value (`V`), caller state (`S`) and arguments (`A`), in that order.

@@ -1041,10 +1041,10 @@ fn replace(edit resident:word, edit previous:word, edit request:Change)
 
 bind map_edit_value<Change,word,word> replace
 
-fn replace_existing(edit m:HashMap<word,word>, val key:word, target:word) -> hit old:word
+fn replace_existing(edit m:HashMap<word,word>, key target:word) -> hit old:word
   request := Change(target)
   previous := 0
-  found := map_edit(edit m, edit key, edit previous, edit request)?
+  found := map_edit(edit m, &key, edit previous, edit request)?
   return found previous
 
 pub fn lookup(id:word) -> present previous current:word
