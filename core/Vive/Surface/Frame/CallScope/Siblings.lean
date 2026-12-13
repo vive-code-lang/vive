@@ -22,9 +22,9 @@ def Callables.siblings (s : Callables) (sources : List String) (fields : List So
 
 /-- A generic loan takes its access mode from the formal and its
     element type from the view or resident sequence. -/
-def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
+def Sibling.loans (calls : Callables) (group : Array Sibling) (actual : Option Core.Ty) : List String :=
   let elem? := actual.bind fun ty => if let .view _ t := ty then some t else ty.sliceElement?
-  group.toList.map fun w => match w.ty, elem? with
+  group.toList.map fun w => calls.spelling <| match w.ty, elem? with
     | .view edit _, some elem => .view edit elem
     | ty, _ => ty
 
@@ -45,7 +45,7 @@ private def windowSource? : Expr → Option String
 /-- A tuple of windows uses one grant when any sibling needs exclusive access. -/
 def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
     (placeType : String → m (Option String)) (valueType : Expr → m String)
-    (dst : Option (List String)) (values : List Expr) : m (Option (List Core.Ty)) := do
+    (dst : Option (List String)) (values : List Expr) : m (Option (List String)) := do
   let a :: b :: rest := values | return none
   let some root := windowSource? a | return none
   unless (b :: rest).all (windowSource? · == some root) do return none
@@ -53,9 +53,9 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
     | some names => names.mapM placeType
     | none => values.mapM fun e => some <$> valueType e
   let loans := types.mapM fun name => (name.bind calls.storageType?).filter Core.Ty.isWindow
-  return loans.filter (·.any Core.Ty.isExclusiveView)
+  return (loans.filter (·.any Core.Ty.isExclusiveView)).map (·.map calls.spelling)
 
-def Sibling.callable (origin : Source.Line) (loans : List Core.Ty) : Callable :=
-  {modulePath := none, origin, typeParams := [],frame := Sibling.frame (loans.map (·.spelling))}
+def Sibling.callable (origin : Source.Line) (types : List String) : Callable :=
+  {modulePath := none, origin, typeParams := [],frame := Sibling.frame types}
 
 end Vive.Surface.Frame

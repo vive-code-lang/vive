@@ -193,19 +193,19 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
   | .range =>
     guard (ty matches .view ..)
     return [unanchored spelling]
-  | .slice => return [(Core.Ty.slice (← ty.sliceElement?)).spelling]
-  | .copy => return [ty.referent.spelling]
+  | .slice => return [calls.spelling (.slice (← ty.sliceElement?))]
+  | .copy => return [calls.spelling ty.referent]
   | .cell =>
     let .buf elem := ty | none
-    return [(Core.Ty.cell elem).spelling]
+    return [calls.spelling (.cell elem)]
   | .buffer =>
     let .cell elem := ty | none
-    return [(Core.Ty.buf elem).spelling]
+    return [calls.spelling (.buf elem)]
   | .item | .loan =>
     let elem ← match ty.referent with
       | .buf e | .slots e | .cell e => some e
       | _ => none
-    return [(if shape matches .loan then .ref elem else elem : Core.Ty).spelling]
+    return [calls.spelling (if shape matches .loan then .ref elem else elem)]
   | .payload tag =>
     let v ← records.variant? spelling
     let fields ← (v.fields tag).toOption

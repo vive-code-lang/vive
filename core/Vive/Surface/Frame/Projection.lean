@@ -24,7 +24,7 @@ def residentExchange (kind : String) (nested : Bool) : Bool :=
   if kind == "array" || kind == "buffer" then nested else residentStore kind
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
-  let shape ← shapes.lookup? (shapes.captured.getD ty ty)
+  let shape ← shapes.declared? ty
   let .host _ fields := shape.layout | none
   return (shapes.fieldNames shape).resolve (← fields.byName.get[field]?)
 

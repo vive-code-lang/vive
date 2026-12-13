@@ -157,7 +157,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | .propagate _ v => return ← bindingType v
   | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
     if let some w ← arrayWindow? e then
-      return (Core.Ty.view (e matches .unary ..) w.elem).spelling
+      return (← get).calls.spelling (.view (e matches .unary ..) w.elem)
     let src ← bindingType parent
     let some (_,ty) := (← get).calls.window? src (e matches .unary ..) | invalidWindow site src
     return ty

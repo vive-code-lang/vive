@@ -231,8 +231,7 @@ private def protect (owner : TemporaryOwner) : Compile Unit :=
 /-- Issue siblings together. Core can prove that two call windows are
     disjoint even when separate opens would both need exclusive access
     to their parent. This worker returns a loan of each exact argument. -/
-private def siblingWorker (t : Token) (loans : List Core.Ty) : Compile String := do
-  let types := loans.map (·.spelling)
+private def siblingWorker (t : Token) (types : List String) : Compile String := do
   let key := Sibling.key types
   let worker ← internWorker .exchange key (moduleKey? := some key) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
@@ -262,9 +261,9 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
   let mut siblings := calls.siblings (pending.map fun (_,_,src,_,_) => src) fields fun i _ => places[i]!
   for (i,f,src,lo,n) in pending do
     if let some group := siblings[src]? then
-      let loans := Sibling.loans group ((← placeType src).bind calls.storageType?)
+      let loans := Sibling.loans calls group ((← placeType src).bind calls.storageType?)
       let target ← siblingWorker t loans
-      let children ← loans.mapM fun ty => freshSlot ty.spelling
+      let children ← loans.mapM freshSlot
       let actuals := group.toList.map fun v => (extent? v.position fields[v.position]!).elim src (windowText src)
       emitCall t.toSite target (actuals ++ children) .propagate
       for sibling in group, dst in children do places := places.set! sibling.position dst

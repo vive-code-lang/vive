@@ -62,7 +62,7 @@ def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option St
     | some target => some target
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
-      let name := Associations.nominalKey name
+      let name := Core.TypeExpr.nominalKey name
       s.associated.bound[(name,stem)]? <|> s.inherentTarget? scope name stem
   return if stem == method then target else s.nominals.call (target ++ method.drop stem.length)
 

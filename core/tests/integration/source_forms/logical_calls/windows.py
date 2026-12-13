@@ -401,6 +401,27 @@ pub fn caller(n:word) -> before after count:word
             path.write_text(declarations + body + "\n")
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], reason)
 
+    def test_aliased_array_field_in_generic_worker(self):
+        fn = self.export("""record Pixel repr C value:u16 derive copy forget
+type Line = Pixel[2]
+type Seed = &Pixel
+record Grid repr C line:Line derive copy forget
+fn write<Pixel:integer>(seed:Seed, i:Pixel):word
+  dup p seed
+  rows:Grid[1] := [Grid([p, .(3)])]
+  xs := edit rows[..]
+  items := edit xs[0].line[..]
+  cut := word(i)
+  left, right := items[..cut], edit items[cut..]
+  right[0].value = left[0].value +% 1
+  return word(right[0].value)
+pub fn caller(i:word):word
+  p := Pixel(41)
+  return write<word>(&p, i)? or return 99
+""", [WORD])
+        assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
+        self.check_framed("sourceProgram")
+
     def test_whole_windows(self):
         fn = self.export("""places: word
 record Row pair:word[2] derive copy forget

@@ -95,7 +95,7 @@ def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option
   let .ref elem := ty | none
   if let .var n := elem then guard (shapes.integerParam n || shapes.floatParam n)
   else guard elem.isScalar
-  return elem.spelling
+  return shapes.captured.spelling elem
 
 /-- A Boolean alias and a shared Boolean have the same numeric role
     as a direct Boolean. Keep every integer's declared identity. -/

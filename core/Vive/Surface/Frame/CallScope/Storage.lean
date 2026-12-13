@@ -120,7 +120,7 @@ def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option 
 private def useParams? (calls : Callables) (shapes : RecordShapes)
     (permitted : RecordShape → Bool) (ty : Core.Ty) : Option (List String) :=
   if ty.isScalar then some [] else ty.useFields fun name args => do
-    let shape ← shapes.lookup? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
+    let shape ← shapes.declared? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
       (({} : RecordShapes).add header.words).lookup? name
     guard (permitted shape)
     let bindings := shape.parameters.zip args

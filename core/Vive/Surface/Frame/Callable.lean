@@ -61,12 +61,10 @@ structure Associations where
   bound : Std.HashMap (String × String) String := {}
   deriving Inhabited
 
-def Associations.nominalKey (n : String) := (Core.TypeExpr.nominalName? n).getD n
-
 /-- Only concrete types can match an exact implementation. A generic
     receiver with known constructor can still match that constructor. -/
 def Associations.receiverKey (receiver : Core.Ty) :=
-  receiver.spell {nominal := Associations.nominalKey,parameter := (Core.TypeExpr.parameterPrefix ++ ·)}
+  receiver.spell {nominal := Core.TypeExpr.nominalKey,parameter := (Core.TypeExpr.parameterPrefix ++ ·)}
 
 def Associations.insert (a : Associations) (key : AssociationKey) (types : AssociatedTypes)
     (methods : List (String × String) := []) : Associations :=
@@ -190,7 +188,7 @@ private def associated? (c : Callable) (associations : Associations) (captured :
   let find := fun t => associations.entries[c.memberKey t]?
   let key := Associations.receiverKey receiver
   let (name,args) := match receiver with
-    | .named n args => (Associations.nominalKey n,args)
+    | .named n args => (Core.TypeExpr.nominalKey n,args)
     | _ => (key,[])
   let some impl := find key <|> find name | return none
   let sub := impl.params.zip (args.map captured.spelling)

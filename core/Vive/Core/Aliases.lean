@@ -123,19 +123,15 @@ def TypeExpr.nominalPrefix := "#`nominal_"
 @[inline] def TypeExpr.nominalName? (n : String) : Option String :=
   if n.front == '#' && n.get ⟨2⟩ == 'n' then (n.dropPrefix? nominalPrefix).map (·.toString) else none
 
-/-- Keep a nominal separate from a parameter of the same name until
-    the scope that declares it resolves the annotation. -/
-def TypeScope.declaredName (scope : TypeScope) (n : String) :=
-  match TypeExpr.nominalName? n with
-  | none => n
-  | some key =>
-    if scope.aliases.contains key || scope.records.isSome || scope.hosts.contains key then key else n
+/-- A protected spelling bypasses variable lookup. Use the declared
+    name for the resulting type, even before the full layout is known. -/
+@[inline] def TypeExpr.nominalKey (n : String) := (nominalName? n).getD n
 
 def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : String) (ts : List Ty) : Result Ty := do
   if let some t := bound.lookup n then
     arity n 0 ts.length
     return t
-  let n := if bound.isEmpty then n else scope.declaredName n
+  let n := if bound.isEmpty then n else TypeExpr.nominalKey n
   if scope.hosts.contains n then
     arity n 0 ts.length
     return .host (.record n)
@@ -214,7 +210,7 @@ where
       scope := next
       ts := ts.push t
     if (bound.lookup n).isNone && !scope.hosts.contains n then
-      let key := (TypeExpr.nominalName? n).getD n
+      let key := TypeExpr.nominalKey n
       if let some a := decls[key]? then
         arity key a.params.length ts.size
         scope ← visit decls active scope a

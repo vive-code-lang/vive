@@ -114,7 +114,7 @@ private def compareSequence (site : Site) (op place : String) (ty : Core.Ty) : R
   if let some (opening, count) := Vive.Surface.Frame.Callables.comparisonView? op ty then
     return ← openWholeView site place "bytes" opening count
   let .array n elem := ty | return place
-  let view ← temporary (Core.Ty.slice elem).spelling
+  let view ← temporary ((← read).calls.spelling (.slice elem))
   effect site "slice.open" [view,place,"0",toString n] .propagate
   return view
 

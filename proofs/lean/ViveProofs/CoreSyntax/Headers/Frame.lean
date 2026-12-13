@@ -54,6 +54,18 @@ theorem shadowedNominal (s : TypeNames) (name : String) :
     (s.erase name).nominal? name = none := by
   simp [TypeNames.nominal?,TypeNames.erase,TypeNames.lookup?]
 
+/-- The spelling for a temporary distinguishes a bound variable from
+    a record or a named integer supplied by an earlier declaration. -/
+theorem inferredTypes (s : TypeNames) (hit : s.lookup? n = some key) :
+    s.spelling (.var n) = n ∧ s.spelling (.named n []) = key ∧
+    ∀ d : Vive.Core.IntType, d.name? = some n → s.spelling (.integer d) = key := by
+  by_cases empty : s.isEmpty
+  · simp only [TypeNames.isEmpty, Bool.and_eq_true] at empty
+    simp [TypeNames.lookup?, Std.HashMap.getElem?_of_isEmpty empty.1.1] at hit
+  simp [TypeNames.spelling, empty, Vive.Core.Ty.spell, TypeNames.getD, hit]
+  intro d name
+  simp [name, hit]
+
 /-- Binding a parameter hides just its own nominal. -/
 theorem scopedTypes (s : TypeNames) (params : List String) (name : String) :
     (s.under params).lookup? name = if name ∈ params then none else s.lookup? name := by

@@ -109,11 +109,12 @@ structure RecordShapes where
   indirect : Option (String → Option RecordShape) := none
   deriving Inhabited
 
+def RecordShapes.declared? (scope : RecordShapes) (name : String) :=
+  let name := Core.TypeExpr.nominalKey name
+  scope.direct[name]? <|> scope.indirect.bind (· name)
+
 def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
-  if scope.procedure?.any (·.params.contains name) then none
-  else
-    let name := (Core.TypeExpr.nominalName? name).getD name
-    scope.direct[name]? <|> scope.indirect.bind (· name)
+  if scope.procedure?.any (·.params.contains name) then none else scope.declared? name
 
 def RecordShapes.fieldNames (shapes : RecordShapes) (shape : RecordShape) :=
   shapes.captured.under shape.parameters
@@ -225,7 +226,7 @@ partial_fixpoint
 
 private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option Core.Ty
   | .named name args => do
-    let shape ← shapes.lookup? name
+    let shape ← shapes.declared? name
     let some i := shape.parameterIndex? | shape.aliasAtom
     let arg ← (args.attach)[i]?
     shapes.carrier? arg.val

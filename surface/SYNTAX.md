@@ -3922,7 +3922,9 @@ fill_field(edit packets[row].data[..], i)?
 ```
 
 In the [field window example](../core/tests/integration/object_views/access.vive),
-each write to the window survives a later refusal or fault. Omit
+each write to the window survives a later refusal or fault. An array
+alias on the field supplies the same element type to the window,
+including when you split it into disjoint ranges. Omit
 `[..]` in the call to edit a checked copy of the row. Vive writes
 the copy back on success or refusal and discards it on a fault.
 

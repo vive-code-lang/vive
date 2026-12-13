@@ -607,9 +607,12 @@ procedures retain their declared types. For example, given `type T = u16`
 and `record Row<X> low:T high:X`, `fn f<T:integer>(row:Row<T>)`
 sees a `u16` at `row.low` and its own parameter at `row.high`.
 Borrowing or opening the row preserves that distinction. A generic
-call or an indexed edit through an alias keeps the record or integer
-domain named in the alias. In a host
-path such as `table.rows[i].value`, each intermediate record keeps
+call, indexed edit, window or copy through an alias uses the record
+or integer domain named in the alias. For example, if a field has
+type `Line` and `type Line = Pixel[2]`, `edit xs[i].line[..]` lends the
+declared pixels even inside a procedure with a type parameter named `Pixel`.
+[Window and borrow cases](../../core/tests/integration/source_forms/logical_calls/windows.py)
+In a host path such as `table.rows[i].value`, each intermediate record keeps
 its declared host type and the accessor belongs to that record.
 These rules also apply when a closure borrows a private signature
 inside an imported family. The enclosing procedure can supply a

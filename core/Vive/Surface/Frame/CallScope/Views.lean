@@ -167,6 +167,10 @@ def byteStorage (ty : Core.Ty) : Bool :=
 def octetSequence (ty : Core.Ty) : Bool :=
   !ty.isByteView && byteStorage ty
 
+def projectedType (elem : Core.Ty) (edit : Bool) (target : Option Core.Ty) : Core.Ty :=
+  let write := edit || target.any Core.Ty.isExclusiveView
+  if elem == .octet && target.any Core.Ty.isByteView then Core.Ty.bytesOf write none else .view write elem
+
 def projectedWindow (ty : Option Core.Ty) (op := "bytes.window") : String :=
   if op == "bytes.window" && ty.any octetSequence then "view.open" else op
 

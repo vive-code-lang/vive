@@ -469,8 +469,7 @@ private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
   let window : WindowRead := ⟨base,parent,first,pure "0",count,pure "..",fun _ => arg.eval none,arg.indexReads⟩
   return {arg with term := e,window? := some window}
 
-private def siblingWorker (site : Surface.Site) (loans : List Core.Ty) : Read String := do
-  let types := loans.map (·.spelling)
+private def siblingWorker (site : Surface.Site) (types : List String) : Read String := do
   let (worker,created) ← intern .exchange (Surface.Frame.Sibling.key types)
   if created then
     let steps := (Array.range types.length).map fun i =>
@@ -482,7 +481,7 @@ private def siblingWorker (site : Surface.Site) (loans : List Core.Ty) : Read St
     modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
   return worker.target
 
-def siblingCallee (site : Surface.Site) (loans : List Core.Ty) : Read Callee := do
+def siblingCallee (site : Surface.Site) (loans : List String) : Read Callee := do
   let ctx ← read
   let target ← siblingWorker site loans
   let decl := Surface.Frame.Sibling.callable ⟨site.line,.text [],ctx.origin,site.column⟩ loans
@@ -499,9 +498,9 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
   let mut issued := actual
   for (x,i) in projected do
     if let some group := groups[x.actual]? then
-      let loans := Surface.Frame.Sibling.loans group ((← typeOf x.actual).bind calls.storageType?)
+      let loans := Surface.Frame.Sibling.loans calls group ((← typeOf x.actual).bind calls.storageType?)
       let target ← siblingWorker site loans
-      let slots ← loans.mapM fun ty => temporary ty.spelling
+      let slots ← loans.mapM (temporary ·)
       let views := group.toList.map fun v => actual[v.position]!.bounds?.getD x.actual
       effect site "call" (target :: views ++ slots) .propagate
       for v in group, dst in slots do

@@ -55,12 +55,10 @@ def WindowRead.entire (x : WindowRead) := Windows.entire x.start x.count
     coordinate is read. The last descriptor stays live for its consumer. -/
 def WindowRead.lend (x : WindowRead) (site : Surface.Site) (p : Selected) (elem : Core.Ty)
     (edit : Bool) (dst hint : Option String) : Read String := do
-  let want := hint.bind (← read).calls.storageType?
-  let write := edit || want.any Core.Ty.isExclusiveView
-  let kind := (Core.Ty.view write elem).spelling
-  let ty := if elem == .octet && want.any Core.Ty.isByteView then
-      (if write then "mutbytes" else "bytes") else kind
-  let out ← result dst ty
+  let calls := (← read).calls
+  let ty := Surface.Frame.Callables.projectedType elem edit (hint.bind calls.storageType?)
+  let write := ty.isExclusiveView
+  let out ← result dst (calls.spelling ty)
   let mut root := p.root
   for (step,i) in p.steps.zipIdx do
     let some action := x.indexReads[i]? | throw "missing projected coordinate"

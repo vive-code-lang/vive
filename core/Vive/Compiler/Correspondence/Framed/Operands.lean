@@ -158,7 +158,7 @@ def typeFor : Expr → Read String
     return (← typeOf result).getD "word"
   | e@(.window x ..) | e@(.unary { text := "edit", .. } (.window x ..)) => do
     if let some (_,elem) ← arrayField? x then
-      return (Core.Ty.view (e matches .unary ..) elem).spelling
+      return (← read).calls.spelling (.view (e matches .unary ..) elem)
     if let .field base {text := "bits", ..} := x then
       if (e matches .window ..) && (← encodingType? (← typeFor base)).isSome then return "word"
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)

@@ -79,7 +79,7 @@ private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Com
   if let some (opening, count) := Callables.comparisonView? op ty then
     return ← openWholeView site src "bytes" opening count
   let .array n elem := ty | return src
-  let view ← freshSlot (Core.Ty.slice elem).spelling
+  let view ← freshSlot ((← get).calls.spelling (.slice elem))
   emit site ["slice.open",view,src,"0",toString n,"?"]
   return view
 

@@ -123,7 +123,7 @@ theorem distinct_receiver (ordinary : Core.TypeExpr.nominalName? n = none) :
     Associations.receiverKey (.var n) ≠ Associations.receiverKey (.named n []) := by
   intro same
   have lengths := congrArg String.length same
-  simp [Associations.receiverKey,Associations.nominalKey,Core.Ty.spell,ordinary] at lengths
+  simp [Associations.receiverKey,Core.TypeExpr.nominalKey,Core.Ty.spell,ordinary] at lengths
   exact (by decide : Core.TypeExpr.parameterPrefix.length ≠ 0) lengths
 
 /-- Protected and ordinary names of a receiver select the same method. -/
@@ -133,7 +133,7 @@ theorem fixed_receiver {s : Callables}
     (protected_ : Core.TypeExpr.nominalName? key = some owner)
     (ordinary : Core.TypeExpr.nominalName? owner = none) :
     s.methodTarget? site a spelling = s.methodTarget? site b spelling := by
-  simp [Callables.methodTarget?,Surface.Frame.Associations.nominalKey,left,right,fixed,known,protected_,ordinary]
+  simp [Callables.methodTarget?,Core.TypeExpr.nominalKey,left,right,fixed,known,protected_,ordinary]
 
 /-- Type arguments are the only part of the application still to resolve. -/
 def application (types : TypeNames) (spelling target : String) :=

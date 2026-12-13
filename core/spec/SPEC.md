@@ -227,12 +227,12 @@ record and `..row:Cell` splices the input signature named `Cell`. These
 forms keep their meaning when an import supplies both names.
 A declared type in a field, alias target or procedure role keeps its
 identity in a consumer with a same-named type parameter. Constructors,
-generic calls and indexed edits preserve names supplied by aliases. The
+generic calls, indexed edits and windows use the same declared type. The
 [scope rule](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 excludes parameters of the declaration that supplied the type.
 The [type reader](../../proofs/lean/ViveProofs/CoreSyntax/Types/Resolve.lean)
-resolves that constructor with its declared arguments. Nested host
-selections use the original record and accessor in the host ABI.
+selects the declared constructor even before the scope has its layout.
+Nested host selections use the original record and accessor in the host ABI.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 A protocol import such as `import std.channel` enables that library's

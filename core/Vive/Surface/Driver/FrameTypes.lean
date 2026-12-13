@@ -78,7 +78,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
     else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
       if params.contains n then none else
-      let name := (Core.TypeExpr.nominalName? n).getD n
+      let name := Core.TypeExpr.nominalKey n
       if (scope.alias? name).isSome then some (.named name []) else none
   let fields := fun (select? : Option BindingFields) args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)

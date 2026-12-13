@@ -81,25 +81,20 @@ theorem range_iff (scope : TypeScope) (app : Application s "range" args) (full :
   · rintro ⟨_,rep,rfl⟩
     exact ⟨_,.range app rep,.integer⟩
 
-/-- Once the declaring scope recognizes a protected constructor,
-    its application ignores the consumer's same-named parameter. -/
+/-- A protected constructor ignores the consumer's same-named
+    parameter, even in a scope that has no record layouts yet. -/
 theorem captured_application (scope : TypeScope) (bound : List (String × Ty))
     (fresh : bound.lookup key = none) (used : ¬bound.isEmpty)
-    (marked : TypeExpr.nominalName? key = some name)
-    (known : match scope with
-      | ⟨aliases,records,hosts⟩ => (aliases.contains name || records.isSome || hosts.contains name) = true) :
+    (marked : TypeExpr.nominalName? key = some name) :
     scope.resolveApp bound key args = scope.resolveApp [] name args := by
-  have declared : scope.declaredName key = name := by
-    rcases scope with ⟨aliases,records,hosts⟩
-    simp only [TypeScope.declaredName,marked,known,↓reduceIte]
-  simp [TypeScope.resolveApp,fresh,used,declared]
+  simp [TypeScope.resolveApp,fresh,used,TypeExpr.nominalKey,marked]
 
 def Unshadowed (scope : TypeScope) (bound : List (String × Ty)) (name : String) : Prop :=
   match scope with | ⟨_,_,hosts⟩ => bound.lookup name = none ∧ ¬hosts.contains name
 
 theorem prefix_lookup : TypeScope.resolveApp scope bound "array" [x] = .ok t ↔
     Unshadowed scope bound "array" ∧ ∃ n e, x = .array n e ∧ t = .arrayPrefix n e := by
-  simp only [TypeScope.resolveApp, show scope.declaredName "array" = "array" by rfl,ite_self,
+  simp only [TypeScope.resolveApp, show TypeExpr.nominalKey "array" = "array" by rfl,ite_self,
     show scope.packetInput? "array" [x] = none by rfl,
     show TypeExpr.builtinAtom "array" = none by rfl,beq_self_eq_true,↓reduceIte,pure_bind]
   rcases scope with ⟨aliases,rs,hosts⟩

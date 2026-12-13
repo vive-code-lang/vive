@@ -27,7 +27,7 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
   · rename_i ty hit
     obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact bound.lookup hit
-  generalize (if xs.isEmpty then n else scope.declaredName n) = key at read
+  generalize (if xs.isEmpty then n else TypeExpr.nominalKey n) = key at read
   split at read
   · obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact .host

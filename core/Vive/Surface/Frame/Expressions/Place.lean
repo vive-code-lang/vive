@@ -238,17 +238,16 @@ def accessView (site : Site) (root target : String) (steps : Array IndexedStep)
 
 def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → Compile String)
     (edit : Bool) (dest hint : Option String) : Compile String := do
-  let target := ((← dest.mapM placeType).join <|> hint).bind (← get).calls.storageType?
-  let mutable := edit || target.any Core.Ty.isExclusiveView
-  let ty := if window.elem == .octet && target.any (·.isByteView) then
-      (if mutable then Core.Ty.mutbytes else .bytes)
-    else .view mutable window.elem
+  let calls := (← get).calls
+  let target := ((← dest.mapM placeType).join <|> hint).bind calls.storageType?
+  let ty := Callables.projectedType window.elem edit target
+  let mutable := ty.isExclusiveView
   if dest.isSome && target.any (·.byteCarrier != ty) then
     problem (site.token "[") s!"expected a {ty.spelling} window"
-  let out ← dest.elim (freshSlot ty.spelling) pure
+  let out ← dest.elim (freshSlot (calls.spelling ty)) pure
   let place ← resolvePlace (site.token "[") window.path.base
   captureUse place.root (if mutable then .edit else .read)
-  accessView site (".".intercalate (place.root :: place.fields)) window.elem.spelling window.path.steps
+  accessView site (".".intercalate (place.root :: place.fields)) (calls.spelling window.elem) window.path.steps
     (fun _ i => index i) (.project mutable) out
   return out
 
