@@ -1,61 +1,105 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Effects.Package.Implementation.Link
-import ViveProofs.Effects.Publication
+import Vive.Core.Result.Lists
+import ViveProofs.Effects.Package.Claims
 
-/-! The call contract and a separately written implementation bound
-    hold together at the returned pipeline, including recursive calls. -/
-namespace ViveProofs.Effects.Package.Implementation
-open Vive.Surface
+/-! Each successful claim consumes one original header. Its implementation
+    comes from a parsed row, and later files cannot claim the same header. -/
+namespace ViveProofs.Effects.Package
 open Vive.Surface.Package
+open Vive.Surface.Frame.Logical (Header)
+open Vive.Source (FrameSource)
+open Vive.Source.Rows (Row)
+open Vive.Core.Result (bind_ok of_mapError)
 
-structure Honors (m : CheckedModule) (f : CheckedFunction) (shared : Member) (body : Option (Array Token)) : Prop where
-  advertised : "spawn" ∈ f.effects ↔ Permits shared.effects
-  closed : ¬Permits shared.effects → ¬NeedsSpawn m f.decl.name.text
-  implementation : ∀ ts, body = some ts → ¬Permits ts → ¬UsesSpawn m.types m f
-  callers : Permits shared.effects → ∀ g ∈ m.functions, Path m g.decl.name.text f.decl.name.text → "spawn" ∈ g.effects
+def Issued (file : String) (rows : List Row) (contracts : SharedHeaders)
+    (name : String) (line : Nat) (body : Header) :=
+  ∃ row ∈ rows, ∃ claim decl, Claim.read file row = .ok claim ∧ claim.name = name ∧
+    contracts[name]? = some decl ∧ row.number = line ∧ claim.bind decl file line = .ok body
 
-theorem honors (effects : CheckedEffects units pub m) (member : f ∈ m.functions)
-    (eq : f.decl.value = .function fn) (paired : Paired shared body fn) : Honors m f shared body := by
-  have declaration : Declared f ↔ Permits shared.effects := by
-    simp [Declared,Vive.Surface.Effects.annotation,eq,paired.1,Permits]
-  have bound : Bounded pub f := .inr (.inr (by simp [Vive.Surface.Effects.annotation,eq,paired.1]))
-  have effective := (effects.bounds f member bound).trans declaration
-  refine ⟨effective,fun pure_ req => pure_ (effective.mp ((effects.authority f member).mpr req)),?_,?_⟩
-  · exact fun ts explicit_ limit => effects.limits f member ⟨fn,ts,eq,paired.2.trans explicit_,limit⟩
-  · intro spawn g mem route
-    apply (effects.authority g mem).mpr
-    exact ⟨f.decl.name.text,route,.inr ⟨f,member,rfl,.inr (declaration.mpr spawn)⟩⟩
+structure Installed (file : String) (rows : List Row) (contracts : SharedHeaders)
+    (headers : Vive.Source.Bodies.Headers) (t : ClaimState) : Prop where
+  unique : t.2.2.Nodup
+  pending : ∀ n, t.1[n]? = if n ∈ t.2.2 then none else contracts[n]?
+  claims : ∀ n ∈ t.2.2, ∃ line h, Issued file rows contracts n line h
+  source : ∀ line h, t.2.1[line]? = some h →
+    headers[line]? = some h ∨ ∃ n ∈ t.2.2, Issued file rows contracts n line h
 
-theorem Link.honored (link : Link ctx d shared body #[] out) (checked : CheckedEffects units pub m)
-    (unit : (path,u) ∈ units) (hit : out ∈ u.declarations) :
-    ∃ row ∈ m.functions, row.path = path ∧ row.decl = out ∧ Honors m row shared body := by
-  obtain ⟨fn,src,paired,types⟩ := link.bounds
-  let w : Elaboration.Work := ⟨path,out,fn,u.statementHeads⟩
-  have original : Generation.Authored units w := ⟨(path,u),unit,out,hit,fn,src,by simp [types],rfl⟩
-  obtain ⟨row,member,home,decl⟩ := checked.order.authored original
-  exact ⟨row,member,home,decl,honors checked member (by rw [decl]; exact src) paired⟩
+private theorem initial : Installed file rows contracts headers (contracts,headers,[]) :=
+  ⟨by simp,by simp,by simp,fun _ _ hit => .inl hit⟩
 
-/-- The original header still binds all callers, including a caller
-    reached by a recursive path. An explicit empty implementation
-    excludes lexical task scopes and calls to a granted name. -/
-theorem linked_implementation (read : linked s m p u calls = .ok out) (mem : d ∈ u.declarations)
-    (sel : Separate m d fn shared) (concrete : fn.typeParameters = #[]) (unit : (p,out) ∈ units)
-    (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok final_) :
-    Compatible shared fn ∧ ∃ r ∈ final_.checked.functions, r.path = p ∧
-      (linkContext s m p u calls).resolve d.name = .ok r.decl.name ∧ Honors final_.checked r shared fn.effects := by
-  obtain ⟨fit,_,hit,paired⟩ := linked_pair read mem sel
-  rw [concrete] at paired
-  obtain ⟨row,present,home,same,valid⟩ := paired.honored (pipeline ok).source unit hit
-  exact ⟨fit,row,present,home,same.symm ▸ paired.name,valid⟩
+private theorem advance (ok : Installed file rows contracts headers prior)
+    (here : row ∈ rows) (run : install file prior row = .ok next) :
+    Installed file rows contracts headers next := by
+  obtain ⟨remaining,local_,names⟩ := prior
+  unfold install at run
+  dsimp only at run
+  obtain ⟨claim,read,run⟩ := bind_ok run
+  cases found : remaining[claim.name]? with
+  | none => simp [found,throw] at run
+  | some decl =>
+    rw [found] at run
+    obtain ⟨body,bound,run⟩ := bind_ok run
+    cases run
+    have prior := ok.pending claim.name
+    dsimp only at prior
+    have unused : claim.name ∉ names := by
+      intro used
+      rw [if_pos used,found] at prior
+      cases prior
+    have original : contracts[claim.name]? = some decl := by
+      simpa [unused,found] using prior.symm
+    have issued : Issued file rows contracts claim.name row.number body :=
+      ⟨row,here,claim,decl,read,rfl,original,rfl,of_mapError bound⟩
+    refine ⟨List.nodup_cons.mpr ⟨unused,ok.unique⟩,?_,?_,?_⟩
+    · intro n
+      dsimp only
+      rw [Std.HashMap.getElem?_erase]
+      by_cases same : claim.name = n
+      · simp [same]
+      · simpa [same,Ne.symm same] using ok.pending n
+    · intro n member
+      rcases List.mem_cons.mp member with rfl|mem
+      · exact ⟨_,body,issued⟩
+      · exact ok.claims _ mem
+    · intro line h selected
+      dsimp only at selected
+      rw [Std.HashMap.getElem?_insert] at selected
+      by_cases same : row.number = line
+      · subst line
+        have eq : body = h := by simpa using selected
+        exact .inr ⟨claim.name,List.mem_cons_self,eq ▸ issued⟩
+      simp [same] at selected
+      rcases ok.source _ _ selected with old|⟨n,mem,prev⟩
+      · exact .inl old
+      · exact .inr ⟨n,List.mem_cons_of_mem _ mem,prev⟩
 
-theorem linked_implements (read : linked s m p u calls = .ok out) (mem : d ∈ u.declarations)
-    (impl : d.value = .implements ps body) (unit : (p,out) ∈ units)
-    (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok final_) :
-    ∃ shared, m.members[d.name.text]? = some shared ∧ ∃ r ∈ final_.checked.functions, r.path = p ∧
-      (linkContext s m p u calls).resolve d.name = .ok r.decl.name ∧ Honors final_.checked r shared none := by
-  obtain ⟨_,hit,step⟩ := (declarations read).mem_left mem
-  obtain ⟨shared,lookup,paired⟩ := implements impl step
-  obtain ⟨row,present,home,same,valid⟩ := paired.honored (pipeline ok).source unit hit
-  exact ⟨shared,lookup,row,present,home,same.symm ▸ paired.name,valid⟩
+private theorem consumed (todo : List Row) (seen : ∀ row ∈ todo, row ∈ rows)
+    (ok : Installed file rows contracts headers prior)
+    (run : todo.foldlM (install file) prior = .ok out) :
+    Installed file rows contracts headers out := by
+  induction todo generalizing prior with
+  | nil => cases run; exact ok
+  | cons row rest ih =>
+    rw [List.foldlM_cons] at run
+    obtain ⟨next,step,run⟩ := bind_ok run
+    exact ih (fun _ h => seen _ (List.mem_cons_of_mem _ h))
+      (advance ok (seen _ List.mem_cons_self) step) run
 
-end ViveProofs.Effects.Package.Implementation
+theorem implemented (hit : implementations file src prepared contracts = .ok (rest,unit,claims)) :
+    Installed file (implementationRows prepared src).toList contracts prepared.headers (rest,unit.headers,claims) := by
+  unfold implementations at hit
+  obtain ⟨⟨left,headers,names⟩,run,done⟩ := bind_ok hit
+  cases done
+  rw [← Array.foldlM_toList] at run
+  exact consumed _ (fun _ h => h) initial run
+
+theorem disjoint_claims
+    (first : implementations path src before pending = .ok (left,a,used))
+    (second : implementations path' src' before' left = .ok (rest,b,more))
+    (claimed : n ∈ used) : n ∉ more := by
+  intro twice
+  obtain ⟨_,_,_,_,_,_,_,_,hit,_⟩ := (implemented second).claims n twice
+  have absent := (implemented first).pending n
+  simp [claimed,hit] at absent
+
+end ViveProofs.Effects.Package

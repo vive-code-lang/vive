@@ -76,25 +76,29 @@ def declarations (file src : String) (prepared : Source.FrameSource) : Result (S
     interfaces := interfaces.insert row.number (row.number,⟨row.after.byte⟩,#[])
   return (contracts,{prepared with interfaces})
 
-/-- Pass the bound headers to the same body reader as locally declared
-    functions and procedures. Removing each claim enforces a unique body. -/
+abbrev ClaimState := SharedHeaders × Source.Bodies.Headers × List String
+
+/-- Only a pending declaration can supply a body header. -/
+def install (file : String) (state : ClaimState) (row : Source.Rows.Row) : Result ClaimState := do
+  let (remaining,headers,claimed) := state
+  let locate := fun reason => s!"{file}:{row.number}: {reason}"
+  let claim ← Claim.read file row
+  let n := claim.name
+  let some decl := remaining[n]? | throw (locate s!"no unimplemented declaration for '{n}'")
+  let body ← (claim.bind decl file row.number).mapError locate
+  return (remaining.erase n,headers.insert row.number body,n :: claimed)
+
+def implementationRows (prepared : Source.FrameSource) (src : String) : Array Source.Rows.Row :=
+  let text := (prepared.expansion.map (·.source)).getD src
+  Source.Rows.foldVisible text (fun rows r =>
+    if Source.Rows.topLevel r.slice && Source.RowHead.begins r.slice ["implements"] then rows.push r else rows) #[]
+
+/-- Pass the bound headers to the ordinary body reader. The next file
+    receives only declarations still awaiting an implementation. -/
 def implementations (file src : String) (prepared : Source.FrameSource)
     (contracts : SharedHeaders) : Result (SharedHeaders × Source.FrameSource × List String) := do
-  let text := (prepared.expansion.map (·.source)).getD src
-  let select := fun (rows : Array Source.Rows.Row) (r : Source.Rows.Row) =>
-    if Source.Rows.topLevel r.slice && Source.RowHead.begins r.slice ["implements"] then rows.push r else rows
-  let mut claimed := []
-  let mut remaining := contracts
-  let mut headers := prepared.headers
-  for row in Source.Rows.foldVisible text select #[] do
-    let locate := fun reason => s!"{file}:{row.number}: {reason}"
-    let claim ← Claim.read file row
-    let n := claim.name
-    let some decl := remaining[n]? | throw (locate s!"no unimplemented declaration for '{n}'")
-    let body ← (claim.bind decl file row.number).mapError locate
-    claimed := n :: claimed
-    headers := headers.insert row.number body
-    remaining := remaining.erase n
+  let rows := implementationRows prepared src
+  let (remaining,headers,claimed) ← rows.foldlM (install file) (contracts,prepared.headers,[])
   return (remaining,{prepared with headers},claimed)
 
 end Vive.Surface.Package
