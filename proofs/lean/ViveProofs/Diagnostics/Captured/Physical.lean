@@ -54,7 +54,7 @@ theorem Command.atLine (c : Command files path text i line)
 
 /-- A direct, standalone file can have import aliases and procedure
     renamings applied after parsing. -/
-structure Plain (files : Vive.Source.Files) (path text : String) : Prop extends Reads files path where
+structure Plain (files : Vive.Source.Files) (path text : String) : Prop where
   unprepared : files.frameImports[path]? = none
   format : File.standalone text
 
@@ -71,19 +71,35 @@ theorem Command.literal (c : Command files path text i line) (input : Plain file
 
 /-- The snapshot points at the currently captured standalone text.
     Any prepared nominal scope keeps the original physical rows. -/
-structure Textual (files : Vive.Source.Files) (path text : String) : Prop extends Reads files path where
+structure Textual (files : Vive.Source.Files) (path text : String) : Prop where
   format : File.standalone text
   cache : files.frameImports[path]? = none ∨ File.Original files.preparedFrames[path]?
 
 def Textual.all (files : Vive.Source.Files) := ∀ path text, (path,text) ∈ files.texts → Textual files path text
 
-theorem Plain.textual (p : Plain files path text) : Textual files path text := ⟨p.toReads,p.format,.inl p.unprepared⟩
+theorem Plain.textual (p : Plain files path text) : Textual files path text := ⟨p.format,.inl p.unprepared⟩
+
+/-- Physical procedures may import groups of modules. Each group
+    occupies one or more source rows and can issue several headers. -/
+structure Unexpanded (files : Vive.Source.Files) (path text : String) : Prop where
+  raw : Vive.Source.needsFrameImports text = false
+  cache : files.frameImports[path]? = none ∨ File.Original files.preparedFrames[path]?
+
+theorem Textual.unexpanded (h : Textual files path text) : Unexpanded files path text :=
+  ⟨by simpa using (Bool.and_eq_true_iff.mp h.format).1,h.cache⟩
+
+theorem Unexpanded.parse (input : Unexpanded files path text) (run : parseAt files path text = .ok m) :
+    ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m := by
+  unfold parseAt at run
+  cases hit : files.frameImports[path]? <;> simp only [hit] at run
+  · exact ⟨_,none,File.Original.none,run⟩
+  · exact ⟨_,_,input.cache.resolve_left (by simp [hit]),run⟩
 
 theorem Command.linked (c : Command files path text i line) (input : Textual files path text) :
     ∃ src : Literal path text line, SameName src.source c.declaration := by
   cases binding : files.frameImports[path]? with
   | none =>
-    obtain ⟨src,h⟩ := initial c ⟨input.toReads,binding,input.format⟩
+    obtain ⟨src,h⟩ := initial c ⟨binding,input.format⟩
     exact ⟨src,by rw [h]; exact fun t => t⟩
   | some imports =>
     have original : File.Original files.preparedFrames[path]? := by simpa [binding] using input.cache

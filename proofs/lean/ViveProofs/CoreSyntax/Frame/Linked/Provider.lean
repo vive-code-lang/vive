@@ -21,7 +21,7 @@ theorem located (fmt : Textual files path text) (run : files.moduleAt path text 
     (found : d ∈ m.declarations.toList) (decl : Declared (m.file.getD "") d f) : Original text (some path) f := by
   have file := (CoreSyntax.Linked.moduleAt_local fmt run).1
   rw [file] at decl
-  obtain ⟨unit,read,same⟩ := Captured.moduleAt_linked fmt.toReads run
+  obtain ⟨unit,read,same⟩ := Captured.moduleAt_linked run
   obtain ⟨_,_,cache,source⟩ := CoreSyntax.Linked.parseAt_original fmt read
   have cond : File.direct text := fmt.format
   have old := retained same found decl

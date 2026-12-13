@@ -71,7 +71,7 @@ structure CapturedHeader (text path : String) (number : Nat) (sig : Vive.Source.
 theorem captured_rows (input : Textual files path text) (read : files.moduleAt path text = .ok unit)
     (mem : d ∈ unit.declarations.toList) (kind : Physical d.header.words) (opened : d.procedure = some q) :
     ∃ header : CapturedHeader text path d.header.number q.frame, File.RowMap header.raw d := by
-  obtain ⟨m,parse,link⟩ := Diagnostics.Captured.moduleAt input.toReads read
+  obtain ⟨m,parse,link⟩ := Diagnostics.Captured.moduleAt read
   obtain ⟨d',member,corresponds⟩ := link.each d mem
   have shape := corresponds.form (by simp [opened]) kind
   obtain ⟨_,_,cache,parsed⟩ := parseAt_original input parse

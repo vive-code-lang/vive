@@ -21,12 +21,8 @@ private theorem local_ (cond : File.direct text) (orig : File.Original prep)
   ⟨File.parseCore_path cond orig parse,fun _ => procedure_fields cond orig parse⟩
 
 theorem parseAt_original (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) :
-    ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m := by
-  unfold Captured.parseAt at parse
-  cases hit : files.frameImports[path]? <;> simp only [hit] at parse
-  · rw [Vive.Source.parse] at parse
-    exact ⟨_,none,File.Original.none,parse⟩
-  · exact ⟨_,_,input.cache.resolve_left (by simp [hit]),parse⟩
+    ∃ imports prep, File.Original prep ∧ Vive.Source.parseCore text (some path) imports prep = .ok m :=
+  input.unexpanded.parse parse
 
 theorem parseAt_local (input : Textual files path text) (parse : Captured.parseAt files path text = .ok m) : LocalFields path m := by
   obtain ⟨_,_,cache,read⟩ := parseAt_original input parse
@@ -46,7 +42,7 @@ theorem local_linked (h : LocalFields path m) (link : Captured.Linked m unit) : 
     exact well _ p
 
 theorem moduleAt_local (input : Textual files path text) (read : files.moduleAt path text = .ok unit) : LocalFields path unit := by
-  obtain ⟨raw,parse,link⟩ := Captured.moduleAt input.toReads read
+  obtain ⟨raw,parse,link⟩ := Captured.moduleAt read
   exact local_linked (parseAt_local input parse) link
 
 theorem loaded (read : Surface.OrderedModules files modules) (src : (path,text) ∈ files.texts) :

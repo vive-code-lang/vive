@@ -8,10 +8,10 @@ open Vive.Core Check
 
 open SourceRows (All)
 
-/-- A float family can specialize call type arguments. Every other
-    field, including the complete token content and source position,
-    participates in the comparison of fault rows. -/
-def lexical (line : Line) := {line with resolvedCall := none}
+/-- Specialization resolves call type arguments and private targets.
+    Compare every other field of the fault row, including its full
+    instruction and original source location. -/
+def lexical (line : Line) := {line with resolvedCall := none, issuedIn := none}
 
 def Match (base : Proc) (line : Line) :=
   ∃ (i : Nat) (source : Line), base.body[i]? = some source ∧ lexical source = lexical line

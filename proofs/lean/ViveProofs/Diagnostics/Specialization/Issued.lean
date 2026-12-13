@@ -81,7 +81,7 @@ theorem Command.sourceOf (parsed : Vive.Frontend.fromFiles files = .ok ds) (c : 
 theorem Source.literal (h : Source files g root d pc) (mode : Captured.Textual h.capture.snapshot h.capture.path h.capture.text) :
     ∃ loc : Captured.Literal h.capture.path h.capture.text h.site.line,
       loc.declared d.sourceName ∧ h.site.current.location = s!"{h.capture.path}:{loc.instruction.original.number}" := by
-  obtain ⟨cmd,name_⟩ := Captured.source h.capture.original mode.toReads h.capture.loaded
+  obtain ⟨cmd,name_⟩ := Captured.source h.capture.original h.capture.loaded
   obtain ⟨src,same⟩ := cmd.linked mode
   exact ⟨src,by rw [h.site.header.2.1]; exact src.name (same name_),h.site.location.symm.trans src.instruction.address⟩
 

@@ -27,13 +27,12 @@ def originalImports (files : Files) (path : String) :=
       (scope (some path) imports files.preparedFrames[path]?).calls.nominals.isEmpty
 
 def originalFile (files : Files) (path text : String) :=
-  standalone text && files.frames[path]?.isNone &&
-    files.names[path]?.isNone && originalImports files path
+  standalone text && files.names[path]?.isNone && originalImports files path
 
 theorem textual (ok : originalFile files path text) : Captured.Textual files path text := by
   simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at ok
-  obtain ⟨⟨⟨format,frame⟩,_⟩,imports⟩ := ok
-  refine ⟨⟨frame⟩,format,?_⟩
+  obtain ⟨⟨format,_⟩,imports⟩ := ok
+  refine ⟨format,?_⟩
   cases e : files.frameImports[path]? with
   | none => exact .inl rfl
   | some _ =>
@@ -61,8 +60,8 @@ theorem original_reader (fmt : originalFile files path text) (read : files.modul
     ∃ imports prep raw, direct text ∧ Original prep ∧ (scope (some path) imports prep).calls.nominals.isEmpty ∧
       Vive.Source.parseCore text (some path) imports prep = .ok raw ∧ m.declarations = raw.declarations := by
   simp only [originalFile,Bool.and_eq_true,Option.isNone_iff_eq_none] at fmt
-  obtain ⟨⟨⟨format,noFrame⟩,names⟩,imports⟩ := fmt
-  obtain ⟨source,parsed,_,linked,rfl⟩ := Captured.moduleAt_linked ⟨noFrame⟩ read
+  obtain ⟨⟨format,names⟩,imports⟩ := fmt
+  obtain ⟨source,parsed,_,linked,rfl⟩ := Captured.moduleAt_linked read
   rw [names] at linked
   cases Except.ok.inj linked
   have physical := format

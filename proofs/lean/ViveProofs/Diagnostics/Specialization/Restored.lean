@@ -13,13 +13,13 @@ def rendered (path : String) (number : Nat) (procedure : String) :=
   let location := s!"{path}:{number}"
   s!"{location}: fault in procedure '{procedure}'"
 
-theorem Capture.command (c : Capture files site) (mode : Captured.Reads c.snapshot c.path) :
+theorem Capture.command (c : Capture files site) :
     Nonempty (Captured.Command c.snapshot c.path c.text c.original.index site.line) :=
-  Captured.fromModule c.original mode c.loaded
+  Captured.fromModule c.original c.loaded
 
 theorem Capture.textual (c : Capture files site) (mode : Textual c.snapshot c.path c.text) :
     Nonempty (Literal c.path c.text site.line) := by
-  obtain ⟨cmd⟩ := c.command mode.toReads
+  obtain ⟨cmd⟩ := c.command
   exact cmd.textual mode
 
 theorem Authored.identity (r : Authored files g root args fuel policy msg) :
@@ -33,7 +33,7 @@ def Authored.atLine (r : Authored files g name args fuel policy msg) :=
 
 theorem Authored.textual (r : Authored files g name args fuel policy msg)
     (mode : Textual r.source.snapshot r.source.path r.source.text) : r.atLine := by
-  obtain ⟨cmd,name_⟩ := Captured.source r.source.original mode.toReads r.source.loaded
+  obtain ⟨cmd,name_⟩ := Captured.source r.source.original r.source.loaded
   obtain ⟨src,same⟩ := cmd.linked mode
   exact ⟨src,src.name (same name_),by simp only [rendered,←src.instruction.address]; exact r.issued.message⟩
 

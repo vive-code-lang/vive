@@ -62,10 +62,10 @@ structure Body (before after_ : Declaration) : Prop where
   header : after_.header.number = before.header.number
   file : after_.header.file = before.header.file
   lines : Matches Row before.body.toList after_.body.toList
-  name : SameName before after_
+  name : Physical before.header.words → SameName before after_
   frame : after_.procedure.map (·.frame) = before.procedure.map (·.frame)
 
-theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,.refl Row.refl _,fun h => h,rfl⟩
+theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,.refl Row.refl _,fun _ _ h => h,rfl⟩
 
 theorem Body.rows (h : Body before after_) (i : Nat) (row : Vive.Source.Line) (hit : after_.body[i]? = some row) :
     ∃ raw, before.body[i]? = some raw ∧ Row raw row := by
@@ -110,13 +110,21 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
   · cases run; exact .refl _
   split at run
   · cases run
-    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl⟩
   split at run
   · cases run
-    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+    exact ⟨fun _ h => by have bad := (plain "import" _).mp h; simp at bad,rfl,rfl,(Body.refl d).lines,fun _ _ h => h,rfl⟩
   split at run
-  · cases run
-    exact ⟨fun _ h => restore (k := "table") (by decide) h,rfl,rfl,(Body.refl d).lines,fun h => h,rfl⟩
+  · rename_i name tail shape
+    cases run
+    refine ⟨fun _ h => restore (k := "table") (by decide) h,rfl,rfl,(Body.refl d).lines,?_,rfl⟩
+    intro worker
+    have proc : d.words.head? = some "proc" := by
+      unfold Declaration.words
+      generalize d.header.words = ws at worker ⊢
+      cases worker <;> rfl
+    rw [shape] at proc
+    simp at proc
   simp only [pure_bind] at run
   obtain ⟨q,updated,run⟩ := Result.bind_ok run
   obtain ⟨form,original,file,number,name,sig⟩ := callback updated
@@ -131,9 +139,10 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
     split at run
     · rename_i p picked
       split at run <;> cases run
-      · exact ⟨fun _ => form,number,file,kept,SameName.read name sig,congrArg _ sig⟩
+      · exact ⟨fun _ => form,number,file,kept,fun _ => SameName.read name sig,congrArg _ sig⟩
       · refine ⟨fun _ h => form (renamed h),number,file,kept,?_,?_⟩
-        · cases parsed : q.procedure with
+        · intro _
+          cases parsed : q.procedure with
           | none => intro n h; simp [Name,Declaration.renameProcedure,parsed] at h
           | some old =>
             simp [Declaration.procedure?,parsed] at read
@@ -151,7 +160,7 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
           exact (missing old (Except.ok.inj read).symm).elim
       have at_ := rewriteRow moved
       exact ⟨fun bad => by simp [absent] at bad,at_.number.trans number,at_.file.trans file,kept,
-        SameName.read name sig,congrArg _ sig⟩
+        fun _ => SameName.read name sig,congrArg _ sig⟩
 
 structure Linked (before after_ : Module) : Prop where
   file : after_.file = before.file

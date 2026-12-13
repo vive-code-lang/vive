@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Linked.QualifiedImport
 import ViveProofs.Diagnostics.Captured.Read
-import ViveProofs.CoreSyntax.File.Immediate.Site
+import ViveProofs.CoreSyntax.File.Immediate.Imports
 import ViveProofs.CoreSyntax.Protocol.Source
 
 /-! The compiler's stock library scope has source declarations in
     the same file. A capability observed on any procedure boundary
-    therefore has an indexed lexical import in that file. In a
-    scope without file aliases the import is its literal library name. -/
+    therefore has an indexed import in that file, either a literal
+    declaration or a selection in a lexical import group. -/
 namespace ViveProofs.CoreSyntax.Linked
 open Vive.Source (Declaration)
 open Vive.Source.Rows (Row all)
@@ -40,19 +40,31 @@ private theorem literal (input : Textual files path text) (parse : Diagnostics.C
   rw [Header.stable_words source kind (by simp)]
   exact (site.position.words _).mp site.position.written
 
-private theorem reference (reader : Diagnostics.Captured.Reads files path) (read_ : files.moduleAt path text = .ok m)
+private theorem reference {files : Vive.Source.Files} (read_ : files.moduleAt path text = .ok m)
     (scope_ : Scope m libs) (need : lib ∈ libs) :
     ∃ raw, Diagnostics.Captured.parseAt files path text = .ok raw ∧
       ∃ d ∈ raw.declarations.toList, Reference files.names[path]? lib d.header.words := by
-  obtain ⟨raw,parse,_,ok,same⟩ := Diagnostics.Captured.moduleAt_linked reader read_
+  obtain ⟨raw,parse,_,ok,same⟩ := Diagnostics.Captured.moduleAt_linked read_
   obtain ⟨d,mem,hit⟩ := scope_.member.mp need
   rw [same] at mem
   exact ⟨raw,parse,relinked ok mem hit⟩
 
+/-- Trace the library through file aliases to the exact authored
+    row or import group that issued its header. -/
+theorem authored (input : Diagnostics.Captured.Unexpanded files path text) (read_ : files.moduleAt path text = .ok m)
+    (scope_ : Scope m libs) (need : lib ∈ libs) :
+    ∃ ws, File.Immediate.ImportAt text path ws ∧ Reference files.names[path]? lib ws := by
+  obtain ⟨raw,parse,d,member,ref⟩ := reference read_ scope_ need
+  obtain ⟨_,_,cache,run⟩ := input.parse parse
+  have kind := tag ref
+  have single : ¬File.Immediate.Block d := by simp [File.Immediate.Block,kind]
+  have origin := File.Immediate.publication input.raw cache run member single
+  exact ⟨_,origin.imported kind,ref⟩
+
 theorem source (input : Textual files path text) (read_ : files.moduleAt path text = .ok m)
     (scope_ : Scope m libs) (need : lib ∈ libs) :
     ∃ ws, At text ws ∧ Reference files.names[path]? lib ws := by
-  obtain ⟨raw,parse,d₀,member,ref⟩ := reference input.toReads read_ scope_ need
+  obtain ⟨raw,parse,d₀,member,ref⟩ := reference read_ scope_ need
   exact ⟨_,literal input parse member (tag ref),ref⟩
 
 theorem unqualified (input : Textual files path text) (read_ : files.moduleAt path text = .ok m)
