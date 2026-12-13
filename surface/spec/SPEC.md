@@ -6787,6 +6787,8 @@ Stripping removes ordinary symbol and debug information while retaining the dyna
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
 
+When reporting a bound type or procedure in a file diagnostic, prefer a spelling visible in the file at the error site. An imported body can use a different alias than its caller.
+
 In an editor diagnostic, a file name can contain colons, spaces or digits. The server uses the longest known path with a valid source address after it and publishes a diagnostic for an open file against its current text and version. [Document choice](../../proofs/lean/ViveProofs/Diagnostics/Editor/Choice.lean)
 
 Native [debug information](../../core/design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.

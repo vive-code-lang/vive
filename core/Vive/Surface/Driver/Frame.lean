@@ -19,7 +19,7 @@ open Lean _root_.System
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   let (files,_) ← capture path text r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
-  let m ← IO.ofExcept (files.moduleAt origin source)
+  let m ← IO.ofExcept <| (files.moduleAt origin source).mapError (Compiler.Diagnostic.file files)
   let name := moduleName files path
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]

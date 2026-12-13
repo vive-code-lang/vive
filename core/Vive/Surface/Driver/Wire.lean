@@ -3,7 +3,6 @@ import Vive.InputArity
 import Vive.Surface.Driver.CallJson
 import Vive.Identifier.Qualified
 import Vive.Surface.Token
-import Vive.Surface.Operations.Diagnostics
 import Vive.Surface.CoreRejection
 
 namespace Vive.Surface.Driver
@@ -27,7 +26,6 @@ def inputResult (path : String) (site : Site) : Except String α → Except Stri
 /-- A file name can start with S_ or contain separators. A diagnostic code
     follows a complete token location and occupies a field of its own. -/
 def diagnostic? (message : String) : Option Json :=
-  let (message,details) := Operations.Diagnostics.separateDetails message
   let parts := message.splitOn ": "
   parts.zipIdx.findSome? fun (code,i) => do
     guard (code.startsWith "S_" && Identifier.valid code)
@@ -38,7 +36,7 @@ def diagnostic? (message : String) : Option Json :=
     let col ← col.toNat?
     let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
       ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
-    return json (fields ++ (details.toList.map fun d => ("details",d)) ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
+    return json (fields ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
 
 def toolError (message : String) : Json := json [("status","tool-error"),("message",message)]
 

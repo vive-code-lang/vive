@@ -501,7 +501,9 @@ functions. If the owner publishes `Item_count` and a facade declares
 `pub import model (Item as Cell)`, look for `count` in `methods.Cell`.
 Write `x.count()?` on a `Cell`. If the facade also exports
 `Item_count as read_count`, the method’s `entry` points to `read_count`
-in `functions`.
+in `functions`. If a method lookup fails in an imported file, the
+diagnostic uses a type name visible in that file. Check its imports
+when the receiver’s name differs from yours.
 
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.

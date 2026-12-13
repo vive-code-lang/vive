@@ -649,6 +649,24 @@ pub fn run(x:word):word
             self.assertEqual((Path(token.source), token.text), (units, 'typo'))
             self.assertIn('narrow(', units.read_text().splitlines()[token.line - 1])
 
+    def test_failed_receiver_lookup_uses_names_from_the_call_site(self):
+        files = {
+            'model.vive': 'pub record Item n:word derive copy forget',
+            'broken.vive': """import model (Item as Crate)
+pub fn use():word
+  x := Crate(12)
+  return x.size()?
+""",
+            'root.vive': 'pub import broken (use)\nimport model (Item as Shelf)',
+        }
+        for op, path in [('parse', 'broken.vive'), ('check', 'root.vive')]:
+            with self.subTest(op=op), self.assertRaises(Diagnostic) as caught:
+                request(op, path=path, files=files)
+            error = caught.exception
+            self.assertEqual((error.code, Path(error.token.source).name, error.token.line, error.token.column),
+                             ('S_CALL', 'broken.vive', 4, 12))
+            self.assertIn("selected for Crate", error.message)
+
     def test_diagnostic_like_filename_preserves_the_authored_token(self):
         for path in ('S_NAME.vive', 'demo:3:4: S_bad.vive'):
             with self.subTest(path=path):
