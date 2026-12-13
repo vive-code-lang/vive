@@ -9,7 +9,7 @@ namespace ViveProofs.Renderer.Views.Seeking
 open Vive C.Views C.Views.Seeking
 variable {w : Worker} {p : Plan} {s t : Slots} {i end_ len key : UInt64} {a : Descriptor} {heap : Heap}
 
-open C.Views.Search (Fast)
+open C.Views.Search
 
 private theorem delta (a b : Nat) : (a+(b+1)).toUInt64 = (a+b).toUInt64+1 := by
   rw [←Nat.add_assoc]

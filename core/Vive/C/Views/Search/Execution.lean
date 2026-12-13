@@ -14,24 +14,7 @@ both preprocessor choices, with no changes to the byte payload.
 -/
 namespace Vive.C.Views.Search
 
-open Views.Program (Next)
-open Views (Worker Frame Status)
-
-def Kernel.resolve (k : Kernel) : Views.Program.Resolver := fun name =>
-  (k.find? name).map (fun f => ⟨f.worker,none⟩)
-
-private def Kernel.prelude (k : Kernel) (fast : Bool) (w : Worker) (f : Frame) : Option Frame :=
-  if fast then
-    match (k.find? w.name).bind Function.fast with
-    | some rule => if rule.label == f.label then rule.run w.vars f else some f
-    | none => some f
-  else some f
-
-def Kernel.loop (k : Kernel) (fast : Bool) (host : ByteIO.Host) (fuel : Nat) (current : Next) : Status :=
-  Views.Program.runFrom k.resolve host fuel current (k.prelude fast)
-
-theorem Kernel.baseline (k : Kernel) (host : ByteIO.Host) (n : Nat) (at_ : Next) :
-    k.loop false host n at_ = Views.Program.runFrom k.resolve host n at_ := rfl
+open Views (Worker)
 
 structure Query where
   data : Array UInt8
@@ -55,28 +38,32 @@ structure Reply where
   deriving DecidableEq, Repr
 
 def Kernel.apply (k : Kernel) (q : Query) (fast : Bool) (budget : Nat) (host : ByteIO.Host := Views.Packed.portable) : Option Reply := do
-  let w := (← k.find? k.entry).worker
+  let workers := k.workers fast
+  let find := fun name => workers.find? (·.name == name)
+  let w ← find k.entry
   guard (q.accepts w)
-  let .returned ok slots heap := k.loop fast host budget (.go w (Views.initial w q.args q.heap) []) | none
+  let resolve : Views.Program.Resolver := fun name => (find name).map (fun fn => ⟨fn,none⟩)
+  let .returned ok slots heap := Views.Program.execute resolve budget w (Views.initial w q.args q.heap) [] host | none
   guard (heap.map ByteArray.data == q.heap.map ByteArray.data)
   return ⟨ok,Views.readWord slots (w.params.length-1)⟩
 
 /-- A search allowance in labels. Only completed executions supply results. -/
 def Kernel.allowance (k : Kernel) (q : Query) : Nat :=
-  (q.data.size+2) * (k.functions.map (·.worker.blocks.length)).sum
+  (q.data.size+2) * (k.functions.map (·.blocks.length)).sum
 
 def Kernel.invoke (k : Kernel) (q : Query) : Option Reply := do
   let plain ← k.apply q false (k.allowance q)
-  let fast ← k.apply q true (k.allowance q)
-  if plain = fast then some plain else none
+  if k.optimized = none ∨ k.apply q true (k.allowance q) = some plain then some plain else none
 
 theorem Kernel.profiles {k : Kernel} (got : k.invoke q = some r) (fast : Bool) : k.apply q fast (k.allowance q) = some r := by
-  obtain ⟨_,base,part⟩ := Option.bind_eq_some.mp got
-  obtain ⟨_,opt,seen⟩ := Option.bind_eq_some.mp part
-  split at seen <;> try contradiction
-  rename_i eq
-  cases eq
-  cases Option.some.inj seen
-  cases fast <;> assumption
+  obtain ⟨plain,base,part⟩ := Option.bind_eq_some.mp got
+  split at part <;> try contradiction
+  rename_i ok
+  cases Option.some.inj part
+  cases fast
+  · exact base
+  rcases ok with shared | matched
+  · simpa only [Kernel.apply,Kernel.workers,shared,Option.getD_none,Bool.false_eq_true,ite_false,ite_true] using base
+  · exact matched
 
 end Vive.C.Views.Search

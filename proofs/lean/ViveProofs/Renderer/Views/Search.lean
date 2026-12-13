@@ -16,13 +16,9 @@ open Vive
 open C.Views.Search (Kernel Query)
 variable (host : C.ByteIO.Host)
 
-theorem loop (kernel : Kernel) (fast : Bool) (budget : Nat) (state : C.Views.Program.Next) :
-    kernel.loop fast host budget state = kernel.loop fast C.Views.Packed.portable budget state :=
-  Packed.runFrom host kernel.resolve budget state _
-
 theorem apply (k : Kernel) (q : Query) (fast : Bool) (budget : Nat) :
     k.apply q fast budget host = k.apply q fast budget := by
-  simp only [Kernel.apply,loop host]
+  simp only [Kernel.apply,Packed.execute host]
 
 theorem profiles {k : Kernel} (found : k.invoke q = some answer) (fast : Bool) :
     k.apply q fast (k.allowance q) host = some answer :=

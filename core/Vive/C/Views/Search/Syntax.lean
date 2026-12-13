@@ -8,27 +8,15 @@ ordinary loop test.
 -/
 namespace Vive.C.Views.Search
 
-structure Fast where
-  label : String
-  limit : String
-  data : String
-  index : String
-  seek : String
-  last : String
-  deriving DecidableEq, Repr
-
-structure Function where
-  worker : Views.Worker
-  fast : Option Fast := none
-  deriving DecidableEq, Repr
-
 structure Kernel where
   alias : String
   entry : String
-  functions : List Function
+  functions : List Views.Worker
+  optimized : Option (List Views.Worker)
   deriving DecidableEq, Repr
 
-def Kernel.find? (k : Kernel) (name : String) := k.functions.find? (fun f => f.worker.name == name)
+def Kernel.workers (k : Kernel) (fast : Bool) :=
+  if fast then k.optimized.getD k.functions else k.functions
 
 def known (name : String) := name.startsWith "vv_rt_scan_byte_find_" || name.startsWith "vv_rt_scan_byte_rfind_"
 

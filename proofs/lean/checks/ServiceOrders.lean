@@ -284,3 +284,9 @@ run_cmd
       throwError "incorrect byte search index"
     unless k.invoke ⟨data,start,256,none⟩ == some ⟨true,some 13⟩ do
       throwError "out-of-range needle matched a byte"
+  -- The fast block declares a local end. With a needle of that name
+  -- it searches for 13 instead of 90 and misses the match at byte 2.
+  let shadowed := product.unit.definitions.map (·.replace "a2" "end")
+  let kernel := (Vive.C.Views.Search.Parser.kernels shadowed).find? (·.alias.startsWith "vv_rt_scan_byte_find_")
+  if (kernel.bind (·.invoke ⟨data,some 0,90,none⟩)).isSome then
+    throwError "accepted a search whose local bound shadows the needle"

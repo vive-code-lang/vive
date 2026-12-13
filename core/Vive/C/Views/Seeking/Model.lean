@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Seeking.Syntax
 import Vive.C.Views.Search.Memchr
+import Vive.C.Views.Worker.Variables
 
 /-! Search a visible span first, then publish the last byte and
     the advanced cursor once. For the library variant the span

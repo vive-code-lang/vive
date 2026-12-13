@@ -1,21 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Parser
-import Vive.C.Views.Search.Memchr
+import Vive.C.Views.Worker.Dispatch
+import Vive.C.Views.Search.Syntax
+import Vive.C.Preprocessor.Projection
 
 /-!
 # Reading the generated helper bundle
 
 A definition string can include several aliases and the following
 workers' prototypes. Each search alias is bound to its actual parsed
-entry. Worker headers must agree with their preceding declarations.
+entry. Both optimization profiles use the byte-view worker reader,
+including its scope rules for locals in the memchr block. Worker
+headers must agree with their preceding declarations.
 -/
 namespace Vive.C.Views.Search
 
 namespace Parser
 
-def parseFunction (text : String) : Option Function := do
-  let (plain,fast) ← Fast.split? text
-  return ⟨← Views.Parser.worker plain,fast⟩
+private def workers (entry : String) (proto bodies : List String) (fast : Bool) : Option (List Worker) := do
+  let functions ← bodies.mapM fun body => do
+    let text ← Preprocessor.Projection.select fast body
+    let line := text.takeWhile (· != '\n')
+    guard (line.endsWith " {" && proto.contains (line.dropRight 2 ++ ";"))
+    let ⟨worker,none⟩ ← Views.Parser.callable text | none
+    return worker
+  guard (decide (functions.map (·.name)).Nodup)
+  guard (functions.any (·.name == entry))
+  return functions
 
 def bundle (text : String) : Option Kernel := do
   let decl::parts := text.splitOn "\nstatic " | none
@@ -26,16 +36,14 @@ def bundle (text : String) : Option Kernel := do
   let proto := here.takeWhile (·.endsWith ";")
   let bodies := here.drop proto.length
   guard (proto.length == bodies.length)
-  let functions ← bodies.mapM fun body => do
-    let line::_ := body.splitOn "\n" | none
-    guard (line.endsWith " {" && proto.contains (line.dropRight 2 ++ ";"))
-    parseFunction body
-  guard (decide (functions.map (·.worker.name)).Nodup)
-  guard (functions.any (·.worker.name == entry))
-  return ⟨name,entry,functions⟩
+  let functions ← workers entry proto bodies false
+  let optimized ← if bodies.any Preprocessor.Projection.relevant then
+    (workers entry proto bodies true).map some else some none
+  return ⟨name,entry,functions,optimized⟩
 
 private def segments (text : String) :=
-  if text.contains '#' then (("\n" ++ text).splitOn "\n#define ").drop 1 else []
+  if Scalar.Preprocessor.hasDirective (·.startsWith "#define ") text then
+    (("\n" ++ text).splitOn "\n#define ").drop 1 else []
 
 def kernels (definitions : List String) : List Kernel :=
   definitions.flatMap fun text => (segments text).filterMap bundle
