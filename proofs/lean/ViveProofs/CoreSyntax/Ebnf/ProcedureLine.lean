@@ -50,7 +50,7 @@ private theorem first (role : Ordinary k) : Header.Head (k::ws) n tail ↔ ws = 
 theorem line_iff (d : Vive.Source.Declaration) (role : Ordinary k) :
     Prefix k d.header.words ∧ d.parseProcedure = .ok p ↔
       ∃ line : ProcedureLine, line.words k = d.header.words ∧ line.args.canonical ∧ line.frame p := by
-  have normal : k ≠ "foreign" := by rcases role with rfl | rfl <;> decide
+  have normal : k ≠ "extern" := by rcases role with rfl | rfl <;> decide
   constructor
   · rintro ⟨⟨hidden,tail,head⟩,read⟩
     have h := strip role head

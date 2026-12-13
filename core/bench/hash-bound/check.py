@@ -35,7 +35,7 @@ def unobserved(source, target):
     for name, symbol, inputs in (("observe", "bound_marker", "phase:word opened:word"),
                                  ("mark", "policy_churn_marker", "phase:word")):
         frame = f"in {inputs} ok = err ="
-        program = program.replace(f"private foreign trusted nounwind proc {name} c {symbol} {frame}",
+        program = program.replace(f"extern c proc {name} = {symbol} {frame}",
                                   f"private proc {name} {frame}\n  return ok\nend")
     target.write_text(program)
     return target

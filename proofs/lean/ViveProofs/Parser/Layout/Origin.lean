@@ -420,10 +420,10 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
   | _ => []
 
 theorem lower_iff :
-    Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes sites = .ok ds ↔
+    Frame.Logical.lower path file h source firstLine shapes calls places tables codes sites = .ok ds ↔
       let codes := Frame.Logical.CodeScope.forHeader codes calls.nominals h
-      ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
-        Frame.lower path file h.declaration tokens.tokens (some exits) (members := tokens.members) shapes calls (groups h places) defaults tables codes = .ok ds := by
+      ∃ exits tokens, h.exits = .ok exits ∧ Body h path source firstLine (h.collections codes shapes calls.nominals) sites tokens ∧
+        Frame.lower path file h.declaration tokens.tokens (some exits) (members := tokens.members) shapes calls (groups h places) h.headers.defaults.forBody tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
   constructor
   · rintro ⟨x,a,t,b,c⟩; exact ⟨x,t,a,b,c⟩

@@ -12,11 +12,11 @@ open Vive.Source (Signature)
 open Physical.Assembly (declaration_iff leaf)
 
 def Read (hd : Line) (src : Array Line) (raw : RawProc) (f : Signature) :=
-  ∃ args, hd.words = "private"::"asm"::args ∧ RawProc.assembly hd args src = .ok raw ∧
+  ∃ args, hd.words = "asm"::args ∧ RawProc.assembly hd args src = .ok raw ∧
     Signature.parse raw.sig = .ok f
 
 def Source (g : Grammar.Rules) (hd : Line) (src : List Line) :=
-  ∃ name, ∃ s : Segments, hd.words = ["private","asm","proc",name] ++ s.words ∧ Header.Name name ∧
+  ∃ name, ∃ s : Segments, hd.words = ["asm","proc",name] ++ s.words ∧ Header.Name name ∧
     s.canonical ∧ Grouped g (ref "storage-signature") s.groups ∧ Groups g src
 
 theorem Rules.read_iff (r : Rules g) : (∃ raw frame, Read hd src raw frame) ↔ Source g hd src.toList := by

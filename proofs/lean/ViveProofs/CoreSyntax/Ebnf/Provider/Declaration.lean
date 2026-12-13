@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.HeaderKinds
 import ViveProofs.CoreSyntax.Ebnf.Provider.Lexical
 import ViveProofs.CoreSyntax.Ebnf.ProcedureLine
 import ViveProofs.CoreSyntax.Physical.Provider.Typed
@@ -9,32 +10,45 @@ namespace ViveProofs.CoreSyntax.Ebnf.Provider
 open Vive.Source (ForeignBinding)
 open Grammar.Rule (ref)
 open Header (providerMode annotations)
-open ProcedureLine (visibility)
+
+def visibility (hidden : Bool) := if hidden then [] else ["pub"]
+
+def modeWords (mode : Vive.Core.ForeignMode) : Vive.Core.NativeLeaf → List String
+  | .region _ => ["region"]
+  | .indirect _ => "vtable" :: providerMode mode
+  | _ => "c" :: providerMode mode
 
 def before (hidden : Bool) (b : ForeignBinding) :=
-  visibility hidden ++ (["foreign","trusted"] ++ (providerMode b.mode ++ (["proc",b.procedure.name] ++
+  visibility hidden ++ (["extern"] ++ (modeWords b.mode b.target ++ (["proc",b.procedure.name,"="] ++
     (targetWords b.target ++ annotations b.callback b.effect b.abi))))
 
 theorem source (parse : Header.Foreign ws b) (hidden : Bool) :
     ∃ args, visibility hidden ++ ws = before hidden b ++ args ∧ Header.Frame args b.procedure.frame := by
   cases parse with
-  | region eq _ sig => exact ⟨_,by simp [eq,before,targetWords,providerMode,annotations,Header.callbackWords,
+  | region eq _ sig => exact ⟨_,by simp [eq,before,modeWords,targetWords,providerMode,annotations,Header.callbackWords,
       Header.effectWords,Header.abiWords,List.append_assoc],sig⟩
   | provider kind _ sig =>
     refine ⟨_,?_,sig⟩
-    cases kind <;> simp [before,targetWords,List.append_assoc]
+    cases kind <;> simp [before,modeWords,targetWords,List.append_assoc]
 
-private theorem visible (hidden : Bool) : Written g (.optional (.literal "private")) (visibility hidden) := by
+private theorem visible (hidden : Bool) : Written g (.optional (.literal "pub")) (visibility hidden) := by
   cases hidden
+  · exact (Written.lit "pub").present
   · exact Written.absent
-  · exact (Written.lit "private").present
+
+private theorem modePrefix (r : Rules g) (symbol : Header.ForeignHead mode proc tail ws target)
+    (written : Written g p words) :
+    Written g (.seq abiKind (.seq (ref "foreign-mode") p)) (modeWords m target ++ words) := by
+  have role : Accepts g (ref "foreign-mode") (providerMode m) := (provider_mode_iff r.modes).mpr ⟨_,rfl⟩
+  cases symbol with
+  | external => exact (Written.lit "c").left.seq ((Written.ofWords role).seq written)
+  | indirect => exact (Written.lit "vtable").right.seq ((Written.ofWords role).seq written)
 
 theorem Rules.introduction (r : Rules g) (l : Lexical b) (symbol : Header.ForeignHead mode proc tail ws b.target) :
     Written g head (before hidden b) := by
   have options_ := (r.target symbol l.target).seq ((via l.callback).seq ((r.effects l.effect).seq (schema l.abi)))
-  have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq options_)
-  have mode : Accepts g (ref "foreign-mode") (providerMode b.mode) := (provider_mode_iff r.modes).mpr ⟨_,rfl⟩
-  exact (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq ((Written.ofWords mode).seq proc)))
+  have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq ((Written.lit "=").seq options_))
+  exact (visible hidden).seq ((Written.lit "extern").seq (modePrefix r symbol proc))
 
 private theorem writtenExtent (h : Header.Name b ∨ b = "1" ∨ b = "-") : Written g extent [b] := by
   rcases h with named | rfl | rfl
@@ -52,45 +66,45 @@ theorem Rules.provider (r : Rules g) (shape : Header.Foreign ws b) (l : Lexical 
   | region _ _ _ =>
     have names := l.target
     simp only [Target, Vive.Core.RegionOp.fields_ofFields] at names
-    have fields : Written g _ _ := (Written.lit "region").seq ((Written.name names.1).seq ((writtenExtent names.2).seq (via l.callback)))
+    have fields : Written g _ _ := (Written.lit "=").seq ((Written.name names.1).seq ((writtenExtent names.2).seq (via l.callback)))
     have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq fields)
-    have mode := (Written.lit "nounwind").seq ((Written.lit "noescape").seq proc)
-    have intro_ := (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq mode))
+    have intro_ := (visible hidden).seq ((Written.lit "extern").seq ((Written.lit "region").seq proc))
     apply framed _ frame r.methods (r.forms _ region (by simp [shapes]))
-    simpa [before,targetWords,providerMode,annotations,Header.effectWords,Header.abiWords,List.append_assoc] using intro_
+    simpa [before,modeWords,targetWords,providerMode,annotations,Header.effectWords,Header.abiWords,List.append_assoc] using intro_
 
 def Declaration (g : Grammar.Rules) (words : List String) (b : ForeignBinding) :=
   ∃ hidden ws, words = visibility hidden ++ ws ∧ Header.Foreign ws b ∧ Lexical b ∧
     Framed g (ref "storage-foreign") words b.procedure.frame
 
 def starts : List String → Bool
-  | "foreign" :: _ | "private" :: "foreign" :: _ => true
+  | "extern" :: _ | "pub" :: "extern" :: _ => true
   | _ => false
 
-theorem starts_iff : starts ws ↔ Physical.Provider.Head ws := by
-  constructor
-  · intro h
-    unfold starts at h
-    split at h <;> simp_all [Physical.Provider.Head]
-  · rintro ⟨_,rfl | rfl⟩ <;> rfl
+def declared (line : Vive.Source.Line) : Vive.Source.Declaration :=
+  {header := {line with content := .text (Vive.Source.visibleHeader line.words)}}
 
-theorem Rules.declaration_iff (r : Rules g) (raw : (d : Vive.Source.Declaration).procedure = none) :
-    starts d.header.words ∧ d.foreignBinding = .ok b ∧ valid b ↔ Declaration g d.header.words b := by
-  rw [starts_iff,Header.foreignBinding_iff raw,valid_iff]
+private theorem strip {line : Vive.Source.Line} (h : line.words = visibility hidden ++ "extern" :: args) :
+    starts line.words ∧ (declared line).words = "extern" :: args := by
+  unfold declared Vive.Source.Declaration.words
+  simp only [h]
+  cases hidden <;> exact ⟨rfl,rfl⟩
+
+theorem Rules.declaration_iff (r : Rules g) (line : Vive.Source.Line) :
+    starts line.words ∧ (declared line).foreignBinding = .ok b ∧ valid b ↔ Declaration g line.words b := by
+  rw [Header.foreignBinding_iff (d := declared line) rfl,valid_iff]
   constructor
   · rintro ⟨tag,h,l⟩
-    have eq : ∃ hidden, d.header.words = visibility hidden ++ d.words := by
-      obtain ⟨_,e|e⟩ := tag
-      · exact ⟨false,by simp [visibility,Vive.Source.Declaration.words,e]⟩
-      · exact ⟨true,by simp [visibility,Vive.Source.Declaration.words,e]⟩
-    obtain ⟨hidden,eq⟩ := eq
-    exact ⟨hidden,d.words,eq,h,l,by rw [eq]; exact r.provider h l⟩
+    have eq : ∃ hidden args, line.words = visibility hidden ++ "extern" :: args := by
+      unfold starts at tag
+      split at tag <;> try contradiction
+      · exact ⟨true,_,by assumption⟩
+      · exact ⟨false,_,by assumption⟩
+    obtain ⟨hidden,args,eq⟩ := eq
+    rw [(strip eq).2] at h
+    exact ⟨hidden,_,eq,h,l,by rw [eq]; exact r.provider h l⟩
   · rintro ⟨hidden,ws,words,h,l,_⟩
     obtain ⟨args,rfl⟩ := h.prefix_
-    have head : d.words = "foreign" :: args := by
-      cases hidden <;> simp [Vive.Source.Declaration.words,visibility,words]
-    rw [head]
-    refine ⟨⟨args,?_⟩,h,l⟩
-    cases hidden <;> simp [visibility,words]
+    obtain ⟨head,eq⟩ := strip words
+    exact ⟨head,by rw [eq]; exact h,l⟩
 
 end ViveProofs.CoreSyntax.Ebnf.Provider

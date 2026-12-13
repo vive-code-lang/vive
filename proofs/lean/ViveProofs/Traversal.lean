@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Iteration.Contents
 import Vive.Compiler.Correspondence.Iteration.Programs
 import Vive.Compiler.Correspondence.Iteration.Cells.Order
 import ViveProofs.Surface.Frontend
-import ViveProofs.Traversal.Bytes
+import Vive.Source.Module
 
 /-! # Serial range traversal
 

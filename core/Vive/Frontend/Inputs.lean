@@ -77,12 +77,12 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "table" :: args | "private" :: "table" :: args =>
     let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
     return {raw with body := d.body.map (locatedLine path)}
-  | "private" :: "ambient" :: name :: spelling :: expr =>
+  | "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)
   | "private" :: "asm" :: args =>
     let raw ← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
     return {raw with frame := d.procedure.map (·.frame)}
-  | "foreign" :: _ | "private" :: "foreign" :: _ =>
+  | "extern" :: _ | "private" :: "extern" :: _ =>
     let binding ← d.foreignBinding
     return {
       header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,

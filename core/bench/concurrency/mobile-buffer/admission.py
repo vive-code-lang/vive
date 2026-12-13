@@ -29,7 +29,7 @@ def main():
 
     types = 'mobile resource Mobile id:word\nresource Affine id:word\nrecord Box<T> item:T\nopaque Cursor\n'
     types += 'pub sealed mobile variant Reply<T> = Empty | Ready value:T\n'
-    transport = ('private foreign trusted transfer nounwind proc send_raw<T> c test_transfer in d:buffer<T> ok - err d\n'
+    transport = ('extern c transfer proc send_raw<T> = test_transfer in d:buffer<T> ok - err d\n'
                  'private proc relay<T> in d:buffer<T> ok - err d\n  call send_raw<T> d ?\n  return ok\nend\n'
                  'private proc forward<T> in d:buffer<T> ok - err d\n  call relay<T> d ?\n  return ok\nend\n')
     def forwarded(t):
@@ -95,12 +95,12 @@ end
           "cannot be shared across workers")
     check('untyped-owner', joined_views.replace('ELT', 'owner'),
           "call 'relay': 'owner' cannot be shared across workers")
-    check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
-    check('nongeneric-affine-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
-    check('unmarked-generic-foreign', types + transport.replace('trusted transfer', 'trusted threadsafe'), 'non-generic declarations')
-    check('mixed-element-provider', types + 'private foreign trusted transfer nounwind proc bad<T,U> c mixed in a:buffer<T> b?:buffer<U> ok b err a\n', 'one common element type')
-    check('bare-foreign-element', types + 'private foreign trusted transfer nounwind proc bad<T> c bare in a:T b?:buffer<T> ok b err a\n', 'one common element type')
-    check('false-custody', types + 'private foreign trusted transfer nounwind proc bad<T> c kept in a:buffer<T> ok a err a\n', 'transfer on success')
+    check('nongeneric-transfer', types + 'extern c transfer proc get = give in d?:buffer<Mobile> ok d err -\n')
+    check('nongeneric-affine-transfer', types + 'extern c transfer proc get = give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
+    check('unmarked-generic-foreign', types + transport.replace('extern c transfer', 'extern c threadsafe'), 'non-generic declarations')
+    check('mixed-element-provider', types + 'extern c transfer proc bad<T,U> = mixed in a:buffer<T> b?:buffer<U> ok b err a\n', 'one common element type')
+    check('bare-foreign-element', types + 'extern c transfer proc bad<T> = bare in a:T b?:buffer<T> ok b err a\n', 'one common element type')
+    check('false-custody', types + 'extern c transfer proc bad<T> = kept in a:buffer<T> ok a err a\n', 'transfer on success')
     lib = os.path.relpath(CORE / 'std/owned_channel.vive', args.work)
     check('instance-type', f'import {lib}\n' + types + 'proc wrong in tx:BufferSender<Mobile> b:buffer<word> w:word ok tx w err =\n  call buffer_send<word> tx b w ?\n  return ok\nend\n', 'expected')
     check('mandatory-element-drop', types + 'proc bad in b:buffer<Mobile> ok - err -\n  drop b\n  return ok\nend\n', 'no implicit disposer')

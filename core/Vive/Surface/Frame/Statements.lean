@@ -348,18 +348,17 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : ArithmeticMode := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {})
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (tables : Tables := {}) (codes : Codes := {})
     (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
-  let logical ← h.exits arithmetic qualifier
+  let logical ← h.exits
   let codes := CodeScope.forHeader codes calls.nominals h
   let body ← h.body path source firstLine (h.collections codes shapes calls.nominals) sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals defaults tables codes body.members
+  Frame.lower path file h.declaration body.tokens (some logical) shapes calls groupFormals h.headers.defaults.forBody tables codes body.members
 
 end Logical
 
@@ -383,7 +382,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
         | d.header.problem "derive zero needs a variant case"
       let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
       let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
+      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} := ..0"
       let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
       pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"

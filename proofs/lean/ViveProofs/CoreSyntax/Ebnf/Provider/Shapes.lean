@@ -12,9 +12,10 @@ local infixr:60 " ⋅ " => Rule.seq
 
 abbrev generic := token "GENERIC-NAME"
 abbrev name := token "NAME"
-abbrev direct := literal "c" ⋅ token "C-SYMBOL"
-abbrev read (op : Vive.Core.Foreign.HeaderRead) := literal "c" ⋅ literal op.mark ⋅ token "C-SYMBOL"
-abbrev indirect := literal "vtable" ⋅ name
+abbrev direct := token "C-SYMBOL"
+abbrev read (op : Vive.Core.Foreign.HeaderRead) := literal op.mark ⋅ token "C-SYMBOL"
+abbrev indirect := name
+abbrev abiKind := Rule.alt (literal "c") (literal "vtable")
 abbrev captures := Rule.optional (literal "bind" ⋅ name ⋅ many (literal "," ⋅ name))
 abbrev callback := Rule.optional (literal "via" ⋅ generic ⋅ captures)
 abbrev abi := Rule.optional (literal "abi" ⋅ token "ABI-SCHEMA")
@@ -24,12 +25,12 @@ abbrev operands := label ⋅ literal "@" ⋅ subject
 abbrev withEffect (mark : String) := literal mark ⋅ ref "provider-spec"
 
 abbrev options := ref "foreign-target" ⋅ callback ⋅ Rule.optional (ref "provider-effect") ⋅ abi
-abbrev head := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
-  ref "foreign-mode" ⋅ literal "proc" ⋅ generic ⋅ options
+abbrev head := Rule.optional (literal "pub") ⋅ literal "extern" ⋅ abiKind ⋅
+  ref "foreign-mode" ⋅ literal "proc" ⋅ generic ⋅ literal "=" ⋅ options
 abbrev foreign := head ⋅ ref "storage-signature"
 abbrev extent := Rule.alt name (Rule.alt (literal "1") (literal "-"))
-abbrev regionHead := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
-  literal "nounwind" ⋅ literal "noescape" ⋅ literal "proc" ⋅ generic ⋅ literal "region" ⋅ name ⋅ extent ⋅ callback
+abbrev regionHead := Rule.optional (literal "pub") ⋅ literal "extern" ⋅ literal "region" ⋅
+  literal "proc" ⋅ generic ⋅ literal "=" ⋅ name ⋅ extent ⋅ callback
 abbrev region := regionHead ⋅ ref "storage-signature"
 
 def shapes : Grammar.Rules := [

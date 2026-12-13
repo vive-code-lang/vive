@@ -218,7 +218,7 @@ def readMatch (t : Token) (arms block : Compile Unit) : Compile Unit := do
     if ← accept "try" then return ← callMatch t.toSite false block
     if ← accept "parallel" then return ← callMatch t.toSite true block
   let source ← syntaxP valueExpression
-  let ty ← bindingType source
+  let ty := unanchored (← Expressions.bindingHint true source)
   if ty == "bytes" || ty == "mutbytes" then
     return ← byteMatch t.toSite (← expressionValue source) block
   if let some (record,shared) := (← get).shapes.variant? ty then

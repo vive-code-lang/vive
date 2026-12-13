@@ -17,6 +17,8 @@ structure Header where
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
+  arithmetic : ArithmeticMode := .checked
+  qualifier : String := ""
   deriving Inhabited
 
 def access (exported : Bool) : Parse (List String) := do
@@ -33,14 +35,6 @@ def stateClause (kw : String) : Parse (List String) := do
   if (← Surface.peekAt 1).text == "{" then return ["="]
   if ← Surface.accept kw then return ← frameStates
   return ["="]
-
-def spawnBound : Parse (Option Bool) := do
-  unless ← Surface.accept "!" do return none
-  Surface.expect "{"
-  let allow ← Surface.accept "spawn"
-  unless ← Surface.accept "}" do
-    Surface.parseError (← Surface.peek) "S_EFFECT" "expected !{spawn} or !{}"
-  return some allow
 
 def stateHeader (file : Option String) (site : Token) (vis : List String) (n : String) (cold : Bool) : Parse Header := do
   let entry ← frameStates
@@ -66,7 +60,7 @@ def expressionTail : Parse (Array Token) := do
 def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold : Bool) : Parse Header := do
   schema.validate site
-  let frame := {schema.enrich schema.frame with spawn? := ← spawnBound}
+  let frame := schema.enrich schema.frame
   return {declaration := sourceDeclaration file site vis n cold frame.render frame,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 

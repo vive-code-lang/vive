@@ -23,12 +23,10 @@ def readScope (threadSafe : Bool) : List String → Core.ForeignMode × List Str
   | "noescape" :: ws => (.noescape threadSafe, ws)
   | ws => (if threadSafe then .threadSafe else .localCall, ws)
 
-def readMode (d : Declaration) : Except String (Core.ForeignMode × List String) :=
-  match d.words with
-  | "foreign" :: "trusted" :: "nounwind" :: ws => pure (readScope false ws)
-  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (readScope true ws)
-  | "foreign" :: "trusted" :: "transfer" :: "nounwind" :: ws => pure (.transport, ws)
-  | _ => d.header.problem "expected a trusted nounwind foreign contract"
+def readMode : List String → Core.ForeignMode × List String
+  | "threadsafe" :: ws => readScope true ws
+  | "transfer" :: ws => (.transport, ws)
+  | ws => readScope false ws
 
 def readTarget (site : Line) (abi symbol : String) : Except String Core.NativeLeaf :=
   match abi with
@@ -60,14 +58,14 @@ def Declaration.readSignature (d : Declaration) (name : String) (cold : Bool) (w
 
 /-- Resolve the native target and the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
-  let (mode, words) ← ForeignBinding.readMode d
-  let "proc" :: name :: kind :: first :: sig := words |
-    d.header.problem "expected proc NAME and a native target followed by a frame signature"
+  let "extern" :: kind :: raw := d.words | d.header.problem "expected an extern binding"
+  let (mode, words) := if kind == "region" then (.noescape, raw) else ForeignBinding.readMode raw
+  let "proc" :: name :: "=" :: first :: sig := words |
+    d.header.problem "expected a provider mode and proc NAME = TARGET followed by a frame signature"
   let read := fun sig => match d.procedure with
     | some p => pure p
     | none => d.readSignature name false sig
   if kind == "region" then
-    unless mode == .noescape do d.header.problem "region requires nounwind noescape"
     let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
     let (callback,frame) := ForeignBinding.readCallback body
     return ⟨← read frame,.region (.ofFields first extent),mode,callback,none,none⟩
@@ -80,27 +78,23 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
   let words := d.header.words
-  if d.words.head? != some "foreign" then
-    let pos := words.idxOf "dispose" + 1
-    if words[pos]? == some "via" && pos + 1 < words.length then
-      let target ← resolve words[pos+1]!
-      return {d with header := {d.header with content := .text (words.set (pos+1) target)}}
-    return d
-  let i := words.idxOf "proc" + 4
-  let i := if words[i-2]? == some "region" then i+1 else i
+  let i := if d.words.head? == some "extern" then
+      words.idxOf "proc" + 4 + (d.words[1]? == some "region").toNat
+    else words.idxOf "dispose" + 1
   unless words[i]? == some "via" do return d
-  let target ← resolve words[i+1]!
+  let some name := words[i+1]? | return d
+  let target ← resolve name
   return {d with header := {d.header with content := .text (words.set (i+1) target)}}
 
 /-- Assembly signatures begin at the entry clause. Indexing the frame
     lets physical schema references expand before the native leaf is typed. -/
 def Declaration.parseAssembly (d : Declaration) : Except String Procedure := do
-  let "asm" :: "proc" :: name :: words := d.words | d.header.problem "expected private asm proc NAME in ..."
+  let "asm" :: "proc" :: name :: words := d.words | d.header.problem "expected asm proc NAME in ..."
   d.readSignature name false words
 
 def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
   match d.words with
-  | "foreign" :: _ => return (← d.foreignBinding).procedure
+  | "extern" :: _ => return (← d.foreignBinding).procedure
   | "proc" :: name :: raw | "method" :: name :: raw | "asm" :: "proc" :: name :: raw =>
     let cold := raw.head? == some "cold"
     let signature := if cold then raw.drop 1 else raw
@@ -110,7 +104,7 @@ def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
 
 def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) := do
   if let some p := d.procedure then return some p
-  if d.words.head?.any (["proc","foreign","method","asm"].contains ·) then
+  if d.words.head?.any (["proc","extern","method","asm"].contains ·) then
     return some (← d.parseProcedure)
   return none
 
@@ -125,13 +119,14 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
 private def frameParts (d : Declaration) : List String × List String :=
-  let raw := match d.header.words.drop (nameIndex d + 1) with
-    | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
-    | "c" :: _ :: frame | "vtable" :: _ :: frame =>
-      let (_,frame) := ForeignBinding.readCallback frame
+  let tail := d.header.words.drop (nameIndex d + 1)
+  let raw := match d.words with
+    | "extern" :: "region" :: _ => (ForeignBinding.readCallback (tail.drop 3)).2
+    | "extern" :: _ =>
+      let (_,frame) := ForeignBinding.readCallback (tail.drop 2)
       let (_,frame) := ForeignBinding.readEffect frame
       (ForeignBinding.readABI frame).2
-    | frame => frame
+    | _ => tail
   raw.span (fun w => w == "cold" || w == "deadlock_free")
 
 /-- Canonical physical spelling for API fingerprints and forwarding workers. -/

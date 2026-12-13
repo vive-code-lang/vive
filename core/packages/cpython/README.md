@@ -602,7 +602,7 @@ private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length 
   guard shape.len == 1, strides.len == 1
   using step := py_box(strides[0])?
   using reply := py_call(v.callback step.handle)?
-extern c noescape visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
+extern c noescape fn visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
 ```
 
 The provider requests `PyBUF_STRIDES` and, if `format` is nonzero,

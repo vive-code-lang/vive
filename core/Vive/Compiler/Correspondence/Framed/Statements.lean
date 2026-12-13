@@ -81,13 +81,11 @@ private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read
 
 private def localPlace (x : Local) : Read Unit := do
   let ctx ← read
-  let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
+  let ty := x.ty?.map ctx.calls.nominals.annotation
   match x.initial with
-  | none => discard <| introduce x.token.text (ty.getD "word")
+  | none => discard <| introduce x.token.text ((ty <|> ctx.source.defaults.lookup x.token.text).getD "word")
   | some input =>
     let e ← resultOperand input
-    if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
-      if ← applyCall? e (some [.binding x.token.text true]) then return
     initialValue x.token (← ty.elim (valueType e) pure) e
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do

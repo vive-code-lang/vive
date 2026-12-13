@@ -10,7 +10,7 @@ CORE = HERE.parents[1]
 
 def provider_boundary(native, tmp, flags):
     leaf=tmp/'foreign.vive'
-    source=('private foreign trusted nounwind proc leaf c vv_slots_find in value:word out?:word ok value out err value\n'
+    source=('extern c proc leaf = vv_slots_find in value:word out?:word ok value out err value\n'
             'proc entry in value:word out?:word ok value out err value\n  call leaf value out -> done refused\ndone:\n  return ok\nrefused:\n  return err\nend\n')
     argv=[native,'export',leaf,'entry','vive_read_word','--trust-foreign-module',leaf]
     for symbol in ("vv_slots_find", "vv_byte_mismatch", "vv_byte_word_mismatch", "vv_fill_uniform", "vv_fill_ends"):

@@ -281,7 +281,7 @@ private def reentry : IO Unit := do
 
 private def provider : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "
-private foreign trusted nounwind proc observe c audit_index in i:word ok = err =
+extern c proc observe = audit_index in i:word ok = err =
 proc read in v:bytes i:word out?:word ok = out err =
   locals n:word
   bytes.len n v

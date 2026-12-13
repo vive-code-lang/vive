@@ -31,7 +31,7 @@ def Places (words : List String) := ∀ word ∈ words, ∃ p, Vive.SourceSlots.
 def Open (line : Line) (s z : Draft) : Prop :=
   let d := header line
   match d.words with
-  | "foreign" :: _ | "method" :: _ => ∃ p, Header.Declared line.words p ∧ s.pushed (annotated line p) = z
+  | "extern" :: _ | "method" :: _ => ∃ p, Header.Declared line.words p ∧ s.pushed (annotated line p) = z
   | "proc" :: _ => ∃ p, Header.Declared line.words p ∧ s.opened (annotated line p) = z
   | "frame" :: _ :: fields => Places fields ∧ s.opened d = z
   | "table" :: _ => s.opened d = z

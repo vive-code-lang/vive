@@ -251,7 +251,7 @@ def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := d
     if Surface.Frame.placeName next.val.text && ["try","parallel"].contains marker.val.text then
       return ← exitCases site rest arms (marker.val.text == "parallel")
   let (expr,family) ← liftM (subject.read (← syntaxContext) matchSubject)
-  let ty ← valueType expr
+  let ty := Surface.Frame.unanchored (← (term expr).toInput.typeHint true)
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms

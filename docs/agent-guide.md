@@ -927,7 +927,7 @@ imports std/owned_vector std/owned_hash_set
 
 fn distinct(input:word[]) -> values:Vector<word>
   using seen:HashSet<word> := set_init(0)?
-  using on fail out:Vector<word> = vector_init(0)?
+  using on fail out:Vector<word> := vector_init(0)?
   for x in input
     inserted := set_insert_if_absent(edit seen, word(x))?
     if inserted then vector_push(edit out, move x)?
@@ -1118,7 +1118,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `r
 | --- | --- |
 | `f(..)?` | Forward required names. Optional inputs use defaults. Write `item: move item` for a transfer. |
 | `f(a, .., z)?` | Fill the middle gap. Use the comma after bare `..` before a positional value. |
-| `f(..row, n: limit)?` | Use matching fields and defaults for absent optional fields. Override n explicitly. |
+| `f(..row, n: limit)?` | Read fields by path, e.g. `row.group.x`. Use defaults for missing options. Override n. |
 | `f(..0)?`, `return ..0` | Repeat a checked literal for the missing inputs or results. Different from defaults. |
 | `signature Pair(edit a b:word)` | Splice `..Pair` into another input list. |
 | `signature Read(x:word): word` | Reuse with `fn peek: Read = x`. |
@@ -1289,6 +1289,8 @@ This braced closure captures n. Inputs 2 and 3 give 5 then 10. Moving a capture 
 `./vive signature FILE` lists statement fragments, declaration families and public input groups. Tabulation precomputes values.
 
 ### Codes and lookup tables
+
+Use `pub codes`, `pub static codes` or `pub static table` to export rows and any lookup.
 
 `operations.vive`
 
@@ -2001,14 +2003,14 @@ static inline int unpack_code(const void *src, uint64_t n, uint64_t *value) {
 `foreign/lib.vive`
 
 ```vive
-extern c read_code(channel:word) -> code:word = device_code value
-extern c reader_address() -> addr:word = device_reader value
-extern c noescape indirect(fp x:word) -> code:word = *fp(_) value
-extern c noescape decode(src:bytes, n:word) -> code:word = unpack_code(data:const void*, _, out:uint64_t*) zero
+extern c fn read_code(channel:word) -> code:word = device_code value
+extern c fn reader_address() -> addr:word = device_reader value
+extern c noescape fn indirect(fp x:word) -> code:word = *fp(_) value
+extern c noescape fn decode(src:bytes, n:word) -> code:word = unpack_code(data:const void*, _, out:uint64_t*) zero
 
-fn channel(src:bytes): word = decode(src, src.len)?
+fn channel(src:bytes):word => decode(src, src.len)?
 
-fn test_codes()
+pub fn test_codes()
   guard read_code(16)? == 0
   guard read_code(19)? == 3
   fp := reader_address()?

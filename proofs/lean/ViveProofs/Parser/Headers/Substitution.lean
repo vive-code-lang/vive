@@ -8,7 +8,7 @@ import ViveProofs.Parser.Declarations.Module
     source sites. Qualification changes only the declared name. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical (Signatures groupTokens? namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
+open Vive.Surface.Frame.Logical (Signatures groupTokens? signatureAt namedPrefix namedBody expandNamed qualify substitute nameIndex argumentStart)
 open Direct (word word_test)
 open Declarations (except_bind_ok)
 
@@ -26,16 +26,16 @@ theorem namedBody_site {j : Nat} : ((namedBody ts)[j]?).map (·.toSite) = (ts[j]
 
 def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token) (i : Nat) (out : Array Token) :=
   if word tokens i = some ":" then
-    ∃ sig, groupTokens? table defaults tokens[i+1]! = some sig ∧
+    ∃ sig, groupTokens? table defaults (signatureAt tokens (i+1)).1 = some sig ∧
       ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig 0 = some "<") ∧
-      out = namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2) tokens.size)
+      out = namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2+(signatureAt tokens (i+1)).2) tokens.size)
   else out = tokens
 
 theorem replaced_iff : expandNamed path table defaults tokens i = .ok out ↔ Replaced table defaults tokens i out := by
   unfold expandNamed Replaced
   simp only [Bool.and_eq_true,word_test]
   by_cases mark : word tokens i = some ":"
-  · cases eq : groupTokens? table defaults tokens[i+1]! <;>
+  · cases eq : groupTokens? table defaults (signatureAt tokens (i+1)).1 <;>
       simp [mark,eq,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
     split
     · rename_i both

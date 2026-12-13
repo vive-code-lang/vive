@@ -43,7 +43,7 @@ private theorem published (clear : s.current = none) (other : ¬NamedBlock d) :
     exact hit.resolve_right (fun eq => other (eq ▸ shape))
 
 private theorem external {base : Declaration} (types : TypeNames) (p : Procedure) (w : base.words = k :: args)
-    (kw : k ∈ ["method","foreign"]) : ¬NamedBlock (types.declaration {base with procedure := some p}) := by
+    (kw : k ∈ ["method","extern"]) : ¬NamedBlock (types.declaration {base with procedure := some p}) := by
   have mark : ({base with procedure := some p} : Declaration).words.head? = some k := by
     change base.words.head? = some k
     simp [w]
