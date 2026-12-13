@@ -16,23 +16,23 @@ family CodeLookup(operation, group, longest, mask)
     size = {group}_offsets[mid + 1] - start
     if n < size goto left
     if size < n goto right
-    index = start >> 3
+    index := start >> 3
     if n < 8
       a = 0
       for i in 0..n
         a = (a << 8) | name[i]
     else
-      pos = 0
-      last = n - 8
+      pos := 0
+      last := n - 8
       while pos < last
-        a = name.u64be[pos]
+        a = name.u64be[@pos]
         b = {group}_names[index]
         if a < b goto left
         if b < a goto right
         index += 1
         pos += 8
       # Any bytes revisited at the end already compared equal.
-      a = name.u64be[last]
+      a = name.u64be[@last]
     b = {group}_names[index]
     if a < b goto left
     if b < a goto right
@@ -56,14 +56,14 @@ family CodeLookupSingle(operation, group, by_length, layout, factor, offset_mask
       bucket = n - shortest
       salt = {group}_selectors[bucket]
       p = salt & offset_mask
-      mix = name.{layout}[p] + 8 * name.{layout}[last] + salt
+      mix = name.{layout}[@p] + 8 * name.{layout}[@last] + salt
     static if !by_length
-      center = n + name.{layout}[last >> 1]
+      center = n + name.{layout}[@last >> 1]
       bucket = (center * factor) >> dir_shift
       salt = {group}_selectors[bucket]
       p = (last * (salt & 15)) >> 4
       q = last - ((last * (salt >> 4)) >> 4)
-      mix = name.{layout}[p] + 211 * name.{layout}[q] + n + salt
+      mix = name.{layout}[@p] + 211 * name.{layout}[@q] + n + salt
     i = (mix * factor) >> shift
     row = {group}_rows[i]
     guard n == (row & size_mask)

@@ -6,23 +6,43 @@ from caller import BYTE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Traversal(Caller):
-    def test_prefix_count(self):
-        source = """places: word
-arithmetic wrapping
-record Bound value:word derive copy forget
+    def test_inclusive_range(self):
+        fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
+  visits := 0
+  total := 0
+  for i in first..=last
+    visits += 1
+    total +%= i
+    if i == 0 break
+    i = 0
+    continue
+  pair := 0
+  for x in src over ..=1
+    pair += x
+  return visits, total, pair
+""", [WORD, WORD, BYTE, c.c_size_t])
+        self.check_framed("sourceTraversal")
+        data = (c.c_uint8 * 3)(3, 5, 9)
+        top = (1 << 64) - 1
+        assert observe(fn, 5, 4, data, 3) == (0, 0, 8)
+        assert observe(fn, 4, 4, data, 3) == (1, 4, 8)
+        assert observe(fn, top - 1, top, data, 3) == (2, top - 2, 8)
 
-private fn grow(edit n) -> prior
+    def test_prefix_count(self):
+        source = """record Bound value:word derive copy forget
+
+fn grow [wrapping] (edit n:word) -> prior:word
   prior = n
   n += 1
 
-fn caller(limit) -> count total left
-  n = limit
-  answer = 0
+pub fn caller [wrapping] (limit:word) -> count total left:word
+  n := limit
+  answer := 0
   for i in ..grow(edit n)?
     answer += i
   row := Bound(n)
   bound := &row
-  remaining = 71
+  remaining := 71
   for i in ..bound.value
     remaining -= 1
   for i in ..0
@@ -35,20 +55,20 @@ fn caller(limit) -> count total left
         self.check_framed()
 
     def test_paired_traversal(self):
-        fn = self.export("""places: word
-signature Rows left right:word[] edit out:mutview<word>
+        fn = self.export("""signature Rows left right:word[] edit out:mutview<word>
 
-private update ..Rows -> count total ! count total
+fn update ..Rows -> count total:word ! count total
   count total = ..0
-  for i, a b place target in left right out
-    if !a continue
+  for i, a place target b in left out right
+    if a == 0 continue
     i = 99
-    target = a + b
+    b += a
+    target = b
     count += 1
     total += target
 
-fn caller ..Rows -> count total complete
-  if try update .. then complete = 1
+pub fn caller ..Rows -> count total complete:word
+  if try invoke update(..) then complete = 1
   else complete = 0
 """, [OUT, c.c_size_t] * 3)
         left = (WORD * 3)(4, 0, 9)
@@ -57,30 +77,29 @@ fn caller ..Rows -> count total complete
         assert observe(fn, left, 3, right, 3, out, 3) == (2, 23, 1)
         assert list(out) == [6, 99, 17]
         out[0] = 0
-        assert observe(fn, left, 2, right, 3, out, 1) == (1, 6, 1)
-        assert out[0] == 6
-        out[0] = 0
-        assert observe(fn, left, 3, right, 1, out, 3) == (1, 6, 0)
-        assert out[0] == 6
+        for a, b, n in [(2, 2, 1), (3, 1, 3), (0, 3, 0)]:
+            assert observe(fn, left, a, right, b, out, n) == (0, 0, 0)
+            assert list(out) == [0, 99, 17]
         self.check_framed()
 
-        fn = self.export("""defaults word wrapping
-type LE32 = bytes<u32le>
-signature Rows edit dst:mutbytes src:bytes first limit skip
+        source = """type LE32 = bytes<u32le>
+signature Rows edit dst:mutbytes src:bytes first limit skip:word
 
-private update ..Rows -> count total ! count total
+fn update [wrapping] ..Rows -> count total:word ! count total
   count total = ..0
-  for i, place x y in dst.u16be src.LE32 over first..limit
+  for i, place x place y in dst.u16be src.LE32 over first..limit
     if i == skip continue
     i = 0
     x += y
     count += 1
     total += x
 
-fn caller ..Rows -> count total complete
-  if try update .. then complete = 1
+pub fn caller ..Rows -> count total complete:word
+  if try invoke update(..) then complete = 1
   else complete = 0
-""", [BYTE, c.c_size_t] * 2 + [WORD] * 3)
+"""
+        args = [BYTE, c.c_size_t] * 2 + [WORD] * 3
+        fn = self.export(source, args)
         self.check_framed()
         dst = (c.c_uint8 * 5)(0, 1, 1, 2, 99)
         src = (c.c_uint8 * 8)(4, 0, 0, 0, 6, 0, 0, 0)
@@ -91,31 +110,36 @@ fn caller ..Rows -> count total complete
         assert observe(fn, dst, 5, src, 8, large, large + 1, large) == (0, 0, 1)
         assert observe(fn, dst, 5, src, 8, large, large + 1, 0) == (0, 0, 0)
 
+        fn = self.export(source.replace(" over first..limit", ""), args)
+        self.check_framed()
+        assert observe(fn, dst, 5, src, 7, 0, 0, 1) == (0, 0, 0)
+        assert observe(fn, dst, 5, src, 8, 0, 0, 2) == (2, 283, 1)
+        assert bytes(dst) == bytes([0, 13, 1, 14, 99])
+
         bad = self.work / "mixed_range.vive"
-        bad.write_text("""places: word
-fn caller n b limit
+        bad.write_text("""pub fn caller n b limit:word
   for i unused in n b..limit
     return
 """)
         self.assert_rejected([NATIVE, bad], "numeric range needs a single binder")
 
     def test_filtered_traversal(self):
-        fn = self.export("""defaults word wrapping
-struct State live
-struct Row state(live):State value
+        fn = self.export("""pub record State repr C live:word derive copy forget
+pub record Row repr C state(live):State value:word derive copy forget
 signature Scan rows:Row[] edit where:mutbytes
 
-private update ..Scan -> n total ! n total
+fn update [wrapping] ..Scan -> n total:word ! n total
   n total = ..0
-  for i, set row place cell in rows where.u16be where row.live
+  let row:Row
+  for i, set row(value) place cell in rows where.u16be over ..rows.len where row.live != 0
     i = 0
-    if !row.value break
-    cell += row.value
+    if value == 0 break
+    cell += value
     n += 1
     total += cell
 
-fn caller ..Scan -> n total done
-  if try update .. then done = 1
+pub fn caller ..Scan -> n total done:word
+  if try invoke update(..) then done = 1
   else done = 0
 """, [OUT, c.c_size_t, BYTE, c.c_size_t])
         self.check_framed()
@@ -126,14 +150,13 @@ fn caller ..Scan -> n total done
         assert observe(fn, rows, 4, dst, 4) == (2, 289, 0)
         assert bytes(dst) == bytes.fromhex("00 0f 01 12")
 
-        fn = self.export("""places: word
-private choose n -> value
-  if !n fail
+        fn = self.export("""fn choose n:word -> value:word
+  if n == 0 fail
   return n + 1
-fn caller a_1 a_2:bytes -> count total last ! count total last
+pub fn caller a_1 a_2:bytes -> count total last:word ! count total last
   count total last = ..0
   static for k in [1 2]
-    for where in a_{k} where try choose where v
+    for where in a_{k} where try invoke choose(where, v)
       count += 1
       total += v
       last = v
@@ -143,14 +166,13 @@ fn caller a_1 a_2:bytes -> count total last ! count total last
         assert observe(fn, src, 3, src, 2) == (3, 8, 2)
 
     def test_selected_place_traversal(self):
-        fn = self.export("""defaults word wrapping
-struct Entry values:word[2]
-fn caller edit rows:mutview<Entry> first limit -> index count sum
-  i = first
+        fn = self.export("""pub record Entry repr C values:word[2] derive copy forget
+pub fn caller [wrapping] edit rows:mutview<Entry> first limit:word -> index count sum:word
+  i := first
   place row = rows[i]
   place values = row.values
   i = 0
-  visits total = ..0
+  visits total := ..0
   for place v in values over ..limit
     v += 1
     visits++
@@ -165,11 +187,9 @@ fn caller edit rows:mutview<Entry> first limit -> index count sum
         assert observe(fn, rows, 2, 9, 0) == (0, 0, 0)
 
     def test_place_traversal(self):
-        source = """places: word
-arithmetic wrapping
-struct Entry values:word[2]
-fn caller edit rows:mutview<Entry> first limit skip stop -> sum visits last
-  total count value = ..0
+        source = """pub record Entry repr C values:word[2] derive copy forget
+pub fn caller [wrapping] edit rows:mutview<Entry> first limit skip stop:word -> sum visits last:word
+  total count value := ..0
   for i, place row in rows over first..limit
     if i >= skip continue
     guard i != stop
@@ -203,10 +223,9 @@ fn caller edit rows:mutview<Entry> first limit skip stop -> sum visits last
                 assert tuple(rows) == expected
 
         # Dispatch on the value read from the place, including the floating layout.
-        fn = self.export("""places: word
-fn word_next(x:word) => x + 1
-fn f32_next(x:f32) -> :f32 = x + x
-fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f32le> -> a b c
+        fn = self.export("""fn word_next(x:word):word => x + 1
+fn f32_next(x:f32):f32 => x + x
+pub fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f32le> -> a b c:word
   for place tag in tags
     tag = tag.next()?
   for place pair in pairs
@@ -225,21 +244,19 @@ fn caller edit tags:mutbytes edit pairs:mutbytes<u16le> edit weights:mutbytes<f3
         assert bytes(weights) == bytes.fromhex("00 00 00 40")
 
     def test_traversal(self):
-        fn = self.export("""places: word
-arithmetic wrapping
-type Id<T> = T
-type Flags = Id<view<bool>>
-fn caller(edit data:mutbytes, rows:Flags, first limit) -> sum last before
-  v = 0
+        fn = self.export("""type Id<T> = T
+pub type Flags = Id<view<bool>>
+pub fn caller [wrapping] (edit data:mutbytes, rows:Flags, first limit:word) -> sum last before:word
+  v := 0
   for cell in data.u24be
     v += cell
-  total = 0
+  total := 0
   for i, v in data.u24be over first..limit
-    if !v break
+    if v == 0 break
     if i == 0 && data.len >= 6
-      data.u24be[3] = 4
+      data.u24be[1] = 4
     total += v
-  n = 0
+  n := 0
   for i, flag in rows
     if flag
       data[i] = 7
@@ -266,9 +283,7 @@ fn caller(edit data:mutbytes, rows:Flags, first limit) -> sum last before
         wrapped = (1 << 64) // 3 + 1
         assert not fn(data, 7, flags, 0, wrapped, wrapped + 1, *outputs)
 
-        fn = self.export("""places: word
-arithmetic wrapping
-fn caller(src:bytes) -> hits misses total
+        fn = self.export("""pub fn caller [wrapping] (src:bytes) -> hits misses total:word
   hits, misses, total = 0, 0, 0
   on fail goto short
   for x in src.u32le over 0x3fffffffffffffff..0x4000000000000001
@@ -281,19 +296,17 @@ fn caller(src:bytes) -> hits misses total
         self.check_framed()
         assert observe(fn, data, 7) == (0, 2, 0)
 
-        fn = self.export("""places: word
-struct Sample value:word
-signature: row:ref<Sample>, rows:slice<Sample>
-private fn observed(row) -> result = row.value
-fn caller(rows) -> sum visited saved
-  row = 99
-  value = 10
-  total, count = 0, 0
+        fn = self.export("""pub record Sample repr C value:word derive copy forget
+fn observed(row:&Sample):word => row.value
+pub fn caller(rows:Sample[]) -> sum visited saved:word
+  row := 99
+  value := 10
+  total count := ..0
   for i, row(value) in &rows over ..rows.len
     if i == 1 continue
     total += observed(row)? + value
   for ..row in rows
-    if !value break
+    if value == 0 break
     count += 1
   return total, count, row + value
 """, [OUT, c.c_size_t])
@@ -304,23 +317,23 @@ fn caller(rows) -> sum visited saved
         # the opened name conflicts with a declaration in that same scope.
         bad = self.work / "duplicate.vive"
         text = self.source.read_text()
-        bad.write_text(text.replace("    if !value break", "    value := 1"))
+        bad.write_text(text.replace("    if value == 0 break", "    value := 1"))
         self.assert_rejected([VIVE, "check", bad], "duplicate local 'value'")
 
-        fn = self.export("""places: word
-struct Row key:word
-private fn seed value -> item:Row = Row(value)
-fn caller(rows:Row[], first limit) -> last count result
-  if first
-    seed(100, row)?
+        fn = self.export("""pub record Row repr C key:word derive copy forget
+fn seed(value:word):Row => Row(value)
+pub fn caller(rows:Row[], first limit:word) -> last count result:word
+  let row:Row
+  if first != 0
+    row = seed(100)?
   else
-    seed(50, row)?
+    row = seed(50)?
   place ..row
   last count = 0 0
   on fail goto short
   for i, set row in rows over first..limit
     if key == 10 continue
-    if !key break
+    if key == 0 break
     last = i
     count += 1
   return last count key

@@ -381,7 +381,7 @@ struct Counter value:word
 fn increment(x:word) -> out:word
   using slot:Resident<Counter> = ..0
   slot.install(Counter(x))?
-  EditResident slot row
+  expand EditResident slot row
     row.value += 1
   item := slot.remove()?
   return item.value
@@ -713,7 +713,7 @@ missing cell and keeps earlier sums.
 imports std/pairwise_sum
 
 fn sum_tile(edit tile:mutbytes)
-  PairwiseColumnSums 32 tile 4 2 3
+  expand PairwiseColumnSums 32 tile 4 2 3
 ```
 
 The row starts are 12 bytes apart. For input rows `(1, 2)`, `(3, 4)`,

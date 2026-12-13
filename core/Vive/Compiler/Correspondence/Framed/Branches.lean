@@ -37,7 +37,7 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
   let slots ← (fs.zip xs).mapM fun (f,x) => do
     let parent? ← if f.live then grantedParent? site x else pure none
     return (f,x,parent?)
-  unless slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
+  unless Windows.mayEdit xs || slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
   let mut inputs := #[]
   let mut outputs := #[]
   for (f,x,parent?) in slots do
@@ -138,11 +138,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
   let fail ← route
   if !negated || target.isSome then
     if ← literalGuard? arg fail negated then return
-  let x ← wordInput e
-  if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
-    let (_,zero,_) ← operands e.site ⟨.eq,false,false⟩ x "0"
-    predicate "!=" x "0" (.branch none (some fail))
-    return ← effect e.site "eq" [zero,"0"] (.otherwise fail)
+  let x ← (term e).toInput.conditionInput
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 

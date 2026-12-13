@@ -13,6 +13,7 @@ private instance (c : Char) : Decidable (special c) := by unfold special; infer_
 private theorem plain_head (h : Lexeme false (c :: cs)) : ¬special c := by
   intro mark
   cases h with
+  | binary _ => exact (by decide : ¬special 'b') mark
   | name n =>
     have init : Lexical.Initial c := n.1
     unfold Lexical.Initial at init
@@ -29,6 +30,7 @@ private theorem plain_head (h : Lexeme false (c :: cs)) : ¬special c := by
 
 private theorem Lexeme.enable (h : Lexeme false w) : Lexeme true w := by
   cases h with
+  | binary b => exact .binary b
   | name n => exact .name n
   | number n => exact .number n
   | quoted no _ _ => contradiction
@@ -45,6 +47,7 @@ private theorem Lexeme.enable (h : Lexeme false w) : Lexeme true w := by
 
 private theorem restricted (h : Lexeme true (c :: cs)) (plain : ¬special c) : Lexeme false (c :: cs) := by
   cases h with
+  | binary b => exact .binary b
   | name n => exact .name n
   | number n => exact .number n
   | quoted _ q _ => exact (plain (.inr (.inl q))).elim

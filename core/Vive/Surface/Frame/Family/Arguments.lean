@@ -22,62 +22,6 @@ def input (marked : Bool) : Parse TemplateInput := do
   let some item := TemplateInput.annotated? t.text | syntaxError t "expected expr or a type name"
   return item
 
-/-- Read a literal table as one template argument. The static loop
-    consuming it checks the shape of the rows against its binders. -/
-def grouped (left right : String) (item : Parse String) (bare := false) : Parse String := do
-  if ← accept left then
-    if left == "[" && (← peek).text == right then
-      expect right
-      return left ++ right
-    let xs ← Family.series item (accept ",")
-    expect right
-    return left ++ String.intercalate "," xs.toList ++ right
-  Family.value bare
-
-/-- Keep the cells of a compact row apart until the consuming static
-    header determines the number of columns. -/
-def moreCells : Parse Bool := do
-  let next := (← peek).text
-  return next != "," && next != "]" && next != "<eof>"
-
-def argumentRow : Parse String := do
-  if (← peek).text == "(" then return ← grouped "(" ")" Family.rowValue
-  let xs ← Family.series Family.rowValue moreCells
-  return " ".intercalate xs.toList
-
-/-- Numbers between holes must be integer tokens, even when a floating
-    exponent would consist entirely of name characters. -/
-def namePiece (t : Token) : Bool :=
-  if t.text.front.isDigit then
-    let hex := t.text.startsWith "0x"
-    (number.readDigits t.text hex (if hex then 2 else 0) 0 true).isSome
-  else !t.text.isEmpty
-
-def namePart? (ts : Array Token) (i : Nat) : Option (Nat × String) :=
-  if i < ts.size then
-    let (j,t) := Template.entry ts i
-    let valid := if j == i+1 then Identifier.valid t.text else ts.all namePiece i j
-    if valid then some (j,t.text) else none
-  else none
-
-/-- A fragment can forward a name that its enclosing static loop will
-    finish expanding. Keep the token boundaries for marked local names. -/
-def composed? (ts : Array Token) (i : Nat) : Option (Nat × String) := do
-  guard (ts[i]?.any (·.text == "{") || ts[i+1]?.any fun t => t.text == "{" || t.text == ":")
-  let (j,head) ← namePart? ts i
-  if ts[j]?.any (·.text == ":") && ts[j+1]?.any (·.text == ":") then
-    let (k,member) ← namePart? ts (j+2)
-    return (k,head ++ "::" ++ member)
-  guard (i+1 < j)
-  return (j,head)
-
-def argument (bare := false) : Parse String := do
-  let s ← get
-  if let some (stop,name) := composed? s.tokens s.pos then
-    set {s with pos := stop}
-    referenceFields name
-  else grouped "[" "]" argumentRow bare
-
 /-- Mark tokens in the resulting value, including the spaces retained
     between cells of a compact table row. -/
 def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks := Id.run do
@@ -155,16 +99,17 @@ def tokenText (s : Cursor) (stop : Nat) :=
     if i > s.pos && t.column > s.tokens[i-1]!.endColumn then " " ++ t.text else t.text)
 
 /-- Parentheses carry syntax through substitution, including its grouping. -/
-def textual (bare := false) : Parse String := do
+def textual : Parse String := do
   let s ← get
-  unless ← accept "(" do return ← argument bare
-  let _ ← Family.series (valueSpan false) (accept ",")
-  expect ")"
+  if ← accept "(" then
+    let _ ← Family.series (valueSpan false) (accept ",")
+    expect ")"
+  else valueSpan true
   return tokenText s (← get).pos
 
 /-- Both kinds of template can default text. Only fragments capture runtime values. -/
 def formalInput (statements : Bool) : Parse TemplateInput := do
-  if ← accept "=" then return .fallback (← textual true)
+  if ← accept "=" then return .fallback (← textual)
   if statements then input (← annotation statements) else return .text
 
 def formal (statements : Bool) : Parse TemplateFormal := do
@@ -219,11 +164,16 @@ def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Opt
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
 
+def reader (statements assembly exported : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+  if exported then expect "pub"
+  if assembly then expect "asm"
+  definition statements
+
 def spelling (capture bare : Bool) : Parse String :=
   if capture then do
     valueSpan bare
     return ""
-  else textual bare
+  else textual
 
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
@@ -237,11 +187,6 @@ def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
     let value ← operand f (!paren && !rest.isEmpty)
     return value :: (← actuals paren paren rest)
 
-/-- A nested call, an index or a range *inside* a captured expression
-    belongs to that argument. Ask the regular reader about its extent. -/
-def marker (paren : Bool) (s : Cursor) :=
-  (atToken s.tokens s.pos).text == ".." && endAt (!paren) s == s.pos + 1
-
 /-- One pass over the explicit tail fixes its arity. Commas delimit
     parenthesized operands. In the bare form one attached group,
     including balanced delimiters, occupies one position. -/
@@ -253,19 +198,6 @@ def suffix (paren : Bool) (s : Cursor) : Nat → List Bool
     if stop == pos then [] else
     let gap := stop == pos+1 && (atToken s.tokens pos).text == ".."
     gap :: suffix paren {s with pos:=stop} fuel
-
-def slots (paren : Bool) (s : Cursor) (fields : List TemplateFormal) : List Bool :=
-  if marker paren s then
-    true :: suffix paren {s with pos:=s.pos+1} s.tokens.size
-  else
-    match fields with
-    | [] => []
-    | f :: rest =>
-      match Pass.finish (operand f (!paren)) s with
-      | .error _ => []
-      | .ok (_,t) =>
-        let pos := if paren && (atToken t.tokens t.pos).text == "," then t.pos+1 else t.pos
-        false :: slots paren {t with pos} rest
 
 /-- Look up the same name and private marks as an explicit interpolation. -/
 def binding (origin : Option RowOrigin) (formal : String) : String × LocalMarks :=
@@ -299,11 +231,9 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
   let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
   return result
 
-def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy := false) :=
+def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
   if s.tokens.any (·.text == "..") s.pos then
-    let args := slots paren s fields
-    let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
-    alignArguments (args.take (args.length - tail)) fields id
+    alignArguments (suffix paren s s.tokens.size) fields id
   else ArgumentRange.direct
 
 /-- Fill the omitted suffix in declaration order. Earlier operands are already
@@ -318,13 +248,12 @@ def fillDefaults (s : Cursor) (env : Substitution.Bindings) : List TemplateForma
     let rest ← fillDefaults s (env.insert f.key value) fs
     return ⟨f.key,value,s,s,f.input,none⟩ :: rest
 
-def explicitCount (paren policy : Bool) (s : Cursor) :=
-  let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
-  (suffix paren s s.tokens.size).length - tail
+def explicitCount (paren : Bool) (s : Cursor) :=
+  (suffix paren s s.tokens.size).length
 
-def positional (paren policy : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+def positional (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
   unless fields.any optional do return ← actuals paren false fields
-  let n := explicitCount paren policy (← get)
+  let n := explicitCount paren (← get)
   if n ≥ fields.length then return ← actuals paren false fields
   let args ← actuals paren false (fields.take n)
   let env := Std.HashMap.ofList (args.map fun x => (x.key,x.text))
@@ -332,15 +261,15 @@ def positional (paren policy : Bool) (fields : List TemplateFormal) : Parse (Lis
     | syntaxError (← peek) "expected a family argument or a single-line default"
   return args ++ rest
 
-def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) (policy := false) : Parse (List Operand) := do
-  match layout paren (← get) fields policy with
-  | .direct => positional paren policy fields
+def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
+  match layout paren (← get) fields with
+  | .direct => positional paren fields
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 
-def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) (policy := false) : Parse (List Operand) := do
+def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
   let paren ← accept "("
-  let args ← arguments origin paren params.toList policy
+  let args ← arguments origin paren params.toList
   if paren then expect ")"
   return args
 

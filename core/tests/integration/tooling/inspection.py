@@ -23,7 +23,7 @@ def inspect(file, procedure, statement, *trials):
 
 
 def package_selectors(root):
-    manifest = '[package]\nname = "checks"\nversion = "1"\n'
+    manifest = '[package]\nlanguage = "1"\nname = "checks"\nversion = "1"\n'
     for module in ("first", "second"):
         manifest += f'[[module]]\nname = "{module}"\nsurface = ["{module}.vive"]\n'
         (root / f"{module}.vive").write_text(
@@ -44,7 +44,7 @@ def package_selectors(root):
 
 def sibling_layout(root):
     root.mkdir()
-    (root / "vive.toml").write_text('[package]\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
+    (root / "vive.toml").write_text('[package]\nlanguage = "1"\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
     (root / "row.vive").write_text("private record Row open in read.vive value:word\n")
     (root / "read.vive").write_text(
         "imports row\nfamily Readers\n  fn first(item:&Row) -> n:word = item.value\n"
@@ -142,7 +142,7 @@ def forward_inputs():
     # The same call can continue or leave the match early. A policy can
     # also change while the two executable instructions remain identical.
     match = "tests/integration/source_forms/match_calls.vive"
-    early, = inspect(match, "visit", "1 => invoke tick(edit count)?", "1 => tick(edit count)?")["trials"]
+    early, = inspect(match, "visit", "1 => tick(edit count)?", "1 => return tick(edit count)?")["trials"]
     assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
     policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated visit(edit early, 0)?")["trials"]
     assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]

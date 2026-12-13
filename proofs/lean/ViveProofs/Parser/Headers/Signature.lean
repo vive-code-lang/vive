@@ -16,7 +16,7 @@ def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 def template (ts : Array Token) := ts.set! 0 ((label ts).toSite.token "fn")
 
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header) :=
-  ∃ t, Procedure none defaults {path,tokens := ts} h t ∧ t.pos = t.tokens.size
+  ∃ t, Procedure false none defaults {path,tokens := ts} h t ∧ t.pos = t.tokens.size
 
 theorem readSignature_iff : readSignature path ts defaults = .ok h ↔ SignatureOnly path defaults ts h := by
   simp only [readSignature,SignatureOnly,except_bind_ok,Prod.exists,finish_iff,parseHeader_iff]

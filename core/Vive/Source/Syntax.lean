@@ -7,8 +7,13 @@ import Vive.Source.RecordSyntax
 namespace Vive.Source
 
 inductive WordArithmetic where
-  | checked | wrapping
+  | checked | wrapping | trap
   deriving BEq, Inhabited, DecidableEq
+
+def WordArithmetic.text : WordArithmetic → String
+  | .checked => "checked"
+  | .wrapping => "wrapping"
+  | .trap => "trap"
 
 /-- Complete lexical policy of a logical body. A declaration or header
     pin chooses both its word operations and its floating operators. -/
@@ -24,6 +29,7 @@ def ArithmeticMode.read? (word : String) (ambient : Bool := false) : Option Arit
   match word with
   | "checked" => some ⟨.checked, ambient⟩
   | "wrapping" => some ⟨.wrapping, ambient⟩
+  | "trap" => some ⟨.trap, ambient⟩
   | _ => none
 
 def ArithmeticMode.parse? : List String → Option ArithmeticMode
@@ -32,8 +38,7 @@ def ArithmeticMode.parse? : List String → Option ArithmeticMode
   | _ => none
 
 def ArithmeticMode.text (m : ArithmeticMode) :=
-  let word := if m.word == .checked then "checked" else "wrapping"
-  if m.ambient then word ++ " ambient" else word
+  if m.ambient then m.word.text ++ " ambient" else m.word.text
 
 structure Procedure where
   name : String
@@ -51,6 +56,9 @@ abbrev LabelCleanup := List (Bool × List String)
 structure Declaration where
   peer? : Option String := none
   localHeader? : Option Bool := some true
+  /-- The authored data name is visible to importers. Its physical header
+      separately controls access to fields and constructors. -/
+  exported : Bool := false
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
@@ -75,7 +83,6 @@ structure Declaration where
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
-  missingTypes? : Option (List String) := none
   /-- Interface selection depends on bindings for this receiver and method. -/
   memberLookups? : Option (List (Core.Ty × String)) := none
   deriving Inhabited

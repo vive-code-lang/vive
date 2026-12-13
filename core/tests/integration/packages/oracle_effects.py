@@ -23,7 +23,7 @@ def effects(tmp):
         for name,text in src.items():
             (project/name).write_text(text)
         for expectation in case['checks']:
-            manifest='[package]\nname="effects"\nversion="1"\n'+module('lib',surface=['lib.vive'])
+            manifest='[package]\nlanguage="1"\nname="effects"\nversion="1"\n'+module('lib',surface=['lib.vive'])
             if expectation['source']=='entry.vive':
                 manifest+=module('entry',surface=['entry.vive'])
             (project/'vive.toml').write_text(manifest)
@@ -52,7 +52,7 @@ end
     (p/'loan.vive').write_text(loan)
     projects=''.join(module(label,interface=label+'-api.vive',core=[label+'-core.vive'],surface=[label+'.vive'])
                      for label in ('pairs','bytes'))
-    (p/'vive.toml').write_text('[package]\nname="places"\nversion="1"\n'+projects+module('loans',core=['loan.vive'])+
+    (p/'vive.toml').write_text('[package]\nlanguage="1"\nname="places"\nversion="1"\n'+projects+module('loans',core=['loan.vive'])+
         '[exports]\n"pairs.first"="vive_first"\n"bytes.store"="vive_store"\n')
     cache, out = tmp / 'places-cache', p / 'places.so'
     invoke(p, cache, 'build', '-o', out)
@@ -81,11 +81,11 @@ def shared_nominal(tmp):
     (library/'api.vive').write_text(
         'module identity; import ids as local; pub identity(x:local.Id)->local.Id;')
     (library/'body.vive').write_text('implements identity in x out?\n  set out x\n  return ok\nend')
-    (library/'vive.toml').write_text('[package]\nname="identity"\nversion="1"\n'
+    (library/'vive.toml').write_text('[package]\nlanguage="1"\nname="identity"\nversion="1"\n'
         +module('ids',interface='types.vive')+module('identity',interface='api.vive',core=['body.vive']))
     (caller/'client.vive').write_text('module client; import ids as source; import identity as api; '
         'pub use(x:source.Id)->source.Id { return api.identity(x); }')
-    base='[package]\nname="client"\nversion="1"\n'+module('client',surface=['client.vive'])
+    base='[package]\nlanguage="1"\nname="client"\nversion="1"\n'+module('client',surface=['client.vive'])
     base+='[exports]\n"client.use"="vive_identity"\n[dependencies]\nidentity='
     cache=tmp/'nominal-cache'
     archive=tmp/'identity.vpkg'
@@ -140,7 +140,7 @@ left(n:Wide,seed:Wide)->Wide {
     (pkg/'tasks.vive').write_text(source)
     (pkg/'api.vive').write_text('module tasks; sum Class { Low(Wide), High(Wide) } '
         'classify(n:Wide)->Class exits ok(v)=Low(v),err(w)=High(w);')
-    (pkg/'vive.toml').write_text('[package]\nname="tasks"\nversion="1"\n'
+    (pkg/'vive.toml').write_text('[package]\nlanguage="1"\nname="tasks"\nversion="1"\n'
         +module('tasks',interface='api.vive',surface=['tasks.vive'])+'[exports]\n"tasks.run"="vive_tasks"\n')
     cache=tmp/'task-cache'
     out=pkg/'tasks.so'

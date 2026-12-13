@@ -11,7 +11,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[3])]
 from containers import frame_source, CFLAGS, MASK, RUSTFLAGS, WORK, oracle, run, source
-from core.bench.collections import check as collections_check
+from core.std.tests.collections import tables as collections_check
 
 
 def output(*args, data=None, dump=None):
@@ -21,7 +21,7 @@ def output(*args, data=None, dump=None):
 
 def build(compiler, runtime, out):
     cc = ["clang", *CFLAGS, "-std=c11", "-I", runtime, "-I", out]
-    link = ["-Wl,--gc-sections,--wrap=vive_release", "-pthread", "-ldl", "-lm"]
+    link = ["-Wl,--gc-sections,--wrap=vv_rt_release", "-pthread", "-ldl", "-lm"]
     run(*cc, "-c", runtime / "runtime.c", "-o", out / "runtime.o")
     run(*cc, "-c", HERE / "snapshot.c", "-o", out / "snapshot.o")
     run(*cc, "-DSNAPSHOT_MAIN", "-c", HERE / "snapshot.c", "-o", out / "driver.o")
@@ -71,7 +71,7 @@ class MatchedTrace(collections_check.Trace):
 
 
 def same_fingerprint(root):
-    t = MatchedTrace(root, "hash_map", "map_with_capacity", capacity=12)
+    t = MatchedTrace(root, "map", capacity=12)
     hashes = ((k, collections_check.mix(k)) for k in range(6000))
     keys = [k for k, h in hashes if h & 1 == 0 and h >> 57 == 0][:13]
     model = {k: k * 101 + 7 for k in keys[:10]}
@@ -93,7 +93,7 @@ def same_fingerprint(root):
 
 def swar_borrow(root):
     # A zero byte followed by a difference of one flags both lanes during SWAR subtraction.
-    t = MatchedTrace(root, "hash_map", "map_with_capacity", capacity=12)
+    t = MatchedTrace(root, "map", capacity=12)
     keys = [(k, collections_check.mix(k)) for k in range(1000)]
     a, missing = [k for k, h in keys if h & 1 == 0 and h >> 57 == 0][:2]
     b = next(k for k, h in keys if h & 1 == 0 and h >> 57 == 1)

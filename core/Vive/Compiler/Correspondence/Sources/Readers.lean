@@ -3,6 +3,7 @@ import Vive.Analysis.Associations
 import Vive.Compiler.Correspondence.Sources.Frames
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Frontend
+import Vive.Surface.Pipeline.Model
 import Vive.Core.Check.Arguments
 import Vive.Core.Requirements.Structural
 

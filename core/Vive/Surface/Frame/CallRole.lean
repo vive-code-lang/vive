@@ -153,7 +153,7 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
     if t == ".." then
       {s with ranges := s.ranges + 1, bareRange? := if first && last then some (s.arity - 1) else s.bareRange?}
     else {s with marked := s.marked || (first && !last), places := s.places && t != "&"}
-  | _ => {s with places := s.places && (placeName t || t.front.isDigit || t.startsWith "\"")}
+  | _ => {s with places := s.places && (placeName t || t.front.isDigit || Core.ByteLiterals.quoted t)}
 
 /-- Only top-level operands choose the call convention. A window's bounds
     and the arguments of a nested call have their own commas and modes. -/

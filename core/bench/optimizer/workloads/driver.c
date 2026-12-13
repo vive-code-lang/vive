@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     const uint64_t count = strtoull(argv[3], NULL, 10), seed = strtoull(argv[4], NULL, 10);
     const size_t calls = strtoull(argv[5], NULL, 10);
     char *opts[] = {argv[0], "--allocation-fails"};
-    if (!vive_config(1 + atoi(argv[6]), opts)) return 2;
+    if (!vv_rt_config(1 + atoi(argv[6]), opts)) return 2;
     uint64_t *input = len ? malloc(len * sizeof *input) : NULL;
     if (len) input[0] = count;
     uint64_t state = seed;

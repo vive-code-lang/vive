@@ -344,8 +344,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then return ← locals logical false
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if logical && Frame.Logical.Terminal.exitHead first then
-    let t ← Frame.Logical.Terminal.readExit (first == Frame.Logical.Terminal.contextual && (ctx.callable? next).isSome)
+  if logical && Frame.Logical.Layout.Line.exitWord first then
+    let t ← take
     return ← values ctx (t.text == "return")
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
@@ -355,7 +355,6 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     discard take
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
-  if logical && next == "<eof>" then return ← values ctx true
   if (← Frame.parallelHead).isSome then return ← parallelCall ctx
   return .operation (← operation ctx) (← suffix)
 
@@ -368,7 +367,6 @@ def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String State
     if ctx.logical then
       if let .ok e := words.read ctx Frame.valueExpression then
         match e with
-        | .binary .. => return .returnValues true [e]
         | .call .. | .propagate _ (.call ..) => return .invoke e
         | _ => pure ()
     throw reason

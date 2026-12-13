@@ -18,9 +18,9 @@ open Scalar.Header
 open Runtime.Parser (definition literals literal)
 
 private def bit : Tokens → Option (Input × Tokens)
-  | .name "vive_cancel" :: ts => some (.cancel,ts)
-  | .name "vive_delivered" :: ts => some (.delivered,ts)
-  | .name "vive_ack" :: ts => some (.ack,ts)
+  | .name "vv_rt_cancel" :: ts => some (.cancel,ts)
+  | .name "vv_rt_delivered" :: ts => some (.delivered,ts)
+  | .name "vv_rt_ack" :: ts => some (.ack,ts)
   | _ => none
 
 private def body (ls : List String) (method : String) :=

@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Fragment.Packing
     after a declaration expansion and the original input otherwise. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
-open Vive.Surface.Frame.FamilyFragment (Active Batch commentMask hidden invokes entries startAt tableMask)
+open Vive.Surface.Frame.FamilyFragment (Active Batch commentMask hidden invokes tableMask)
 
 namespace Fragment
 open Vive.Surface.Frame.FamilyPass (Prepared)
@@ -33,7 +33,7 @@ theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Prote
   rw [←comment_mask h i]
   simp only [Std.HashSet.contains_insertMany_list,Bool.or_eq_true]
 
-private theorem copies (idle : (entries fs).isEmpty) (ok : ∀ r ∈ rs, ¬Invokes r) :
+private theorem copies (ok : ∀ r ∈ rs, ¬Invokes r) :
     Series path fs m n rs (rs.map Tree.leaf) := by
   induction rs generalizing n with
   | nil => exact .nil
@@ -41,9 +41,7 @@ private theorem copies (idle : (entries fs).isEmpty) (ok : ∀ r ∈ rs, ¬Invok
     obtain ⟨no,tail⟩ := List.forall_mem_cons.mp ok
     apply Series.next _ (ih tail)
     apply Root.leaf
-    rintro ⟨_,visible|live⟩
-    · exact no visible
-    · simp [activeAt,startAt,Active.permit,Std.HashMap.getElem?_of_isEmpty idle] at live
+    exact fun yes => no yes.2
 
 private theorem copied (xs : List ExpandedRow) :
     leaves (xs.map Tree.leaf) = xs ∧ (xs.map Tree.leaf).any Tree.changed = false := by
@@ -59,18 +57,17 @@ def Roots (file src : String) (p : Prepared) :=
 def Interrupted (file src : String) (p : Prepared) :=
   Failure file p (Protected src p) 1 p.rows.toList
 
-def interested (p : Prepared) := !(entries p).isEmpty || p.rows.any invokes
+def interested (p : Prepared) := p.rows.any invokes
 
 theorem idle (no : ¬interested p) :
     ∃ ts, Roots path src p ts ∧ extend (initial p) ts = ⟨p.expanded,p.rows⟩ := by
-  have empty_ : (entries p).isEmpty = true := by simp_all [interested]
   have allRows : ∀ r ∈ p.rows.toList, ¬Invokes r := by
     intro r mem yes
     apply no
-    simp only [interested,empty_,Bool.not_true,Bool.false_or]
+    unfold interested
     rw [←Array.any_toList,List.any_eq_true]
     exact ⟨r,mem,invokes_iff.mpr yes⟩
-  refine ⟨_,copies empty_ allRows,?_⟩
+  refine ⟨_,copies allRows,?_⟩
   obtain ⟨output,unchanged⟩ := copied p.rows.toList
   simp [extend,initial,output,unchanged]
 

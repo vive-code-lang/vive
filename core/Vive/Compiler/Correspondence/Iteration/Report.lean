@@ -19,7 +19,7 @@ def report {v : Selection.Validation src linked graph named root}
       "At each recorded range, successful tests enter the body at consecutive indices starting at the evaluated lower bound",
       "Each delivered index or element has the value at that position in the current operand, including the offset into a byte or word view",
       "Row iteration uses two consecutive offsets. The delivered words form a prefix of the decoded source line and reconstruct it on exhaustion. A refused row selection lacks an endpoint",
-      "Every reached increment advances exactly one index without wrapping. A false test exhausts the half-open interval",
+      "Every reached increment advances exactly one index without wrapping. A false range test exhausts the written interval",
       "An interrupted activation visits a prefix. The ordered commands describe the same Reference effects, including calls and refusal"]
     let assumptions := [
       "Resolved lexical range sites, the operand initializing the counter, the captured upper word and the declared frame arity",

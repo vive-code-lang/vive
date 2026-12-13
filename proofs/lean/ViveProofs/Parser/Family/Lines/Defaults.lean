@@ -80,7 +80,7 @@ private theorem inserts (h : Declared.Inserts origin gap fs xs) (wide : gap.last
     change gap.begin_.pos = gap.last.pos at bad
     omega
 
-private theorem arranged (h : Declared.Arranged origin p fs s xs t policy) :
+private theorem arranged (h : Declared.Arranged origin p fs s xs t) :
     ∀ x ∈ xs, SingleDefault x := by
   unfold Declared.Arranged at h
   split at h
@@ -100,7 +100,7 @@ def Omitted (u : Use) := ∀ x ∈ u.omitted, Single x.2
 
 theorem omitted (doc : Declared.Document (Declared.Application origin fs mode) path source n u) : Omitted u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
   intro x m
   simp only [DeclarationFamily.bound] at m

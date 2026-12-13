@@ -39,7 +39,7 @@ theorem Spelling.aligned (s : Spelling text t) (r : Spelling text u) (eq : s.are
   rw [inverted s.part,inverted r.part] at byte
   exact byte_split (s.part.symm.trans r.part) (String.Pos.mk.inj byte)
 
-private theorem CompleteToken.name (ok : Name xs) (h : CompleteToken mode ys b) (eq : xs ++ a = ys ++ b) : Name ys := by
+private theorem CompleteToken.liftName (ok : Name xs) (h : CompleteToken mode ys b) (eq : xs ++ a = ys ++ b) : Grammar.Lexer.Lexeme i ys := by
   cases xs with
   | nil => cases ok
   | cons c cs =>
@@ -48,11 +48,18 @@ private theorem CompleteToken.name (ok : Name xs) (h : CompleteToken mode ys b) 
     | cons d ds =>
       have same := (List.cons.inj eq).1
       cases same
-      exact h.valid.as_name ok.1
+      by_cases prefix_ : c = 'b' ∧ ds.head? = some '"'
+      · obtain ⟨rfl,hit⟩ := prefix_
+        cases ds with
+        | nil => contradiction
+        | cons d ds =>
+          cases Option.some.inj hit
+          exact .binary h.valid.binary_tail
+      exact .name (h.valid.as_name ok.1 prefix_)
 
 theorem CompleteToken.identifier (h : CompleteToken i xs a) (j : CompleteToken m ys b) (eq : xs ++ a = ys ++ b) (ok : Name xs) : xs = ys := by
-  have also := CompleteToken.name ok j eq
-  exact (List.append_inj eq (Nat.le_antisymm (j.longest _ _ eq.symm (.name ok)) (h.longest _ _ eq (.name also)))).1
+  have also := CompleteToken.liftName (i := i) ok j eq
+  exact (List.append_inj eq (Nat.le_antisymm (j.longest _ _ eq.symm (.name ok)) (h.longest _ _ eq also))).1
 
 theorem Scanned.identifier (s : Scanned text t) (r : Scanned text u) (eq : s.toSpelling.area.start = r.toSpelling.area.start)
     (valid : validName t.text) : t = u := by
