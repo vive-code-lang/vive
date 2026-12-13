@@ -336,6 +336,19 @@ could still take them by value. Migration keeps the declared modes, and
 be edited, write `edit dst, offset value`, check the source callers and
 rebuild the host against the new header.
 
+Check field names and return types in the regenerated bindings.
+
+- In C and C++, a public `repr C` record has one member per field. If
+  `width` is the first field, replace `item.f0` with `item.field_width`
+  or `item.width` under [`members = "source"`](../python/README.md#generate-c-for-an-existing-build).
+  Keep the ordinal names in private carriers and variant payloads.
+- In [borrowing Rust bindings](../core/tools/native.md#c-and-rust-exports),
+  replace `(ok, value)` with a match on `Ok(value)` and `Err(value)`.
+  Several values form a tuple inside each branch. An empty refusal payload
+  still gives `Option`. For Rust keywords, use raw identifiers such as
+  `r#type` in the caller and plain names such as `type` in `--members`
+  maps. The [naming rules](../core/spec/SPEC.md#vc-013) list the exceptions.
+
 ## What the check establishes
 
 The draft reader uses the original source and selected dependencies to resolve calls, slots, numeric operations and generated rows. The 1.0 compiler checks the proposed source. The command compares the public inputs and both result rows, including declarations in a separate module interface. Changing an unnamed result to a named output counts as a role change even if the types match. It does not run your test suite or establish behavioral equivalence on every input.
