@@ -152,7 +152,7 @@ For sequential fields, open a cursor over the unread interval `[first, stop)` of
 | `bit_cursor_open_be` | Bits, most significant first in each byte | A word of up to 64 bits |
 | `bit_cursor_open_le` | Bits, least significant first in each byte | A word of up to 64 bits |
 
-`byte_cursor_peek` and `bit_cursor_peek` inspect the next field. `cursor_consume` advances by a checked width. The corresponding `read` combines both steps. Append `_back` to work from the suffix in the field's original bit or byte order. A refused read preserves both offsets.
+`byte_cursor_peek` and `bit_cursor_peek` inspect the next field. `cursor_consume` advances by a checked width. The corresponding `read` combines both steps. All three operations take the width as a shared word. Append `_back` to work from the suffix in the field's original bit or byte order. A refused read preserves both offsets.
 
 For example, the bytes `81 a5 ef 42` contain a 24-bit packet at bit offsets `[3, 27)`. With an MSB-first cursor, a 25-bit read refuses. Reading 11 bits from the front then yields `0x69`, and reading 13 from the back yields `0xf7a`. The offsets meet at 14. [Executable case for both bit orders](../bench/bit-reader/cursor.vive) · [Vorbis setup parser](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/vorbis/parser.vive)
 

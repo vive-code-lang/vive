@@ -7,7 +7,7 @@ pub opaque record BitsBE
 pub opaque record BitsLE
 pub opaque record Cursor<Unit> anchored bytes read first:word read stop:word
 
-method cursor_bits<Unit>(data:bytes at width value?:word) ok = value err =
+method cursor_bits<Unit>(data:bytes at:word read width:word value?:word) ok = value err =
 bind cursor_bits<BitsBE> bits_read
 bind cursor_bits<BitsLE> bits_read_le
 
@@ -20,17 +20,12 @@ static for (op, Kind, shift) in [(byte_cursor_open, Octets, 0), (bit_cursor_open
   pub fn op data, first stop -> cursor:Cursor<Kind>@data
     guard data.len <= (word.max >> shift)
     guard first <= stop, stop <= (data.len << shift)
-    let hi lo:word
-    lo, hi = first, stop
-    pack cursor lo hi
+    return Cursor(first stop)
 
-pub fn cursor_len<Unit> data, cursor -> size
-  size = cursor.stop - cursor.first
+pub fn cursor_len<Unit> data, cursor -> size => cursor.stop - cursor.first
 
 pub fn cursor_fork<Unit> data, cursor -> trial:Cursor<Unit>@data
-  let hi lo:word
-  lo, hi = cursor.first, cursor.stop
-  pack trial lo hi
+  return Cursor(cursor.first, cursor.stop)
 
 # Committing adopts the trial interval only when it narrows the live
 # interval. Drop the trial instead to roll a speculative parse back.
@@ -62,10 +57,10 @@ static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back,
     invoke byte_cursor_{peek} data cursor width part ?
     expand advance_cursor(back, ..)
 
-  pub fn bit_cursor_{peek}<Unit> data, cursor val width -> value
+  pub fn bit_cursor_{peek}<Unit> data, cursor, width -> value
     invoke cursor_offset data cursor width back at ?
     invoke cursor_bits<Unit> .. ?
 
-  pub fn bit_cursor_{read}<Unit> data edit cursor val width -> value
+  pub fn bit_cursor_{read}<Unit> data edit cursor, width -> value
     invoke bit_cursor_{peek} data cursor width value ?
     expand advance_cursor(back, ..)
