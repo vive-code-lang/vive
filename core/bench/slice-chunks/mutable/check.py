@@ -28,6 +28,9 @@ def histories():
 def check(core, output):
     output.mkdir()
     bins = core/'.lake/build/bin'
+    for width, count in [(1, 3), (2, 1), (4, 0)]:
+        got = json.loads(run([bins/'vive', 'run', HERE/'recover.vive', 'recover', str(width)]))
+        assert got == dict(status='ok', result=[count, 7]), got
     declarations = json.loads(run([bins/'declarations', '--within', HERE/'binding.vive']))
     method = next(proc for proc in declarations['procedures'] if proc['name'] == 'visit_mut_chunk')
     assert method['formals'][0]['ty']['kind'] == 'mutslice'

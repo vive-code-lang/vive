@@ -1,0 +1,12 @@
+import std.slice_chunks_mut (slice_chunks_exact_mut, slice_chunks_exact_mut_close, slice_chunks_exact_mut_len)
+
+pub fn recover(width:word) -> chunks first:word
+  using data:buffer<word> := ..0
+  buffer.reserve data 3 ?
+  for i in ..3
+    value := i +% 7
+    buffer.put data value ?
+  iter := slice_chunks_exact_mut(move data, width)?
+  count := slice_chunks_exact_mut_len(&iter)?
+  data = slice_chunks_exact_mut_close(move iter)?
+  return count, data[0]

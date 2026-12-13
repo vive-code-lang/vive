@@ -1,0 +1,18 @@
+import std/slice_chunks.vive
+import std/slice_windows.vive
+import std/slice_chunk_rows.vive
+
+fn main():word
+  items := [1 2 3 4 5]
+  data:word[] := items[..]
+  using chunks := slice_chunks_exact(edit data, 2)?
+  count := slice_chunks_exact_len(data, edit chunks)?
+  using tail := slice_chunks_exact_remainder(edit data, edit chunks)?
+  using block := slice_chunks_exact_next_back(edit data, edit chunks)?
+  using windows := slice_windows(edit block, 1)?
+  using last := slice_windows_next_back(edit block, edit windows)?
+  rows, rest := slice_as_chunks(edit data, 2)?
+  using rows
+  using rest
+  using row := slice_chunk_row(edit data, edit rows, 1)?
+  return row[0] *% 1000 +% count *% 100 +% last[0] *% 10 +% tail[0]

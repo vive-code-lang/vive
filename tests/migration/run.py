@@ -61,6 +61,7 @@ OUTCOMES = {
     "shared_exits": 42,
     "shared_roles": 66050,
     "signature_names": 77,
+    "slice_chunks": 3245,
     "slice_groups": 139,
     "slice_order": 7123,
     "static_binders": 31,
