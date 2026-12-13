@@ -1,209 +1,63 @@
-import std.owned_deque (Deque, DequeIter, deque_get, deque_init, deque_iter_next, deque_iter_next_back, deque_len, deque_push_back, deque_push_front, deque_range)
+import std.owned_deque (Deque, deque_get, deque_init, deque_len, deque_range)
+import "../ends.vive" (next)
+import "../../deque-search/sorted.vive" (place, source_id)
 
-proc layout in n:word mode:word front?:word ok = front err =
-  locals wrapped:word
-  and wrapped mode 1
-  shr front n 2
-  select.eq front wrapped 0 0 front
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc rank in i:word front:word id?:word ok = id err =
-  set id i
-  lt i front -> reverse stamp
-reverse:
-  sub id front i
-  sub id id 1
-stamp:
-  mul id id 33
-  add id id 7
-  return ok
-end
+# Empty, singleton, across the physical split, full or interior.
+fn bounds n op -> start stop
+  quarter := n >> 2
+  if op == 1 return quarter, quarter
+  if op == 2 return quarter, quarter + 1
+  if op == 3
+    left := max(quarter, 4) - 4
+    return left, min(n, left + 8)
+  if op == 7 return 0, n
+  margin := n >> 3
+  return margin, n - margin
 
-proc place<T> in q:Deque<T> item:T i:word front:word ok q i front err =
-  lt i front -> first last
-first:
-  call deque_push_front<T> q item -> done retained
-last:
-  call deque_push_back<T> q item -> done retained
-done:
-  return ok
-retained:
-  return err
-end
-
-proc bounds in n:word op:word start?:word stop?:word ok = start stop err =
-  shr start n 2
-  eq op 1 -> empty singleton
-empty:
-  set stop start
-  return ok
-singleton:
-  eq op 2 -> one short
-one:
-  add stop start 1
-  return ok
-short:
-  eq op 3 -> around_wrap full
-around_wrap:
-  select.lt start start 4 4 start
-  sub start start 4
-  add stop start 8
-  select.lt stop n stop n stop
-  return ok
-full:
-  eq op 7 -> whole interior
-whole:
-  set start 0
-  set stop n
-  return ok
-interior:
-  shr start n 3
-  sub stop n start
-  return ok
-end
-
-proc walk<T:ord> in root:ref<Deque<T>> it:DequeIter<T>@root pivot:ref<T> op:word h:word ok = err =
-  locals item:ref<T> code:word back:word mixed:word
-  select.eq back op 5 1 0
-  select.eq mixed op 6 1 0
-again:
-  eq back 0 -> first last
-first:
-  call deque_iter_next<T> root it item -> read done
-last:
-  call deque_iter_next_back<T> root it item -> read done
-read:
+fn compare<T:ord> item pivot:&T -> code
   ref.cmp code item pivot
-  drop item
-  mul h h 33
-  add h h code
-  xor back back mixed
-  jump again
-done:
-  return ok
-end
 
-proc traverse<T:ord> in root:ref<Deque<T>> mode:word h?:word ok = h err =
-  locals pivot:ref<T> item:ref<T> it:DequeIter<T>@root n:word q:word mid:word op:word start:word stop:word code:word
-  set h 7
-  call deque_len<T> root n else refused
-  eq n 0 -> done read
-read:
-  shr mid n 1
-  call deque_get<T> root mid pivot else refused
-  shr op mode 1
-  eq op 0 -> single interval
-single:
-  shr q n 2
-  call deque_get<T> root q item else bad_pivot
-  ref.cmp code item pivot
-  drop item
-  mul h h 33
-  add h h code
-  jump release
-interval:
-  call bounds n op start stop else bad_pivot
-  call deque_range<T> root start stop it else bad_pivot
-  call walk<T> root it pivot op h else bad_cursor
-  drop it
-release:
-  drop pivot
-done:
-  return ok
-bad_cursor:
-  drop it
-bad_pivot:
-  drop pivot
-refused:
-  drop h
-  return err
-end
+fn traverse<T:ord> root:&Deque<T>, mode -> result
+  h := 7
+  n := deque_len(root)?
+  if n == 0 return h
+  using pivot := deque_get(root, n >> 1)?
+  op := mode >> 1
+  if op == 0
+    using item := deque_get(root, n >> 2)?
+    return h * 33 + compare(item, pivot)
+  start, stop := bounds(n, op)
+  using iter := deque_range(root, start, stop)?
+  back := op == 5
+  mixed := op == 6
+  while try invoke next(root, edit iter, back, item)
+    using item
+    h = h * 33 + compare(item, pivot)
+    back ^= mixed
+  return h
 
-proc release<T> in q:Deque<T> ok - err -
+fn drop_ring<T> take q:Deque<T>
   drop q
-  return ok
-end
 
-proc make_word in q?:Deque<word> n:word mode:word ok q n mode err n mode
-  locals i:word front:word id:word cell:word
-  call deque_init<word> q n else refused
-  call layout n mode front else discard
-  set i 0
-fill:
-  lt i n else ready
-  call rank i front id else discard
-  set cell id
-  call place<word> q cell i front else held
-  drop id
-  add i i 1
-  jump fill
-ready:
-  return ok
-held:
-  drop cell
-discard:
-  drop q
-refused:
-  return err
-end
+static for Item owns in [(word, false), (owner, true)]
+  fn make_{Item} n mode -> q:Deque<Item>
+    q = deque_init<Item>(n)?
+    using on fail q
+    front := 0
+    if mode & 1 != 0 then front = n >> 2
+    for i in ..n
+      id := source_id(i, front) * 33 + 7
+      static if owns
+        using on fail item := owner.from(id, id ^ 90)?
+      static else
+        item := id
+      place(edit q, i, front, move item)?
 
-pub proc range_word in n:word mode:word h?:word ok = h err =
-  locals q:Deque<word> root:ref<Deque<word>>
-  call make_word q n mode else refused
-  ref.local root q
-  call traverse<word> root mode h else bad_view
-  drop root
-  call release<word> q else bad_result
-  return ok
-bad_result:
-  drop h
-  return err
-bad_view:
-  drop root
-  call release<word> q else refused
-refused:
-  return err
-end
-
-proc make_owner in q?:Deque<owner> n:word mode:word ok q n mode err n mode
-  locals i:word front:word id:word cell:owner tail:word
-  call deque_init<owner> q n else refused
-  call layout n mode front else discard
-  set i 0
-fill:
-  lt i n else ready
-  call rank i front id else discard
-  xor tail id 90
-  owner.from cell id tail else discard
-  call place<owner> q cell i front else held
-  drop id
-  add i i 1
-  jump fill
-ready:
-  return ok
-held:
-  drop cell
-discard:
-  drop q
-refused:
-  return err
-end
-
-pub proc range_owner in n:word mode:word h?:word ok = h err =
-  locals q:Deque<owner> root:ref<Deque<owner>>
-  call make_owner q n mode else refused
-  ref.local root q
-  call traverse<owner> root mode h else bad_view
-  drop root
-  call release<owner> q else bad_result
-  return ok
-bad_result:
-  drop h
-  return err
-bad_view:
-  drop root
-  call release<owner> q else refused
-refused:
-  return err
-end
+  pub fn range_{Item} n mode -> result
+    q := make_{Item}(n, mode)?
+    on fail drop_ring(move q)
+    result = traverse(&q, mode)?
+    drop_ring(move q)

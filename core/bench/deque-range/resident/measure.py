@@ -47,9 +47,9 @@ def build(out):
 
     def emit(source, kind):
         make = "make_" + kind.split("_")[1]
-        unit, names = export_workers(CORE, source, kind, "vive_" + kind, [make, "traverse", "release"])
-        ring = worker_declaration(unit, names["release"])[2].split()[0]
-        ops = dict(MAKE=names[make], RELEASE=names["release"])
+        unit, names = export_workers(CORE, source, kind, "vive_" + kind, [make, "traverse", "drop_ring"])
+        ring = worker_declaration(unit, names["drop_ring"])[2].split()[0]
+        ops = dict(MAKE=names[make], RELEASE=names["drop_ring"])
         (out / kind / "ring.h").write_text(f"#define RING {ring}\n" + "".join(f"#define {k} {v}\n" for k, v in ops.items()))
         records[kind] = dict(ring=ring, **ops)
         return unit, names["traverse"]

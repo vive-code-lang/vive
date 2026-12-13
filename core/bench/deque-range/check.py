@@ -57,20 +57,18 @@ def expected(case, denied):
 
 def negative(tmp):
     lib = "std.owned_deque (Deque, DequeIter, deque_iter_next, deque_iter_next_back, deque_pop_front, deque_range)"
-    local = ("proc bad in q:Deque<word> start:word stop:word ok = err =\n"
-             "  locals root:ref<Deque<word>> it:DequeIter<word>@root item:ref<word> moved:word\n"
-             "  ref.local root q\n  call deque_range<word> root start stop it else no_range\n")
-    other = ("proc bad in a:ref<Deque<word>> b:ref<Deque<word>> start:word stop:word ok = err =\n"
-             "  locals it:DequeIter<word>@a item:ref<word>\n"
-             "  call deque_range<word> a start stop it else no_range\n")
+    local = ("fn bad edit q:Deque<word> start stop:word\n"
+             "  root := &q\n  using on fail root\n  it := deque_range(root, start, stop)?\n  using on fail it\n")
+    other = ("fn bad a b:&Deque<word> start stop:word\n"
+             "  using it := deque_range(a, start, stop)?\n")
     for source, message in (
-        (other + "  call deque_iter_next<word> b it item else no_item", "different view"),
-        (local + "  call deque_pop_front<word> q moved else no_item\n  drop it", "live read span or reference"),
-        (local + "  call deque_iter_next_back<word> root it item else no_item\n"
+        (other + "  using item := deque_iter_next(b, edit it)?", "different view"),
+        (local + "  moved := deque_pop_front(edit q)?\n  drop it\n  drop root", "live read span or reference"),
+        (local + "  item := deque_iter_next_back(root, edit it)?\n"
                  "  drop it\n  drop root\n  drop item", "live read span or reference"),
     ):
         path = tmp / "bad.vive"
-        path.write_text(f"import {lib}\n{source}\n  fault\nno_range:\n  fault\nno_item:\n  fault\nend\n")
+        path.write_text(f"import {lib}\n{source}\n")
         result = sp.run([BIN / "vive", "check", path], capture_output=True, text=True)
         assert result.returncode == 1 and message in result.stderr, result.stderr
 

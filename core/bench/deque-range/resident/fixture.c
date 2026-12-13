@@ -8,7 +8,7 @@ struct fixture { RING ring; };
 
 struct fixture *state_make(uint64_t n, uint64_t mode) {
     struct fixture *s = malloc(sizeof *s);
-    assert(s && MAKE(&s->ring, n, mode));
+    assert(s && MAKE(n, mode, &s->ring));
     return s;
 }
 
