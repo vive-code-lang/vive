@@ -1216,7 +1216,7 @@ child. After the last use of `child`, the caller can pass `data` and
 position requires sole access to the descriptor.
 [Window and position lifetime checks](../bench/mutable-records/check_safety.py)
 
-The [fixed-record library](../std/record_span.vive) checks the start, positive stride and record count by division before creating a position. `record_span_row`, `record_span_u32le` and `record_compare_windows` borrow the descriptor and position for reading. A [returned row](../bench/mutable-records/README.md#read-a-row) has type `bytes@data`. A swap requires `edit data span`, validates both indices before writing and exchanges complete records, including padding. [Record bounds](../bench/mutable-records/Bounds.lean) · [Rejected alias and projection cases](../bench/mutable-records/check_safety.py)
+The [fixed-record library](../std/record_span.vive) checks the start, positive stride and record count by division before creating a position. `record_span_row`, `record_span_u32le` and `record_compare_windows` borrow the descriptor and position for reading. A [returned row](../bench/mutable-records/README.md#read-a-row) has type `bytes@data`. `record_span_swap(data, edit span, i j)?` validates both indices before writing and exchanges complete records, including padding. [Record bounds](../bench/mutable-records/Bounds.lean) · [Rejected alias and projection cases](../bench/mutable-records/check_safety.py)
 
 ### Passing a position with its byte descriptor
 

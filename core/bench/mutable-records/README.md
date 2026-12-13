@@ -10,8 +10,8 @@ Vive's checker ties a mutable position to its exact descriptor. Mutating the und
 
 `record_span_row` and `record_span_u32le` borrow the descriptor and
 position for reading. A returned row remains tied to `data` after the
-position closes. A swap needs `edit data span` and validates both indices
-before writing.
+position closes. Use `record_span_swap(data, edit span, i j)?` to swap two rows.
+It validates both indices before writing.
 
 <!-- vive:check -->
 ```vive

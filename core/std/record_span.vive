@@ -10,7 +10,7 @@ places span:RecordSpanMut@data data:mutbytes
 arithmetic wrapping
 
 namespace record
-  pub fn span_mut data val first count width -> span
+  pub fn span_mut data first count width -> span
     guard first <= data.len, width != 0
     guard count <= (data.len - first) / width
     return RecordSpanMut(first count width)
@@ -19,7 +19,7 @@ namespace record
     drop span
 
   # The two records must be disjoint. Swap every byte, including padding.
-  fn exchange edit data val base width i j
+  fn exchange data base val width, i j
     a := base + i * width
     b := base + j * width
     static for (fmt, chunk) in [(u64le, 8), (u32le, 4), (u16le, 2), (u8, 1)]
@@ -31,17 +31,17 @@ namespace record
         b += chunk
         width -= chunk
 
-  pub fn span_swap edit data span val i j
+  pub fn span_swap data edit span, i j
     with edit span as ..
       guard i < count, j < count
       if i != j
         exchange(..)?
 
-  pub fn span_row data span(..) val i -> row:bytes@data
+  pub fn span_row data span(..) i -> row:bytes@data
     guard i < count
     return data[base + i * width, width]
 
-  pub fn span_u32le data span val i field -> value
+  pub fn span_u32le data span i field -> value
     return span_row(..)?.u32le[@field]
 
 # A rising or strictly falling run needs only one comparison per gap.
@@ -53,7 +53,7 @@ pub opaque record RecordCompare anchored mutbytes base count width:word progress
 
 namespace record
   # Reverse only a strictly descending prefix. Equal rows never change order here.
-  fn reverse edit data val base width count
+  fn reverse data base width val count
     lo := 0
     while lo < count
       count--
@@ -66,7 +66,7 @@ namespace record
     progress := RecordProgress(count 1 0 0, Phase::First)
     pack order ..
 
-  pub fn sort_probe edit data take order -> compare ! order
+  pub fn sort_probe data take order -> compare ! order
     with move order as ..
       let left right:word
       with edit progress as ..
@@ -115,7 +115,7 @@ namespace record
   pub fn compare_windows data compare(..) -> a b size
     return base + left * width, base + right * width, width
 
-  pub fn sort_answer edit data take compare val relation -> order ! compare
+  pub fn sort_answer data take compare, relation -> order ! compare
     guard relation <= 2
     with move compare as ..
       with edit progress as ..
