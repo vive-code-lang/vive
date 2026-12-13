@@ -36,19 +36,21 @@ def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat 
   return (name, types, slots, yes, no)
 
 /-- Only the gate and its first call may enter the protected
-    calls of a dispatch. -/
+    calls of a dispatch. Both step edges count even for infallible operations. -/
 def Site.forbidden (s : Site) (pc : Nat) (ins : Instr) :=
-  pc != s.gate && pc != s.leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1)
+  pc != s.gate && pc != s.leftPC &&
+    match ins with
+    | .step _ y n => s.inside y || s.inside n
+    | .jump j => s.inside j
+    | .ret _ | .fault => false
 
 def outside (q : CheckedProc) (s : Site) := Analysis.Indexed.anyArray q.code s.forbidden
 
 theorem outside_iff (q : CheckedProc) (s : Site) :
     outside q s ↔ ∃ (pc : Nat) (ins : Instr), q.code[pc]? = some ins ∧ s.forbidden pc ins := by
-  rw [outside,Analysis.Indexed.anyArray,Array.any_eq_true]
-  simp [Array.getElem?_eq_some_iff]
-  constructor
-  · rintro ⟨pc,h,edge⟩; exact ⟨pc,_,⟨h,rfl⟩,edge⟩
-  · rintro ⟨pc,_,⟨h,rfl⟩,edge⟩; exact ⟨pc,h,edge⟩
+  rw [outside,Analysis.Indexed.anyArray,←Array.any_toList,Array.toList_zipIdx,List.any_eq_true]
+  simp [List.mem_zipIdx_iff_getElem?]
+  exact exists_comm
 
 /-- Rewriting instructions preserves the outside-predecessor check when
     each position still gives the same answer for its dispatch. -/

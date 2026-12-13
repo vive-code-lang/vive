@@ -43,12 +43,11 @@ private theorem edge {ins : Instr} (next : dst ∈ ins.successors) : (dst,()) �
 theorem Closed.incoming {pc : Nat} (c : Closed q s) (into : s.inside dst) (from_ : q.code[pc]? = some ins)
     (next : (dst,()) ∈ ins.mapEdges () (fun _ _ => ())) : pc = s.gate ∨ pc = s.leftPC := by
   have allowed := c.2 pc ins from_
-  have enters : (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) :=
-    List.any_eq_true.mpr ⟨(dst,()),next,into⟩
   by_cases gate : pc = s.gate
   · exact .inl gate
   right
-  simpa [Parallel.Site.forbidden,gate,enters] using allowed
+  cases ins <;> simp [Parallel.Site.forbidden,gate] at allowed next <;>
+    rcases next with rfl | rfl <;> simp_all
 
 /-- Every reachable private arm PC was entered from its own gate.
     Consequently the gate itself is in the retained stream. -/
