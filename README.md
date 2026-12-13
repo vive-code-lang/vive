@@ -36,7 +36,7 @@ The [example](surface/spec/examples/sum.vive) adds the integers from 1 through i
 ```
 
 ```json
-{"value":55,"status":"ok"}
+{"status":"ok","result":55}
 ```
 
 In the [first program tutorial](docs/first-program.md), you’ll replace the loop with a formula and find the first input that makes an intermediate value exceed its declared range.
