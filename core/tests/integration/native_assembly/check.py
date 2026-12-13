@@ -203,7 +203,8 @@ def check():
             refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
             assert refused.returncode and message in refused.stderr
         probe = tmp / "probe.vive"
-        probe.write_text(lanes.read_text().replace("0: movq @width, @spare", """0: movq @width, @spare
+        header = "/* Bind the GNU roles.\n*/instructions width"
+        probe.write_text(lanes.read_text().replace("  instructions width", header).replace("0: movq @width, @spare", """0: movq @width, @spare
     nop; width: nop
 // A source comment at the margin leaves the GNU block open.
 /* The next indented comment belongs to the assembler. */

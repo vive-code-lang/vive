@@ -43,15 +43,32 @@ structure Plan where
     All other rows use the same source comment syntax. -/
 def plan (reg : Region) (r : Rows.Row) : Plan :=
   if reg.instructions?.any (AssemblyText.inside r.slice) then ⟨reg,false⟩ else
-  if Surface.Lexer.startsNote r.slice then ⟨reg,true⟩ else
   let head := if Rows.topLevel r.slice then
       if FamilyDirective.defines r.slice then some r else none
     else reg.template?
-  let instructions := AssemblyText.header r.slice ||
-    (r.slice.trimLeft.dropPrefix? "instructions".toSubstring).any Surface.Lexer.startsNote
-  let literal := if instructions && !head.any bindsInstructions then
+  let literal := if AssemblyText.header r.slice && !head.any bindsInstructions then
       some (AssemblyText.width r.slice) else none
   ⟨⟨head,literal⟩,r.slice.trimLeft.front != '|'⟩
+
+def blank (c : Char) := if c == '\n' then c else ' '
+
+def blanks (text : String) := text.foldl (fun acc c => acc.push (blank c)) ""
+
+def appendSpan (source : String) (acc : Nat × String) (span : CommentRange) :=
+  let raw := source.extract ⟨acc.1⟩ ⟨span.first⟩
+  let part := source.extract ⟨span.first⟩ ⟨span.stop⟩
+  (span.stop,acc.2 ++ raw ++ blanks part)
+
+/-- A comment can precede an instruction header or split a template
+    header. Classify the visible rows, including the row where the
+    final comment closes, at their original scalar columns. -/
+def following (reg : Region) (r : Rows.Row) (p : Plan) (info : Surface.Lexer.LineInfo) :=
+  if info.ranges.isEmpty then p.region else if !info.visible then reg else
+  let src := r.slice.str
+  let (last,view) := info.ranges.foldl (appendSpan src) (r.slice.startPos.byteIdx,"")
+  let stop := if info.count == 0 then r.slice.stopPos else ⟨lineEnd src last⟩
+  let text := view ++ src.extract ⟨last⟩ stop
+  Rows.foldl text (fun g row => (plan g row).region) ⟨0,r.number-1⟩ reg
 
 structure State where
   region : Region := {}
@@ -69,7 +86,7 @@ def step (s : State) (r : Rows.Row) : State :=
       let read := Surface.Lexer.lineInfo r.slice r.number
       let info := read.toOption.getD {}
       let error? := match read with | .error e => s.error? <|> some e | .ok _ => s.error?
-      {s with region := p.region, remaining := info.count, ranges := s.ranges ++ info.ranges, error?}
+      {s with region := following s.region r p info, remaining := info.count, ranges := s.ranges ++ info.ranges, error?}
     else {s with region := p.region}
 
 def inspect (source : String) : State :=
@@ -77,15 +94,6 @@ def inspect (source : String) : State :=
 
 /-- One-based line numbers beginning inside a multiline comment. -/
 def hidden (source : String) := (inspect source).hidden
-
-def blank (c : Char) := if c == '\n' then c else ' '
-
-def blanks (text : String) := text.foldl (fun acc c => acc.push (blank c)) ""
-
-def appendSpan (source : String) (acc : Nat × String) (span : CommentRange) :=
-  let raw := source.extract ⟨acc.1⟩ ⟨span.first⟩
-  let part := source.extract ⟨span.first⟩ ⟨span.stop⟩
-  (span.stop,acc.2 ++ raw ++ blanks part)
 
 /-- Replace slash comments with spaces before reading declarations.
     Source line numbers and Unicode scalar columns stay unchanged. -/

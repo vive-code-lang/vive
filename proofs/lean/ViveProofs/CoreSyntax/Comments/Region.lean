@@ -50,7 +50,7 @@ def Covered (text : String) (number : Nat) (reg : Region) (pending : Nat) : List
     if pending > 0 then r.number = number ∨ Covered text number reg (pending-1) rows
     else if (plan reg r).scan then
       ∃ info, Observed text r info ∧
-        Covered text number (plan reg r).region info.count rows
+        Covered text number (Vive.Source.Comments.following reg r (plan reg r) info) info.count rows
     else Covered text number (plan reg r).region 0 rows
 
 private theorem accumulated (auth : ∀ row ∈ rows, Authored text row) (s : State) :

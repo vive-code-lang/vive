@@ -17,7 +17,7 @@ inductive Recorded (s : String) : Region → Nat → List Row → List CommentRa
   | outside (off : (plan reg row).scan = false) (tail : Recorded s (plan reg row).region 0 rows spans) :
       Recorded s reg 0 (row::rows) spans
   | seen (on : (plan reg row).scan) (info_ : Observed s row info)
-      (tail : Recorded s (plan reg row).region info.count rows spans) :
+      (tail : Recorded s (Vive.Source.Comments.following reg row (plan reg row) info) info.count rows spans) :
       Recorded s reg 0 (row::rows) (info.ranges.toList ++ spans)
 
 private theorem collect (rows : List Row) (all : ∀ r ∈ rows, Authored text r) (s : State) :

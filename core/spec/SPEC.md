@@ -3858,8 +3858,9 @@ sets the brace convention. On `aarch64` or `__aarch64__`, register lists
 such as `{v0.2d}` use literal braces. Other targets use `%{` and `%}`
 in the generated template. The reader preserves named operands (`%[name]`), single-letter modifiers (`%k[name]`),
 the unique label suffix `%=`, and literal vertical bars. An embedded
-`#`, `//` or `/* ... */` belongs to the instruction. A source comment
-at or to the left of the header keeps the block open. A marked `|` or `|>`
+`#`, `//` or `/* ... */` belongs to the instruction. The header
+starts at the column of `instructions`, even after a block comment.
+A source comment at or to the left of the header keeps the block open. A marked `|` or `|>`
 line retains its own quoting and interpolation.
 In an assembly declaration or an `asm fragment`, a block can use
 [static selectors](../tools/native.md#native-instructions-and-module-selection)
