@@ -1816,11 +1816,11 @@ called `Stop`.
 
 Use the same masks during expansion. With the `Event` declaration
 above, `static bits := maskof(Event Resume Stop)` binds 132.
-Conditions must be static too. After `static Stop := 1`,
+Conditions must be static too. After `static Stop := true`,
 `maskof(Event, Stop: Stop)` uses the name before the colon and
-the number after it. To keep bare `Stop` elsewhere, as in
-`maskof(Event Stop)`, bind `static {Stop} := 1` and use
-`{Stop}` where you want the number.
+the Boolean after it. To keep bare `Stop` elsewhere, as in
+`maskof(Event Stop)`, bind `static {Stop} := true` and use
+`{Stop}` where you want the Boolean.
 
 Use a conditional mask when a flag comes from a narrow field.
 
@@ -2222,7 +2222,7 @@ family Step(name, amount=1)
 
 instantiate Step(one)
 static for name amount in [small 1, same 0, large 2]
-  static if amount
+  static if amount != 0
     instantiate Step(name, amount)
 ```
 
@@ -2315,15 +2315,15 @@ fn read_wide(data:bytes, width:word) -> value:word
   fail
 ```
 
-`static if` selects its body when the constant expression is nonzero.
-For the zero case, follow that body with `static else` at the same
+`static if` selects its body when the Boolean expression is true.
+For the false case, follow that body with `static else` at the same
 indentation as `static if`. A plain `else` still pairs with a run-time
 `if` in the selected statements.
 You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
 Write `static name := expression` or `static let name = expression`
-to calculate a word during expansion. Both forms work in a procedure,
+to calculate a Boolean or word during expansion. Both forms work in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
 A quoted initializer names a byte literal without opening a loan.
