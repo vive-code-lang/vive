@@ -69,9 +69,7 @@ theorem site (physical : direct text) (cache : Original prepared) (doc : Documen
 theorem authored (format : standalone text) (doc : Document text rows stop)
     (parse : Vive.Source.parse text file = .ok m) (mem : d ∈ m.declarations.toList) (single : ¬Block d) :
     ∃ r, Site {} text file rows d r := by
-  have direct_ := (Bool.and_eq_true_iff.mp format).2
-  have parsed := (source_iff direct_).mpr ((parse_iff format).mp parse)
-  exact site direct_ Original.none doc parsed mem single
+  exact site format Original.none doc parse mem single
 
 def Here (text : String) (file : Option String) (d : Declaration) (r : Row) :=
   ∃ rows stop, Document text rows stop ∧ Site {} text file rows d r

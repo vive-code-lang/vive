@@ -30,7 +30,7 @@ private theorem literal (input : Textual files path text) (parse : Diagnostics.C
   obtain ⟨_,_,cache,read⟩ := parseAt_original input parse
   obtain ⟨_,_,doc⟩ := File.Document.exists text
   have immediate : ¬File.Immediate.Block d := by simp [File.Immediate.Block,kind]
-  obtain ⟨r,site⟩ := File.Immediate.site (Bool.and_eq_true_iff.mp input.format).2 cache doc read member immediate
+  obtain ⟨r,site⟩ := File.Immediate.site input.format cache doc read member immediate
   have hdr := site.stable (by simp [File.Immediate.StableTag,File.Names.Stable]) kind
   have idx := site.index
   rw [←doc.all,hdr] at idx

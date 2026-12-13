@@ -149,8 +149,8 @@ def package_framed_peer(tmp):
     (project / 'math.vive').write_text(
         'proc identity in val x:word result?:word ok = result err =\n'
         '  set result x\n  return ok\nend\n'
-        'proc inc in val x:word result?:word ok = result err =\n'
-        '  surface {\n    return identity(x) + 1;\n  }\nend\n')
+        'pub fn inc(x:word):word\n'
+        '  invoke identity(x, y)?\n  return y + 1\n')
     assert invoke(project, tmp/'physical-cache', 'run', '--entry', 'math.inc', '--inputs', '41') == {
         'status':'ok','result':42}
 

@@ -15,10 +15,9 @@ def familyHead (s : Substring) :=
 
 /-- Plain files avoid signature collection. A logical procedure can call a
     later definition, so bind its frame before lowering its body. -/
-def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
+def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
   RowHead.begins row ["codes"] || Headers.numericTableHead row ||
-  logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
-    (includeValues || lineTokens row == ["surface","frame","{"]))
+  logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -93,16 +92,5 @@ def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.TemplateScope) (exportsOnly := false)
     (bindings : HeaderBindings := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
   expandedHeaders source file exportsOnly bindings (expandFrame file source families codes) codes
-
-def isSurface (text : String) := Surface.Preamble.value text
-
-/-- Recognize physical and indented declarations. Incomplete scalar input
-    still belongs to the scalar parser for source-local diagnostics. -/
-def isPhysicalSource (text : String) : Bool :=
-  Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Headers.indentedHead row || familyHead row ||
-    (RowHead.begins row ["import"] && !(lineTokens row).any (·.endsWith ";")) ||
-    fileGroupDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
-    Headers.physicalHeads.any (RowHead.begins row))
 
 end Vive.Source

@@ -301,34 +301,20 @@ private def testProvider : IO Unit := do
   if (Whole.certify (fileCatalog edited input) sel).isOk then
     throw (IO.userError "accepted a changed foreign symbol")
 
-private def testEmbedded : IO Unit := do
-  let body := "proc run in val x:word answer?:word ok = answer err =
-  surface {
-    return next(x);
-  }
-end
-private proc next in val x:word answer?:word ok = answer err =
-  surface frame {
-    answer = x +% 1;
-    return ok;
-  }
-end
-private proc product<T:float> in x:T y:T out?:T ok = out err =
-  surface frame {
-    fp.mul(out, x, y);
-    return ok;
-  }
-end
-proc change in x:word ok = err =
-  surface -> x {
-    return run(x);
-  }
-end"
+private def testLogical : IO Unit := do
+  let body := "pub fn run(x:word):word
+  return next(x)?
+fn next(x:word):word
+  return x +% 1
+fn product<T:float>(x y:T):T
+  return x * y
+pub fn change(edit x:word)
+  x = run(x)?"
   let (files,p) ← unit body
   allClaims p (report files p)
   let request : Compiler.Package.SourceRequest :=
-    {identity := "embedded@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
-  let module : Surface.Package.ModuleSpec := {name := "embedded",core := some request.sources}
+    {identity := "logical@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
+  let module : Surface.Package.ModuleSpec := {name := "logical",core := some request.sources}
   for spec in [request,{request with sources := [],logicalModules := some [module]}] do
     let a ← Compiler.Package.admitSources spec [] [] (some (Std.HashMap.ofList files.texts))
     let units := [a.product.image]
@@ -336,10 +322,10 @@ end"
     allClaims linked (reportPackage units [a] linked)
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
-  for edit in [body.replace "next(x)" "x",body.replace "x +% 1" "x + 1"] do
+  for edit in [body.replace "next(x)?" "x",body.replace "x +% 1" "x + 1"] do
     let (edited,_) ← unit edit
     if (Whole.certify (edited.catalog p) selected).isOk then
-      throw (IO.userError "accepted a changed embedded body")
+      throw (IO.userError "accepted a changed logical body")
 
 /-- The first caller abbreviates an imported name in its own namespace.
     The second calls a private implementation in the same logical module. -/
@@ -480,7 +466,7 @@ def ProgramTests.correspondence : IO Unit := do
   testLayout
   testMappedWindows
   testProvider
-  testEmbedded
+  testLogical
   testPackageNames
   testSlices
   testModes

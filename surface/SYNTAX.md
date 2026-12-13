@@ -3627,9 +3627,9 @@ For example, in `static for suffix in [lt le]`, the first copy of
 `{group}::{member}` when the loop selects both names. Keep the pieces
 of each name adjacent.
 
-Use these fragments in an `fn` or a `surface frame` block. In a
-physical `proc`, put the call inside `surface frame { … }` and declare
-its private scratch place with `let {at}:word` in the fragment.
+Use an indented procedure body when a fragment declares private places
+such as `let {at}:word`. A raw instruction operand has no lexical scope
+for the generated name.
 
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields

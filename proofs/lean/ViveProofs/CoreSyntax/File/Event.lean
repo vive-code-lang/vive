@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.File.Group
 import ViveProofs.CoreSyntax.File.Resume
 
 /-! The transition for each declaration route in a mixed file.
-    Braced and logical bodies have their source grammars; the other
+    Logical bodies have a source grammar. The remaining
     directives update the indicated module context. The raw words
     of a physical instruction derive from the Core token grammar. -/
 namespace ViveProofs.CoreSyntax.File
@@ -29,7 +29,6 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   match directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => PhysicalStep ctx r s t ∧ skip = {} ∧ ctx.requirePlain r.number r.number = .ok ()
-  | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
   | some (.instructions d) =>
     match Vive.Source.AssemblyText.prepare r.slice with
     | .error _ => False
@@ -99,7 +98,6 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
       simp [eq_comm]
   | some k =>
     cases k with
-    | surface d => exact Embedded.surface_at_iff auth ctx
     | instructions d =>
       simp only [Context.instructions,auth.source]
       cases Vive.Source.AssemblyText.prepare r.slice with

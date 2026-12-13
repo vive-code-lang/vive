@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
-import Vive.Source.Braced
 import Vive.Source.LocalNames
 import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Family.Directive
@@ -25,7 +24,6 @@ abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 
 inductive Directive where
-  | surface (owner : Declaration)
   | instructions (owner : Declaration)
   | arithmetic
   | namespace_
@@ -40,8 +38,6 @@ inductive Directive where
 def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
-    if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice && !decl.isTypedAssembly then
-      return some (.surface decl)
     if AssemblyText.header slice && decl.words.head? == some "asm" then
       return some (.instructions decl)
   else

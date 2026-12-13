@@ -353,17 +353,12 @@ fn caller x:word
 """)
         self.assert_rejected([VIVE, "check", path], "reachable fault")
 
-        # Inside a physical block only the marked occurrence is private.
+        # The generated fragment slot can share a spelling with a parameter.
         path.write_text("""fragment Bump(slot, n) local {value}
-  let {value}:word;
-  {value} = 7;
-  slot = n +% {value};
-proc caller in val vvlocal_7_3_0:word y?:word ok = y err =
-surface frame {
-  expand Bump(y, vvlocal_7_3_0)
-  return ok;
-}
-end
+  {value} := 7
+  slot = n +% {value}
+pub fn caller(vvlocal_5_3_0:word) -> y:word
+  expand Bump(y, vvlocal_5_3_0)
 """)
         result = subprocess.check_output([VIVE, "run", path, "caller", "3"])
         assert json.loads(result) == {"status": "ok", "result": 10}

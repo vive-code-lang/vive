@@ -31,14 +31,11 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     declarations := declarations ++ group
   return ({p.unit with declarations},calls)
 
-def hasEmbedded (src : String) :=
-  Rows.any src Braced.starts
-
-def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
+def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) : Bodies.Context :=
   let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls.indexProviders,
-   tables,codes := interface.codes,shapes := interface.shapes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
+   tables,codes := interface.codes,shapes := interface.shapes,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
@@ -50,15 +47,10 @@ def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) :
   prepared.localNames.check imports.knowsType hasCall hasCode
 
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
-    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
+    (prepared : FrameSource) : Except String Module := do
   prepared.checkNames imports
-  let ctx := bodyContext file imports prepared retain
+  let ctx := bodyContext file imports prepared
   ctx.read source ctx.shapes
-
-/-- Recover Surface blocks while they still carry tokens or authored text. -/
-def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
-  let prepared ← frameHeaders source (some file) false ⟨scope.calls.nominals,scope.inputs?⟩ id scope.codes
-  coreBodies source (some file) scope prepared true
 
 def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
@@ -69,9 +61,9 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
         prepareFrame source file imports.templates false {inputs? := imports.inputs?} imports.codes
       else pure {}
   if let some expanded := prepared.expansion then
-    let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
+    let m ← (coreBodies expanded.source file imports prepared).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
-  Prod.fst <$> coreBodies source file imports prepared false
+  coreBodies source file imports prepared
 
 /-- Standalone text and captured files use the same declaration and body reader. -/
 def parse (source : String) (file : Option String := none) : Except String Module :=
