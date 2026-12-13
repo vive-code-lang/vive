@@ -140,6 +140,13 @@ to preserve the argument and its storage. Callback reads retain their
 provider effects. A bare worker can receive a writable view into the
 record itself, so a store may change what its next iteration reads.
 
+Naming a whole byte window preserves its original range in the loop
+analysis. A loop over `src := input[..]` and `dst := output` can use
+the same separation evidence as a loop over the two parameters.
+[`renderedObjects`](../design/checked-declarations.md#check-proof-coverage)
+can check the reached loan statements when another block has a vectorization
+hint. Dispatch to a separate range worker can still prevent this check.
+
 A host table lookup preserves bounds on the other slots. For example, after
 `key = x & 65535` and `row := table[i]`, a 16-bit store of `key`
 needs no value-width check. The lookup and the store still need valid

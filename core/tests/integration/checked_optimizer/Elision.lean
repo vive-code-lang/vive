@@ -351,9 +351,11 @@ private def narrowStores : IO Unit := do
 private def selectedBytes : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "
 fn masks(a:bytes, edit d:mutbytes, key n:word)
+  src := a[..]
+  dst := d
   for i in ..n
-    x := a[i]
-    d[i] = match key
+    x := src[i]
+    dst[i] = match key
       11 => x ^ 15
       7 => x & 240
       _ => x | 9")

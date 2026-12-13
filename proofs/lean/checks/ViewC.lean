@@ -439,6 +439,20 @@ pub fn relay(edit a b:mutbytes):word
       throwError "accepted a changed descriptor assignment at {before}"
 
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn mask(a:bytes, edit b:mutbytes, key n:word)
+  xs := a
+  ys := b
+  for i in ..n
+    x := xs[i]
+    ys[i] = match key
+      11 => x ^ 15
+      7 => x & 240
+      _ => x | 9")
+  let worker ← IO.ofExcept (Native.Lowering.prepare input "mask" "vv_" false (boundary := .host))
+  let unit ← IO.ofExcept worker.render
+  unless (Objects.inspectProfiles worker "mask" unit).isOk do throwError "uncertified loan before a fitted map"
+
+run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn two(edit a b:mutview<u16>) -> l:view<u16>@a, r:view<u16>@b
   return a, b")
   let r : Request := {symbol := "vive_two"}

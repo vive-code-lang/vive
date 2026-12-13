@@ -10,17 +10,23 @@ open Core (ByteLayout)
 open Scalar (Expr Place Token Tokens)
 open ByteIO (Program Word Lane Width)
 
-/-- Keep element directives in the token stream. The enclosing
-    function uses the same attribute grammar as a scalar worker. -/
+private def lines (rev : List Tokens) : List String → Option Tokens
+  | [] => some rev.reverse.flatten
+  | a@"#ifdef __clang__" :: b@"#pragma clang loop vectorize(assume_safety)" ::
+    c@"#elif defined(__GNUC__)" :: d@"#pragma GCC ivdep" :: e@"#endif" :: rest =>
+    lines ([a,b,c,d,e].map Token.symbol :: rev) rest
+  | line :: rest => do
+    let ts ← match line with
+      | "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)"
+      | "#ifdef VV_LITTLE_WORD" | "#ifdef VV_BIG_WORD" | "#else" | "#endif" => some [Token.symbol line]
+      | _ => Scalar.Lexer.tokenize line
+    lines (ts :: rev) rest
+
+/-- Retain element directives and the complete vectorization hint as
+    tokens. Reading a different label does not certify a hinted loop. -/
 def tokens (text : String) : Option Tokens := do
   let text ← Scalar.Lexer.functionSource text
-  unless text.contains '#' do return ← Scalar.Lexer.tokenize text
-  let lines ← (text.splitOn "\n").mapM fun line =>
-    match line with
-    | "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)"
-    | "#ifdef VV_LITTLE_WORD" | "#ifdef VV_BIG_WORD" | "#else" | "#endif" => some [Token.symbol line]
-    | _ => Scalar.Lexer.tokenize line
-  return lines.flatten
+  if text.contains '#' then lines [] (text.splitOn "\n") else Scalar.Lexer.tokenize text
 
 structure Address where
   view : Place

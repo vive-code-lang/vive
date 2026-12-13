@@ -15,7 +15,7 @@ private abbrev Row := Array (Option Backing)
 
 private def parent? : Op → Option (Nat × Nat)
   | .move src dst | .openSpan dst src .. | .openSlice dst src .. | .openWindow ⟨dst,src,_,_,_⟩
-  | .borrow dst src ⟨false,[]⟩ => some (dst,src)
+  | .object (.reborrow dst src) | .borrow dst src ⟨false,[]⟩ => some (dst,src)
   | _ => none
 
 private abbrev SplitSites := Std.HashMap Nat LoanSplit
@@ -61,7 +61,7 @@ def Backing.entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Back
 def Backing.generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do
   match op with
-  | .move src dst => return (dst, ← get src)
+  | .move src dst | .object (.reborrow dst src) => return (dst, ← get src)
   | .openSpan dst src a n | .openSlice dst src a n | .openWindow ⟨dst,src,a,n,none⟩ =>
     return (dst,(← get src).subrange (Backing.staticWord? p pc a) (Backing.staticWord? p pc n))
   | .openWindow ⟨dst,src,_,n,some _⟩ =>
