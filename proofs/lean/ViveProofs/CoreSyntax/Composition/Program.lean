@@ -14,23 +14,46 @@ def Trivia (path text : String) :=
 
 instance : Decidable (Trivia path text) := found _ _ (fun _ => inferInstance)
 
-def Declaration (sg cg : Rules) (ctx : Context) (path : String) (p : Part) :=
-  Physical sg cg ctx path p.head p.tail ∨ Sentence sg "logical-program" path p.text .logical
+def Contains (path : String) (decl : Part → Prop) (parts : List Part) :=
+  (∀ p ∈ parts, decl p ∨ Trivia path p.text) ∧ ∃ p ∈ parts, decl p
 
-def declaration (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
-    DecidablePred (Declaration sg r.rules ctx path) := fun p =>
-  letI := physical c r ctx path p.head p.tail
+instance [DecidablePred decl] : Decidable (Contains path decl ps) := by unfold Contains; infer_instance
+
+def MemberOf (sg : Rules) (path : String) (core : String → List String → Prop) (p : Part) :=
+  core p.head p.tail ∨ Sentence sg "logical-program" path p.text .logical
+
+def memberOf (c : Closed sg) (path : String) (valid : ∀ hd xs, Decidable (core hd xs)) :
+    DecidablePred (MemberOf sg path core) := fun p =>
+  letI := valid p.head p.tail
   letI := sentence c "logical-program" path p.text .logical
   inferInstanceAs (Decidable (_ ∨ _))
 
-def Cover (sg cg : Rules) (ctx : Context) (path : String) (parts : List Part) :=
-  (∀ p ∈ parts, Declaration sg cg ctx path p ∨ Trivia path p.text) ∧
-    ∃ p ∈ parts, Declaration sg cg ctx path p
+/-- Expansion moves members to column zero. Keep both generated
+    delimiters and derive every declaration in the enclosed rows. -/
+def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
+  Block sg cg ctx path hd rest ∨
+    (ctx.stage = .prepared ∧ rest.getLast? = some "end namespace" ∧
+      Sentence sg "namespace-header" path hd .mixed ∧ Contains path (MemberOf sg path (Block sg cg ctx path)) (partition rest.dropLast))
+
+def physical (c : Closed sg) (r : Reference md) (ctx : Context) (path hd rest) :
+    Decidable (Physical sg r.rules ctx path hd rest) :=
+  letI := block c r ctx path hd rest
+  letI := sentence c "namespace-header" path hd .mixed
+  letI := memberOf c path (block c r ctx path)
+  inferInstanceAs (Decidable (_ ∨ (_ ∧ _ ∧ _ ∧ _)))
+
+def Declaration (sg cg : Rules) (ctx : Context) (path : String) :=
+  MemberOf sg path (Physical sg cg ctx path)
+
+def declaration (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) :
+    DecidablePred (Declaration sg r.rules ctx path) := memberOf c path (physical c r ctx path)
+
+def Cover (sg cg : Rules) (ctx : Context) (path : String) := Contains path (Declaration sg cg ctx path)
 
 def cover (c : Closed sg) (r : Reference md) (ctx : Context) (path : String) (ps : List Part) :
     Decidable (Cover sg r.rules ctx path ps) :=
   letI := declaration c r ctx path
-  inferInstanceAs (Decidable ((∀ p ∈ ps, Declaration sg _ _ _ p ∨ Trivia path p.text) ∧ ∃ p ∈ ps, Declaration sg _ _ _ p))
+  inferInstanceAs (Decidable (Contains path (Declaration sg r.rules ctx path) ps))
 
 def Joined (sg cg : Rules) (path text : String) (ctx : Context := {}) :=
   Cover sg cg ctx path (partition (rows text))

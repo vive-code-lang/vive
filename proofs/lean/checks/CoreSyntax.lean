@@ -82,6 +82,12 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
   let block := roles ++ "  add out result 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "roles" block)
   if (pair.read "roles" roles).isOk then throw <| IO.userError "missing Core instruction block"
+  let supplied := "family Steps name\n  places: word\n  pub fn name x -> y = core\n" ++
+    "instantiate Steps next\n  add y x 1\n  return ok\nend\n"
+  discard <| IO.ofExcept (pair.read "steps" supplied)
+  discard <| IO.ofExcept (pair.prepare "steps" supplied)
+  if (pair.prepare "steps" (supplied.replace "end\n" "")).isOk then
+    throw <| IO.userError "unclosed supplied worker"
   let comment := "proc run(slot:word) ok(=) err(=)\n  /*\nend\n  */\n  return ok\n"
   discard <| IO.ofExcept (pair.read "comment" comment)
   let propagate := "proc test in a:word ok = err =\n  eq a a ?\nelse: return ok\nend"

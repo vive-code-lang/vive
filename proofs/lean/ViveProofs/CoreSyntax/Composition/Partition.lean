@@ -11,7 +11,7 @@ import ViveProofs.CoreSyntax.Composition.Rows
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_ | namespace_ | function
+  | logical | immediate | assembly | table | procedure | frame | fragment | family | static_ | namespace_ | function | instantiate
   deriving Repr, DecidableEq
 
 /-- Choose the interval by its declaration kind. Grammar derivations
@@ -37,6 +37,7 @@ def classify (s : String) : Kind :=
     | "family"::_ => .family
     | "static"::"for"::_ => .static_
     | "namespace"::_ => .namespace_
+    | "instantiate"::_ => .instantiate
     | "fn"::_ | "policy"::"fn"::_ => bodyKind s
     | "extern"::_ =>
       if Vive.Source.Headers.providerFrame s.toSubstring then .immediate else .logical
@@ -50,6 +51,9 @@ def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["e
 def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical | .function => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
+  | .instantiate =>
+    let rows := rest.takeWhile fun s => decide (classify s = Kind.logical)
+    min rows.length (throughEnd rows)
   | .immediate => 0
   | .assembly | .table | .frame | .procedure => throughEnd rest
   | .fragment | .family | .static_ => (rest.takeWhile interior).length

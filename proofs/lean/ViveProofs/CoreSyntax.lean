@@ -753,7 +753,8 @@ tries the original Surface profile and then the composition of logical
 Surface declarations with physical Core intervals. An interval starts
 at a column-zero header. Each function starts its own interval.
 Visibility stays on the original header. `RoleBlock` pairs a
-Surface `core-binding` header with Core storage rows through `end`.
+Surface `core-binding` or family instantiation with Core storage
+rows through `end`.
 An interval can also contain a provider, method,
 binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
@@ -772,8 +773,8 @@ retain their original lexical text, layout and angle witnesses.
 compiler’s family and fragment passes. `Prepared.actual` identifies
 its exact expansion in a successful `Source.prepareFrame` result
 using the same imports. A prepared namespace ends at the emitted
-`end namespace` row. `scopedText` restores one indentation level
-to check the complete Surface declaration. `Assembly.original` derives
+`end namespace` row. Its opening header and nonempty sequence of
+logical and physical declarations derive at their emitted positions. `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 

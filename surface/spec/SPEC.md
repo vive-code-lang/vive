@@ -3023,17 +3023,18 @@ import-item = import-source, [ import-members ] ;
 import-declaration = "import", ( "proc", CORE-NAME | import-item, { ",", import-item } ), NEWLINE
                    | "pub", "import", import-source, import-members, { ",", import-source, import-members }, NEWLINE ;
 method = place-path, [ "as", CORE-NAME ] ;
+namespace-header = "namespace", [ IDENT ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
                     | code-default | column-default | static-code-declaration
-                    | "namespace", [ IDENT ], NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
+                    | namespace-header, NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
                     | family-member
                     | literal-table
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT
-                    | family-instance, NEWLINE
+                    | family-instance, NEWLINE, [ INDENT, logical-statements, DEDENT ]
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
@@ -3112,7 +3113,9 @@ projected-key = code-name | family-name ;
 projected-piece = byte-part | family-parameter | "..", projected-key, ".", projected-key
                 | projected-key, ":", ":", projected-key, ".", projected-key ;
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
+(* A final header can receive its body at instantiation. *)
 family-declaration = family-member | logical-type-decl | ambient-declaration
+                   | ( core-binding | frame-header | function-header ), NEWLINE
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | static-binding, NEWLINE
                    | "static", "if", logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
