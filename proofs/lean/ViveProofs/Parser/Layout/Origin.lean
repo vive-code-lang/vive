@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.StaticWord
 import ViveProofs.Parser.Layout.Separators
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Marks
+import ViveProofs.Parser.Layout.Template.Paths
 import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Silent
 import ViveProofs.Parser.Layout.Static.Sites
@@ -270,7 +271,7 @@ private theorem selection_sites (ts : Array Token) :
       obtain ⟨xs,rfl⟩ := Array.back?_eq_some_iff.mp back
       constructor
       · intro t hit
-        simp only [Array.pop_push,Array.push_toList,List.toList_toArray,List.mem_append,List.mem_singleton] at hit
+        simp only [Array.pop_push,Array.push_toList,Template.Selector.split_order,List.mem_append,List.mem_singleton] at hit
         rcases hit with h | rfl
         · obtain ⟨s,mem,part⟩ := List.mem_flatMap.mp h
           exact ⟨s,by simp [mem],selector_site part⟩

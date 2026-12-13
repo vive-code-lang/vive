@@ -11,11 +11,12 @@ def StaticWord.integer? (name : String) : Option Core.IntRep :=
 def integerCell? (s : String) : Option (Option String × Int) := do
   if s.front == '-' then return (none,← s.toInt?)
   guard (s.front == '(' && s.back == ')')
-  let content := (s.drop 1).dropRight 1
-  if content.front == '-' then return (none,← content.toInt?)
-  let [ty,digits] := content.splitOn "(" | none
-  guard (digits.back == ')')
-  return (some ty,← (digits.dropRight 1).toInt?)
+  let content := s.toSubstring.drop 1 |>.dropRight 1
+  if content.front == '-' then return (none,← content.toString.toInt?)
+  let ty := content.takeWhile (· != '(')
+  let digits := {content with startPos := ty.stopPos}
+  guard (digits.front == '(' && s.get (s.prev digits.stopPos) == ')')
+  return (some ty.toString,← ((digits.drop 1).dropRight 1).toString.toInt?)
 
 /-- Type notation can contain a raw spelling that was never evaluated
     as a row. Resolve the primitive and its bounds before using a count. -/

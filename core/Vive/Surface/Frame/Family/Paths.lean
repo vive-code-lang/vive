@@ -16,7 +16,10 @@ def inName (c : Char) :=
 def joined (number : Bool) (x y : Char) :=
   x == ':' && y == ':' || inName x && inName y && !(number && x == '-')
 
+/-- A positive integer is already a single token. Paths start with
+    an identifier and negative values need a separate sign. -/
 def words (s : String) :=
+  if s.front.isDigit then [s] else
   (s.toList.splitBy (joined (s.front == '(' || s.front == '-'))).map String.mk
 
 end Selector
@@ -39,18 +42,24 @@ def selectorParts (t : Token) : List Token :=
   else [t]
 
 private def selected (ts : Array Token) :=
-  ts.any fun t => Family.operandCell t.text
+  -- Decode a selected integer once, while splitting the operands.
+  ts.any fun t => Family.pathCell t.text ||
+    (t.text.utf8ByteSize > 1 && (t.text.front == '(' || t.text.front == '-'))
+
+/-- Append selected parts directly to the destination token array. -/
+def splitOperands (ts : Array Token) :=
+  ts.foldl (fun out t => (selectorParts t).foldl Array.push out) (Array.mkEmpty ts.size)
 
 /-- An initializer or a condition contains no trailing source marker. -/
 def selectOperands (ts : Array Token) :=
-  if selected ts then (ts.toList.flatMap selectorParts).toArray else ts
+  if selected ts then splitOperands ts else ts
 
 /-- A complete body retains its marker and the original end position. -/
 def selectPaths (ts : Array Token) : Array Token :=
   if selected ts then
     match ts.back? with
     | none => ts
-    | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker
+    | some marker => (splitOperands ts.pop).push marker
   else ts
 
 end Vive.Surface.Frame

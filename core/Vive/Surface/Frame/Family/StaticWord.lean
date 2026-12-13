@@ -102,9 +102,12 @@ structure Conversion where
   raw : Bool
 
 def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
-  if let some (name,ty) := scope.shapes.bitConstructor? op then
+  let selected := op.role matches .integer _
+  if selected then
+    if op.text == "word" then return ⟨⟨"word",.word,.word⟩,false⟩
+  else if let some (name,ty) := scope.shapes.bitConstructor? op then
     return ⟨⟨name,ty,← ty.intDomain?⟩,true⟩
-  let name ← if op.role matches .integer _ then some op.text else scope.atToken? op op.text .conversion
+  let name ← if selected then some op.text else scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
   return ⟨⟨name,ty,← ty.intDomain?⟩,false⟩
 
@@ -158,10 +161,10 @@ def dataHint (scope : Scope) (kind : Option IntegerOp) (a b : Hint) :=
     if kind == some .xor then h else .fixed (.default false)
   else h
 
-def callHint (scope : Scope) (cast? : Option Conversion) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
+def callHint (scope : Scope) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then Hint.join scope (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
   else if membership op.text then .boolean
-  else cast?.elim (.literal false) (fun c => .fixed c.target)
+  else .literal false
 
 def Hint.resolve (path : String) (op : Token) (context : Option Integer) : Hint → Except String Integer
   | .literal signed => pure (context.getD (.default signed))
@@ -180,11 +183,8 @@ def Hint.type : Hint → String
 
 /-- An interval supplies a peer to untyped arithmetic. A set checks
     completed values in the subject's signed representation or as words. -/
-def inputHint (scope : Scope) (cast? : Option Conversion) (op : Token)
+def inputHint (scope : Scope) (op : Token)
     (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
-  if h : cast?.any Conversion.raw ∧ args.size = 1 then
-    if let .fixed t := arg ⟨0,by omega⟩ then
-      if (encodingWindow? .bits t.ty).isNone then return .invalid (Core.Requirements.noWidth t.ty)
   if h : op.text = "in []" ∧ 0 < args.size then
     let r := (arg ⟨0,h.2⟩).rep
     return .fixed (.full (if r.signed then r else ⟨false,.u64⟩))
@@ -240,12 +240,9 @@ def includes (op : String) : List Int → Option Bool
 
 /-- A conditional evaluates just one arm. A set or interval checks
     all the supplied words, even if an earlier member already matched. -/
-def applyWord (cast? : Option Conversion) (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
+def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
     Except String Int := do
-  if let some t := cast? then
-    if h : n = 1 then t.apply path op (← arg ⟨0,by omega⟩)
-    else failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
-  else if h : op.text = "if word" ∧ n = 3 then
+  if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
     if x == 0 then arg ⟨2,by omega⟩ else arg ⟨1,by omega⟩
   else
@@ -294,16 +291,16 @@ def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
   | .error msg => failAt path t.toSite "S_SYNTAX" msg
   | .ok bytes => return if bytes.any (fun b => (b.toNat : Int) == x) then 1 else 0
 
-def applyCall (scope : Scope) (cast? : Option Conversion) (path : String) (op : Token) (args : Array Expr)
+def applyCall (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int :=
   if op.text == "maskof" && scope.intrinsic op then applyMask scope path op args arg
   else if h : op.text = "in bytes" ∧ args.size = 2 then do
     byteMember path (← arg ⟨0, by omega⟩) args[1]
-  else applyWord cast? path op args.size arg
+  else applyWord path op args.size arg
 
-def callContext (cast? : Option Conversion) (op : Token) (t : Integer) (i : Nat) : Option Integer :=
+def callContext (op : Token) (t : Integer) (i : Nat) : Option Integer :=
   if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some t
-  else cast?.bind fun c => if c.raw then none else some c.target
+  else none
 
 def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
   if op.text == "in []" then value >>= checkRep path e.site r else value
@@ -345,15 +342,32 @@ def binary (scope : Scope) (path : String) (op : Token) (a b : Plan) : Plan :=
   let result := if numeric then data else Hint.boolean
   ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate kind path op a b⟩
 
+/-- A raw conversion needs an encoding on a typed operand. -/
+def Conversion.widthless? (c : Conversion) (h : Hint) : Option Core.Ty := do
+  guard c.raw
+  let .fixed t := h | none
+  guard (encodingWindow? .bits t.ty).isNone
+  return t.ty
+
 def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
-  let inputs := Vector.ofFn children
-  let hints := fun i => (inputs.get i).hint
-  let cast? := scope.conversion? op
-  let h := callHint scope cast? op args.size hints
-  ⟨h,fun ctx => do
-    let r ← (inputHint scope cast? op args hints h).resolve path op ctx
-    applyCall scope cast? path op args fun i => memberLimit path op args[i.val] r.rep ((inputs.get i).run (callContext cast? op r i))⟩
+  match scope.conversion? op with
+  | some c =>
+    if one : args.size = 1 then
+      let x := children ⟨0, by omega⟩
+      ⟨.fixed c.target, fun _ =>
+        match c.widthless? x.hint with
+        | some ty => failAt path op.toSite "S_SYNTAX" (Core.Requirements.noWidth ty)
+        | none => x.run (if c.raw then none else some c.target) >>= c.apply path op⟩
+    else ⟨.fixed c.target, fun _ => failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"⟩
+  | none =>
+    let inputs := Vector.ofFn children
+    let hints := fun i => (inputs.get i).hint
+    let h := callHint scope op args.size hints
+    ⟨h,fun ctx => do
+      let r ← (inputHint scope op args hints h).resolve path op ctx
+      applyCall scope path op args fun i =>
+        memberLimit path op args[i.val] r.rep ((inputs.get i).run (callContext op r i))⟩
 
 def Hint.stored? : Hint → Option Core.Ty
   | .fixed t => some t.ty
@@ -450,6 +464,7 @@ def isBoolean (e : Expr) (closed : Option Scope := none) : Except Site Bool :=
     if op.text == ":" && !b then throw y.site
     return predicateSyntax e || (op.text == "^" && a && b)
   | .call t args => do
+    if closed.isNone && (t.role matches .integer _) then return false
     let types ← args.attach.mapM fun arg => isBoolean arg.val closed
     if t.text == "if word" then
       unless types[0]! do throw args[0]!.site
@@ -481,7 +496,8 @@ def selections (scope : Scope) : Expr → Expr
     (closedWindow? (selections scope payload) (selections scope start) count).getD e
   | .unary op e => .unary op (selections scope e)
   | .binary op x y => .binary op (selections scope x) (selections scope y)
-  | .call t args =>
+  | e@(.call t args) =>
+    if t.role matches .integer _ then e else
     let xs := args.attach.map fun a => selections scope a.val
     if extremum t.text && scope.intrinsic t then extremumCall {t with role := .intrinsic} xs else .call t xs
   | e => e

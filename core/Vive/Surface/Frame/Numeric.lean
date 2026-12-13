@@ -140,7 +140,8 @@ def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
     (e other : Expr) : m (Option Nat) := do
   let (.call t ⟨[.literal _ n]⟩, .name peer) := (e, other) | return none
   let some rep := StaticWord.integer? t.text | return none
-  unless n ≤ rep.upper && (← constructor t) == some t.text do return none
+  let known := match t.role with | .integer ty => ty == t.text | _ => false
+  unless n ≤ (Core.IntDomain.full rep).hi && (known || (← constructor t) == some t.text) do return none
   let some ty ← peerType peer.text | return none
   return if t.text == ty || (shapes.widening? t.text ty).isSome then some n else none
 
@@ -148,9 +149,11 @@ def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
     (typeFor : Expr → m String) (e other : Expr) : m Bool := do
-  let .literal _ n := other | return false
+  let .literal _ n := other.constantDigits | return false
   unless e matches .name .. | .field .. | .index .. do return false
   let ty ← typeFor e
+  if let .call t _ := other then
+    unless t.text == ty do return false
   return (shapes.widening? ty "word").isSome && (shapes.integerDomain? ty).any (·.contains n)
 
 def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=

@@ -167,20 +167,15 @@ private theorem converted_iff (c : Frame.StaticWord.Conversion) :
   unfold Frame.StaticWord.Conversion.apply Converted
   split <;> first | exact result_iff _ | exact check_iff _
 
-def Applied (books : Frame.StaticWord.Scope) (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
-  if let some r := books.conversion? op then
-    ∃ h : n = 1, ∃ x, child ⟨0,by omega⟩ x ∧ Converted r x v
-  else if h : op.text = "if word" ∧ n = 3 then
+def Applied (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
+  if h : op.text = "if word" ∧ n = 3 then
     ∃ x, child ⟨0,by omega⟩ x ∧ (if x = 0 then child ⟨2,by omega⟩ v else child ⟨1,by omega⟩ v)
   else ∃ xs b, Each child (List.finRange n) xs ∧ Included op.text xs b ∧ (if b then 1 else 0) = v
 
 private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n → Int → Prop}
     (val : ∀ i w, read i = .ok w ↔ child i w) :
-    applyWord (books.conversion? op) path op n read = .ok v ↔ Applied books op n child v := by
+    applyWord path op n read = .ok v ↔ Applied op n child v := by
   unfold applyWord Applied
-  cases books.conversion? op
-  case some r => by_cases one : n = 1 <;> simp [one,bind_result,val,converted_iff,failAt]
-  simp only
   split
   · rw [bind_result]
     refine exists_congr fun x => and_congr (val _ _) ?_
@@ -204,7 +199,10 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
   | .unary op e => unaryHint op e (hint books e)
   | .binary op a b =>
     if (IntegerOp.parse? op.text).isSome || Frame.extremum op.text then dataHint books (IntegerOp.parse? op.text) (hint books a) (hint books b) else .boolean
-  | .call op args => callHint books (books.conversion? op) op args.size (fun i => hint books (callOperand op args[i.val]))
+  | .call op args =>
+    match books.conversion? op with
+    | some c => .fixed c.target
+    | none => callHint books op args.size (fun i => hint books (callOperand op args[i.val]))
   | .field _ key => if (EncodingPart.ofName? key.text).isSome then .fixed (.default false) else .literal false
   | _ => .literal false
 termination_by e => sizeOf e
@@ -224,7 +222,11 @@ theorem plan_hint : (plan books path e).hint = hint books e := by
   | case1 | case2 => rw [plan,hint]
   | case3 op x ih => rw [plan,hint]; simp only [unary,ih]
   | case4 op x y a b => rw [plan,hint]; simp only [binary,a,b]
-  | case5 op args ih => rw [plan,hint]; simp only [call,child,ih]
+  | case5 op args ih =>
+    rw [plan, hint]
+    simp only [call, child, ih]
+    cases books.conversion? op <;> simp only
+    split <;> rfl
   | case6 owner key part hit _ => rw [plan,hint,hit]; rfl
   | case7 owner key miss => rw [plan,hint,noPart miss]; rfl
   | case8 e a b c d f g => rw [Frame.StaticWord.plan.eq_7 _ _ _ a b c d f g,hint.eq_7 _ _ a b c d f g]
@@ -250,14 +252,21 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
       else ∃ y, EvaluatesIn books path (if (IntegerOp.parse? op.text).any IntegerOp.shifts then none else some r) rhs y ∧
         Computed r path op x y v
   | .call op args,v =>
-    let widths := fun (i : Fin args.size) => hint books (callOperand op args[i.val])
-    ∃ r, (inputHint books (books.conversion? op) op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
-      let child := fun (i : Fin args.size) z =>
-        EvaluatesIn books path (callContext (books.conversion? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z)
-      if op.text = "maskof" ∧ books.intrinsic op then Mask.Value books args child v
-      else if h : op.text = "in bytes" ∧ args.size = 2 then
-        ∃ x, child ⟨0, by omega⟩ x ∧ ByteMember x args[1] v
-      else Applied books op args.size child v
+    match books.conversion? op with
+    | some c =>
+      ∃ one : args.size = 1,
+        let e := callOperand op (args[0]'(by omega))
+        c.widthless? (hint books e) = none ∧
+        ∃ n, EvaluatesIn books path (if c.raw then none else some c.target) e n ∧ Converted c n v
+    | none =>
+      let widths := fun (i : Fin args.size) => hint books (callOperand op args[i.val])
+      ∃ r, (inputHint books op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
+        let child := fun (i : Fin args.size) z =>
+          EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z)
+        if op.text = "maskof" ∧ books.intrinsic op then Mask.Value books args child v
+        else if h : op.text = "in bytes" ∧ args.size = 2 then
+          ∃ x, child ⟨0, by omega⟩ x ∧ ByteMember x args[1] v
+        else Applied op args.size child v
   | .field owner key,v =>
     if let some part := EncodingPart.ofName? key.text then
       let special := Frame.StaticWord.floating? owner
@@ -306,13 +315,24 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     refine exists_congr fun y => and_congr right ?_
     exact apply_iff r
   | case5 op args ih =>
-    rw [plan,EvaluatesIn,hint]
-    simp only [call,child,plan_hint]
+    rw [plan, EvaluatesIn, hint]
+    simp only [call, child, plan_hint]
+    cases books.conversion? op
+    case some c =>
+      by_cases one : args.size = 1
+      · let i : Fin args.size := ⟨0, by omega⟩
+        have value (target : Option Integer) (z : Int) := @ih i target z
+        dsimp only [i] at value
+        simp only [one, ↓reduceDIte]
+        cases h : c.widthless? (hint books (callOperand op (args[0]'(by omega)))) <;>
+          simp [one, h, bind_result, value, converted_iff, failAt]
+      · simp [one, failAt]
+    simp only
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
     have input (i : Fin args.size) (z : Int) :
-        memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.conversion? op) op r i)) = .ok z ↔
-          EvaluatesIn books path (callContext (books.conversion? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z) :=
+        memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext op r i)) = .ok z ↔
+          EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z) :=
       memberLimit_iff.trans (and_congr_left fun _ => ih i)
     simp only [applyCall,Bool.and_eq_true,beq_iff_eq]
     split
@@ -374,7 +394,7 @@ private theorem resolveResult (h : Frame.StaticWord.Hint) (path op ctx) : Result
   cases h <;> first | trivial | exact Result.syntaxError _ _
 
 private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, Result path (read i)) :
-    Result path (applyWord cast? path t n read) := by
+    Result path (applyWord path t n read) := by
   have all_ (xs : List (Fin n)) : Result path (xs.mapM read) := by
     induction xs with
     | nil => trivial
@@ -382,23 +402,13 @@ private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, 
       rw [List.mapM_cons]
       exact (ok h).bind (fun _ _ => ih.bind (by intros; trivial))
   unfold applyWord
-  cases cast?
-  case some r =>
-    simp only
-    split
-    · apply (ok _).bind
-      intro _ _
-      unfold Frame.StaticWord.Conversion.apply
-      split <;> first | exact outputResult .. | exact checkResult ..
-    · exact Result.syntaxError _ _
-  simp only
   split
   · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
   · apply (all_ _).bind; intro xs _; dsimp only
     cases includes t.text xs <;> first | exact Result.syntaxError _ _ | trivial
 
 private theorem callResult {args : Array Expr} {read : Fin args.size → Except String Int}
-    (input : ∀ i, Result path (read i)) : Result path (applyCall books cast? path op args read) := by
+    (input : ∀ i, Result path (read i)) : Result path (applyCall books path op args read) := by
   unfold applyCall
   split
   · exact Mask.result input
@@ -444,11 +454,24 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     exact binaryResult ..
   | case5 op args ih =>
     rw [plan]
-    simp only [call,child]
+    simp only [call, child]
+    cases books.conversion? op
+    case some c =>
+      simp only
+      split
+      · dsimp only
+        split
+        · exact Result.syntaxError _ _
+        · apply (ih ⟨0, by omega⟩ _).bind
+          intro _ _
+          unfold Frame.StaticWord.Conversion.apply
+          split <;> first | exact outputResult .. | exact checkResult ..
+      · exact Result.syntaxError _ _
+    simp only
     apply (resolveResult ..).bind
     intro r _
     have input (i : Fin args.size) :
-        Result path (memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.conversion? op) op r i))) := by
+        Result path (memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext op r i))) := by
       unfold memberLimit
       split
       · exact (ih i _).bind fun _ _ => checkRepResult ..

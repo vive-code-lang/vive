@@ -29,7 +29,8 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
 
 @[specialize] private def writes {m} [Monad m] (builtin : String → Nat → m Bool) : Expr → m Bool
   | .call t args => do
-    unless ← builtin t.text args.size do return true
+    unless t.role matches .integer _ do
+      unless ← builtin t.text args.size do return true
     for arg in args do
       if ← writes builtin arg then return true
     return false

@@ -33,6 +33,11 @@ private theorem pieces (xs : List Char) (b : Char) (buf : List Char) (acc : List
 
 theorem words_no_eof (s : String) : "<eof>" ∉ words s := by
   unfold words
+  split
+  · simp only [List.mem_singleton]
+    intro eq
+    subst s
+    contradiction
   intro mem
   obtain ⟨cs,hit,eq⟩ := List.mem_map.mp mem
   have e := congrArg String.toList eq
@@ -57,11 +62,29 @@ private theorem part (ok : t.text ≠ "<eof>") (mem : u ∈ Frame.selectorParts 
   · obtain rfl := List.mem_singleton.mp mem
     exact ok
 
+private theorem push_all (xs : List Token) (out : Array Token) :
+    (xs.foldl Array.push out).toList = out.toList ++ xs := by
+  induction xs generalizing out with
+  | nil => simp
+  | cons t ts ih => rw [List.foldl_cons, ih]; simp
+
+theorem split_order (ts : Array Token) :
+    (Frame.splitOperands ts).toList = ts.toList.flatMap Frame.selectorParts := by
+  have step (xs : List Token) (out : Array Token) :
+      (xs.foldl (fun acc t => (Frame.selectorParts t).foldl Array.push acc) out).toList =
+        out.toList ++ xs.flatMap Frame.selectorParts := by
+    induction xs generalizing out with
+    | nil => simp
+    | cons t ts ih => rw [List.foldl_cons, ih, push_all]; simp
+  unfold Frame.splitOperands
+  rw [← Array.foldl_toList, step]
+  rfl
+
 theorem operands {ts : Array Token} (ok : ∀ t ∈ ts.toList, t.text ≠ "<eof>") :
     ∀ t ∈ (Frame.selectOperands ts).toList, t.text ≠ "<eof>" := by
   unfold Frame.selectOperands
   split
-  · rw [List.toList_toArray]
+  · rw [split_order]
     intro t hit
     obtain ⟨s,mem,selected⟩ := List.mem_flatMap.mp hit
     exact part (ok _ mem) selected
