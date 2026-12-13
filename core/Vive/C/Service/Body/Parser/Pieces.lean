@@ -46,15 +46,15 @@ def effect (vs : Vars) : Parse Prefix
   | .name "vv_owner_drop" :: .symbol "(" :: ts => do
     let (src,ts) ← pointer vs ts
     toClose (.drop src) ts
-  | .name "vive_swap_banks" :: .symbol "(" :: ts => do
+  | .name "vv_rt_swap_banks" :: .symbol "(" :: ts => do
     let (i,.symbol "," :: ts) ← bank ts | none
     let (j,ts) ← bank ts
     toClose (.swap i j) ts
-  | .name "vive_save" :: .symbol "(" :: ts => do
+  | .name "vv_rt_save" :: .symbol "(" :: ts => do
     let (i,.symbol "," :: ts) ← bank ts | none
     let (x,ts) ← expression ts
     toClose (.save i x) ts
-  | .name "vive_forget_saved" :: .symbol "(" :: ts => do
+  | .name "vv_rt_forget_saved" :: .symbol "(" :: ts => do
     let (i,ts) ← bank ts
     toClose (.erase i) ts
   | .name "vive_channel_close" :: .symbol "(" :: ts => do
@@ -87,7 +87,7 @@ private def argument (vs : Vars) (func : String) (ts : Tokens) : Option (Request
     if let .name "NULL" :: ts := ts then return (.receive wait none,ts)
     let (i,ts) ← pointer vs ts
     return (.receive wait (some i),ts)
-  | "vive_restore" =>
+  | "vv_rt_restore" =>
     let (i,.symbol "," :: ts) ← bank ts | none
     let (j,ts) ← pointer vs ts
     return (.restore i j,ts)
@@ -101,7 +101,7 @@ private def argument (vs : Vars) (func : String) (ts : Tokens) : Option (Request
   | _ => none
 
 def request (vs : Vars) : Parse Request
-  | .name "vive_branch" :: ts => some (.branch,ts)
+  | .name "vv_rt_branch" :: ts => some (.branch,ts)
   | .name fn :: .symbol "(" :: ts => do
     let (k,.symbol ")" :: tail) ← argument vs fn ts | none
     return (k,tail)

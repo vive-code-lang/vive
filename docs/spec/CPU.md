@@ -1,6 +1,6 @@
 # Using and upgrading the CPU profiles
 
-Start with the [package guide](../../core/design/packages.md) to build a program, library or test. A package can combine braced Surface modules, indented logical procedures and physical Core procedures. Core checks the selected declarations together. For a native build, the compiler emits C and invokes the host toolchain. An exported entry must satisfy the host ABI as well as the language rules. [Surface CPU rules](../../surface/spec/SPEC.md#typed-cpu-programs) · [Core CPU rules](../../core/spec/SPEC.md#typed-cpu-programs)
+Start with the [package guide](../../core/design/packages.md) to build a program, library or test. A package can combine Surface functions and physical Core procedures. Core checks the selected declarations together. For a native build, the compiler emits C and invokes the host toolchain. An exported entry must satisfy the host ABI as well as the language rules. [Surface CPU rules](../../surface/spec/SPEC.md#typed-cpu-programs) · [Core CPU rules](../../core/spec/SPEC.md#typed-cpu-programs)
 
 ## Supported targets
 
@@ -24,17 +24,25 @@ The [Python wheel guide](../../python/README.md) lists the hosts on which you ca
 
 ## Compatibility policy
 
-Pin the compiler and standard library to a Git revision for a reproducible release. Keep `vive.toml` and `vive.lock` together. Record the paired edition and contract revision, target, flags, native grants and dependency revisions. The lock captures dependency selections. An editable dependency's contents come from its working tree.
+**A later Vive 1.x compiler and matching standard library must build every valid program from every earlier 1.x release unchanged.** With the same supported target, application dependencies, grants and inputs, the program's observable behavior must satisfy the earlier contract. This covers features introduced after 1.0 too. For example, a program first accepted in 1.2 must keep working in 1.3.
+
+The promise covers documented CPU source in Surface and handwritten Core, standard imports, package declarations and supported host interfaces. A [package](../../core/design/packages.md#choose-a-language-and-compiler-release) declares `language = "1"` independently of its version and optional minimum compiler release. Standalone files use major 1. [Migrate draft sources](../migration.md) before adopting 1.x.
+
+- **Patch releases** correct bugs within the documented contract. For a soundness fix, name the violated rule. A fix that rejects valid source is breaking.
+- **Minor releases** may extend the language and library while preserving earlier programs. Deprecation cannot require a source edit.
+- **Major releases** may require migration. Record breaking changes in the [paired references](README.md) with [migration instructions](CHANGES.md).
+
+Experimental features require explicit opt-in and are identified when introduced. A stable feature cannot be reclassified as experimental during 1.x. Timing and unspecified scheduling choices can vary. For nondeterministic programs, each outcome must remain within the earlier contract.
 
 | Boundary | What to review during an upgrade |
 | --- | --- |
-| Source | An additive change preserves the meaning of supported programs. A breaking change to syntax, authority, lifetime, value interpretation or observable behavior needs a new edition, contract revision and [migration instructions](CHANGES.md). An editorial correction can retain both numbers. |
-| Public procedure | Compare qualified names, type parameters, requirements, access modes, exit payloads, loan origins and effects. Use `./vive package interface DIR` for a package or the [signature query](../../surface/EDITING.md) for a declaration. A new implementation must satisfy its published contract. |
-| Native ABI | Ship the generated header and matching library together. An ABI-compatible update preserves public symbols, object layout and calling convention. Regenerate client declarations when those change. Internal worker names and frames belong to the compiler. |
+| Source | New syntax and declarations must preserve existing name resolution, dispatch, inferred types, numeric widths and compile-time generation. An added keyword, competing implementation, required interface member or case in an exhaustive variant can break existing callers. |
+| Public procedure | Preserve labels, defaults, ordered fields, generic requirements, exit payloads, loan origins, cleanup and visible writes, including partial writes before refusal. Accept all earlier inputs and ownership states without requiring extra effects, waits, permissions or provider trust. Compare [checked signatures](../../surface/EDITING.md) and [package promises](../../core/design/packages.md#pin-a-public-promise). |
+| Native ABI | Preserve specified public layouts, symbols, calling conventions and wire values. Ship generated headers and bindings with their matching library. Internal worker names and frames may change. |
 | Packages and caches | Rebuild compiled `.vpkg` archives and native clients for the chosen compiler and target after an incompatible change. Treat an archive as trusted compiler output. Regenerate caches and intermediate files across incompatible revisions. |
 | Persistent data | Specify byte order, widths, tags, validation and migration in the application codec. An in-memory `repr C` object includes target-specific padding. Test the new reader against data written by the previous release. |
 
-If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, qualify the intended declaration or give explicit argument types. At a public boundary, make `val`, `edit`, `take` and returned origins clear in the signature. Review the final application's native grants whenever the selected providers change.
+If an upgrade makes an existing call ambiguous or requires another annotation, report it as a compatibility regression. For a reproducible build, pin the compiler and matching library revision. Keep `vive.toml` and `vive.lock` together and record the target, flags, grants and dependency revisions. When upgrading the toolchain, refresh lock entries for bundled dependencies. An editable dependency's contents come from its working tree.
 
 ## Release checks
 
@@ -51,6 +59,18 @@ If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, 
 5. Run the [affected Core and reader checks](README.md#normal-commands) and exercise your application on the destination host. For a storage service, test journal recovery and concurrent commits across the upgrade. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) shows how to check those outcomes independently of timing.
 
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
+
+### Replay unchanged 1.x source
+
+First [compare standard library declarations](../../core/design/packages.md#compare-standard-library-releases) with the preceding 1.x release. Then run the [1.0 clients](../../core/tests/integration/compatibility/1.0/check.py) on the candidate compiler.
+
+```sh
+python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner source-1.0-wrong-backing
+```
+
+The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The two rejection cases protect a linear obligation and a loan origin.
+
+Keep these sources and expected observations unchanged. For each minor release, add a sibling directory for its new features and register its clients alongside the earlier ones. A finite corpus can expose a regression. Passing it does not establish compatibility for every valid program.
 
 ### Replay selected CPU clients
 

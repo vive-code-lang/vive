@@ -29,8 +29,9 @@ def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
     | none,none => pure .counter
   let test ← label loop.test
   let body ← loop.body.elim (pure (test+1)) label
+  let advance ← label loop.advance
   return ⟨← operands.word loop.first, ← operands.index loop.limit, ← operands.index loop.index,
-    test,body,← label loop.advance,← label loop.stop,delivery⟩
+    test,body,if loop.inclusive then advance+1 else advance,← label loop.stop,delivery,loop.inclusive⟩
 
 def CheckedRange (s : Order.Program) (width : Nat) (loop : Surface.Frame.CountLoop) : Prop :=
   ∃ r, resolve s.script loop = .ok r ∧ Valid r s width

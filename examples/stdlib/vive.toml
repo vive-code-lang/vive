@@ -1,4 +1,5 @@
 [package]
+language = "1"
 name = "stdlib_examples"
 version = "1"
 

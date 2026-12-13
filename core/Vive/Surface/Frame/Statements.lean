@@ -206,6 +206,9 @@ private def compileBody (contents : Compile Unit) (resume? : Option String := no
       mark start st.failureLabel
       for n in l.clearFailure do emit start ["clear",n]
       emit start ["return","err"]
+    for (site,label) in (← get).faults do
+      mark site label
+      emit site ["fault"]
   return ⟨returned,returned && continues⟩
 
 private inductive StoreForm where
@@ -331,7 +334,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let values := members.valueNames? shapes calls logical
-  let values? := if shapes.usesSelectors reserved then shapes.withSelections calls values types {} else values
+  let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
@@ -341,7 +344,6 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)
-    missingTypes := members.queries
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
   s.checkMembers

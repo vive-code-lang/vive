@@ -68,13 +68,15 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     let s ← get
     if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
-  | .forwarded token | .bind token false => bindLocal token ty
+  | .bind token false => writablePlace token
+  | .forwarded token => outputPlace token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .temporary => pure none
   | .place name | .word name => placeType name
   | .bind t true => do return (← get).placeTypes.named[t.text]?
-  | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
+  | .bind t false => nameType t.text
+  | .forwarded t => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
 
 private structure Residents where
   rows : Array ResidentRow := #[]
@@ -220,7 +222,7 @@ private structure SuppliedInputs where
   owners : Array TemporaryOwner
 
 private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
-    (args : Array Expr) (hints : Std.HashMap String String) : Compile SuppliedInputs := Observe.group do
+    (args : Array Expr) (hints : Std.HashMap String String) (complete := false) : Compile SuppliedInputs := Observe.group do
   let mut owners : Array TemporaryOwner := #[]
   let mut residents : Residents := {}
   let mut names : Std.HashMap String String := {}
@@ -241,6 +243,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       saved := {}
     a := ((← get).bufferWindows.cut? f.type a).getD a
     let (arg,mode) := inputOperand a
+    -- An unspecified physical input lends storage, including writeback.
+    if complete && callee.mode f == .frame then
+      if let .name n := a then
+        names := names.insert f.name (← resolve n.text)
+        continue
     let bits := (← bitField? bindingType a).isSome
     let range := if bits then none else some arg
     let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
@@ -286,16 +293,18 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     else pure none
     let v ← if let some n := temporary then pure n
       else eval.callInput t callee f a arg mode hint
-    let copyWord ← if callee.logical || f.byValue || !mode.isEmpty then pure false
+    let copyWord ← if complete || callee.logical || f.byValue || !mode.isEmpty then pure false
       else match f.type with
         | some ty => pure (ty == "word")
         | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
     let mut snap? := none
-    if mode.isEmpty && i < last && !(← get).calls.parameters.isEmpty then
-      if let some ty := (← placeType v).filter (← get).calls.abstractInput then
-        let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
-        changes := some edits
-        if i < edits.getD (some v) 0 then snap? := some ty
+    if mode.isEmpty && i < last && (f.byValue || !(← get).calls.parameters.isEmpty) then
+      if let some ty ← placeType v then
+        if f.byValue && !(← get).isScalar ty then snap? := some ty
+        else if (← get).calls.abstractInput ty then
+          let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
+          changes := some edits
+          if i < edits.getD (some v) 0 then snap? := some ty
     let value ← if copyWord || snap?.isSome then Observe.read v do
       let tmp ← freshSlot (snap?.getD "word")
       emit arg.site [if copyWord then "set" else "dup",tmp,v]
@@ -489,92 +498,66 @@ private def operandProjection? (target : Token) (arg : CallOperand) : Compile (O
   if (← byteProjection? expr).isSome then return some (name,expr)
   return none
 
-/-- A frame call uses the callee's modes. Match explicit markers and
-    indexed residents after expanding any forwarded positions. -/
-def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArguments := Observe.group do
-  let mut args ← syntaxP (scopedCallOperands (← get).operand)
-  let mut callee? := none
-  let mut formals := #[]
-  let projections ← args.filterMapM fun a => operandProjection? target a.value
-  let buffers := (← get).bufferWindows
-  let known ← lookupCall target
-  if known.any (bindsFrameInputs buffers args) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
-      args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
-    let some c := known | problem target "call modes, named operands and indexed edits require a visible signature"
-    formals := c.frame.formals.toArray
-    args ← frameResidents target args c buffers
-    unless args.length == formals.size do problem target "supply every frame position for this call"
-    callee? := some c
+/-- An opaque or grouped Core frame has no expanded input roles.
+    Its operands are places and optional window coordinates. -/
+private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : List FrameActual) : Compile CallArguments := do
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
   let mut saved : WindowCaptures := {}
   let mut actuals := #[]
-  let mut residents : Residents := {}
-  for ⟨mode,arg,_⟩ in args do
-    if let some mark := mode then
-      let f := formals[actuals.size]!
-      let declared := callee?.get!.mode f
-      unless mark.text == declared.argument || mark.text == declared.parameter do
-        problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
+  for ⟨_,arg,_⟩ in args do
     edits := edits - arg.edits
-    let mut arg := arg
-    if let .resident (.window root _ first count) := arg then
-      if (← heldDescriptor? root).isSome then
-        arg := .window (← eval.valuePlace root) first count
-        if mayEdit root then saved := {}
-    let actual ← match arg with
-      | .place name | .window name .. => do
-        if let some expr := projections.lookup name then
-          let expected := formals[actuals.size]!.type
-          let edit := (expected.bind (← get).calls.storageType?).any (·.isExclusiveView)
-          eval.value (if edit then .unary {target with text := "edit"} expr else expr) none expected
-        else pure name
-      | .resident .. => pure ""
     match arg with
-    | .place _ => actuals := actuals.push actual
-    | .window _ first count =>
-      let width := windowCount (.name (target.toSite.token actual)) actual count
-      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved
+    | .place n => actuals := actuals.push n
+    | .window root first count =>
+      let width := windowCount (.name (target.toSite.token root)) root count
+      let (value,next) ← windowActual eval.coordinateInput root first width (edits > 0) saved
       saved := next
       actuals := actuals.push value
-    | .resident e =>
-      let c := callee?.get!
-      let f := formals[actuals.size]!
-      let mode := c.mode f
-      let (operand,mark) := inputOperand e
-      let shared := mark == "&" && f.type.any (·.startsWith "ref<")
-      let marker := if shared then "&" else mode.argument
-      let selected := if shared then operand else e
-      let sibling := (shared || ((e matches .window ..) && marker.isEmpty)) &&
-        (formals.toList.zip args).any fun (other,input) => c.mode other == .edit && match input.value with
-          | .resident row =>
-            let (place,mode) := inputOperand row
-            (!shared || mode != "&") && sharesResident selected place shared
-          | _ => false
-      if (mark == "&" && !sibling) || ((mode == .read || mode == .value) && (← get).isScalar (f.type.getD "word")) then
-        let v ← eval.callInput target c f e operand mark (c.inputHint f)
-        let v ← if mark.isEmpty then hold e v (edits > 0) else pure v
-        actuals := actuals.push v
-        if mayEdit e then saved := {}
-        continue
-      if let some view ← windowOperand? target c f marker selected eval.coordinateInput then
-        actuals := actuals.push view
-        if mayEdit e then saved := {}
-        continue
-      unless marker == "edit" || sibling do
-        problem target s!"{f.name} must be an edit input to select a resident"
-      let (next,bounds) ← residents.add eval.coordinateInput target c f selected marker (edits > 0) saved
-      residents := next
-      saved := bounds
-      actuals := actuals.push f.name
-  if residents.rows.isEmpty then return .places actuals.toList
-  let c := callee?.get!
-  let paths := actuals.toList.map (← get).path
-  let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip paths)
-  let outputs := c.successResults.map fun f => Destination.place (names.get! f.name)
-  let places ← widenFrameInputs target.toSite c actuals.toList
-  let c ← inferResultStorage residents target c names (some outputs.toArray) none
-  declareCallOutputs target c c.frame.formals actuals.toList
-  let bound ← places.mapM resolveArgument
+    | .resident _ => problem target "computed arguments require an expanded signature"
+  return .places actuals.toList
+
+def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArguments := do
+  let args ← syntaxP (scopedCallOperands (← get).operand)
+  let known ← lookupCall target
+  let buffers := (← get).bufferWindows
+  let projections ← args.filterMapM fun a => operandProjection? target a.value
+  let selected := !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
+    args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..))
+  let some c := known | do
+    if selected then problem target "call modes, named operands and indexed edits require a visible signature"
+    return ← Observe.group (eval.opaqueFrame target args)
+  unless selected || bindsFrameInputs buffers args c ||
+      (c.frame.entry.length == c.frame.formals.length && args.any (fun a => a.value.edits != 0)) do
+    return ← Observe.group (eval.opaqueFrame target args)
+  let args ← frameResidents target args c buffers
+  let formals := c.frame.formals
+  unless args.length == formals.length do problem target "supply every frame position for this call"
+  for a in args, f in formals do
+    if let some mark := a.mode? then
+      let declared := c.mode f
+      unless mark.text == declared.argument || mark.text == declared.parameter do
+        problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
+  if projections.isEmpty && args.all (fun a => a.value matches .place _) then
+    return ← eval.opaqueFrame target args
+  let mut inputs := #[]
+  let mut outputs := #[]
+  for ⟨_,arg,_⟩ in args, f in formals do
+    if f.live then
+      let parent? := match arg with
+        | .place n | .window n .. => projections.lookup n
+        | .resident .. => none
+      inputs := inputs.push (c.frameInput target.toSite f arg parent?)
+    else
+      let .place n := arg | problem target s!"{f.name} requires a vacant place"
+      outputs := outputs.push (f.name,n)
+  let ⟨places,windows,residents,_⟩ ← eval.captureInputs target c inputs {} true
+  let names := outputs.foldl (fun m (k,v) => m.insert k v) places
+  let actuals := formals.map fun f => windows.getD f.name (names.get! f.name)
+  if residents.rows.isEmpty then return .places actuals
+  let dests := c.successResults.map fun f => Destination.place (names.get! f.name)
+  let c ← inferResultStorage residents target c names (some dests.toArray) none
+  declareCallOutputs target c formals actuals
+  let bound ← actuals.mapM resolveArgument
   return .editor (← residents.operation target c bound)
 
 end Expressions

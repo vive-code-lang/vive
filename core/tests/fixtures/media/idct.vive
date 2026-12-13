@@ -16,7 +16,7 @@ places: word
 namespace jpeg
 
 private fn pixel(edit value, precision)
-  scale = Word(1) << (precision & 63)
+  scale = word(1) << (precision & 63)
   pixel = value +% (scale >> 1)
   if pixel < scale
     value = pixel

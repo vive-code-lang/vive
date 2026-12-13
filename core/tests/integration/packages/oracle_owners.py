@@ -13,11 +13,11 @@ def owned_provider_package(tmp):
     bag.mkdir(); client.mkdir()
     shutil.copy(fixtures/'peer/fixture/bag.vive',bag/'bag.vive')
     shutil.copy(fixtures/'application.vive',client/'application.vive')
-    (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'
+    (bag/'vive.toml').write_text('[package]\nlanguage="1"\nname="defs"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'
         +module('bag',surface=['bag.vive']))
     cache=tmp/'bag-cache'
     invoke(bag, cache, 'pack', '-o', tmp/'bag.vpkg')
-    (client/'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\ndefs={artifact="../bag.vpkg"}\n'
+    (client/'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n[dependencies]\ndefs={artifact="../bag.vpkg"}\n'
         +module('application',surface=['application.vive'])+'[exports]\n"application.run"="vive_run"\n')
     out = client / 'bag.so'
     invoke(client, cache, 'build', '-o', out)
@@ -42,7 +42,7 @@ def borrowed_deque_package(tmp):
         pkg.mkdir()
 
     def base(p):
-        return f'[package]\nname="{p.name}"\nversion="1"\n'
+        return f'[package]\nlanguage="1"\nname="{p.name}"\nversion="1"\n'
 
     shutil.copy(ROOT / "surface/std/deque.vive", queue / "deque.vive")
     (queue / "vive.toml").write_text(base(queue) + module("std.deque", surface=["deque.vive"])
@@ -85,7 +85,7 @@ implements step(parent,spare,cursor) {
     # One package places the private scratch Result outside the issuer's
     # file and resolves the Core implementation after the issuer is checked.
     together = tmp / "together.toml"
-    together.write_text('[package]\nname="together"\nversion="1"\n[dependencies]\nstd={modules=["deque_into_iter"]}\n'
+    together.write_text('[package]\nlanguage="1"\nname="together"\nversion="1"\n[dependencies]\nstd={modules=["deque_into_iter"]}\n'
         + module("std.deque", surface=["deqs/deque.vive"])
         + module("pair", interface="pair/api.vive", core=["pair/call.vive"], surface=["pair/body.vive"])
         + module("borrowed", surface=["borrowed/client.vive"]))

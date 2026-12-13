@@ -125,7 +125,7 @@ def layout_origins(work):
     library = package(work, "layout", "import sub/owner.vive\n")
     (library / "sub").mkdir()
     client = package(work, "nested", "")
-    (client / "vive.toml").write_text('[package]\nname="layout"\nversion="1/sub"\n[dependencies]\nlayout="../layout"\n')
+    (client / "vive.toml").write_text('[package]\nlanguage="1"\nname="layout"\nversion="1/sub"\n[dependencies]\nlayout="../layout"\n')
     # A version suffix must never act as a directory in another package.
     for file, grant in (("owner", ""), ("peer", "open in peer.vive ")):
         (library / "sub/owner.vive").write_text(f"private record Row {grant}value:word\n")
@@ -139,7 +139,7 @@ def layout_origins(work):
     (library / "sub/owner.vive").write_text("private record Row open in peer.vive value:word\n")
     relay = package(work, "relay", "fn marker() -> n:word = 1\n", library.name)
     invoke(relay, "pack", "-o", str(work / "relay.vpkg"))
-    (client / "vive.toml").write_text('[package]\nname="layout"\nversion="1"\n[dependencies]\nrelay="../relay.vpkg"\n')
+    (client / "vive.toml").write_text('[package]\nlanguage="1"\nname="layout"\nversion="1"\n[dependencies]\nrelay="../relay.vpkg"\n')
     (client / "sub").mkdir()
     (client / "peer.vive").rename(client / "sub/peer.vive")
     (client / "lib.vive").write_text("import sub/peer.vive\n")

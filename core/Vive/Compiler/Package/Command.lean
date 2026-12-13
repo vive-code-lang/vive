@@ -10,6 +10,7 @@ import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
+import Vive.Compiler.Package.SourceContract
 import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
@@ -194,10 +195,10 @@ private structure NameQueries where
   types : List String
   members : List (Ty × String)
 
-private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQueries) : NameQueries := Id.run do
+private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls := expanded.calls
-  let mut types := expanded.types
+  let mut calls : Std.HashSet String := {}
+  let mut types : Std.HashSet String := {}
   let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
@@ -213,15 +214,13 @@ private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQuerie
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         calls := calls.insert name
-      for name in d.missingTypes?.getD [] do
-        types := types.insert name
       for member in d.memberLookups?.getD [] do
         members := members.insert member
   return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
 
 def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
-  let queries := result.nameQueries result.expanded
-  let ⟨result,_,paths,prepared,_,localFiles,expanded⟩ := result
+  let queries := result.nameQueries
+  let ⟨result,_,paths,prepared,_,localFiles,missing⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
@@ -231,7 +230,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson queries.modules),("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("missingTemplates",toJson expanded.templates.toList),
+    ("missingTemplates",toJson missing.toList),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
@@ -256,6 +255,10 @@ private def planRequest (input output : String) : IO SelectedPlan := do
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
   let data ← match mode with
     | "admit" => admitRequest input output
+    | "source-contract" => do
+      let r : SourceRequest ← read input
+      let admitted ← admitSources r [] []
+      IO.ofExcept (SourceContract.describe admitted)
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits
@@ -362,7 +365,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|source-contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

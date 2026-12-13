@@ -1,0 +1,4 @@
+resource Ticket number:word
+pub fn settle(take t:Ticket, paid:bool) -> t
+  guard paid
+  return move t

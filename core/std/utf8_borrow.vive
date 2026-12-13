@@ -29,7 +29,7 @@ namespace
 
 private fn borrow_boundary data first stop pos -> result
   if pos == first || pos == stop return 1
-  if (Word(data[pos]) & 192) == 128 return 0
+  if (word(data[pos]) & 192) == 128 return 0
   return 1
 
 namespace utf8_borrow

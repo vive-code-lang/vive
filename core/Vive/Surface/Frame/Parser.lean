@@ -30,17 +30,18 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolve n.text
+  let s ← get
+  unless s.cursor.hasPlace n.text || s.types.contains (place.takeWhile (· != '.')) do
+    syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'. Bind a new local with ':=' or declare it with 'let'."
   if let some why ← readOnlyReason? place then
     syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
-  unless (← get).outer.isEmpty do captureUse place .edit
+  unless s.outer.isEmpty do captureUse (place.takeWhile (· != '.')) .edit
   return place
 
-/-- An implicit assignment names one place throughout the procedure. A lexical
-    binding shadows that place. Core checks its occupancy at every join. -/
-def bindLocal (n : Token) (ty : String) : Compile String := do
-  let dst ← writablePlace n
-  if n.text.contains '.' || (← get).cursor.hasPlace n.text then return dst
-  implicitLocal n dst ty
+/-- Packed reads and named results can supply a new lexical destination. -/
+def outputPlace (n : Token) (ty : String) : Compile String := do
+  if (← get).cursor.hasPlace n.text || n.text.contains '.' then writablePlace n
+  else declare n ty
 
 /-- Once a place is resolved, its physical root may be shadowed in the
     current scope. Only source names go through lexical lookup. -/
@@ -78,12 +79,9 @@ def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
   let qualifier := (st.logical.map (·.qualifier)).getD ""
-  let target ← liftM <| st.calls.resolveTarget st.shapes st.signature qualifier name
-  if !target.missingCalls.isEmpty then
-    modify fun s => {s with missingCalls := s.missingCalls.insertMany target.missingCalls}
-  if let some ty := target.missingType? then
-    modify fun s => {s with missingTypes := s.missingTypes.insert ty}
-  return target.name
+  let (target,missing) := st.calls.resolveTarget qualifier name
+  if let some key := missing then rememberMiss key
+  return target
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do

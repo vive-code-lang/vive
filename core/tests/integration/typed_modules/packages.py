@@ -17,6 +17,7 @@ def packages(work):
     provider.mkdir()
     shutil.copy(HERE / 'store.vive', provider / 'store.vive')
     (provider / 'vive.toml').write_text('''[package]
+language="1"
 name="store"
 version="1"
 [dependencies]
@@ -34,6 +35,7 @@ surface=["store.vive"]
     shutil.copy(places, app / places.name)
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
+language="1"
 name="app"
 version="1"
 [dependencies]
@@ -64,6 +66,7 @@ core=["places.vive"]
     index.mkdir()
     shutil.copy(HERE / 'std_map.vive', index / 'index.vive')
     (index / 'vive.toml').write_text('''[package]
+language="1"
 name="index"
 version="1"
 [dependencies]
@@ -79,6 +82,7 @@ surface=["index.vive"]
     source = mixed / 'mixed.vive'
     shutil.copy(HERE / source.name, source)
     (mixed / 'vive.toml').write_text('''[package]
+language="1"
 name="mixed"
 version="1"
 [[module]]

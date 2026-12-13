@@ -105,8 +105,6 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
   let ty ← typeFor e
   return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
 
-def wordConstructor (name : String) := name == "Word" || name == "word"
-
 def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=
   match shapes.scalar? ty with
   | some (.fp p) => some p
@@ -118,8 +116,11 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (bound : String → m Bool) (name : String) : m (Option String) := do
-  let ty := if shapes.fixedInteger name then some name
-    else shapes.floatName? name <|> if wordConstructor name then some "word" else none
+  let ty := match shapes.scalar? name with
+    | some (.integer _) | some .octet => some name
+    | some (.fp p) => some p.spelling
+    | some .word => some "word"
+    | _ => none
   if ty.isSome && (← bound name) then return none
   return ty
 
@@ -174,25 +175,33 @@ def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
 def signedLiterals (a b : Expr) :=
   (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)
 
-def numericAtom (e : Expr) := integerAtom e || (decimalAtom? e).isSome
+/-- A typed operand fixes the arithmetic width of its subtree. Counts
+    constrain only the shift distance, even when the data is a literal. -/
+def contextualInteger : Expr → Bool
+  | .literal .. => true
+  | .unary op x => (op.text == "~" || op.text == "-") && contextualInteger x
+  | .binary op x y =>
+    contextualInteger x && ((IntegerOp.shift? op.text).isSome || (commonArithmetic op.text && contextualInteger y))
+  | .call {text := "if word", ..} ⟨[_,a,b]⟩ => contextualInteger a && contextualInteger b
+  | _ => false
 
 private def untyped : Expr → Bool
-  | .literal .. | .boolean .. | .unary _ (.literal ..) => true
-  | _ => false
+  | .boolean .. => true
+  | e => contextualInteger e
 
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     (left right : String) (widen := true) : String := Id.run do
-  let known (e : Expr) (ty : String) :=
-    if untyped e then none else some (if ty == "bool" then "word" else ty)
-  -- Preserve the left domain when two representations have equal bounds.
-  let (b,a) ← if widen then
-      shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
-    else pure (right,left)
-  -- A typed peer takes precedence over a literal's inferred width.
-  if shapes.fixedInteger a && (!integerAtom lhs || integerAtom rhs) then return a
-  if !widen && !integerAtom lhs && shapes.isWord a then return a
-  if shapes.fixedInteger b && (!integerAtom rhs || integerAtom lhs) then return b
-  return (shapes.floatPair? a b).getD "word"
+  if left == "word" && right == "word" then return "word"
+  let a := untyped lhs
+  let b := untyped rhs
+  if widen && !a && !b then
+    let x := if left == "bool" then "word" else left
+    let y := if right == "bool" then "word" else right
+    if (shapes.widening? y x).isSome then return x
+    if (shapes.widening? x y).isSome then return y
+  if (!a || b) && shapes.fixedInteger left then return left
+  if (!b || a) && shapes.fixedInteger right then return right
+  return (shapes.floatPair? left right).getD "word"
 
 def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
   (shapes.integerDomain? ty).any (·.rep.signed)
@@ -208,29 +217,25 @@ def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   | none => "word"
   | some peer => if untyped e then peer else ty
 
-/-- A conditional or extremum keeps word promotion when both inputs fit.
-    Selecting floats needs ambient arithmetic only for an extremum. -/
+/-- A conditional or extremum selects in the common operand type.
+    Only untyped arms can inherit their destination's width. -/
 def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b : Expr)
-    (x y : String) : Option String := do
+    (x y : String) (context : Option String := none) : Option String := do
   if floating then
     if let some ty := shapes.floatPair? x y then return ty
-  let ty := shapes.operandType a b x y
-  guard (shapes.canBeNegative ty)
-  return ty
+  if let some ty := context.filter shapes.fixedInteger then
+    if contextualInteger a && contextualInteger b then return ty
+  (some (shapes.operandType a b x y)).filter shapes.fixedInteger
 
-/-- Test the evaluated operand before word promotion erases its domain. -/
-def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (source : Option String) : Bool :=
-  if let some n := value.toNat? then (shapes.integerDomain? target).any (·.contains n)
-  else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
-
-/-- Select the typed Core operation when either operand is fixed-width.
-    A typed shift count never changes the representation of word data. -/
+/-- Select a typed operation from the data operands, then the context.
+    A fixed-width count can require conversion even for word data. -/
 def RecordShapes.fixedOperation? (shapes : RecordShapes) (op : String)
-    (left right : Option String) : Option String :=
-  if left.any shapes.fixedInteger then left
-  else if right.any shapes.fixedInteger then
-    if (IntegerOp.shift? op).isSome && left.any shapes.isWord then left else right
-  else none
+    (left right target : Option String) : Option String :=
+  if (IntegerOp.shift? op).isSome then
+    let data := left <|> target
+    if right.any shapes.fixedInteger then some (data.getD "word")
+    else data.filter shapes.fixedInteger
+  else (left <|> right <|> target).filter shapes.fixedInteger
 
 /-- Counts at or above the width have the same checked refusal.
     Masked shifts observe only the residue. -/

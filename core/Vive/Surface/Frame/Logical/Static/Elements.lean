@@ -1,31 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Binding
 
-/-! Expand inline static selectors into ordered operands and retain the
-    collection names used by block and inline selectors. -/
+/-! Expand inline static selectors into ordered operands. -/
 namespace Vive.Surface.Frame.Logical.Static
-
-structure Expanded where
-  tokens : Array Token
-  queries : Std.HashSet String := {}
-
-def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
-  {w with queries := w.queries.insertMany seen}
-
-/-- Retain name selections made by an initializer or a test even
-    when none of its tokens survive expansion. -/
-def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSet String :=
-  if codes.observe?.isNone then {} else
-  let expression := fun start => CodeScope.queries codes [] (selectOperands (ts.extract start first)) {}
-  match FamilyDirective.operation ts i with
-  | "if" => expression (i+2)
-  | "let" => expression (FamilyDirective.bindingHead ts i).1
-  | "else" => {}
-  | _ =>
-    let selector := ts.extract (i+2) first
-    if selector.any (·.text == "..") then CodeScope.queries codes [] (selectOperands selector) {}
-    else codes.observe ts[first-1]!.text {}
-
 namespace Elements
 
 /-- Each row supplies one parenthesized expression. Its nested readers
@@ -52,25 +29,24 @@ def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
   return (f,first,stop)
 
 def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
-    (acc : Expanded) : Except String Expanded := do
+    (acc : Array Token) : Except String (Array Token) := do
   if live : i+1 < ts.size then
     match elementClose? ts i with
-    | none => walk tables path ts (i+1) {acc with tokens := acc.tokens.push ts[i]}
+    | none => walk tables path ts (i+1) (acc.push ts[i])
     | some close =>
       let (f,first,stop) ← read tables path ts i close
       let cells := emit ts[i].toSite f (ts.extract first stop)
-      let queries := observations tables.codes ts i (first-1)
-      walk tables path ts (max (i+1) stop) (({acc with tokens := acc.tokens ++ cells} : Expanded).merge queries)
+      walk tables path ts (max (i+1) stop) (acc ++ cells)
   else return acc
 termination_by ts.size-i
 decreasing_by all_goals omega
 
 /-- Read a surviving logical row before its enclosing static bindings
     go out of scope. The marker belongs only to the operand reader. -/
-def row (tables : Family.Scope) (path : String) (ts : Array Token) : Except String Expanded :=
+def row (tables : Family.Scope) (path : String) (ts : Array Token) : Except String (Array Token) :=
   if ts.any (·.text == "static") then
-    walk tables path (ts.push (ts.back!.toSite.token "<eof>")) 0 {tokens := #[]}
-  else .ok {tokens := ts}
+    walk tables path (ts.push (ts.back!.toSite.token "<eof>")) 0 #[]
+  else .ok ts
 
 end Elements
 end Vive.Surface.Frame.Logical.Static

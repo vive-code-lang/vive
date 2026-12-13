@@ -112,7 +112,7 @@ def templates():
 
 def movement(directory):
     manifest = directory/'vive.toml'
-    manifest.write_text('[package]\nname="math"\nversion="1"\nsources=["a.vive","b.vive","c.vive"]\n'
+    manifest.write_text('[package]\nlanguage="1"\nname="math"\nversion="1"\nsources=["a.vive","b.vive","c.vive"]\n'
                         '[test]\noverflow="go"\n')
     a, b = directory/'a.vive', directory/'b.vive'
     a.write_text('arithmetic wrapping\nfn plus(val x:word) -> y:word\n  return x + 1\n')
@@ -161,7 +161,7 @@ def packages(directory):
     provider, client = directory/'provider', directory/'client'
     for package in (provider, client):
         package.mkdir()
-        manifest = f'[package]\nname="{package.name}"\nversion="1"\n'
+        manifest = f'[package]\nlanguage="1"\nname="{package.name}"\nversion="1"\n'
         if package == client:
             manifest += '[dependencies]\nprovider="../provider"\n'
         (package/'vive.toml').write_text(manifest)
