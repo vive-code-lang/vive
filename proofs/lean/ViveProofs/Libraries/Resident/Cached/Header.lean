@@ -16,18 +16,14 @@ structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (mode : Bool
   impl : Worker.Layout p q projection mode
   method_ : impl.collect.method_.proc.decl.args.map (·.ty) = [.ref policy,.ref item,key]
 
-private def keyType (p : Checked) (q : CheckedProc) : Option Ty := do
-  let proj ← target p q 4
-  let method_ ← target p proj.proc 4
-  let k ← method_.proc.decl.args[2]?
-  return k.ty
-
 def inspect (rs : List Record) (p : Checked) (q : CheckedProc) (mode : Bool) : Option (Header rs p q mode) :=
   match args : (q.decl.args.map (·.ty) : List Ty) with
   | [.buf item,.word,.word,.ref policy] => do
-    let key ← keyType p q
+    let proj ← target p q 4
+    let collect ← Project.inspect p proj.proc
+    let key := (← collect.method_.proc.decl.args[2]?).ty
     let projection ← StructuralKeys.infer rs .ordering p.procs.length key
-    let impl ← Worker.inspect p q projection.val mode
+    let impl ← Worker.inspect p q projection.val mode proj collect
     if ok : impl.collect.method_.proc.decl.args.map (·.ty) = [.ref policy,.ref item,key] then
       return ⟨item,policy,key,args,projection.val,projection.property,impl,ok⟩
     none

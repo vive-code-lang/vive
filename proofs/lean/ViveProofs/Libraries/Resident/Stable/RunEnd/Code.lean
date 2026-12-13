@@ -9,7 +9,7 @@ open Vive.Core Reference Library IndexedSort
 namespace RunEnd
 
 def bit (back : Bool) : UInt64 := if back then 1 else 0
-def start (back : Bool) := if back then 16 else 6
+def start (back : Bool) := if back then 14 else 4
 
 /-- Both directions scan adjacent keys. The stop test and returned flag
     distinguish a strict descent from a nondecreasing run. -/
@@ -21,33 +21,31 @@ def scanCode (cmp : String) (back : Bool) : List Instr :=
    .step (.cmp .le (.reg 3) (.reg 7)) (a+3) (a+4),
    .jump stop,
    .step (.bin .sub 8 (.reg 7) (.lit 1)) (a+5) (a+5),
-   .step (.call cmp [] [0,1,8,7,6] []) (a+6) 29,
+   .step (.call cmp [] [0,1,8,7,6] []) (a+6) 27,
    .step (.cmp .eq (.reg 6) (.lit 2)) (if back then a else stop) (if back then stop else a),
    .step (.set 4 (.reg 7)) (a+8) (a+8),
    .step (.set 5 (.lit (bit back))) (a+9) (a+9),
    .ret true]
 
 def code (cmp : String) : List Instr :=
-  [.step (.set 9 (.reg 2)) 1 1,
-   .step (.set 10 (.reg 3)) 2 2,
-   .step (.bin .add 7 (.reg 2) (.lit 1)) 3 3,
-   .step (.cmp .lt (.reg 7) (.reg 3)) 4 26,
-   .step (.call cmp [] [0,1,9,7,6] []) 5 29,
+  [.step (.bin .add 7 (.reg 2) (.lit 1)) 1 1,
+   .step (.cmp .lt (.reg 7) (.reg 3)) 2 24,
+   .step (.call cmp [] [0,1,2,7,6] []) 3 27,
    .step (.cmp .eq (.reg 6) (.lit 2)) (start true) (start false)] ++
   scanCode cmp false ++ scanCode cmp true ++
-  [.step (.set 4 (.reg 3)) 27 27,
-   .step (.set 5 (.lit 0)) 28 28,
+  [.step (.set 4 (.reg 3)) 25 25,
+   .step (.set 5 (.lit 0)) 26 26,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
-  body : Body q (code cmp.name) 5
+  body : Body q (code cmp.name) 3
   worker : Shared.Layout p cmp.proc
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let cmp ← target p q 4
-  let body ← body? q (code cmp.name) 5
+  let cmp ← target p q 2
+  let body ← body? q (code cmp.name) 3
   return ⟨cmp,body.down,← Shared.read p cmp.proc⟩
 
 abbrev Answer := Option (Nat × Bool)
@@ -71,7 +69,7 @@ def response (w : Window) (lo hi : Nat) : Answer → Prop
 def result (w : Window) (lo hi : Nat) (m : Memory) : Post := fun ok fields after =>
   ∃ v, ok = v.isSome ∧ fields = args w lo hi v ∧ after = m ∧ response w lo hi v
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 9
 
 def follows (back : Bool) (r : UInt64) := if back then r = 2 else r ≠ 2
 

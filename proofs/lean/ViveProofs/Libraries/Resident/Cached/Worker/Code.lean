@@ -66,14 +66,13 @@ structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Pl
   compute : Planner.Choice p plan.proc projection
   apply_ : Installing.Layout p install.proc
 
-def inspect (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) (mode : Bool) :
-    Option (Layout p q projection mode) := do
-  let a ← target p q 4
+def inspect (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) (mode : Bool)
+    (a : Target p) (collect : Project.Layout p a.proc) : Option (Layout p q projection mode) := do
   let b ← target p q 7
   let c ← target p q 9
   let f ← Cleanup.read p q mode
   let body ← body? q (code a.name b.name c.name f) (locals mode)
-  return ⟨a,b,c,f,body.down,← Project.inspect p a.proc,← Planner.read p b.proc projection,
+  return ⟨a,b,c,f,body.down,collect,← Planner.read p b.proc projection,
     ← Installing.inspect p c.proc⟩
 
 structure Methods (hooks : Hooks) (g : Layout p q hooks.projection mode) (pol : RunPolicy) (w : Window) : Prop where

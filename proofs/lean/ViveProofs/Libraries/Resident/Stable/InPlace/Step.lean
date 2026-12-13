@@ -14,34 +14,34 @@ variable (next : Sweep p pol q w m width (edge k (width+width) w.n)) (active : k
   (valid : w.Valid data) (runs : RunsOf w data width k) (filled : PrefixOf w data (width+width) k)
 
 include g cmp next active valid runs filled in
-private theorem combine (s : Bank) : PC p pol q 9 m (atCall w data width k s) (result w data m) := by
+private theorem combine (s : Bank) : PC p pol q 8 m (atCall w data width k s) (result w data m) := by
   let hi := edge k (width+width) w.n
   obtain ⟨pair,tail⟩ := Series.pair runs active
   obtain ⟨_,ok,ys,ran,post⟩ := Splice.worker (pol := pol) (m := m) g.splice cmp _ _ _ data ⟨valid,pair,Edge.upper⟩
   have motion := post.motion.extend (Nat.zero_le _) Edge.upper
-  refine At.call g.merge (g.body.site 9) (·.set 0 (w.root ys)) ran rfl
+  refine At.call g.merge (g.body.site 8) (·.set 0 (w.root ys)) ran rfl
     (restore_set rfl) ?_
   cases ok with
-  | false => exact At.finish (g.body.site 17) (args w ys) rfl ⟨ys,rfl,rfl,.no post.valid motion (post.refused rfl)⟩
+  | false => exact At.finish (g.body.site 16) (args w ys) rfl ⟨ys,rfl,rfl,.no post.valid motion (post.refused rfl)⟩
   | true =>
     have remains := Series.other tail post.motion.edits (Nat.le_refl _)
     have update := filled.extend (by omega) post.motion.edits (post.sorted rfl)
-    refine At.set (g.body.site 10) hi.toUInt64 rfl (At.jump (g.body.site 11) ?_)
+    refine At.set (g.body.site 9) hi.toUInt64 rfl (At.jump (g.body.site 10) ?_)
     refine At.weaken (At.rebase (next ys post.valid remains update) rfl) ?_
     intro ok fields after end_
     obtain ⟨zs,out,mem,res⟩ := end_
     exact ⟨zs,out,mem,res.prior motion⟩
 
 include g cmp next active valid runs filled in
-theorem prepare (s : Bank) : PC p pol q 5 m (state w data width k s) (result w data m) := by
+theorem prepare (s : Bank) : PC p pol q 4 m (state w data width k s) (result w data m) := by
   let mid := k+width
   have limit := w.sized
   have le : mid ≤ w.n := Nat.le_of_lt active
   have count : mid + min (w.n-mid) width = edge k (width+width) w.n := by unfold mid edge; omega
-  refine At.bin (g.body.site 5) (add k width) rfl ?_
-  refine At.bin (g.body.site 6) (word_sub le) rfl ?_
-  refine selectMin (g.body.site 7) (left := w.n-mid) (right := width) (by omega) (by omega) rfl rfl ?_
-  refine At.bin (g.body.site 8) ((add mid _).trans (congrArg Nat.toUInt64 count)) rfl ?_
+  refine At.bin (g.body.site 4) (add k width) rfl ?_
+  refine At.bin (g.body.site 5) (word_sub le) rfl ?_
+  refine selectMin (g.body.site 6) (left := w.n-mid) (right := width) (by omega) (by omega) rfl rfl ?_
+  refine At.bin (g.body.site 7) ((add mid _).trans (congrArg Nat.toUInt64 count)) rfl ?_
   exact At.rebase (combine g cmp next active valid runs filled) rfl
 
 end InPlace

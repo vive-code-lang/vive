@@ -9,21 +9,18 @@ open Vive.Core Reference Library IndexedSort
 namespace RunIndices
 
 def code : List Instr :=
-  [.step (.set 7 (.reg 1)) 1 1,
-   .step (.set 8 (.reg 2)) 2 2,
-   .step (.set 9 (.reg 3)) 3 3,
-   .step (.set 4 (.reg 1)) 4 4,
-   .step (.bin .sub 5 (.reg 2) (.lit 1)) 5 5,
-   .step (.cmp .lt (.reg 4) (.reg 2)) 6 11,
-   .step (.select .eq 6 (.reg 3) (.lit 1) (.reg 5) (.reg 4)) 7 7,
-   .step (.store 0 (.reg 4) (.reg 6)) 8 12,
-   .step (.bin .add 4 (.reg 4) (.lit 1)) 9 9,
-   .step (.bin .sub 5 (.reg 5) (.lit 1)) 10 10,
-   .jump 5,
+  [.step (.set 4 (.reg 1)) 1 1,
+   .step (.bin .sub 5 (.reg 2) (.lit 1)) 2 2,
+   .step (.cmp .lt (.reg 4) (.reg 2)) 3 8,
+   .step (.select .eq 6 (.reg 3) (.lit 1) (.reg 5) (.reg 4)) 4 4,
+   .step (.store 0 (.reg 4) (.reg 6)) 5 9,
+   .step (.bin .add 4 (.reg 4) (.lit 1)) 6 6,
+   .step (.bin .sub 5 (.reg 5) (.lit 1)) 7 7,
+   .jump 2,
    .ret true,
    .ret false]
 
-abbrev Layout (q : CheckedProc) := Body q code 6
+abbrev Layout (q : CheckedProc) := Body q code 3
 
 def args (xs : Indices) (lo hi : Nat) (back : Bool) : Slots :=
   #[xs.slot,reg lo,reg hi,word (RunEnd.bit back)]

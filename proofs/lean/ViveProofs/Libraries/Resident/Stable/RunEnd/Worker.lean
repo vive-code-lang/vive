@@ -13,12 +13,10 @@ variable {p : Checked} {q : CheckedProc} {w : Window} {pol : RunPolicy} {m : Mem
 
 include valid bound cmp
 
-def initial (w : Window) (lo hi : Nat) (s : Bank) := (state w lo hi (lo+1) s).set 9 (reg lo)
-
 private theorem classify (pair : lo+1 < hi) (s : Bank) :
-    PC p pol q 4 m (initial w lo hi s) (result w lo hi m) := by
+    PC p pol q 2 m (state w lo hi (lo+1) s) (result w lo hi m) := by
   obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid lo (lo+1) (by omega) (by omega)
-  refine At.call g.cmp (g.body.site 4) (·.set 6 (r.map Value.word)) ran rfl
+  refine At.call g.cmp (g.body.site 2) (·.set 6 (r.map Value.word)) ran rfl
     (restore_set rfl) ?_
   cases r with
   | none => exact deny g rank rfl
@@ -27,7 +25,7 @@ private theorem classify (pair : lo+1 < hi) (s : Bank) :
         (state w lo hi (lo+1) t) (result w lo hi m) := by
       have first : Chain w back lo (lo+1) := .short (Nat.le_refl _)
       exact scan g valid bound cmp back (lo+1) (by omega) pair (first.next ((match_iff rank).mp yes))
-    refine At.eq (g.body.site 5) r rfl ?_ ?_
+    refine At.eq (g.body.site 3) r rfl ?_ ?_
     · intro yes
       refine At.drop (g.site true 0) r rfl ?_
       exact At.rebase (begin_ true yes) rfl
@@ -42,16 +40,14 @@ theorem worker (region : lo < hi ∨ lo = 0) : ∃ fuel v, Returns p pol fuel (M
   have high := Nat.lt_of_le_of_lt bound w.sized
   have low : lo+1 < UInt64.size := by rcases region with h | rfl <;> first | omega | decide
   have out : Produces p pol (Machine.frame q (args w lo hi none)) m (result w lo hi m) := by
-    refine Produces.start g.body (s := base w lo hi Bank.empty) (n := 11) ?_ rfl
-    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
-    refine At.set (g.body.site 1) hi.toUInt64 rfl ?_
-    refine At.bin (g.body.site 2) (inc lo) rfl ?_
-    refine At.lt (g.body.site 3) low high rfl rfl ?_ ?_
+    refine Produces.start g.body (s := base w lo hi Bank.empty) (n := 9) ?_ rfl
+    refine At.bin (g.body.site 0) (inc lo) rfl ?_
+    refine At.lt (g.body.site 1) low high rfl rfl ?_ ?_
     · intro yes; exact At.rebase (classify g valid bound cmp yes) rfl
     · intro no
-      refine At.set (g.body.site 26) hi.toUInt64 rfl ?_
-      refine At.set (g.body.site 27) 0 rfl ?_
-      exact At.finish (g.body.site 28) (args w lo hi (some (hi,false))) rfl
+      refine At.set (g.body.site 24) hi.toUInt64 rfl ?_
+      refine At.set (g.body.site 25) 0 rfl ?_
+      exact At.finish (g.body.site 26) (args w lo hi (some (hi,false))) rfl
         ⟨some (hi,false),rfl,rfl,rfl,NaturalRun.Span.short (by omega)⟩
   obtain ⟨_,_,_,_,ran,v,rfl,rfl,rfl,post⟩ := out
   exact ⟨_,v,ran,post⟩

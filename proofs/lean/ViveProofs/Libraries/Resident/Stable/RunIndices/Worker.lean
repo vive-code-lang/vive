@@ -14,34 +14,31 @@ include body size fit
 
 private theorem loop (i : Nat) (low : lo ≤ i) (le : i ≤ hi) (rev : UInt64) (prev : Counts lo hi i rev)
     (filled : Filling xs ys back lo hi i) (s : Bank) :
-    At p pol q 10 5 m (state ys lo hi back i rev s) (result xs lo hi back m) := by
+    At p pol q 7 2 m (state ys lo hi back i rev s) (result xs lo hi back m) := by
   have bound := Nat.lt_of_le_of_lt le fit
-  refine At.lt (body.site 5) bound fit rfl rfl ?_ ?_
+  refine At.lt (body.site 2) bound fit rfl rfl ?_ ?_
   · intro inside
     let j := index_ lo hi back i
-    refine At.write (body.site 6) 6 j.toUInt64 ?_ ?_
+    refine At.write (body.site 3) 6 j.toUInt64 ?_ ?_
     · rw [prev inside]
       cases back <;> rfl
     have ok : i < ys.size := by rw [filled.changed.size]; exact Nat.lt_of_lt_of_le inside size
-    refine Indices.store (body.site 7) ys (j := j) rfl rfl rfl ok bound ?_
-    refine At.bin (body.site 8) (inc i) rfl ?_
-    refine At.write (body.site 9) 5 (rev-1) rfl (At.jump (body.site 10) ?_)
+    refine Indices.store (body.site 4) ys (j := j) rfl rfl rfl ok bound ?_
+    refine At.bin (body.site 5) (inc i) rfl ?_
+    refine At.write (body.site 6) 5 (rev-1) rfl (At.jump (body.site 7) ?_)
     exact At.rebase (loop (i+1) (by omega) inside (rev-1) (prev.next low) (filled.update ⟨low,inside⟩ size fit)) rfl
   · intro end_
     have eq : i = hi := by omega
     rw [eq] at filled
-    exact At.finish (body.site 11) (args ys lo hi back) rfl ⟨ys,rfl,rfl,rfl,filled⟩
+    exact At.finish (body.site 8) (args ys lo hi back) rfl ⟨ys,rfl,rfl,rfl,filled⟩
 termination_by hi-i
 
 theorem worker (low : lo ≤ hi) : ∃ cost ys, Returns p pol cost (Machine.frame q (args xs lo hi back)) m
     true (args ys lo hi back) m ∧ Filling xs ys back lo hi hi := by
   have out : Produces p pol (Machine.frame q (args xs lo hi back)) m (result xs lo hi back m) := by
-    refine Produces.start body (s := base xs lo hi back Bank.empty) (n := 10) ?_ rfl
+    refine Produces.start body (s := base xs lo hi back Bank.empty) (n := 7) ?_ rfl
     refine At.set (body.site 0) lo.toUInt64 rfl ?_
-    refine At.set (body.site 1) hi.toUInt64 rfl ?_
-    refine At.set (body.site 2) (RunEnd.bit back) rfl ?_
-    refine At.set (body.site 3) lo.toUInt64 rfl ?_
-    refine At.write (body.site 4) 5 (hi.toUInt64-1) rfl ?_
+    refine At.write (body.site 1) 5 (hi.toUInt64-1) rfl ?_
     exact At.rebase (loop (back := back) (ys := xs) body size fit _ (Nat.le_refl lo) low _ .start .start) rfl
   obtain ⟨cost,_,_,_,ran,ys,rfl,rfl,rfl,post⟩ := out
   exact ⟨cost,ys,ran,post⟩

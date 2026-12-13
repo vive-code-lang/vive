@@ -14,54 +14,50 @@ open Stable.NaturalRun (position Chain)
 open Radix (words IsWord)
 
 def code (keyAt : String) : List Instr :=
-  [.step (.set 16 (.reg 1)) 1 1,
-   .step (.set 17 (.reg 2)) 2 2,
-   .step (.set 18 (.reg 3)) 3 3,
-   .step (.set 19 (.reg 4)) 4 4,
-   .step (.alloc 5 (.reg 2)) 5 39,
-   .step (.set 8 (.lit 0)) 6 6,
-   .step (.set 9 (.lit 0)) 7 7,
-   .step (.set 10 (.lit 0)) 8 8,
-   .step (.bin .sub 11 (.reg 1) (.lit 1)) 9 9,
-   .step (.bin .sub 12 (.reg 2) (.lit 1)) 10 10,
-   .step (.bin .sub 13 (.reg 2) (.reg 1)) 11 11,
-   .step (.cmp .lt (.reg 10) (.reg 2)) 12 37,
-   .step (.cmp .eq (.reg 3) (.lit 0)) 13 15,
-   .step (.set 14 (.reg 8)) 14 14,
+  [.step (.alloc 5 (.reg 2)) 1 35,
+   .step (.set 8 (.lit 0)) 2 2,
+   .step (.set 9 (.lit 0)) 3 3,
+   .step (.set 10 (.lit 0)) 4 4,
+   .step (.bin .sub 11 (.reg 1) (.lit 1)) 5 5,
+   .step (.bin .sub 12 (.reg 2) (.lit 1)) 6 6,
+   .step (.bin .sub 13 (.reg 2) (.reg 1)) 7 7,
+   .step (.cmp .lt (.reg 10) (.reg 2)) 8 33,
+   .step (.cmp .eq (.reg 3) (.lit 0)) 9 11,
+   .step (.set 14 (.reg 8)) 10 10,
+   .jump 12,
+   .step (.bin .sub 14 (.reg 11) (.reg 8)) 12 12,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 13 15,
+   .step (.bin .add 15 (.reg 1) (.reg 9)) 14 14,
    .jump 16,
-   .step (.bin .sub 14 (.reg 11) (.reg 8)) 16 16,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 17 19,
-   .step (.bin .add 15 (.reg 1) (.reg 9)) 18 18,
-   .jump 20,
-   .step (.bin .sub 15 (.reg 12) (.reg 9)) 20 20,
-   .step (.cmp .eq (.reg 8) (.reg 1)) 30 21,
-   .step (.cmp .eq (.reg 9) (.reg 13)) 33 22,
-   .step (.call keyAt [] [0, 14, 6] []) 23 38,
-   .step (.call keyAt [] [0, 15, 7] []) 24 38,
-   .step (.cmp .le (.reg 6) (.reg 7)) 25 28,
-   .step (.drop 6) 26 26,
-   .step (.drop 7) 27 27,
-   .jump 33,
-   .step (.drop 6) 29 29,
-   .step (.drop 7) 30 30,
-   .step (.store 5 (.reg 10) (.reg 15)) 31 38,
-   .step (.bin .add 9 (.reg 9) (.lit 1)) 32 32,
-   .jump 35,
-   .step (.store 5 (.reg 10) (.reg 14)) 34 38,
-   .step (.bin .add 8 (.reg 8) (.lit 1)) 35 35,
-   .step (.bin .add 10 (.reg 10) (.lit 1)) 36 36,
-   .jump 11,
+   .step (.bin .sub 15 (.reg 12) (.reg 9)) 16 16,
+   .step (.cmp .eq (.reg 8) (.reg 1)) 26 17,
+   .step (.cmp .eq (.reg 9) (.reg 13)) 29 18,
+   .step (.call keyAt [] [0, 14, 6] []) 19 34,
+   .step (.call keyAt [] [0, 15, 7] []) 20 34,
+   .step (.cmp .le (.reg 6) (.reg 7)) 21 24,
+   .step (.drop 6) 22 22,
+   .step (.drop 7) 23 23,
+   .jump 29,
+   .step (.drop 6) 25 25,
+   .step (.drop 7) 26 26,
+   .step (.store 5 (.reg 10) (.reg 15)) 27 34,
+   .step (.bin .add 9 (.reg 9) (.lit 1)) 28 28,
+   .jump 31,
+   .step (.store 5 (.reg 10) (.reg 14)) 30 34,
+   .step (.bin .add 8 (.reg 8) (.lit 1)) 31 31,
+   .step (.bin .add 10 (.reg 10) (.lit 1)) 32 32,
+   .jump 7,
    .ret true,
-   .step (.drop 5) 39 39,
+   .step (.drop 5) 35 35,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   keyAt : Radix.Read.Source p
-  body : Body q (code keyAt.callee.name) 14
+  body : Body q (code keyAt.callee.name) 10
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let k ← Radix.Read.inspect p q 22
-  return ⟨k,(← body? q (code k.callee.name) 14).down⟩
+  let k ← Radix.Read.inspect p q 18
+  return ⟨k,(← body? q (code k.callee.name) 10).down⟩
 
 def args (v : Rows) (mid : Nat) (l r : Bool) (out : Option Indices) :=
   #[v.slot,reg mid,reg v.n,reg (Runs.flag l),reg (Runs.flag r),out.bind Indices.slot]
@@ -128,9 +124,9 @@ abbrev valid (t : Indices) := Progress d.v.positions d.ix t.map 0 d.mid d.n
 
 end Data
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 20
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 16
 def Next (d : Data) (p : Checked) (pol : RunPolicy) (q : CheckedProc) (orig : Indices) (m : Memory) (k : Nat) (P : Post) :=
-  ∀ t, orig.Same t → ∀ i j, d.valid t i j k → ∀ s, PC p pol q 11 m (d.state t i j k s) P
+  ∀ t, orig.Same t → ∀ i j, d.valid t i j k → ∀ s, PC p pol q 7 m (d.state t i j k s) P
 
 end Merge
 

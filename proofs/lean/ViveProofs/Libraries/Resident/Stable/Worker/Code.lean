@@ -69,7 +69,7 @@ private def twoRuns? (p : Checked) (q : CheckedProc) : Option (TwoRuns p) := do
   let run ← target p q 3
   let indices ← target p q 14
   let merge ← target p q 16
-  return ⟨run,indices,merge,← RunEnd.inspect p run.proc,(← body? indices.proc RunIndices.code 6).down,
+  return ⟨run,indices,merge,← RunEnd.inspect p run.proc,(← body? indices.proc RunIndices.code 3).down,
     ← Merge.inspect p merge.proc⟩
 
 structure Planner (p : Checked) where

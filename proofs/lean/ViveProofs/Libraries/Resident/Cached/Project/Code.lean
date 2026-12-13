@@ -23,35 +23,34 @@ theorem refusal (ran : Returns p pol n (Machine.frame q args) m false out t) : r
   exact List.mem_of_getElem? (show q.code.toList[pc]? = some (.ret false) by simpa using ret)
 
 def code (method_ : String) (fail_ : Nat) : List Instr :=
-  [.step (.set 10 (.reg 3)) 1 1,
-   .step (.set 6 (.lit 0)) 2 2,
-   .step (.cmp .lt (.reg 6) (.reg 3)) 3 11,
-   .step (.borrowCell 7 0 (.reg 6)) 4 14,
-   .step (.call method_ [] [1, 7, 8] []) 5 fail_,
-   .step (.drop 7) 6 6,
-   .step (.pack 9 []) 7 7,
-   .step (.pack 5 [8, 9]) 8 8,
-   .step (.put 2 5) 9 16,
-   .step (.bin .add 6 (.reg 6) (.lit 1)) 10 10,
-   .jump 2,
-   .step (.set 4 (.lit 1)) 12 12,
+  [.step (.set 6 (.lit 0)) 1 1,
+   .step (.cmp .lt (.reg 6) (.reg 3)) 2 10,
+   .step (.borrowCell 7 0 (.reg 6)) 3 13,
+   .step (.call method_ [] [1, 7, 8] []) 4 fail_,
+   .step (.drop 7) 5 5,
+   .step (.pack 9 []) 6 6,
+   .step (.pack 5 [8, 9]) 7 7,
+   .step (.put 2 5) 8 15,
+   .step (.bin .add 6 (.reg 6) (.lit 1)) 9 9,
+   .jump 1,
+   .step (.set 4 (.lit 1)) 11 11,
    .ret true,
-   .step (.drop 7) 14 14,
-   .step (.set 4 (.lit 0)) 15 15,
+   .step (.drop 7) 13 13,
+   .step (.set 4 (.lit 0)) 14 14,
    .ret true,
    .ret false]
 
 structure Layout (p : Checked) (q : CheckedProc) where
   method_ : Target p
   fail_ : Nat
-  returns : refuses method_.proc → fail_ = 13
-  body : Body q (code method_.name fail_) 5
+  returns : refuses method_.proc → fail_ = 12
+  body : Body q (code method_.name fail_) 4
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 4
-  let some (.step _ _ fail_) := (q.code[4]? : Option Instr) | none
-  if ok : refuses t.proc → fail_ = 13 then
-    return ⟨t,fail_,ok,(← body? q (code t.name fail_) 5).down⟩
+  let t ← target p q 3
+  let some (.step _ _ fail_) := (q.code[3]? : Option Instr) | none
+  if ok : refuses t.proc → fail_ = 12 then
+    return ⟨t,fail_,ok,(← body? q (code t.name fail_) 4).down⟩
   none
 
 def call (policy x : Value) (key : Option Value) := #[ref policy,ref x,key]
@@ -77,7 +76,7 @@ def state (w : Window) (xs : Storage) (s : Bank) := (base w xs s).set 6 (reg xs.
 def result (w : Window) (spec : KeySpec) (xs : Storage) (m : Memory) : Post := fun ok fields after =>
   ∃ r ys, ok = true ∧ fields = args w ys (some r) ∧ Reads w spec xs m r ys after
 
-abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 11
+abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) := At p pol q 10
 
 theorem insert (site : q.code[pc]? = some (.step (.put dst item) y z))
     (source : liveAt (packed n s) dst = .ok (.buffer cap xs)) (value : liveAt (packed n s) item = .ok v)

@@ -31,9 +31,9 @@ theorem publish (g : Layout p q) (run_ : Span w lo hi k back) (tmp : Option Valu
   refine At.set (g.site back 8) (bit back) rfl ?_
   exact At.finish (g.site back 9) (args w lo hi (some (k,back))) rfl ⟨some (k,back),rfl,rfl,rfl,run_⟩
 
-theorem deny (g : Layout p q) (refused : w.mayRefuse) (prefix_ : Prefix (args w lo hi none) (packed 11 s)) :
-    PC p pol q 29 m s (result w lo hi m) :=
-  At.finish (g.body.site 29) _ prefix_ ⟨none,rfl,rfl,rfl,refused⟩
+theorem deny (g : Layout p q) (refused : w.mayRefuse) (prefix_ : Prefix (args w lo hi none) (packed 9 s)) :
+    PC p pol q 27 m s (result w lo hi m) :=
+  At.finish (g.body.site 27) _ prefix_ ⟨none,rfl,rfl,rfl,refused⟩
 
 end RunEnd
 
