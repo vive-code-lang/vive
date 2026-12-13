@@ -164,13 +164,12 @@ def Parser.signedNumber : Parse Int := do
 @[inline] def accessPrefix (word next : String) :=
   (word == "&" && next != "(") || (transferWord word && transferOperand next)
 
-def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
+def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
   if !fields.isEmpty then
     let typeName := fun () => (callName root fields.pop).text
     if let some value := c.endpoint? root fields.back!.text typeName then
-      -- A raw endpoint is already a word. Keep the bit selector
-      -- on that word when a subscript follows its final field.
-      if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
+      -- An explicit encoding has type word, even on a literal endpoint.
+      if fields.back!.text == "bits" then
         return .field (value.expr root) fields.back!
       return value.expr root
     -- Keep the longest resolved endpoint (such as f32.nan.bits)

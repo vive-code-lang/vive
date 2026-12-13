@@ -9,7 +9,7 @@ import ViveProofs.Parser.Priority
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Core (IntRep)
-open Frame.StaticWord (Integer eval plan unary binary calculate call checkRep integer? unaryHint dataHint callHint callContext callOperand applyCall)
+open Frame.StaticWord (Integer eval plan unary binary calculate call checkRep unaryHint dataHint callHint callContext callOperand applyCall)
 
 def FitsRep (rep : IntRep) (n : Int) := rep.lower ≤ n ∧ n ≤ rep.upper
 
@@ -67,31 +67,6 @@ private theorem apply_iff (r : Integer) : r.apply (IntegerOp.parse? op.text) pat
     rw [if_pos bad]
     simp [legal,failAt,bind,Except.bind]
 
-/-- A dotted path may refer to a visible type and a numeric
-    member whose resolved endpoint is an integer. -/
-def Member (books : Frame.StaticWord.Scope) (e : Expr) (value : Int) :=
-  ∃ owner key root fields kind, e = .field owner key ∧ Frame.fieldPath owner = (.name root,fields) ∧
-    NumericMember.named? key.text = some kind ∧
-    Frame.scalarMember? (books.scalarAt? root.toSite) (".".intercalate (root.text :: fields)) kind = some (.integer value)
-
-private theorem member_iff : Frame.StaticWord.Scope.endpoint? books e = some v ↔ Member books e v := by
-  constructor
-  · intro hit
-    unfold Frame.StaticWord.Scope.endpoint? at hit
-    split at hit
-    next owner key =>
-      split at hit
-      next root fields names =>
-        simp only [bind,Option.bind_eq_some] at hit
-        obtain ⟨k,kind,m,made,ok⟩ := hit
-        cases m with
-        | integer n => cases Option.some.inj ok; exact ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
-        | typed | query => contradiction
-      next => contradiction
-    next => contradiction
-  · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
-    simp [Frame.StaticWord.Scope.endpoint?,names,kind,made]
-
 /-- A literal has one-byte stride. Its length counts decoded bytes,
     including raw hexadecimal escapes and multibyte UTF-8 characters. -/
 def ByteProperty (base : Expr) (key : String) (n : Nat) :=
@@ -115,53 +90,21 @@ theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) �
     have read := (Grammar.ByteLiterals.decode_iff (bytes:=bytes.toArray)).mpr lit
     simp [Frame.byteLiteralProperty?,quote,key_,read,pure,Except.pure,bind,Except.bind]
 
-def ConstantProperty (books : Frame.StaticWord.Scope) (e : Expr) (v : Int) :=
-  Member books e v ∨ (¬ ∃ m, Member books e m) ∧
-    ∃ owner key n, e = .field owner key ∧ ByteProperty owner key.text n ∧ Int.ofNat n = v
+def Property (books : Frame.StaticWord.Scope) (owner : Expr) (key : Token) (v : Int) : Prop :=
+  match if key.text = "len" then Frame.catalogName? owner else none with
+  | some name => ∃ (codes : Frame.Codes) (group : Frame.CodeGroup), books.codes.get = .ok codes ∧
+      codes.groupAt? name = some group ∧ Int.ofNat group.members.size = v
+  | none => ∃ n, ByteProperty owner key.text n ∧ Int.ofNat n = v
 
-private theorem constantProperty_iff : Frame.StaticWord.constantProperty books e = .ok v ↔ ConstantProperty books e v := by
-  unfold Frame.StaticWord.constantProperty ConstantProperty
-  simp only [←member_iff,←byteProperty_iff]
-  cases hit : Frame.StaticWord.Scope.endpoint? books e
-  · simp [pure_bind]
-    constructor
-    · intro h
-      split at h
-      · rename_i owner key
-        obtain ⟨result,got,h⟩ := Vive.Core.Result.bind_ok h
-        cases result with
-        | none => contradiction
-        | some n => exact ⟨owner,key,rfl,n,got,Except.ok.inj h⟩
-      · contradiction
-    · rintro ⟨owner,key,rfl,n,got,rfl⟩
-      simp [got,bind,Except.bind,pure,Except.pure]
-  · simp [pure,Except.pure]
-
-def LengthName (e : Expr) (name : Token) :=
-  ∃ t key, e = .field t key ∧ key.text = "len" ∧ Frame.catalogName? t = some name
-
-private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ LengthName e name := by
-  constructor
-  · intro h
-    unfold Frame.StaticWord.lengthName? at h
-    split at h <;> try contradiction
-    rename_i t key
-    split at h <;> try contradiction
-    rename_i test
-    exact ⟨t,key,rfl,eq_of_beq test,h⟩
-  · rintro ⟨t,key,rfl,mark,valid⟩
-    simp [Frame.StaticWord.lengthName?,mark,valid]
-
-def Property (books : Frame.StaticWord.Scope) (e : Expr) (v : Int) :=
-  (∃ name codes group, LengthName e name ∧ books.codes.get = .ok codes ∧ codes.groupAt? name = some group ∧
-    Int.ofNat group.members.size = v) ∨
-  (¬ ∃ name, LengthName e name) ∧ ConstantProperty books e v
-
-private theorem property_iff : Frame.StaticWord.property books e = .ok v ↔ Property books e v := by
+private theorem property_iff :
+    Frame.StaticWord.property books owner key = .ok v ↔ Property books owner key v := by
   unfold Frame.StaticWord.property Property
-  simp only [←lengthName_iff]
-  cases Frame.StaticWord.lengthName? e with
-  | none => simp [constantProperty_iff]
+  simp only [beq_iff_eq,←byteProperty_iff]
+  cases (if key.text = "len" then Frame.catalogName? owner else none) with
+  | none =>
+    cases read : Frame.byteLiteralProperty? owner key.text with
+    | error => simp [read,bind,Except.bind,pure,Except.pure]
+    | ok n => cases n <;> simp [read,bind,Except.bind,pure,Except.pure]
   | some name =>
     cases books.codes.get with
     | error => simp [bind,Except.bind]
@@ -213,19 +156,30 @@ private theorem included_iff : includes op xs = some b ↔ Included op xs b := b
       rename_i inclusive
       cases inclusive <;> cases b <;> simp <;> omega
 
+def Converted (c : Frame.StaticWord.Conversion) (x v : Int) :=
+  if c.raw then
+    let n := c.target.rep.decode (Vive.Core.intWord x)
+    Eligible c.target (some .unrestricted) ∧ c.target.domain.contains n ∧ n = v
+  else c.target.domain.contains x ∧ x = v
+
+private theorem converted_iff (c : Frame.StaticWord.Conversion) :
+    c.apply path op x = .ok v ↔ Converted c x v := by
+  unfold Frame.StaticWord.Conversion.apply Converted
+  split <;> first | exact result_iff _ | exact check_iff _
+
 def Applied (books : Frame.StaticWord.Scope) (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
-  if let some r := books.integer? op then
-    ∃ h : n = 1, child ⟨0,by omega⟩ v ∧ r.domain.contains v
+  if let some r := books.conversion? op then
+    ∃ h : n = 1, ∃ x, child ⟨0,by omega⟩ x ∧ Converted r x v
   else if h : op.text = "if word" ∧ n = 3 then
     ∃ x, child ⟨0,by omega⟩ x ∧ (if x = 0 then child ⟨2,by omega⟩ v else child ⟨1,by omega⟩ v)
   else ∃ xs b, Each child (List.finRange n) xs ∧ Included op.text xs b ∧ (if b then 1 else 0) = v
 
 private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n → Int → Prop}
     (val : ∀ i w, read i = .ok w ↔ child i w) :
-    applyWord (books.integer? op) path op n read = .ok v ↔ Applied books op n child v := by
+    applyWord (books.conversion? op) path op n read = .ok v ↔ Applied books op n child v := by
   unfold applyWord Applied
-  cases books.integer? op
-  case some r => by_cases one : n = 1 <;> simp [one,bind_result,val,check_iff,failAt]
+  cases books.conversion? op
+  case some r => by_cases one : n = 1 <;> simp [one,bind_result,val,converted_iff,failAt]
   simp only
   split
   · rw [bind_result]
@@ -250,13 +204,20 @@ def hint (books : Frame.StaticWord.Scope) : Expr → Frame.StaticWord.Hint
   | .unary op e => unaryHint op e (hint books e)
   | .binary op a b =>
     if (IntegerOp.parse? op.text).isSome || Frame.extremum op.text then dataHint books (IntegerOp.parse? op.text) (hint books a) (hint books b) else .boolean
-  | .call op args => callHint books (books.integer? op) op args.size (fun i => hint books (callOperand op args[i.val]))
-  | e => .literal ((Frame.StaticWord.Scope.endpoint? books e).any (· < 0))
+  | .call op args => callHint books (books.conversion? op) op args.size (fun i => hint books (callOperand op args[i.val]))
+  | .field _ key => if (EncodingPart.ofName? key.text).isSome then .fixed (.default false) else .literal false
+  | _ => .literal false
 termination_by e => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
 
 private theorem child (f : Fin n → Frame.StaticWord.Plan) (i : Fin n) : (Vector.ofFn f).get i = f i :=
   Vector.getElem_ofFn i.isLt
+
+private theorem noPart (none_ : ∀ part, EncodingPart.ofName? key = some part → False) :
+    EncodingPart.ofName? key = none := by
+  cases h : EncodingPart.ofName? key with
+  | none => rfl
+  | some part => exact (none_ part h).elim
 
 theorem plan_hint : (plan books path e).hint = hint books e := by
   induction e using Frame.StaticWord.plan.induct with
@@ -264,7 +225,9 @@ theorem plan_hint : (plan books path e).hint = hint books e := by
   | case3 op x ih => rw [plan,hint]; simp only [unary,ih]
   | case4 op x y a b => rw [plan,hint]; simp only [binary,a,b]
   | case5 op args ih => rw [plan,hint]; simp only [call,child,ih]
-  | case6 e a b c d f => rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f,hint.eq_6 _ _ a b c d f]
+  | case6 owner key part hit _ => rw [plan,hint,hit]; rfl
+  | case7 owner key miss => rw [plan,hint,noPart miss]; rfl
+  | case8 e a b c d f g => rw [Frame.StaticWord.plan.eq_7 _ _ _ a b c d f g,hint.eq_7 _ _ a b c d f g]
 
 def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
     (context : Option Integer) : Expr → Int → Prop
@@ -288,16 +251,26 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
         Computed r path op x y v
   | .call op args,v =>
     let widths := fun (i : Fin args.size) => hint books (callOperand op args[i.val])
-    ∃ r, (inputHint books op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
+    ∃ r, (inputHint books (books.conversion? op) op args widths (hint books (.call op args))).resolve path op context = .ok r ∧
       let child := fun (i : Fin args.size) z =>
-        EvaluatesIn books path (callContext (books.integer? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z)
+        EvaluatesIn books path (callContext (books.conversion? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z)
       if op.text = "maskof" ∧ books.intrinsic op then Mask.Value books args child v
       else if h : op.text = "in bytes" ∧ args.size = 2 then
         ∃ x, child ⟨0, by omega⟩ x ∧ ByteMember x args[1] v
       else Applied books op args.size child v
-  | e,v => Property books e v ∧ FitsRep ((context.map Integer.rep).getD ⟨v < 0,.u64⟩) v
+  | .field owner key,v =>
+    if let some part := EncodingPart.ofName? key.text then
+      let special := Frame.StaticWord.floating? owner
+      let ty := special.map Prod.fst <|> (hint books owner).stored?
+      ∃ offset width, ty.bind (Frame.encodingWindow? part) = some (offset,width) ∧
+        ∃ n, (if let some raw := special then raw.2 = n else EvaluatesIn books path none owner n) ∧
+          n / 2^offset % 2^width = v
+    else Property books owner key v ∧ FitsRep ((context.map Integer.rep).getD ⟨false,.u64⟩) v
+  | _,_ => False
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
+
+attribute [local irreducible] Frame.StaticWord.inputHint Frame.StaticWord.Scope.conversion?
 
 theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books path ctx e v := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx v with
@@ -338,8 +311,8 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
     have input (i : Fin args.size) (z : Int) :
-        memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.integer? op) op r i)) = .ok z ↔
-          EvaluatesIn books path (callContext (books.integer? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z) :=
+        memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.conversion? op) op r i)) = .ok z ↔
+          EvaluatesIn books path (callContext (books.conversion? op) op r i) (callOperand op args[i.val]) z ∧ (op.text = "in []" → FitsRep r.rep z) :=
       memberLimit_iff.trans (and_congr_left fun _ => ih i)
     simp only [applyCall,Bool.and_eq_true,beq_iff_eq]
     split
@@ -348,11 +321,24 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     · rw [bind_result]
       exact exists_congr fun _ => and_congr (input ⟨0,by omega⟩ _) byteMember_iff
     · exact applied_iff input
-  | case6 e a b c d f =>
-    rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f,EvaluatesIn.eq_6 _ _ _ _ _ a b c d f,←property_iff]
-    cases hit : Frame.StaticWord.property books e with
+  | case6 owner key part hit ih =>
+    rw [plan,EvaluatesIn,hit]
+    simp only [Frame.StaticWord.project,plan_hint]
+    cases window : ((Frame.StaticWord.floating? owner).map Prod.fst <|> (hint books owner).stored?).bind
+        (Frame.encodingWindow? part) with
+    | none => simp [window,failAt]
+    | some pair =>
+      obtain ⟨offset,width⟩ := pair
+      simp only [window]
+      cases Frame.StaticWord.floating? owner <;> simp [bind_result,ih,and_assoc,pure,Except.pure]
+  | case7 owner key miss =>
+    rw [plan,EvaluatesIn,noPart miss,←property_iff]
+    cases hit : Frame.StaticWord.property books owner key with
     | error => simp [hit,failAt]
     | ok n => by_cases same : n = v <;> simp [hit,checkRep_iff,same]
+  | case8 e a b c d f g =>
+    rw [Frame.StaticWord.plan.eq_7 _ _ _ a b c d f g,EvaluatesIn.eq_7 _ _ _ _ _ a b c d f g]
+    simp [failAt]
 
 def Evaluates (books : Frame.StaticWord.Scope) (path : String) (e : Expr) (v : Int) :=
   EvaluatesIn books path none e v ∧ FitsRep (hint books e).rep v
@@ -400,13 +386,30 @@ private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, 
   case some r =>
     simp only
     split
-    · exact (ok _).bind fun _ _ => checkResult ..
+    · apply (ok _).bind
+      intro _ _
+      unfold Frame.StaticWord.Conversion.apply
+      split <;> first | exact outputResult .. | exact checkResult ..
     · exact Result.syntaxError _ _
   simp only
   split
   · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
   · apply (all_ _).bind; intro xs _; dsimp only
     cases includes t.text xs <;> first | exact Result.syntaxError _ _ | trivial
+
+private theorem callResult {args : Array Expr} {read : Fin args.size → Except String Int}
+    (input : ∀ i, Result path (read i)) : Result path (applyCall books cast? path op args read) := by
+  unfold applyCall
+  split
+  · exact Mask.result input
+  split
+  · apply (input ⟨0,by omega⟩).bind
+    intro x _
+    unfold Frame.StaticWord.byteMember
+    split
+    · split <;> first | exact Result.syntaxError _ _ | trivial
+    · exact Result.syntaxError _ _
+  · exact appliedResult input
 
 theorem evalInResult (books path ctx e) : Result path ((plan books path e).run ctx) := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx with
@@ -445,26 +448,27 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     apply (resolveResult ..).bind
     intro r _
     have input (i : Fin args.size) :
-        Result path (memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.integer? op) op r i))) := by
+        Result path (memberLimit path op args[i.val] r.rep ((plan books path (callOperand op args[i.val])).run (callContext (books.conversion? op) op r i))) := by
       unfold memberLimit
       split
       · exact (ih i _).bind fun _ _ => checkRepResult ..
       · exact ih i _
-    unfold applyCall
+    exact callResult input
+  | case6 owner key part hit ih =>
+    rw [plan,hit]
+    simp only [Frame.StaticWord.project]
     split
-    · exact Mask.result input
-    split
-    · apply (input ⟨0,by omega⟩).bind
-      intro x _
-      unfold Frame.StaticWord.byteMember
-      split
-      · split <;> first | exact Result.syntaxError _ _ | trivial
-      · exact Result.syntaxError _ _
-    · exact appliedResult input
-  | case6 e a b c d f =>
-    rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f]
+    · split
+      · rw [pure_bind]; trivial
+      · exact (ih _).bind (by intros; trivial)
+    · exact Result.syntaxError _ _
+  | case7 owner key miss =>
+    rw [plan,noPart miss]
     dsimp only
     split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
+  | case8 e a b c d f g =>
+    rw [Frame.StaticWord.plan.eq_7 _ _ _ a b c d f g]
+    exact Result.syntaxError _ _
 
 theorem evalResult (books path e) : Result path (eval path e.site (plan books path e)) :=
   (evalInResult books path none e).bind fun _ _ => checkRepResult ..

@@ -332,7 +332,9 @@ type from the enclosing operation or destination before choosing
 that mask. In a generic integer frame, `int.wrap_sub mask 0 1` forms
 the all-ones value at the selected width. Any widening follows the XOR.
 An `int.bits` source of parameter type requires a width. Its result
-requires an unrestricted representation.
+requires an unrestricted representation. Surface also requires a width
+for concrete numeric operands of `.bits` and `T.from_bits`. The result
+of `.bits` has type `word`, even when its receiver is a literal.
 
 Integer extrema and conditional expressions preserve the selected
 operand type. Surface compares fixed-width extrema with `int.lt`

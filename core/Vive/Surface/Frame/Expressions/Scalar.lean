@@ -359,8 +359,9 @@ def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
   scalarResult site ty dest expected fun dst => do
     if ← isFloatType ty then
       emit site (["fp.from_bits",dst,bits] ++ if repr == .fp .binary64 then [] else ["?"])
-    else if repr == .word then emit site ["set",dst,bits]
     else
+      if let some src := (← placeType bits).bind (← get).shapes.bitType? then
+        if (encodingWindow? .bits src).isNone then problem (site.token bits) (Core.Requirements.noWidth src)
       let value ← if bits.isNat then assignSlot site (some (← freshWord)) bits else pure bits
       emit site ["int.bits",dst,value]
 
@@ -378,12 +379,11 @@ def bitOperation (site : Site) (symbol x y : String) (dst : Option String) :=
 def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : String)
     (dest : Option String) : Compile String := do
   let rawDest := if part matches .bits then dest else none
-  let bits ← if src == .word then assignSlot field.toSite rawDest x else do
-    let dst ← resultPlace rawDest
-    let integer := src matches .integer .. | .octet || (src matches .var _ && (← get).shapes.isInteger src.spelling)
-    let op := if integer then "int.bits" else "fp.bits"
-    emit field.toSite [op,dst,x]
-    pure dst
+  let bits ← if src == .word && !x.isNat then assignSlot field.toSite rawDest x
+    else scalarResult field.toSite "word" rawDest none fun dst => do
+      let integer := src matches .integer .. | .octet || (src matches .var _ && (← get).shapes.isInteger src.spelling)
+      let op := if src == .word then "set" else if integer then "int.bits" else "fp.bits"
+      emit field.toSite [op,dst,x]
   let op := bitOperation field.toSite
   let some (start,width) := encodingWindow? part src | do
     let .var n := src | problem field "expected a fixed-width representation"

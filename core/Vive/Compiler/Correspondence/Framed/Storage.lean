@@ -137,12 +137,11 @@ def bitSlice? (source start count : Input) : Read (Option Input) := do
   return some (selectBits source index count)
 
 private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do
-  if kind == .word then return ← put site dst value
-  let out ← result dst
-  let integer := kind matches .integer .. | .octet ||
-    (kind matches .var _ && (← read).source.environment.shapes.isInteger kind.spelling)
-  effect site (if integer then "int.bits" else "fp.bits") [out,value]
-  return out
+  if kind == .word && !value.isNat then return ← put site dst value
+  receiveNumber site "word" dst none fun out => do
+    let integer := kind matches .integer .. | .octet ||
+      (kind matches .var _ && (← read).source.environment.shapes.isInteger kind.spelling)
+    effect site (if kind == .word then "set" else if integer then "int.bits" else "fp.bits") [out,value]
 
 /-- The window still evaluates its two coordinates in its original units. -/
 def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option String) : Read String := do

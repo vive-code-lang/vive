@@ -101,7 +101,7 @@ def encodingType? (ty : String) : Read (Option Core.Ty) := do
 
 def bitsConstructor? (target : Surface.Token) : Read (Option (String × Core.Ty)) := do
   let c ← read
-  let some (key,ty,kind) := c.source.environment.shapes.bitConstructor? c.calls target | return none
+  let some (key,ty,kind) := c.source.environment.shapes.bitTarget? target (c.calls.appliedAt? target) | return none
   if c.calls.contains (← liftM (c.targetAt target)) || (← nameType key).isSome then return none
   return some (ty,kind)
 
@@ -440,8 +440,9 @@ def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
     if ← floating ty then
       if kind == .fp .binary64 then effect site "fp.from_bits" [out,bits]
       else effect site "fp.from_bits" [out,bits] .propagate
-    else if kind == .word then effect site "set" [out,bits]
     else
+      if let some src := (← typeOf bits).bind (← read).source.environment.shapes.bitType? then
+        if (Surface.Frame.encodingWindow? .bits src).isNone then throw (Core.Requirements.noWidth src)
       let src ← if bits.isNat then put site (some (← temporary)) bits else pure bits
       effect site "int.bits" [out,src]
 

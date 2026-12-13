@@ -64,4 +64,4 @@ pub family FloatNumberKey method U inf
     top:U := U.bit_width -% 1
     negative := 0 -% (bits >>% top)
     ordered := bits ^ (U.msb_mask | negative) ^ reverse
-    return if (bits & ~U.msb_mask) > inf then 0 else ordered
+    return if (bits & ~U.msb_mask) > U(inf) then 0 else ordered

@@ -42,6 +42,22 @@ answer from a refused comparison.
 {"status":"ok","result":false}
 ```
 
+## Choose a bit width
+
+[raw_sum](generic.vive) adds two byte values during expansion.
+`u8.from_bits(-1)` is 255. `Octet.max.bits` is also 255, with type
+`word`, so the sum is 510. In the procedure, `x +% 1.bits` adds at
+word width even when `x` is 255. To narrow the result, `u8(n)` checks
+the value and `u8.from_bits(n)` keeps the low byte.
+
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/integers/generic.vive --entry raw_sum --inputs '[255]'
+```
+```json
+{"status":"ok","result":766}
+```
+
 ## Reuse a named integer during expansion
 
 In [selected](generic.vive), `Distance` runs from −3 through 31.

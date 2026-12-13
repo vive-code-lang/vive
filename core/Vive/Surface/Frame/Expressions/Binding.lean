@@ -143,7 +143,7 @@ def numericConstructor? (t : Token) : Compile (Option String) := do
 
 def bitsConstructor? (target : Token) : Compile (Option (String × Core.Ty)) := do
   let s ← get
-  let some (spelling,name,ty) := s.shapes.bitConstructor? s.calls target | return none
+  let some (spelling,name,ty) := s.shapes.bitTarget? target (s.calls.appliedAt? target) | return none
   if (← nameType spelling).isSome || (← hasCall (← callAt target)) then return none
   return some (name,ty)
 

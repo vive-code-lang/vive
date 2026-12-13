@@ -87,6 +87,10 @@ pub fn wrapped(x:u8, k:word):u8 => wrap(x, k)?
 pub fn bit_at(k:Distance):u8 => bit(k)?
 pub fn oversized_count(x:u8):u8 => large(x)?
 
+pub fn raw_sum(x:u8):word
+  static bias := u8.from_bits(-1) +% Octet.max.bits
+  return x +% 1.bits + bias
+
 pub fn selected(k:Distance):u8
   static last := Distance(Distance.max) - 1
   guard k in [Distance.min, last]

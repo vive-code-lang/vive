@@ -7,12 +7,12 @@ namespace Vive.Surface.Frame
 
 /-- Resolve the written type through the same file scope as an annotation.
     Keep its lexical name available for value receiver lookup. -/
-def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
-    (token : Token) : Option (String × String × Core.Ty) := do
+@[inline] def RecordShapes.bitTarget? (shapes : RecordShapes) (token : Token)
+    (at_ : String → Option String) : Option (String × String × Core.Ty) := do
   let target := token.text
   guard (target.endsWith ".from_bits")
   let spelling := target.dropRight ".from_bits".length
-  let name ← calls.appliedAt? token spelling
+  let name ← at_ spelling
   let ty ← shapes.bitType? name
   if let .integer domain := ty then guard domain.storage.unrestricted
   return (spelling,name,ty)

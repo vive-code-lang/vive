@@ -3,6 +3,7 @@ import Vive.Core.Requirements.Types
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.Conditions
+import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Paths
 import Vive.Surface.Frame.Family.Declarations
@@ -73,33 +74,18 @@ def Scope.types? (s : Scope) : Option TypeLookup :=
   s.lexical?.map fun f => {name? := fun site name => f site name .annotation}
 
 def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :=
-  (scalarMember? (scope.scalarAt? origin?) ty key).filter (· matches .integer ..)
+  scalarMember? (scope.scalarAt? origin?) ty key
 
-def Scope.endpoint? (scope : Scope) (e : Expr) : Option Int := do
-  let .field owner key := e | none
-  let (.name root,fields) := fieldPath owner | none
-  let ty := ".".intercalate (root.text :: fields)
-  let .integer n ← scalarMember? (scope.scalarAt? (some root)) ty (← NumericMember.named? key.text) | none
-  return n
-
-/-- Literal metadata is constant in both static and runtime expressions. -/
-def constantProperty (scope : Scope) (e : Expr) : Core.Result Int := do
-  if let some n := scope.endpoint? e then return n
-  if let .field owner key := e then
-    if let some n ← byteLiteralProperty? owner key.text then return .ofNat n
-  throw "expected a constant word expression"
-
-/-- A bare family name can refer to an imported declaration. Defer
-    loading its members until the expression selects this operand. -/
-def lengthName? : Expr → Option Token
-  | .field base key => if key.text == "len" then catalogName? base else none
-  | _ => none
-
-def property (scope : Scope) (e : Expr) : Core.Result Int := do
-  let some name := lengthName? e | constantProperty scope e
-  let codes ← scope.codes.get
-  let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
-  return .ofNat group.members.size
+/-- The expression reader resolves numeric type properties. Load a
+    code family only when its length is actually selected. -/
+def property (scope : Scope) (owner : Expr) (key : Token) : Core.Result Int := do
+  let family? := if key.text == "len" then catalogName? owner else none
+  if let some name := family? then
+    let codes ← scope.codes.get
+    let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
+    return .ofNat group.members.size
+  let some n ← byteLiteralProperty? owner key.text | throw "expected a constant word expression"
+  return .ofNat n
 
 /-- Keep the spelling for substitution and the resolved type for
     promotions, width restrictions and result checks. -/
@@ -108,10 +94,17 @@ structure Integer where
   ty : Core.Ty
   domain : Core.IntDomain
 
-def Scope.integer? (scope : Scope) (op : Token) : Option Integer := do
+structure Conversion where
+  target : Integer
+  raw : Bool
+
+def Scope.conversion? (scope : Scope) (op : Token) : Option Conversion := do
+  if let some (_,name,ty) := scope.shapes.bitTarget? op (fun n => scope.atToken? op n .annotation) then
+    guard (scope.intrinsic op)
+    return ⟨⟨name,ty,← ty.intDomain?⟩,true⟩
   let name ← if op.role matches .integer _ then some op.text else scope.atToken? op op.text .conversion
   let ty ← scope.shapes.scalar? name
-  return ⟨name,ty,← ty.intDomain?⟩
+  return ⟨⟨name,ty,← ty.intDomain?⟩,false⟩
 
 def typeName (r : Core.IntRep) := if r == ⟨false,.u64⟩ then "word" else r.spelling
 
@@ -131,7 +124,10 @@ inductive Hint where
   | literal (negative : Bool)
   | boolean
   | fixed (t : Integer)
-  | conflict (left right : String)
+  | invalid (reason : String)
+
+def Hint.conflict (x y : String) : Hint :=
+  .invalid s!"convert {x} and {y} to a common integer type"
 
 def Hint.join (scope : Scope) : Hint → Hint → Hint
   | .literal p, .literal q => .literal (p || q)
@@ -143,7 +139,7 @@ def Hint.join (scope : Scope) : Hint → Hint → Hint
     if a.ty == b.ty || (scope.shapes.widening? b.name a.name).isSome then left
     else if (scope.shapes.widening? a.name b.name).isSome then right
     else .conflict a.name b.name
-  | h@(.conflict ..), _ | _, h@(.conflict ..) => h
+  | h@(.invalid ..), _ | _, h@(.invalid ..) => h
 
 def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
   if negativeAtom (.unary op x) then .literal true else if op.text == "!" then .boolean else h
@@ -151,21 +147,21 @@ def unaryHint (op : Token) (x : Expr) (h : Hint) : Hint :=
 def dataHint (scope : Scope) (kind : Option IntegerOp) (a b : Hint) :=
   if kind.any IntegerOp.shifts then a else Hint.join scope a b
 
-def callHint (scope : Scope) (cast? : Option Integer) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
+def callHint (scope : Scope) (cast? : Option Conversion) (op : Token) (n : Nat) (arg : Fin n → Hint) : Hint :=
   if h : op.text = "if word" ∧ n = 3 then Hint.join scope (arg ⟨1,by omega⟩) (arg ⟨2,by omega⟩)
   else if membership op.text then .boolean
-  else cast?.elim (.literal false) .fixed
+  else cast?.elim (.literal false) (fun c => .fixed c.target)
 
 def Hint.resolve (path : String) (op : Token) (context : Option Integer) : Hint → Except String Integer
   | .literal signed => pure (context.getD (.default signed))
   | .boolean => pure (context.getD (.full ⟨false,.u64⟩))
   | .fixed t => pure t
-  | .conflict x y => failAt path op.toSite "S_SYNTAX" s!"convert {x} and {y} to a common integer type"
+  | .invalid msg => failAt path op.toSite "S_SYNTAX" msg
 
 def Hint.rep : Hint → Core.IntRep
   | .fixed t => t.rep
   | .literal signed => ⟨signed,.u64⟩
-  | .boolean | .conflict .. => ⟨false,.u64⟩
+  | .boolean | .invalid .. => ⟨false,.u64⟩
 
 def Hint.type : Hint → String
   | .fixed t => t.name
@@ -173,7 +169,11 @@ def Hint.type : Hint → String
 
 /-- An interval supplies a peer to untyped arithmetic. A set checks
     completed values in the subject's signed representation or as words. -/
-def inputHint (scope : Scope) (op : Token) (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
+def inputHint (scope : Scope) (cast? : Option Conversion) (op : Token)
+    (args : Array Expr) (arg : Fin args.size → Hint) (result : Hint) : Hint := Id.run do
+  if h : cast?.any Conversion.raw ∧ args.size = 1 then
+    if let .fixed t := arg ⟨0,by omega⟩ then
+      if (encodingWindow? .bits t.ty).isNone then return .invalid (Core.Requirements.noWidth t.ty)
   if h : op.text = "in []" ∧ 0 < args.size then
     let r := (arg ⟨0,h.2⟩).rep
     return .fixed (.full (if r.signed then r else ⟨false,.u64⟩))
@@ -186,7 +186,7 @@ def inputHint (scope : Scope) (op : Token) (args : Array Expr) (arg : Fin args.s
       | some (.fixed t) => .fixed t
       | _ => context
     for h in hints.push context do
-      if let conflict@(.conflict ..) := Hint.join scope subject h then return conflict
+      if let conflict@(.invalid ..) := Hint.join scope subject h then return conflict
     return context
   return result
 
@@ -209,6 +209,10 @@ def Integer.result (t : Integer) (limit : Option Core.Requirements.IntegerLimit)
     if let .error msg := demand.check t.ty then failAt path op.toSite "S_SYNTAX" msg
   t.check path op.toSite n
 
+def Conversion.apply (c : Conversion) (path : String) (op : Token) (x : Int) :=
+  if c.raw then c.target.result (some .unrestricted) path op (c.target.rep.decode (Core.intWord x))
+  else c.target.check path op.toSite x
+
 def includes (op : String) : List Int → Option Bool
   | [] => none
   | x :: rest =>
@@ -219,10 +223,10 @@ def includes (op : String) : List Int → Option Bool
 
 /-- A conditional evaluates just one arm. A set or interval checks
     all the supplied words, even if an earlier member already matched. -/
-def applyWord (cast? : Option Integer) (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
+def applyWord (cast? : Option Conversion) (path : String) (op : Token) (n : Nat) (arg : Fin n → Except String Int) :
     Except String Int := do
   if let some t := cast? then
-    if h : n = 1 then t.check path op.toSite (← arg ⟨0,by omega⟩)
+    if h : n = 1 then t.apply path op (← arg ⟨0,by omega⟩)
     else failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
   else if h : op.text = "if word" ∧ n = 3 then
     let x ← arg ⟨0,by omega⟩
@@ -273,15 +277,16 @@ def byteMember (path : String) (x : Int) (e : Expr) : Except String Int := do
   | .error msg => failAt path t.toSite "S_SYNTAX" msg
   | .ok bytes => return if bytes.any (fun b => (b.toNat : Int) == x) then 1 else 0
 
-def applyCall (scope : Scope) (cast? : Option Integer) (path : String) (op : Token) (args : Array Expr)
+def applyCall (scope : Scope) (cast? : Option Conversion) (path : String) (op : Token) (args : Array Expr)
     (arg : Fin args.size → Except String Int) : Except String Int :=
   if op.text == "maskof" && scope.intrinsic op then applyMask scope path op args arg
   else if h : op.text = "in bytes" ∧ args.size = 2 then do
     byteMember path (← arg ⟨0, by omega⟩) args[1]
   else applyWord cast? path op args.size arg
 
-def callContext (cast? : Option Integer) (op : Token) (t : Integer) (i : Nat) : Option Integer :=
-  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some t else cast?
+def callContext (cast? : Option Conversion) (op : Token) (t : Integer) (i : Nat) : Option Integer :=
+  if (inclusiveRange? op.text).isSome || (op.text == "if word" && i != 0) then some t
+  else cast?.bind fun c => if c.raw then none else some c.target
 
 def memberLimit (path : String) (op : Token) (e : Expr) (r : Core.IntRep) (value : Except String Int) :=
   if op.text == "in []" then value >>= checkRep path e.site r else value
@@ -327,11 +332,30 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
     (children : Fin args.size → Plan) : Plan :=
   let inputs := Vector.ofFn children
   let hints := fun i => (inputs.get i).hint
-  let cast? := scope.integer? op
+  let cast? := scope.conversion? op
   let h := callHint scope cast? op args.size hints
   ⟨h,fun ctx => do
-    let r ← (inputHint scope op args hints h).resolve path op ctx
+    let r ← (inputHint scope cast? op args hints h).resolve path op ctx
     applyCall scope cast? path op args fun i => memberLimit path op args[i.val] r.rep ((inputs.get i).run (callContext cast? op r i))⟩
+
+def Hint.stored? : Hint → Option Core.Ty
+  | .fixed t => some t.ty
+  | .literal signed => some (Integer.default signed).ty
+  | _ => none
+
+def floating? (e : Expr) : Option (Core.Ty × Int) := do
+  let .field _ {role := .endpoint name, text := key, ..} := e | none
+  let .fp p ← Core.TypeExpr.builtinAtom name | none
+  return (.fp p,specialBits p (key == "nan"))
+
+def project (path : String) (key : Token) (part : EncodingPart) (owner : Expr) (receiver : Plan) : Plan :=
+  ⟨.fixed (.default false), fun _ => do
+    let special := floating? owner
+    let ty := special.map Prod.fst <|> receiver.hint.stored?
+    let some (offset,width) := ty.bind (encodingWindow? part)
+      | failAt path key.toSite "S_SYNTAX" "expected a fixed-width representation"
+    let n ← if let some raw := special then pure raw.2 else receiver.run none
+    return (n / Core.IntegerBounds.pow2 offset) % Core.IntegerBounds.pow2 width⟩
 
 def plan (scope : Scope) (path : String) : Expr → Plan
   | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n⟩
@@ -339,9 +363,12 @@ def plan (scope : Scope) (path : String) : Expr → Plan
   | .unary op x => unary path op x (plan scope path x)
   | .binary op lhs rhs => binary scope path op (plan scope path lhs) (plan scope path rhs)
   | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
-  | e => ⟨.literal ((scope.endpoint? e).any (· < 0)), fun ctx => match property scope e with
-    | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨n < 0,.u64⟩) n
-    | .error msg => failAt path e.site "S_SYNTAX" msg⟩
+  | e@(.field owner key) =>
+    if let some part := EncodingPart.ofName? key.text then project path key part owner (plan scope path owner)
+    else ⟨.literal false, fun ctx => match property scope owner key with
+      | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
+      | .error msg => failAt path e.site "S_SYNTAX" msg⟩
+  | e => ⟨.literal false, fun _ => failAt path e.site "S_SYNTAX" "expected a constant word expression"⟩
 termination_by e => sizeOf e
 decreasing_by
   all_goals first
@@ -385,7 +412,13 @@ def isBoolean (e : Expr) (closed : Option Scope := none) : Except Site Bool :=
   match e with
   | .boolean .. => pure true
   | .literal .. => pure false
-  | .name t | .field (.name t) _ =>
+  | .field owner key =>
+    if (EncodingPart.ofName? key.text).isSome then do
+      discard <| isBoolean owner closed
+      return false
+    else if closed.isSome && (floating? e).isNone && !(owner.bareName?.any (fun t => Core.ByteLiterals.quoted t.text)) then throw e.site
+    else pure false
+  | .name t =>
     if closed.isSome && !Core.ByteLiterals.quoted t.text then throw e.site else pure false
   | .unary op x => do
     let b ← isBoolean x closed
@@ -405,7 +438,7 @@ def isBoolean (e : Expr) (closed : Option Scope := none) : Except Site Bool :=
       unless types[0]! do throw args[0]!.site
       return types[1]! && types[2]!
     if membership t.text then return true
-    if closed.any (fun s => (s.integer? t).isNone) then throw t.toSite
+    if closed.any (fun s => (s.conversion? t).isNone) then throw t.toSite
     return false
   | _ => if closed.isSome then throw e.site else pure false
 termination_by sizeOf e
@@ -428,6 +461,7 @@ def setMember (scope : Scope) (path : String) (e : Expr) : Except String Int := 
 /-- Procedures are absent during expansion. Resolve the integer operators
     here. Runtime set members arrive with their lexical bindings intact. -/
 def selections (scope : Scope) : Expr → Expr
+  | .field x key => .field (selections scope x) key
   | .unary op e => .unary op (selections scope e)
   | .binary op x y => .binary op (selections scope x) (selections scope y)
   | .call t args =>

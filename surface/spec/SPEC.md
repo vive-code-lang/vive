@@ -3129,8 +3129,10 @@ call a procedure.
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 after substitution of enclosing static bindings. For example, if a row
 binds `T` to `u16`, `T.bit_width` is 16.
-Use `i64.min.bits` or `f32.nan.bits` to read
-the encoding of a negative integer or a floating endpoint.
+Initializers and constant list members can use `T.from_bits(x)` for
+integers and read `.bits`, `.msb`, `.low` or `.high` of a fixed-width
+integer or a floating endpoint. For example, `i8.from_bits(255).high`
+is 15 and `f32.nan.high` is `0x7fc0`.
 
 Inside a logical procedure, conversions, numeric properties and constant
 list members use the visible type aliases and domains. In an imported
@@ -4415,6 +4417,8 @@ returns the encoding, including its sign and NaN payload. The pair uses
 
 An unrestricted fixed-width integer type has the same `T.from_bits(raw)`
 spelling. It takes the low bits at the destination width through `int.bits`.
+A typed integer source must have a width. To import bits from an interval
+domain, first convert the value to a fixed-width integer.
 For example, `i8.from_bits(511)` is −1. Its `.bits` projection extends the
 signed value to a 64-bit word, giving `0xffffffffffffffff`. Unsigned values
 zero-extend. The checked integer conversion `T(x)` requires the value to
@@ -4466,7 +4470,9 @@ For integers, `T.min.bits` and `T.max.bits` give the respective
 endpoints as full words, with sign extension for negative values.
 For integers, `T.is_signed` is 1 if that carrier is signed and 0
 otherwise. A range of nonnegative values stored as `i16` is signed.
-`word.from_bits(x)` preserves all 64 bits of a word.
+`word.from_bits(-1)` gives `word.max`. An integer endpoint is a literal.
+For example, `i8.min.high` reads the high half of −128 as a 64-bit
+integer. Write `i8(i8.min).high` to get the high four bits (8).
 For a floating type `F`, the following names give integer literals.
 
 | Type | `F.bit_width` | `F.fraction_bits` | `F.exponent_bits` | `F.exponent_bias` |
@@ -4504,9 +4510,12 @@ to the original stored value, before sign extension. In a float,
 `x.msb` is the sign bit, including on zero and NaN.
 
 The receiver is read once before the start. For a word, `x.bits`
-is the value of `x`. An unrestricted integer or float supplies its
+is the value of `x`. An integer with a width or a float supplies its
 `.bits` representation, including sign extension for negative integers.
-A call supplies the representation of its actual result type.
+A call supplies the representation of its actual result type. Even a
+literal or a full window produces a word. Thus `u8(255) +% 1.bits`
+gives 256. Use `u8(x.bits)` to check the value or `u8.from_bits(x.bits)`
+to keep its low byte.
 
 The start follows the word index rules. A checked shift refuses a
 start above 63. Wrapping arithmetic reduces the start modulo 64.

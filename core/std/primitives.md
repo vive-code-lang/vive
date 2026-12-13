@@ -666,7 +666,8 @@ or contains only NaNs, the example returns a canonical NaN. Negative
 zero ranks immediately below positive zero.
 
 The family takes the name of the key function, an unsigned storage
-type or its alias, and the encoding of positive infinity. For example, use
+type or its alias, and the encoding of positive infinity. The family
+converts that word to the storage type for comparison. For example, use
 `instantiate FloatNumberKey half u16 0x7c00` for binary16.
 The sign must occupy the top bit, and larger magnitudes than infinity
 must denote NaNs. Supply zero or the storage type's maximum as the

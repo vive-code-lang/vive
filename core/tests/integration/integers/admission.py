@@ -30,6 +30,11 @@ def invalid_inputs(root):
                  'type Bad = range<0,256,u8>', 'pub fn bad(x:i16):i8 => x',
                  'type T = u8\nfn pass<T>(take x:T):T => move x\n'
                  'pub fn bad(val x:i64):u16 => pass(move x)?',
+                 'pub fn bad():u8 => i64(257).bits',
+                 'pub fn bad():u8 => i64(257).bits[..64]',
+                 'domain Step = -3..=31\npub fn bad(x:Step):u8 => u8.from_bits(x)',
+                 'domain Step = -3..=31\npub fn bad():u8\n'
+                 '  static x := u8.from_bits(Step(-1))\n  return x',
                  'pub fn bad():i8 => u8.max',
                  'pub fn bad(x:i16):word => x', 'pub fn bad(x:u8):i8 => x',
                  'pub fn bad(x:word):word => x in [1, -1]',

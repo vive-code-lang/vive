@@ -92,6 +92,10 @@ type Id<T> = T
 pub fragment Compute(place dst, syntax T)
   static chip := max(Ticket(Ticket.min) -% 1, Ticket(0))
   static count := Id<T>(255) +% 1
+  static raw := Id<T>.from_bits(131071)
+  guard raw.high == 255
+  guard Id<T>.from_bits(131071).bits == raw.bits
+  guard word.from_bits(-1) == word.max
   guard chip in [Ticket(126), Ticket(-128) -% 1]
   guard Ticket.max == 127
   guard Id<T>.max == 65535
