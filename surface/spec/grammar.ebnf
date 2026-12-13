@@ -98,8 +98,11 @@ code-column = code-name, [ ":", column-type ], [ "=", ( code-attribute | ".." ) 
             | code-name, ":", column-family, ">=", ( code-attribute | ".." ) ;
 (* Table indices are row numbers. A column schema selects numeric types only. *)
 numeric-table = [ "pub" ], "table", code-name,
-                ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", code-column, { code-column }, NEWLINE ),
-                numeric-row, { numeric-row }, DEDENT ;
+                ( column-width, [ "offsets", code-name, column-width ], NEWLINE, INDENT, integer-row, { integer-row }
+                | ( ( "f32" | "f64" ), NEWLINE, INDENT | NEWLINE, INDENT, "columns", code-column, { code-column }, NEWLINE ),
+                  numeric-row, { numeric-row } ), DEDENT ;
+integer-row = integer-cell, { integer-cell }, NEWLINE ;
+integer-cell = INT | [ "be" ], BYTE-STRING ;
 numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining "/" and the denominator is positive. *)
