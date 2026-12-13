@@ -126,18 +126,12 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
       Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
         "file imports must be written outside templates"
-    let some imports := fileGroup? row
-      | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
-          (if lineTokens row.slice matches "pub" :: "import" :: _ then "expected a file path after 'pub import'"
-           else if lineTokens row.slice matches "providers" :: _ then "expected provider files after 'providers'"
-           else "expected one or more file names or relative paths after 'imports'")
-    let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
-    return (state.append group,{})
-  | some .quotedImport =>
-    ctx.requirePlain row.number row.number
-    match PathLiteral.read (lineTokens row.slice) with
-    | .error reason => Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" reason
-    | .ok words => return (state.append #[{header := ⟨row.number,words,ctx.file,1⟩}],{})
+    let (imports,extent) ← FileImport.readRow ctx.path row
+    let group := imports.map fun d => ({header := ⟨d.line,d.words,ctx.file,1⟩} : Declaration)
+    return (state.append group,extent)
+  | some .moduleHeader =>
+    let (_,extent) ← FileImport.moduleRow ctx.path row
+    return (state,extent)
   | none =>
     ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row

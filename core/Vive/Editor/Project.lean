@@ -330,8 +330,7 @@ private def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
     | some sym, some c => tab.insert n (sym.signature (Surface.Driver.frameSignatureInfo calls n c types))
     | _, _ => tab
   let globals := scope.elim {} fun sc =>
-    let opened := sc.names.opened.fold (fun tab n target => target.symbol?.elim tab (bind tab n)) {}
-    sc.names.procedures.fold bind opened
+    sc.names.procedures.fold bind {}
   {doc,calls,locals,globals,typeNames := types.bindings}
 
 def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)

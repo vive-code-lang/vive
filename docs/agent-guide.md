@@ -914,7 +914,7 @@ Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer.
 
 ## 9. Use the standard collections
 
-**Standalone** `imports std/NAME` searches locally then in the installed library. Group paths as `imports helper "my files/rows.vive"`. For **Core packages**, put `std = { modules = ["NAME"] }` under `[dependencies]` and **remove corresponding imports**. Named, word and generic collections differ in signature.
+Use `import std.NAME` for the installed module. For a local file, write `import "my files/rows.vive" as r (Cell, read as get)`. Call `r.read` or `get`. Only listed names are short. `pub import` re-exports the list. Packages also select dependencies in `vive.toml`.
 
 ### Vector and set
 

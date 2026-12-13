@@ -24,8 +24,7 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
   let tables := imports.insertMany prepared.scope.tables.toList
   let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
   let types := types.insertMany prepared.localNames.types
-  let opened := scope.opened.filter fun n _ => !prepared.scope.calls.own.contains n
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types,opened},
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
     tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion,none⟩
 
 end Vive.Surface.Package

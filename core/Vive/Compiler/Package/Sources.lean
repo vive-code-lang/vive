@@ -90,14 +90,7 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
     (retainReaderTypes : Bool) : Result Source.Files := do
   let ⟨imported,codes,tables⟩ := inputs
   let symbol := fun (path name : String) => (logical[path]?).elim name (·.local name)
-  let linked ← captured.bindFileNames
-  -- A public declaration can belong to another file in the same
-  -- registered module. Keep its name through both lowering and replay.
-  let names := linked.names.map fun path scope =>
-    match logical[path]? with
-    | none => scope
-    | some ctx => {scope with opened := scope.opened.filter fun n _ => ctx.local n == n}
-  let files := {linked with names}
+  let files ← captured.bindFileNames
   let files ← files.bindHeaders none dependencies symbol
     (fun path => (logical[path]?).elim {} (·.typeNames)) codes templates retainReaderTypes
   let mut shapes := imported
