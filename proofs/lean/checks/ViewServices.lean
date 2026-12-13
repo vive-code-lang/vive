@@ -217,17 +217,19 @@ run_cmd
   let prod := (← IO.ofExcept (Authority.inspect req input p root)).product
   let lower := (← IO.ofExcept (req.prepare p root)).lowering
   let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read req p lower.graph root (.ok raw) (Vive.Compiler.Optimization.choices lower)
-  let _ ← IO.ofExcept (read prod)
-  let defs := prod.unit.definitions.map (·.replace "text_meter(" "other_meter(")
-  if (read {prod with unit := {prod.unit with definitions := defs}}).isOk then throwError "accepted a substituted text provider"
-  let src : Descriptor := ⟨some ⟨0,0⟩,1⟩
-  let h : ABI.Caller := ⟨fun i => 16 + i.toUInt64 * 16,[.view src],fun _ => some ⟨1,0⟩,false⟩
-  let m := #[ByteArray.mk #[0xff],ByteArray.mk (Array.replicate 8 5)]
-  let host : Vive.C.Scalar.Foreign.Service (List UInt64) := fun _ args sent =>
-    (⟨sent.isEmpty,#[]⟩,sent ++ [(args[1]?).join.getD 9])
-  let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run .words prod host h m [] 500
-    | throwError "different UTF-8 meter result or service history"
-  unless out[1]!.data == m[1]!.data do throwError "refusing meter published a result"
+  for fast in [false,true] do
+    let prod ← IO.ofExcept (Vive.Compiler.Rendered.Views.Profile.output (some fast) (.ok prod))
+    let _ ← IO.ofExcept (read prod)
+    let defs := prod.unit.definitions.map (·.replace "text_meter(" "other_meter(")
+    if (read {prod with unit := {prod.unit with definitions := defs}}).isOk then throwError "accepted a substituted text provider"
+    let src : Descriptor := ⟨some ⟨0,0⟩,1⟩
+    let h : ABI.Caller := ⟨fun i => 16 + i.toUInt64 * 16,[.view src],fun _ => some ⟨1,0⟩,false⟩
+    let m := #[ByteArray.mk #[0xff],ByteArray.mk (Array.replicate 8 5)]
+    let host : Vive.C.Scalar.Foreign.Service (List UInt64) := fun _ args sent =>
+      (⟨sent.isEmpty,#[]⟩,sent ++ [(args[1]?).join.getD 9])
+    let (.returned (.flag false) out,[0,2]) := ViveProofs.Renderer.Views.Providers.run .words prod host h m [] 500
+      | throwError "different UTF-8 meter result or service history"
+    unless out[1]!.data == m[1]!.data do throwError "refusing meter published a result"
 
 open Vive.C.Views (Descriptor) in
 run_cmd
