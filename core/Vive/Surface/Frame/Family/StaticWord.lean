@@ -369,7 +369,7 @@ def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : 
 
 def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Array Token) :=
   if ts.any (·.text == "in") then
-    (Logical.CodeScope.prepare path (ts.push (site.token "<eof>")) 0 []).map Array.pop
+    (Logical.CodeScope.prepare path (ts.push (site.token "<eof>"))).map Array.pop
   else .ok ts
 
 /-- Resolve names with the same reader as a runtime expression.

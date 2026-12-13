@@ -1313,8 +1313,8 @@ An integer membership test evaluates its subject once. The subject
 can have a built-in integer type or a declared integer domain.
 
 - In a list, each member is an integer constant. Write `x in [-128 0 127]`
-  for the endpoints of `i8` and zero. A list of literals, opened code
-  names or static bindings can use spaces. Keep each minus sign next to
+  for the endpoints of `i8` and zero. A list of literals
+  or static bindings can use spaces. Keep each minus sign next to
   its digits. Use commas for expressions. For example, `x in [u8(255) +% 1, 7]`
   tests for zero or seven. Each expression uses the same integer widths
   and overflow rules as a static initializer. Built-in `min` and `max`
@@ -2104,55 +2104,16 @@ In the block form, the header and the closing `end` each occupy a line at the le
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
-At the left margin, `codes: Color, Status` selects code families for
-later logical procedure bodies in the same file, including inline
-expressions. A later directive replaces the list. An indented
-procedure can select its own list on the first body line. Align the
-next statement with that line. This list replaces the file selection
-for that procedure only. Each family must be visible to the procedure
-and named once. A space or comma separates successive selections, as in
-`codes: Color::* Status`. Importing the file leaves the caller’s selection unchanged.
+Use a qualified member such as `Color::Red` in comparisons, arithmetic,
+template arguments and type dimensions. Adding a tag to an imported
+family leaves local names, field paths, labels and calls unchanged.
+Keep the family name adjacent to the first colon.
 
-With one family, `::Blue`, `::[Red, Blue]` and `::*` use that family.
-With several, a relative name must belong to exactly one selected
-family after static row substitution. Even equal values with the
-same name are ambiguous. Give sets, wildcards and ambiguous names an
-explicit qualifier, such as `Color::[Red, Blue]`. Keep the qualifier
-adjacent to the first colon. Declarations and arguments to `expand`
-are read before the body, so use qualified names there.
-
-To import the member names of a family for logical value expressions,
-write `codes: Color::*, Status`. This selection lets `tag == Red`
-compare `tag` with `Color::Red`. The suffix `::*` is adjacent to its
-family name. Each scope selects which families to open. The same
-lookup applies to each literal alternative in a match arm such as
-`Red | Blue | 9`. An explicit `as Color` selects that family first.
-A local shadows a bare member from its declaration to the end of
-its scope. For example, `Red := Red + x` uses the opened member in
-the initializer. Later reads of `Red` refer to the place. A jump
-preserves lookup at the target’s source position. To read a place
-above its first write, declare it with `let Red:word` before the
-read and write it with `Red = x`. A bare member used from several opened families
-is ambiguous even when their values coincide. Qualify it with its
-family name. `::Red` uses the full selection, including `Status`.
-A single `*` opens every subsequent family in a file or procedure
-selection. `codes: * Color Status` opens both families. In
-`codes: Fault * Color Status`, all three contribute relative `::`
-members and `Color` and `Status` also contribute bare names.
-At least one family must follow the marker.
-Field and call names, argument labels and reflection keys keep their
-ordinary lookup. Use marked codes in type dimensions and physical frame
-operands. Each imported value expands to its integer literal. A logical
-set test such as `tag in [Red, Status::Ready, 42]` resolves each bare
-member in the current scope. Set members must be constants. If `Red`
-names a place, use `Color::Red` to select the code. In a qualified set
-such as `Color::[Red, Blue]` every member belongs to `Color`.
-
-On one row, a complete list of plain names and unsigned integer
-literals can use spaces between its members, as in `tag in [Red Blue 7]`.
-The same spelling applies to the member names in `Color::[Red Blue]`.
-Use commas throughout a list containing an individually qualified
-member. Each space-separated list expands to its comma-delimited form.
+In `tag in Color::[Red Blue]`, each name belongs to `Color`.
+Use `Color::*` for the whole family. A mixed list can combine
+individually qualified members and other integer constants, as in
+`tag in [Color::Red, Status::Ready, 42]`. Use commas throughout a
+list containing an individually qualified member.
 
 See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
 and [file](../SYNTAX.md#share-code-names-across-procedures) examples.
@@ -2172,8 +2133,7 @@ after each colon uses the ordinary value scope.
 
 In a logical body, a code member's `.mask` projection is its one-bit word mask.
 For example,
-`Color::Blue.mask` is `maskof(Color, Blue)`. An active code selection also
-allows `::Blue.mask`. The code is checked against the same 64-bit bound
+`Color::Blue.mask` is `maskof(Color, Blue)`. The code is checked against the same 64-bit bound
 before expansion. `Color::Blue` still denotes the assigned code, including
 when it indexes a column named `mask` as in `Color.mask[Color::Blue]`.
 
@@ -2304,13 +2264,9 @@ fn event_for name:bytes -> code:word
 
 A named member supplies its index to a declared column of its own family.
 `Action::Begin.cost` reads `Action.cost[Action::Begin]` and yields 40.
-The same rule applies to floating-point and byte columns. Relative
-`::Begin.cost` selects its family under `codes:`, and `Begin.cost`
-works for an opened member. Resolve the member by name before selecting
-the column. A local binding takes precedence over an opened member name.
-Once the member resolves, its family identifies the column even if a
-local place shares the family's name.
-If the member name is ambiguous, qualify it with its family. The
+The same rule applies to floating-point and byte columns. A member's
+family identifies the column even if a local place shares that family's
+name. The
 `Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
 for a column called `mask`.
 

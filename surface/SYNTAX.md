@@ -1998,97 +1998,51 @@ as a word, widen it first with `word(changed) << 12`.
 
 ### Choose a code family for one procedure
 
-Declare `pub codes Event = Start Resume` to share the family with
-another file. Without `pub` it is local. When a procedure repeatedly
-tests and returns the same codes, name
-their family once on the first line of the body.
+Use an `as` clause on a match to name the family for its arm labels.
+A value such as `Event::Resume` carries its family wherever it appears.
 
 ```vive
-fn advance(event:word) -> next:word
-  codes: Event
-  if event == ::Start return ::Resume
-  if event in ::[Resume, Stop] return ::Stop
-  fail
+pub fn advance(event:word):word
+  match event as Event
+    Start => return Event::Resume
+    Resume | Stop => return Event::Stop
+    _ => fail
 ```
 
 With the `Event` declaration above, 1 becomes 2, and 2 or 7 becomes
-7. Any other input refuses. Write `::Start` for `Event::Start` and
-`::*` for the whole family. A bare `Start` can still name your local.
-Use `Other::Start` to select a different family.
+7. Any other input refuses. Write `event in Event::*` for the whole
+family. A local named `Start` keeps its meaning in an expression.
 
 ### Share code names across procedures
 
-Put `codes:` at the left margin to choose the families for later procedures in the same file.
-Separate the families with spaces or commas.
-Here both families have a member named `Unknown`.
+Declare `pub codes Event` to share a family. Import it by name or
+choose a shorter name, as in `import events (Event as E)` followed by
+`E::Start`. An unmarked family stays in its defining file.
 
 ```vive
-codes Event
-  Unknown Start Stop
-end
-codes Outcome
-  Unknown Accepted Rejected
-end
-codes: Event Outcome
+codes Event = Unknown Start Stop
+codes Outcome = Unknown Accepted Rejected
 
-fn handle(event:word) -> reply:word
-  if event == ::Start return ::Accepted
-  if event == ::Stop return ::Rejected
+pub fn handle(event:word):word
+  if event == Event::Start return Outcome::Accepted
+  if event == Event::Stop return Outcome::Rejected
   return Outcome::Unknown
 
-fn known(event:word) -> ok:word = event in Event::[Start, Stop]
+pub fn known(event:word):bool => event in Event::[Start Stop]
 ```
 
-A short name must belong to exactly one selected family. Write
-`Outcome::Unknown` even if both unknown values happen to be zero.
-Name the family on a `::[...]` set or `::*` wildcard when several are in scope.
-A procedure can replace the file selection with its own `codes:` line.
-Write `codes: * Event Outcome` to use unique members such as `Start`
-without `::`. This opens just the named families.
-A single `*` opens all the families that follow it. Write
-`codes: Fault * Event Outcome` to use `::` for `Fault` and bare
-members from `Event` and `Outcome`.
-The selection stays in this file when other modules import it.
+Both families define `Unknown`. Each use names its family, even if
+their values coincide. Adding a member leaves fields, parameters and
+calls unchanged.
 
-Append `::*` to a family when you want to use its members as bare values.
-
-```vive
-fn handle(event:word) -> reply:word
-  codes: Event::* Outcome
-  if event == Start return ::Accepted
-  if event == Stop return ::Rejected
-  return Outcome::Unknown
-
-fn active(event:word) -> result:word
-  codes: Event::*
-  return event in [Start, Stop]
-```
-
-In this procedure, `Start` means `Event::Start`. In a `match event` arm,
-`Start | Stop | 9 => active = 1` uses the same member names.
-Adding a member to
-`Event` leaves existing fields, parameter names and calls alone.
-A local in scope takes precedence. If a later declaration could change
-an earlier read, or two open families supply the same name, qualify
-that read. Qualify a member before a dot, as in `Event::Stop.mask`
-or `Event::Stop.bits[0]`. This keeps `row.bits` a field of `row`
-even if someone adds a code named `row`.
-
-Each name in `[Start, Stop]` uses the same lookup as a comparison with
-that name. You can mix members of several opened families and integer
-literals. If a local shadows `Start`, write `Event::Start` to select
-the constant, or use `Event::[Start, Stop]` to select the whole list
-from `Event`.
-
-Write `event in [Start Stop]` to group plain names on one line.
-Numbers work too. For example, `x in [-128 0 127]` compares an `i8`
+A numeric list such as `x in [-128 0 127]` compares an `i8`
 against three values. Negative members require a signed subject.
 A call such as `next(edit cursor)? in [-1 1]` runs once and compares
 its result at the declared integer width.
 
 The family prefix applies to every name in `event in Event::[Start Stop]`.
 Use commas for qualified names or constant expressions, as in
-`event in [Start, Event::Stop]` or `x in [1 << 4, max(2, 3)]`.
+`event in [Event::Start, Event::Stop]` or `x in [1 << 4, max(2, 3)]`.
 A procedure call cannot supply a constant member, even if the
 procedure is named `min` or `max`.
 Static conditions use the same lists, intervals and quoted byte sets.
@@ -2139,9 +2093,8 @@ codes FrameTime columns seconds:f64
 ```
 
 Use a named row to read one of its columns. For example,
-`IOAction::Scan.cost` reads 12. Within `codes: IOAction`, write
-`::Scan.cost`. Opening the members with `codes: IOAction::*` also
-allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
+`IOAction::Scan.cost` reads 12. For a computed row, write
+`IOAction.cost[index]`.
 The index is evaluated once. A local place called `IOAction` takes
 precedence. The qualified member `IOAction::Scan.cost` always reads
 the declared cost. To index a local place called `IOAction_cost`, write

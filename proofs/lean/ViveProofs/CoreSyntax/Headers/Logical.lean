@@ -27,7 +27,7 @@ theorem header_iff : (ctx : Context).header s r = .ok h ↔ Read ctx s r h := by
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
   {h with
     declaration := ctx.types.declaration h.declaration h.resolved
-    codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
+    arithmetic := s.arithmetic, qualifier := s.qualifier}
 
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   match ctx.hiddenName? r with

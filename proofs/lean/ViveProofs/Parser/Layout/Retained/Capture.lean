@@ -21,7 +21,7 @@ open LogicalSource (row?)
 /-- The first row supplies the declaration site. Its last continuation
     supplies the boundary and line number of the indented body. -/
 def Input (snapshot : FramedText) (file : String) (line : Nat) (h : Header)
-    (tables : Vive.Surface.Frame.Family.Scope) (body : Vive.Surface.Frame.Logical.ScopedBody) :=
+    (tables : Vive.Surface.Frame.Family.Scope) (body : Array Vive.Surface.Token) :=
   ∃ row, row? (all snapshot.text) line = some row ∧ row.number = line ∧
     let last := row.through h.trailing
     CoreSyntax.Logical.Capture snapshot.text last (indented last).1 (indented last).2 ∧
@@ -48,7 +48,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = headerTypes snapshot h
   imports : owner.imports = imported file snapshot.text line
-  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h)) owner.body.toScopedBody
+  source : Input snapshot file line h (h.collections codes owner.environment.shapes (headerTypes snapshot h)) owner.body.tokens
   ambientExits : h.exits (ambient snapshot.text snapshot.sites line) (prefixAt file snapshot.text line) = owner.body.logical
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
     owner.params = sig.params ∧ (Flat d.frame → owner.signature = d.frame)
@@ -166,7 +166,7 @@ theorem Captured.imports (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header, snapshot.headers[line]? = some header ∧
-      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header)) s.body.toScopedBody ∧
+      Input snapshot file line header (header.collections (codes header) s.environment.shapes (headerTypes snapshot header)) s.body.tokens ∧
       s.body.logical.declaration = header.declaration.header ∧ s.body.logical.success = header.outputs.map (·.name) ∧
       s.body.logical.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h

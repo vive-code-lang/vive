@@ -81,13 +81,12 @@ pub fragment LayoutDifferences syntax sorted syntax n syntax width syntax i synt
 # An interval exclusion proves separation. A surviving residue on the
 # first axis witnesses a collision. More inner axes may leave holes.
 pub fn layout_relation(sorted, width:word=1):word
-  codes: LayoutRelation::*
   let advance period reach start terms window:word
-  if (width == 0) return disjoint
-  status := disjoint
+  if (width == 0) return LayoutRelation::disjoint
+  status := LayoutRelation::disjoint
   n := sorted.len
   expand LayoutDifferences .. true
     if residue_any(start advance terms period window) != 0
-      if i == 1 return overlap
-      status = undecided
+      if i == 1 return LayoutRelation::overlap
+      status = LayoutRelation::undecided
   return status

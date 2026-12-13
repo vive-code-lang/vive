@@ -106,8 +106,7 @@ pub codes Variant columns current = First kind:u8<Labels> = First
   (Start Resume) kind: First
 """)
     # Run identical column lookups in the source provider and its archive consumer.
-    reporting = """codes: Groups, Limit
-static codes ReportedKey lookup key_reported by text columns text:bytes
+    reporting = """static codes ReportedKey lookup key_reported by text columns text:bytes
   static for (part,tag) in [(Pieces,Ending)]
     (first second) (.. "/" ..Labels.label ..{part}.value {part}::{tag}.value)
 static for (member,wire,_,_) in Channel
@@ -128,8 +127,8 @@ pub fn reported() -> value:word
   guard Calibration.group[1] == 65535 && Calibration.offset[1] == 32000
   sizes := Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
-  low := Limit.a[::Low]
-  high := Limit.b[::Floor]
+  low := Limit.a[Limit::Low]
+  high := Limit.b[Limit::Floor]
   guard read_limit("Floor")? == 1 && Limit.id[1] == 7
   guard Variant.current[0] == Labels::First
   guard Variant::Resume == 1 && Variant.kind[1] == Labels::First
@@ -147,7 +146,7 @@ pub fn reported() -> value:word
   static for (_,left) in Groups
     static for (_,right) in Groups
       if left < right
-        guard left == ::Dark
+        guard left == Groups::Dark
   sum := 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
@@ -166,7 +165,7 @@ pub fn reported() -> value:word
   array.fill cells sum
   array.fill marks sum
   item := Counts(move cells, move marks)
-  mark(edit item.marks[::Floor])?
+  mark(edit item.marks[Limit::Floor])?
   guard item.marks[1] == 1
   array.fill counts item
   guard reported_count(counts)? == sum
@@ -195,18 +194,16 @@ instantiate Choose(Kind::Large)
 pub fn read_kind(name:bytes) -> tag:word => kind_decode(name)?
 pub fn known(tag:word) -> yes:word => word(tag in Kind::*)
 pub fn subset(tag:word) -> yes:word
-  codes: Kind
-  if tag in Kind::[] || tag in ::[Large, ITEM, Large]
+  if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
     return 1
   return 0
 pub fn spell(tag:word) -> value:word
   text := nameof(Kind, tag)
   return kind_decode(text)?
 pub fn rank(tag:word) -> position:word
-  codes: Kind
   i := 0
   static for member in Kind
-    if tag == ::{member}
+    if tag == Kind::{member}
       return i
     i = i +% 1
   fail
@@ -247,9 +244,7 @@ pub fn sample(id:word) -> gain:word, delay:word
     invoke(app, cache, 'check', error="expected a bytes column 'Labels.ordinal'")
     source.write_text(valid.replace('..Labels.label', '..ReplayKey.text'))
     invoke(app, cache, 'check', error="unknown code family 'ReplayKey'")
-    source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::{member}\n')
-    invoke(app, cache, 'check', error="ambiguous code '::First'")
-    for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),
+    for invalid, error in (('Kind::[Missing]', "unknown code 'Kind::Missing'"),
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))
         invoke(app, cache, 'check', error=error)

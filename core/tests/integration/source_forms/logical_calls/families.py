@@ -562,19 +562,18 @@ pub codes Status = Missing
 """)
         header = """import meter (Mode, DevicePrice as Price, Status)
 places: word
-codes: * Mode Price Status
 record Current cost:word derive copy forget
 """
         source = header + """pub fn caller(input) -> a b c
   Idle := Current(input)
   Mode_cost:word[1] := ..0
   guard Mode_cost[0] == 0
-  rate := Busy.ratio
-  text := ::Busy.label
+  rate := Mode::Busy.ratio
+  text := Mode::Busy.label
   extra := 0
   static for item in [Busy]
     extra += Mode::{item}.cost
-  return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
+  return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + Price::Hold.cost + extra
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 4) == (2**63 + 30, 0x3e800000, 37)
@@ -583,7 +582,7 @@ record Current cost:word derive copy forget
         # Missing has the same ordinal as both Idle members.
         for expr in ("Idle.cost", "::Idle.cost", "Missing.cost", "Status::Missing.cost", "Mode::Missing.cost"):
             file.write_text(header + "pub fn caller():word => " + expr + "\n")
-            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"{file}:5:")
+            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"{file}:4:")
 
     def test_indexed_columns(self):
         (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 code_cost:u8 bits:u8=4
@@ -596,7 +595,6 @@ pub table DeviceBook_code_cost u16
   100 200
 """)
         fn = self.export("""import books (DeviceBook as Book, DeviceBook_code, DeviceBook_code_cost)
-codes: Book::*
 places: word
 fn byte_length(data:bytes):word => data.len
 fn step(edit n) -> index
@@ -605,8 +603,8 @@ fn step(edit n) -> index
 pub fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
-  guard Red.code_text.u16le[..][0] == 65
-  guard byte_length(nameof(Book, Red)[1..])? == 2
+  guard Book::Red.code_text.u16le[..][0] == 65
+  guard byte_length(nameof(Book, Book::Red)[1..])? == 2
   guard Book.bits[i] == 4
   guard Book.code_cost[i] + DeviceBook_code.cost[i] + DeviceBook_code_cost[i] == 111 * (i + 1)
   left := byte_length(Book.code_text[step(edit n)?][..])?
@@ -633,21 +631,16 @@ pub fn caller(i edge:word) -> first size last:word
 
     def test_member_masks(self):
         source = """places: word
-codes Signal
-  Read=2 mask=63
-end
-codes Attr
-  columns mask:u32
+codes Signal = Read=2 mask=63
+codes Attr columns mask:u32
   Red 19
-end
-codes: Attr, Signal
 record Row mask:word derive copy forget
 pub fn caller(input) -> ordinal selected both
   row := Row(input)
-  bits := ::mask.mask | Attr::Red.mask
+  bits := Signal::mask.mask | Attr::Red.mask
   static for item in [Read]
     bits |= Signal::{item}.mask
-  return Signal::mask, bits, Attr.mask[::Red] ^ row.mask
+  return Signal::mask, bits, Attr.mask[Attr::Red] ^ row.mask
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
@@ -664,7 +657,6 @@ pub fn caller(input) -> ordinal selected both
 codes Cycle = First Second Third
 places: word
 pub fn caller(x) -> sum last input
-  codes: Cycle
   total := 0
   let value:word
   static for f in [add_]

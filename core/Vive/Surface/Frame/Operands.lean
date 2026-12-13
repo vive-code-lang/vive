@@ -30,37 +30,27 @@ def readOperand (calls : Callables) (cursor : Cursor) (hidden : String → Bool)
       syntaxError site s!"no visible place '{root}'"
     return selectedPath cursor.values? path) word
 
-/-- Look up an opened member in value positions after parsing at the
-    current lexical scope. A selector, argument label or reflection
-    key retains its name even if an opened family uses that spelling. -/
-private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := true) : Parse Expr := do
+/-- Resolve field paths and numeric intrinsics using the enclosing declarations. -/
+private partial def resolveSymbols (symbols : ValueNames) (e : Expr) : Expr :=
+  let visit := resolveSymbols symbols
   match e with
-  | .name t =>
-    if !value then return e
-    return (← openedLiteral? t).getD e
-  | .unary t a => return .unary t (← resolveSymbols symbols a (!["move","edit","&"].contains t.text))
-  | .binary t a b => return .binary t (← resolveSymbols symbols a (t.text != ":")) (← resolveSymbols symbols b)
+  | .unary t a => .unary t (visit a)
+  | .binary t a b => .binary t (visit a) (visit b)
   | .call t args =>
-    let op? := symbols.operation? t
-    let builtin := op?.any (!·.isConstructor)
-    let reflection := builtin && (t.text == "maskof" || t.text == "nameof")
-    let args ← args.mapIdxM fun i a => resolveSymbols symbols a (!reflection || (i > 0 && t.text == "nameof"))
-    let op := op?.getD t
-    return if builtin && extremum op.text then extremumCall op args else .call op args
-  | .field base f =>
-    if let .name key := base then
-      if let some e ← openedColumn? symbols key f then return e
-    return selectedField symbols (← resolveSymbols symbols base false) f
-  | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
+    let args := args.map visit
+    match symbols.operation? t with
+    | none => .call t args
+    | some op => if !op.isConstructor && extremum op.text then extremumCall op args else .call op args
+  | .field base f => selectedField symbols (visit base) f
+  | .index base at_ i => .index (visit base) at_ (visit i)
   | .window base at_ pos n =>
-    let parent := selectedParent symbols (← resolveSymbols symbols base false) at_ .window
-    return .window parent at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)
-  | .propagate t a => return .propagate t (← resolveSymbols symbols a)
-  | _ => return e
+    .window (selectedParent symbols (visit base) at_ .window) at_ (visit pos) (visit n)
+  | .propagate t a => .propagate t (visit a)
+  | _ => e
 
 def scopedValue (parser : Parse Expr) : Parse Expr := do
   let e ← parser
-  if let some symbols := (← get).values? then resolveSymbols symbols e else pure e
+  return (← get).values?.elim e (fun symbols => resolveSymbols symbols e)
 
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
@@ -216,20 +206,20 @@ def scopedCallOperands (operand : List String → Parse String) : Parse (List Fr
   let some symbols := (← get).values? | return args
   let project := fun e => resolveSymbols symbols e
   let indexed? := fun n => (memberPath? (some symbols) n site).filter (fun p => (fieldPath p).1 matches .index ..)
-  args.mapM fun arg => do
+  return args.map fun arg => Id.run do
     match arg.value with
     | .place n =>
       if let some owner := indexed? n then return {arg with value := .resident owner}
       return arg
     | .window n i len =>
-      let offset ← project i
-      let count ← project len
+      let offset := project i
+      let count := project len
       let initial := (indexed? n).getD (.name (site.token n))
       let parent := selectedParent symbols initial site .window
       if (fieldPath parent).1 matches .index .. then
         return {arg with value := .resident (.window parent site offset count)}
       return {arg with value := .window n offset count}
-    | .resident e => return {arg with value := .resident (← project e)}
+    | .resident e => return {arg with value := .resident (project e)}
 
 def parseCallOperands := readCallOperands parseWord
 

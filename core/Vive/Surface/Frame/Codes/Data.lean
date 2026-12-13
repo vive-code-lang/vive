@@ -35,11 +35,6 @@ def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := g.namePool.ge
 
 instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]}⟩
 
-structure CodeSelection where
-  family : Token
-  opened : Bool := false
-  deriving Inhabited
-
 /-- A family with attributes has one name per row. Collect names before
     resolving attribute values so references follow normal import visibility. -/
 def CodeColumns.schema? (d : Source.Declaration) : Option (List String) := do
@@ -55,31 +50,6 @@ def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName :
   let fields ← CodeColumns.schema? (← group.attributes).declaration
   guard (fields.any (·.startsWith (field ++ ":")))
   return ⟨group.family,field⟩
-
-/-- An opened family supplies its member index directly. Several families
-    share one index recording both names at a conflicting spelling. -/
-inductive CodeSymbols where
-  | none
-  | single (group : CodeGroup)
-  | merged (index : Std.HashMap String (Except String (Option (CodeGroup × Nat))))
-  deriving Inhabited
-
-/-- Both scalar spellings are keyed by the source member name and its
-    owner. Equal integer tags in different dictionaries are independent. -/
-@[inline] private def CodeSymbols.lookup? (opened : CodeSymbols) (name : String)
-    (get : CodeGroup → Nat → Option α) : Except String (Option α) := do
-  match opened with
-  | .none => return Option.none
-  | .single g => return g.byName[name]?.bind (get g)
-  | .merged index =>
-    let hit ← index.getD name (.ok Option.none)
-    return hit.bind fun (g,n) => get g n
-
-def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) :=
-  opened.lookup? name fun _ n => some n
-
-def CodeSymbols.column? (opened : CodeSymbols) (name field : String) : Except String (Option (ColumnName × Nat)) :=
-  opened.lookup? name fun g n => (g.column? field).map (·,n)
 
 /-- A literal row source retains the spelling of every cell until a
     selection binds it. Two visible definitions cannot select a single provider. -/

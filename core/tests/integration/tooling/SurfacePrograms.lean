@@ -436,18 +436,12 @@ import missing.vive
     */
 // value from the table
     out = v"
-  let scopedCodes := "codes: Choice, Other
-codes Choice
-  Ready=7
-end
-codes Other
-  Ready=1 Waiting=2
-end
-fn waiting() -> n:word => ::Waiting
+  let scopedCodes := "codes Choice = Ready=7
+codes Other = Ready=1 Waiting=2
+fn waiting() -> n:word => Other::Waiting
 fn probe(Ready:word) -> out:word
-  codes: Choice
   guard waiting()? == Other::Waiting
-  select.eq out Ready ::Ready Other::Ready ::Ready"
+  select.eq out Ready Choice::Ready Other::Ready Choice::Ready"
   let (flags,p) ← unit "codes Signal
   Ready=1 Error=63
 end

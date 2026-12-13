@@ -80,9 +80,9 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
     row following the declaration header. -/
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
     let codes := Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals (Frame.Logical.bodyCalls ctx.calls ctx.sites) (headerAt ctx row)
-    ∃ (raw : Array Vive.Surface.Token) (ts : Frame.Logical.ScopedBody),
+    ∃ (raw : Array Vive.Surface.Token) (ts : Array Vive.Surface.Token),
       Grammar.Lexer.Scan ctx.path (.atPosition ((last ctx row).number+1) 1) source.toList (.ok raw.toList) ∧
-      Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (headerAt ctx row).codeNames (Frame.Logical.privateTokens ctx.sites raw) ts (headerAt ctx row) ∧
+      Layout.Prepared ctx.path (Frame.Logical.bodyTables ((headerAt ctx row).collections codes s.blocks.shapes ctx.calls.nominals) ctx.sites) (Frame.Logical.privateTokens ctx.sites raw) ts (headerAt ctx row) ∧
       Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ⟨ts,(headerAt ctx row).exits⟩ s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) (headerAt ctx row).headers.defaults.forBody ctx.tables codes = .ok group := by
   obtain ⟨ts,⟨raw,input,pre⟩,lower⟩ := b

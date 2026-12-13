@@ -371,7 +371,7 @@ pub fragment Tally syntax entries syntax tags syntax x syntax y syntax flags
   static for key n in entries
     y += n + tags::{key}
   static bits := maskof(Signal, B)
-  flags = bits + maskof(tags, A) + Signal.len + tags.len
+  flags = bits + maskof(tags, A) + {(10 * Signal.len + tags.len)}
 """)
         fn = self.export("""import book (Tally)
 static table Rows
@@ -383,7 +383,7 @@ pub fn caller() -> literal supplied flags:word
   expand Tally(Rows, Signal, a, b, flags)
   return a, b, flags
 """, [])
-        assert observe(fn) == (28, 14, 39)
+        assert observe(fn) == (28, 14, 57)
         self.check_framed("sourceProgram")
 
     def test_private_columns(self):

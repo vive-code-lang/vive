@@ -130,12 +130,10 @@ def callTarget (name : String) : Compile String := do
 
 /-- A literal operator in a template has no access to caller declarations.
     Ordinary reflection keys and extrema use the active lexical scope. -/
-def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)
+def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
     (qualifier : String) (extrema : Bool) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
-  if (members matches .none) && !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
+  if !extrema && calls.definitions.isEmpty && calls.instances.isEmpty then Option.none
   else some {
-    find? := members.find?
-    column? := members.column?
     operation? := fun t => do
       if let some owner := calls.owner? t.toSite then
         if let some scope := calls.scopeOf? owner then

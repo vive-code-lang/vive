@@ -249,13 +249,12 @@ pub fn read(n:N):N
 def selected_families(work):
     tags = package(work, "tags", "pub codes LanePhase = Busy=7 Ready=9\n")
     body = """import tags (LanePhase as Phase)
-codes: Phase::*
 static codes Summary =
   static tag := Phase::Ready
   Selected=tag
 pub fn phase(k:word) -> n:word
   if k in Phase::[Busy Ready] return Phase.len
-  return Ready + Summary::Selected
+  return Phase::Ready + Summary::Selected
 """
     app = package(work, "phases", body, tags.name)
     args = ("run", "--entry", "phase", "--inputs", "0")
@@ -267,8 +266,8 @@ pub fn phase(k:word) -> n:word
     provider.write_text(provider.read_text().replace("Ready=9", "Ready=6"))
     assert invoke(app, *args)["result"] == 12
     duplicate = body.replace("as Phase)", "as Phase, LanePhase as Other)")
-    (app / "lib.vive").write_text(duplicate.replace("codes: Phase::*", "codes: Phase::* Other"))
-    invoke(app, error="duplicate code family")
+    (app / "lib.vive").write_text(duplicate.replace("return Phase::Ready", "return Other::Ready"))
+    assert invoke(app, *args)["result"] == 12
 
 
 if __name__ == "__main__":

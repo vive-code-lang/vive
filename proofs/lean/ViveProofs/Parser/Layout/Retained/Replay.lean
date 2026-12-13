@@ -20,7 +20,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   indexed : row? (all capturedText.text) row.number = some row
   ordinary : ¬h.instructions ∧ h.declaration.words.head? ≠ some "extern"
   extent : CoreSyntax.Logical.Capture capturedText.text (row.through h.trailing) (indented (row.through h.trailing)).1 (indented (row.through h.trailing)).2
-  parsed : Body h file (indented (row.through h.trailing)).1 ((row.through h.trailing).number+1) tables capturedText.sites body.toScopedBody
+  parsed : Body h file (indented (row.through h.trailing)).1 ((row.through h.trailing).number+1) tables capturedText.sites body.tokens
   ambientExits : h.exits (ambient capturedText.text capturedText.sites row.number) (prefixAt file capturedText.text row.number) = body.logical
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :

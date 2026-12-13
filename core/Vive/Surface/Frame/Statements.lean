@@ -263,7 +263,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
     (body : Body) (shapes : RecordShapes) (calls : Callables)
     (groupFormals : List Source.Formal) (placeTypes : PlaceTypes) (tables : Tables)
     (observe : Bool) (codes : Codes) : State :=
-  let ⟨⟨tokens,members⟩,logical⟩ := body
+  let ⟨tokens,logical⟩ := body
   let proc := declaration.procedure.get!
   let (calls,shapes) := calls.enter proc.name shapes
   let signature := proc.frame
@@ -273,7 +273,7 @@ private def initial (path : String) (file : Option String) (declaration : Source
   let reserved := tokens.foldl (fun names t =>
     let word := symbolText t
     if Lexer.letter (Lexer.byteAt word 0) || word == "[" then names.insert word else names) scope
-  let values := members.valueNames? shapes calls logical.qualifier (reserved.contains "min" || reserved.contains "max")
+  let values := calls.valueNames? shapes logical.qualifier (reserved.contains "min" || reserved.contains "max")
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
   {
     cursor := {

@@ -76,10 +76,8 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .query name kind => .field (.name root) {root with text := kind.op, role := .typeQuery name}
 
 structure ValueNames where
-  find? : String → Except String (Option Nat) := fun _ => pure none
   operation? : Token → Option Token := fun _ => none
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
-  column? : String → String → Except String (Option (ColumnName × Nat)) := fun _ _ => pure none
 
 /-- The base and saved offsets name physical places. Rebuilding the
     path at a use postpones element checks until the selected operation. -/

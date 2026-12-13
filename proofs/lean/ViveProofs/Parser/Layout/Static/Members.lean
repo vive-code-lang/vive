@@ -64,7 +64,7 @@ def punctuated (ts : Array Token) (site : Site) :=
   if ts.any (·.text == "in") && !marks.isEmpty then separated ts marks 0 #[] else ts
 
 private theorem commas (m : Token) (ts : Array Token) (marks : Std.HashSet Nat) (i : Nat) (out : Array Token) :
-    spell (fun j => if marks.contains j then .ok (.prefix ",") else .ok .keep) (ts.push m) i out =
+    spell (fun j => if marks.contains j then .ok .comma else .ok .keep) (ts.push m) i out =
       .ok ((separated ts marks i out).push m) := by
   rw [spell,separated]
   by_cases live : i < ts.size

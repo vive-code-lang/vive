@@ -35,7 +35,6 @@ def Context.path (ctx : Context) := ctx.file.getD "<source>"
 def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,visibleHeader (lineTokens r.slice),ctx.file,1⟩
 
 structure Settings where
-  codeNames : List Frame.CodeSelection := []
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
@@ -233,7 +232,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   let h ← ctx.header s r
   let h := {h with
     declaration := ctx.types.declaration h.declaration h.resolved
-    codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
+    arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
   return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .skip h.trailing else .logical h)
@@ -280,9 +279,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with defaults}
   if Frame.ColumnTypes.starts slice then
     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
-  if Bodies.isCodeSelection slice then
-    let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
-    return {s with codeNames := names}
   if starts Bodies.ambientWords then
     let header := ctx.line r
     let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := header.words |

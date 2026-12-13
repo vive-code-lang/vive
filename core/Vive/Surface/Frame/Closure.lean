@@ -124,7 +124,7 @@ def read (run : Compile Unit) : Compile Token := do
       let ts ← syntaxP <| readBlock t.text
       if h.inputGroups.widths.isEmpty then pure ts
       else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind parent.cursor.path h ts true)
-    else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
+    else liftM <| h.expressionBody parent.cursor.path
   discard <| accept ";"
   let storage ← match b.selection? with
     | none => pure []

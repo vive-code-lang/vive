@@ -19,7 +19,6 @@ structure Header where
   trailing : Nat := 0
   instructions : Bool := false
   masked : Bool := false
-  codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
   arithmetic : ArithmeticMode := .checked

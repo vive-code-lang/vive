@@ -47,7 +47,7 @@ theorem computed_iff : Frame.Dimension.fold length? e = some w ↔ Constant leng
 theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)) :
     ∃ stem start e t w, Formula.head? ts i = some (stem,start) ∧
       Phrase 1 {path:="",tokens:=ts,pos:=start} e t ∧
-      (token t).text = "}" ∧ Constant (Formula.length? groups) e w ∧
+      (token t).text = "}" ∧ Constant (Frame.Dimension.length? groups) e w ∧
       0 ≤ w ∧ w < UInt64.size ∧ name = stem ++ toString w ∧ width = (advance t).pos - (i+1) := by
   unfold Formula.splice at hit
   split at hit

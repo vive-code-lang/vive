@@ -211,18 +211,17 @@ def bind (path : String) (h : Header) (ts : Array Token) (normalized := false) :
 
 end InputGroup
 
-def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) (h : Header := default) :
-    Except String ScopedBody := do
-  let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
-  let expanded ← expandStatic tables path (placeCalls scopedBody)
-  let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths expanded))
-  let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
-  return ⟨result,CodeScope.symbols groups result⟩
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default) :
+    Except String (Array Token) := do
+  let ts ← CodeScope.prepare path tokens
+  let expanded ← expandStatic tables path (placeCalls ts)
+  let qualified ← CodeScope.resolve path tables.codes (← InputGroup.bind path h (selectPaths expanded))
+  normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
 
-def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String ScopedBody := do
+def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := #[s.token "return"] ++ h.expression
-  prepareBody path (body.push (s.token "<eof>")) tables h.codeNames h
+  prepareBody path (body.push (s.token "<eof>")) tables h
 
 def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
   if marks.isEmpty then return t
@@ -238,9 +237,9 @@ def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope 
   {tables with sites}
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
-    (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
+    (sites : Array RowOrigin := #[]) : Except String (Array Token) := do
   let tokens ← lex path source firstLine
-  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) (bodyTables tables sites) h.codeNames h
+  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) (bodyTables tables sites) h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path (bodyTables tables sites)

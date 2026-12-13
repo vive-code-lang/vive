@@ -403,108 +403,66 @@ pub fn caller(x:word) -> a b c:word
         assert observe(fn, 17) == (17, 18, 0)
         self.check_framed()
 
-    def test_opened_members(self):
+    def test_explicit_members(self):
         source = """places: word
-codes Light
-  go=3 wait=4
-end
-codes Signal
-  off=8
-end
-codes: Light::*, Signal
+codes Light = go=3 wait=4
+codes Signal = off=8
 record Row repr C x go:word derive copy forget
 fn go(n) -> value => n + 1
-fn other() -> n
-  codes: Signal::* Light
-  return off
 pub fn caller(x) -> early local fixed
-  row := Row(.., go: wait)
-  set row(go: go)?
+  row := Row(.., go: Light::wait)
+  set row(go: Light::go)?
   first := go(row.go)?
-  code := ::go
   band := maskof(Light, go)
-  marker := other()?
-  text := nameof(Light, wait)
+  text := nameof(Light, Light::wait)
   guard text.len == 4
   second := x
   if x != 0
-    go:word := go + x
+    go:word := Light::go + x
     second = go
-  return first, second, code + band + marker
+  return first, second, Light::go + band + Signal::off
 """
-        # Grow the imported vocabulary with ordinary names already in use.
-        direct = source.replace("  if x != 0\n    go:word", "  go:word").replace("    second = go", "  second = go")
-        for text in (direct, source, source.replace("wait=4", "wait=4 x=5 row=6 other=7 Light=8 Row=9")):
-            fn = self.export(text, [WORD])
-            assert observe(fn, 11) == (4, 14, 19)
+        # New tags can share names with procedures, places and other families.
+        extended = source.replace("wait=4", "wait=4 x=5 row=6 Light=8 Row=9")
+        extended = extended.replace("off=8", "off=8 go=2 wait=1")
+        for text in (source, extended):
+            assert observe(self.export(text, [WORD]), 11) == (4, 14, 19)
 
         members = """places: word
 codes Light = go=3 wait=4
 codes Signal = off=8
-codes: * Light Signal
 pub fn caller(x) -> mixed qualified explicit
-  return x in [go, off, 9], x in Light::[go, wait], x in [::wait, Signal::off]
+  return x in [Light::go, Signal::off, 9], x in Light::[go wait], x in [Light::wait, Signal::off]
 """
-        flat = members.replace("[go, off, 9]", "[go off 9]").replace("[go, wait]", "[go wait]")
         numeric = """places: word
 pub fn caller(x) -> mixed qualified explicit
   return x in [3 0x8 9], x in [3 4], x in [4 8]
 """
         expanded = """places: word
 codes Task = first_stage=3 wait=4 off=8
-codes: Task::*
 pub fn caller(x) -> mixed qualified explicit
   static expand k n in [first_stage 9]
-    mixed = x in [k off n]
-  return mixed, x in ::[first_stage wait], x in [wait off]
+    mixed = x in [Task::{k}, Task::off, n]
+  return mixed, x in Task::[first_stage wait], x in Task::[wait off]
 """
-        alternatives = members.replace("  return x in [go, off, 9],", """  match x
-    go | off | 9 => mixed = 1
+        alternatives = members.replace("  return x in [Light::go, Signal::off, 9],", """  match x
+    Light::go | Signal::off | 9 => mixed = 1
     _ => mixed = 0
   return mixed,""")
-        mixed = members.replace("wait=4", "wait=4 off=5").replace("codes: * Light Signal", "codes: Light * Signal")
-        mixed = mixed.replace("[go, off, 9]", "[::go, off, 9]")
-        for body in (members, flat, numeric, expanded, alternatives, mixed):
+        for body in (members, numeric, expanded, alternatives):
             fn = self.export(body, [WORD])
             for x in range(11):
                 assert observe(fn, x) == (x in (3, 8, 9), x in (3, 4), x in (4, 8))
             self.check_framed()
 
-        jumping = """places: word
-codes Marker = idle
-codes: Marker::*
-pub fn caller(x) -> value a b
-  let routed:word
-  goto start
-  done:
-  return routed, 0, 0
-  start:
-  routed = x
-  goto done
-"""
-        for text in (jumping, jumping.replace("idle", "idle routed")):
-            assert observe(self.export(text, [WORD]), 11) == (11, 0, 0)
-        late = jumping.replace("  let routed:word\n", "").replace("routed = x", "routed := x")
-        literal = late.replace("idle", "idle routed=11").replace("return routed,", "return x in [routed],")
-        assert observe(self.export(literal, [WORD]), 7) == (0, 0, 0)
         file = self.source
         for text, diagnostic in [
-            (late, "unknown place 'routed'"),
-            (late.replace("routed", "_"), "unknown place '_'"),
-            (source.replace("Light::*, Signal", "Light, Signal"), "'wait'"),
-            (source.replace("return off", "return wait"), "'wait'"),
-            (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
-             "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
-            (source.replace("off=8", "off=8 go=3"), "ambiguous code '::go'"),
-            (alternatives.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
-            (alternatives.replace("caller(x)", "caller(x go)"), "invalid numeric literal"),
-            (members.replace("caller(x)", "caller(x go)"), "expected a literal set member"),
-            (flat.replace("go off 9", "1 - 2"), "outside word"),
-            (flat.replace("go off 9", "3off"), "expected ,"),
-            (flat.replace("go off 9", "go, off 9"), "expected ,"),
-            (flat.replace("go off 9", "go Signal::off"), "expected ,"),
-            (members.replace("pub fn caller(x)", "record Row go:word\npub fn caller(x, ..row:Row)"), "expected a literal set member"),
-            (members.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
+            (source.replace("go: Light::wait", "go: wait"), "'wait'"),
+            (alternatives.replace("Light::go |", "go |"), "invalid numeric literal"),
+            (members.replace("[Light::go,", "[x,"), "expected a literal set member"),
+            (numeric.replace("3 0x8 9", "1 - 2"), "outside word"),
+            (numeric.replace("3 0x8 9", "3off"), "expected ,"),
+            (numeric.replace("3 0x8 9", "3, 0x8 9"), "expected ,"),
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], diagnostic)

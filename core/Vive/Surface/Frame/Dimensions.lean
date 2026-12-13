@@ -64,11 +64,14 @@ def fold (length? : Token → Option Nat) : Expr → Option Int
     (IntegerConstant.evaluate "" op (← fold length? lhs) (← fold length? rhs) false).toOption
   | _ => none
 
+def length? (codes : Codes) (t : Token) :=
+  (codes.groupAt? t).map (·.members.size)
+
 private def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
   let expanded ← (codes.resolve "" ts).toOption
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
   let (e,_) ← (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
-  let n ← fold (fun t => (codes.groupAt? t).map (·.members.size)) e
+  let n ← fold (length? codes) e
   return (expanded,toString n)
 
 private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColumn)

@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Syntax.Scope
-import Vive.Surface.Frame.Codes.Data
 
-/-! A retained body carries its code selections and logical exit obligations. -/
+/-! A retained body carries its tokens and logical exit obligations. -/
 namespace Vive.Surface.Frame
 
 structure LogicalExits where
@@ -22,12 +21,8 @@ structure LogicalExits where
   headers : HeaderScope := {}
   deriving Inhabited
 
-structure Logical.ScopedBody where
+structure Body where
   tokens : Array Token
-  members : CodeSymbols := .none
-  deriving Inhabited
-
-structure Body extends Logical.ScopedBody where
   logical : LogicalExits
   deriving Inhabited
 

@@ -144,9 +144,6 @@ def Parser.signedNumber : Parse Int := do
   let n : Int := Int.ofNat (← number (← take))
   return if neg then -n else n
 
-/-- A local or a field alias takes precedence over a code import. -/
-abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.fieldNames.contains name
-
 @[inline] def transferWord (name : String) := name == "edit" || name == "move"
 
 /-- A mode before a place, quoted operand or private name is a prefix.
@@ -157,26 +154,6 @@ abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.field
 
 @[inline] def accessPrefix (word next : String) :=
   (word == "&" && next != "(") || (transferWord word && transferOperand next)
-
-def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
-  if c.shadows name then .ok none
-  else if let some symbols := c.values? then symbols.find? name else .ok none
-
-private abbrev imported (t : Token) (n : Nat) := Expr.literal {t with text := toString n} n
-
-def openedLiteral? (t : Token) : Parse (Option Expr) := do
-  match (← get).openedMember? t.text with
-  | .ok none => return none
-  | .ok (some n) => return some (imported t n)
-  | .error msg => syntaxError t msg
-
-def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Expr) := do
-  if (← get).shadows key.text then return none
-  match symbols.column? key.text field.text with
-  | .ok none => return none
-  | .ok (some (table,n)) =>
-    return some (.index (.name (table.token key.toSite)) field.toSite (imported key n))
-  | .error msg => syntaxError key msg
 
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
   if !fields.isEmpty then
