@@ -1,4 +1,15 @@
 # Count loops with checked resource custody
+The [current client](current.vive) reads a file with a count supplied by
+the caller or by the first read. It reports a read error and a close error
+separately, even when either code is zero. Run the 20 retained histories
+and 16 cases with a provider-supplied count using the original file observer
+and Reference model.
+
+```sh
+python3 -m unittest surface.tests.component.test_count_resource_source
+```
+
+## Historical packet
 
 This R1 packet was **preregistered before implementation**. It pairs
 concrete count-loop sources with independently written while controls and literal

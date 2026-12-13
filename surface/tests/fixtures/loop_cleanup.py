@@ -21,10 +21,14 @@ def loop(body):
     return READER[:start] + '    while i < limit\n' + body + READER[end:]
 
 
-def reference(work, case, *, entry, replace):
+def reference_provider(case):
     # Keep the independent read-position model. Only the visibility defaults changed.
     provider = re.sub(r'^(resource |proc )', r'pub \1', controls.baseline.model(case), flags=re.M)
-    (work / 'provider.vive').write_text(provider.replace('private proc ', 'proc '))
+    return provider.replace('private proc ', 'proc ')
+
+
+def reference(work, case, *, entry, replace):
+    (work / 'provider.vive').write_text(reference_provider(case))
     return request('run', path=work / 'reader.vive', entry=entry,
                    inputs=[*case['inputs'], replace])['observation']
 
@@ -40,13 +44,17 @@ pub fn observe(limit:reader.Count, mode:reader.Mode, value:reader.Byte) -> tag p
     Ok(v) => return 0,word(v)
     Err(code) => return 1,word(code)
 ''')
+    return compile_observer(work, path, provider, HERE / 'observer.c')
+
+
+def compile_observer(work, path, provider, observer):
     generated = work / 'loop.c'
     generated.write_bytes(subprocess.check_output([
         CORE / '.lake/build/bin/nativeC', 'export', path, 'observe', 'vive_loop',
         '--trust-foreign-module', provider]))
     binary = work / 'observer'
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime',
-                    HERE / 'observer.c', generated, '-o', binary], check=True)
+                    observer, generated, '-o', binary], check=True)
     return binary
 
 
