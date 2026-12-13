@@ -61,7 +61,7 @@ private def primitive (k : Phase) (op : Op) (f : Frame) (m : Nat) : Option (Adap
   | other => Formula.primitive (fun x : Input k => values k.stage x.val) other f m
 
 private def loanAt (k : Phase) (f : Frame) (args : List Nat) (w : CallWindow) :=
-  (room k.stage,true) ∈ k.route.val.tests ∧ f.object? args[w.position]! = some .data ∧
+  w.stride = 1 ∧ (room k.stage,true) ∈ k.route.val.tests ∧ f.object? args[w.position]! = some .data ∧
     f.number? w.start = some pos.asNumber ∧ f.number? w.count = some (groupSize k.stage).asNumber
 
 private instance {args : List Nat} : Decidable (loanAt k f args w) := by unfold loanAt; infer_instance
@@ -69,14 +69,14 @@ private instance {args : List Nat} : Decidable (loanAt k f args w) := by unfold 
 private theorem project {args : List Nat} (x : Input k) (h : loanAt k f args w) :
     prepareCall ((env k x).slots f) args [w] =
       .ok (some ((env k x).slots ((f.gather args).set! w.position (.object .group)),[(w.position,x.val.r.view)])) := by
-  obtain ⟨ok,src,at_,n⟩ := h
+  obtain ⟨stride,ok,src,at_,n⟩ := h
   have enough := (fits x.val).mp (test x ok)
   have start := (env k x).arg at_
   have count := (env k x).arg n
   rw [numeric] at start count
   have nonzero : (8*k.stage.words==0)=false := by cases k.stage <;> decide
   rw [prepare_single (input x f src) start count,cursor,groupBytes,ByteView.window,if_neg (Nat.not_lt.mpr enough),
-    nonzero,Env.put,Env.args]
+    nonzero,stride,Nat.mul_one,Env.put,Env.args]
   rfl
 
 private def window (k : Phase) (f : Frame) (args : List Nat) (ws : List CallWindow) :
