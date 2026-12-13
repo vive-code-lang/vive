@@ -4,88 +4,90 @@ places: word
 
 arithmetic wrapping
 
-# Compare equal-length views. The last word can overlap because all earlier bytes match.
 namespace byte
+  # Compare equal-length views. The last word can overlap because all earlier bytes match.
 
-private fn compare_prefix a b:bytes -> result
-  limit = a.len
-  guard limit == b.len
-  i = 0
-  guard limit < 8 -> tail, first
-  first:
-  x = a.u64be[0]
-  y = b.u64be[0]
-  guard x == y else order
-  i = 8
-  guard 136 <= limit -> tail, short
-  short:
-  last = limit - 8
-  guard last <= i -> final, pair_limit
-  pair_limit:
-  pair = last - 8
-  while i < pair
-    x = a.u64be[i]
-    y = b.u64be[i]
+  fn compare_prefix a b:bytes -> result
+    limit := a.len
+    guard limit == b.len
+    i := 0
+    guard limit < 8 -> tail, first
+    first:
+    x := a.u64be[@0]
+    y := b.u64be[@0]
     guard x == y else order
-    i += 8
-    x = a.u64be[i]
-    y = b.u64be[i]
+    i = 8
+    guard 136 <= limit -> tail, short
+    short:
+    last := limit - 8
+    guard last <= i -> final, pair_limit
+    pair_limit:
+    pair := last - 8
+    while i < pair
+      x = a.u64be[@i]
+      y = b.u64be[@i]
+      guard x == y else order
+      i += 8
+      x = a.u64be[@i]
+      y = b.u64be[@i]
+      guard x == y else order
+      i += 8
+    guard i < last else final
+    x = a.u64be[@i]
+    y = b.u64be[@i]
+    guard x == y -> final, order
+    final:
+    x = a.u64be[@last]
+    y = b.u64be[@last]
+    guard x == y -> equal, order
+    tail:
+    guard i < limit else equal
+    x = a[i]
+    y = b[i]
     guard x == y else order
-    i += 8
-  guard i < last else final
-  x = a.u64be[i]
-  y = b.u64be[i]
-  guard x == y -> final, order
-  final:
-  x = a.u64be[last]
-  y = b.u64be[last]
-  guard x == y -> equal, order
-  tail:
-  guard i < limit else equal
-  x = a[i]
-  y = b[i]
-  guard x == y else order
-  i++
-  goto tail
-  order:
-  if x < y
-    result = 0
-    return
-    equal:
-    result = 1
-    return
-  result = 2
+    i++
+    goto tail
+    order:
+    if x < y
+      result = 0
+      return
+      equal:
+      result = 1
+      return
+    result = 2
 
 
-fn compare left right:bytes -> order
-  n = left.len
-  m = right.len
-  common = min(n, m)
-  compare_prefix(left[0,common], right[0,common], relation)?
-  if relation != 1
-    order = relation
-    return
-  if n != m
-    select.lt order n m 0 2
-    return
-  order = 1
+  pub fn compare left right:bytes -> order
+    n := left.len
+    m := right.len
+    common := min(n, m)
+    invoke compare_prefix(left[0,common], right[0,common], relation)?
+    if relation != 1
+      order = relation
+      return
+    if n != m
+      select.lt order n m 0 2
+      return
+    order = 1
 
-fn equal left right:bytes -> equal = left == right
+  pub fn equal left right:bytes -> equal => left == right
 
-# The first window admits the entire series, including a descending pitch.
-fn rows_equal(data:bytes, origin width rows pitch) -> same
-  let first:bytes
-  bytes.window first data origin width pitch rows 0 ?
-  if !width || !pitch || rows == 1 return 1
-  reverse = pitch.msb
-  distance = if reverse then 0 -% pitch else pitch
-  # The adjacent rows cover two intervals separated by one pitch.
-  if distance <= width
-    low = if reverse then origin - (rows - 1) * distance else origin
-    length = width + (rows - 2) * distance
-    return data[low,length] == data[low + distance,length]
-  for i in 1..rows
-    let row:bytes
-    bytes.window row data origin width pitch rows i ?
-    if compare_prefix(first,row)? != 1 return 0
-  return 1
+  # The first window admits the entire series, including a descending pitch.
+  pub fn rows_equal(data:bytes, origin width rows pitch) -> same
+    let first:bytes
+    bytes.window first data origin width pitch rows 0 ?
+    if width == 0 || pitch == 0 || rows == 1 return 1
+    reverse := pitch.msb
+    let distance:word
+    distance = if reverse != 0 then 0 -% pitch else pitch
+    # The adjacent rows cover two intervals separated by one pitch.
+    let low length:word
+    if distance <= width
+      low = if reverse != 0 then origin - (rows - 1) * distance else origin
+      length = width + (rows - 2) * distance
+      return data[low,length] == data[low + distance,length]
+    for i in 1..rows
+      let row:bytes
+      bytes.window row data origin width pitch rows i ?
+      if compare_prefix(first,row)? != 1 return 0
+    return 1

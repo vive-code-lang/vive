@@ -1,5 +1,5 @@
 # Lower and upper bounds use the same comparison limit on one contiguous run.
-fragment OrderedScan ring read storage
+pub fragment OrderedScan syntax ring syntax read syntax storage
   static if ring
     let head order, item:ref<T>
     cells = &data.cells
@@ -46,6 +46,7 @@ fragment OrderedScan ring read storage
   drop(pos)
   fail
 
-family OrderedBound operation ring read storage
-  private fn operation<T> edit data edit key:ref<T> limit -> pos
+pub family OrderedBound operation ring read storage
+  fn operation<T> edit data edit key:ref<T> limit -> pos
+    let half mid size:word
     expand OrderedScan ring read storage

@@ -1,4 +1,4 @@
-import splitmix64.vive
+import std.splitmix64 (SplitMix64)
 
 static for collection in [Map, Set]
   frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
@@ -14,229 +14,231 @@ static for collection in [Map, Set]
 places: word
 
 namespace map
+  pub proc init(%Map.empty) -> %Map
+    key = 0
+    invoke with_capacity(..) else refused
+    return
+    refused:
+    clear(key)
+    fail
 
-fn init(%Map.empty) -> %Map
-  key = 0
-  with_capacity() else refused
-  return
-  refused:
-  clear(key)
-  fail
-
-fn with_capacity(%Map.capacity) -> %Map
-  # A group holds eight pairs; reserve at most six elements per group on average.
-  group, tmp = 1, 6
-  while !(key <= tmp)
-    guard group < 72057594037927936 else refused
-    group *%= 2
-    tmp *%= 2
-  tmp = group *% 18
-  alloc data tmp else refused
-  mask = group -% 1
-  saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
-  return
-  refused:
-  clear(group)
-  clear(tmp)
-  fail
+  pub proc with_capacity(%Map.capacity) -> %Map
+    # A group holds eight pairs; reserve at most six elements per group on average.
+    group, tmp = 1, 6
+    while !(key <= tmp)
+      guard group < 72057594037927936 else refused
+      group *%= 2
+      tmp *%= 2
+    tmp = group *% 18
+    alloc data tmp else refused
+    mask = group -% 1
+    saved_value = saved_hash = lanes = scan = count = ctrl = tmp = bits = tag = shift = pos = group = hash = value = key = 0
+    return
+    refused:
+    clear(group)
+    clear(tmp)
+    fail
 
 places data:owner
 
-private fn hash key edit hash tmp
-  expand SplitMix64 key hash tmp
+namespace map
+  fn hash key edit hash tmp
+    expand SplitMix64 key hash tmp
 
-private fn address mask group edit pos, shift edit tmp
-  # shift is eight times the lane number. Each pair occupies two words.
-  pos = (mask +% 1) *% 2
-  tmp = group *% 16
-  pos +%= tmp
-  tmp = shift >> 2
-  pos +%= tmp
+  fn address mask group edit pos, shift edit tmp
+    # shift is eight times the lane number. Each pair occupies two words.
+    pos = (mask +% 1) *% 2
+    tmp = group *% 16
+    pos +%= tmp
+    tmp = shift >> 2
+    pos +%= tmp
 
 signature map_signature edit data, key value mask edit hash group pos shift tag bits tmp ctrl
-private fn seek: map_signature
-  hash .. ?
-  tag = (hash >> 57) +% 128
-  group = hash & mask
-  probe:
-  pos = group *% 2
-  load ctrl data pos ?
-  # Test eight fingerprints together. Subtraction can flag a neighbor; the full
-  # encoded key below disambiguates every candidate before returning a value.
-  tmp = tag *% 0x0101010101010101
-  bits = ctrl ^ tmp
-  tmp = bits -% 0x0101010101010101
-  bits = ~bits & tmp & 0x8080808080808080
-  while bits
+namespace map
+  fn seek: map_signature
+    hash .. ?
+    tag = (hash >> 57) +% 128
+    group = hash & mask
+    probe:
+    pos = group *% 2
+    load ctrl data pos ?
+    # Test eight fingerprints together. Subtraction can flag a neighbor; the full
+    # encoded key below disambiguates every candidate before returning a value.
+    tmp = tag *% 0x0101010101010101
+    bits = ctrl ^ tmp
+    tmp = bits -% 0x0101010101010101
+    bits = ~bits & tmp & 0x8080808080808080
+    while bits != 0
+      ctz shift bits
+      shift &= 56
+      address .. ?
+      load tmp data pos ?
+      guard tmp != hash else found
+      tmp = bits -% 1
+      bits &= tmp
+    pos = group *% 2 +% 1
+    load tmp data pos ?
+    guard tmp != 0 else absent
+    group = group +% 1 & mask
+    # Churn can leave every group with live displaced entries.
+    tmp = hash & mask
+    guard group == tmp -> absent, probe
+    found:
+    bits = 1
+    return
+    absent:
+    bits = 0
+
+  fn place: map_signature
+    # The caller has established this key is absent and that a free lane exists.
+    tag = (hash >> 57) +% 128
+    group = hash & mask
+    probe:
+    pos = group *% 2
+    load ctrl data pos ?
+    bits = ~ctrl & 0x8080808080808080
+    if bits == 0
+      pos +%= 1
+      load tmp data pos ?
+      tmp +%= 1
+      store data pos tmp ?
+      group = group +% 1 & mask
+      goto probe
     ctz shift bits
     shift &= 56
+    tmp = tag <<% shift
+    ctrl ^= tmp
+    store data pos ctrl ?
     address .. ?
-    load tmp data pos ?
-    guard tmp != hash else found
-    tmp = bits -% 1
-    bits &= tmp
-  pos = group *% 2 +% 1
-  load tmp data pos ?
-  guard tmp != 0 else absent
-  group = group +% 1 & mask
-  # Churn can leave every group with live displaced entries.
-  tmp = hash & mask
-  guard group == tmp -> absent, probe
-  found:
-  bits = 1
-  return
-  absent:
-  bits = 0
-
-private fn place: map_signature
-  # The caller has established this key is absent and that a free lane exists.
-  tag = (hash >> 57) +% 128
-  group = hash & mask
-  probe:
-  pos = group *% 2
-  load ctrl data pos ?
-  bits = ~ctrl & 0x8080808080808080
-  if !bits
+    store data pos hash ?
     pos +%= 1
-    load tmp data pos ?
-    tmp +%= 1
-    store data pos tmp ?
-    group = group +% 1 & mask
-    goto probe
-  ctz shift bits
-  shift &= 56
-  tmp = tag <<% shift
-  ctrl ^= tmp
-  store data pos ctrl ?
-  address .. ?
-  store data pos hash ?
-  pos +%= 1
-  store data pos value ?
-
-private fn grow cold(%Map)
-  # Rebuild into a second owner. Keep the original map and arguments on refusal.
-  guard mask < 72057594037927935 else failed
-  tmp = (mask +% 1) *% 36
-  saved_hash, saved_value = hash, value
-  move data old
-  alloc data tmp else restore
-  mask = mask *% 2 +% 1
-  scan = 0
-  group_loop:
-  tmp = mask >> 1
-  if scan <= tmp
-    pos = scan *% 2
-    load lanes old pos else discard
-    lanes &= 0x8080808080808080
-    while lanes
-      ctz shift lanes
-      shift &= 56
-      # New group count equals the old two-word metadata area in words.
-      pos = mask +% 1
-      tmp = scan *% 16
-      pos +%= tmp
-      tmp = shift >> 2
-      pos +%= tmp
-      load hash old pos else discard
-      pos +%= 1
-      load value old pos else discard
-      place() else discard
-      tmp = lanes -% 1
-      lanes &= tmp
-    scan +%= 1
-    goto group_loop
-  release(old)
-  hash, value = saved_hash, saved_value
-  return
-  discard:
-  mask >>= 1
-  release(data)
-  restore:
-  move old data
-  hash, value = saved_hash, saved_value
-  failed:
-  fail
-
-arithmetic wrapping
-
-fn put(%Map)
-  invoke seek() ?
-  if bits != 0
-    pos++
     store data pos value ?
+
+  proc grow cold(%Map)
+    # Rebuild into a second owner. Keep the original map and arguments on refusal.
+    guard mask < 72057594037927935 else failed
+    tmp = (mask +% 1) *% 36
+    saved_hash, saved_value = hash, value
+    move data old
+    alloc data tmp else restore
+    mask = mask *% 2 +% 1
+    scan = 0
+    group_loop:
+    tmp = mask >> 1
+    if scan <= tmp
+      pos = scan *% 2
+      load lanes old pos else discard
+      lanes &= 0x8080808080808080
+      while lanes != 0
+        ctz shift lanes
+        shift &= 56
+        # New group count equals the old two-word metadata area in words.
+        pos = mask +% 1
+        tmp = scan *% 16
+        pos +%= tmp
+        tmp = shift >> 2
+        pos +%= tmp
+        load hash old pos else discard
+        pos +%= 1
+        load value old pos else discard
+        invoke place(..) else discard
+        tmp = lanes -% 1
+        lanes &= tmp
+      scan +%= 1
+      goto group_loop
+    release(old)
+    hash, value = saved_hash, saved_value
     return
-  tmp = (mask + 1) * 6
-  if !(count < tmp)
-    grow()?
-  invoke place() ?
-  count++
-  return
+    discard:
+    mask >>= 1
+    release(data)
+    restore:
+    move old data
+    hash, value = saved_hash, saved_value
+    failed:
+    fail
 
-fn get(%Map)
-  seek() else failed
-  guard bits == 0 -> failed, found
-  found:
-  pos++
-  load value data pos else failed
-  return
-  failed:
-  fail
+namespace map
+  arithmetic wrapping
+  pub proc put(%Map)
+    invoke seek(..) ?
+    if bits != 0
+      pos++
+      store data pos value ?
+      return
+    tmp = (mask + 1) * 6
+    if !(count < tmp)
+      invoke grow(..)?
+    invoke place(..) ?
+    count++
+    return
 
-fn erase(%Map)
-  seek() else failed
-  guard bits == 0 -> failed, found
-  found:
-  pos++
-  load value data pos else failed
-  pos = group * 2
-  shl tmp tag shift
-  ctrl ^= tmp
-  store data pos ctrl else failed
-  # Remove exactly this key's contribution to every preceding overflow count.
-  scan = hash & mask
-  while scan != group
-    pos = scan * 2 + 1
-    load tmp data pos else failed
-    tmp--
-    store data pos tmp else failed
-    scan = scan + 1 & mask
-  count--
-  return
-  failed:
-  fail
+  pub proc get(%Map)
+    invoke seek(..) else failed
+    guard bits == 0 -> failed, found
+    found:
+    pos++
+    load value data pos else failed
+    return
+    failed:
+    fail
 
-fn len(%Map)
-  value = count
+  pub proc erase(%Map)
+    invoke seek(..) else failed
+    guard bits == 0 -> failed, found
+    found:
+    pos++
+    load value data pos else failed
+    pos = group * 2
+    shl tmp tag shift
+    ctrl ^= tmp
+    store data pos ctrl else failed
+    # Remove exactly this key's contribution to every preceding overflow count.
+    scan = hash & mask
+    while scan != group
+      pos = scan * 2 + 1
+      load tmp data pos else failed
+      tmp--
+      store data pos tmp else failed
+      scan = scan + 1 & mask
+    count--
+    return
+    failed:
+    fail
+
+  pub proc len(%Map)
+    value = count
 
 namespace
-
-fn map_drop(%Map) -> %Map.empty ! %Map.empty
-  cleanup()
-
-# A set uses membership value 1, and a missing key takes the error edge.
+  arithmetic wrapping
+  pub proc map_drop(%Map) -> %Map.empty ! %Map.empty
+    cleanup()
 
 namespace set
+  arithmetic wrapping
+  # A set uses membership value 1, and a missing key takes the error edge.
 
-fn init(%Set.empty) -> %Set
-  tail(map_init)
 
-fn with_capacity(%Set.capacity) -> %Set
-  tail(map_with_capacity)
+  pub proc init(%Set.empty) -> %Set
+    tail(map_init)
 
-fn insert(%Set)
-  value = 1
-  tail(map_put)
+  pub proc with_capacity(%Set.capacity) -> %Set
+    tail(map_with_capacity)
 
-fn contains(%Set)
-  tail(map_get)
+  pub proc insert(%Set)
+    value = 1
+    tail(map_put)
 
-fn erase(%Set)
-  tail(map_erase)
+  pub proc contains(%Set)
+    tail(map_get)
 
-fn len(%Set)
-  tail(map_len)
+  pub proc erase(%Set)
+    tail(map_erase)
+
+  pub proc len(%Set)
+    tail(map_len)
 
 namespace
-
-fn set_drop(%Set) -> %Set.empty ! %Set.empty
-  cleanup()
+  arithmetic wrapping
+  pub proc set_drop(%Set) -> %Set.empty ! %Set.empty
+    cleanup()

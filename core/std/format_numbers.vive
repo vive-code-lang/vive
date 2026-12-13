@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ascii_digits
+import std.ascii_digits
 
 # In the sink's namespace, append each digit sequence in one call.
-family FormatNumbers Sink
+pub family FormatNumbers Sink
   static for method size in [decimal 20, hex 16]
-    fn method edit dst:Sink value:word
+    pub fn method edit dst:Sink value:word
       digits:u8[size] := ..0
       first = ascii_{method}_suffix(digits value)?
       suffix := digits[first..size]
       dst.append(suffix)?
 
-  fn signed edit dst:Sink value:i64
+  pub fn signed edit dst:Sink value:i64
     magnitude := value.bits
     if value < 0
       dst.append("-")?

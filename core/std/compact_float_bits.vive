@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Align a subnormal's leading one and adjust the bias by the same number
 # of bits. With a nonnegative offset, partial normalization is exact.
-fragment AlignCompactMagnitude precision headroom value=value mag=mag local need shift
-  need = clz(min(mag, 1 << fraction)) + fraction - 63
-  shift = min(need, headroom)
+pub fragment AlignCompactMagnitude syntax precision syntax headroom syntax value=value syntax mag=mag local need shift
+  need := clz(min(mag, 1 << fraction)) + fraction - 63
+  shift := min(need, headroom)
   value = ((offset - shift) << precision) + (mag << (precision + shift - fraction))
 
 # Use one more fractional bit than the input significand. A left shift
 # places the discarded bits below a fixed rounding position for both
 # normal and subnormal results, so a single rounding suffices.
-fragment RoundCompactMagnitude Cell precision normalize_subnormals result local ..
-  unit := Cell(1 << precision)
-  scale := Cell(precision + 1)
+pub fragment RoundCompactMagnitude syntax Cell syntax precision syntax normalize_subnormals syntax result local ..
+  unit := Cell(word(1 << precision))
+  scale := Cell(word(precision + 1))
   exponent := mag >> precision
   sig := (mag & (unit - 1)) | unit
   # Normalize when the destination bias can bring a subnormal input
@@ -22,7 +23,7 @@ fragment RoundCompactMagnitude Cell precision normalize_subnormals result local 
   if exponent == 0
     sig, exponent = mag, 1
     static if normalize_subnormals
-      extra = clz(mag) + precision - 63
+      extra := clz(mag) + precision - 63
       sig = mag << extra
       exponent = 1 - extra
   whole := exponent - first
@@ -35,73 +36,76 @@ fragment RoundCompactMagnitude Cell precision normalize_subnormals result local 
   result := (whole << fraction) + rounded
   if shift >= scale then result = 0
 
-family FP8Conversions Widen Narrow
-  fn Widen raw exponent_bits bias extend =>
-    sign = (raw & 128) << 24
-    mag = raw & 127
-    fraction = 7 - exponent_bits
-    terminal = 128 - (1 << fraction)
-    if mag >= terminal && (!extend || mag == 127)
+pub family FP8Conversions Widen Narrow
+  pub fn Widen(raw exponent_bits bias extend):word
+    let value:word
+    sign := (raw & 128) << 24
+    mag := raw & 127
+    fraction := 7 - exponent_bits
+    terminal := 128 - (1 << fraction)
+    if mag >= terminal && (extend == 0 || mag == 127)
       return sign | (if mag == terminal then f32.inf.bits else f32.nan.bits)
-    !mag => sign
-    offset = 127 - bias
+    if mag == 0 return sign
+    offset := 127 - bias
+    let packed:word
     if mag >= (1 << fraction)
       packed = (offset << 23) + (mag << (23 - fraction))
-      packed >= 0x800000 && packed < f32.inf.bits => sign | packed
+      if packed >= 0x800000 && packed < f32.inf.bits return sign | packed
     expand AlignCompactMagnitude 23 u64.max
-    value >= 0x800000 && value < f32.inf.bits => sign | value
-    value >= f32.inf.bits && !(value >> 63) => sign | f32.inf.bits
+    if value >= 0x800000 && value < f32.inf.bits return sign | value
+    if value >= f32.inf.bits && (value >> 63) == 0 return sign | f32.inf.bits
     # Round the distance below the first normal up to whole exponent steps.
-    drop = (0xffffff - value) >> 23
-    drop > 24 => sign
-    sig = 0x800000 | value.bits[..23]
-    half = 1 << (drop - 1)
+    drop := (0xffffff - value) >> 23
+    if drop > 24 return sign
+    sig := 0x800000 | value.bits[..23]
+    half := 1 << (drop - 1)
     return sign | ((sig + half - 1 + ((sig >> drop) & 1)) >> drop)
 
-  fn Narrow raw exponent_bits bias extend saturate =>
-    mag = raw.bits[..31]
-    sign = (raw >> 24) & 0x80
-    !mag => sign
-    fraction = 7 - exponent_bits
-    special = 128 - (1 << fraction)
-    if extend then special = 127
-    mag > f32.inf.bits => sign | special | (1 << (fraction - 1))
-    overflow = sign | (special - saturate)
-    mag == f32.inf.bits => overflow
-    first = 128 - bias
+  pub fn Narrow(raw exponent_bits bias extend saturate):word
+    mag := raw.bits[..31]
+    sign := (raw >> 24) & 0x80
+    if mag == 0 return sign
+    fraction := 7 - exponent_bits
+    special := 128 - (1 << fraction)
+    if extend != 0 then special = 127
+    if mag > f32.inf.bits return sign | special | (1 << (fraction - 1))
+    overflow := sign | (special - saturate)
+    if mag == f32.inf.bits return overflow
+    first := 128 - bias
     expand RoundCompactMagnitude word 23 true bits
-    bits >= special => overflow
+    if bits >= special return overflow
     return sign | bits
 
 instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits
 
-private fn fp8_decode_build exponent_bits bias extend:word -> u32[256]
+fn fp8_decode_build(exponent_bits bias extend:word):u32[256]
   cells:u32[256] := ..0
   for i in ..128
-    value = fp8_bits_to_f32_bits(i ..)
+    value := fp8_bits_to_f32_bits(i ..)
     cells[i] = u32(value)
     cells[128 + i] = u32(value | 0x80000000)
   return cells
 
-private fn fp8_decode_canonical index:word -> u32[256]
+fn fp8_decode_canonical(index:word):u32[256]
   tabulate 4
   guard index < 4
-  exponent_bits = 4 + index / 2
-  bias = (1 << (exponent_bits - 1)) - 1
+  exponent_bits := 4 + index / 2
+  bias := (1 << (exponent_bits - 1)) - 1
   return fp8_decode_build(exponent_bits bias, index & 1)?
 
 # Indexed by the original unsigned byte, with binary32 bits for all
 # finite, infinite and NaN codes. Tabulate the usual four encodings.
-fn fp8_decode_table exponent_bits bias extend:word -> u32[256]
+pub fn fp8_decode_table(exponent_bits bias extend:word):u32[256]
   # The smallest nonzero code has exponent 1 - bias - fraction. If it
   # stays normal in binary32, rebias each finite magnitude exactly.
-  fraction = 7 - exponent_bits
+  fraction := 7 - exponent_bits
+  let index nominal terminal:word
   if exponent_bits in 4..6 && bias <= 127 - fraction
     index = 2 * (exponent_bits - 4) + (extend != 0)
     nominal = (1 << (exponent_bits - 1)) - 1
     if bias == nominal return fp8_decode_canonical(index)?
     cells := fp8_decode_canonical(index)?
-    terminal = if extend then 127 else 128 - (1 << fraction)
+    terminal = if extend != 0 then 127 else 128 - (1 << fraction)
     shift := (u32(nominal) - u32(bias)) << 23
     for i in 1..terminal
       cells[i] += shift
@@ -110,60 +114,63 @@ fn fp8_decode_table exponent_bits bias extend:word -> u32[256]
   return fp8_decode_build(..)?
 
 # Decode one E4M3 or E5M2 byte at its nominal exponent bias.
-fn fp8_nominal_bits raw exponent_bits extend =>
+pub fn fp8_nominal_bits(raw exponent_bits extend):word
   guard exponent_bits in 4..6
-  index = 2 * (exponent_bits - 4) + (extend != 0)
+  index := 2 * (exponent_bits - 4) + (extend != 0)
   codes := fp8_decode_canonical(index)?
-  word(codes[raw & 255])
+  return word(codes[raw & 255])
 
 # At each index, read one byte from each source and bind its binary32
 # bits. Run the body once all reads at that index have succeeded.
-fragment DecodeFP8Cells count i inputs exponent bias extend local ..
+pub fragment DecodeFP8Cells syntax count syntax i syntax inputs syntax exponent syntax bias syntax extend local ..
+  let extended source_bias width:word
   width source_bias extended = exponent bias extend
-  nominal = (width == 4 && source_bias == 7) || (width == 5 && source_bias == 15)
+  nominal := word((width == 4 && source_bias == 7) || (width == 5 && source_bias == 15))
   static for cached in [1 0]
     if cached == nominal
       for i in ..count
         static for src bits in inputs
-          bits = if cached then fp8_nominal_bits(src[i] width extended)? else fp8_bits_to_f32_bits(src[i] width source_bias extended)
+          bits = if cached != 0 then fp8_nominal_bits(src[i] width extended)? else fp8_bits_to_f32_bits(src[i] width source_bias extended)
         ..body
 
 # Convert count little-endian binary32 cells to bytes. Stores before
 # a short source or destination are retained.
-fragment NarrowFP8Row count dst src exponent bias extend saturate local ..
-  fraction = 7 -% exponent
+pub fragment NarrowFP8Row syntax count syntax dst syntax src syntax exponent syntax bias syntax extend syntax saturate local ..
+  fraction := 7 -% exponent
+  let special:word
   if count > 1 && exponent in 2..=6 && bias <= 126 - fraction && saturate <= 1
     # Each subnormal exponent step halves the significand. With a
     # denominator of 2^25, a zero shift puts all 24 input bits below
     # the midpoint. Clip first so the rounding increment fits in u32.
-    first = (128 - bias).low
-    edge = (first - fraction - 2).low
-    special = if extend then 127 else 128 - (1 << fraction)
-    limit = special - saturate
-    unordered = special | (1 << (fraction - 1))
-    ceiling = (limit << (23 - fraction)).low
+    first := (128 - bias).low
+    edge := (first - fraction - 2).low
+    special = if extend != 0 then 127 else 128 - (1 << fraction)
+    limit := special - saturate
+    unordered := special | (1 << (fraction - 1))
+    ceiling := (limit << (23 - fraction)).low
     for i in ..count
-      raw = src.u32le[4 * i]
-      mag = raw.bits[..31]
-      sign = (raw >> 24) & 128
-      top = min(mag >> 23, first)
-      left = (max(top edge) - edge).bits[..5]
-      amount = (mag + 0x800000 - (top << 23)).low
-      fixed = (min(amount ceiling) << left).low
-      rounded = (fixed + 0xffffff + fixed.bits[25]).low >> 25
+      raw := src.u32le[@4 * i]
+      mag := raw.bits[..31]
+      sign := (raw >> 24) & 128
+      top := min(mag >> 23, first)
+      left := (max(top edge) - edge).bits[..5]
+      amount := (mag + 0x800000 - (top << 23)).low
+      fixed := (min(amount ceiling) << left).low
+      rounded := (fixed + 0xffffff + fixed.bits[25]).low >> 25
       dst[i] = (sign | (if mag > f32.inf.bits then unordered else rounded)).bits[..8]
   else
     for i in ..count
-      dst[i] = f32_bits_to_fp8_bits(src.u32le[4 * i], exponent bias extend saturate)?
+      dst[i] = f32_bits_to_fp8_bits(src.u32le[@4 * i], exponent bias extend saturate)?
 
-fragment DecodeCompactMagnitude drop sign_bit limit unordered local ..
-  raw = code & mask
-  if raw & negative then raw = top + 2 * negative - raw
-  mag = raw & (top - 1)
+pub fragment DecodeCompactMagnitude syntax drop syntax sign_bit syntax limit syntax unordered local ..
+  let value:word
+  raw := code & mask
+  if raw & negative != 0 then raw = top + 2 * negative - raw
+  mag := raw & (top - 1)
   expand AlignCompactMagnitude 7 offset ..
-  if !mag then value = 0
-  if drop
-    bias = ((1 << drop) - 1) >> 1
+  if mag == 0 then value = 0
+  if drop != 0
+    bias := ((1 << drop) - 1) >> 1
     value = (value + bias + ((value >> drop) & 1)) >> drop
   else
     if value < 128 then value = 0
@@ -171,25 +178,25 @@ fragment DecodeCompactMagnitude drop sign_bit limit unordered local ..
   if raw >= top then value |= sign_bit
   return if mag >= nan then unordered else value
 
-family CompactFloatCodec Decoder Encoder Read Write
+pub family CompactFloatCodec Decoder Encoder Read Write
   # top is the sign bit. Mask the code and fold two's-complement integers
   # before interpreting their magnitude. offset adds to the source exponent.
-  struct Decoder fraction top offset infinity nan mask negative:word
+  pub record Decoder repr C fraction top offset infinity nan mask negative:word derive copy forget
 
   # The first normal exponent sets the spacing of the subnormal endpoints.
   # Positive and negative overflow and NaNs can have independent results.
-  struct Encoder fraction first top overflow neg_overflow nan neg_nan:u16
+  pub record Encoder repr C fraction first top overflow neg_overflow nan neg_nan:u16 derive copy forget
 
-  fn {Read}_bf16(code, ..layout:Decoder) -> bits
+  pub fn {Read}_bf16(code, ..layout:Decoder) -> bits
     expand DecodeCompactMagnitude 0 0x8000 0x7f80 0x7fc0
 
-  fn {Read}_e4m3(code, ..layout:Decoder) -> bits
+  pub fn {Read}_e4m3(code, ..layout:Decoder) -> bits
     expand DecodeCompactMagnitude 4 128 127 127
 
-  fn {Read}_e5m2(code, ..layout:Decoder) -> bits
+  pub fn {Read}_e5m2(code, ..layout:Decoder) -> bits
     expand DecodeCompactMagnitude 5 128 124 126
 
-  fn Write(bits, ..fmt:Encoder) -> code
+  pub fn Write(bits, ..fmt:Encoder) -> code
     mag := u16(bits & 32767)
     expand RoundCompactMagnitude u16 7 false raw
     sign := u16((0 - (bits >> 15)) & word(top))
@@ -197,6 +204,6 @@ family CompactFloatCodec Decoder Encoder Read Write
     if bits >= 0x8000
       limit, unordered = neg_overflow, neg_nan
     if raw < overflow then limit = raw | sign
-    return if mag > 0x7f80 then unordered else limit
+    return if mag > 0x7f80 then word(unordered) else limit
 
 instantiate CompactFloatCodec CompactFloatDecoder CompactFloatEncoder decode_compact encode_compact_bf16

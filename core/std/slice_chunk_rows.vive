@@ -1,58 +1,58 @@
-import slice_chunks_mut.vive
+import std.slice_chunks_mut (slice_chunks_mut)
 
-private record ChunkRowShape width count:word
-private record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
+pub opaque record ChunkRowShape width count:word
+pub opaque record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
 
 places: word
 
-private fn partition_rows val n width reverse -> shape:ChunkRowShape, first remainder_at remainder
+fn partition_rows val n width reverse -> shape:ChunkRowShape, first remainder_at remainder
   divmod count remainder n width ?
-  covered = n -% remainder
+  covered := n -% remainder
   select.nz first reverse remainder 0
   select.nz remainder_at reverse 0 covered
-  size = width
+  size := width
   pack shape size count
 
 places state:P rows:SliceChunkRows<T>@data shape:ref<ChunkRowShape>
 places data:slice<T> rest:slice<T>@data
 
-fn chunk_row_count edit shape -> n
+pub fn chunk_row_count edit shape -> n
   n = shape.count
 
-private fn row_offset edit shape val index -> start width
-  count = chunk_row_count(..)?
+fn row_offset edit shape val index -> start width
+  count := chunk_row_count(..)?
   guard index < count
   width = shape.width
   start = index *% width
 
-private fn shared_rows<T> edit data val width reverse -> rows, rest
+fn shared_rows<T> edit data val width reverse -> rows, rest
   let first at remainder, shape:ChunkRowShape
-  n = data.len
-  partition_rows .. at remainder ?
+  n := data.len
+  invoke partition_rows .. at remainder ?
   if try slice.open(rest, data, at, remainder)
     pack rows first shape
     return
   drop(shape)
   fail
 
-fn slice_as_chunks<T> edit data val width -> rows, rest
-  shared_rows .. 0 rows rest ?
+pub fn slice_as_chunks<T> edit data val width -> rows, rest
+  invoke shared_rows .. 0 rows rest ?
 
-fn slice_as_rchunks<T> edit data val width -> rest, rows
-  shared_rows .. 1 rows rest ?
+pub fn slice_as_rchunks<T> edit data val width -> rest, rows
+  invoke shared_rows .. 1 rows rest ?
 
-fn slice_chunk_rows_len<T> data edit rows -> n
+pub fn slice_chunk_rows_len<T> data edit rows -> n
   let meta:ref<ChunkRowShape>
   with edit rows as first ..
     meta = &shape
-    if try chunk_row_count(meta, n) return
+    if try invoke chunk_row_count(meta, n) return
     fail
 
-fn slice_chunk_row<T> edit data rows val index -> row:slice<T>
+pub fn slice_chunk_row<T> edit data rows val index -> row:slice<T>
   let width
   unpack rows first shape
-  meta = &shape
-  if try row_offset(meta, ..)
+  meta := &shape
+  if try invoke row_offset(meta, ..)
     start = first +% start
     pack rows first shape
     slice.open row data start width ?
@@ -61,28 +61,27 @@ fn slice_chunk_row<T> edit data rows val index -> row:slice<T>
   fail
 
 # The full rows and the remainder are disjoint children of the input.
-method visit_mut_chunk_rows<P,T>(rows remainder:mutslice<T> shape:ChunkRowShape state:P) ok = err =
+pub method visit_mut_chunk_rows<P,T>(rows remainder:mutslice<T> shape:ChunkRowShape state:P) ok = err =
 
-private fn reverse_mut_rows<P,T> edit remainder rows:mutslice<T> edit shape:ChunkRowShape edit state
-  visit_mut_chunk_rows .. ?
+fn reverse_mut_rows<P,T> edit remainder rows:mutslice<T> edit shape:ChunkRowShape edit state
+  invoke visit_mut_chunk_rows .. ?
 
 namespace slice
-
-static for operation reverse split_at callback in [
-  as_chunks_mut 0 at visit_mut_chunk_rows,
-  as_rchunks_mut 1 remainder reverse_mut_rows
-]
-  fn operation<P,T> edit child:mutslice<T> val width edit state
-    let first at remainder, shape:ChunkRowShape
-    n = child.len
-    partition_rows .. reverse shape first at remainder ?
-    if try split.call(callback<P,T>, child, split_at, shape, state)
+  static for operation reverse split_at callback in [
+    as_chunks_mut 0 at visit_mut_chunk_rows,
+    as_rchunks_mut 1 remainder reverse_mut_rows
+  ]
+    pub fn operation<P,T> edit child:mutslice<T> val width edit state
+      let first at remainder, shape:ChunkRowShape
+      n := child.len
+      invoke partition_rows .. reverse shape first at remainder ?
+      if try split.call(callback<P,T>, child, split_at, shape, state)
+        drop(shape)
+        return
       drop(shape)
-      return
-    drop(shape)
-    fail
+      fail
 
-fn mut_chunk_row<P,T> edit rows:mutslice<T> edit shape val index edit state
-  let start width
-  start, width = row_offset(..)?
-  invoke visit_mut_child_range rows start width state ?
+  pub fn mut_chunk_row<P,T> edit rows:mutslice<T> edit shape val index edit state
+    let start width
+    start, width = row_offset(..)?
+    invoke visit_mut_child_range rows start width state ?

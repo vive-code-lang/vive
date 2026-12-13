@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import leb128_read.vive
+import std.leb128_read (UlebFault, UlebGroup)
 
 # Write the shortest unsigned LEB128 representation. A short buffer
 # retains the groups that fit. The next position is published on success.
-fn uleb64_write dst:mutbytes offset value:word -> next:word
+pub fn uleb64_write dst:mutbytes offset value:word -> next:word
+  let at remaining:word
   at, remaining = offset, value
   group:
-  byte = remaining & 0x7f
+  byte := remaining & 0x7f
   if remaining >= 0x80
     byte |= 0x80
     write dst[edit at] u8(byte)
@@ -15,12 +16,13 @@ fn uleb64_write dst:mutbytes offset value:word -> next:word
   dst[at] = byte
   next = at +% 1
 
-fn uleb32_write dst:mutbytes offset value:word -> next:word
+pub fn uleb32_write dst:mutbytes offset value:word -> next:word
   guard value <= 0xffffffff
-  uleb64_write dst offset value next ?
+  invoke uleb64_write dst offset value next ?
 
 # The tenth byte has one significant bit. An extra zero group is redundant.
-fn uleb64_read src:bytes offset:word -> next value:word
+pub fn uleb64_read src:bytes offset:word -> next value:word
+  let acc at shift:word
   at, acc, shift = offset, 0, 0
   group:
   expand UlebGroup src at acc shift 0

@@ -1,52 +1,56 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-import bitmap.vive
+import std.bitmap (CoverShifts)
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Bit i in word j represents the byte 64*j+i.
-struct ByteSet words:word[4]
+pub record ByteSet repr C words:word[4] derive copy forget
 
-namespace byte_set
 signature edit: ..mask:ByteSet
 
-fn singleton value -> ByteSet = translate(ByteSet(.(1 0 0 0)), value)?
+namespace byte_set
+  pub fn singleton(value):ByteSet => translate(ByteSet(.(1 0 0 0)), value)?
 
-fn insert mask value =>
-  i = value.bits[6,2]
-  before bit = words[i], 1 << (value & 63)
-  words[i] = before | bit
-  return !(before & bit)
+  pub fn insert(mask value):word
+    i := value.bits[6,2]
+    let before bit:word
+    before bit = words[i], 1 << (value & 63)
+    words[i] = before | bit
+    return (before & bit) == 0
 
-fn contains &mask value => words[value.bits[6,2]].bits[value & 63]
+  pub fn contains &mask value => words[value.bits[6,2]].bits[value & 63]
 
-fn translate &mask amount -> ByteSet
-  a b c d = words[each [0 1 2 3]]
-  if amount & 128 then a b c d = c d a b
-  if amount & 64 then a b c d = d a b c
-  bits = amount & 63
-  if bits
-    a b c d = (each [a b c d] << bits) | (each [d a b c] >> (64 - bits))
-  .(.(a b c d))
+  pub fn translate(&mask, amount):ByteSet
+    let a b c d:word
+    a b c d = words[each [0 1 2 3]]
+    if amount & 128 != 0 then a b c d = c d a b
+    if amount & 64 != 0 then a b c d = d a b c
+    bits := amount & 63
+    if bits != 0
+      a b c d = (each [a b c d] << bits) | (each [d a b c] >> (64 - bits))
+    return .(.(a b c d))
 
-# Union of the translations by k*step for 0 <= k < count.
-fn cover mask count step
-  if !count then mask = ..0
-  expand CoverShifts count step amount
-    amount &= 255
-    if !amount return
-    more = translate(mask, amount)?
-    for i, part in more.words
-      words[i] |= part
+  # Union of the translations by k*step for 0 <= k < count.
+  pub fn cover mask count step
+    let amount:word
+    if count == 0 then mask = ..0
+    expand CoverShifts count step amount
+      amount &= 255
+      if amount == 0 return
+      more := translate(mask, amount)?
+      for i, part in more.words
+        words[i] |= part
 
-fn intersects &mask begin length =>
-  skip = begin & 63
-  if length < 64 - skip
-    return (words[begin.bits[6,2]] & (((1 << length) - 1) << skip)) != 0
-  # Move the interval end to 256 and examine its nearest predecessor.
-  row = translate(mask, -begin - length)?
-  for i in ..4
-    word = row.words[3 - i]
-    clz zeros word
-    if word return 64 * i + zeros < length
-  0
+  pub fn intersects(&mask, begin length):word
+    skip := begin & 63
+    if length < 64 - skip
+      return (words[begin.bits[6,2]] & (((1 << length) - 1) << skip)) != 0
+    # Move the interval end to 256 and examine its nearest predecessor.
+    row := translate(mask, -begin - length)?
+    for i in ..4
+      word := row.words[3 - i]
+      clz zeros word
+      if word != 0 return 64 * i + zeros < length
+    return 0

@@ -1,7 +1,8 @@
-imports iter_steps slice
+import std.iter_steps (IterSteps)
+import std.slice
 
 # Front and end bound the unread window starts in this exact source descriptor.
-private record SliceWindows<T> anchored slice<T> front end width:word
+pub opaque record SliceWindows<T> anchored slice<T> front end width:word
 
 places: word
 
@@ -9,33 +10,34 @@ places iter:SliceWindows<T>@data data:slice<T> view:slice<T>@data
 
 arithmetic wrapping
 
-fn slice_windows<T> edit data, width -> iter
+pub fn slice_windows<T> edit data, width -> iter
   guard 0 < width
-  n = data.len
-  first = 0
+  n := data.len
+  first := 0
+  let end:word
   if width <= n
     end = n - width + 1
   else
     end = 0
-  size = width
+  size := width
   pack iter first end size
 
-fn slice_windows_len<T> data edit iter -> n
+pub fn slice_windows_len<T> data edit iter -> n
   with edit iter as ..
     n = end - front
 
-private fn slice_windows_step<T> edit data iter, reverse -> view
+fn slice_windows_step<T> edit data iter, reverse -> view
   with edit iter as ..
     guard front < end
-    index = end - 1
+    index := end - 1
     select.nz index reverse index front
     slice.open view data index width ?
-    if !reverse
+    if reverse == 0
       front++
       goto done
     end = index
     done:
 
 static for step reverse in IterSteps
-  fn slice_windows_{step}<T> edit data edit iter -> view
-    slice_windows_step .. reverse view ?
+  pub fn slice_windows_{step}<T> edit data edit iter -> view
+    invoke slice_windows_step .. reverse view ?

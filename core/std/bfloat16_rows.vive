@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports strided_range bfloat16_rows_api
+import std.strided_range
+import std.bfloat16_rows_api (BfloatLayouts)
+import std.byte_layouts (LE32)
+import std.bfloat16_bits (bf16_bits_to_f32_flush_bits, f32_bits_to_bf16_flush_bits)
 
 instantiate BfloatLayouts([], [], [], [])

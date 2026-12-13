@@ -1,13 +1,13 @@
 # The caller updates the original resident from one borrowed source element.
-policy fn clone_resident_from<P,T> policy:P edit source:ref<T> edit resident:T
+pub policy fn clone_resident_from<P,T> policy:P edit source:ref<T> edit resident:T
   dup resident source
 
-fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit policy:P)
+pub fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit policy:P)
   let seed:ref<T>
-  n = source.len
-  m = child.len
+  n := source.len
+  m := child.len
   guard n == m
-  i = 0
+  i := 0
   while i < n
     slice.get seed source i ?
     edit child[i] as resident?

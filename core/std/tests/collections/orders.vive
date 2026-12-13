@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std/slot_links.vive
-import std/slot_pool.vive
-import std/indexed_heap.vive
-struct Cell queued:SlotLink held:SlotLinkOf<u8>
+import std.slot_links (AppendSlot, SlotLink, SlotLinkOf, SlotOrder, SlotOrderOf, UnlinkSlot)
+import std.owned_vector (vector_push)
+import std.slot_pool (SlotPool, slot_extent)
+import std.indexed_heap (ClimbHeap, DescendHeap)
+methods admit_recycle, admit_take, refuse_take, slot_claim, slot_extent, slot_prepare, slot_recycle, slot_take, vector_push, wide_take
+pub record Cell repr C queued:SlotLink held:SlotLinkOf<u8> derive copy forget
 places: word
 
 arithmetic wrapping
-private fn set_held edit rows:Cell[256] edit holds:SlotOrderOf<u8> id:word add:bool -> ok:bool
+fn set_held edit rows:Cell[256] edit holds:SlotOrderOf<u8> id:word add:bool -> ok:bool
   on fail return false
   if add
     expand AppendSlot rows held holds id
@@ -14,28 +16,28 @@ private fn set_held edit rows:Cell[256] edit holds:SlotOrderOf<u8> id:word add:b
     expand UnlinkSlot rows held holds u8(id)
   return true
 
-struct Row next:u8 busy:SlotLinkOf<u8> payload:word
-struct Wide next:word
+pub record Row repr C next:u8 busy:SlotLinkOf<u8> payload:word derive copy forget
+pub record Wide repr C next:word derive copy forget
 instantiate SlotPool Row u8 slot
 instantiate SlotPool Wide word wide
 
-private order_rows(edit rows:mutview<Row>, first second:u8)
+fn order_rows(edit rows:mutview<Row>, first second:u8)
   queue := SlotOrderOf<u8>(..0)
   expand AppendSlot rows busy queue first
   expand AppendSlot rows busy queue second
   expand UnlinkSlot rows busy queue first
-  guard queue.first == second, !rows[second - 1].busy.prior
+  guard queue.first == second, rows[second - 1].busy.prior == 0
   expand UnlinkSlot rows busy queue second
-  guard !queue.first, !queue.last
+  guard queue.first == 0, queue.last == 0
 
-private check_pool()
-  using rows:buffer<Row> = ..0
-  using peers:buffer<Wide> = ..0
+fn check_pool()
+  using rows:buffer<Row> := ..0
+  using peers:buffer<Wide> := ..0
   guard peers.wide_take()? == 1
-  if try slot_extent rows word.max size fail
-  need = rows.slot_extent(2)?
+  if try invoke slot_extent rows word.max size fail
+  need := rows.slot_extent(2)?
   buffer.reserve rows need ?
-  capacity = rows.capacity
+  capacity := rows.capacity
   first := rows.slot_prepare(0)?
   second := rows.slot_prepare(first)?
   guard first == 1, second == 2, rows.capacity == capacity
@@ -46,7 +48,7 @@ private check_pool()
   for i in 3..256
     slot := rows.slot_take()?
     guard i == word(slot)
-  if try slot_take rows more fail
+  if try invoke slot_take rows more fail
   guard rows.len == 256
   rows.slot_recycle(first)?
   rows.slot_recycle(255)?
@@ -54,31 +56,33 @@ private check_pool()
   guard rows.slot_take()? == first
   guard rows[first].payload == 19
 
-mobile record Ticket next:u8 entries:buffer<word>
+pub mobile record Ticket next:u8 entries:buffer<word>
 
-private new_ticket val seed:word -> :Ticket
-  guard seed
-  using on fail values:buffer<word> = ..0
+fn new_ticket(val seed:word):Ticket
+  guard seed != 0
+  using on fail values:buffer<word> := ..0
   values.vector_push(move seed)?
   return .(0, move values)
 
 instantiate SlotPool Ticket u8 admit (new_ticket(17)?)
 instantiate SlotPool Ticket u8 refuse (new_ticket(0)?)
 
-private owned_pool()
-  using rows:buffer<Ticket> = ..0
+fn owned_pool()
+  using rows:buffer<Ticket> := ..0
   first := rows.admit_take()?
-  if try refuse_take rows extra fail
-  guard rows.len == 2, !rows[0].next
+  if try invoke refuse_take rows extra fail
+  guard rows.len == 2, rows[0].next == 0
   rows[first].entries[0] = 9
   rows.admit_recycle(first)?
   again := rows.refuse_take()?
   guard first == again, rows[0].entries[0] == 17, rows[again].entries[0] == 9
 
-private walk_heap()
-  let keys:word[7] = ..0
+fn walk_heap()
+  let i parent:word
+  keys:word[7] := ..0
   for i in 1..7
     keys[i] = i
+  let hole step:word
   hole step = 1 6
   expand DescendHeap 1 step hole i keys[i] child sibling (sibling > child)
     keys[hole] = child
@@ -87,13 +91,14 @@ private walk_heap()
     if parent == 1 break
   guard hole == 3
 
-fn main()
+pub fn main()
   walk_heap()?
   check_pool()?
   owned_pool()?
-  let rows:Cell[256] = ..0
+  rows:Cell[256] := ..0
   queue := SlotOrder(..0)
-  let holds:SlotOrderOf<u8> = ..0
+  holds:SlotOrderOf<u8> := ..0
+  let left right:word
   left right = 1 3
   for slot in left..4
     expand AppendSlot rows queued queue slot
@@ -101,15 +106,15 @@ fn main()
   expand UnlinkSlot rows queued queue 2
   guard rows[0].queued.next == right, rows[2].queued.prior == left
   expand UnlinkSlot(rows, queued, queue, queue.first)
-  guard queue.first == right, queue.last == right, !rows[2].queued.prior
+  guard queue.first == right, queue.last == right, rows[2].queued.prior == 0
   expand UnlinkSlot(rows, queued, queue, queue.last)
-  guard !queue.first, !queue.last
+  guard queue.first == 0, queue.last == 0
   expand AppendSlot rows queued queue 2
-  guard !rows[1].queued.prior, !rows[1].queued.next
+  guard rows[1].queued.prior == 0, rows[1].queued.next == 0
   guard !set_held(edit rows, edit holds, 256, true)?
   # A wrapping byte decrement of zero would reach a real row.
   guard !set_held(edit rows, edit holds, 0, false)?
   guard !set_held(edit rows, edit holds, 0, true)?
-  guard holds.first == 2, holds.last == 2, !rows[1].held.next
+  guard holds.first == 2, holds.last == 2, rows[1].held.next == 0
   expand UnlinkSlot(rows, held, holds, holds.last)
-  guard !holds.first, !holds.last
+  guard holds.first == 0, holds.last == 0

@@ -1,92 +1,102 @@
-imports indexed_heap indexed_select three_way_partition order_policy indexed_sort slice_child_order
+import std.indexed_heap (IndexedHeap, IndexedSift)
+import std.indexed_select (IndexedGroupMedians, IndexedSelect)
+import std.three_way_partition (Partition)
+import std.order_policy (order_repair_credit, order_small_partition)
+import std.indexed_sort (IndexedDirection, IndexedFinish, IndexedInsertion, IndexedPivot, IndexedQuick)
+import std.slice_child_order (slice_order_code_at, slice_view_order_code_at)
+import std.ordering (Ordering, order_code)
+import std.slice_order_by (compare_by)
 
 places: word
 
 places child:mutslice<T> policy:ref<P>
 
 namespace child
+  fn sift<P,T> edit child policy val base start stop
+    expand IndexedSift child slice_order_code_at slice.swap
 
-private fn sift<P,T> edit child policy val base start stop
-  expand IndexedSift child slice_order_code_at slice.swap
+  fn heap<P,T> edit child policy val base end
+    expand IndexedHeap slice.swap
 
-private fn heap<P,T> edit child policy val base end
-  expand IndexedHeap slice.swap
+namespace child
+  arithmetic wrapping
+  # Full insertion finishes the range. The adaptive probe stops when observed
+  # exchanges exceed the allowance earned by scanning the range.
+  fn insertion<P,T> edit child policy val base end probing -> complete
+    let before i j moved:word
+    expand IndexedInsertion child slice_order_code_at slice.swap
 
-arithmetic wrapping
+  fn pivot<P,T> edit child policy val first mid last -> pivot
+    let larger smaller:word
+    expand IndexedPivot slice_order_code_at
 
-# Full insertion finishes the range. The adaptive probe stops when observed
-# exchanges exceed the allowance earned by scanning the range.
-private fn insertion<P,T> edit child policy val base end probing -> complete
-  expand IndexedInsertion child slice_order_code_at slice.swap
+  # Keep the chosen pivot in the last slot. Neither remaining range contains
+  # a member of the equal band.
+  fn partition_at<P,T> edit child policy val base end pivot -> low high
+    let equal i last left step:word
+    expand Partition child slice_order_code_at slice.swap
 
-private fn pivot<P,T> edit child policy val first mid last -> pivot
-  expand IndexedPivot slice_order_code_at
+namespace child
+  fn partition<P,T> edit child policy val base end -> low high
+    let pivot
+    last := end -% 1
+    mid := end -% base >> 1
+    mid = base +% mid
+    invoke pivot child policy base .. ?
+    invoke partition_at .. ?
 
-# Keep the chosen pivot in the last slot. Neither remaining range contains
-# a member of the equal band.
-private fn partition_at<P,T> edit child policy val base end pivot -> low high
-  expand Partition child slice_order_code_at slice.swap
+namespace child
+  arithmetic wrapping
+  fn quick<P,T> edit child policy val base end limit
+    let depth hi lo nleft nright width:word
+    expand IndexedQuick heap
 
-arithmetic checked
+  fn direction<P,T> edit data:slice<T> edit policy val n -> direction
+    let i prior:word
+    expand IndexedDirection slice_view_order_code_at
 
-private fn partition<P,T> edit child policy val base end -> low high
-  let pivot
-  last = end -% 1
-  mid = end -% base >> 1
-  mid = base +% mid
-  pivot child policy base .. ?
-  partition_at .. ?
-
-arithmetic wrapping
-
-private fn quick<P,T> edit child policy val base end limit
-  expand IndexedQuick heap
-
-private fn direction<P,T> edit data:slice<T> edit policy val n -> direction
-  expand IndexedDirection slice_view_order_code_at
-
-arithmetic checked
-
-# A nearly reversed range can be repaired just as cheaply as a nearly
-# ordered one. Sample its orientation before exchanging the whole child.
-private fn reverse_candidate<P,T> edit child policy val n -> reverse
-  guard n >= 32 else keep
-  last = n -% 1
-  stride = last >> 3
-  prior, at, seen = 0, stride, 0
-  sample:
-  slice_order_code_at .. prior at order ?
-  guard order != 0 else keep
-  select.eq seen order 2 1 seen
-  drop(order)
-  if at != last
-    prior = at
-    step = last -% at
-    step .= min(stride)
-    at +%= step
-    goto sample
-  return seen
-  keep:
-  reverse = 0
+namespace child
+  # A nearly reversed range can be repaired just as cheaply as a nearly
+  # ordered one. Sample its orientation before exchanging the whole child.
+  fn reverse_candidate<P,T> edit child policy val n -> reverse
+    guard n >= 32 else keep
+    last := n -% 1
+    stride := last >> 3
+    let at prior seen:word
+    prior, at, seen = 0, stride, 0
+    sample:
+    invoke slice_order_code_at .. prior at order ?
+    guard order != 0 else keep
+    select.eq seen order 2 1 seen
+    drop(order)
+    if at != last
+      prior = at
+      step := last -% at
+      step .= min(stride)
+      at +%= step
+      goto sample
+    return seen
+    keep:
+    reverse = 0
 
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
-namespace
 
-fn slice_sort_unstable_by<P,T> edit child policy
+pub fn slice_sort_unstable_by<P,T> edit child policy
+  let limit width:word
   let data:slice<T>, direction complete reverse_first
-  n = child.len
+  n := child.len
   slice.view data child ?
-  child_direction .. else failed
+  invoke child_direction .. else failed
   drop(data)
   guard direction != 0 else done
   if direction == 1
     slice.reverse child ?
     return
-  child_reverse_candidate .. reverse_first ?
+  invoke child_reverse_candidate .. reverse_first ?
   if reverse_first != 0
     slice.reverse child ?
-  zero = 0
+  zero := 0
   expand IndexedFinish child_insertion child_quick
   done:
   return
@@ -95,57 +105,58 @@ fn slice_sort_unstable_by<P,T> edit child policy
   fail
 
 namespace child
+  fn group_medians<P,T> edit child policy val base end -> prefix_end
+    let middle pos prefix stop width:word
+    expand IndexedGroupMedians child slice.swap
 
-private fn group_medians<P,T> edit child policy val base end -> prefix_end
-  expand IndexedGroupMedians child slice.swap
+  fn select_range<P,T> edit child policy val base end rank credit
+    let budget hi lo middle width zero:word
+    expand IndexedSelect
 
-private fn select_range<P,T> edit child policy val base end rank credit
-  expand IndexedSelect
-
-# Selecting an endpoint needs one read-only scan and at most one swap.
-private fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
-  let candidate current:ref<T>, compared:Ordering, tag
-  best, i = 0, 1
-  while i < n
-    slice.get candidate data i ?
-    slice.get current data best else release_candidate
-    compare_by policy candidate current compared else release_both
-    drop current, candidate
-    order_code compared tag ?
-    select.eq best tag wanted i best
-    drop(tag)
-    i +%= 1
-  return best
-  release_both:
-  drop(current)
-  release_candidate:
-  drop(candidate)
-  fail
+  # Selecting an endpoint needs one read-only scan and at most one swap.
+  fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
+    let candidate current:ref<T>, compared:Ordering, tag
+    let best i:word
+    best, i = 0, 1
+    while i < n
+      slice.get candidate data i ?
+      slice.get current data best else release_candidate
+      invoke compare_by policy candidate current compared else release_both
+      drop current, candidate
+      invoke order_code compared tag ?
+      select.eq best tag wanted i best
+      drop(tag)
+      i +%= 1
+    return best
+    release_both:
+    drop(current)
+    release_candidate:
+    drop(candidate)
+    fail
 
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
-namespace
 
-fn slice_select_nth_unstable_by<P,T> edit child policy val rank
+pub fn slice_select_nth_unstable_by<P,T> edit child policy val rank
   let candidate, view:slice<T>
-  n = child.len
+  n := child.len
   guard rank < n else refused
   if rank != 0
     guard rank == (n -% 1) -> maximum, interior
-  wanted = 0
+  wanted := 0
   goto extreme
   maximum:
   wanted = 2
   extreme:
   slice.view view child ?
-  child_extreme view .. candidate else failed
+  invoke child_extreme view .. candidate else failed
   drop(view)
   if rank != candidate
     slice.swap child rank candidate ?
     return
     interior:
-    zero = 0
-    budget = n +% n
+    zero := 0
+    budget := n +% n
     select.lt budget budget n word.max budget
     child_select_range .. zero n rank budget ?
   return

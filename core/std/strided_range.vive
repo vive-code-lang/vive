@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import signed_arithmetic.vive
+import std.signed_arithmetic (i64_magnitude)
 
 # Displacement to cell count - 1 from cell zero, with modular arithmetic.
 pub method wrapping_last_offset<T>(count stride offset?:T) ok = offset err =

@@ -1,49 +1,51 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Widen the encoding, including the sign and signaling bit of a NaN.
-fn f16_bits_to_f32_bits bits -> wide
-  sign = (bits & 0x8000) << 16
-  mag = bits & i16.max
-  mag == 0 => sign
+pub fn f16_bits_to_f32_bits bits -> wide
+  sign := (bits & 0x8000) << 16
+  mag := bits & i16.max
+  if mag == 0 return sign
   if mag < 0x400
     # Align the leading one with bit 10. Its carry supplies one exponent bit.
     clz zeros mag
-    shift = zeros - 53
+    shift := zeros - 53
     return sign | (((112 - shift) << 23) + (mag << (shift + 13)))
-  mag >= 0x7c00 => sign | f32.inf.bits | ((mag & 0x3ff) << 13)
+  if mag >= 0x7c00 return sign | f32.inf.bits | ((mag & 0x3ff) << 13)
   return sign | ((mag << 13) + 0x38000000)
 
 static for canonical, mode nan in [quiet payload, canonical f32.nan.bits]
-  fn f16_bits_to_{mode}_f32_bits bits -> wide
-    exact = f16_bits_to_f32_bits(bits)?
-    mag = bits & i16.max
-    static if !canonical
-      payload = exact | 0x400000
+  pub fn f16_bits_to_{mode}_f32_bits bits -> wide
+    exact := f16_bits_to_f32_bits(bits)?
+    mag := bits & i16.max
+    static if canonical == 0
+      payload := exact | 0x400000
     select.lt wide 0x7c00 mag nan exact
 
 # Round once from the original significand. The thresholds are 65520
 # (the overflow midpoint), 2^-25 (half the minimum subnormal) and 2^-14.
-family NarrowHalf name width fraction bias raw_nan
-  fn name bits -> narrow
-    sign = (bits >> (width - 16)) & 0x8000
-    mag = bits & ((1 << (width - 1)) - 1)
-    shift = fraction - 10
-    half = 1 << (shift - 1)
+pub family NarrowHalf name width fraction bias raw_nan
+  pub fn name bits -> narrow
+    sign := (bits >> (width - 16)) & 0x8000
+    mag := bits & ((1 << (width - 1)) - 1)
+    shift := fraction - 10
+    half := 1 << (shift - 1)
     if mag > ((2 * bias + 1) << fraction)
       if raw_nan == 1
-        payload = mag.bits[shift,10]
+        payload := mag.bits[shift,10]
         return sign | 0x7c00 | max(payload, 1)
       return 0x7e00
-    mag >= (((bias + 16) << fraction) - half) => sign | 0x7c00
-    mag <= ((bias - 25) << fraction) => sign
+    if mag >= (((bias + 16) << fraction) - half) return sign | 0x7c00
+    if mag <= ((bias - 25) << fraction) return sign
+    let odd:word
     if mag >= ((bias - 14) << fraction)
       odd = mag.bits[shift]
       return sign | ((mag - ((bias - 15) << fraction) + half - 1 + odd) >> shift)
     # Express the significand in units of 2^-24 for a subnormal result.
     shift = bias + fraction - 24 - (mag >> fraction)
-    unit = 1 << fraction
-    sig = (mag & (unit - 1)) | unit
+    unit := 1 << fraction
+    sig := (mag & (unit - 1)) | unit
     odd = sig.bits[shift]
     return sign | ((sig + (1 << (shift - 1)) - 1 + odd) >> shift)
 

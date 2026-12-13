@@ -1,30 +1,33 @@
-imports slice_stable_by slice_unstable_by
+import std.slice_stable_by (slice_sort_by)
+import std.slice_unstable_by (slice_select_nth_unstable_by, slice_sort_unstable_by)
+import std.ordering (Ordering, order_refs)
+import std.slice_order_by (compare_by)
 
-private record NaturalSliceOrder
+pub opaque record NaturalSliceOrder
 
-private fn natural_compare<T:ord>(policy:ref<NaturalSliceOrder>, edit left right:ref<T>) -> result:Ordering
-  order_refs .. ?
+fn natural_compare<T:ord>(policy:ref<NaturalSliceOrder>, edit left right:ref<T>) -> result:Ordering
+  invoke order_refs .. ?
 bind compare_by<NaturalSliceOrder,_> natural_compare
 
 places child:mutslice<T>
 
 # These operations move complete residents and compare only their declared order.
 static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unstable, slice_sort_unstable_by)]
-  fn operation<T:ord>(edit child)
+  pub fn operation<T:ord>(edit child)
     let state:NaturalSliceOrder
     pack(state)
-    policy = &state
-    if try worker(..)
+    policy := &state
+    if try invoke worker(..)
       drop(state)
       return
     drop(state)
     fail
 
-fn slice_select_nth_unstable<T:ord> edit child val rank:word
+pub fn slice_select_nth_unstable<T:ord> edit child val rank:word
   let state:NaturalSliceOrder
   pack(state)
-  policy = &state
-  if try slice_select_nth_unstable_by(..)
+  policy := &state
+  if try invoke slice_select_nth_unstable_by(..)
     drop(state)
     return
   drop(state)

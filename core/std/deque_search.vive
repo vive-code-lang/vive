@@ -1,14 +1,14 @@
-import owned_deque.vive
+import std.owned_deque (Deque, DequeSearch, DequeSearchProbe, deque_binary_search_by, deque_get, deque_lower_bound, deque_search_answer, deque_search_probe, deque_search_result)
 
 places: word
 
 places policy:P data:ref<Deque<T>> needle:ref<K>
 
 # The position is the first equal key or its insertion index.
-fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
+pub fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
   let item:ref<T>
-  deque_lower_bound .. ?
-  if try deque_get(data, pos, item)
+  invoke deque_lower_bound .. ?
+  if try invoke deque_get(data, pos, item)
     ref.cmp found item key
     found = found == 1
     drop(item)
@@ -17,30 +17,30 @@ fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
 
 # The projection owns its policy on each call, so the next probe sees any
 # updates. A mandatory projected key supplies its own settlement binding.
-method project_deque_key<P,T,K:ord>(policy:P item:ref<T> key?:K) ok = key err =
-method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
+pub method project_deque_key<P,T,K:ord>(policy:P item:ref<T> key?:K) ok = key err =
+pub method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
 
-private fn deque_project_order<P,T,K:ord> edit policy edit item:ref<T> edit needle -> key:K, order
-  project_deque_key .. ?
-  view = &key
+fn deque_project_order<P,T,K:ord> edit policy edit item:ref<T> edit needle -> key:K, order
+  invoke project_deque_key .. ?
+  view := &key
   ref.cmp order view needle
   drop(view)
 
 # A stateful settlement consumes every projected key before the next probe.
 static for (operation, settle) in [(deque_binary_search_by_key, false), (deque_binary_search_by_key_with_settlement, true)]
-  fn operation<P,T,K:ord> edit data edit policy edit needle -> pos found
+  pub fn operation<P,T,K:ord> edit data edit policy edit needle -> pos found
     let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order
-    deque_binary_search_by .. ?
-    while try deque_search_probe(..)
-      deque_project_order .. else projection_refused
+    invoke deque_binary_search_by .. ?
+    while try invoke deque_search_probe(..)
+      invoke deque_project_order .. else projection_refused
       drop(item)
       static if settle
-        settle_deque_key .. else pending_refused
+        invoke settle_deque_key .. else pending_refused
       static else
         drop(key)
-      deque_search_answer .. else pending_refused
+      invoke deque_search_answer .. else pending_refused
       drop(order)
-    deque_search_result .. else incomplete
+    invoke deque_search_result .. else incomplete
     return
     projection_refused:
     drop(item)

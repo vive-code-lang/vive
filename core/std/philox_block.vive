@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
 # Each round exchanges the two products and xors in the advancing key.
-fragment Philox4x32Permutation
+pub fragment Philox4x32Permutation
   a b = counter_low.low, counter_low.high
   c d = counter_high.low, counter_high.high
   k0 k1 = key.low, key.high
@@ -15,5 +16,6 @@ fragment Philox4x32Permutation
       hi = (product.high ^ lo ^ (seed + round * increment)).low
       lo = product.low
 
-fn philox4x32_10 counter_low counter_high key -> a b c d
+pub fn philox4x32_10 counter_low counter_high key -> a b c d
+  let k0 k1 x y:word
   expand Philox4x32Permutation

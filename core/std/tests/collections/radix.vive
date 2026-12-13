@@ -1,52 +1,55 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std/radix_rows.vive
-import std/partition_point.vive
+import std.radix_rows (InsertSorted, InsertionSort, SortBy, StableRadixFields, StableRadixRows, StableRadixSort, i16_radix_key, u8_radix_key)
+import std.vector_filled (vector_filled)
+import std.partition_point (LowerBoundBy, UpperBoundBy, partition_next)
 places: word
 
 # Sort the IDs without moving their keys. Each key occurs six times.
-struct Row time station:word id spare:u32
+pub record Row repr C time station:word id spare:u32 derive copy forget
 signature Batch rows:mutview<Row> count mask:word
-private timestamp ..Batch id:u32 => rows[id].time
-private station_id ..Batch id:u32 => rows[id].station ^ mask
+fn timestamp ..Batch id:u32 => rows[id].time
+fn station_id ..Batch id:u32 => rows[id].station ^ mask
 
 instantiate StableRadixSort order Batch count i rows[i].id rows[i].spare [timestamp station_id]
 
 signature edit: scratch:mutview<Row>
-private station value:Row => value.station
+fn station value:Row => value.station
 instantiate StableRadixRows by_station scratch [station]
 
-struct Item rows:i16 kind:u8 id:word
+pub record Item repr C rows:i16 kind:u8 id:word derive copy forget
 instantiate StableRadixFields order_items Item [rows kind]
 
-fn verify_sort(denied:word)
-  let rows:Row[36] = ..0
+pub fn verify_sort(denied:word)
+  let lower upper:word
+  rows:Row[36] := ..0
   by_station(edit rows[0, 0])?
   for i in ..36
     rows[i].station = i % 6
     rows[i].id = u32(i)
-  if try by_station(edit rows[..])
-    guard !denied
+  if try invoke by_station(edit rows[..])
+    guard denied == 0
     expand LowerBoundBy lower rows station 2
     expand UpperBoundBy upper rows station 2 15
     guard lower == 12, upper == 15
     for i in ..36
       guard rows[i].id == i / 6 + 6 * (i % 6), rows[i].station == i / 6
   else
-    guard denied
+    guard denied != 0
     for i in ..36
       guard rows[i].id == i, rows[i].station == i % 6
 
-  if denied return
-  let items:Item[38] = ..0
+  if denied != 0 return
+  items:Item[38] := ..0
   for i in ..36
     items[i + 1] = Item(i16(i % 3) - 1, u8((i / 3) & 1), i + 1)
   order_items(edit items[1, 36])?
-  guard !items[0].id, !items[37].id
+  guard items[0].id == 0, items[37].id == 0
   for i in ..36
     guard items[i + 1].id == 1 + i / 6 + 6 * (i % 6)
 
-fn main()
-  let rows:Row[36] = ..0
+pub fn main()
+  let pos:word
+  rows:Row[36] := ..0
   for i in ..36
     rows[i].time = word.max - 2 + i % 3
     rows[i].station = word.msb_mask - 1 + ((i / 3) & 1)
@@ -65,17 +68,17 @@ fn main()
   rows[0].id = 7
   rows[1].id = 0
   rows[2].id = 36
-  if try order(rows, 3, 0) fail
-  guard !rows[0].id && rows[1].id == 7
+  if try invoke order(rows, 3, 0) fail
+  guard rows[0].id == 0 && rows[1].id == 7
 
   expand InsertionSort 1 3 pos rows[pos].id current prior
     if prior >= current break
-  guard !rows[0].id, rows[1].id == 36, rows[2].id == 7
+  guard rows[0].id == 0, rows[1].id == 36, rows[2].id == 7
 
   expand SortBy rows 3 item prior 1
     if prior.id <= item.id break
   # Shifting the prefix overwrites the timestamp used to construct the row.
   expand InsertSorted(rows, 3, Row(rows[2].time, 0, 4, 0), prior, 1)
     if prior.id <= 4 break
-  guard !rows[0].id, rows[1].id == 4, rows[2].id == 7, rows[3].id == 36
+  guard rows[0].id == 0, rows[1].id == 4, rows[2].id == 7, rows[3].id == 36
   guard rows[1].time == rows[3].time

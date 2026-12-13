@@ -1,33 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_copy.vive
+import std.byte_copy (byte_copy)
 
 # Append whole source bytes at an MSB-first bit cursor. Preserve adjacent
 # bits and reject an undersized destination before writing into it.
-fn bits_copy_bytes src:bytes edit dst:mutbytes edit pos:word
-  n = src.len
-  cap = dst.len
-  at = pos >> 3
-  shift = pos & 7
-  left = word.max -% pos >> 3
+pub fn bits_copy_bytes src:bytes edit dst:mutbytes edit pos:word
+  n := src.len
+  cap := dst.len
+  at := pos >> 3
+  shift := pos & 7
+  left := word.max -% pos >> 3
   guard n <= left, at <= cap
-  room = cap -% at
-  if !shift
+  room := cap -% at
+  if shift == 0
     guard n <= room
-    byte_copy src dst[at,n] _?
+    invoke byte_copy src dst[at,n] _?
     goto done
   guard n < room
   guard n != 0 else done
-  inverse = 8 -% shift
-  mask = (1 <<% inverse) -% 1
-  carry = dst[at]
+  inverse := 8 -% shift
+  mask := (1 <<% inverse) -% 1
+  carry := dst[at]
   carry &= mask ^ 255
-  index = 0
+  index := 0
   words:
   guard n -% index >= 8 else tail
   word:
-  value = src.u64be[index]
-  merged = value >>% shift | (carry <<% 56)
-  dst.u64be[at] = merged
+  value := src.u64be[@index]
+  merged := value >>% shift | (carry <<% 56)
+  dst.u64be[@at] = merged
   carry = value <<% inverse & 255
   index +%= 8
   at +%= 8

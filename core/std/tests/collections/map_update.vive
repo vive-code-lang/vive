@@ -1,38 +1,39 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std/owned_map_storage.vive
-import std/owned_vector.vive
+import std.owned_map_storage (EmptyValue, HashMap, UpdateMapValue, Zero, map_close, map_get, map_init, map_insert_if_absent, map_intern_empty_row, map_len, map_open)
+import std.owned_vector (Vector, vector_filled, vector_init, vector_push, vector_push_reserved)
+methods map_intern_empty_row as intern_empty_row, vector_push_reserved as push_reserved, vector_push
 places: word
-type Items = Vector<word>
-private mobile record Count value:word history:Items derive zero(value: 7)
+pub type Items = Vector<word>
+pub opaque mobile record Count value:word history:Items derive zero(value: 7)
 instantiate EmptyValue Count
 
-private start(edit made:word) -> items:Items
+fn start(edit made:word) -> items:Items
   made++
   return vector_filled(1, 7)?
 
-private append(take items:Items, accept:word) -> items ! items
+fn append(take items:Items, accept:word) -> items ! items
   items.vector_push(9)?
-  guard accept
+  guard accept != 0
 
-private change(edit table:HashMap<word,Items>, keys:view<word>, at:word, edit made:word, accept:word)
-  let update = fn(edit item:Items)
+fn change(edit table:HashMap<word,Items>, keys:view<word>, at:word, edit made:word, accept:word)
+  update := fn(edit item:Items)
     item = append(move item, accept)?
   expand UpdateMapValue table (keys[at]) (start(edit made)?) update
 
-fn main()
+pub fn main()
   using table := map_init<word,Items>(0)?
-  let keys:word[2] = .(7 8)
-  made = 0
+  keys:word[2] := .(7 8)
+  made := 0
   change(edit table, keys[..], 0, edit made, 1)?
-  if try change(edit table, keys[..], 0, edit made, 0) then guard 0
-  if try change(edit table, keys[..], 1, edit made, 0) then guard 0
+  if try invoke change(edit table, keys[..], 0, edit made, 0) then guard false
+  if try invoke change(edit table, keys[..], 1, edit made, 0) then guard false
   guard made == 2, map_len(&table)? == 1
-  key = 7
+  key := 7
   row := map_get(&table, &key)?
   guard row.len == 3, row[2] == 9
 
   expand Zero initial Count
-  marker = initial.value
+  marker := initial.value
   drop initial
   guard marker == 7
 

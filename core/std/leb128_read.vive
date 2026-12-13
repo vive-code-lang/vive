@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-codes UlebFault = Short Invalid Noncanonical
+pub codes UlebFault = Short Invalid Noncanonical
 
-fragment UlebGroup src at acc shift diagnose local byte
-  static if diagnose
+pub fragment UlebGroup syntax src syntax at syntax acc syntax shift syntax diagnose local byte
+  static if diagnose != 0
     issue = UlebFault::Short
-  byte = src[at]?
+  byte := src[at]?
   at +%= 1
   if shift == 63
-    static if diagnose
+    static if diagnose != 0
       issue = UlebFault::Invalid
-      guard !bounded || byte <= 1
+      guard bounded == 0 || byte <= 1
     static else
       guard byte == 1
   acc |= (byte & 127) <<% shift
   if byte < 128
-    if shift
-      static if diagnose
+    if shift != 0
+      static if diagnose != 0
         issue = UlebFault::Noncanonical
-        guard !minimal || byte
+        guard minimal == 0 || byte != 0
       static else
         guard byte != 0
     ..body
@@ -25,10 +25,11 @@ fragment UlebGroup src at acc shift diagnose local byte
 # The tenth byte must terminate. Bounded mode limits it to one payload
 # bit. Otherwise the value retains the low 64 bits. Minimal mode
 # rejects an extra zero group at the high end.
-fn uleb64_prefix(src:bytes offset:word bounded minimal:word=1) -> next value:word ! issue:word
+pub fn uleb64_prefix(src:bytes offset:word bounded minimal:word=1) -> next value:word ! issue:word
+  let acc at:word
   at acc = offset 0
   for i in ..10
-    shift = 7 *% i
+    shift := 7 *% i
     expand UlebGroup src at acc shift 1
       drop issue
       return at acc

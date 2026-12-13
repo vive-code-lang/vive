@@ -1,28 +1,27 @@
 # A code unit is exactly two octets. Surrogates are valid code units.
-private record Utf16Unit low high:u8
+pub opaque record Utf16Unit low high:u8
 
 places: word
 
 namespace utf16
+  pub fn unit_from_word val value -> unit:Utf16Unit
+    let low high:u8
+    hi := value >> 8
+    u8.from_word high hi ?
+    lo := value & 255
+    u8.from_word low lo ?
+    pack unit ..
 
-fn unit_from_word val value -> unit:Utf16Unit
-  let low high:u8
-  hi = value >> 8
-  u8.from_word high hi ?
-  lo = value & 255
-  u8.from_word low lo ?
-  pack unit ..
+  pub fn unit_value edit unit:Utf16Unit -> value
+    view := &unit
+    value = unit_read(edit view)?
 
-fn unit_value edit unit:Utf16Unit -> value
-  view = &unit
-  value = unit_read(edit view)?
-
-fn unit_read(edit unit:ref<Utf16Unit>) -> value
-  let low high:ref<u8>, a b:u8, lo hi
-  low = &unit.low
-  high = &unit.high
-  ref.u8 a low
-  ref.u8 b high
-  u8.to_word lo a
-  u8.to_word hi b
-  value = hi <<% 8 | lo
+  pub fn unit_read(edit unit:ref<Utf16Unit>) -> value
+    let low high:ref<u8>, a b:u8, lo hi
+    low = &unit.low
+    high = &unit.high
+    ref.u8 a low
+    ref.u8 b high
+    u8.to_word lo a
+    u8.to_word hi b
+    value = hi <<% 8 | lo

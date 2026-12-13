@@ -4,15 +4,16 @@ places: word
 
 arithmetic wrapping
 
-private fn prefix_view src pattern:bytes fold edit yes
-  n = pattern.len
-  i = 0
+fn prefix_view src pattern:bytes fold edit yes
+  n := pattern.len
+  i := 0
   block:
-  left = n - i
+  left := n - i
+  let a b:word
   if left >= 8
-    a = src.u64le[i]
-    b = pattern.u64le[i]
-    delta = a ^ b
+    a = src.u64le[@i]
+    b = pattern.u64le[@i]
+    delta := a ^ b
     if delta != 0
       guard fold != 0 else miss
       # A change outside the case bit cannot be an ASCII letter pair.
@@ -21,14 +22,14 @@ private fn prefix_view src pattern:bytes fold edit yes
     guard i < n -> block, hit
   guard fold == 0 else tail
   if left >= 4
-    a = src.u32le[i]
-    guard a == pattern.u32le[i] else miss
+    a = src.u32le[@i]
+    guard a == pattern.u32le[@i] else miss
     i += 4
     guard i != n else hit
     left = n - i
   guard left >= 2 else tail
-  a = src.u16le[i]
-  guard a == pattern.u16le[i] else miss
+  a = src.u16le[@i]
+  guard a == pattern.u16le[@i] else miss
   i += 2
   guard i != n else hit
   tail:
@@ -47,10 +48,11 @@ private fn prefix_view src pattern:bytes fold edit yes
   yes = 0
 
 # Compare a bounded byte prefix. Folding accepts only ASCII letter pairs.
-fn ascii_prefix src:bytes at, pattern:bytes fold edit yes
-  n = pattern.len
+pub fn ascii_prefix src:bytes at, pattern:bytes fold edit yes
+  n := pattern.len
   if n != 0
-    prefix_view src[at,n] .. else miss
+    guard at <= src.len && n <= src.len - at else miss
+    invoke prefix_view src[at,n] .. else miss
     return
   yes = 1
   return

@@ -1,35 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-imports ieee_formats
+import std.ieee_formats (IEEEFormats)
 
 # Explicit directions and saturating bounds operate on raw IEEE bits.
-codes IntegerRounding = NearestEven TowardZero Upward Downward
+pub codes IntegerRounding = NearestEven TowardZero Upward Downward
 # Integral floats also accept ties away. Host modes use code 4.
-codes IntegralRounding = NearestAway=5
+pub codes IntegralRounding = NearestAway=5
 
-fragment BinaryFloatLimits precision exponent_bits sign=sign normal=normal inf=inf nan=nan
+pub fragment BinaryFloatLimits syntax precision syntax exponent_bits syntax sign=sign syntax normal=normal syntax inf=inf syntax nan=nan
   sign = 1 << (precision - 1)
   normal = 1 << (precision - exponent_bits - 1)
   inf = ((1 << exponent_bits) - 1) * normal
   nan = inf | (normal >> 1)
 
-fragment BinaryFloatParts precision fraction carrier raw sign normal inf nan one bias neg mag local encoded
+pub fragment BinaryFloatParts syntax precision syntax fraction syntax carrier syntax raw syntax sign syntax normal syntax inf syntax nan syntax one syntax bias syntax neg syntax mag local encoded
   expand BinaryFloatLimits precision (precision - fraction - 1) ..
   one = (inf - normal) >> 1
   bias = one >> fraction
   encoded := carrier(raw & carrier.max)
-  neg := (encoded >> carrier(precision - 1)) & 1
+  neg := (encoded >> carrier(word(precision - 1))) & 1
   mag := encoded & carrier(sign - 1)
 
-fragment OutwardDirection negative away=away
-  away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
+pub fragment OutwardDirection syntax negative syntax away=away
+  away = if negative != 0 then IntegerRounding::Downward else IntegerRounding::Upward
 
 # Form a binary32 result from a normalized magnitude. The body sets
 # the exponent field and the rounding carry before adding the leading bit.
-fragment EncodeIntegerF32 value negative shift significand rest midpoint carry exponent local fixed
-  if !value return 0
+pub fragment EncodeIntegerF32 syntax value syntax negative syntax shift syntax significand syntax rest syntax midpoint syntax carry syntax exponent local fixed
+  if value == 0 return 0
   clz shift value
-  fixed = value <<% shift
+  fixed := value <<% shift
   significand = fixed >> 40
   rest = fixed.bits[..40]
   midpoint = 1 << 39
@@ -38,8 +38,8 @@ fragment EncodeIntegerF32 value negative shift significand rest midpoint carry e
 
 # Round a signed integer times 2^scale to nearest even, then flush
 # subnormal results. Both arguments hold two's-complement integers.
-family ScaledIntegerToF32 name
-  fn name raw scale:word -> :word
+pub family ScaledIntegerToF32 name
+  pub fn name(raw scale:word):word
     negative = raw.msb
     value = min(raw, 0 -% raw)
     expand EncodeIntegerF32 ..
@@ -55,41 +55,51 @@ family ScaledIntegerToF32 name
 # Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
 # At or above one, each exponent step removes one fraction bit from the
 # rounding mask. Smaller magnitudes use the signed zero or one below.
-fragment RoundIntegralBits precision fraction flush canonical bits:word direction:word value local .. sign normal inf nan one bias neg mag away
+pub fragment RoundIntegralBits syntax precision syntax fraction syntax flush syntax canonical bits:word direction:word syntax value local .. sign normal inf nan one bias neg mag away
+  let away bias inf nan normal one sign:word
   expand BinaryFloatParts precision fraction word bits ..
+  let shift:word
   shift = min((mag -% one) >> fraction, fraction)
+  let mask:word
   mask = (normal - 1) >> shift
   expand OutwardDirection neg away
+  let threshold:word
   threshold = if flush then normal else 1
-  outward = direction == away
+  let outward:word
+  outward = word(direction == away)
+  let adjustment:word
   adjustment = mask * outward
-  small = if outward && mag >= threshold then one else 0
-  even = direction == IntegerRounding::NearestEven
-  if even || direction == IntegralRounding::NearestAway
-    ties_up = !even || (mag & (mask + 1))
+  let small:word
+  small = if outward != 0 && mag >= threshold then one else 0
+  let even:word
+  even = word(direction == IntegerRounding::NearestEven)
+  let ties_up:word
+  if even != 0 || direction == IntegralRounding::NearestAway
+    ties_up = word(even == 0 || (mag & (mask + 1)) != 0)
     adjustment = (mask + ties_up) >> 1
     small = one * (mag >= one - normal + even)
+  let rounded:word
   rounded = (bits +% adjustment) & ((sign | (sign - 1)) ^ mask)
   value = if mag < one then (bits & sign) | small else rounded
   if canonical && mag > inf then value = nan
 
 static for F I fraction in IEEEFormats
-  static table IEEE_{F}
+  pub static table IEEE_{F}
     I fraction
 
-family IntegralFloat name format flush=false canonical=false
-  fn name(bits direction:word) -> value:word
+pub family IntegralFloat name format flush=false canonical=false
+  pub fn name(bits direction:word) -> value:word
     guard direction <= IntegerRounding::Downward || direction == IntegralRounding::NearestAway
     static for I fraction in IEEE_{format}
       expand RoundIntegralBits I.bit_width fraction ..
 
 # In a halfway case, advance only if the retained digit is odd.
-fragment RoundSignificand raw:word drop:word result local half odd
+pub fragment RoundSignificand raw:word drop:word syntax result local half odd
   half odd = 1 << (drop -% 1), (raw >> drop) & 1
   result = (raw +% half -% 1 +% odd) >> drop
 
 # Finite integral encodings round to a normal number, signed zero or infinity.
-fragment NarrowIntegral source target raw:word result local ..
+pub fragment NarrowIntegral syntax source syntax target raw:word syntax result local ..
   static for I fraction in IEEE_{target}
     static tbias := (1 << (I.bit_width - fraction - 2)) - 1
     static shift := source.fraction_bits - fraction
@@ -110,14 +120,14 @@ fragment NarrowIntegral source target raw:word result local ..
 
 # Align the hidden one with bit 63. A normal magnitude then needs
 # a single right shift to extract its whole part.
-fragment AlignSignificand format bits aligned local padding
+pub fragment AlignSignificand syntax format syntax bits syntax aligned local padding
   static padding := 63 - format.fraction_bits
   aligned = (bits <<% padding) | u64.msb_mask
 
 # Truncate a binary float to a two's-complement word. For a magnitude
 # of at least one, the body sees the sign, unbiased exponent and NaN
 # flag. It supplies the range policy and resolves out-of-range values.
-fragment TruncateFloatWord format bits negative exp nan value local sign fraction bias mag aligned integer
+pub fragment TruncateFloatWord syntax format syntax bits syntax negative syntax exp syntax nan syntax value local sign fraction bias mag aligned integer
   sign bias fraction = format.bit_width - 1, format.exponent_bias format.fraction_bits
   mag = bits & ((1 << sign) - 1)
   if mag < (bias << fraction) then value = 0
@@ -132,31 +142,35 @@ fragment TruncateFloatWord format bits negative exp nan value local sign fractio
 
 # Both roundings accept negative inputs only in (-1, 0].
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
-  fn convert x:f64 -> result:word
+  pub fn convert x:f64 -> result:word
+    let aligned:word
     static one := 0x3ff0000000000000
     static last := f64.exponent_bias + 63
-    bits = x.bits
+    bits := x.bits
     if bits < one
-      bits == 0 => 0
+      if bits == 0 return 0
       return up
     # For 1 <= x < 2^64, the aligned significand needs a shift of 0 to 63.
-    shift = last -% (bits >> 52)
+    shift := last -% (bits >> 52)
     if bits < 0x43f0000000000000
       expand AlignSignificand f64 bits aligned
       return ((aligned - up) >>% shift) + up
     guard (bits ^ f64.msb_mask) < one
     return 0
 
-fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
+pub fragment SaturateIntegerBits syntax format syntax carrier syntax flush_subnormals syntax nan_to_max syntax truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
+  let away bias inf nan normal one sign fraction:word
   fraction = format.fraction_bits
+  let capacity:word
   capacity = carrier.bit_width
   expand BinaryFloatParts format.bit_width fraction carrier bits ..
   # Reserve one bit for a rounding carry.
+  let top:word
   top = capacity - 2 + truncating
   exponent := mag >> carrier(fraction)
   fixed := ((mag & carrier(normal - 1)) | carrier(normal)) << carrier(top - fraction)
-  shift := (carrier(bias + top) -% exponent) & carrier(carrier.bit_width - 1)
-  mask := (1 << shift) - 1
+  shift := (carrier(bias + top) -% exponent) & carrier(word(carrier.bit_width - 1))
+  mask := (carrier(1) << shift) - 1
   adjustment := (mask >> 1) + ((fixed >> shift) & 1)
   expand OutwardDirection neg away
   if direction != IntegerRounding::NearestEven
@@ -164,42 +178,43 @@ fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncati
   rounded := (fixed +% adjustment) >> shift
   # The low exponent threshold is 0.5 for rounding and 1 for truncation.
   if exponent < bias - 1 + truncating
-    tiny := if flush_subnormals then exponent else mag
-    rounded = if tiny && direction == away then 1 else 0
+    tiny := if flush_subnormals then word(exponent) else word(mag)
+    rounded = if tiny != 0 && direction == away then 1 else 0
   # The upper half of the unsigned carrier has no representable fractions.
-  if !truncating && !signed && exponent == bias + top + 1 then rounded = fixed << 1
+  if truncating == 0 && signed == 0 && exponent == bias + top + 1 then rounded = fixed << 1
 
-  upper := (carrier.max >> carrier(capacity - width)) >> carrier(signed)
+  upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
   # An integer with more value bits than source fraction bits cannot round
   # across its upper bound. Only the exponent threshold below can overflow.
-  carry = !truncating && width <= fraction + signed && rounded > upper
+  let carry:word
+  carry = word(truncating == 0 && width <= fraction + signed && rounded > upper)
   sign_mask := 0 -% neg
   rounded = (rounded ^ sign_mask) -% sign_mask
-  if carry || exponent >= carrier(bias + width - signed)
+  if carry != 0 || exponent >= carrier(bias + width - signed)
     # At full signed width the two endpoint encodings are adjacent.
-    rounded = if !truncating && width == capacity then upper +% neg else upper ^ sign_mask
-  if neg && !signed then rounded = 0
+    rounded = if truncating == 0 && width == capacity then upper +% neg else upper ^ sign_mask
+  if neg != 0 && signed == 0 then rounded = 0
   if mag > carrier(inf) then rounded = if nan_to_max then upper else 0
   value = word(rounded)
 
-family SaturatingInteger convert format carrier flush_subnormals nan_to_max
-  fn convert(bits width signed direction:word) -> value:word
+pub family SaturatingInteger convert format carrier flush_subnormals nan_to_max
+  pub fn convert(bits width signed direction:word) -> value:word
     expand SaturateIntegerBits .. 0
 
-family SaturatingField convert format carrier count is_signed flush_subnormals nan_to_max
-  fn convert(bits direction:word) -> value:word
+pub family SaturatingField convert format carrier count is_signed flush_subnormals nan_to_max
+  pub fn convert(bits direction:word) -> value:word
     width, signed = count, is_signed
     expand SaturateIntegerBits .. 0
 
-family RoundedInteger convert format carrier round nan_to_max
-  fn convert(raw width signed:word) -> value:word
-    bits = round(raw)?
-    direction = IntegerRounding::TowardZero
+pub family RoundedInteger convert format carrier round nan_to_max
+  pub fn convert(raw width signed:word) -> value:word
+    bits := round(raw)?
+    direction := IntegerRounding::TowardZero
     expand SaturateIntegerBits .. false nan_to_max 1
 
 # A typed scalar conversion preserves subnormals and maps NaN to zero.
-family SaturatingCast convert F I
-  fn convert(x:F, direction:word) -> result:I
+pub family SaturatingCast convert F I
+  pub fn convert(x:F, direction:word) -> result:I
     bits = x.bits
     width, signed = I.bit_width, I.is_signed
     expand SaturateIntegerBits F word false false 0

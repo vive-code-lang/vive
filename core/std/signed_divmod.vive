@@ -4,7 +4,7 @@
 # Both outputs are sign-extended words. Zero divisors refuse. For -1, wrapping
 # negation keeps MIN / -1 at MIN without overflowing a checked division.
 static for (name, rep) in [(signed_divmod, i64), (signed_divmod32, i32)]
-  fn name a b:word -> quotient remainder:word
+  pub fn name a b:word -> quotient remainder:word
     let x y q r:rep
     int.bits x a
     int.bits y b

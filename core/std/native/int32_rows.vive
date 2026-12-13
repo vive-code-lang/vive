@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../strided_range.vive
-import ../float_int.vive
-import ../int32_rows_api.vive
-import avx512_rows.vive
+import std.strided_range
+import std.byte_layouts (LECells)
+import std.signed_arithmetic (i64_magnitude, word_sign_extend)
+import std.float_int (IntegerRounding, RoundedInteger)
+import std.int32_rows_api (Int32Layout, Int32Load, Int32Pack, Int32Rounding, Int32Rows, Int32Rules, clamp_integer_bits, integer_from_f32_bits, integer_to_f32_bits)
+import std.native.avx512_rows (Avx512Cell, Avx512Done, Avx512Read, Avx512Transfer)
 places: word
 places dst:mutbytes src:bytes
 
-private ambient integer_promote f64.from_f32
-private ambient wide_signed f32.from_i64
-private ambient wide_unsigned f32.from_u64
+ambient fn integer_promote = f64.from_f32
+ambient fn wide_signed = f32.from_i64
+ambient fn wide_unsigned = f32.from_u64
 
 static for format in [f32 f64]
-  private ambient nearby_{format} format.native_expr nearbyint(x0)
-  private fn rounded_{format} raw =>
+  ambient fn nearby_{format} = format.native_expr nearbyint(x0)
+  fn rounded_{format}(raw):word
     return (nearby_{format}(format.from_bits(raw)?)?).bits
 
   instantiate RoundedInteger ambient_integer_from_{format}_bits format word rounded_{format} true
@@ -20,18 +22,18 @@ static for format in [f32 f64]
 # Preserve scalar stores before a trap. A 64-bit integer load can raise
 # precision. Binary32 promotion can signal invalid or denormal inputs,
 # and the subsequent nearbyint suppresses precision exceptions.
-private asm fn int32_read_control edit control:mutbytes
+asm fn int32_read_control edit control:mutbytes
   target x86_64
   | stmxcsr (%[control])
 end
 
-private fn int32_masked mask =>
+fn int32_masked(mask):word
   control:u8[4] := ..0
-  if try int32_read_control control
-    return (control.u32le[0] & mask) == mask
+  if try invoke int32_read_control control
+    return (control.u32le[@0] & mask) == mask
   return 0
 
-static table Int32Shapes
+pub static table Int32Shapes
   1 16 avx512f 0 d zmm vpmovdb
   2 16 avx512f 0 d zmm vpmovdw
   4 16 avx512f 0 d zmm vmovdqu32
@@ -42,41 +44,41 @@ static table Int32Shapes
 # round to a power of two. The promoted path compares before rounding
 # to preserve the flags of its scalar binary32 widening. A direct strided
 # qword store rounds first, like its scalar nearbyintf.
-asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
+pub asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
   static bits := 8 * size
   static for signed shift to_float from_float in [0 vpsrld vcvtu vcvtps2u, 1 vpsrad vcvt vcvtps2]
     static if signed == key % 2
       static lower := bits - 1 + 64 * (1 - signed)
       static upper := 512 / lanes - bits + signed
-      static unit := if read then size else 4
+      static unit := if read != 0 then size else 4
       instructions .. x offsets max lo hi index y:%zmm[0..7]
-        static if !read
+        static if read == 0
           vpternlogd $255, max, max, max
           vpsll{lane} ${lower}, max, lo
           vpsrl{lane} ${upper}, max, hi
-          static if fp
+          static if fp != 0
             vmovdqa32 hi, max
             vcvt{lane}q2ps lo, %{reg}3
             vcvtu{lane}q2ps {rn-sae}, hi, %{reg}4
 
         .macro convert step,full,active,read
         expand Avx512Cell ..
-        static if read
+        static if read != 0
           static if size < 4
             .if {unit} != \step
             vpslld $(32-{bits}), x, x
             {shift} $(32-{bits}), x, x
             .endif
-          static if fp
+          static if fp != 0
             {to_float}{lane}q2ps x, %{reg}0
-          static if !fp && size == 8
+          static if fp == 0 && size == 8
             vpmovqd x, %ymm0
         static else
-          static if fp
-            static if nearby
+          static if fp != 0
+            static if nearby != 0
               vrndscaleps $12, x, x
             vcmpps $17, hi, x, %k2
-            static if fp == 64 || nearby
+            static if fp == 64 || nearby != 0
               vmaxps lo, x, y{%k2}{z}
             static else
               vmaxps lo, x, y
@@ -84,21 +86,21 @@ asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
               vrndscaleps $12, y, y
             vmovdqa32 max, x
             {from_float}{lane}q %{reg}6, x{%k2}
-          static if clamp
-            static if size < 8 || !signed
+          static if clamp != 0
+            static if size < 8 || signed == 0
               vpmaxsd lo, x, x
             static if size < 4
               vpminsd hi, x, x
             static if size == 8
               vpmovsxdq %ymm0, x
-          static if !fp && !clamp
+          static if fp == 0 && clamp == 0
             static if size == 8
               vpmovzxdq %ymm0, x
             static else
               vpminud hi, x, x
         .endm
         .macro publish full,mask
-        static if read
+        static if read != 0
           .if \full && {lanes} == 8
           vmovdqu %ymm0, (%[dst],%rax,4)
           .else
@@ -112,7 +114,7 @@ asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
 # Round in the caller's mode. FMINNM sends a rounded NaN to the upper
 # endpoint. Mask that endpoint before conversion so saturation doesn't
 # add an invalid flag. Keep scalar store order if invalid or denormal traps.
-asm fragment Int32ArmWords key
+pub asm fragment Int32ArmWords key
   static for signed limit convert in [0 0x4f800000 fcvtzu, 1 0x4f000000 fcvtzs]
     static if signed == key % 2
       instructions .. value:v0.4s lower:v1.4s end:v2.4s upper:v3.4s
@@ -126,7 +128,7 @@ asm fragment Int32ArmWords key
         mov x11, %[total]
         mov w12, #{limit}
         dup upper, w12
-        static if signed
+        static if signed != 0
           fneg lower, upper
         static else
           movi lower, #0
@@ -140,7 +142,7 @@ asm fragment Int32ArmWords key
           fcmeq end, value, upper
           bic v0.16b, v0.16b, v2.16b
           {convert} value, value
-          static if signed
+          static if signed != 0
             ushr end, end, #1
           orr v0.16b, v0.16b, v2.16b
           str {reg}, [x10], #{bytes}
@@ -152,14 +154,14 @@ asm fragment Int32ArmWords key
         3:
 
 static for key, _ read fp clamp in Int32Rules
-  static if !read && fp == 32
-    private asm fn int32_{key}_words_native edit dst, src total -> accepted:word
+  static if read == 0 && fp == 32
+    asm fn int32_{key}_words_native edit dst, src total -> accepted:word
       target aarch64 __ARM_NEON __AARCH64EL__
       clobber x[9..13] v[0..4]
       expand Int32ArmWords key
     end
   static for size lanes feature nearby lane reg store in Int32Shapes
-    private asm fn int32_{key}_{size}_{nearby}_native edit dst, src delta first count total pitch
+    asm fn int32_{key}_{size}_{nearby}_native edit dst, src delta first count total pitch
       target x86_64 cpu.{feature}
       expand Avx512Read lanes
       expand Int32Body ..
@@ -169,18 +171,20 @@ static for key, _ read fp clamp in Int32Rules
 instantiate Int32Layout(integer, false, [])
 instantiate Int32Layout(ambient_integer, true, [int32])
 
-fn ambient_int32_rows edit dst, src rows count pitch step width policy
+pub fn ambient_int32_rows edit dst, src rows count pitch step width policy
   int32_ambient_integer_layout(.., 0 0)?
 
-fn ambient_int32_inplace edit dst, width policy
+pub fn ambient_int32_inplace edit dst, width policy
+  let count load:word
   expand Int32Pack
   int32_ambient_integer_layout(edit dst, "", 1 count 0 4, .., 0 1)?
 
 # The next group reads from the edited view after each group of up to
 # 16 reads and stores. Refuse before editing if the provider cannot load it.
-fn native_int32_load_inplace edit dst, count step width policy
+pub fn native_int32_load_inplace edit dst, count step width policy
+  let load:word
   expand Int32Load
-  guard count, width in [8 16 32], load
+  guard count != 0, width in [8 16 32], load != 0
   guard width == 32 || step == (width >> 3)
   int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?
 

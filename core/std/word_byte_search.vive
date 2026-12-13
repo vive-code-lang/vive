@@ -1,199 +1,201 @@
-imports word_byte_window word_byte_lanes
+import std.word_byte_window (WordByteWindow, word_byte_window, word_byte_window_get, word_byte_window_len, word_byte_window_prefix, word_byte_window_words)
+import std.word_byte_lanes (WordSplat, word_byte_equal_lanes, word_byte_matching_lane)
 
 places: word
 
-# Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 namespace word
+  # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 
-fn ascii_space_lanes val value -> mask
-  static expand lane code in [tab 9, lf 10, ff 12, cr 13, space 32]
-    expand WordSplat repeated u8 code
-    lane = byte_equal_lanes(value, repeated)?
-  tab |= lf
-  ff |= cr
-  tab |= ff
-  mask = tab | space
+  pub fn ascii_space_lanes val value -> mask
+    let cr ff lf space tab:word
+    static expand lane code in [tab 9, lf 10, ff 12, cr 13, space 32]
+      expand WordSplat repeated u8 code
+      lane = byte_equal_lanes(value, repeated)?
+    tab |= lf
+    ff |= cr
+    tab |= ff
+    mask = tab | space
 
 places view:WordByteWindow@words words:slice<word>
 
-arithmetic wrapping
-
 namespace
+  arithmetic wrapping
+  fn scan_edge edit words view val first count wanted reverse -> at
+    i := 0
+    next:
+    guard i < count
+    index := count - 1 - i
+    select.nz index reverse index i
+    index = first + index
+    value := word_byte_window_get(..)?
+    if value != wanted
+      drop(value)
+      i++
+      goto next
+    return index
 
-private fn scan_edge edit words view val first count wanted reverse -> at
-  i = 0
-  next:
-  guard i < count
-  index = count - 1 - i
-  select.nz index reverse index i
-  index = first + index
-  value = word_byte_window_get(..)?
-  if value != wanted
-    drop(value)
-    i++
-    goto next
-  return index
+  fn group_has_byte edit group:slice<word> val count repeated -> any
+    let cell:ref<word>, value mask
+    let bits i:word
+    bits = i = 0
+    while i < count
+      slice.get cell group i ?
+      ref.word value cell
+      drop(cell)
+      mask = word_byte_equal_lanes(..)?
+      bits |= mask
+      drop mask, value
+      i++
+    select.eq any bits 0 0 1
 
-private fn group_has_byte edit group:slice<word> val count repeated -> any
-  let cell:ref<word>, value mask
-  bits = i = 0
-  while i < count
-    slice.get cell group i ?
+  fn group_find_byte edit group:slice<word> val repeated reverse -> at
+    let cell:ref<word>, value mask lane
+    n := group.len
+    i := 0
+    next:
+    guard i < n
+    slot := n - 1 - i
+    select.nz slot reverse slot i
+    slice.get cell group slot ?
     ref.word value cell
     drop(cell)
     mask = word_byte_equal_lanes(..)?
-    bits |= mask
-    drop mask, value
-    i++
-  select.eq any bits 0 0 1
+    drop(value)
+    if mask == 0
+      drop(mask)
+      i++
+      goto next
+    lane = word_byte_matching_lane(..)?
+    at = (slot << 3) + lane
 
-private fn group_find_byte edit group:slice<word> val repeated reverse -> at
-  let cell:ref<word>, value mask lane
-  n = group.len
-  i = 0
-  next:
-  guard i < n
-  slot = n - 1 - i
-  select.nz slot reverse slot i
-  slice.get cell group slot ?
-  ref.word value cell
-  drop(cell)
-  mask = word_byte_equal_lanes(..)?
-  drop(value)
-  if mask == 0
-    drop(mask)
-    i++
-    goto next
-  lane = word_byte_matching_lane(..)?
-  at = (slot << 3) + lane
-
-private fn find_words edit words val wanted reverse -> at
-  let group:slice<word>, any
-  expand WordSplat ones u8 1
-  repeated = wanted * ones
-  size = words.len
-  used = 0
-  blocks:
-  remaining = size - used
-  if remaining >= 32
-    start = remaining - 32
-    select.nz start reverse start used
-    slice.open group words start 32 ?
-    group_has_byte group 32 .. else held
-    guard any != 1 else locate
-    drop any, group
-    used += 32
-    goto blocks
-  select.nz start reverse 0 used
-  slice.open group words start remaining ?
-  locate:
-  group_find_byte .. index else held
-  at = (start << 3) + index
-  drop(group)
-  return
-  held:
-  drop(group)
-  fail
-
-# Return the byte index relative to the checked window. Forward and reverse
-# search both return ordinary refusal if the byte is absent.
-namespace word_byte
-
-fn window_find edit words view val wanted reverse -> at
-  let head tail hit, middle:slice<word>
-  guard wanted < 256 else absent
-  window_words .. ?
-  back = middle.len << 3
-  back = head + back
-  select.nz first reverse back 0
-  select.nz count reverse tail head
-  scan_edge .. hit -> edge_hit, scan_words
-  scan_words:
-  find_words middle .. hit else last_edge
-  at = head + hit
-  drop(middle)
-  return
-  last_edge:
-  select.nz first reverse 0 back
-  select.nz count reverse head tail
-  scan_edge .. hit -> edge_hit, held
-  edge_hit:
-  at = hit
-  drop(middle)
-  return
-  held:
-  drop(middle)
-  absent:
-  fail
-
-arithmetic checked
-
-# Match neighboring bytes with two overlapping reads. Their lane masks
-# describe the same candidate starts. The final mask discards padded lanes.
-fn window_find_pair edit words view val first second reverse -> at
-  guard first < 256, second < 256
-  size = window_len(..)?
-  guard 2 <= size
-  positions = size -% 1
-  start = size -% 2
-  select.nz start reverse start 0
-  value = window_prefix(.., start, 2)?
-  value >>= 48
-  a = first <<% 8 | second
-  if value == a return start
-  drop a, value
-  select.nz lead reverse second first
-  select.nz other reverse first second
-  found = window_find(.., lead, reverse)?
-  rank = positions -% found
-  select.nz rank reverse rank found
-  guard rank < positions
-  after = found +% 1
-  before = found -% 1
-  select.nz next reverse before after
-  value = window_get(.., next)?
-  if value == other
-    select.nz at reverse before found
+  fn find_words edit words val wanted reverse -> at
+    let group:slice<word>, any
+    expand WordSplat ones u8 1
+    repeated := wanted * ones
+    size := words.len
+    used := 0
+    blocks:
+    remaining := size - used
+    let start:word
+    if remaining >= 32
+      start = remaining - 32
+      select.nz start reverse start used
+      slice.open group words start 32 ?
+      invoke group_has_byte group 32 .. else held
+      guard any != 1 else locate
+      drop any, group
+      used += 32
+      goto blocks
+    select.nz start reverse 0 used
+    slice.open group words start remaining ?
+    locate:
+    invoke group_find_byte .. index else held
+    at = (start << 3) + index
+    drop(group)
     return
-  used = rank +% 1
-  guard lead != other else masks
-  drop(found)
-  found = window_find(.., other, reverse)?
-  rank = positions -% found
-  select.nz rank reverse rank found
-  guard rank > used else masks
-  rank -%= 1
-  used .= max(rank)
-  masks:
-  expand WordSplat ones u8 1
-  left = first *% ones
-  right = second *% ones
-  group:
-  remaining = positions -% used
-  guard remaining != 0
-  width = min(remaining, 8)
-  start = remaining -% width
-  select.nz start reverse start used
-  next = start +% 1
-  x = window_prefix(.., start, width)?
-  y = window_prefix(.., next, width)?
-  a = equal_lanes(x, left)?
-  b = equal_lanes(y, right)?
-  mask = a & b
-  pad = 8 -% width <<% 3
-  mask = mask >>% pad <<% pad
-  drop x, y, a, b
-  if mask == 0
-    used +%= width
-    goto group
-  lane = matching_lane(..)?
-  return start +% lane
+    held:
+    drop(group)
+    fail
 
-# Unsigned per-octet comparison. Setting each minuend's high bit prevents
-# borrow between lanes when comparing the low seven bits.
-fn at_least_lanes val left right -> mask
-  expand WordSplat high u8 u8.msb_mask
-  expand WordSplat low u8 i8.max
-  order = (left | high) -% (right & low)
-  unlike = left ^ right
-  return ((order & ~unlike) | (left & unlike)) & high
+namespace word_byte
+  arithmetic wrapping
+  # Return the byte index relative to the checked window. Forward and reverse
+  # search both return ordinary refusal if the byte is absent.
+
+  pub fn window_find edit words view val wanted reverse -> at
+    let head tail hit, middle:slice<word>
+    guard wanted < 256 else absent
+    invoke window_words .. ?
+    back := middle.len << 3
+    back = head + back
+    select.nz first reverse back 0
+    select.nz count reverse tail head
+    invoke scan_edge .. hit -> edge_hit, scan_words
+    scan_words:
+    invoke find_words middle .. hit else last_edge
+    at = head + hit
+    drop(middle)
+    return
+    last_edge:
+    select.nz first reverse 0 back
+    select.nz count reverse head tail
+    invoke scan_edge .. hit -> edge_hit, held
+    edge_hit:
+    at = hit
+    drop(middle)
+    return
+    held:
+    drop(middle)
+    absent:
+    fail
+
+namespace word_byte
+  # Match neighboring bytes with two overlapping reads. Their lane masks
+  # describe the same candidate starts. The final mask discards padded lanes.
+  pub fn window_find_pair edit words view val first second reverse -> at
+    guard first < 256, second < 256
+    size := window_len(..)?
+    guard 2 <= size
+    positions := size -% 1
+    start := size -% 2
+    select.nz start reverse start 0
+    value := window_prefix(.., start, 2)?
+    value >>= 48
+    a := first <<% 8 | second
+    if value == a return start
+    drop a, value
+    select.nz lead reverse second first
+    select.nz other reverse first second
+    found := window_find(.., lead, reverse)?
+    rank := positions -% found
+    select.nz rank reverse rank found
+    guard rank < positions
+    after := found +% 1
+    before := found -% 1
+    select.nz next reverse before after
+    value = window_get(.., next)?
+    if value == other
+      select.nz at reverse before found
+      return
+    used := rank +% 1
+    guard lead != other else masks
+    drop(found)
+    found = window_find(.., other, reverse)?
+    rank = positions -% found
+    select.nz rank reverse rank found
+    guard rank > used else masks
+    rank -%= 1
+    used .= max(rank)
+    masks:
+    expand WordSplat ones u8 1
+    left := first *% ones
+    right := second *% ones
+    group:
+    remaining := positions -% used
+    guard remaining != 0
+    width := min(remaining, 8)
+    start = remaining -% width
+    select.nz start reverse start used
+    next = start +% 1
+    x := window_prefix(.., start, width)?
+    y := window_prefix(.., next, width)?
+    a = equal_lanes(x, left)?
+    b := equal_lanes(y, right)?
+    mask := a & b
+    pad := 8 -% width <<% 3
+    mask = mask >>% pad <<% pad
+    drop x, y, a, b
+    if mask == 0
+      used +%= width
+      goto group
+    lane := matching_lane(..)?
+    return start +% lane
+
+  # Unsigned per-octet comparison. Setting each minuend's high bit prevents
+  # borrow between lanes when comparing the low seven bits.
+  pub fn at_least_lanes val left right -> mask
+    expand WordSplat high u8 u8.msb_mask
+    expand WordSplat low u8 i8.max
+    order := (left | high) -% (right & low)
+    unlike := left ^ right
+    return ((order & ~unlike) | (left & unlike)) & high

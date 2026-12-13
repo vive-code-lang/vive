@@ -1,4 +1,5 @@
-imports ordered_bound slice
+import std.ordered_bound (OrderedBound)
+import std.slice
 
 places: word
 
@@ -7,13 +8,13 @@ places data:slice<T>
 instantiate OrderedBound slice_bound false slice.get data
 
 static for kind value in [lower 1, upper 2]
-  fn slice_{kind}_bound<T> edit data edit key:ref<T> -> pos
+  pub fn slice_{kind}_bound<T> edit data edit key:ref<T> -> pos
     invoke slice_bound(.., limit: value)?
 
 # The position is the first equal key or its insertion index.
-fn slice_binary_search<T> edit data edit key:ref<T> -> pos found
+pub fn slice_binary_search<T> edit data edit key:ref<T> -> pos found
   let item:ref<T>
-  slice_lower_bound .. ?
+  invoke slice_lower_bound .. ?
   if pos < data.len
     slice.get item data pos else bad_pos
     using item

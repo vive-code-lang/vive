@@ -2,29 +2,29 @@
 
 # Rows and chain are disjoint, stable places. One-based slots use zero
 # for a missing neighbor. Match the link and order IDs of each membership.
-struct SlotLink prior next:word
-struct SlotOrder first last:word
+pub record SlotLink repr C prior next:word derive copy forget
+pub record SlotOrder repr C first last:word derive copy forget
 
-struct SlotLinkOf<Id> prior next:Id
-struct SlotOrderOf<Id> first last:Id
+pub record SlotLinkOf<Id> repr C prior next:Id derive copy forget
+pub record SlotOrderOf<Id> repr C first last:Id derive copy forget
 
 # Check both identifiers before changing either link.
-fragment JoinSlots rows member chain left:expr right:expr local ends
+pub fragment JoinSlots syntax rows syntax member syntax chain left right local ends
   ends := chain
   ends = .(left, right)?
-  if left then rows[left - 1].member.next = ends.last
+  if left != 0 then rows[left - 1].{member}.next = ends.last
   else chain.first = ends.last
-  if right then rows[right - 1].member.prior = ends.first
+  if right != 0 then rows[right - 1].{member}.prior = ends.first
   else chain.last = ends.first
 
 # Append a detached slot.
-fragment AppendSlot rows member chain slot:expr
-  guard slot
+pub fragment AppendSlot syntax rows syntax member syntax chain slot
+  guard slot != 0
   expand JoinSlots rows member chain chain.last slot
   expand JoinSlots rows member chain slot 0
 
 # Remove a member. Its own link remains available to the caller.
-fragment UnlinkSlot rows member chain slot:expr local link
-  guard slot
-  link := rows[slot - 1].member
+pub fragment UnlinkSlot syntax rows syntax member syntax chain slot local link
+  guard slot != 0
+  link := rows[slot - 1].{member}
   expand JoinSlots rows member chain link.prior link.next

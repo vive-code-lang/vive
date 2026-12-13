@@ -1,63 +1,67 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-defaults word wrapping
+places: word
+arithmetic wrapping
 
 # Embed the low 16 bits exactly, including signaling NaNs and their payloads.
-fn bf16_bits_to_f32_bits bits -> wide = (bits & 65535) << 16
+pub fn bf16_bits_to_f32_bits bits -> wide => (bits & 65535) << 16
 
 # Numeric widening maps either sign of NaN to the same quiet binary32 NaN.
-fn bf16_bits_to_canonical_f32_bits bits -> wide
-  exact = bf16_bits_to_f32_bits(bits)?
-  magnitude = bits & i16.max
+pub fn bf16_bits_to_canonical_f32_bits bits -> wide
+  exact := bf16_bits_to_f32_bits(bits)?
+  magnitude := bits & i16.max
   select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
 # Widen with canonical NaNs and signed zero for subnormals.
-fn bf16_bits_to_f32_flush_bits bits -> wide
-  raw = bf16_bits_to_f32_bits(bits)?
-  mag = raw & i32.max
-  sign = raw & f32.msb_mask
+pub fn bf16_bits_to_f32_flush_bits bits -> wide
+  raw := bf16_bits_to_f32_bits(bits)?
+  mag := raw & i32.max
+  sign := raw & f32.msb_mask
   select.lt clean mag 0x800000 sign raw
   select.lt wide f32.inf.bits mag f32.nan.bits clean
 
-fragment RoundBfloat bits rounded
+pub fragment RoundBfloat syntax bits syntax rounded
   odd = (bits & 65536) >> 16
   rounded = (bits + 32767 + odd) & u32.max
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
-fn f32_bits_to_bf16_bits bits -> narrow
-  magnitude = bits & i32.max
+pub fn f32_bits_to_bf16_bits bits -> narrow
+  let odd rounded:word
+  magnitude := bits & i32.max
   expand RoundBfloat ..
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
 # Keep the sign of a NaN while canonicalizing its payload.
-fn f32_bits_to_signed_nan_bf16_bits bits -> narrow
+pub fn f32_bits_to_signed_nan_bf16_bits bits -> narrow
   narrow = f32_bits_to_bf16_bits(bits)?
   narrow |= (bits >> 16) & 0x8000
 
 # Flush a subnormal binary32 input to a BF16 zero of the same sign.
-fn f32_bits_to_bf16_flush_bits bits -> narrow
-  if !(bits & f32.inf.bits) return (bits >> 16) & 0x8000
+pub fn f32_bits_to_bf16_flush_bits bits -> narrow
+  if (bits & f32.inf.bits) == 0 return (bits >> 16) & 0x8000
   return f32_bits_to_bf16_bits(bits)?
 
 # Complete rows have one dword for every halfword.
-fragment BfloatExtent wide narrow
+pub fragment BfloatExtent syntax wide syntax narrow
   count = wide.len >> 2
   guard wide.len & 3 == 0, narrow.len == count << 1
 
-family BfloatWiden operation convert
-  fn operation edit dst:mutbytes src:bytes
+pub family BfloatWiden operation convert
+  pub fn operation edit dst:mutbytes src:bytes
+    let count:word
     expand BfloatExtent dst src
     for i in ..count
-      bits = src.u16le[i << 1]
-      dst.u32le[i << 2] = convert(bits)?
+      bits := src.u16le[@i << 1]
+      dst.u32le[@i << 2] = convert(bits)?
 
-family BfloatNarrow operation convert
-  fn operation edit dst:mutbytes src:bytes
+pub family BfloatNarrow operation convert
+  pub fn operation edit dst:mutbytes src:bytes
+    let count:word
     expand BfloatExtent src dst
     for i in ..count
-      bits = src.u32le[i << 2]
-      dst.u16le[i << 1] = convert(bits)?
+      bits := src.u32le[@i << 2]
+      dst.u16le[@i << 1] = convert(bits)?
 
 static for kind in [f32 canonical_f32 f32_flush]
   instantiate BfloatWiden bf16_to_{kind}_row bf16_bits_to_{kind}_bits
@@ -66,12 +70,13 @@ static for kind in [bf16 bf16_flush]
 
 # At the midpoint above the largest finite BF16, ties round to infinity.
 # The same magnitude test excludes either infinity and every NaN.
-fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
+pub fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
+  let count odd rounded:word
   expand BfloatExtent src dst
   largest:i32 := 0
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)
     if magnitude > largest then largest = magnitude
     expand RoundBfloat ..
-    dst.u16le[i << 1] = rounded >> 16
+    dst.u16le[@i << 1] = rounded >> 16
   guard largest < 0x7f7f8000

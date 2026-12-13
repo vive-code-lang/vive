@@ -1,21 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-pub import strided_range.vive
-imports rational residue_window view_sort order_policy
+pub import std.strided_range (AxisReach, IndexedRowRuns, LayoutAxis, MeasureAxis, MeasureLayout, PackedCells, PackedLines, PackedTraversal, SplitWordPairs, affine_slot_count, byte_layout_envelope, byte_row_offset, byte_rows_envelope, byte_rows_within, offset_progression, wrapping_last_offset)
+import std.signed_arithmetic (i64_magnitude)
+import std.rational (word_gcd)
+import std.residue_window (residue_any)
+import std.view_sort (view_sort_unstable)
+import std.order_policy (order_small_partition)
 
 places: word
-type LayoutAxes = view<LayoutAxis>
+pub type LayoutAxes = view<LayoutAxis>
 signature: sorted:LayoutAxes
 signature edit: table:mutview<LayoutAxis>
 
 # Append into the resident prefix. A short table stays ordered by step,
 # then count. A larger table defers the first inversion to the batch sort.
-fragment AppendLayoutAxis table n unordered axis local slots j previous
-  slots = table.len
-  j = n
-  while j
+pub fragment AppendLayoutAxis syntax table syntax n syntax unordered syntax axis local slots j previous
+  slots := table.len
+  j := n
+  while j != 0
     previous := table[j - 1]
     if previous.step < axis.step || (previous.step == axis.step && previous.count <= axis.count) break
-    if !try order_small_partition(slots)
+    if !try invoke order_small_partition(slots)
       unordered = 1
       break
     table[j] = previous
@@ -24,12 +28,13 @@ fragment AppendLayoutAxis table n unordered axis local slots j previous
   n++
 
 # Build the prefix from a stream of normalized axes.
-fragment OrderLayoutAxes table n unordered
+pub fragment OrderLayoutAxes syntax table syntax n syntax unordered
   n unordered = ..0
   ..body
-  if unordered then view_sort_unstable(edit table[..n])?
+  if unordered != 0 then view_sort_unstable(edit table[..n])?
 
-fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
+pub fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
+  let extent n origin unordered:word
   expand OrderLayoutAxes ..
     expand MeasureLayout ..
       expand AppendLayoutAxis ..
@@ -37,50 +42,52 @@ fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
 
 arithmetic wrapping
 
-codes LayoutRelation = disjoint overlap undecided
+pub codes LayoutRelation = disjoint overlap undecided
 
 # The last coordinate on which two cells differ contributes a positive
 # multiple of step. Smaller axes can cancel only within their span and
 # on their common lattice. Visit just the progression left by those tests.
-fragment LayoutDifferences sorted n width i reach period start advance terms window checked local .. high
-  if !n return LayoutRelation::disjoint
+pub fragment LayoutDifferences syntax sorted syntax n syntax width syntax i syntax reach syntax period syntax start syntax advance syntax terms syntax window syntax checked local .. high
+  if n == 0 return LayoutRelation::disjoint
   period = sorted[0].step
   if period < width return LayoutRelation::overlap
   reach = width - 1
   window = 2 * width - 1
-  scanned = 1
+  scanned := 1
+  let jump:word
   for i in ..n
     axis := sorted[i]
     if axis.step <= reach
       while scanned < i
         period .= word_gcd(sorted[scanned].step)?
         scanned++
-      common = word_gcd(period axis.step)?
+      common := word_gcd(period axis.step)?
       jump = if common < width then 1 else period / common
       terms = min(axis.count - 1, reach / axis.step) / jump
       advance = axis.step * jump
       start = reach - terms * advance
-      if terms
+      if terms != 0
         ..body
       period = common
       scanned = i + 1
-    travel = wrapping_last_offset(axis.count axis.step)
+    travel := wrapping_last_offset(axis.count axis.step)
     static if checked
       if i + 1 < n
-        rows = axis.count - 1
+        rows := axis.count - 1
         mulhi high axis.step rows
-        if high || reach + travel < reach return LayoutRelation::undecided
+        if high != 0 || reach + travel < reach return LayoutRelation::undecided
     reach += travel
 
 # An interval exclusion proves separation. A surviving residue on the
 # first axis witnesses a collision. More inner axes may leave holes.
-fn layout_relation(sorted, width:word=1) =>
+pub fn layout_relation(sorted, width:word=1):word
   codes: LayoutRelation::*
-  !width => disjoint
-  status = disjoint
-  n = sorted.len
+  let advance period reach start terms window:word
+  if (width == 0) return disjoint
+  status := disjoint
+  n := sorted.len
   expand LayoutDifferences .. true
-    if residue_any(start advance terms period window)
+    if residue_any(start advance terms period window) != 0
       if i == 1 return overlap
       status = undecided
-  status
+  return status

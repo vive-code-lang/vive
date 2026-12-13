@@ -1,36 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module workers;
-type Seed = word;
+module workers
+type Seed = word
 
-pub fn compute(seed:Seed) -> total:word {
-    let left:word = 0;
-    let right:word = 0;
-    let first = fn() -> out:word {
-        left = left +% seed;
-        return left;
-    };
-    let second = fn() -> out:word {
-        right = right +% seed +% 1;
-        return right;
-    };
-    let both = fn() -> count:word {
-        invoke parallel first(a) | second(b) ?;
-        return a +% b;
-    };
-    let subtotal = both()?;
-    return subtotal +% left +% right;
-}
+pub fn compute(seed:Seed) -> total:word !{spawn}
+  left:word := 0
+  right:word := 0
+  first := fn() -> out:word
+    left = left +% seed
+    return left
+  second := fn() -> out:word
+    right = right +% seed +% 1
+    return right
+  both := fn() -> count:word
+    invoke parallel first(a) | second(b) ?
+    return a +% b
+  subtotal := both()?
+  return subtotal +% left +% right
 
-mobile resource Job { id:word; }
+mobile resource Job id:word
 
-pub fn settle(seed:word) -> total:word {
-    let job:Job = Job(seed);
-    let consume = fn() -> result:word {
-        with move job { return job.id; }
-    };
-    let increment = fn() -> result:word { return seed +% 1; };
-    if try invoke parallel increment(a) | consume(b) {
-        return a +% b;
-    }
-    return consume()?;
-}
+pub fn settle(seed:word) -> total:word !{spawn}
+  job:Job := Job(seed)
+  consume := fn() -> result:word
+    with move job
+      return job.id
+  increment := fn() -> result:word
+    return seed +% 1
+  if try invoke parallel increment(a) | consume(b)
+    return a +% b
+  return consume()?
