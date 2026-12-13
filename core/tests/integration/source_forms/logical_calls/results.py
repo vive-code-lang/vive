@@ -80,7 +80,7 @@ fn caller n -> sum accepted refused
             src.write_text(bad)
             self.assert_rejected([NATIVE, "export", src, "caller", "vive_caller"], reason)
 
-    def test_forwarded_results(self):
+    def test_partial_result_updates(self):
         fn = self.export("""places: word
 methods pair
 private fn pair(val key) -> low high ! low
@@ -91,11 +91,11 @@ fn caller key -> hits low high
   hits low high = 0 91 92
   on fail return hits low high
   let keys:word[2] = .(key key)
-  keys[0].pair(..)?
+  low high = keys[0].pair()?
   hits +%= 1
-  pair(high, ..)?
+  low high = pair(high)?
   hits +%= 1
-  pair(high +% 1, ..)?
+  low high = pair(high +% 1)?
   hits +%= 1
 """, [WORD])
         assert observe(fn, 1) == (3, 4, 5)
@@ -111,23 +111,23 @@ private fn split k -> low high
   low high = k, k +% 1
 private fn choose k -> low high
   if k & 1
-    split(k, ..)?
+    invoke split(k, ..)?
     return
-  split(0, ..)?
+  invoke split(0, ..)?
 private fn advance(edit row:Pair)
   place ..row
-  split(high, ..)?
+  low high = split(high)?
 private fn accumulate n =>
   sum = 0
   for i in ..n
-    split(i, ..)?
+    low high := split(i)?
     high++
     sum += low + high
   return sum
 fn caller seed -> first second third
   let low high
   k = seed +% 1
-  choose(..)?
+  invoke choose(..)?
   row := Pair(low high)
   advance(edit row)?
   return accumulate(low)?, row.low, row.high

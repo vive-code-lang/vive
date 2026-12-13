@@ -6,7 +6,6 @@ import Vive.Surface.Frame.Expressions.Capture
 namespace Vive.Surface.Frame.Expressions
 
 structure TestedCall where
-  outputs : List (String × String)
   accepted : String
   refused : String
 
@@ -15,7 +14,6 @@ inductive Destination where
   | place (name : String)
   | word (name : String)
   | bind (token : Token) (lexical : Bool)
-  | forwarded (token : Token)
 
 /-- Lowering a value can invoke a procedure. Its operands can themselves
     be values or calls. These two callbacks tie the recursion in Lower. -/

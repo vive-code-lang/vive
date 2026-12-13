@@ -258,7 +258,7 @@ does not replace that default.
 A complete frame call expands each input group at its declared width,
 even when the call uses only one group. Given a logical procedure
 `combine(..point:Point, delta=7) -> total ! code`, write
-`if try combine(..left, total: n, code: why)` to supply the two
+`if try invoke combine(..left, total: n, code: why)` to supply the two
 members of `left`, use the declared default and name both destinations.
 With `..left, .., total: n, code: why`, a visible `delta` takes precedence
 over the default. The callee’s entry and exit masks still apply.
@@ -775,7 +775,7 @@ exits, the bound destination receives its refusal value before
 propagation. For example, `first, second = pair(x)?` publishes both
 destinations on refusal if `pair` declares `-> low high ! low high`.
 To name a refusal-only output or select both continuations explicitly,
-use a physical call with every frame operand.
+use `invoke` with every frame operand.
 [Output ordering, returned borrows and refusal](../../core/tests/integration/source_forms/logical_calls.vive)
 
 A Surface type can spell `ref<T>` as `&T`. The prefix covers the entire
@@ -876,7 +876,7 @@ can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
 `read` and retains its original backing. The selector uses the permissions
 and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls/results.py)
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression.
 
 A caller with qualified inputs can write `read(..left, width)?`.
 Each forwarded name selects a member of `left`. A single range
@@ -917,41 +917,27 @@ does not look up matching locals. For example,
 `request(..packet, limit: limit)?` uses the local `limit`
 whether or not `packet` has a field of that name.
 
-A standalone `f(..)?` also follows the logical input convention if
-every parameter is live on entry, neither exit declares a result,
-and the range supplies any required edit markers. A forwarded
-byte can widen to a word. In `advance(.., clock.tick)?`, the caller
-reads the field before lending `edit clock` to the worker.
+A procedure statement or test without `invoke` supplies live inputs.
+A range in `f(..)?` forwards inputs only. To write several results,
+use a tuple, as in `low high = split(..)?`. To create two locals use
+`low high := split(..)?`.
 
-If the caller writes only places and literals and needs an unnamed
-destination or an implicit mode on an explicit operand, the range
-supplies the whole frame. An unmarked byte window such as
-`data[start,count]` remains a frame operand. Standalone `invoke`,
-`try` and explicit branch continuations forward the whole physical
-frame, including result places. Inside a logical procedure, the same
-ordered override rule applies after `..` in a frame call to a visible
-procedure. Each named operand must be valid at that frame position.
-For example, `if try invoke byte_limits(.., code: status)` binds the
-callee's refusal output `code` to `status`. A bare range forwards required
-places and uses declared defaults for optional inputs.
+Use `invoke` to supply the physical frame in declaration order, including
+vacant destinations for both exits. This also reaches Core providers
+whose signatures are unavailable to the logical frontend. For an
+expanded signature, `..` can fill matching places. Labels immediately
+after the range override them. For example,
+`if try invoke byte_limits(.., code: status)` binds the refusal output
+`code` to `status`.
+A bare range forwards required places and uses declared defaults for optional inputs.
 
-In a logical procedure, an expanded frame call without a range can name
-its trailing operands. A label naming a vacant destination in a
-propagated statement selects the frame call. Supply all destinations
-and all required inputs. Each skipped input takes its declared default.
-Labels must be unique and in declaration order. Given
-`fn read(x:word, scale:word=2) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, 2, n, reason)` even if `scale` is visible.
-A positional frame call still supplies every slot.
-
-A tested receiver call binds its live inputs as a logical call, including
-declared defaults. Supply the vacant places after those inputs. You can
-name a suffix of these places or forward them with `..`. For a method
-with inputs `n, step=2` and exits `-> value ! code`,
-`if try meter.read(n, value: first, code: reason)` uses step 2.
-`if try meter.read(.., step: 3, value: second)` uses the visible `n`
-and binds `second` on success or `code` on refusal.
+Without a range, labels can name a suffix of the frame. Supply all
+destinations and required inputs. Only a declared input default can
+fill a skipped position. Labels must be unique and in declaration
+order. Given `fn read(x:word, scale:word=2) -> value:word ! code:word`,
+`if try invoke read(x, value: n, code: reason)` supplies the same
+frame as `if try invoke read(x, 2, n, reason)`. On success `n` is
+live. On refusal `reason` is live.
 [Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
@@ -960,17 +946,13 @@ In a call statement or a `try` condition without parentheses, an unbound `edit` 
 
 In a logical call or constructor, spaces can separate a group of names, literals and paths such as `rows[i].value`. For example, `Point(x y)` initializes two fields, `max(p.x p.y)` reads the larger one and `if try ordered(a b)` tests a call with two operands. Commas separate these groups from other arguments, as in `update(edit dst, x y, count + 1)?`. An operator keeps its expression together, so `max(x -y, 0)` compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. [Call examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-When an ordinary procedure signature is visible in the current module or a direct import, a statement can omit `invoke` if its operands contain a forwarded range or it names the success or refusal continuation. For example, `insert(..) else retained` uses the physical frame, and `if try insert(..)` branches on the actual call outcome. A range inside a borrowed view argument remains part of that expression. An ordinary value call uses its declared input modes and results. The explicit `invoke` form also reaches Core providers whose signatures are unavailable to the logical frontend.
-
 A bare name in a vacant formal position can introduce a local at that call. If a call in a nested block introduces a scalar, its storage begins vacant on every visit to that call, even when another arm assigns the same name. An existing place must satisfy the vacancy requirement on entry. The callee’s signature determines which exits can read the result. Its type comes from the visible frame, including explicitly substituted type arguments. When a generic result type is still undetermined, supply a place type or the type arguments. An anchored result names its caller’s actual root.
 
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
 An anonymous `_` still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
-A statement such as `split(x, high, low)?` also selects its physical frame when every formal is present and at least one is a vacant destination. Its physical operands bind in declaration order, including places published on refusal. A call supplying only live inputs keeps the expression convention. Grouped or hidden physical frames can use `invoke` explicitly.
-
-In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit `invoke`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
+In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
@@ -1015,7 +997,7 @@ for i, row place cell in rows dst.u32le where row.active
 A skipped row still supplies its fresh items and assigns its `set` items.
 The `place` named `cell` in this example checks the destination only on
 a store. The condition has the same effects and refusal behavior as
-an ordinary `if`, including tested calls such as `where try find key value`.
+an ordinary `if`, including tested calls such as `where try invoke find key value`.
 The keyword follows the complete traversal header, so an input, index
 or endpoint can itself be named `where`.
 
@@ -1241,7 +1223,7 @@ On the next line, write `else` followed by one statement, such as
 Use an indented body if the child needs its own block.
 [Statement grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/InlineSyntax.lean)
 
-An operation can supply the condition of an `if`, `while` or `until` with `try`. For example, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. `if try slots.has(cells, pos)` takes the occupied branch on success and the vacant branch on refusal. Indented conditions can use the same space-delimited operands as operation statements. In `if try adjust count input next then add sum next ?`, the call binds `next` before the inline body reads it. Prefixing the test with `!try` selects the refusal branch. For example, `if !try reserve(..) return Allocation` returns on refusal and continues with the success outputs after the condition. An indented body can use the declared refusal outputs and returned owners. A tested receiver call evaluates its live inputs as in the corresponding propagated call. The caller supplies vacant places after the inputs in declaration order. For example, `if try queue.push_reserved(move item)` enters the body when the queue accepts the item. On refusal the declared `! item` keeps it in the caller's place. A refusal while computing an operand propagates to the enclosing handler. Each condition executes its operation once. The Core checker validates both continuations and their live places. An explicit fault keeps its ordinary unwind behavior.
+In an `if`, `while` or `until` condition, `try` runs the operation once and tests success. `!try` tests refusal. For example, `if try slots.has(cells, pos)` tests occupancy. A logical call such as `if try queue.push_reserved(move item)` supplies only live inputs. If the signature declares `! item`, the original owner is live on refusal. Fresh results are private temporaries, subject to the usual custody and cleanup rules. To name result places, use `invoke`. For instance, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. In `if try invoke adjust count input next then add sum next ?`, the call binds `next` before the body reads it. A refusal while computing an operand propagates to the enclosing handler. Core checks both continuations. A fault keeps its ordinary unwind behavior.
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
@@ -1527,12 +1509,12 @@ Once the call starts, `if try` selects the branch for its exit.
 
 In an ordinary whole-frame call inside a logical procedure, a subscript
 with one coordinate selects a resident for an `edit` input. It can name
-a field of that resident. For example, `if try insert(store[i].values,
+a field of that resident. For example, `if try invoke insert(store[i].values,
 store[i].edits, item, count)` binds the output `count` on success.
 A chain of subscripts follows the same selection rules. An optional
 `edit` or `move` marker on a frame argument MUST agree with the
 receiving formal. `take` also denotes a move in this position.
-For example, `if try stamp(edit rows[1,count])` selects a mutable
+For example, `if try invoke stamp(edit rows[1,count])` selects a mutable
 window. The size check still takes the refusal edge.
 The caller supplies all frame positions, including any names supplied
 by `..`. This form needs a visible logical signature. An invalid
@@ -2787,8 +2769,8 @@ In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`,
 
 Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
 
-Logical field selectors and fresh method destinations use place names.
-For example, `page.view` reads a field and `if try page.read(value: view)`
+Logical field selectors and fresh frame destinations use place names.
+For example, `page.view` reads a field and `if try invoke page_read(&page, value: view)`
 can introduce `view` in the caller. At the start of an expression,
 an unbound `true` or `false` is still a Boolean literal.
 [Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
@@ -5733,14 +5715,14 @@ Two byte windows can address disjoint payloads while using the same descriptor, 
 
 A worker must be free of reachable faults. Any reachable foreign provider must permit concurrent calls. For a generic call, the declaration query can publish `workerSafe` with the procedure's type arguments, or an opaque `selectedCall` for a private selection. Core checks the implementation selected by each concrete instance. Unrelated implementations have no bearing on that check.
 
-Use `isolated f(inputs, outputs)?` or `if try isolated f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
+Use `isolated invoke f(inputs, outputs)?` or `if try isolated invoke f(inputs, outputs)` to require isolation in a logical body. The callee must be worker-safe and free of protocol interactions, choices, external calls, native assembly, ambient operations and opaque host storage, including custom allocators. Core follows selected implementations through recursive calls. An open call can publish an `isolated` requirement on a procedure and its type arguments. The client that supplies the implementation must satisfy that requirement. Packages carry the result for opaque workers. A provider declared thread-safe can still block, so concurrent-call permission alone is insufficient for isolation.
 
-Within an explicit `invoke`, `isolated` or `permit[...]` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
+Within an `invoke` call, the parenthesized sequence `input, =>, result` supplies one staged actual. For `invoke chroma_edge_flags(mode, =>, edges) ?`, the worker receives a private copy of `mode`. Only success publishes its final value into `edges`. A named grant identifies the corresponding input by `mode`. [Staged results](../../core/spec/SPEC.md#field-snapshots-and-staged-results)
 
 To permit particular interactions, name each effect, its input and optionally a field path. The permission covers that path and its descendants. For example, the key-value server allows the journal operation to write and synchronize `store.file` while the caller holds a guard. [Store guard](../../examples/durable-kv/service/server.vive)
 
 ```vive
-permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)
+permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)
 ```
 
 Core spells the same bound `call.permit[write@0.file,sync@0.file]` before the callee and its arguments. The checker follows selected methods, callbacks and both exits. It rejects an unknown effect or resource and requires a worker-safe callee. For lock ordering, use the separate [deadlock check](#check-locks-joins-and-channels-for-deadlock).

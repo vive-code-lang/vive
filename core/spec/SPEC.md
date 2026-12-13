@@ -385,6 +385,13 @@ For example, the [loop regression](../tests/unit/CoreTyping.lean) initializes `s
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
+In a Surface procedure, `invoke f(...)` supplies the physical frame.
+A logical call `f(...)` supplies live inputs. In `if try f(...)`,
+fresh results occupy temporary slots. Core checks retained inputs,
+returned owners and temporary slots on both exits. To name the slots
+directly, use `if try invoke f(...)`. Handwritten Core uses `call`.
+[Surface call selection](../../surface/spec/SPEC.md#physical-frame-procedures)
+
 A direct whole-frame call may propagate refusal with `?` even when
 the callee always succeeds on ordinary return. Admission follows chains
 of such calls through fixed local implementations. A chain may end
@@ -1304,8 +1311,8 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 
 #### Cells and arrays
 
-In a Surface frame call, `keep<u8[4]>(row)?` supplies the same Core
-type argument as `keep<array<u8,4>>(row)?`. The usual element,
+In a Surface frame call, `invoke keep<u8[4]>(row)?` supplies the same Core
+type argument as `invoke keep<array<u8,4>>(row)?`. The usual element,
 length and loan rules apply to either spelling.
 
 `cell<T>` owns exactly one initialized value at a stable address. `cell.new dst item ?` allocates storage and moves the item into it. Allocation refusal leaves the item live and the destination vacant. `cell.borrow view src ?` lends a shared reference rooted in the cell or its incoming shared reference. `cell.take src dst` consumes the cell, moves out its value and frees the storage. A live loan prevents taking or dropping the cell. A cell cannot be copied or forgotten. Disposal and worker transfer require the corresponding permission on `T`.
@@ -2174,7 +2181,7 @@ An isolated call requires a worker-safe callee with no protocol interaction, cho
 
 The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. A separate opt-in checks lock order.
 
-A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
+A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] invoke log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
 
 A scalar actual with a forwarded result, `x => result`, occupies one input position. `result` names the output destination. In `call.permit[read@gate] adjust x => result gate spare bad ?`, `gate` is input 1 and `bad` is input 3. A callee reading `bad` requires `read@bad` or `read@3`. The named and numbered bounds select the same input. [Binding rule](../../proofs/lean/ViveProofs/CoreSyntax/Call/Forwarding.lean)
 

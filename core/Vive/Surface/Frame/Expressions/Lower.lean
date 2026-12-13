@@ -61,13 +61,15 @@ def expressionValue (e : Expr) := evaluator.word e
 
 def expressionIndex (e : Expr) := evaluator.coordinateInput e
 
-def invokeExpression (e : Expr) : Compile Unit := do
-  if forwardsTuple e then
-    if let some call ← expressionCall? e then
-      if let some names := call.callee.tupleNames? then
-        let slots := names.toArray.map fun n => Destination.forwarded (call.target.toSite.token n)
-        return ← discard <| evaluator.callResults call (some slots)
-  discard <| expressionValue e
+/-- Unprefixed procedure statements and tests supply only live inputs.
+    A primitive keeps its own operand grammar. -/
+def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
+  let cursor := (← get).cursor
+  let .ok e next := valueExpression 1 cursor | return none
+  if tested && !(e matches .call ..) then return none
+  let some call ← expressionCall? e | return none
+  modify fun s => {s with cursor := next}
+  return some call
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   if let .unary marker rhs := e then

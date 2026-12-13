@@ -71,12 +71,12 @@ fn resize_clone_cancel<C,T>(take edit:ResizeClone<C,T>) -> collection:C, seed ! 
   unpack edit ..
 
 static for (kind, Collection, container, append) in [
-  (vector, Vector, vec, buffer.put), (deque, Deque, ring, deque_push_back)
+  (vector, Vector, vec, vector_push_reserved), (deque, Deque, ring, deque_push_back)
 ]
   fn {kind}_resize_clone_put<T>(edit edit:ResizeClone<Collection<T>,T>, take item) -> remaining ! item
     unpack(edit, container, seed, left)
     guard 1 < left else refused
-    append(container, item) else refused
+    invoke append(container, item) else refused
     left -= 1
     remaining = left
     pack(edit, container, seed, left)
@@ -88,7 +88,7 @@ static for (kind, Collection, container, append) in [
   fn {kind}_resize_last<T>(take edit:ResizeClone<Collection<T>,T>) -> container:Collection<T> ! edit
     unpack(edit, container, seed, left)
     guard left == 1 else refused
-    append(container, seed) else refused
+    invoke append(container, seed) else refused
     return
     refused:
     pack(edit, container, seed, left)

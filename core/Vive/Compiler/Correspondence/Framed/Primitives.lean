@@ -75,19 +75,23 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
 def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
-    (outputs : Bindings := []) : Read Unit := do
+    (outputs? : Option Bindings := none) : Read Unit := do
   let args ← callee.evaluate given
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
-  let frame := CallFrame.mk callee.signature row outputs none
-  if !outputs.isEmpty then freshResults site callee.signature frame.row
-  let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
+  let frame ← match outputs? with
+    | none => CallFrame.prepare site callee.signature args.val.row none none []
+    | some outputs => do
+      let frame := CallFrame.mk callee.signature row outputs none
+      if !outputs.isEmpty then freshResults site callee.signature frame.row
+      let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
+      pure {frame with vacant}
   let first ← checkpoint site
   let edge ← args.val.testedEdge edge
-  effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
+  effect site "call" (callee.target.text :: {frame with inputs:=row}.row) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.filterMap fun f =>
-      (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
+      (frame.vacant.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
     CallOutputs.mk actions position position
   let (accepted,refused?) := match edge with
     | .branch yes no => (yes,some no)
@@ -109,7 +113,7 @@ def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface
 private def issueResident (site : Site) (op : Operation) (args : List Surface.Frame.CallOperand)
     (edge : Continuation) : Read Unit := do
   let some c ← callee? (site.token op.target) | throw "missing indexed signature"
-  unless c.receiver.isNone && (op.policy matches .invoke | .infer) do throw "expected an ordinary call"
+  unless c.receiver.isNone && (op.policy matches .invoke) do throw "expected an ordinary call"
   let fs := c.signature.frame.formals
   let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
   unless fs.length == xs.length do throw "indexed call arity"
@@ -130,7 +134,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     let outputs ← (fs.filter (!·.live)).mapM fun f => do
       let some key := places.lookup f.name | throw "expected a result place"
       return (f.name,key)
-    issueFrame c site inputs.toList edge outputs
+    issueFrame c site inputs.toList edge (some outputs)
 
 def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
@@ -175,8 +179,7 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
     else if Source.selector op (i+1) then n
     else env.argument n
 
-def invokes (c : Context) (op : Operation) :=
-  !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
+def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
 private def editorArgs (c : Context) (site : Site) (target store : String) (written : List String) :
     Read (EditCall.Extra written) := do
@@ -227,7 +230,7 @@ def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge :
 def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
-  if invokes c op then
+  if op.invokes then
     if logical && op.windows?.isNone then
       if let some args := op.selections? then return ← issueResident site op args edge
     return ← op.invoke site target edge

@@ -64,10 +64,10 @@ def reserved := ["let","using","place","if","else","while","for","with","guard",
 /-- The callee follows any explicit invocation policy. -/
 def callee (ts : Array Token) (start limit : Nat) :=
   let name := ts[start]!.text
-  if name == "permit" && ts[start+1]!.text == "[" then
-    let i := through limit (beforeClose ts) start + 1
-    if i < limit && ts[i]!.text == "invoke" then i+1 else i
-  else if name == "invoke" || name == "isolated" then start+1 else start
+  let policy := if name == "permit" && ts[start+1]!.text == "[" then
+      through limit (beforeClose ts) start + 1
+    else if name == "isolated" then start+1 else start
+  if policy < limit && ts[policy]!.text == "invoke" then policy+1 else start
 
 /-- Tokens introduced at the same site, such as a default family and
     its first colon, belong to the same whitespace-delimited operand. -/
@@ -227,11 +227,6 @@ def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array T
     let out := out.push (ts[ins.first]!.toSite.token "(") ++ ins.args
     out.push (ts[ins.stop-1]!.toSite.token ")")
   else out ++ ins.args
-
-/-- The delimiter inserted by `write` occupies the site of the first
-    operand. Only written parentheses can introduce a receiver call. -/
-def writtenArguments (opening next : Token) :=
-  opening.text == "(" && !Layout.insertedBefore opening next
 
 /-- Copy unchanged intervals only when an insertion is needed. -/
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=
