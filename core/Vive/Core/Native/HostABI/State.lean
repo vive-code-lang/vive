@@ -14,6 +14,12 @@ def stateSlots (d : Proc) :=
 def storeTypes (d : Proc) : List Ty :=
   Analysis.unique ((stateSlots d).map (·.1.ty.referent))
 
+/-- Name public buffer elements in inline headers and opaque handles otherwise. -/
+def bufferElements (records : List Record) (stores : List Ty) (exposed : Bool) :=
+  let elements := Analysis.unique (stores.filterMap fun | .buf elem => some elem | _ => none)
+  let plain := ObjectShape.plainQuery records elements
+  elements.filter fun t => plain.val t == exposed
+
 def opaqueDeclarations (l : Layout) (elements : List Ty) : List Object.Declaration :=
   elements.map fun t => .named ("vv_buf_" ++ bufferLabel t) (wrappedDeclarations [opaqueAlias l t])
 

@@ -141,10 +141,7 @@ def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
   let byValue := publication.resultType.isSome
   let states := stateSlots entry
   checkStates graph entry states byValue
-  let residents := states.filterMap fun (s,_) => match s.ty.referent with
-    | .buf elem => some elem
-    | _ => none
-  let opaqueElems := (Analysis.unique residents).filter (!ObjectShape.plainElement graph.records ·)
+  let opaqueElems := bufferElements graph.records (states.map (·.1.ty.referent)) false
   let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups

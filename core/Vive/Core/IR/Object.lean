@@ -20,14 +20,17 @@ namespace ObjectShape
 
 open scoped Vive.Analysis.ResultOrder
 
+def productError (name : String) (reprC : Bool) :=
+  if reprC then s!"'{name}': repr C requires a public ordinary product"
+  else s!"'{name}' needs repr C at an object boundary"
+
 def ofType (records : List Record) (t : Ty) : Result ObjectShape := do
   if t.isScalar then return .scalar t
   match t with
   | .array n elem => return .array n (← ofType records elem)
   | .named name args =>
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    unless r.isCProduct do
-      throw (if r.reprC then s!"'{name}': repr C requires a public ordinary product" else s!"'{name}' needs repr C at an object boundary")
+    unless r.isCProduct do throw (productError name r.reprC)
     return .product (r.alignment.getD 1) (← (r.fieldsAt args).mapM fun f => ofType records f.ty)
   | .var _ => return .scalar t -- resolved again after substitution
   | _ => throw s!"'{t.spelling}' has no C object representation"

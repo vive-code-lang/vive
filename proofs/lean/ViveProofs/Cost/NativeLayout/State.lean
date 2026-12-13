@@ -101,4 +101,61 @@ theorem checkStates_eq (graph : Checked) (entry : Proc) (states : List (Slot × 
     funext slot
     exact singleton graph entry slot.1 slot.2 byValue
 
+private def element? : Ty → Option Ty
+  | .buf e => some e
+  | _ => none
+
+private theorem has_element (ss : List Ty) (e : Ty) :
+    (ss.filterMap element?).elem e = ss.elem (.buf e) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.elem_iff,List.mem_filterMap]
+  constructor
+  · rintro ⟨t,mem,hit⟩
+    unfold element? at hit
+    split at hit <;> cases hit
+    exact mem
+  · exact fun m => ⟨_,m,rfl⟩
+
+private theorem distinct_elements (ss seen : List Ty) :
+    (List.eraseDups.loop ss seen).filterMap element? =
+      List.eraseDups.loop (ss.filterMap element?) (seen.filterMap element?) := by
+  induction ss generalizing seen with
+  | nil => simp [List.eraseDups.loop,List.filterMap_reverse]
+  | cons t ts ih =>
+    rw [List.eraseDups.loop,List.filterMap_cons]
+    cases el : element? t with
+    | none =>
+      split <;> simp [ih,el]
+    | some e =>
+      have eq : t = .buf e := by unfold element? at el; split at el <;> cases el; rfl
+      subst t
+      rw [List.eraseDups.loop,has_element]
+      split <;> simp [ih,el]
+
+/-- Host frame selection agrees with independent checks of the distinct
+    buffer residents, in first occurrence order. -/
+theorem bufferElements_eq (rs : List Record) (stores : List Ty) (exposed : Bool) :
+    bufferElements rs stores exposed =
+      (stores.filterMap fun | .buf e => some e | _ => none).eraseDups.filter
+        (fun t => ObjectShape.plainElement rs t == exposed) := by
+  unfold bufferElements
+  dsimp only
+  rw [(ObjectShape.plainQuery _ _).property]
+  rfl
+
+/-- Inline headers can equivalently deduplicate the stores first. -/
+theorem bufferElements_public (rs : List Record) (stores : List Ty) :
+    bufferElements rs stores true = stores.eraseDups.filterMap fun
+      | .buf e => if ObjectShape.plainElement rs e then some e else none
+      | _ => none := by
+  have distinct : (stores.filterMap element?).eraseDups = stores.eraseDups.filterMap element? :=
+    (distinct_elements stores []).symm
+  rw [bufferElements_eq]
+  change (stores.filterMap element?).eraseDups.filter _ = _
+  rw [distinct,List.filter_filterMap]
+  congr 1
+  funext t
+  unfold element?
+  split <;> simp [Option.filter]
+
 end ViveProofs.Cost.NativeLayout

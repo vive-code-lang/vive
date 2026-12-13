@@ -164,9 +164,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     -- Only entry parameters and method transfers name visible buffer elements.
     let declared := graph.records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
       slots.filterMap Foreign.transferStore?
-    let elements := (Native.HostABI.storeTypes q.decl ++ declared).eraseDups.filterMap fun
-      | .buf elem => if ObjectShape.plainElement graph.records elem then some elem else none
-      | _ => none
+    let elements := Native.HostABI.bufferElements graph.records (Native.HostABI.storeTypes q.decl ++ declared) true
     let types ← Native.headerTypes graph (params ++ elements)
     pure {Native.Layout.fromTypes graph types false with
                        namePrefix := l.layout.namePrefix, separate := true,

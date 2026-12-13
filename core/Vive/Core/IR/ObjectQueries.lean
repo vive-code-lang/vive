@@ -185,15 +185,23 @@ private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (RecordI
     match (if nested then table.get? key else none) with
     | some val => (val,table)
     | none =>
+      let save := fun (out : Answer (f.query rs key)) (memo : Memo f rs) =>
+        (out,if nested then memo.insert key out else memo)
       let read := locate rs dir nested
       match found : read.val name with
-      | none => (⟨f.query rs key,rfl⟩,table)
+      | none => save ⟨f.query rs key,rfl⟩ table
       | some r =>
         if ok : r.isCProduct then
           let (v,table) := visitFields f rs dir (f.initial (r.alignment.getD 1)) (r.fieldsAt args) table
-          let out := ⟨v.val, v.property.trans (recordValue f ((read.property name).symm.trans found) ok).symm⟩
-          (out,if nested then table.insert key out else table)
-        else (⟨f.query rs key,rfl⟩,table)
+          save ⟨v.val, v.property.trans (recordValue f ((read.property name).symm.trans found) ok).symm⟩ table
+        else
+          let message := productError name r.reprC
+          have denied : f.query rs key = .error message := by
+            unfold Fold.query
+            rw [ofType.eq_def]
+            simp only [key,Ty.isScalar,Bool.false_eq_true,↓reduceIte,pure_bind,(read.property name).symm.trans found,ok]
+            rfl
+          save ⟨.error message,denied.symm⟩ table
   | leaf => (⟨f.query rs leaf,rfl⟩,table)
 
 end
@@ -216,14 +224,18 @@ private theorem geometry_eq (rs : List Record) (t : Ty) : geometry.query rs t = 
 @[csimp] private theorem layoutOf_eq : layoutOf = cachedLayout :=
   funext fun rs => funext fun t => ((solved geometry rs t).property.trans (geometry_eq rs t)).symm
 
-/-- Declarations list both a product and its dependencies. Share their layouts. -/
-def layoutQuery (rs : List Record) (objects : List Ty) : {get // get = layoutOf rs} :=
+@[inline] private def queries (f : Fold α) (rs : List Record) (objects : List Ty)
+    (query : Ty → Result α) (eq : ∀ t, f.query rs t = query t) : {get // get = query} :=
   if objects matches _ :: _ :: _ then
     let dir := RecordIndex.prepare rs
-    let table := objects.foldl (fun seen t => (visit geometry rs dir true t seen).2) {}
-    let get := fun t => (visit geometry rs dir true t table).1
-    ⟨fun t => (get t).val, funext fun t => (get t).property.trans (geometry_eq rs t)⟩
+    let table := objects.foldl (fun seen t => (visit f rs dir true t seen).2) {}
+    let get := fun t => (visit f rs dir true t table).1
+    ⟨fun t => (get t).val, funext fun t => (get t).property.trans (eq t)⟩
   else ⟨_,rfl⟩
+
+/-- Declarations list both a product and its dependencies. Share their layouts. -/
+def layoutQuery (rs : List Record) (objects : List Ty) :=
+  queries geometry rs objects (layoutOf rs) (geometry_eq rs)
 
 @[csimp] private theorem byteLayoutOf_eq : byteLayoutOf = cachedBytes := by
   funext rs t
@@ -288,6 +300,11 @@ def Admissions.validator (c : Admissions rs) : {check : Ty → Result Unit // ch
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=
   (allBitsValid rs t).toOption.getD false
+
+/-- Reuse field checks across the resident types of a host frame. -/
+def plainQuery (rs : List Record) (objects : List Ty) : {get // get = plainElement rs} :=
+  let valid := queries validity rs objects (allBitsValid rs) (fun _ => rfl)
+  ⟨fun t => (valid.val t).toOption.getD false, by rw [valid.property]; rfl⟩
 
 theorem plainElement_iff : plainElement rs t ↔ ∃ s, ofType rs t = .ok s ∧ s.plain := by
   unfold plainElement allBitsValid
