@@ -12,11 +12,11 @@ open Operands (Operand TypeOperand)
 open Interface (declarationLine)
 
 def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
-  ∃ name v, LocatedName s name v ∧ (token v).text = "=" ∧
+  ∃ name v, Label s name v ∧ (token v).text = "=" ∧
     ∃ target, Operand ["<line>"] (advance v) target t ∧ declarationLine file (token (advance v)) [name.text,target] = value
 
 theorem assignment_iff : Reads (Interface.assignment file) s value t ↔ Assignment file s value t := by
-  simp [Interface.assignment,Assignment,←locatedName_iff,Operands.operand_iff,and_assoc,exists_and_left]
+  simp [Interface.assignment,Assignment,←label_iff,Operands.operand_iff,and_assoc,exists_and_left]
 
 theorem Assignment.span (h : Assignment file s x t) : Span s t := by
   obtain ⟨_,_,name,_,_,target,_⟩ := h
@@ -47,12 +47,12 @@ theorem Implementation.span (h : Implementation file s d t) : Span s t := by
   exact (((params.span.trans spec.span).trans .advance).trans ty.span).trans (rows.span (fun x => x.span))
 
 def NamedDynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  ∃ n u, LocatedName s n u ∧ (token u).text = "=" ∧
+  ∃ n u, Label s n u ∧ (token u).text = "=" ∧
     ∃ ty v, TypeUse [] "<line>" true (advance u) ty v ∧ (token v).text = "<line>" ∧
       (token (advance v)).text = "<eof>" ∧ #[Interface.descriptor file vis {(token (advance u)) with text := n.text} ty] = ds ∧ advance v = t
 
 theorem namedDynamic_iff : Reads (Interface.namedDynamic file vis) s ds t ↔ NamedDynamic file vis s ds t := by
-  simp [NamedDynamic,Interface.namedDynamic,←locatedName_iff,typeUse_iff,reads_ite,and_assoc,exists_and_left]
+  simp [NamedDynamic,Interface.namedDynamic,←label_iff,typeUse_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem NamedDynamic.span (h : NamedDynamic file vis s ds t) : Span s t := by
   obtain ⟨_,_,n,_,_,_,ty,_,_,_,rfl⟩ := h
@@ -64,7 +64,9 @@ theorem NamedDynamic.emitted (h : NamedDynamic file vis s ds t) : ds.size = 1 :=
 
 def Dynamic (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   if (token s 1).text ≠ "=" then
-    ∃ ms, Protocol {scope with defaults := {scope.defaults with inlineOpen := true}} file vis s ms t ∧ ms.push (Interface.descriptor file vis (token s) (token s).text) = ds
+    let name := (token s).operandName.unquoted
+    ∃ ms, Protocol {scope with defaults := {scope.defaults with inlineOpen := true}} file vis s ms t ∧
+      ms.push (Interface.descriptor file vis name name.text) = ds
   else NamedDynamic file vis s ds t
 
 theorem dynamic_iff : Reads (Interface.dynamic scope file vis) s ds t ↔ Dynamic scope file vis s ds t := by

@@ -49,7 +49,7 @@ def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     let tokens := #[token s] ++ tail.push ((token t).toSite.token "<eof>")
     ∃ h, Headers.Tokens t.path file tokens scope.signatures {scope.defaults with parameters := types} "" h shared (t.typeName?.map (Vive.Surface.TypeLookup.shadow types)) ∧
-      Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
+      Vive.Identifier.valid h.declaration.procedure.get!.name true ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader scope file shared types) s d t ↔ Method scope file shared types s d t := by
@@ -68,18 +68,35 @@ theorem Method.span (h : Method scope file shared types s d t) : Span s t := by
   exact Span.advance.trans pre.span
 
 theorem Method.checked (read : Method scope file shared types s d t) :
-    ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
+    ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name true ∧ d.header.file = file := by
   obtain ⟨_,_,_,_,parsed,valid,_,_,_,rfl⟩ := read
   obtain ⟨_,present,location⟩ := parsed.procedure
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
+/-- A public label carries the original site and the lexical name used
+    by procedure signatures, including protected words. -/
+def Label (s : Cursor) (v : Token) (t : Cursor) :=
+  (token s).operandName.unquoted = v ∧ Headers.Symbol s v.text t
+
+theorem label_iff : Reads Logical.placeToken s v t ↔ Label s v t := by
+  by_cases eq : (token s).operandName.unquoted = v <;>
+    simp [Logical.placeToken,bindingName,Vive.Surface.booleanWord,reads_ite,Label,Headers.Symbol,
+      Grammar.Lexical.name_iff,eq,and_assoc,exists_and_left]
+
+theorem Label.span (h : Label s v t) : Span s t := h.2.span
+
+private theorem labels_iff : Reads (Vive.Surface.Parser.commaList Logical.placeToken) s xs t ↔
+    Separated Label s xs.toList t := by
+  rw [commaList_iff]
+  exact ⟨fun h => h.map (fun _ _ _ => label_iff.mp),fun h => h.map (fun _ _ _ => label_iff.mpr)⟩
+
 inductive Parameters (s : Cursor) : List String → Cursor → Prop
   | absent (no : (token s).text ≠ "<") : Parameters s [] s
-  | names (op : (token s).text = "<") (params : Separated LocatedName (advance s) xs u)
+  | names (op : (token s).text = "<") (params : Separated Label (advance s) xs u)
       (cl : (token u).text = ">") : Parameters s (xs.map (·.text)) (advance u)
 
 theorem parameters_iff : Reads Interface.parameters s vals t ↔ Parameters s vals t := by
-  simp [Interface.parameters,accept_bind,names_iff,and_assoc,exists_and_left]
+  simp [Interface.parameters,accept_bind,labels_iff,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨op,_,_,params,cl,rfl,rfl⟩)
     · exact .absent no
@@ -117,13 +134,13 @@ theorem Common.span (h : Common scope name s shared t) : Span s t := by
   · obtain ⟨_,read,_⟩ := h; exact read.span
 
 def Protocol (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  ∃ n u, LocatedName s n u ∧ ∃ params w, Parameters u params w ∧
+  ∃ n u, Label s n u ∧ ∃ params w, Parameters u params w ∧
     ∃ shared v, Common scope n w shared v ∧ ∃ rows, Group (Method scope file shared ("Self" :: params)) v rows t ∧
     siblings rows.toList ≠ [] ∧ ("Self" :: params ++ siblings rows.toList).Nodup ∧
     ds.toList = rows.toList.map (Interface.method vis n.text ("Self" :: params) (siblings rows.toList) scope.defaults.inlineOpen)
 
 theorem protocol_iff : Reads (Interface.protocol scope file vis) s ds t ↔ Protocol scope file vis s ds t := by
-  simp only [Interface.protocol,reads_bind,locatedName_iff,parameters_iff,common_iff,rows_iff method_iff]
+  simp only [Interface.protocol,reads_bind,label_iff,parameters_iff,common_iff,rows_iff method_iff]
   simp [-List.nodup_cons,Protocol,siblings,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨_,_,n,_,_,params,_,_,common,_,_,rows,has,unique,rfl,rfl⟩
