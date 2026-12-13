@@ -41,7 +41,7 @@ theorem physical (compiled : Vive.Compiler.fromFiles files = .ok g)
   exact ⟨r,case_.imp_left And.left⟩
 
 theorem standalone {xs : List (String × String)} {path : String} (ok : CoreSyntax.File.standalone text) :
-    Plain {texts := xs} path text := by exact ⟨⟨by simp,by simp⟩,by simp,ok⟩
+    Plain {texts := xs} path text := ⟨by simp,ok⟩
 
 /-- Without any selected, reachable structural-key operand the fault
     belongs to a literal source line of the submitted physical files. -/
