@@ -430,6 +430,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
+  | .openInteger .. => throw "reference: integer parameter was not specialized"
   | .call .. => throw "reference: call requires a continuation"
 
 end Vive.Core.Reference

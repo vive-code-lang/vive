@@ -1313,6 +1313,13 @@ the remaining type properties and method duties. For example, comparing
 two `slice<T>` values infers `integer(T)`. Each caller must retain that
 requirement or supply a concrete integer type.
 
+Generic `int.*` operations also infer `integer`. An `integerValue`
+requirement asks the chosen domain to contain the stored `value`.
+`integerOperand` asks the underlying representation to contain the
+operand `value`. `integerWidth` requires an unrestricted result domain
+for wrapping or bitwise operations. Each requirement names the `type`
+to substitute. [Integer example](../tests/integration/integers/generic.vive)
+
 Lending the bytes of a typed view infers `bytePlain` on its **whole
 element type**. The requirement has a `type` field. For example, a
 generic caller may list `Pair<T>`. Individual scalar fields can accept

@@ -67,6 +67,10 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
+  | .integerLimit ty limit =>
+    if ty matches .var _ then return [fact use.goal]
+    (limit.check ty).mapError fun why => s!"{use.location}: {use.origin.describe}: {why}"
+    return []
   | .bytePlain ty =>
     unless TypeGrowth.isGround ty do return [fact use.goal]
     discard <| (ObjectShape.opening program.records (.view false ty) .bytes).mapError fun why =>

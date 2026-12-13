@@ -36,7 +36,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   all_goals try rfl
   all_goals dsimp only [run,Typing.restoresOctets,creates,Typing.loanSource,HostView.Operation.destination]
   all_goals try simp only [Bool.false_eq_true,↓reduceIte,Typing.changes_get,Typing.changes_table,
-    Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+    Typing.changes_fromWords,Typing.changes_openInteger,Typing.changes_scalar,Typing.changes_window]
   all_goals repeat' first | rfl | apply Edits.out | apply Edits.failed | apply Edits.with_result; intro _ _ | split | contradiction
 
 end Vive.Core.Check.Flow.Plain
