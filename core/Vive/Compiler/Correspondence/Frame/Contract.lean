@@ -3,7 +3,7 @@ import Vive.Frontend.Header
 import Vive.Frontend.Layouts
 import Vive.Source.FrameInterface
 import Vive.Surface.Frame.Observations
-import Vive.Surface.Frame.Pending
+import Vive.Surface.Frame.Body
 import Vive.Core.ByteFields
 import Vive.Core.Check.Operands
 import Vive.Core.IR.Program

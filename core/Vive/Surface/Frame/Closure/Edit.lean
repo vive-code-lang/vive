@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Pending
+import Vive.Surface.Frame.Body
 import Vive.Surface.Frame.TypeAnnotation
 
 /-! A resident editor can finish locally or leave its enclosing function.
