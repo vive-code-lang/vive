@@ -398,7 +398,8 @@ file to include private helpers and imports. It reads headers before
 lowering the body, so it works while you are writing the caller.
 [File query example](README.md#find-how-to-call-a-procedure)
 
-A whole-module `api` also describes public table dimensions. In the
+A whole-module `api` includes the public symbols and values in `codes`,
+ordered interface methods in `protocols` and table dimensions. In the
 [status facade](../core/tests/integration/compatibility/1.0/status_api.vive),
 `tables.text.length` counts packed bytes. `tables.text.offsets.length`
 counts the row boundaries, including the end of the final row.

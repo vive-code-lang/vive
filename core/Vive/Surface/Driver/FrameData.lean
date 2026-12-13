@@ -30,8 +30,29 @@ private def tables (i : Input) (published : Source.Symbols) : Json := Id.run do
       for name in labels symbol do rows := (name,info) :: rows
   return json rows
 
-def exportedData (i : Input) : List (String × Json) :=
-  let public_ := i.files.exports.getD i.root.file.get! {}
-  if public_.tables.isEmpty then [] else [("tables",tables i public_.tables)]
+private def codeFamily (g : Frame.CodeGroup) : Json :=
+  let members := g.members.map fun (name,value) =>
+    json [("name",.str name),("value",integerJson value)]
+  let info := json [("members",.arr members)]
+  let columns := g.attributes.bind fun a => Frame.CodeColumns.schema? a.declaration
+  columns.elim info (fun fields => info.setObjVal! "columns" (toJson fields))
+
+def exportedData (i : Input) : List (String × Json) := Id.run do
+  let file := i.root.file.get!
+  let names := i.files.exports.getD file {}
+  let mut result := []
+  unless names.tables.isEmpty do result := [("tables",tables i names.tables)]
+  unless names.protocols.isEmpty do
+    let ordered := names.protocols.toList.map fun (name,siblings) => (name,toJson siblings)
+    result := ("protocols",json ordered) :: result
+  unless names.codes.isEmpty do
+    let catalog := (i.files.frameImports.getD file {}).codes
+    let codes := names.codes.toList.filterMap fun (label,symbol) => do
+      -- A variant already publishes its readable alternatives as a nominal.
+      guard (!names.nominals.contains label)
+      let group ← catalog.group? label <|> catalog.provider? symbol
+      return (label,codeFamily group)
+    unless codes.isEmpty do result := ("codes",json codes) :: result
+  return result
 
 end Vive.Surface.Driver.FrameRequest

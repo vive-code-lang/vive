@@ -208,6 +208,13 @@ count plus one. A static table gives its row count in `length` and its
 column count in `columns`. These shapes contribute to the module
 fingerprint. The query omits literal cell values.
 
+The `codes` object lists the ordered `members` of each public code
+family. Each member has a `name` and its integer `value`, using the
+same exact encoding as domain bounds. A family with attributes also
+lists its typed `columns`. The `protocols` object maps each public
+interface to its method names in declaration order. Both orders
+contribute to the module fingerprint.
+
 A module query lists functions by public name and includes every
 exported type. Moving a function within its file preserves the
 fingerprint. Order within each frame still matters. The API prefers a public

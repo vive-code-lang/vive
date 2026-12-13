@@ -161,6 +161,24 @@ pub table labels u8 offsets bounds u16
         self.assertEqual(after['tables']['text']['offsets']['length'], 4)
         self.assertEqual(selected, request('api', entry='read', **query))
 
+    def test_public_members_retain_code_values_and_interface_order(self):
+        head = ('pub codes Priority = Done=7 More=9007199254740993\n'
+                'pub interface Pick(self:&Self)\n')
+        a, b = '  fn one():word\n', '  fn two(n:u16):word\n'
+
+        def api(text):
+            return request('api', path='root.vive', files={'data.vive': text},
+                           source='pub import data (Priority as Level, Pick as Choice)')
+
+        before = api(head + a + b)
+        self.assertEqual(before['codes']['Level']['members'],
+                         [{'name': 'Done', 'value': 7}, {'name': 'More', 'value': '9007199254740993'}])
+        self.assertEqual(before['protocols'], {'Choice': ['one', 'two']})
+        after = api(head + b + a)
+        self.assertEqual(after['functions'], before['functions'])
+        self.assertNotEqual(after['fingerprint'], before['fingerprint'])
+        self.assertNotEqual(api(head.replace('Done=7', 'Done=8') + a + b)['fingerprint'], before['fingerprint'])
+
     def test_bundled_owners_share_a_checked_import_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'
