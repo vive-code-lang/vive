@@ -275,4 +275,36 @@ theorem widened_ordered (width : entry.length = xs.length)
 
 end Widening
 
+private theorem insert_before (xs ys : List String) (x : String) :
+    (xs ++ ys).insertIdx xs.length x = xs ++ x :: ys := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => exact congrArg (a :: ·) ih
+
+private def mark : (Vive.Source.Field × String) × Nat → Option (Nat × String)
+  | ((.slot _,_),_) => none
+  | ((_,m),i) => some (i,m)
+
+private theorem SlotAlignment.restore (ordered : SlotAlignment fields xs row) (pre extra : List String) :
+    restoreMarkers (((fields.zip xs).zipIdx pre.length).filterMap mark)
+      (pre ++ row.2 ++ extra) = pre ++ xs ++ extra := by
+  induction ordered generalizing pre with
+  | nil => simp [restoreMarkers]
+  | @slot fs xs fields places f x tail ih =>
+      simpa [mark,List.append_assoc] using ih (pre ++ [x])
+  | @group fs xs row g x tail ih | @capability fs xs row g x tail ih =>
+      simpa [mark,List.append_assoc,restoreMarkers,insert_before] using ih (pre ++ [x])
+
+/-- Replacements of individual worker slots keep every group in place.
+    A closure's hidden arguments follow the declared frame. -/
+theorem worker_ordered (c : CallLayout) (written row extra : List String)
+    (width : c.callee.frame.entry.length = row.length) (same : c.markers row = c.markers written) :
+    restoreMarkers (c.markers written) ((c.individuals 0 row).2 ++ extra) = row ++ extra := by
+  rw [←same]
+  cases h : c.slots? with
+  | some fs => simp [CallLayout.markers,CallLayout.individuals,h,restoreMarkers]
+  | none =>
+    have ordered := grouped_ordered c 0 row h (by simpa using width)
+    simpa [CallLayout.markers,h,mark] using ordered.restore [] extra
+
 end ViveProofs.Parser.Ranges

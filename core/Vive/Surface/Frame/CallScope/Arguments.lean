@@ -53,6 +53,17 @@ def Callable.layout (c : Callable) : CallLayout :=
       | (.slot f,arg) => some (f,arg)
       | _ => none).unzip
 
+/-- Worker grants replace individual slots. Keep storage markers in
+    declaration order so each replacement keeps its position. -/
+def CallLayout.markers (c : CallLayout) (row : List String) : List (Nat × String) :=
+  if c.slots?.isSome then [] else
+    (c.callee.frame.entry.zip row).zipIdx.filterMap fun
+      | ((.slot _,_),_) => none
+      | ((_,marker),i) => some (i,marker)
+
+def restoreMarkers (markers : List (Nat × String)) (row : List String) :=
+  markers.foldl (fun xs (i,n) => xs.insertIdx i n) row
+
 def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
     (entry : List Source.Field) (args : List String) (typeOf : String → m (Option String))
     (promote : String → String → Core.IntDomain → m String) : m (List String) := do

@@ -164,8 +164,6 @@ def workerFrame (site : Site) (target : String) (c : Callable) (args : List Stri
     return (f, ← workerArgument site mode x f.type)
   return (closure.target, actuals ++ hidden)
 
-def workerWords (row : String × List (Source.Formal × String)) := workerCut row.1 (row.2.map Prod.snd)
-
 /-- A primitive can introduce storage. A written destination has its
     own scope even when the operator came from a different file. -/
 private def primitiveDestinations (s : State) (op : String) (tokens : List Token) : Parse Unit := do

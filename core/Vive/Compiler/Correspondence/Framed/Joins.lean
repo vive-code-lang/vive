@@ -40,9 +40,11 @@ def workerFrame (site : Site) (target : String) (sig : Surface.Frame.Callable)
 
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
     (places : List String) : Read (List String) := do
-  unless sig.frame.formals.length == places.length do return workerCut target places
-  let (name,slots) ← workerFrame site target sig places
-  return workerCut name (slots.map Prod.snd)
+  unless sig.frame.entry.length == places.length do return workerCut target places
+  let layout := sig.layout
+  let (_,individuals) := layout.individuals 0 places
+  let (name,slots) ← workerFrame site target sig individuals
+  return workerCut name (Surface.Frame.restoreMarkers (layout.markers places) (slots.map Prod.snd))
 
 structure WorkerOperands where
   words : List String
@@ -62,7 +64,8 @@ private def WorkerOperands.inputs (w : WorkerOperands) :=
 private def WorkerOperands.granted (w : WorkerOperands) (inputs : Array NamedInput) : List String := Id.run do
   let some (_,frame) := w.bindings? | return w.words
   let mut slots := w.words.toArray
-  for (f,i) in frame.signature.frame.formals.zipIdx do
+  for (field,i) in frame.signature.frame.entry.zipIdx do
+    let .slot f := field | continue
     if let some x := inputs.find? (·.formal == f.name) then
       if x.slot != x.actual then slots := slots.set! (i+1) x.slot
   return slots.toList

@@ -655,6 +655,12 @@ places each labeled override in the declared range and preserves
 the surrounding operands. When each group occupies one argument,
 [`grouped_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
 relates every individual slot to the operand at its original position.
+For joined workers, [`worker_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
+shows that replacing the individual operands reconstructs any complete
+row with the same storage markers, followed by hidden closure inputs.
+The [`selected` example](../tests/integration/source_forms/frame_places/inputs.py)
+combines a named group, a window, an edit and a computed input.
+Result and grant positions refer to the expanded physical declaration.
 A logical caller can infer the type of a fresh destination on either
 side of the group. For read-only and value inputs,
 [`widened_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)

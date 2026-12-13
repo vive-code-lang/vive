@@ -204,10 +204,12 @@ def frameNames (args : List FrameActual) := args.mapIdx fun i a => match a.value
     | some name => name.text
     | none => toString i
 
-def frameResidents (site : Token) (args : List FrameActual) (slots : List Source.Formal)
+def frameResidents (site : Token) (args : List FrameActual) (fields : List Source.Field)
     (views : Callables.InputViews) (cursor : Cursor) : List FrameActual := Id.run do
-  let args := if args.length == slots.length then
-      args.zipWith (fun a f => a.contextual cursor site.toSite views f) slots else args
+  unless args.length == fields.length do return args
+  let args := args.zipWith (fun a field => match field with
+    | .slot f => a.contextual cursor site.toSite views f
+    | _ => a) fields
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg

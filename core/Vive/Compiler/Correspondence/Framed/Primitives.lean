@@ -81,9 +81,10 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
 def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame : CallFrame)
-    (edge : Continuation) (kind := "call") : Read Unit := do
+    (edge : Continuation) (kind := "call") (complete := false) : Read Unit := do
   let first ← checkpoint site
-  effect site kind (callee.target.text :: "with" :: frame.row) edge
+  let places := if complete then frame.row else frame.signature.frame.formals.map frame.slot
+  effect site kind (callee.target.text :: "with" :: places) edge
   let last ← checkpoint site
   let direct (fs : List Source.Formal) (position : String) :=
     let actions := fs.map fun f =>
@@ -96,7 +97,15 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
   let results := direct callee.signature.successResults accepted
   let failure? := refused?.map (direct callee.signature.failureResults)
   let ctx ← read
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx callee.signature.frame)
+  let c := callee.signature
+  let symbol := callee.symbol ctx
+  -- Result and grant positions refer to the expanded physical frame.
+  let sig ← if Frontend.Layouts.grouped c.frame then do
+      let frames ← liftM (Frontend.Layouts.frames ctx.source.layouts)
+      let (p,_) ← liftM (Frontend.Layouts.groups frames (c.origin.file.getD "") ⟨symbol,c.frame,false⟩)
+      pure p.frame
+    else pure c.frame
+  let plan := InvocationPlan.mk callee.written symbol (callee.workerSignature ctx sig)
     args results failure? first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
@@ -114,7 +123,7 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let frame ← match outputs? with
     | none => CallFrame.prepare site callee.signature args.val.row none none []
     | some outputs => CallFrame.physical site callee.signature row outputs
-  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind)
+  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome)
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)
     (parent? : Option Surface.Expr := none) :=
@@ -279,27 +288,30 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   if !worker && op.selections?.isNone && !op.operands.any (fun n => n != ".." && n.contains '.') then return none
   let some c ← callee? op.callee | return none
   unless c.receiver.isNone do return none
-  let some fs := c.signature.layout.slots? | return none
+  let fs := c.signature.frame.entry
   let written := op.selections?.getD (op.operands.map .place)
-  let xs ← liftM (forwarded written (fs.map fun f => .place f.name) Windows.key)
+  let xs ← liftM (forwarded written (fs.map fun f => .place (Surface.Frame.frameKey f)) Windows.key)
   unless fs.length == xs.length do return none
   let slots ← (fs.zip xs).mapM fun (f,x) => do
-    let parent? ← if f.live then grantedParent? site x else pure none
+    let parent? ← if Surface.Frame.requiredPlace f then grantedParent? site x else pure none
     return (f,x,parent?)
   let calls := (← read).calls
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
-  let selected := slots.any fun (f,x,r) => r.isSome || (x matches .resident ..) ||
-    ((x matches .window ..) && localWindow calls f)
+  let selected := slots.any fun (field,x,r) => r.isSome || (x matches .resident ..) ||
+    match field,x with | .slot f, .window .. => localWindow calls f | _,_ => false
   unless separate || selected || Windows.mayEdit xs do return none
   let mut inputs := #[]
   let mut outputs := #[]
   let mut places := []
-  for (f,x,parent?) in slots do
-    if let .place key := x then places := (f.name,key) :: places
-    if f.live then inputs := inputs.push (c.inputAt site f x parent?)
-    else
-      let .place key := x | throw "expected a result place"
-      outputs := outputs.push (f.name,key)
+  for (field,x,parent?) in slots do
+    let role := Surface.Frame.frameKey field
+    if let .place key := x then places := (role,key) :: places
+    if let .slot f := field then
+      if f.live then
+        inputs := inputs.push (c.inputAt site f x parent?)
+        continue
+    let .place key := x | throw "expected a result place or group"
+    outputs := outputs.push (role,key)
   return some ⟨c,inputs.toList,places,outputs.toList⟩
 
 def readOperation (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do

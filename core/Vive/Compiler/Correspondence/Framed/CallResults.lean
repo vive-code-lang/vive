@@ -53,11 +53,13 @@ structure CallFrame where
 def CallFrame.slot (cs : CallFrame) (f : Source.Formal) :=
   ((if f.live then cs.inputs else cs.vacant).lookup f.name).get!
 
-def CallFrame.row (cs : CallFrame) := cs.signature.frame.formals.map cs.slot
+def CallFrame.row (cs : CallFrame) := cs.signature.frame.entry.map fun
+  | .slot f => cs.slot f
+  | .group n | .capability n => (cs.vacant.lookup n).get!
 
 /-- The key at each occupied position selects its evaluated input.
     A vacant position uses the result storage with the same formal name. -/
-theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame.formals[i]? = some f)
+theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame.entry[i]? = some (.slot f))
     (found : (if f.live then cs.inputs else cs.vacant).lookup f.name = some place) :
     cs.row[i]? = some place := by
   simp [CallFrame.row, formal, CallFrame.slot, found]

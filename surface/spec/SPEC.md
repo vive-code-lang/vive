@@ -1354,6 +1354,11 @@ after the range override them. For example,
 `code` to `status`. A named storage group occupies one position.
 For `echo(item, %State, answer)`, [`invoke echo(input, .., answer: echoed)?`](../../core/tests/integration/source_forms/frame_places/inputs.py)
 forwards `%State` and writes the answer to `echoed`.
+In a complete frame, individual inputs also accept expressions,
+windows and explicit modes alongside groups and capabilities.
+For example, `invoke score(%State, values[..1], edit total, seed +% 1, first)?`
+lends the first element of `values`, edits `total` and writes `first`.
+The same positions apply to joined workers.
 A bare range forwards required places and uses declared defaults for optional inputs.
 A record or literal range supplies live inputs by the same rules as in
 a logical call, including nested projections, borrows and fresh typed

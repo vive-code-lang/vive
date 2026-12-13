@@ -200,10 +200,10 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (known : Option F
       | .error why => .error why rest
       | .ok (actual,_) =>
         let names := Frame.frameNames actual
-        let inputs := layout.slots?.elim actual fun slots => Frame.frameResidents site actual slots ctx.views cursor
+        let inputs := Frame.frameResidents site actual layout.callee.frame.entry ctx.views cursor
         let args := inputs.map (·.value)
         .ok (names, if args.all (· matches .place ..) then none else some args) rest
-    else if written.any (·.label?.isSome) then .error "expected a visible, expanded signature" rest
+    else if written.any (·.label?.isSome) then .error "expected a visible signature" rest
     else
       let args := written.map (·.value)
       if args.all (· matches .place ..) then .ok (Frame.frameNames written, none) rest
