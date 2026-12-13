@@ -75,7 +75,9 @@ def InputKey.line : Core.Line → Json
   | row => toJson row
 
 def InputKey.slot : Core.Slot → Json
-  | {name, ty, live} => Json.arr #[toJson name, toJson ty, toJson live]
+  | {name, ty, brand, live} =>
+    let row := #[toJson name, toJson ty, toJson live]
+    .arr (brand.elim row fun b => row ++ #[toJson b.frame, toJson b.index, toJson b.owner])
   | s => toJson s
 
 /-- A plain memo header omits only fields fixed by the defaults below.

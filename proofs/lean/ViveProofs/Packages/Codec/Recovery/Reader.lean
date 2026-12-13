@@ -16,10 +16,14 @@ def readRow (j : Json) : Result Line :=
   else fromJson? j
 
 def readSlot (j : Json) : Result Slot :=
-  if j.getArr?.isOk then do
-    return {name := ← j.getArrVal? 0 >>= fromJson?, ty := ← j.getArrVal? 1 >>= fromJson?,
-            live := ← j.getArrVal? 2 >>= fromJson?}
-  else fromJson? j
+  match j with
+  | .arr _ => do
+    let get := j.getArrVal?
+    let brand : Option IR.FieldIdentity ← match get 3 with
+      | .error _ => pure none
+      | .ok frame => do pure (some ⟨← fromJson? frame, ← get 4 >>= fromJson?, ← get 5 >>= fromJson?⟩)
+    return {name := ← get 0 >>= fromJson?, ty := ← get 1 >>= fromJson?, live := ← get 2 >>= fromJson?, brand}
+  | _ => fromJson? j
 
 def readHeader (j : Json) : Result Proc :=
   if j.getArr?.isOk then do

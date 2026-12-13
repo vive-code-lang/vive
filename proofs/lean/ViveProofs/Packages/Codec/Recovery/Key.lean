@@ -24,10 +24,9 @@ private theorem plain_row (l : Line) : readRow (InputKey.line l) = .ok (text l) 
 private theorem plain_slot (s : Slot) : readSlot (InputKey.slot s) = .ok s := by
   unfold InputKey.slot
   split
-  · rename_i n ty live
-    change (do return {name := ← fromJson? (toJson n), ty := ← fromJson? (toJson ty),
-                        live := ← fromJson? (toJson live) : Slot}) = _
-    rw [Roundtrip.restored, Roundtrip.restored, Roundtrip.restored]; rfl
+  · rename_i n ty brand live
+    cases brand <;>
+      simp [readSlot, Json.getArrVal?, Json.getArr?, pure, Except.pure, bind, Except.bind, Roundtrip.restored]
   · exact Roundtrip.restored s
 
 private theorem plain_wire (l : Line) : InputKey.line (text l) = InputKey.line l := by
