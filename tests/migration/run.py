@@ -87,7 +87,7 @@ def packed_family(path, draft, vive):
     path.write_text(family + "instantiate Read both\nfn main():word\n"
                     "  data:u8[4] := [1 2 3 4]\n  return both(data[..], 1)?\n")
     assert main(args, draft=draft, vive=vive) == 0
-    assert run(vive, "run", path, "--entry", "main")["value"] == 0x0302 + 0x0203
+    assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
 
 def check(draft, vive):
@@ -111,7 +111,7 @@ def check(draft, vive):
                         raise RuntimeError(f"{name} needs migration review")
                     options = []
                 result = run(compiler, "run", path, "--entry", "main", *options)
-                assert result["status"] == "ok" and result["value"] == word, (name, result)
+                assert result["status"] == "ok" and result["value" if compiler == old else "result"] == word, (name, result)
                 run(compiler, "build", path, "-o", binary, "--entry", "main", *options)
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
