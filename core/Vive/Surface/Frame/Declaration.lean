@@ -27,15 +27,12 @@ def formalSlots (mode : Source.SlotMode) : Parse (List Source.Field) := do
   let ty ← Logical.typeWord [",",")"]
   return names.toList.map fun (name,vacant) => Source.Signature.typed name ty vacant mode
 
-/-- A field named after a marker keeps its own spelling when the
-    next token gives it a type, vacancy or delimiter. -/
-def formalMode? (word next : String) : Option Source.SlotMode :=
-  if ["?",":",",",")"].contains next then none else Source.SlotMode.marker? word
-
 def formalFields : Parse (List Source.Field) := do
-  let mode := formalMode? (← Surface.peek).text (← Surface.peekAt 1).text
-  if mode.isSome then discard Surface.take
-  formalSlots (mode.getD .place)
+  let lead ← Surface.peek
+  let role ← Logical.parameterMode .inputs
+  if role == "take" then
+    Surface.syntaxError lead "exit masks or frame states determine custody. Omit 'take' or write `take` to name the input"
+  formalSlots (Logical.slotMode role (role == "view"))
 
 def readFormals : Parse (List Source.Field) := do
   return (← Surface.Parser.parens formalFields).toList.flatten

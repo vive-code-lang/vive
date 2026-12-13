@@ -399,6 +399,26 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_modes_in_shared_frame_states(self):
+        source = """frame Stage count:word
+  expose count
+
+signature Add(view `read` n:word, %Stage)
+proc add:Add
+  count = count +% read +% n
+
+pub fn caller(read:word) -> a b c:word
+  n := 17
+  count := 3
+  invoke add(..)?
+  return count, read, n
+"""
+        assert observe(self.export(source, [WORD]), 22) == (42, 22, 17)
+        for old, new, why in [("count =", "n =", "requires edit"),
+                              ("view", "take", "determine custody"), ("view", "read", "use 'view'")]:
+            self.source.write_text(source.replace(old, new))
+            self.assert_rejected([VIVE, "check", self.source], why)
+
     def test_commas_end_physical_slot_groups(self):
         fn = self.export("""proc choose(low, val, n:u8, edit spare:word, err:word) ok(low:u8, val, n, spare, err) err(=)
   low, val = n, spare

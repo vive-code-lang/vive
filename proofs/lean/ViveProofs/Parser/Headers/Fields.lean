@@ -26,13 +26,13 @@ theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
 
 theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
 
-def hasMode (s : Cursor) := Name (token s 1).operandName.unquoted.text true ∧ (token s).text ∈ ["edit","take","val","view"]
+def hasMode (s : Cursor) := (token s).text ∈ ["edit","take","val","view","read"] ∧ Name (token s 1).operandName.unquoted.text true
 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
   | .places | .roles | .results _ | .suffix _ => m = "" ∧ t = s
   | .inputs =>
-    (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
+    (hasMode s ∧ (token s).text ≠ "read" ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
 
 theorem mode_iff : Reads (parameterMode part) s m t ↔ mode part s m t := by
   cases part with
@@ -45,9 +45,13 @@ theorem mode.span (h : mode part s m t) : Span s t := by
   cases part with
   | places | roles | results | suffix => rw [h.2]; exact .refl
   | inputs =>
-    rcases h with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
+    rcases h with ⟨_,_,_,rfl⟩ | ⟨_,_,rfl⟩
     · exact .advance
     · exact .refl
+
+def slotRole (role : String) (readOnly : Bool) : Vive.Source.SlotMode :=
+  if readOnly then .read
+  else if role == "val" then .value else if role == "edit" then .edit else .place
 
 def further (stop : List String) (s : Cursor) := (token s).text ∉ ":" :: "," :: stop
 

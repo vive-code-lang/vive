@@ -5,8 +5,8 @@ private fn add(total a b, edit x y)
   y += b
   total += 10 * x + y
 
-pub fn relay(a b:word, edit total x y:word)
-  add(edit total, a, b, edit x, edit y)?
+pub fn relay(read b:word, edit total x y:word)
+  add(edit total, read, b, edit x, edit y)?
 
 pub fn main():word
   total := 0

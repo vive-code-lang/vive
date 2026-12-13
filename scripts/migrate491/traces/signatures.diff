@@ -54,7 +54,7 @@
  import Vive.Source.Signature.ResultTypes
  import Vive.Source.Signature
  import Vive.Surface.Frame.Operands.Words
-@@ -78,7 +79,32 @@
+@@ -78,7 +79,35 @@
    return (← formalSlots).map (mode.getD .place, ·)
  
  def readFormals : Parse (List (Source.SlotMode × String)) := do
@@ -74,13 +74,16 @@
 +  for (slots,first,next) in groups do
 +    if carrying && slots.length > 1 then
 +      edit first ((slots.head!.2.dropWhile (· != ':')) ++ ",")
++    else if slots.head!.1 == .read then edit first "view"
++    else if ["view","take"].contains first.text then edit first ("`" ++ first.text ++ "`")
 +    if let [(mode,slot)] := slots then
 +      let bare := !slot.contains ':' && !slot.startsWith "@" && !slot.startsWith "%"
 +      if slot == "-" then edit first ""
 +      else if next.text == "," && (slot == "val" || (typed && bare)) then
 +        edit next " "
 +        let marker := (Source.SlotMode.marker? slot).isSome
-+        if marker && first.text != slot then edit first slot
++        let lead := if slot == "read" then "view" else slot
++        if marker && first.text != lead then edit first lead
 +        carrying := carrying || marker || mode != .place
 +        continue
 +    carrying := false
@@ -88,3 +91,14 @@
  
  open scoped Pass.Recursion in
  def bracedBody (name : String) : Parse (Array Token) := do
+--- a/core/Vive/Surface/Frame/Logical/Parameters.lean
++++ b/core/Vive/Surface/Frame/Logical/Parameters.lean
+@@ -44,4 +44,8 @@
+     if ← Surface.accept "?" then return "out"
+     let next := (← Surface.peekAt 1).text
++    let first ← Surface.peek
++    if first.text == "read" && Identifier.valid next true then
++      let row := Lean.Json.arr #[.str "slot_join",Lean.toJson ((← get).path,first.line,first.column),.str "`read`"]
++      dbg_trace ("VIVE491 " ++ row.compress)
+     if (Identifier.valid next || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
+       return (← Surface.take).text

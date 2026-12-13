@@ -274,8 +274,8 @@ A physical invocation supplies its full frame. In an indented `proc` with explic
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
 `?` on each vacant typed slot. A bare name on its own reserves an
-untyped slot. In `(out, read n:word) ok(=, out:word) err(=)`, success
-fills `out` with a word. `read x y:word` requires the procedure and
+untyped slot. In `(out, view n:word) ok(=, out:word) err(=)`, success
+fills `out` with a word. `view x y:word` requires the procedure and
 its callees to leave both input words unwritten. Use `edit state:State`
 to update a retained object in the caller’s storage.
 With `ok(=, low, high) err(=, low)`, assign `low, high = x, y` and

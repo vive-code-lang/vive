@@ -18,7 +18,7 @@ pub fn byte_copy src:bytes dst -> count:word
   invoke byte_copy_bulk src dst count ?
 
 # Copy equal-size windows. Check both ranges before changing the destination.
-pub fn byte_copy_range src:bytes dst, read write count:word
+pub fn byte_copy_range src:bytes dst, `read` write count:word
   expand CopyScalarWindow src dst read write count
     return
   byte_copy_bulk(src[read,count], edit dst[write,count])?

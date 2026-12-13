@@ -27,6 +27,7 @@ LINE_RULES = (builtins, interfaces, loops, native, policies, products, signature
 
 
 def rewrite(src, module):
+    signatures.input_groups(src)
     if src.braced:
         return values.rewrite(src, module)
     braced.indented(src)

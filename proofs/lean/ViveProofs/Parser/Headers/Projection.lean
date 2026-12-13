@@ -51,13 +51,13 @@ def ReadOnly (p : Ports) (f : Signature) (i : Nat) :=
 
 private theorem slot_mode (h : Schema.slot s x vacant = .slot f) :
     f.name = x.name ∧ (f.mode = .read ↔ vacant = false ∧ x.mode.isEmpty) := by
-  unfold Schema.slot at h
+  unfold Schema.slot Vive.Surface.Frame.Logical.slotMode at h
   cases h
   cases vacant <;> cases empty : x.mode.isEmpty <;>
     by_cases val : x.mode = "val" <;> by_cases edit : x.mode = "edit" <;> simp [empty,val,edit]
 
 theorem edit_slot (h : Schema.slot s x vacant = .slot f) : f.mode = .edit ↔ x.mode = "edit" := by
-  unfold Schema.slot at h
+  unfold Schema.slot Vive.Surface.Frame.Logical.slotMode at h
   cases h
   by_cases edit : x.mode = "edit"
   · simp [edit,show "edit".isEmpty = false by decide]

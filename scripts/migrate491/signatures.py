@@ -80,6 +80,25 @@ def _unexpanded(row, index, name):
                       any(t.text == "?" for t in row[:arrow]))}
 
 
+def input_groups(src):
+    """Preserve contextual role names and the slots reached by a draft mode."""
+    joins = dict(src.trace("slot_join"))
+    if not joins:
+        return
+    for i, t in enumerate(src.tokens):
+        text = joins.get(t.start)
+        if text is None:
+            continue
+        start, end = t.start, t.end
+        if text.startswith(":"):
+            next_ = src.tokens[i + 1]
+            start = end = next_.end if next_.text == "?" else t.end
+        elif text == " ":
+            while src.text[end:end + 1].isspace():
+                end += 1
+        src.replace(start, end, text)
+
+
 def headers(src):
     """Return authored declarations, including generated rows only once."""
     if src.braced:

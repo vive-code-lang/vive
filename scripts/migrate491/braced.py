@@ -72,25 +72,6 @@ def declarations(tokens):
         yield tokens[first:]
 
 
-def physical_groups(src):
-    """An inherited mode reached only the first typed name after a draft comma."""
-    joins = dict(src.trace("slot_join"))
-    if not joins:
-        return
-    for i, t in enumerate(src.tokens):
-        text = joins.get(t.start)
-        if text is None:
-            continue
-        start, end = t.start, t.end
-        if text.startswith(":"):
-            next_ = src.tokens[i + 1]
-            start = end = next_.end if next_.text == "?" else t.end
-        elif text == " ":
-            while src.text[end:end + 1].isspace():
-                end += 1
-        src.replace(start, end, text)
-
-
 def align_declaration(src, start):
     left = start
     while left and src.text[left - 1] in " \t":

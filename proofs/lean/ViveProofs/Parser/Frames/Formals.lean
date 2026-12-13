@@ -1,63 +1,36 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Frames.Slots
-import ViveProofs.CoreSyntax.Header.Typed
 
-/-! A slot mode is contextual. A type, vacancy or separator keeps a
-    place named val, read or edit from being interpreted as a mode. -/
+/-! An indented physical header uses the ordinary input modes.
+    Custody is determined by the exit masks or frame states. -/
 namespace ViveProofs.Parser.Frames
-open Vive.Source (SlotMode Field)
+open Vive.Source (Field)
 open Vive.Surface (Cursor)
-open Vive.Surface.Frame (formalFields readFormals formalSlots formalMode?)
+open Vive.Surface.Frame (formalFields readFormals)
 
-def Marked (s : Cursor) (mode : SlotMode) :=
-  CoreSyntax.Header.Marker (token s).text mode ∧ (token s 1).text ∉ ["?",":",",",")"]
-
-private def marker (s : Cursor) := formalMode? (token s).text (token s 1).text
-
-private theorem some_iff : marker s = some mode ↔ Marked s mode := by
-  unfold marker formalMode? Marked
-  split <;> simp_all [CoreSyntax.Header.marker_iff]
-
-private theorem none_iff : marker s = none ↔ ¬∃ mode, Marked s mode := by
-  simp only [←some_iff]
-  cases marker s <;> simp
-
-inductive Formal (s : Cursor) : List Field → Cursor → Prop
-  | plain (no : ¬∃ mode, Marked s mode) (slots : Slots .place s fs t) : Formal s fs t
-  | marked (key : Marked s mode) (slots : Slots mode (advance s) fs t) : Formal s fs t
-
-theorem Marked.live (h : Marked s mode) (live : Live s) : Live (advance s) := by
-  apply live.take
-  have key := h.1
-  generalize e : (token s).text = w at key
-  cases key <;> simp [e]
-
-private theorem raw (lead : marker s = opt) :
-    Reads formalFields s fs t ↔ Slots (opt.getD .place) (if opt.isSome then advance s else s) fs t := by
-  unfold marker at lead
-  cases opt <;> simp [formalFields,reads_ite,lead,slots_iff,and_assoc,exists_and_left]
-
-theorem Formal.read (h : Formal s xs t) : Reads formalFields s xs t := by
-  cases h with
-  | plain no slots => exact (raw (none_iff.mpr no)).mpr slots
-  | marked key slots => exact (raw (some_iff.mpr key)).mpr slots
-
-theorem Formal.span (h : Formal s xs t) : Span s t := by
-  cases h with
-  | plain _ fields => exact fields.span
-  | marked _ fields => exact Span.advance.trans fields.span
+def Formal (s : Cursor) (fields : List Field) (t : Cursor) :=
+  ∃ role u, Headers.mode .inputs s role u ∧ role ≠ "take" ∧
+    Slots (Headers.slotRole role (role == "view")) u fields t
 
 theorem formal_iff : Reads formalFields s xs t ↔ Formal s xs t := by
-  refine ⟨?_,Formal.read⟩
-  intro read
-  cases m : marker s
-  · exact .plain (none_iff.mp m) ((raw m).mp read)
-  · exact .marked (some_iff.mp m) ((raw m).mp read)
+  simp [formalFields,Headers.mode_iff,slots_iff,reads_ite,Formal,Vive.Surface.Frame.Logical.slotMode,
+    Headers.slotRole,and_assoc,exists_and_left]
+
+theorem Formal.read (h : Formal s xs t) : Reads formalFields s xs t :=
+  formal_iff.mpr h
+
+theorem Formal.span (h : Formal s xs t) : Span s t := by
+  obtain ⟨_,_,mark,_,fields⟩ := h
+  exact mark.span.trans fields.span
 
 theorem Formal.live (h : Formal s xs t) (start : Live s) : Live t := by
-  cases h with
-  | plain _ slots => exact slots.live start
-  | marked key slots => exact slots.live (key.live start)
+  obtain ⟨_,_,mark,_,fields⟩ := h
+  apply fields.live
+  rcases mark with ⟨key,_,_,rfl⟩ | ⟨_,_,rfl⟩
+  · apply start.take
+    intro e
+    simp [Headers.hasMode,e] at key
+  · exact start
 
 def Formals (s : Cursor) (fields : List Field) (t : Cursor) :=
   ∃ xs, Parens Formal s xs t ∧ xs.flatten = fields

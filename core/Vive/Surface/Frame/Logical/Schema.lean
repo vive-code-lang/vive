@@ -104,9 +104,7 @@ abbrev annotation (s : Schema) (p : Parameter) := resolveType s.known p
 def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
   let ty := s.annotation p
   let inferred := ty == "vacant" && p.name != anonymousResult
-  let mode := if !vacant && p.mode.isEmpty then .read
-    else if p.mode == "val" then .value
-    else if p.mode == "edit" then .edit else .place
+  let mode := slotMode p.mode (!vacant && p.mode.isEmpty)
   .slot {name := p.name, type := if inferred then none else some ty,
          live := !vacant && !inferred, mode}
 

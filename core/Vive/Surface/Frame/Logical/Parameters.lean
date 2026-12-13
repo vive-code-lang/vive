@@ -31,10 +31,17 @@ def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String
 def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
+    let lead ← Surface.peek
     let next := symbolText (← Surface.peekAt 1).operandName
-    if Identifier.valid next true && ["edit","take","val","view"].contains (← Surface.peek).text then
+    if ["edit","take","val","view","read"].contains lead.text && Identifier.valid next true then
+      if lead.text == "read" then
+        Surface.syntaxError lead "use 'view' for read-only access or `read` to name the input"
       return (← Surface.take).text
     return ""
+
+def slotMode (role : String) (readOnly : Bool) : Source.SlotMode :=
+  if readOnly then .read
+  else if role == "val" then .value else if role == "edit" then .edit else .place
 
 @[specialize] def parameterNamesWith (stop : List String) (read : Parse α) : Parse (List α) := do
   let first ← read

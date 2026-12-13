@@ -119,8 +119,7 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
 /-- Named places use the physical slot rule, including its marker for
     inferred storage. An anonymous result always has a declared type. -/
 def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :=
-  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read
-    else if p.mode == "val" then .value else if p.mode == "edit" then .edit else .place
+  let mode := slotRole p.mode (!vacant && p.mode.isEmpty)
   if p.name = anonymousResult then
     .slot ⟨p.name, some (s.annotation p), !vacant, mode, none⟩
   else CoreSyntax.Header.typed p.name (s.annotation p) vacant mode
@@ -128,7 +127,7 @@ def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :
 theorem slot_typed : s.slot p vacant = portField s p vacant := by
   by_cases anon : p.name = anonymousResult <;>
     by_cases inferred : s.annotation p = "vacant" <;>
-    simp [Schema.slot,portField,CoreSyntax.Header.typed,anon,inferred]
+    simp [Schema.slot,portField,slotRole,Vive.Surface.Frame.Logical.slotMode,CoreSyntax.Header.typed,anon,inferred]
 
 /-- The typed entry includes every new output as vacant. Retained inputs
     precede the ordered results of each exit when a take prevents inheritance. -/

@@ -148,9 +148,9 @@ theorem mode.allowed (h : mode part s m t) :
     split
     · simp [permitted]
     simp only [mode] at h
-    rcases h with ⟨active,rfl,_⟩ | ⟨_,rfl,_⟩
-    · have marker := active.2
-      simp [permitted,shared] at marker ⊢
+    rcases h with ⟨active,valid,rfl,_⟩ | ⟨_,rfl,_⟩
+    · have marker := active.1
+      simp [permitted,shared,valid] at marker ⊢
       exact Or.inr (Or.inr marker)
     · simp [permitted]
 

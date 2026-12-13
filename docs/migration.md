@@ -145,7 +145,9 @@ Raw instruction blocks keep `return ok` and `return err`.
 Some draft commas let a type or mode extend to another name. The patch
 keeps `low? high?:word` together if both slots were words. It writes
 `val x:word, shift:word` when the draft copied `x` and updated `shift`
-in place. An empty entry written as `(-)` becomes `()`.
+in place. An empty entry written as `(-)` becomes `()`. In an indented
+header, the draft's read-only mode becomes `view`. A literal name such as
+`read` before another input gets backticks. Raw Core keeps `read`.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. A file reached again through a sibling import keeps the provider selection of the original caller. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
