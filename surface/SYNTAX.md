@@ -147,7 +147,9 @@ refusal. Under `places: word`, write `! tag, code:u8` if a fresh `tag`
 should take the default word type.
 
 Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
-is required. Both words default to one. A type, default, field selection
+is required. Both `mix(b)?` and `invoke mix(b)?` pass one for each word.
+If a result place follows the optional inputs, name it to skip them.
+A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
 

@@ -105,13 +105,12 @@ theorem suffix_ordered {args pre post : List α} {fields : List β}
 
 /-- The positional prefix is unchanged. Remaining operands come from
     the ordered labels or the declaration's defaults. -/
-theorem declared_ordered {args pre post : List Expr} {fields : List β}
-    (front : args.span (fun a => (namedArgument? a).isNone) = (pre,post))
-    (ran : declaredOperands kind site defaults fields key args id (fun _ e => e) id label = .ok out) :
+theorem declared_ordered {args pre post : List α} {fields : List β}
+    (front : args.span (fun a => (named a).isNone) = (pre,post))
+    (ran : declaredOperands kind site defaults fields key args named literal label = .ok out) :
     ∃ ys, out = pre ++ ys ∧
-      Aligned (label ∘ key) (fun f => ((Std.HashMap.ofList defaults)[key f]?).map (defaultLiteral site))
-        (fields.drop pre.length) (post.filterMap namedArgument?) ys := by
-  simp [declaredOperands] at ran
-  exact suffix_ordered front ran
+      Aligned (label ∘ key) (fun f => defaults[key f]?.map (literal ∘ defaultLiteral site))
+        (fields.drop pre.length) (post.filterMap named) ys :=
+  suffix_ordered front ran
 
 end ViveProofs.Parser.Ranges

@@ -23,6 +23,13 @@ pub fn status(x:word) -> value:word
     return value
   return value +% 1
 
+fn charge(edit balance:word, fee:u8=7)
+  balance += word(fee)
+pub fn charged(fee:word):word
+  balance := fee
+  invoke charge(balance)?
+  return balance
+
 record Meter value:word derive copy forget
 fn Meter_read(edit meter:Meter, n:word, step:word=2) -> value:word ! code:word
   meter.value += n
@@ -36,7 +43,9 @@ pub fn measured(n:word) -> out:word
     return first + second
   return code
 """)
-    run_cases(path, named=[(0, 9), (4, 19)], measured=[(0, 9), (4, 82)], status=[(0, 8), (4, 7)])
+    run_cases(path, named=[(0, 9), (4, 19)], measured=[(0, 9), (4, 82)],
+              status=[(0, 8), (4, 7)], charged=[(300, 307)])
+    check_framed(path, 'charged')
     check_framed(path, 'status')
     check_framed(path, 'named')
     check_framed(path, 'measured')

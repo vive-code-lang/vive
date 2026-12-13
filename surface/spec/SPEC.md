@@ -192,7 +192,9 @@ given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same
 range as `delta:i8=-1`. Required and defaulted groups can appear in
 any order. Positional arguments bind consecutive inputs starting at
 the first. Name a later input to skip an earlier default. Every skipped
-or trailing input without an argument must have a default.
+or trailing input without an argument must have a default. This rule
+also applies to `invoke`. A vacant destination requires a place even
+when the callee declares a default value for that result.
 With bare `..`, required inputs take the caller’s visible places by
 public path. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.

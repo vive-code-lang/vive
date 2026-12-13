@@ -14,6 +14,9 @@ def inputLabels (target : Option Source.LogicalCall) : Std.HashMap String String
 
 def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD slot slot
 
+def inputDefaults (target : Option Source.LogicalCall) :=
+  Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
+
 def operandPath? (src : Expr) : Option String :=
   if let some t := src.bareName? then some t.text
   else match src with
@@ -58,16 +61,16 @@ inductive ArgumentForm where
     if (namedArgument? e).isSome then form := .named
   return form
 
-/-- Bind a positional prefix and an ordered named suffix. Only a declared
-    literal can fill an omitted position. No lookup in the caller occurs. -/
-def declaredOperands (kind : String) (site : Site) (defaults : List (String × Int))
-    (fields : List β) (key : β → String) (args : List α)
-    (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) (label : String → String := id) :
-    Except String (List α) := do
-  let values := Std.HashMap.ofList defaults
-  let named := fun a => (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
+def labeledOperand? (expr : α → Expr) (unlabel : α → Expr → α) (a : α) :=
+  (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
+
+/-- Logical inputs, frame places and record fields use the same suffix.
+    Only a declared literal can fill an omitted position. -/
+def declaredOperands (kind : String) (site : Site) (defaults : Std.HashMap String Int)
+    (fields : List β) (key : β → String) (args : List α) (named : α → Option (Token × α))
+    (literal : Expr → α) (label : String → String := id) : Except String (List α) :=
   namedSuffix kind fields (label ∘ key) args named fun f =>
-    values[key f]?.map fun n => literal (defaultLiteral site n)
+    defaults[key f]?.map (literal ∘ defaultLiteral site)
 
 def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)
@@ -76,7 +79,7 @@ def constructorOperands (site : Site) (defaults : List (String × Int))
   let form := argumentForm args expr
   if form matches .forwarded then return args
   if (form matches .positional) && (defaults.isEmpty || args.length ≥ fields.length) then return args
-  declaredOperands "record field" site defaults fields Prod.fst args expr unlabel literal
+  declaredOperands "record field" site (.ofList defaults) fields Prod.fst args (labeledOperand? expr unlabel) literal
 
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/
@@ -89,8 +92,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let group := fun a => groupSource? scope (range a)
   unless args.any (fun a => (group a).isSome) do return args
   let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
-  let declared := (target.bind (·.defaults?)).getD []
-  let defaults := Std.HashMap.ofList declared
+  let defaults := inputDefaults target
   let named := fun a => namedArgument? (term a)
   let fixedGroups := completeFrame || (args.filter fun a => (range a).isSome).length > 1
   let width := fun a => if fixedGroups then (group a).bind (fun r => scope.widths[r]?) else none
@@ -112,7 +114,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
     let (labels,rest) := if (range a).isSome then tail.span fun arg => (named arg).isSome else ([],tail)
     let n := if (range a).isSome then (width a).getD gap else 1
     if let some root := group a then
-      let overrides := labels.filterMap fun attr => (named attr).map fun (label,e) => (label,setTerm attr e)
+      let overrides := labels.filterMap (labeledOperand? term setTerm)
       let qualified := Std.HashSet.ofList (overrides.filterMap fun (label,_) =>
         if label.text.contains '.' then some label.text else none)
       let memberKey := fun f => Id.run do
@@ -141,8 +143,8 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
         let trailing := labels.drop within.length ++ rest
         if trailing.any (fun arg => (named arg).isSome) then
           let kind := if completeFrame then "frame place" else "input"
-          let suffix ← declaredOperands kind (term a).site declared (slots.drop n) key
-            trailing term setTerm (fun e => place e "") (inputLabel (inputLabels target))
+          let suffix ← declaredOperands kind (term a).site defaults (slots.drop n) key
+            trailing (labeledOperand? term setTerm) (fun e => place e "") (inputLabel (inputLabels target))
           return result.toList ++ suffix
     else
       result := result.push a ++ labels.toArray

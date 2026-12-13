@@ -10,9 +10,6 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
-def inputDefaults (target : Option Source.LogicalCall) :=
-  Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
-
 /-- Resolve the published path of each role before evaluating any operand.
     A qualified input occupies one slot but can name several nested fields. -/
 def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
@@ -116,12 +113,12 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) (views 
 private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) (views : Callables.InputViews) :
     Compile (List FrameActual) := do
   if args.any FrameActual.range then return ← forwardFrame site args c views
-  unless args.any (·.label?.isSome) do return args
   let fields := c.frame.formals
-  let defaults := inputDefaults c.frame.logical
-  let names := inputLabels c.frame.logical
-  let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.input ∘ defaultLiteral site.toSite)
-  match namedSuffix "frame place" fields (fun f => inputLabel names f.name) args FrameActual.named? supply with
+  let roles := c.frame.logical
+  unless args.any (·.label?.isSome) || ((roles.bind (·.defaults?)).isSome && args.length < fields.length) do
+    return args
+  match declaredOperands "frame place" site.toSite (inputDefaults roles) fields (·.name)
+      args FrameActual.named? FrameActual.input (inputLabel (inputLabels roles)) with
   | .ok bound => return bound
   | .error why => problem site why
 
@@ -161,9 +158,9 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
 
 def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source.Formal)
     (args : List α) (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :=
-  let defaults := (callee.frame.logical.bind (·.defaults?)).getD []
-  let names := inputLabels callee.frame.logical
-  declaredOperands "input" site defaults fields (·.name) args expr unlabel literal (inputLabel names)
+  let roles := callee.frame.logical
+  declaredOperands "input" site (inputDefaults roles) fields (·.name) args
+    (labeledOperand? expr unlabel) literal (inputLabel (inputLabels roles))
 
 /-- A full frame inherits each live role's mode. A written loan
     already carries its own marker. -/
