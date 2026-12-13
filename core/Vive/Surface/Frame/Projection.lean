@@ -81,23 +81,23 @@ private partial def RecordShapes.foldLayout (shapes : RecordShapes) (operation t
     (leaf : String → Option α)
     (node : String → String → List String → Option RecordShape →
       (String → Except String α) → Except String α) : Except String α :=
-  visit ty [] []
+  visit ty [] [] []
 where
-  visit (t : String) (env : List (String × (String × Thunk (Except String α))))
+  visit (t : String) (types : List (String × String)) (env : List (String × Thunk (Except String α)))
       (parents : List String) : Except String α := do
-    let concrete := fun arg => if env.isEmpty then pure arg
-      else specializeType (env.map fun (p,v) => (p,v.1)) arg
-    let ty ← concrete t
+    if let some arg := env.lookup t then return ← arg.get
+    let ty ← if types.isEmpty then pure t else specializeType types t
     if let some x := leaf ty then return x
     let (name,args) ← shapes.application t
-    if args.isEmpty then
-      if let some (_,arg) := env.lookup name then return ← arg.get
-    let some shape := shapes.lookup? name | node ty name args none (visit · env parents)
+    if args.isEmpty && name != t then
+      if let some arg := env.lookup name then return ← arg.get
+    let inside := fun a => visit a types env parents
+    let some shape := shapes.lookup? name | node ty name args none inside
     if parents.contains name then throw s!"recursive layout in {operation} for '{ty}'"
     let bindings ← bindTypeArguments name shape.parameters args
-    let next ← bindings.mapM fun (p,a) => do
-      return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
-    node ty name args (some shape) (visit · next (name::parents))
+    let actual ← specializeFields types bindings
+    let next := bindings.map fun (p,a) => (p, Thunk.mk fun _ => inside a)
+    node ty name args (some shape) (visit · actual next (name::parents))
 
 def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
     (factory? : String → Except String (Option String))
