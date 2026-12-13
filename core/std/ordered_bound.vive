@@ -47,5 +47,5 @@ pub fragment OrderedScan syntax ring syntax read syntax storage place data place
   fail
 
 pub family OrderedBound operation ring read storage
-  fn operation<T> edit data edit key:&T limit -> pos
+  fn operation<T> data, key:&T limit -> pos
     expand OrderedScan ring read storage ..

@@ -8,6 +8,6 @@ fn same_windows<T>(rows:T[], first second count:word):word
 
 pub fn demo():word
   rows := [Key(7, 5), Key(7, 9), Key(7, 9)]
-  guard slice_is_sorted(edit rows[..])? != 0
+  guard slice_is_sorted(rows[..])? != 0
   guard same_windows(rows[..], 0, 1, 2)? == 0
   return same_windows(rows[..], 1, 2, 1)?

@@ -514,7 +514,7 @@ namespace deque
       if order == 0 then base += 1
     pack scan base remaining ..
 
-  pub fn partition_answer<T> edit data take pending, before -> scan:DequeSearch<T>@data ! pending
+  pub fn partition_answer<T> data take pending, before -> scan:DequeSearch<T>@data ! pending
     let order:word
     order = if before != 0 then 0 else 2
     invoke search_answer .. ?

@@ -456,15 +456,15 @@ check their order. The windows can overlap and the elements stay in place.
 
 <!-- vive:check -->
 ```vive
-imports std/slice_compare
+import std.slice_compare (slice_equal)
 
-fn same_windows<T> rows:T[] first second count:word -> word
-  slice_equal(rows[first,count], rows[second,count])?
+fn same_windows<T>(rows:T[], first second count:word):word
+  return slice_equal(rows[first,count], rows[second,count])?
 ```
 
 The call infers that `T` supports key equality. Lengths must match and
 the first differing pair ends the comparison. Two empty slices are equal.
-`slice_is_sorted(edit rows[..])?` needs borrowed ordering, which can
+`slice_is_sorted(rows[..])?` needs borrowed ordering, which can
 use just the fields marked `order`. Marking a field for ordering does
 not grant key equality. For prefix, suffix and containment tests, import
 [`slice_match`](slice_match.vive), which also exports both queries.

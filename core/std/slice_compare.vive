@@ -2,7 +2,7 @@
 
 places: word
 
-fn slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back -> same
+fn slice_edge_match<T> open in slice_match.vive data pattern:T[] back -> same
   let a b:&T, equal
   n := data.len
   k := pattern.len
@@ -26,7 +26,7 @@ fn slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back -> sa
   invalid:
   fail
 
-pub fn slice_is_sorted<T>(edit data:T[]) -> sorted
+pub fn slice_is_sorted<T>(data:T[]) -> sorted
   let previous item:&T, order
   len := data.len
   i := 1

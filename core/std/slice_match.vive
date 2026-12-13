@@ -5,10 +5,10 @@ places: word
 
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
-pub fn slice_equal_words(edit data other:word[]) -> same
+pub fn slice_equal_words(data other:word[]) -> same
   slice.eq_words same data other
 
-pub fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
+pub fn slice_contains<T>(data:T[], needle:&T) -> found
   let item:&T, same
   len := data.len
   i := 0
@@ -24,10 +24,10 @@ pub fn slice_contains<T>(edit data:T[], edit needle:&T) -> found
   return 0
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
-  pub fn slice_{kind}_with<T>(edit data pattern:T[]) -> same
+  pub fn slice_{kind}_with<T>(data pattern:T[]) -> same
     invoke slice_edge_match data pattern value same?
 
-fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
+fn slice_strip_edge<T> data pattern:T[] back -> rest:T[]@data
   invoke slice_edge_match .. ?
   guard same == 1
   len := data.len
@@ -37,5 +37,5 @@ fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
   slice.open rest data first len ?
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
-  pub fn slice_strip_{kind}<T>(edit data pattern:T[]) -> rest:T[]@data
+  pub fn slice_strip_{kind}<T>(data pattern:T[]) -> rest:T[]@data
     invoke slice_strip_edge data pattern value rest?

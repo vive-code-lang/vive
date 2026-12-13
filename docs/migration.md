@@ -112,6 +112,10 @@ file that shadowed the SDK keeps its file import.
   `deque_iter_len(view, cursor)?` to read a cursor and
   `deque_iter_next(view, edit cursor)?` to advance it.
   For membership, use `list_contains(&list, &key)?`.
+- Remove `edit` from shared inputs to slice constructors, comparisons
+  and searches, including vector bounds. For example, use
+  `slice_binary_search(rows[..], &key)?`. In a search driven by the
+  caller, pass the original view and move the pending decision.
 - Replace the old order and word helpers with comparisons or a loop over
   the span. For endian reads and writes, preserve the byte width, offset
   and short-input behavior.

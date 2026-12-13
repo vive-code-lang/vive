@@ -706,16 +706,16 @@ pub fn nonempty_blocks(src:bytes width:word): word
         break
   return hits
 
-pub fn locate(val key:word) -> pos found:word
+pub fn locate(key:word) -> pos found:word
   values := [2 5 5 9]
-  return slice_binary_search(edit values[..], &key)?
+  return slice_binary_search(values[..], &key)?
 ```
 
 `first_mark` returns `i,1` on a nonzero byte, else `count,0`. Each reached visit checks `base + i * stride` and the read. `expand Offsets i at count stride` omits base. `expand Grid r c height width` rereads width per row. `break` exits the inner loop.
 
 Scan contiguous windows directly. `Chunks` shortens the last chunk. Nonempty input requires positive width. `expand IndexedChunks n width i first count` adds an ordinal.
 
-Search sorted inputs. `edit values[..]` edits the descriptor over shared elements. `val key` backs `&key`. Check the flag. `locate(5)` gives `1,1` (first equal), `locate(6)` gives `3,0` (insertion point). Use `slice_equal(left[..], right[..])?` from `std.slice_compare`.
+`slice_binary_search` borrows the sorted slice and the query. Check the flag. `locate(5)` gives `1,1` (first equal), `locate(6)` gives `3,0` (insertion point). Use `slice_equal(left[..], right[..])?` from `std.slice_compare`.
 
 ### Sort by a key
 

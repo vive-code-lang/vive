@@ -8,11 +8,11 @@ places data:T[]
 instantiate OrderedBound slice_bound false slice.get data
 
 static for kind value in [lower 1, upper 2]
-  pub fn slice_{kind}_bound<T> edit data edit key:&T -> pos
+  pub fn slice_{kind}_bound<T> data, key:&T -> pos
     invoke slice_bound(.., limit: value)?
 
 # The position is the first equal key or its insertion index.
-pub fn slice_binary_search<T> edit data edit key:&T -> pos found
+pub fn slice_binary_search<T> data, key:&T -> pos found
   let item:&T
   invoke slice_lower_bound .. ?
   if pos < data.len
