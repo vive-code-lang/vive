@@ -39,6 +39,15 @@ python3 bench/map-filter/held_check.py "$out/held" "$PWD"
 
 The [filter comparison](check.py) resolves the six observed workers together in the issuer’s Lake environment. It checks the borrowed key’s address, the probe chain for each remaining entry and the releases in both the original and instrumented runs. Word keys use the high bits of the placement digest. Owner keys use the low bits. The [mandatory-value check](held_check.py) covers an empty map, growth on first insertion and refusal while a value still needs settlement.
 
+The [mandatory-value client](held.vive) keeps an extracted or replaced
+duty alive across a close and a later insertion. The [shared settlement
+helpers](duty.vive) use `map_try_insert`. On refusal they settle the
+offered duty and retain the original residents. The consuming iterator
+transfers each remaining duty for explicit settlement. From the repository root,
+run `./vive run core/bench/map-filter/held.vive held_filter 3 2 1`.
+The result `87` counts all three original duties (1 + 2 + 3), the
+replacement (48) and the later offer (33).
+
 For the registered instruction comparison, follow the [collection setup](../collections/README.md#check-the-operation) and run `python3 bench/map-filter/measure.py . ISSUER OUT/cost` with Clang 18, Clang++ 18 and Valgrind. Use absolute paths for the issuer and output.
 
 The profiler resolves the filter symbol from the emitted interface and

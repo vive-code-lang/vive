@@ -21,6 +21,15 @@ From `core/`, follow the [collection setup](../collections/README.md#check-the-o
 python3 bench/map-mut/check.py "$PWD" "$(mktemp -d)/mutable-map"
 ```
 
+The [mandatory-value client](held.vive) restores the original duty if
+replacement fails. On success it installs the replacement before
+settling the old duty. It shares [construction and settlement](../map-filter/duty.vive)
+with the filter client. From the repository root, run
+`./vive run core/bench/map-mut/held.vive held_mut 3 2 1`.
+The result `35211` is `137 * 257 + 2`. All three original duties
+(1 + 2 + 3) and both replacements (65 + 66) contribute to the total.
+The last term counts completed visits.
+
 The mandatory-value runner (`held.py`) and refusal runner (`refusals.py`) take the same arguments. Use a new output directory for each. The instruction runner (`cost.py`) also uses Valgrind, Clang 18 and Clang++ 18.
 
 The profiler resolves both visit symbols from the emitted interface. It

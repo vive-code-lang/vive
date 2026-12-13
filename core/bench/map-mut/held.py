@@ -13,13 +13,7 @@ def run(args,inp=None):
     p=sp.run(args,input=inp,capture_output=True,text=True)
     if p.returncode:raise RuntimeError((list(map(str,args)),p.returncode,p.stderr[-1200:]))
     return p.stdout
-prelude = """import std.owned_map_core (
-  HashMapIterMut, HashMapMutEntry, MapOnlyValues, map_values_mut,
-  map_iter_mut_next, map_iter_mut_put, map_iter_mut_close
-)
-""" + (here.parent/'map-filter/held.vive').read_text()
-src=out/'held.vive'
-src.write_text(prelude+'\n'+(here/'held.vive.in').read_text())
+src = here / 'held.vive'
 bins=issuer/'.lake/build/bin'
 checked=run([bins/'vive','check',src])
 (out/'unit.c').write_text(run([bins/'nativeC','export',src,'held_mut','vive_held']))

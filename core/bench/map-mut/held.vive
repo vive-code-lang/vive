@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../map-filter/duty.vive" (build, make_duty, settle, settle_table)
+import "../map-filter/setup.vive" (restore)
+import std.owned_map_core (map_values_mut, map_iter_mut_next, map_iter_mut_close)
+places: word
+arithmetic wrapping
+
+pub fn held_mut n limit replace -> result
+  table := build(n)?
+  it := map_values_mut(move table)
+  total := 0
+  seen := 0
+  while seen < limit
+    if !try invoke map_iter_mut_next(it, visit, item) break
+    if replace == 0
+      it = restore(move visit item)
+    else
+      tag := seen + 64
+      if !try invoke make_duty(tag, fresh)
+        it = restore(move visit item)
+        break
+      it = restore(move visit fresh)
+      invoke settle item total either
+    seen++
+  table = map_iter_mut_close(move it)
+  settle_table(move table, edit total)
+  return total * 257 + seen
