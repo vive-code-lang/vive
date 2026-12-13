@@ -203,7 +203,7 @@ theorem locate {e : Image} {line : Line} (origin : Placed texts (line.file.getD 
   have path : (((align leaf width).origin.file <|> line.file).getD "<source>",src) ∈ texts := by
     rw [name,home]
     cases at_ : base.origin.file <;> simpa [at_] using file
-  refine ⟨rfl,Nat.zero_lt_succ _,src,raw,path,by simpa only [num,number] using field,base,es,leaf,width,shown,rfl,?_⟩
+  refine ⟨rfl,Nat.zero_lt_succ _,src,raw,path,by simpa only [Vive.Surface.Frame.locateLine,num,number] using field,base,es,leaf,width,shown,rfl,?_⟩
   rcases role with h|h
   · refine .inl ⟨h,fun hi => ?_⟩
     rw [←h.boundary 0,←shown.boundary 0,←alignEnd leaf width 0]

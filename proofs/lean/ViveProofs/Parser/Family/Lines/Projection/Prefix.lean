@@ -88,7 +88,7 @@ theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := 
   intro x mem
   rw [Array.toList_map] at mem
   obtain ⟨r,at_,rfl⟩ := List.mem_map.mp mem
-  unfold Image.locate
+  unfold Image.locate Vive.Surface.Frame.locateLine
   split <;> exact input r at_
 
 private theorem slice {rows : Array ExpandedRow} (h : OutputRows rows.toList) (start : Nat) :
