@@ -125,7 +125,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
             indexReads := input.coordinates.map Input.coordinateInput}
-  else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.coordinateInput
+  else if e.windowEnd?.isSome || e.bytePosition?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
@@ -499,7 +499,7 @@ private def readPacked (site : Site) (path : Surface.Token) (args : List Input) 
   packedRead site fmt.precision dst fun out =>
     withPackedSource src false fun base op => do
       let held ← holdBefore order.term (← order.wordInput) index.term
-      let i ← index.coordinateInput
+      let i ← byteOffset site (← index.coordinateInput) (if index.term.bytePosition?.isSome then 1 else fmt.bytes)
       consumes [held]
       packedOrder site fmt held.saved fun layout =>
         effect site op [out,base,i,layout] .propagate

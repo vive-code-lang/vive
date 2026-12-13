@@ -634,7 +634,8 @@ captured position.
 
 With [byte layouts](../core/std/byte_layouts.vive) imported, use
 `place next = data.LE16[i + 1]` to name the next 16-bit cell.
-`place next = data.u16le[i + 1]` starts one **byte** past offset `i`.
+`data.u16le[i + 1]` selects the same cell. Use
+`place next = data.u16le[@i + 1]` to start one **byte** past offset `i`.
 See [worked examples](../core/tests/integration/source_forms/logical_calls/places.py).
 
 To pass a different step without writing `meter.counter.step`, use
@@ -981,11 +982,11 @@ independent positions.
 
 ```vive
 fn read_rgb(src:bytes, r g b:word) -> red green blue:f32
-  red green blue = f32.from_bits(src.u32le[4 * each [r g b]])?
+  red green blue = f32.from_bits(src.u32le[each [r g b]])?
 ```
 
 This reads positions `r`, `g` and `b` in order. In the
-[dot product](../core/std/dot_product.vive), `each [a b].u16(big)[at]`
+[dot product](../core/std/dot_product.vive), `each [a b].u16(big)[@at]`
 reads two buffers at one position in the selected byte order. With two columns,
 `each [x y] + each [dx dy]` means `x + dx, y + dy`. Give each
 destination one cell in every column. A cell can be a name, a field
@@ -2929,18 +2930,17 @@ from index zero. The byte window opens once, before the loop. Use
 `src[start,size].bytes` to visit every byte, including the tail.
 [Executable example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
-For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
+For a sequence of `u8`, write `data.u32le[@at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
-also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
+also accepts `data.u32le[@at] = value`. No copy of the sequence is needed.
 If `value` is a `u32`, write it directly. The store can also use a
 fresh result such as `data[at] = encode(pixel)?`. Arithmetic keeps its
 original width, and a value too large for the field still refuses.
 
-If your index counts whole cells, import
-[byte_layouts.vive](../core/std/byte_layouts.vive) and use `data.LE32[i]`.
-Cell 1 starts at byte 4. If the starting position is measured in bytes,
-use `src.LE32[@pos + stride]`. The entire sum is a byte offset. With a
+Use `data.u32le[i]` to count cells. Cell 1 starts at byte 4.
+The aliases in [byte_layouts.vive](../core/std/byte_layouts.vive) keep
+the same units. In `src.LE32[@pos + stride]`, the entire sum is a byte offset. With a
 parameter `row:LE32`, write `row[pos]` for a cell or `row[@pos]` for a
 byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
 `row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
@@ -3212,12 +3212,12 @@ Select a range first when the **whole record** must fit.
 
 ```vive
 fn increment(edit data:buffer<u8>, start:word)
-  data[start,12].u16be[2] += 1
+  data[start,12].u16be[@2] += 1
 ```
 
 This checks all 12 bytes before reading the two-byte field at offset 2.
 It leaves the record unchanged on a short input or a value above 65,535.
-A direct store such as `data.u32le[0] = data.u32le[4]` reads its value
+A direct store such as `data.u32le[0] = data.u32le[1]` reads its value
 before taking an exclusive loan for the write.
 
 For consecutive fields, use `read data[at] u16be(a, b)` or

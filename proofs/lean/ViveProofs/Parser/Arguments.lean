@@ -74,9 +74,7 @@ theorem place_bare (s : Cursor) (t : Token) :
       | nil => exact old
       | cons head tail ih => exact ih _ rfl
     let select := fun (e : Expr) (item : PlaceIndex × List String) =>
-      let idx := match item.1 with
-        | .saved n => Expr.name (alias ("#" ++ n))
-        | .literal v => Expr.literal (alias (toString v)) v
+      let idx := item.1.expression alias
       item.2.foldl (fun x field => Expr.field x (alias field)) (Expr.index e t.toSite idx)
     have items (xs : List (PlaceIndex × List String)) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
@@ -86,7 +84,8 @@ theorem place_bare (s : Cursor) (t : Token) :
       | cons head tail ih =>
         apply ih
         rcases head with ⟨idx,fs⟩
-        cases idx <;> apply keep <;> simp [Expr.bareName?,alias,Token.toSite,Token.constructorName]
+        cases idx <;> rename_i _ byte <;> cases byte <;> apply keep <;>
+          simp [PlaceIndex.expression,Expr.bareName?,alias,Token.toSite,Token.constructorName]
     exact items path.items _ (keep path.fields _ rfl)
 
 inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop

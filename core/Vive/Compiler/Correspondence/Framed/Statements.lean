@@ -144,17 +144,21 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   if ← replaceCell? site origin then return
   let target := (← fixedLocation? target).getD target
   match target with
-  | .index (.call t #[order]) _ offset =>
+  | .index (.call t #[order]) at_ index =>
     if origin.update.isSome then throw "packed order is not an update place"
     let (src,fmt) ← orderedField t
+    let offset := index.bytePosition?.getD index
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let (i,v) ← packedPair offset e fmt.precision
-    consumes [endian]
+    let held ← holdBefore offset (← coordinateInput offset) e
+    let i ← byteOffset at_ held.saved (if index.bytePosition?.isSome then 1 else fmt.bytes)
+    let v ← fmt.precision.elim (wordInput e) (floatPayload e)
+    consumes [endian,held]
     withPackedSource src true fun base op =>
       packedOrder site fmt endian.saved fun layout =>
         effect site op [base,i,layout,v] .propagate
   | .index base at_ offset =>
-    let (base, width) ← byteAccess base
+    let (base, width) ← byteAccess base offset.bytePosition?.isSome
+    let offset := offset.bytePosition?.getD offset
     let (base,close) ← match base with
       | .field range@(.window ..) key => do
         let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
@@ -167,7 +171,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
         else savedIndex (.name (offset.site.token i)) i
-      let old := Expr.index base at_ position
+      let old := Expr.index base at_ (if format.isSome then position.atByte else position)
       pure (Expr.binary op old e)
     else pure e
     let v ← (format.bind (·.precision)).elim (wordInput rhs) (floatPayload rhs)

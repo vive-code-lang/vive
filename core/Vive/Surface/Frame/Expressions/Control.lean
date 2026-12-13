@@ -143,55 +143,31 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
-  let source ← match source with
-    | .field owner tag => do
-      if let some (base,member) ← packedMember? owner tag then
-        if member.offset.isNone then
-          pure (.field base {tag with text := member.format.spelling})
-        else pure source
-      else pure source
-    | _ => pure source
   let ty ← fieldType? source
-  let packed ← match source,ty with
-    | .field base fmt, none => do
-      -- An explicit layout traverses the backing bytes, even when the
-      -- binding normally counts complete fields of a different width.
-      let raw := if (← cellFormat? (← fieldType? base)).isSome then
-          Expr.field base (base.site.token "bytes") else base
-      pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
-    | _,_ => pure none
-  let layout ← cellFormat? ty
-  if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone && layout.isNone &&
+  let packed ← indexedBytes? source
+  if mode == .fresh && !required && ordinal.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
-  let cells ← if mode == .place && packed.isSome then
-    (← get).calls.cellPlace? declaredByteType? source else pure none
-  let collection := cells.elim source Prod.fst
-  let some (root,path) := (placePath collection).orElse (fun _ => collection.namedSelector?)
+  let some (root,path) := (placePath source).orElse (fun _ => source.namedSelector?)
     | problem item "expected a named collection"
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
-  let length := match packed with
-    | none => Expr.field source (s.token "len")
-    | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width)
-  let (elements,width) := match layout with
-    | some fmt => (Expr.field source (s.token (if fmt.isPacket then "u8" else fmt.spelling)),fmt.layout.bytes)
-    | none => (source,packed.elim 1 Prod.snd)
+  let length := Expr.field source (s.token "len")
+  let width := (packed.bind (·.2.packedFormat?)).elim 1 (·.layout.bytes)
   let bindItem := fun bounded visible counter => do
     if mode == .place then
       if loan.isSome then problem item "expected an indexed place for a place binder"
-      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter] (cells.map Prod.snd)
+      return ← bindPlaceNames (PlaceBinding.element root path item) [.saved counter]
     let i := Expr.name (ordinal.getD {item with text := visible})
     let at_ := fun key =>
-      let cell := Expr.index elements s key
+      let cell := Expr.index source s key
       loan.elim cell fun op => Expr.unary op cell
     let dst ← if mode == .assign then bindLocal item (← bindingType (at_ i))
       else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
-    let key ← if width == 1 then pure i
-      else if bounded then pure (Expr.name (s.token (← cellOffset s width visible)))
-      else pure (.binary (s.token "*%") i (.literalAt s width))
+    let key := if width == 1 || bounded then i
+      else (Expr.binary (s.token "*%") i (.literalAt s width)).atByte
     expressionTo dst (at_ key)
   return some ⟨s,length,bindItem⟩
 
@@ -224,7 +200,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
 
 def refreshSelections : Compile Unit := do
   if (← get).cursor.values?.any (·.selected?.isSome) then
-    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
+    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
 
 def filteredBody (body : Compile Unit) : Compile Unit := do
   let key ← peek
