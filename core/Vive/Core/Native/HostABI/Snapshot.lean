@@ -43,15 +43,12 @@ def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
     let cv := if shared then "const " else ""
     .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
-private def publicAlias (t name : Ty) (owned : Bool) : Object.Declaration :=
-  let target := carrier name owned
-  let state := s!"typedef {carrier t owned} {target};"
-  let helper := if owned then
-    [s!"typedef {reader t} {reader name};", s!"typedef {loan t} {loan name};",
-     s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
-     ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
-    else []
-  ⟨String.intercalate "\n" (state :: helper), some target⟩
+private def publicAliases (t name : Ty) (owned : Bool) : Array Object.Declaration := Id.run do
+  let handle := Object.Declaration.typedef (carrier name owned) (carrier t owned)
+  unless owned do return #[handle]
+  let helpers := [s!"typedef {loan t} {loan name};", s!"#define vv_borrow_{label name} vv_borrow_{label t}"] ++
+    ["bind", "open", "close"].map (fun op => s!"#define {loan name}_{op} {loan t}_{op}")
+  return #[handle, .typedef (reader name) (reader t) helpers]
 
 def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List Object.Declaration) := do
   if roots.isEmpty then return []
@@ -75,7 +72,7 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
     out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
     types := types.push (aliasDecl t mobile)
     for name in Object.aliasTypes l t do
-      out := out.push (publicAlias t name mobile)
+      out := out ++ publicAliases t name mobile
       types := types.push (aliasDecl name mobile)
   return out.toList ++ [{text := wrappedDeclarations types.toList}]
 

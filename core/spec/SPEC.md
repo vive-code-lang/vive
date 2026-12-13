@@ -4050,6 +4050,9 @@ must be a distinct public data symbol. Each row gives the C return type
 and the physical argument types, in declaration order. The table and
 the C header derive from the same checked prototypes. The host remains
 responsible for record layout, pointer validity and ownership.
+When the header exposes several public names for a nominal type, the
+first in lexical order supplies the typedef for arguments, result
+members and owner layouts in the table.
 [Signature format and scope](../design/packages.md#read-function-signatures-from-a-library)
 
 `vive package emit PACKAGE -o DIR` writes `package.h` and the planned C

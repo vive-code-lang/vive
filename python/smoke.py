@@ -408,8 +408,8 @@ def retype_export(work):
     types = {"vv_obj_Pair": Pair, "vv_obj_Pair *": C.POINTER(Pair)}
     for ty, value in (("word", Word(91)), ("Pair", Pair(3, 1 << 48))):
         (src / "lib.vive").write_text(
-            "record Pair repr C tag:u32 value:word derive copy forget\n"
-            f"fn same(x:{ty}) -> result:{ty}\n  return x\n")
+            "pub record Pair repr C tag:u32 value:word derive copy forget\n"
+            f"pub fn same(x:{ty}) -> result:{ty} => x\n")
         # Different filenames let the loader retain both versions of vive_same.
         product = work / f"{ty}.so"
         vive.build(src, product, cc=CC, cache=work / "cache")
@@ -419,8 +419,14 @@ def retype_export(work):
         assert same(value, C.byref(out)) and out.value == value.value
         if isinstance(out, Pair):
             assert out.tag == value.tag
+            with (src / "vive.toml").open("a") as manifest:
+                manifest.write('value_roots=["vive_same"]\n')
+            product = work / "typed.so"
+            vive.build(src, product, cc=CC, cache=work / "cache")
+            result = Bindings(C.CDLL(str(product)), "identity_api", types=types).bind("vive_same")(value)
+            assert result.ok and (result.out_result.tag, result.out_result.value) == (value.tag, value.value)
 
-    (src / "lib.vive").write_text("fn same(x:word) -> result:word\n  return missing_slot\n")
+    (src / "lib.vive").write_text("pub fn same(x:word) -> result:word => missing_slot\n")
     try:
         vive.build(src, product, cc=CC, cache=work / "cache")
     except subprocess.CalledProcessError as error:
@@ -439,15 +445,16 @@ def resize_owner(work):
         '[native]\nsignatures="palette_api"\n')
     # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
-        (src / "lib.vive").write_text(f"""record Colors data:buffer<u32>
-record Palette {extra}colors:Colors
-fn create() -> p:Palette = .(..0)
-fn add(edit p:Palette, val color:u32)
+        (src / "lib.vive").write_text(f"""import std.owned_vector (vector_push)
+pub record Colors data:buffer<u32>
+pub record Palette {extra}colors:Colors
+pub fn create() -> p:Palette => .(..0)
+pub fn add(edit p:Palette, val color:u32)
   vector_push(edit p.colors.data, move color)?
-fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
-fn count(c:&Colors) -> n:word = c.data.len
-fn retire(take p:Palette, expected:word) ! p
-  if !expected
+pub fn borrow(p:&Palette) -> c:&Colors@p => &p.colors
+pub fn count(c:&Colors) -> n:word => c.data.len
+pub fn retire(take p:Palette, expected:word) ! p
+  if expected == 0
     fault()
   guard p.colors.data.len == expected
   drop(p)

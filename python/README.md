@@ -288,6 +288,10 @@ pass a `Pair` instance by value. Pointers to `Pair` have their own
 spellings. To override just one argument, set the function's `argtypes`
 before the first call.
 
+If the package re-exports `Pair as Reading`, use `vv_obj_Reading`.
+For a type with several public names, `api.signatures` uses the first
+one in alphabetical order.
+
 To return a struct, add `value_roots = ["vive_read"]` under `[native]`
 and build again. In a fresh process, load the new library and call with
 just the inputs. `Bindings` constructs the result type from the library.
@@ -328,13 +332,14 @@ example, the [installed-wheel test](smoke.py) calls an export from a
 In `palette/lib.vive`, let a palette own its colors and lend them to a reader.
 
 ```vive
-record Colors data:buffer<u32>
-record Palette colors:Colors
-fn create() -> p:Palette = .(..0)
-fn add(edit p:Palette, val color:u32)
+import std.owned_vector (vector_push)
+pub record Colors data:buffer<u32>
+pub record Palette colors:Colors
+pub fn create() -> p:Palette => .(..0)
+pub fn add(edit p:Palette, val color:u32)
   vector_push(edit p.colors.data, move color)?
-fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
-fn count(c:&Colors) -> n:word = c.data.len
+pub fn borrow(p:&Palette) -> c:&Colors@p => &p.colors
+pub fn count(c:&Colors) -> n:word => c.data.len
 ```
 
 In `palette/vive.toml`, select the vector library and export the operations.

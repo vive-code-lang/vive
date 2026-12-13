@@ -208,6 +208,7 @@ structure TypeExtent where
   name : String
   start : Nat
   stop : Nat
+  aliasOf : Option String := none
 
 def TypeExtent.shift (e : TypeExtent) (offset : Nat) : TypeExtent :=
   {e with start := offset + e.start, stop := offset + e.stop}
@@ -219,9 +220,13 @@ namespace Object
 structure Declaration where
   text : String
   publicName : Option String := none
+  aliasOf : Option String := none
 
 def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
-  ⟨text, if l.isPublicObject t then some (objectName t) else none⟩
+  {text, publicName := if l.isPublicObject t then some (objectName t) else none}
+
+def Declaration.typedef (name target : String) (helpers : List String := []) : Declaration :=
+  ⟨String.intercalate "\n" (s!"typedef {target} {name};" :: helpers), some name, some target⟩
 
 def aliasTypes (l : Layout) : Ty → List Ty
   | .named n args => (l.productAliases.getD n []).map fun label => .named label args
@@ -240,7 +245,7 @@ def aliasNames (p : Checked) (l : Layout) (types : List Ty) : List (String × St
       (target,source) :: (if dynamic then [(target ++ "_vtable",source ++ "_vtable")] else [])
 
 def aliases (p : Checked) (l : Layout) (types : List Ty) : List Declaration :=
-  (aliasNames p l types).map fun (name,target) => ⟨s!"typedef {target} {name};", some name⟩
+  (aliasNames p l types).map fun (name,target) => .typedef name target
 
 /-- Declarations are separated by one newline. Only the bytes written
     by the public object writer participate in sharing. -/
@@ -249,7 +254,7 @@ def Declaration.extents (ds : List Declaration) (offset : Nat) : List TypeExtent
   let mut ranges := []
   for d in ds do
     let stop := pos + d.text.utf8ByteSize
-    if let some name := d.publicName then ranges := ⟨name,pos,stop⟩ :: ranges
+    if let some name := d.publicName then ranges := ⟨name,pos,stop,d.aliasOf⟩ :: ranges
     pos := stop + 1
   return ranges.reverse
 

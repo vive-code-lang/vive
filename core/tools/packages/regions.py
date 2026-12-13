@@ -52,12 +52,22 @@ class Regions:
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
+        aliases = {}
+        for info in units.values():
+            for decl in info.get("type_extents", ()):
+                if target := decl.get("aliasOf"):
+                    aliases.setdefault(target, decl["name"])
+
+        def spelling(t):
+            # Keep const and pointer qualifiers on the declared typedef.
+            return " ".join(aliases.get(part, part) for part in t.split(" ")) if aliases else t
+
         entries = {symbol: (unit, args) for unit, info in units.items() for symbol, args in info["signatures"].items()}
         types, functions, owners = {}, {}, {}
         for symbol in sorted(entries):
             unit, args = entries[symbol]
             row = []
-            for t in args:
+            for t in map(spelling, args):
                 if t not in types:
                     types[t] = len(types)
                     if t.startswith("vv_owned_") and t.endswith(" *"):
@@ -65,7 +75,8 @@ class Regions:
                 row.append(types[t])
             functions[symbol] = row
         document = dict(types=list(types), functions=functions)
-        if results := {key: fields for info in units.values() for key, fields in info.get("results", {}).items()}:
+        if results := {key: [(field, spelling(t)) for field, t in fields]
+                       for info in units.values() for key, fields in info.get("results", {}).items()}:
             document["results"] = results
         key = {"prototypes": True}
         if owners:
