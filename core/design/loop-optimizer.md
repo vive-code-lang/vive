@@ -381,7 +381,11 @@ field and both feed a store of the same little-endian layout (2, 4
 or 8 bytes). The check still requires the full logical width.
 A packed three-byte field never requires a fourth byte.
 
-For ordinary loads and stores, the solver starts at each final access.
+An input byte view can be empty. If the procedure indexes it at just one
+site and never reads its length, the solver skips the ordinary search
+for that site. A loop preflight can still establish that the access fits.
+
+For the remaining loads and stores, the solver starts at each final access.
 It indexes the control-flow edges first. Two exits of an assignment can
 share a predecessor when the destination, write set and rules are identical.
 The search computes the frame effects and arithmetic rules when it first

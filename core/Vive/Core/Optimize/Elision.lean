@@ -29,8 +29,18 @@ def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (enabled : Bo
   ⟨plan,Thunk.mk fun _ => Id.run do
     unless enabled do return {}
     let mut claims := #[]
+    let mut extentUses := Array.replicate p.decl.args.length 0
     for h : pc in [:p.code.size] do
-      if (Access.atInstr p.code[pc]).isSome then claims := claims.push pc
+      let ins := p.code[pc]
+      if let .step (.len _ v) .. := ins then extentUses := extentUses.modify v (·+1)
+      if let some a := Access.atInstr ins then
+        claims := claims.push pc
+        if a.kind == .bytes then extentUses := extentUses.modify a.owner (·+1)
+    -- An incoming byte view can be empty. Without a length read or
+    -- another access, no ordinary edge supplies its required extent.
+    claims := claims.filter fun pc => match Access.atInstr p.code[pc]! with
+      | some ⟨.bytes,v,_,_⟩ => extentUses[v]? != some 1
+      | _ => true
     return selectSites p plan.frames {} {} claims observe⟩
 
 /-- A proposed stride supplies a multiplier only. Checking on the real
