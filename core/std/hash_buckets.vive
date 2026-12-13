@@ -6,14 +6,15 @@ pub interface ByteQuery<Key> edit policy:&Self, edit query:bytes
   fn matches edit held:&Key -> same:word
 
 # Allocate enough buckets for the requested number of live entries.
-pub fragment AllocateBuckets syntax Buckets reserve place cells place mask
+pub fragment AllocateBuckets syntax Buckets syntax reserve place cells place mask
   cap := 0
   invoke Buckets cap reserve ?
   slots.init cells cap ?
   mask = cap -% 1
 
 # Each matching bucket lends its key to the block under the supplied name.
-pub fragment ScanBuckets syntax held syntax home syntax same place cells mask hash place pos syntax bucket
+# Keep mask and hash in their original slots throughout the probe.
+pub fragment ScanBuckets syntax held syntax home syntax same place cells place mask place hash place pos syntax bucket
   pos = home<K>(mask hash)?
   if try slots.borrow bucket cells pos
     repeat
@@ -26,7 +27,7 @@ pub fragment ScanBuckets syntax held syntax home syntax same place cells mask ha
       pos = pos +% 1 & mask
     until !try slots.borrow bucket cells pos
 
-pub fragment ScanQuery syntax home place cells mask hash place pos syntax bucket place policy place query local held same
+pub fragment ScanQuery syntax home place cells place mask place hash place pos syntax bucket place policy place query local held same
   expand ScanBuckets held home same ..
     using on fail bucket
     invoke ByteQuery.matches .. ?
