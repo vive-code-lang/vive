@@ -30,7 +30,8 @@ def packed_empty(work):
 pub fn __vive_empty_Meter():word => 42
 """)
     invoke(owner, "pack", "--body", "__vive_empty_Meter", "-o", work / "meters.vpkg")
-    client = package(work, "counted", """pub fn use():word
+    client = package(work, "counted", """import meters (Meter, __vive_empty_Meter)
+pub fn use():word
   meter:Meter := ..0
   return meter.n + __vive_empty_Meter()?
 """, owner.name)
@@ -54,10 +55,11 @@ pub fn ordinary():word
 """
     plain = body.replace(" derive zero(mask: word.max)", "").replace(" derive zero", "")
     owner = package(work, "owner", plain)
-    prior = package(work, "prior", "pub type Old<T> = Index<T>\n", owner.name)
+    prior = package(work, "prior", "import owner (Index)\npub type Old<T> = Index<T>\n", owner.name)
     invoke(prior, "pack", "-o", work / "prior.vpkg")
-    bridge = package(work, "bridge", "pub type Bucket<T> = Index<slots<T>>\n", owner.name)
-    client = """opaque mobile record Cache item:Bucket<word> derive zero
+    bridge = package(work, "bridge", "pub import owner (Index, index_mask, ordinary)\npub type Bucket<T> = Index<slots<T>>\n", owner.name)
+    client = """import bridge (Bucket, index_mask, ordinary)
+opaque mobile record Cache item:Bucket<word> derive zero
 pub fn probe():word
   using cache:Cache := ..0
   return index_mask(&cache.item)? ^ ordinary()?
@@ -89,7 +91,7 @@ pub fn probe():word
     invoke(app, error="provide an initial value")
 
     # This peer can inspect the outer product while its child stays opaque.
-    peer = package(work, "partial", """imports records
+    peer = package(work, "partial", """import "records.vive" (Outer, value)
 pub fn read():word
   using x:Outer := ..0
   return value(&x)?
@@ -106,7 +108,7 @@ def child_fields(work):
 pub record Page repr C bounds(start limit):Span tag:u8 derive copy forget
 """
     lib = package(work, "viewshape", decl)
-    app = package(work, "extent", "pub fn width(page:Page):word => page.limit - page.start\n", lib.name)
+    app = package(work, "extent", "import viewshape (Page)\npub fn width(page:Page):word => page.limit - page.start\n", lib.name)
     invoke(app)
     # Removing a selection keeps the physical layout but invalidates the shorter read.
     (lib / "lib.vive").write_text(decl.replace("bounds(start limit)", "bounds(start)"))
@@ -124,42 +126,41 @@ def type_namespaces(work):
     root.mkdir()
     for stem, ty, bias in [("Sensor", "word", 2), ("Clock", "u32", 11)]:
         name = stem.lower()
-        pkg = package(root, name, f"""pub imports readings
+        pkg = package(root, name, f"""pub import "readings.vive" (Input as {stem}Input, Row as {stem}Row, {stem}Field, {name}_make)
 static for (label, n) in {stem}Field
-  fn {name}_bias_{{label}}() -> :word = {{n}}
+  pub fn {name}_bias_{{label}}():word => {{n}}
 """)
-        (pkg / "readings.vive").write_text(f"""namespace {name}
-places: word
-type {stem}Input = word
-fn make x:{stem}Input -> :Row = row(x)?
-namespace types {stem}
-types {stem}: Pair
-codes Bias = low={bias} high={bias + 1}
-codes Field c columns bias:u8<Bias>
+        (pkg / "readings.vive").write_text(f"""pub type Input = word
+pub fn {name}_make(x:Input):Row => row(x)?
+pub codes {stem}Bias = low={bias} high={bias + 1}
+pub codes {stem}Field c columns bias:u8<{stem}Bias>
   first low
   last high
 type Sample = {ty}
-struct Pair ..Field:Sample
-private type Values = Pair
-struct Row pair:Values readings:Sample[Field.len]
+record Pair repr C ..{stem}Field:Sample derive copy forget
+type Values = Pair
+pub record Row repr C pair:Values readings:Sample[{stem}Field.len] derive copy forget
 static for label in {stem}Field
-  fn read_{{label}} x -> :Sample = {ty}(x + Field::{{label}}.bias)
-fn row x -> :Row
-  let pair:Pair = ..0
+  fn read_{{label}}(x:word):Sample => {ty}(x + {stem}Field::{{label}}.bias)
+fn row(x:word):Row
+  pair:Pair := ..0
   static for label in Pair
     pair.label = read_{{label}}(x)?
-  Row(pair, .(5 7))
+  return Row(pair, .(5 7))
 """)
         invoke(pkg, "pack", "--profile", "release", "-o", root / (name + ".vpkg"))
 
-    conflict = package(root, "conflict", "namespace types Sensor\nstruct Row x:word\ntypes Clock: Row\n", "clock")
-    invoke(conflict, error="type name 'Row' is already in scope")
-    unselected = package(root, "unselected", "fn read(x:Row) -> :word = 0\n", "sensor", "clock")
+    conflict = package(root, "conflict", "import clock (ClockRow as Row)\nrecord Row x:word\n", "clock")
+    invoke(conflict, error="selection 'Row' conflicts with a local declaration")
+    unselected = package(root, "unselected", "pub fn read(x:Row):word => 0\n", "sensor", "clock")
     invoke(unselected, error="unknown record 'Row'")
 
-    app = package(root, "app", """places: word
-fn first x:SensorInput -> :SensorRow = sensor_make(x + sensor_bias_first()?)?
-fn second x:ClockInput -> :ClockRow = clock_make(x + clock_bias_last()?)?
+    app = package(root, "app", """pub import sensor (SensorRow)
+pub import clock (ClockRow)
+import sensor (SensorInput, sensor_make, sensor_bias_first)
+import clock (ClockInput, clock_make, clock_bias_last)
+pub fn first(x:SensorInput):SensorRow => sensor_make(x + sensor_bias_first()?)?
+pub fn second(x:ClockInput):ClockRow => clock_make(x + clock_bias_last()?)?
 """, "sensor", "clock")
     client = app / "consumer.c"
     client.write_text("""#include "api.h"
@@ -218,13 +219,13 @@ pub fn read(n:N):N
 
 
 def selected_families(work):
-    tags = package(work, "tags", "codes LanePhase = Busy=7 Ready=9\n")
-    body = """types Lane: Phase
+    tags = package(work, "tags", "pub codes LanePhase = Busy=7 Ready=9\n")
+    body = """import tags (LanePhase as Phase)
 codes: Phase::*
 static codes Summary =
   static tag := Phase::Ready
   Selected=tag
-fn phase(k:word) -> n:word
+pub fn phase(k:word) -> n:word
   if k in Phase::[Busy Ready] return Phase.len
   return Ready + Summary::Selected
 """
@@ -232,12 +233,13 @@ fn phase(k:word) -> n:word
     args = ("run", "--entry", "phase", "--inputs", "0")
     assert invoke(app, *args)["result"] == 18
     provider = tags / "lib.vive"
-    provider.write_text(provider.read_text() + "struct SignalPhase id:word\n")
+    provider.write_text(provider.read_text() + "pub record SignalPhase id:word\n")
     for cache in ("cache", "cold"):
         assert invoke(app, *args, cache=cache)["result"] == 18
     provider.write_text(provider.read_text().replace("Ready=9", "Ready=6"))
     assert invoke(app, *args)["result"] == 12
-    (app / "lib.vive").write_text(body.replace("codes: Phase::*", "codes: Phase::* LanePhase"))
+    duplicate = body.replace("as Phase)", "as Phase, LanePhase as Other)")
+    (app / "lib.vive").write_text(duplicate.replace("codes: Phase::*", "codes: Phase::* Other"))
     invoke(app, error="duplicate code family")
 
 
