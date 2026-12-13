@@ -1,47 +1,20 @@
-import std.btree_set (BTreeSet, btree_set_get, btree_set_init, btree_set_try_insert)
+import std.btree_set (btree_set_get, btree_set_init, btree_set_try_insert)
 
-pub proc set_lookup in n:word target:word result?:word ok n target result err n target
-  locals set:BTreeSet<owner> view:ref<BTreeSet<owner>> needle:ref<owner> stored:ref<owner> again:ref<owner> key:owner query:owner i:word rank:word
-  call btree_set_init<owner> set n else refused
-  set i 0
-fill:
-  lt i n else lookup
-  add rank i i
-  owner.from key rank else bad_set
-  call btree_set_try_insert<owner> set key else bad_key
-  add i i 1
-  jump fill
-lookup:
-  owner.from query target else bad_set
-  ref.local view set
-  ref.local needle query
-  call btree_set_get<owner> view needle stored else missing
-  drop needle
-  drop query
-  call btree_set_get<owner> view stored again else bad_stored
-  ref.load result again 0 else bad_again
-  drop again
-  drop stored
-  drop view
-  drop set
-  return ok
-missing:
-  drop needle
-  drop query
-  set result 31
-  drop view
-  drop set
-  return ok
-bad_again:
-  drop again
-bad_stored:
-  drop stored
-  drop view
-bad_set:
-  drop set
-refused:
-  return err
-bad_key:
-  drop key
-  jump bad_set
-end
+places: word
+arithmetic wrapping
+
+fn key id -> data:owner
+  owner.from data id ?
+
+pub fn set_lookup n target -> result
+  using set := btree_set_init<owner>(n)?
+  for i in ..n
+    btree_set_try_insert(edit set, key(i * 2)?)?
+  using view := &set
+  let stored:&owner
+  using query := key(target)?
+    if !try invoke btree_set_get(view, &query, stored) return 31
+  # The equal query is gone. Look up the resident using its own borrowed key.
+  using stored
+  using again := btree_set_get(view, stored)?
+  return again[0]
