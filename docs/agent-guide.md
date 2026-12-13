@@ -1745,12 +1745,13 @@ std = { modules = ["slot_state"] }
 `levels/lib.vive`
 
 ```vive
-pub fn sample(src:bytes<u16le>, val at:word): word => src[@at]
+import std.slot_state (EnsureState)
 
-fn suffix(src:bytes at:word) -> part:bytes@src => src[at..]
+pub fn sample(src:bytes<u16le>, at:word):word => src[@at]
+pub fn suffix(src:bytes, at:word) -> part:bytes@src => src[at..]
 
-fn peak(edit history:slots<word>, x:word): word
-  expand EnsureState history 0
+pub fn peak(edit history:slots<word>, x:word):word
+  expand EnsureState(history, 0)
   history[0] = max(history[0], x)
   return history[0]
 ```
@@ -1781,18 +1782,18 @@ levels/check
 
 At byte 2 out stays 513. C result pointers publish only on **true**. Entry rejection makes no edits. Completed edits survive refusal. To return named, copyable values on both exits, list the symbol in `[native]` `value_roots`. Read `->` fields when `ok` is true and `!` fields when `refused` is true.
 
-Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
+Zero a separate `vv_slot_state` per history. `expand EnsureState(s, create()?)` constructs slot zero only when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 
-Choose who keeps a refused item in `std/slot_state.vive`.
+Choose who keeps a refused item. Select each operation by name, as in `import std.slot_state (EnsureState, state_store)`.
 
 | What the caller needs | Operation |
 |---|---|
-| Reserve | `s.state_reserve_index(i)?` checks i and grows, preserving residents. |
-| Fill a vacant reserved slot | `s.state_put(i, move item)?` returns item on refusal. `s.state_insert(i, move item)?` drops it. |
-| Grow or replace | `s.state_store(i, move item)?` drops the old item on success, returns the offer on refusal. |
-| Edit resident and store | `expand WithSlot s i item` restores edits on fall-through and propagated refusal. Keep i vacant. Settle item on explicit exits. |
+| Reserve | `state_reserve_index(edit s, i)?` checks i and grows, preserving residents. |
+| Fill a vacant reserved slot | `state_put(edit s, i, move item)?` returns item on refusal. `state_insert(edit s, i, move item)?` drops it. |
+| Grow or replace | `state_store(edit s, i, move item)?` drops the old item on success, returns the offer on refusal. |
+| Edit resident and store | `expand WithSlot(s, i, item)` restores edits on fall-through and propagated refusal. Keep i vacant. Settle item on explicit exits. |
 
-`s.state_store(i, create()?)?` disposes of a rejected temporary. Indent a named transfer under `using on fail item`, ending the handler before a later call can refuse.
+`state_store(edit s, i, create()?)?` disposes of a rejected temporary. Indent a named transfer under `using on fail item`, ending the handler before a later call can refuse.
 
 Match headers to the runtime (`vive/runtime`). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
 
@@ -1825,10 +1826,11 @@ int main() {
 ### Package decisions
 
 - Set `sources = ["a.vive", "b.vive"]` to replace `lib.vive`.
-- In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them. Local source stays editable.
+- In `[dependencies]`, use `codec = { path = "../codec", version = "1" }`. Select a public function with `import codec (read)` or a named module with `import codec.packet as wire`. `./vive deps DIR` lists selections, `lock DIR` records them and `check DIR --locked` verifies them.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
 - A named `[[module]]` lists ordinary source files under `sources`. Quote dotted `[exports]` names. To share declarations across implementations, add an `interface` file.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
+- Build a dependency with `./vive package pack DIR -o codec.vpkg`. Select `codec = { artifact = "../codec.vpkg" }` and keep the same imports.
 - For an executable, `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Its role header uses `= core` for instructions through `end`, or `= core(out)` to name an anonymous result locally. Print C with `./vive export low.vive e vive_f`.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`.
