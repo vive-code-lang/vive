@@ -175,7 +175,10 @@ Migration replaces bundled `std.order` calls with `min`, `max`,
 comparisons and inclusive membership tests. If the caller only needs
 [byte equality or UTF-8 validity](../tests/migration/sdk_predicates.vive491),
 the patch uses `==` or tests the success of `utf8_validate`.
-A local file that shadowed the SDK keeps its own import.
+A local file that shadowed the SDK keeps its own import. For example,
+a project’s `std/vector.vive` can declare its own `Vector` resource.
+The converted file qualifies the SDK operations and keeps the local
+name for its resource.
 
 If the caller needs the wrapper’s domains, tags or a custom worker,
 the tool identifies the import and suggests the underlying operation.

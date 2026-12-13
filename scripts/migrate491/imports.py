@@ -223,6 +223,11 @@ def rewrite(src):
     originals = dict(info["origins"])
     own = set(exports.get(str(src.path), ()))
     needed = used_names(src) - own
+    if src.braced:
+        # Local resource names belong to the caller. The provider plan
+        # selects any nominal backing separately through its qualifier.
+        declarations = src.request({"operation": "migration"})["tree"]["declarations"]
+        needed.difference_update(d["name"]["text"] for d in declarations if d["kind"] == "resource")
     available = {row["path"]: _visible(row["path"], exports, edges) for row in imports}
     selected = defaultdict(set, dependencies)
     public = defaultdict(set)
