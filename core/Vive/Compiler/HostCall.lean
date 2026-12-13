@@ -113,103 +113,54 @@ def Argument.prepare (s : Slot) (text : String) (names : String → Option Strin
     return ⟨s.name,.span (← span (text.drop 5))⟩
   | _ => throw s!"{s.name}: use an external oracle for {s.ty.spelling} inputs"
 
-structure Field where
-  name : String
-  index : Nat
-  rep : IntRep
-  deriving Inhabited
-
-def fields (label : String → String) (slots : List (Slot × Nat)) : Result (Array Field) :=
-  slots.toArray.mapM fun (s,i) => do
-    let some rep := s.ty.hostResultRep? | throw "use an external oracle for this result ABI"
-    return ⟨label s.name,i,rep⟩
-
-def Field.read (f : Field) (slots : Reference.Slots) : Result Int := do
-  return f.rep.decode (← Reference.readScalar slots f.index)
-
 end HostCall
 
-/-- Prepared inputs and ordered result slots for one checked entry. -/
+/-- Prepared inputs and the public order of both exits. -/
 structure HostCall where
   arguments : List HostCall.Argument
-  outputs : Array HostCall.Field
-  errors : Array HostCall.Field
-  edits : Array HostCall.Field
+  results : HostResults
+  edits : List (Slot × Nat)
+  label : String → String
 
 namespace HostCall
 
 def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
-  let exits := d.hostResults (← d.hostEntryResults)
+  let exits := d.hostResults (← d.hostEntryResults (objects := true))
+  unless exits.fields.all (fun (s,_) => s.ty.hostResultRep?.isSome || s.ty.isByteView) do
+    throw "use an external oracle for this result ABI"
   let label := d.hostLabel
-  let outputs ← fields label exits.yes
-  let errors ← fields label exits.no
-  let edits ← fields label (d.args.zipIdx.filter (·.1.hostEdit))
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (label ·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read {s with name := label s.name} value
-  return ⟨args,outputs,errors,edits⟩
+  return ⟨args,exits,d.args.zipIdx.filter (·.1.hostEdit),label⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String)
     (names : String → Option String := fun _ => none) : Result HostCall :=
   prepareWith p root inputs (fun s x => Argument.prepare s x names)
 
-/-- In pointer mode a refused call must leave the caller's sentinels intact. -/
+/-- Values from just the selected exit and all persistent edits. -/
 structure Observation where
   ok : Bool
-  words : Array Int
-  errors : Array Int
+  values : Array Json
+  edits : Array (String × Json)
   regions : Array (Array Nat)
-  edits : Array (String × Int)
 
-def sentinel : Int := 2^64 - 1
-
-def Observation.status (o : Observation) : String :=
-  if o.ok then "ok" else "err"
-
-/-- Present the selected payload and edits of a checked host call. -/
-def describe (ok : Bool) (values : Array Json) (edits : Array (String × Json))
-    (regions : Array (Array Nat)) : Json :=
-  let payload := if values.size == 1 then values[0]! else Json.arr values
-  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",if ok then payload else .null)] ++
-    (if ok || values.isEmpty then [] else [("error",payload)]) ++
-    (if edits.isEmpty then [] else [("edits",Json.mkObj edits.toList)]) ++
-    (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
+def Observation.status (o : Observation) := if o.ok then "ok" else "err"
 
 instance : ToJson Observation where
-  toJson o := Id.run do
-    if !o.ok && o.words.any (· != sentinel) then
-      return Json.mkObj [("status",toJson "clobbered"),("outputs",toJson o.words)]
-    return describe o.ok ((if o.ok then o.words else o.errors).map toJson)
-      (o.edits.map fun (n,v) => (n,toJson v)) o.regions
-
-def withheld (abi : HostCall) : Array Int :=
-  if abi.errors.isEmpty then Array.replicate abi.outputs.size sentinel else #[]
-
-def mutableRegions (writable : List Bool) (regions : Array ByteArray) : Array (Array Nat) :=
-  (writable.zip regions.toList).filterMap (fun (writable,data) =>
-    if writable then some (data.data.map UInt8.toNat) else none) |>.toArray
+  toJson o :=
+    let payload := if o.values.size == 1 then o.values[0]! else Json.arr o.values
+    Json.mkObj ([("status",toJson o.status),("result",if o.ok then payload else .null)] ++
+      (if o.ok || o.values.isEmpty then [] else [("error",payload)]) ++
+      (if o.edits.isEmpty then [] else [("edits",Json.mkObj o.edits.toList)]) ++
+      (if o.regions.isEmpty then [] else [("mutableBytes",toJson o.regions)]))
 
 def invoke (abi : HostCall) (entry : HostEntry) (fuel : Nat) (policy : RunPolicy) :
     Result (Reference.Machine.Stop × Reference.Memory) := do
   let (args, memory) ← entry.bind (abi.arguments.map Argument.input)
   entry.invoke args policy fuel memory
-
-def observe (abi : HostCall) (stop : Reference.Machine.Stop) (regions : Array ByteArray) : Result Observation :=
-  match stop with
-  | .fault reason => .error reason
-  | .returned ok slots => do
-    let words ← if ok then abi.outputs.mapM (·.read slots) else pure abi.withheld
-    let errors ← if ok then pure #[] else abi.errors.mapM (·.read slots)
-    let edits ← abi.edits.mapM fun f => do return (f.name, ← f.read slots)
-    return ⟨ok,words,errors,mutableRegions (abi.arguments.filterMap (·.byteRegion)) regions,edits⟩
-
-def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
-    (policy : RunPolicy := {}) : Result Observation := do
-  let entry ← prepareHostEntry p root
-  let (stop, mem) ← abi.invoke entry fuel policy
-  abi.observe stop (mem.regions.drop entry.program.byteData.size)
 
 end HostCall
 end Vive.Compiler

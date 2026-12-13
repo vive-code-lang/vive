@@ -26,7 +26,7 @@ def scalarMain (site : Line) (d : Core.Proc) (abi : HostCall) : Except String (S
   unless d.args.all (·.ty.isScalar) do
     throw "a fixed-input executable needs scalar arguments and results"
   let args := d.args.zipIdx
-  let exposed := Std.HashSet.ofList ((abi.outputs ++ abi.errors ++ abi.edits).toList.map (·.index))
+  let exposed := Std.HashSet.ofList ((abi.results.fields ++ abi.edits).map Prod.snd)
   let rows := args.filter (exposed.contains ·.2)
   let single := rows.length == 1
   let result := fun (i : Nat) => if single then "result" else s!"result{i}"

@@ -160,6 +160,28 @@ def bindTyped (entry : HostEntry) (inputs : Array Json) (names : String → Opti
 def bindPositional (entry : HostEntry) (inputs : List String) (names : String → Option String) :=
   bindInputs entry inputs names (fun s text => Argument.prepare s text names) JsonInput.parse
 
+private def observed (entry : HostEntry) (mem : Reference.Memory) (slots : Reference.Slots)
+    (ok positional : Bool) (results : HostResults) (label : String → String)
+    (editable : List (Slot × Nat)) (regions : Array (Array Nat)) : Result Observation := do
+  let read := fun (s : Slot) i => do
+    if positional then
+      if let some rep := s.ty.hostResultRep? then
+        return toJson (rep.decode (← Reference.readScalar slots i))
+    encoded entry.program.records mem s.ty (← Reference.liveAt slots i)
+  let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
+  let edits ← editable.toArray.mapM fun (s,i) => do return (label s.name,← read s i)
+  return ⟨ok,payload,edits,regions⟩
+
+def observe (abi : HostCall) (entry : HostEntry) (stop : Reference.Machine.Stop)
+    (mem : Reference.Memory) : Result Observation := do
+  match stop with
+  | .fault why => throw why
+  | .returned ok slots =>
+    let writable := abi.arguments.filterMap (·.byteRegion)
+    let regions := writable.zipIdx.filterMap fun (edit,i) =>
+      if edit then some (mem.regions[entry.program.byteData.size+i]!.data.map UInt8.toNat) else none
+    observed entry mem slots ok true abi.results abi.label abi.edits regions.toArray
+
 /-- A fault unwinds the frame. Earlier writes to borrowed regions survive. -/
 def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (fuel := 100000)
     (policy : RunPolicy := {}) (positional := false) : Result Json := do
@@ -179,14 +201,7 @@ def runTyped (entry : HostEntry) (bound : Reference.Slots × Reference.Memory) (
   | .returned ok slots =>
     -- Every JSON result is independent, even a take returned in its original slot.
     let results := d.hostResults (vacantParams args) (fun _ => true)
-    let read := fun (s : Slot) i => do
-      if positional then
-        if let some rep := s.ty.hostResultRep? then
-          return toJson (rep.decode (← Reference.readScalar slots i))
-      encoded entry.program.records mem s.ty (← Reference.liveAt slots i)
-    let payload ← (if ok then results.yes else results.no).toArray.mapM fun (s,i) => read s i
-    let label := d.hostLabel
-    let edits ← (args.filter (·.1.hostEdit)).toArray.mapM fun (s,i) => do return (label s.name,← read s i)
-    return describe ok payload edits regions
+    return toJson (← observed entry mem slots ok positional results d.hostLabel
+      (args.filter (·.1.hostEdit)) regions)
 
 end Vive.Compiler.HostCall

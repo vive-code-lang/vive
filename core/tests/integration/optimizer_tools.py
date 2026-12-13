@@ -212,30 +212,68 @@ def host_probes(tmp):
     assert run['match'] and run['native']['result'][0] == 1
 
 
-def native_faults(tmp):
-    source = tmp/'read.vive'
-    source.write_text('pub proc read in src:bytes dst:mutbytes tag?:word cursor?:word ok = tag cursor err =\n'
-                      '  bytes.load tag src 0 ?\n  bytes.len cursor dst\n  return ok\nend\n')
-    # Corrupt the second result and a writable byte after the generated worker returns.
+def corrupt(tmp, wrapper):
     cc = tmp/'corrupt-cc'
     cc.write_text("""#!/usr/bin/env python3
 import os, sys
 from pathlib import Path
 worker = next(Path(arg) for arg in sys.argv if arg.endswith('/worker.c'))
-worker.write_text('#define vive_probe original_probe\\n' + worker.read_text() + '''
-#undef vive_probe
-bool vive_probe(const uint8_t *src, size_t n, uint8_t *dst, size_t m, uint64_t *tag, uint64_t *cursor) {
+worker.write_text('#define vive_probe original_probe\\n' + worker.read_text() +
+                  '\\n#undef vive_probe\\n' + os.environ['PROBE_C'])
+cc = os.environ['REAL_CC']
+os.execvp(cc, [cc, *sys.argv[1:]])
+""")
+    cc.chmod(0o755)
+    return dict(os.environ, PROBE_C=wrapper, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
+
+
+def borrowed_results(tmp):
+    source = CORE.parent/'surface/spec/examples/observations.vive'
+    case = tmp/'packet.vir'
+    for data, expected, pos in [('0003480049', 'hex:480049', 5), ('0000', 'hex:', 2), ('000348', None, 0)]:
+        target = {'status': 'err' if expected is None else 'ok', 'result': expected, 'edits': {'pos': pos}}
+        run = json.loads(opt('probe', source, 'packet', '--expect', json.dumps(target), '--save-case', case,
+                             '--', 'hex:'+data, '0'))
+        assert run['match'] and run['native'] == target, run
+    assert json.loads(opt('probe', case))['match']
+    skip = tmp/'skip.vive'
+    skip.write_text('pub fn skip(src:bytes, i:word) -> tail:bytes@src ! raw:bytes@src\n'
+                    '  on fail fault()\n  if i > src.len fail src\n  return src[i..]\n')
+    for i, target in [('1', {'status': 'ok', 'result': 'hex:0a'}),
+                      ('3', {'status': 'err', 'result': None, 'error': 'hex:140a'})]:
+        run = json.loads(opt('probe', skip, 'skip', '--', 'hex:140a', i))
+        assert run['match'] and run['native'] == target, run
+
+    # At 0002 0002 the header and the returned body have identical bytes.
+    env = corrupt(tmp, """bool vive_probe(const uint8_t *src, size_t n, uint64_t *pos, vv_bytes *out) {
+  bool ok = original_probe(src, n, pos, out);
+  if (n == 3) out->len = SIZE_MAX;
+  else out->data = src;
+  return ok;
+}
+""")
+    for data, path, kind in [('hex:00020002', 'result', 'window'), ('hex:0001ff', 'result', 'window'),
+                             ('hex:0002', 'refusal', 'clobbered')]:
+        call = subprocess.run([VIVE, 'opt', 'probe', source, 'packet', '--', data, '0'],
+                              env=env, capture_output=True, text=True)
+        assert call.returncode == 1 and call.stdout, call
+        report = json.loads(call.stdout)
+        assert report['firstMismatch'] == 'native' and report['firstDifference']['path'] == [path, 'body'], report
+        assert report['firstDifference']['kind'] == kind, report
+
+
+def native_faults(tmp):
+    source = tmp/'read.vive'
+    source.write_text('pub proc read in src:bytes dst:mutbytes tag?:word cursor?:word ok = tag cursor err =\n'
+                      '  bytes.load tag src 0 ?\n  bytes.len cursor dst\n  return ok\nend\n')
+    # Corrupt the second result and a writable byte after the generated worker returns.
+    env = corrupt(tmp, """bool vive_probe(const uint8_t *src, size_t n, uint8_t *dst, size_t m, uint64_t *tag, uint64_t *cursor) {
   bool ok = original_probe(src, n, dst, m, tag, cursor);
   if (dst[0]) *cursor = 7;
   dst[1] = 9;
   return ok;
 }
-''')
-cc = os.environ['REAL_CC']
-os.execvp(cc, [cc, *sys.argv[1:]])
 """)
-    cc.chmod(0o755)
-    env = dict(os.environ, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
     saved = tmp/'native-failure.vir'
     for src, dst, path, kind, expected, actual in [
         ('ff', '0103', ['result', 'cursor'], 'value', 2, 7),
@@ -358,6 +396,7 @@ def main():
         repeated_view_results(tmp)
         joined_accesses(tmp)
         host_probes(tmp)
+        borrowed_results(tmp)
         native_faults(tmp)
     print('Optimizer stages, C comparisons, mapped probes and reduction passed.')
 

@@ -1,3 +1,4 @@
+import Vive.Compiler.HostCall.Typed
 import Vive.Compiler.Opt.ProbeCaller
 import Vive.Compiler.Opt.ProbeResult
 import Vive.Compiler.Opt.Request
@@ -21,16 +22,27 @@ private def checkedProcess (cmd : String) (args : Array String) : IO String := d
 private structure ReferenceProbe where
   abi : HostCall
   observed : HostCall.Observation
+  windows : HostCall.Windows
   failure : Option ProbeFailure
   ns : Nat
 
 private def observe (entry : Root) (r : Request) : ExceptT String IO ReferenceProbe := do
   let abi ← liftExcept (HostCall.prepare entry.program entry.name r.inputs entry.typeLabel)
   let start ← IO.monoNanosNow
-  let observed ← liftExcept (abi.observeReference entry.program entry.name)
+  let host ← liftExcept (prepareHostEntry entry.program entry.name true)
+  let (stop,mem) ← liftExcept (abi.invoke host 100000 {})
+  let observed ← liftExcept (abi.observe host stop mem)
   let elapsed := (← IO.monoNanosNow) - start
+  -- Resolve each returned region to the input array declared in the C caller.
+  let mut windows : HostCall.Windows := {}
+  if let .returned ok slots := stop then
+    let inputs := (host.proc.decl.args.zipIdx.filter fun (s,_) => s.live && s.ty.isByteView).toArray
+    for (_,i) in (if ok then abi.results.yes else abi.results.no) do
+      if let some (.byteView ⟨.stored region,first,n⟩) := slots[i]! then
+        let (_,input) := inputs[region - host.program.byteData.size]!
+        windows := windows.insert i (input,first,n)
   let difference := r.expected.bind fun j => abi.expectedDifference j observed
-  return ⟨abi, observed, difference.map (ProbeFailure.mk "reference"), elapsed⟩
+  return ⟨abi, observed, windows, difference.map (ProbeFailure.mk "reference"), elapsed⟩
 
 structure ProbeRun where
   report : Json
@@ -44,7 +56,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
   let name ← if guards && r.worker.isSome then
     (·.worker) <$> IO.ofExcept (entry.select r.worker)
     else pure entry.name
-  let (unit,worker) ← IO.ofExcept <| entry.cExport r (byValue := !abi.errors.isEmpty) fun lowering unit =>
+  let (unit,worker) ← IO.ofExcept <| entry.cExport r (byValue := !abi.results.no.isEmpty) fun lowering unit =>
     (unit,if guards then lowering.worker? name else none)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
@@ -56,7 +68,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl unit.publicHeader)
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl ref.windows unit.publicHeader)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow
@@ -65,8 +77,8 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let execution ← IO.Process.output {cmd := exe.toString}
     let endRun ← IO.monoNanosNow
     let (native,callNs,nativeDifference) ← if execution.exitCode == 0 then do
-      let (value,ns) ← IO.ofExcept (abi.native execution.stdout)
-      pure (toJson value,toJson ns,abi.firstDifference ref.observed value)
+      let (value,ns,diff) ← IO.ofExcept (abi.native ref.observed execution.stdout)
+      pure (value,toJson ns,diff)
     else do
       let code := toJson execution.exitCode.toNat
       let value := Json.mkObj [("status",toJson "native-exit"),("exit",code),("diagnostic",toJson execution.stderr)]

@@ -89,7 +89,7 @@ private def positionalCalls (reader : Reader) (counts : Bool) : IO Unit := do
         if let .bytes before false := view.value then
           unless before.data == got.data do
             throw (IO.userError s!"read-only {view.name} changed: {regionDifference #[got] #[before]}")
-      let outcome ← IO.ofExcept (call.observe stop report.2)
+      let outcome ← IO.ofExcept (call.observe entry stop mem)
       unless released report.1 do throw (IO.userError s!"incomplete release: {repr report.1}")
       let mut json := Lean.toJson outcome
       if counts then

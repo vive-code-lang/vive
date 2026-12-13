@@ -307,6 +307,14 @@ The probe compares Reference with a public C entry compiled by `CC`. For workers
 
 The probe compares the exit, its ordered payload and all scalar and byte edits. If the declaration returns values on refusal, the probe calls a struct-returning wrapper and checks those values under `error`. Otherwise it uses the pointer wrapper and checks that refusal preserves every output sentinel. See [named host results](../bench/host-results/README.md).
 
+Try the [packet reader](../../surface/spec/examples/observations.vive) to check a loan.
+
+```sh
+./dev opt probe surface/spec/examples/observations.vive packet -- hex:0003410042 0
+```
+
+Both reports should contain `"result":"hex:410042"` and `"edits":{"pos":5}`. For a byte window on either exit, the probe checks the length and address within the input before reading the bytes. A wrong interval gives a `window` difference even if the contents agree. Empty windows retain the parent’s address. For object results, call the procedure from an entry that returns scalars or bytes.
+
 Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
