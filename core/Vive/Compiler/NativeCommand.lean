@@ -109,8 +109,10 @@ private def emitExecutable (path : String) (flags : List String) (observe := fal
   try
     let options ← Compiler.exportOptions [] flags
     if options.cBinding.isSome then throw <| IO.userError "--c-host requires a native export"
-    let graph ← Compiler.CommandSource.load path (choices := options.modules)
-    let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted options.optimizer)
+    let input ← Compiler.CommandSource.capture path options.modules
+    let graph ← Compiler.checkFiles input.files
+    let root ← IO.ofExcept <| input.resolve graph "main"
+    let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted options.optimizer root)
     IO.println unit.render
     return (0 : UInt32)
   catch e => reportError path e

@@ -322,8 +322,9 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
     let inputs := requestInputs r
     -- A service can have several result slots or none. Its own executable
     -- frame carries those rows and the original protocol grants.
+    let root := i.symbol entry
     let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
-      (Compiler.checkExecutable i.checked).isOk
+      (Compiler.checkExecutable i.checked root).isOk
     let (unit,print) ← if direct then pure (i.root,fun dir => product i dir entry none)
       else IO.ofExcept (i.caller entry inputs)
     let report ← if op == "emit-core" || field? r "observationOnly" != some (.bool true) then do
@@ -331,7 +332,7 @@ def handle (path : String) (source : String) (op : String) (r : Json) (mapped : 
       else pure (json [])
     if op == "emit-core" then return report
     let checked ← if direct then pure i.checked else IO.ofExcept (Compiler.check (unit :: i.dependencies))
-    return report.setObjVal! "observation" (← buildCore checked r "frame")
+    return report.setObjVal! "observation" (← buildCore checked r "frame" (if direct then root else "main"))
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

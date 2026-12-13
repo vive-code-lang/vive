@@ -158,6 +158,8 @@ An executable `main` starts with vacant slots. It can return several
 words, release all its owners and return nothing, or report protocol
 receipts. Check it with `./vive check-exe FILE` and use `./vive run FILE`
 for the Reference observation. Build it with `./vive build FILE -o PROGRAM`.
+A file containing `pub import "worker.vive" (deliver as main)` launches
+`deliver` with the same grants and rows as the original service.
 The build reports profile `frame`. A generated caller uses one raw word
 row per scalar result or edit, in formal order. Each exit publishes
 its own live places. Vacant rows report `null`. Integers use their
@@ -250,7 +252,7 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
 
-For a framed procedure, `emit-core-export` keeps its name. A caller importing the generated file sees the same published type names, field access, constructor defaults and `derive zero` initializers. To rename the entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). A linked product uses `pub import` to keep the defining file's scope. When copying the module, Vive renames the declaration and its calls. For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. When copying a local `main`, the compiler renames it and its calls. If an import publishes `main`, rename it or make it private in the provider.
+For a framed procedure, `emit-core-export` keeps its name. A caller importing the generated file sees the same published type names, field access, constructor defaults and `derive zero` initializers. To rename the entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). A linked product uses `pub import` to keep the defining file's scope. When copying the module, Vive renames the declaration and its calls. For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. When copying a local `main`, the compiler renames it and its calls.
 
 Supply values for the live word slots in order. The single vacant word can appear anywhere and can get its type from an exit. For `in left:word r right:word ok left r:word right err left right`, `--inputs 3 15` sets `left` to 3 and `right` to 15. [Example](tests/component/test_named_exports.py)
 

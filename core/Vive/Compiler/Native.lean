@@ -6,12 +6,13 @@ import Vive.Core.Native
 
 namespace Vive.Compiler
 
-def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
-  discard <| p.entry "main"
-  if observe || Service.selected p then
-    return ← Service.executable (← p.reachable "main") trusted options
-  checkWordMain p
-  let entry ← Core.renderExport p "main" "vive_core_main" trusted .external policy options
+def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) (trusted : List String := []) (options : Core.Optimizer.Options := {})
+    (root := "main") : Frontend.Result C.TranslationUnit := do
+  discard <| p.entry root
+  if observe || Service.selected p root then
+    return ← Service.executable (← p.reachable root) trusted options root
+  checkWordMain p root
+  let entry ← Core.renderExport p root "vive_core_main" trusted .external policy options
   return { entry.unit with
     declarations := entry.unit.declarations ++ ["#include <inttypes.h>", "#include <stdio.h>"],
     definitions := entry.unit.definitions ++ [C.function "int main(void)"

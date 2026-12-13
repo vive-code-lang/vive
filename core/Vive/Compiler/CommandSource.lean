@@ -20,14 +20,16 @@ def CommandSource.load (file : System.FilePath) (choices : Source.Implementation
     IO Core.Checked := do
   Compiler.load (← Surface.ModuleGraph.entryPath file) (choices := choices)
 
+def CommandSource.resolve (input : CommandSource) (graph : Core.Checked) (name : String) : Core.Result String :=
+  let file := input.files.texts.head!.1
+  Entries.inFile graph file name (Entries.published input.files file)
+
 def CommandSource.query (path : String)
     (render : Core.Checked → (String → Core.Result String) → Core.Result String) : IO UInt32 := do
   try
     let input ← CommandSource.capture path
     let graph ← checkFiles input.files
-    let file := input.files.texts.head!.1
-    IO.println (← IO.ofExcept (render graph (fun name => Entries.inFile graph file name
-      (Entries.published input.files file))))
+    IO.println (← IO.ofExcept (render graph (input.resolve graph)))
     return 0
   catch err => IO.eprintln (toString err); return 1
 

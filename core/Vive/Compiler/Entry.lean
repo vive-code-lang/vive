@@ -11,8 +11,8 @@ namespace Vive.Compiler
 
 namespace Service
 
-def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Runtime.Service.Grants) := do
-  let p ← graph.procedure "main"
+def entry (graph : Core.Checked) (name := "main") : Frontend.Result (Core.CheckedProc × Vive.Runtime.Service.Grants) := do
+  let p ← graph.procedure name
   if p.decl.isPrivate then throw "private procedure 'main' is not a host entry"
   if p.decl.args.any (·.live) then throw "main must start with vacant slots"
   let c := p.decl.capabilities
@@ -28,20 +28,20 @@ def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Run
 
 /-- Protocol grants require the service ABI. Without grants a main
     outside the word ABI selects it only if it is a closed service. -/
-def selected (graph : Core.Checked) : Bool :=
-  (graph.findProc? "main").any fun proc =>
-    proc.decl.capabilities.used || (!proc.decl.wordEntryResult.isOk && (entry graph).isOk)
+def selected (graph : Core.Checked) (name := "main") : Bool :=
+  (graph.findProc? name).any fun proc =>
+    proc.decl.capabilities.used || (!proc.decl.wordEntryResult.isOk && (entry graph name).isOk)
 
 end Service
 
-def checkWordMain (p : Core.Checked) : Frontend.Result Unit := do
-  let entry ← p.entry "main"
+def checkWordMain (p : Core.Checked) (name := "main") : Frontend.Result Unit := do
+  let entry ← p.entry name
   if entry.decl.args.any (·.live) then throw "executable main must take no input"
   discard <| entry.decl.wordEntryResult
 
-def checkExecutable (p : Core.Checked) : Frontend.Result Unit := do
-  if Service.selected p then
-    discard <| Service.entry p
-  else checkWordMain p
+def checkExecutable (p : Core.Checked) (name := "main") : Frontend.Result Unit := do
+  if Service.selected p name then
+    discard <| Service.entry p name
+  else checkWordMain p name
 
 end Vive.Compiler

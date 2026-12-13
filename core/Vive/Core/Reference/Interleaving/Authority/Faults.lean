@@ -51,7 +51,7 @@ private theorem terminal_bare {grants : Grants} (h : Held id grants.territory ba
 
 /-- All stops retire the grants. An explicit fault is possible only
     after the current and parked grant contexts are empty. -/
-theorem Entry.stopped (entry : Entry p q grants) (aware : FaultAware plan)
+theorem Entry.stopped (entry : Entry p q grants name) (aware : FaultAware plan)
     (ready : Ready plan id g grants.territory q (.returned stop x banks) cursor)
     (world : (model id).world g) : Retired grants id x g := by
   cases stop with
@@ -60,7 +60,7 @@ theorem Entry.stopped (entry : Entry p q grants) (aware : FaultAware plan)
     have held := (ready.faulted aware).2
     exact Model.Scheduler.returned held.fit world (terminal_bare held) (by simp [held.rows,System.born])
 
-theorem service_stop (plan : Plan p) (aware : FaultAware plan) (entry : Compiler.Service.entry p = .ok (q,grants))
+theorem service_stop (plan : Plan p) (aware : FaultAware plan) (entry : Compiler.Service.entry p name = .ok (q,grants))
     (ran : Scheduler.execute p q args grants cfg policy fuel memory = .ok out) :
     Retired grants 17 out.held out.protocols ∧
       (grants.publication ∨ grants.transaction → ∃ ok slots, out.stop = .returned ok slots) := by

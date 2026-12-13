@@ -6245,9 +6245,10 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 **S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. The compiler binds live scalar inputs in declaration order and checks their declared domains. For an existing closed executable `main`, it compiles the checked graph directly. Otherwise, a generated `main` calls the original entry in its resolved file graph. The caller retains the protocol grants and launch bound. It assigns a raw word row to each scalar result, edit or returned take in formal order on the exits where it is live. A vacant row contains `null`. Signed integers use the 64-bit word encoding, Booleans use 0 or 1, and floating values preserve their bits. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
 With no inputs to bind, `build` and `emit-core` can use an executable
-`main` with protocol grants, several result slots or none. A direct build reports profile
-`frame` and preserves the status, rows and protocol receipts of that entry.
-The build profile for a generated scalar caller is `scalar-0`.
+`main` with protocol grants, several result slots or none. A file may
+publish a service as `main` through one or more imports. A direct build
+preserves that entry's status, rows and protocol receipts. Both direct
+builds and generated scalar callers report profile `frame`.
 [Build a service](../BUILDING.md#build-a-service-with-no-inputs)
 
 `--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)

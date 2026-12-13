@@ -4370,7 +4370,10 @@ finite native instantiations, disposal and tables. Use `vive check FILE`
 for this stage.
 
 [`Vive.Compiler.checkExecutable`](../Vive/Compiler/Entry.lean) then
-selects a public `main`. A scalar executable must start with vacant
+checks the procedure published as `main` by the entry file. A chain of
+`pub import` selections can name a procedure defined in another file.
+Reference execution and C emission use that procedure's linked name and
+grants. A scalar executable must start with vacant
 arguments and have a supported word result. A [service entry](../Vive/Compiler/Entry.lean)
 must start with vacant data slots and fresh protocol grants. Both of its
 exits must settle the grants and release owners, leaving only word

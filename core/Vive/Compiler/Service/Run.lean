@@ -27,8 +27,8 @@ def encode (q : CheckedProc) (out : Scheduler.Outcome) : Result String :=
 def report (q : CheckedProc) (s : Result Stock) := do
   encode q (← Schedule.finish Worker.fuel (← s))
 
-theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,grants)) :
-    run g cfg = report q (stock g.declineAssembly q grants cfg) := by
+theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly name = .ok (q,grants)) :
+    run g cfg name = report q (stock g.declineAssembly q grants cfg) := by
   obtain rfl := (Authority.entry_spec entry).issued
   simp only [run,runWith,entry,bind,Except.bind]
   rw [Schedule.execute_eq]

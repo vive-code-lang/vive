@@ -31,13 +31,13 @@ def debugInfo? (r : Json) : Option Core.DebugInfo :=
   let stepping := field? r "debug" == some (.bool true)
   if stepping || field? r "debugInfo" == some (.bool true) then some {stepping} else none
 
-def buildCore (graph : Core.Checked) (r : Json) (profile := "scalar-0") : IO Json := do
+def buildCore (graph : Core.Checked) (r : Json) (profile := "scalar-0") (root := "main") : IO Json := do
   let target : FilePath := ← stringField r "output"
   let debug := debugInfo? r
   let opt := if debug.any (·.stepping) then "0" else (string? r "opt").getD "2"
   let options : Core.Optimizer.Options := {}
   let options := debug.elim options options.withDebug
-  let unit ← IO.ofExcept <| Compiler.executable graph true (options := options)
+  let unit ← IO.ofExcept <| Compiler.executable graph true (options := options) (root := root)
   let runtime := (← IO.appDir) / "../../../runtime"
   let flags : Array String := if opt != "s" then #[] else if Platform.isOSX then #["-Wl,-dead_strip"]
     else #["-ffunction-sections","-fdata-sections","-Wl,--gc-sections"]

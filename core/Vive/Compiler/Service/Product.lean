@@ -17,9 +17,9 @@ open Vive.Core
 open Vive.Runtime.Service (RunOptions)
 variable {p : Checked} {trusted : List String} {opts : Optimizer.Options}
 
-theorem preparation (made : prepare graph trusted opts = .ok s) :
-    Vive.Compiler.Service.entry graph = .ok (s.root,s.grants) ∧
-    Native.Lowering.prepare graph "main" "vv_" true (options := opts) (reportBanks := true) = .ok s.lowering := by
+theorem preparation (made : prepare graph trusted opts name = .ok s) :
+    Vive.Compiler.Service.entry graph name = .ok (s.root,s.grants) ∧
+    Native.Lowering.prepare graph name "vv_" true (options := opts) (reportBanks := true) = .ok s.lowering := by
   unfold prepare at made
   obtain ⟨⟨q,g⟩,found,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
@@ -58,14 +58,17 @@ theorem Product.executable (selected : observe || Vive.Compiler.Service.selected
   simp [Vive.Compiler.executable,discard,hit,selected,c.reached,Vive.Compiler.Service.executable,c.issued,c.emitted,bind,Except.bind,pure,Except.pure]
   rfl
 
+/-- File aliases affect entry selection only. The chosen graph and worker
+    execute with the same service options as a direct launch. -/
+theorem reference_selected (selected : flags? p args resolve = some flags)
+    (picked : resolve "main" = .ok name) (reached : p.reachable name = .ok graph) :
+    Vive.Compiler.reference p args resolve = (RunOptions.parse {} flags >>= fun cfg => run graph cfg name) := by
+  simp only [Vive.Compiler.reference,selected,picked,reached,bind,Except.bind]
+
 theorem Product.reference (selected : Vive.Compiler.Service.flags? p args = some flags) :
     Vive.Compiler.reference p args = (RunOptions.parse {} flags >>= fun cfg => run c.workers.lowering.graph cfg) := by
-  cases parsed : RunOptions.parse {} flags with
-  | error msg => simp [Vive.Compiler.reference,selected,parsed,bind,Except.bind]
-  | ok cfg =>
-    simp only [Vive.Compiler.reference,selected,parsed,c.reached,bind,Except.bind]
-    rw [c.reports cfg]
-    cases run c.workers.lowering.graph cfg <;> rfl
+  rw [reference_selected selected rfl c.reached]
+  exact congrArg (fun f => RunOptions.parse {} flags >>= f) (funext c.reports)
 
 theorem Product.interpreted (same : Same original c.graph) : Same original c.workers.lowering.graph :=
   fun cfg => (same cfg).trans (c.reports cfg)

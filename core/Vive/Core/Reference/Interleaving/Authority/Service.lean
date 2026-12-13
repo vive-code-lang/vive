@@ -14,21 +14,21 @@ open Standard (Ctx Territory Local)
 open Runtime.Service (RunOptions Grants)
 variable {id : Nat} {p : Checked} {plan : Plan p}
 
-structure Entry (p : Checked) (q : CheckedProc) (g : Grants) : Prop where
-  root : p.findProc? "main" = some q
+structure Entry (p : Checked) (q : CheckedProc) (g : Grants) (name : String) : Prop where
+  root : p.findProc? name = some q
   fresh : q.decl.capabilities.entry.model = g.entry
   terminal : ∀ ok, g.terminal (Typing.exits q.decl ok)
   issued : g = Runnable.grants q
   vacant : ∀ a ∈ q.decl.args, a.live = false
 
-theorem Entry.member (entry : Entry p q g) : q ∈ p.procs :=
+theorem Entry.member (entry : Entry p q g name) : q ∈ p.procs :=
   List.mem_of_find?_eq_some (by simpa only [Checked.findProc?_eq] using entry.root)
 
-theorem Entry.slot_count (entry : Entry p q g) : g.slots = 0 := by
+theorem Entry.slot_count (entry : Entry p q g name) : g.slots = 0 := by
   have eq := congrArg (fun t : Ctx => t.1.1.length) entry.fresh
   simpa [Grants.entry, IR.Grants.model] using eq.symm
 
-theorem Entry.inputs (checked : Entry p q g) :
+theorem Entry.inputs (checked : Entry p q g name) :
     FrameOccupancy.Composition.Inputs p.records q.decl (Array.replicate q.decl.args.length none) := by
   refine ⟨by simp,?_,?_,?_⟩
   · intro i a got
@@ -39,12 +39,12 @@ theorem Entry.inputs (checked : Entry p q g) :
     rw [checked.vacant a (List.mem_of_getElem? got)] at present
     contradiction
 
-theorem entry_spec (ran : Compiler.Service.entry p = .ok (q,g)) : Entry p q g := by
+theorem entry_spec (ran : Compiler.Service.entry p name = .ok (q,g)) : Entry p q g name := by
   unfold Compiler.Service.entry at ran
   obtain ⟨root,lookup,rest⟩ := Result.bind_ok ran
-  have found : p.findProc? "main" = some root := by
+  have found : p.findProc? name = some root := by
     unfold Checked.procedure at lookup
-    cases h : p.findProc? "main" <;> rw [h] at lookup <;> cases lookup
+    cases h : p.findProc? name <;> rw [h] at lookup <;> cases lookup
     rfl
   dsimp only at rest
   split at rest <;> try contradiction
@@ -78,7 +78,7 @@ theorem entry_spec (ran : Compiler.Service.entry p = .ok (q,g)) : Entry p q g :=
 abbrev Retired (grants : Grants) (id : Nat) (x : Local) (g : Store) :=
   Model.Scheduler.Returned grants id [] x g
 
-theorem Entry.retired (entry : Entry p q grants)
+theorem Entry.retired (entry : Entry p q grants name)
     (ready : Ready plan id g grants.territory q (.returned (.returned ok slots) x banks) cursor)
     (world : (model id).world g) : Retired grants id x g := by
   have held := ready.returned
@@ -86,7 +86,7 @@ theorem Entry.retired (entry : Entry p q grants)
 
 /-- Returned state of the service interpreter with the exact protocol
     store reported by the final observation. This applies to both exits. -/
-theorem service_exit (plan : Plan p) (entry : Compiler.Service.entry p = .ok (q,grants))
+theorem service_exit (plan : Plan p) (entry : Compiler.Service.entry p name = .ok (q,grants))
     (ran : Scheduler.execute p q args grants cfg policy fuel memory = .ok out)
     (ok : out.stop = .returned tag slots) : Retired grants 17 out.held out.protocols := by
   have e := entry_spec entry
@@ -95,9 +95,9 @@ theorem service_exit (plan : Plan p) (entry : Compiler.Service.entry p = .ok (q,
   exact e.retired ready trace.world
 
 /-- The command-line service report uses these checked grants and observations. -/
-theorem service_report (plan : Plan p.declineAssembly) (ran : Compiler.Service.run p cfg = .ok report) :
+theorem service_report (plan : Plan p.declineAssembly) (ran : Compiler.Service.run p cfg name = .ok report) :
     ∃ (q : CheckedProc) (grants : Grants) (out : Scheduler.Outcome) (tag : Bool) (slots : Slots),
-      Compiler.Service.entry p.declineAssembly = .ok (q,grants) ∧
+      Compiler.Service.entry p.declineAssembly name = .ok (q,grants) ∧
       (∃ policy fuel memory, Scheduler.execute p.declineAssembly q (Array.replicate q.decl.args.length none)
         grants cfg policy fuel memory = .ok out) ∧ out.stop = .returned tag slots ∧
       Retired grants 17 out.held out.protocols ∧

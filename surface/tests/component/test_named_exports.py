@@ -113,10 +113,17 @@ class NamedExports(unittest.TestCase):
     def test_generated_service_keeps_launch_grants(self):
         service = ROOT / 'core/examples/service.vive'
         item, = request('export-group', path=service, entries=['main'], bundle=True, outputDir=self.base)['entries']
-        request('check', path=self.output, source=item['core'])
-        unit = request('emit-core', path=service, entry='main', inputs=[], outputDir=self.base)
+        (self.base / 'bundle.vive').write_text(item['core'])
+        entry = self.base / 'runner.vive'
+        entry.write_text('pub import "bundle.vive" (bundle_entry_0 as main)\n')
+        subprocess.check_output([ROOT / 'vive', 'check-exe', entry])
+        result = json.loads(subprocess.check_output([ROOT / 'vive', 'run', entry]))
+        unit = request('emit-core', path=entry, entry='main', inputs=[], outputDir=self.base)
         self.output.write_text(unit['core'])
-        result = json.loads(subprocess.check_output([ROOT / 'vive', 'run', self.output, '--observe']))
+        self.assertEqual(json.loads(subprocess.check_output([ROOT / 'vive', 'run', self.output, '--observe'])), result)
+        binary = self.base / 'service'
+        subprocess.check_output([ROOT / 'vive', 'build', entry, '-o', binary])
+        self.assertEqual(json.loads(subprocess.check_output([binary])), result)
         self.assertEqual(result['channel']['received'], [713])
         self.assertEqual(result['rows'][0]['word'], 713)
 
