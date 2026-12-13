@@ -478,6 +478,12 @@ private def siblingWorker (site : Surface.Site) (loans : List Core.Ty) : Read St
     modify fun s => {s with workers := s.workers.push (worker.declaration,body)}
   return worker.target
 
+def siblingCallee (site : Surface.Site) (loans : List Core.Ty) : Read Callee := do
+  let ctx ← read
+  let target ← siblingWorker site loans
+  let decl := Surface.Frame.Sibling.callable ⟨site.line,.text [],ctx.origin,site.column⟩ loans
+  return resolved ctx (← get) (site.token target) target decl
+
 def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
     (residents : Array Surface.Frame.ResidentRow) : Read (Array NamedInput) := do
   let projected := actual.toList.zipIdx.filter fun (x,_) =>

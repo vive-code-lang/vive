@@ -5104,6 +5104,15 @@ coordinate is a byte count. The caller evaluates both coordinates in
 argument order before lending storage. With one index, `data[at]` still
 reads one element. Use `data[first..stop]` for an exclusive endpoint.
 
+A tuple of windows of one named byte or typed view can lend disjoint
+ranges together. In `return data[..cut], data[cut..]` or
+`left right = data[..cut], data[cut..]`, the declared results determine
+access. For new locals, `left right := data[..cut], edit data[cut..]`
+lends a shared prefix and an exclusive suffix. When any window is
+exclusive, the tuple uses the [Core call rule](../../core/spec/SPEC.md#vc-008).
+Evaluate bounds in order and check all ranges before lending any of them.
+A pair with an exclusive member must be provably disjoint.
+
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a

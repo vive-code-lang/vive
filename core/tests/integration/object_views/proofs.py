@@ -55,6 +55,8 @@ if __name__ == '__main__':
     prove(SOURCE, 'window_fields', 'sourceOwnership')
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
     prove(SOURCE, 'cut_width', 'sourceOwnership')
+    prove(SOURCE, 'mirror_cut', 'sourceOwnership', 'renderedObjects')
+    prove(SOURCE, 'mark_payload', 'isolation', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')
     for name in ('shift_entries', 'swap_pairs', 'save_history', 'fork_fields', 'relay_fields'):
         prove(SOURCE, name, 'selectedLink', 'workerSeparation', 'renderedObjects',

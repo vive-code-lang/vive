@@ -228,12 +228,14 @@ def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) (slots : 
     if let some outputs ← applied? e (some targets) then return outputs
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
-    let slots ← es.mapM fun e => do
+    let one := fun e => do
       let e ← resultOperand e
       if let some outputs ← applied? e none then
         let [out] := outputs | throw "expected one result in each tuple position"
         return out
       valueInto e (← temporary (← valueType e))
+    let siblings ← siblingResults? none es
+    let slots ← siblings.elim (es.mapM one) pure
     for (n, src) in names.zip slots do nameLocal n.text src false
     return slots
   let places ← if slots.isEmpty then names.mapM tuplePlace else pure slots

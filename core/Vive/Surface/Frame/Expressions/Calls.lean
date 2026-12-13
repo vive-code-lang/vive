@@ -618,6 +618,15 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     prepared.release
   publishSuccess t callee success names destinations expected
 
+def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
+    (values : List Expr) : Compile (Option (Array String)) := do
+  let env ← get
+  let some loans ← Sibling.results? env.calls placeType bindingType dst values | return none
+  let site := values.head!.site
+  let target ← siblingWorker (site.token "") loans
+  let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ loans
+  some <$> eval.lowerCall ⟨site.token target,values.toArray,callee⟩ (dst.map (·.toArray.map Destination.place))
+
 /-- A frame operand carries a textual place path. Recover an explicit
     byte projection before resolving the callee's input permissions. -/
 private def operandProjection? (target : Token) (arg : CallOperand) : Compile (Option (String × Expr)) := do

@@ -78,6 +78,11 @@ fn use(edit xs:mutview<u32>)
 """
     check(typed, True)
     check(typed.replace("2..4", "1..4"), False, "cannot prove")
+    split = """fn split<T>(edit rows:mutview<T>, cut:word) -> src:view<T>, dst:mutview<T>
+  src dst = rows[..cut], rows[cut..]
+"""
+    check(split, True)
+    check(split.replace('rows[cut..]', 'rows[..cut]'), False, 'cannot prove')
     check("""fn first(edit xs:mutview<word>) -> cell:mutview<word>
   return xs[..1]
 fn update(edit xs:word[3], i:word)

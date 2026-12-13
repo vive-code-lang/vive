@@ -9,14 +9,8 @@ static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, m
     guard extra == 0
     view.open rows data 0 count ?
 
-# Check separation at the call site and retain a loan of each range.
-fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, right:mutbytes@suffix
-  return prefix, suffix
-
 pub fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes
-  # The prefix check refuses offset > data.len before either range is lent.
-  rest := data.len -% offset
-  return lend_ranges(edit data[0,offset], edit data[offset,rest])?
+  return data[..offset], data[offset..]
 
 # Borrow a fixed number of rows before the caller starts using them.
 pub fragment ByteRows syntax prefix syntax data first:word width:word pitch:word syntax count

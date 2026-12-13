@@ -472,6 +472,13 @@ pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
     values[0] = 42
   return tags.len + values.len
 
+pub fn mirror_cut(edit data:mutbytes, cut:word):word
+  rows := byte_view_mut<u32>(data)?
+  left right := rows[..cut], edit rows[cut..]
+  if left.len > 0 && right.len > 0
+    right[0] = left[left.len - 1]
+  return right.len
+
 pub fn mark_payload(edit data:mutbytes, size:word) -> count:word
   header, body := byte_split_mut(edit data, size)?
   tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?

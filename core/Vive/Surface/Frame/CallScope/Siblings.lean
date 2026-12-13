@@ -49,4 +49,24 @@ def Sibling.frame (types : List String) : Source.Signature :=
     Source.Field.slot {name := s!"dst{i}",type := some s!"{ty}@src{i}",live := false}
   {entry := ins ++ outs,ok := ⟨true,(List.range types.length).map fun i => s!"dst{i}"⟩,err := ⟨true,[]⟩}
 
+private def windowSource? : Expr → Option String
+  | .window (.name root) .. | .unary {text := "edit", ..} (.window (.name root) ..) => some root.text
+  | _ => none
+
+/-- A tuple of windows uses one grant when any sibling needs exclusive access. -/
+def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
+    (placeType : String → m (Option String)) (valueType : Expr → m String)
+    (dst : Option (List String)) (values : List Expr) : m (Option (List Core.Ty)) := do
+  let a :: b :: rest := values | return none
+  let some root := windowSource? a | return none
+  unless (b :: rest).all (windowSource? · == some root) do return none
+  let types ← match dst with
+    | some names => names.mapM placeType
+    | none => values.mapM fun e => some <$> valueType e
+  let loans := types.mapM fun name => (name.bind calls.storageType?).filter Core.Ty.isWindow
+  return loans.filter (·.any Core.Ty.isExclusiveView)
+
+def Sibling.callable (origin : Source.Line) (loans : List Core.Ty) : Callable :=
+  {modulePath := none, origin, typeParams := [],frame := Sibling.frame (loans.map (·.spelling))}
+
 end Vive.Surface.Frame

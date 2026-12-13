@@ -290,6 +290,18 @@ read one element into a local, edit it and assign it back.
 
 ## Borrow two writable regions
 
+Split a byte or typed view directly with `return data[..cut], data[cut..]`.
+The result types choose which side is writable. For new locals, mark each
+writable side with `edit`. [`mirror_cut`](access.vive) copies the last
+32-bit value before the cut into the first cell after it.
+
+```vive
+left right := rows[..cut], edit rows[cut..]
+```
+
+The cut counts elements in `rows`. Either side can be empty. If `cut`
+exceeds `rows.len`, neither loan escapes.
+
 Write [`import std.byte_views (byte_views_mut)`](../../../std/byte_views.vive) to borrow two
 parts of one allocation in a single call. [`mark_regions`](access.vive)
 uses a table of 32-bit tags followed by a table of 64-bit values.

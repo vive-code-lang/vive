@@ -111,6 +111,10 @@ def inline_arrays(dll, probe):
     regions(b'', (0, 0, 0), 0, b'')
     for args in ((5, 16, 2), (1, 4, 1), (1, 16, 2**64 - 1), (1, 33, 0)):
         regions(data, args, None, data)
+    mirror = probe('mirror_cut', word, word)
+    mirror(data, (3,), 5, data[:12] + data[8:12] + data[16:])
+    mirror(data, (8,), 0, data)
+    mirror(data, (2**64 - 1,), None, data)
     payload = probe('mark_payload', word, word)
     payload(data, (8,), 8, bytes([23]) + data[1:8] + struct.pack('=I', 7) +
             data[12:16] + struct.pack('=Q', 5) + data[24:])
