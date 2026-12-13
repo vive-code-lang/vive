@@ -18,7 +18,7 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   let length ← freshWord
   emit s ["bytes.len",length,dst]
   emit s ["le",at_,length,"?"]
-  let count ← if src.startsWith "\"" then do
+  let count ← if Core.ByteLiterals.quoted src then do
     let data ← liftM <| Core.ByteLiterals.decode src
     let window ← freshSlot "mutbytes"
     emit s ["bytes.window",window,dst,at_,toString data.size,"else",slow]

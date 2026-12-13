@@ -20,7 +20,7 @@ open Vive.Core.ByteLiterals (decode)
 namespace Form
 
 private theorem generated {word : String} (h : (Codes.qualified? word).isSome) :
-    ∃ c cs, word.toList = c::cs ∧ Lexical.Initial c ∧ ':' ∈ word.toList := by
+    ∃ c cs, word.toList = c::cs ∧ Lexical.Initial c ∧ cs.head? ≠ some '"' ∧ ':' ∈ word.toList := by
   unfold Codes.qualified? at h
   by_cases colon : word.contains ':'
   · simp [guard,colon] at h
@@ -35,7 +35,14 @@ private theorem generated {word : String} (h : (Codes.qualified? word).isSome) :
       rcases group with ⟨_ | ⟨c,cs⟩⟩
       · contradiction
       · subst word
-        refine ⟨c,cs ++ [':',':'] ++ member.toList,rfl,name.1,?_⟩
+        refine ⟨c,cs ++ [':',':'] ++ member.toList,rfl,name.1,?_,?_⟩
+        · cases cs with
+          | nil => simp
+          | cons d ds =>
+            have initial := name.2 d (List.mem_cons_self ..)
+            intro bad
+            cases Option.some.inj bad
+            simp [Lexical.Subsequent,Lexical.Initial] at initial
         change ':' ∈ (c :: cs) ++ [':',':'] ++ member.toList
         simp
     next => contradiction
@@ -46,11 +53,11 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
   cases read : Codes.qualified? word with
   | none => rfl
   | some v =>
-    obtain ⟨c,cs,eq,first,sep⟩ := generated (word:=word) (by simp [read])
+    obtain ⟨c,cs,eq,first,head,sep⟩ := generated (word:=word) (by simp [read])
     rcases atom with rfl | atom
     · exact False.elim ((by decide : ':' ∉ "<eof>".toList) sep)
     · rw [eq] at atom
-      have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
+      have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first (fun h => head h.2)
       have miss : ¬Lexical.Subsequent ':' false := by unfold Lexical.Subsequent Lexical.Initial; decide
       rw [eq] at sep
       exact False.elim (n.excludes miss sep)
@@ -61,6 +68,7 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode w
     ¬Frame.Family.pathCell word := by
   intro hit
   simp only [Frame.Family.pathCell,Bool.and_eq_true,Bool.or_eq_true] at hit
+  obtain ⟨hit,unquoted⟩ := hit
   have first := hit.1.resolve_right (private_inaccessible atom)
   obtain ⟨mark,separator,present⟩ : ∃ mark, (mark = '[' ∨ mark = '.') ∧ mark ∈ word.toList := by
     rcases hit.2 with index | field
@@ -73,7 +81,14 @@ private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode w
   · contradiction
   have start : Text.Suffix (String.mk (c::cs)) 0 (c::cs) := Text.Suffix.start _
   rw [start.byte,Grammar.Lexer.lead_letter] at first
-  have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
+  have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first (by
+    rintro ⟨rfl,head⟩
+    cases cs with
+    | nil => contradiction
+    | cons d ds =>
+      cases Option.some.inj head
+      have binary := Grammar.ByteLiterals.binary_iff.mpr (show ∃ tail, (String.mk ('b'::'"'::ds)).toList = 'b'::'"'::tail from ⟨ds,rfl⟩)
+      simp [binary] at unquoted)
   have other : ¬Lexical.Subsequent mark false := by
     rcases separator with rfl | rfl <;> unfold Lexical.Subsequent Lexical.Initial <;> decide
   exact n.excludes other present
@@ -87,6 +102,7 @@ private theorem openingMark (h : Lexeme mode (c :: tail)) (mark : c = '[' ∨ c 
   | number n =>
     have no : ¬Digit false c := by rcases mark with rfl | rfl <;> decide
     exact (no n.first).elim
+  | binary _ => simp at mark
   | quoted _ q _ =>
     have no : ¬Quote c := by rcases mark with rfl | rfl <;> decide
     exact (no q).elim

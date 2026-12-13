@@ -210,9 +210,9 @@ private fn counted(edit calls, x) -> n
   return x
 fn caller(x) -> calls present other
   calls = 0
-  present = counted(edit calls, x)? in "\0\x3fA\x80\xffA"
+  present = counted(edit calls, x)? in b"\0\x3fA\x80\xffA"
   other = 1
-  guard !(x in "\x80\xff") else done
+  guard !(x in b"\x80\xff") else done
   other = 0
   done:
 """, [WORD])

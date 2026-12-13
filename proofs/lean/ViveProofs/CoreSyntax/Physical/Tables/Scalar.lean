@@ -17,7 +17,7 @@ theorem byteEntry_iff : byteEntry wd token = .ok n ↔ Packed wd token n := by
   constructor
   · intro read
     by_cases pre : token.startsWith "be\""
-    · cases e : decode (token.drop 2) with
+    · cases e : decode ("b" ++ token.drop 2) with
       | error _ => simp [byteEntry,pre,e,pure,Except.pure,bind,Except.bind] at read
       | ok bytes =>
         by_cases len : bytes.size = wd.bits / 8
@@ -35,7 +35,7 @@ theorem Packed.fits (h : Packed wd text n) : Fits wd n := by
   obtain ⟨_,_,width,rfl⟩ := h
   exact big_fits width
 
-theorem Packed.external (h : Packed wd text n) : wordLiteral? text = .ok none ∧ text.startsWith "\"" = false :=
+theorem Packed.external (h : Packed wd text n) : wordLiteral? text = .ok none ∧ Vive.Core.ByteLiterals.quoted text = false :=
   let ⟨_,b,_⟩ := h
   b.external
 
@@ -57,7 +57,7 @@ theorem scalar_iff : scalar wd token = .ok n ↔ Scalar wd token n := by
     · simp [scalar,word_iff.mpr dec,bind,Except.bind,pure,Except.pure]
     · simp [scalar,be.external.1,byteEntry_iff.mpr be,bind,Except.bind]
 
-theorem Scalar.unquoted (s : Scalar wd token n) : token.startsWith "\"" = false :=
+theorem Scalar.unquoted (s : Scalar wd token n) : Vive.Core.ByteLiterals.quoted token = false :=
   s.elim (fun num => Tables.unquoted (word_iff.mpr num)) (·.external.2)
 
 end ViveProofs.CoreSyntax.Physical.Tables
