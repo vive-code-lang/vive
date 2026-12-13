@@ -114,10 +114,13 @@ theorem Emitted.literal {k : Nat} (h : Emitted path deps prep trees out) (hit : 
     obtain ⟨ys,i,w,rfl,idx⟩ := point
     exact ⟨ys,i,w,rfl,idx,Parser.Family.Fragment.site_iff.mpr ⟨_,idx,rfl⟩⟩
   have source := root_read hit
-  unfold Emitted at h
-  cases plan : blocks prep trees <;> rw [plan] at h
-  · exact ⟨_,_,padding r.text,h,by simpa [align] using source⟩
-  · obtain ⟨items,_,perm,eq⟩ := h
+  obtain ⟨order,run,eq⟩ := h
+  cases plan : blocks prep trees <;> rw [plan] at run
+  · obtain ⟨perm,_⟩ := Parser.Family.Fragment.unspliced run
+    have mem : r ∈ (leaves trees).toArray.toList := List.mem_of_getElem? source
+    obtain ⟨i,look⟩ := List.mem_iff_getElem?.mp (perm.mem_iff.mpr mem)
+    exact ⟨_,i,padding r.text,eq,by simpa [align] using look⟩
+  · obtain ⟨items,rfl,perm⟩ := Parser.Family.Fragment.placed run
     obtain ⟨at_,mem,idx⟩ := List.mem_map.mp (perm.mem_iff.mpr (root_mem hit plan))
     obtain ⟨i,look⟩ := List.mem_iff_getElem?.mp mem
     let rs := (leaves trees).toArray

@@ -65,19 +65,28 @@ theorem Retained.window (r : Retained sg cg trees root name p b rs) :
   rw [r.written,←r.length]
   simp [slice]
 
-open Parser.Family.Fragment (blocks Ordinary positions ordinals)
+open Parser.Family.Fragment (blocks Ordinary)
+open Vive.Surface.Frame.FamilyFragment.Body (closes followed)
 open Vive.Surface.Frame.FamilyFragment.Body renaming place → placeRows, render → placedRows
 
 def Emitted (path : String) (deps : Vive.Surface.Frame.TemplateScope) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
     (out : Vive.Surface.Frame.Expansion) :=
-  match blocks prep trees with
-  | none => capturedRows (some path) deps (leaves trees) = out
-  | some tree => ∃ items : Array (Vive.Surface.Frame.FamilyFragment.Body.Placement (leaves trees).toArray.size),
-      placeRows path (leaves trees).toArray (some tree) = Except.ok (some items) ∧
-      (positions items).Perm (ordinals tree.toList) ∧ capturedRows (some path) deps (placedRows (leaves trees).toArray (some items)).toList = out
+  ∃ order, placeRows path (leaves trees).toArray (blocks prep trees) = Except.ok order ∧
+    capturedRows (some path) deps (placedRows (leaves trees).toArray order).toList = out
 
-theorem Emitted.ordinary (h : Emitted path deps prep trees out) (plain : Ordinary trees) : capturedRows (some path) deps (leaves trees) = out := by
-  simpa [Emitted,plain.blocks] using h
+/-- Supplying a body after an ordinary instantiation can move its
+    closing scope markers. All other leaves keep their order. -/
+theorem Emitted.ordinary (h : Emitted path deps prep trees out) (plain : Ordinary trees) :
+    ∃ ys : List ExpandedRow, capturedRows (some path) deps ys = out ∧ ys.Perm (leaves trees) ∧
+      ys.filter (!closes ·) = (leaves trees).filter (!closes ·) ∧
+      (followed (leaves trees).toArray = false → ys = leaves trees) := by
+  obtain ⟨order,run,eq⟩ := h
+  rw [plain.blocks] at run
+  obtain ⟨perm,keep⟩ := Parser.Family.Fragment.unspliced run
+  refine ⟨_,eq,perm,keep,fun no => ?_⟩
+  simp [placeRows,no,bind,Except.bind,pure,Except.pure] at run
+  subst order
+  simp [placedRows]
 
 theorem Verified.expansion (h : Verified sg cg path text) (output : Vive.Source.expandFrame (some path) text deps = .ok (some out)) :
     ∃ prepared src es last trees, Parser.Family.Pass.Document path text deps prepared src es last ∧
@@ -88,11 +97,6 @@ theorem Verified.expansion (h : Verified sg cg path text) (output : Vive.Source.
   obtain ⟨_,⟨_,prep,ts,trace,_,order,run,rfl⟩,eq⟩ := Parser.Family.Expansion.source_iff.mp output
   obtain ⟨_,_,_,doc⟩ := trace.declarations
   refine ⟨_,_,_,_,_,doc,trace.fragments,?_,fun _ _ _ _ _ _ _ a b c d l => h.retained doc trace.fragments a b c d l⟩
-  unfold Emitted
-  cases hs : blocks prep ts <;> rw [hs] at run
-  · have none_ : order = none := Except.ok.inj run.symm
-    simpa [none_,placedRows] using eq
-  · obtain ⟨items,rfl,cover_⟩ := Parser.Family.Fragment.placed run
-    exact ⟨items,run,cover_,eq⟩
+  exact ⟨order,run,eq⟩
 
 end ViveProofs.CoreSyntax.Composition.Template
