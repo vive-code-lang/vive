@@ -1254,7 +1254,9 @@ Items separated by commas are introduced in order. A path starts at a typed
 root and follows fields and subscripts. A local binding evaluates each
 subscript expression once, from left to right, and captures the selected
 position. A compound update such as `low += 1` reads and writes that
-position even inside a fragment or a scope that reuses the index name.
+position even inside a fragment or a scope that reuses the index or
+collection name. A packed write through `place packet = rows[i].data`
+updates the bytes of that same row.
 With `type LE16 = bytes<u16le>`, `place x = row.LE16[i + 1]`
 selects cell `i + 1`. `place y = row.u16le[@2 * i + 1]` selects the
 word at byte offset `2 * i + 1`. A procedure header takes an integer

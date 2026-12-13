@@ -183,8 +183,7 @@ private def withFieldWriter (t : Token) (source : Expr)
   if let some path ← indexedPath? selected then
     let some (.array count .octet) := (← get).calls.storageType? path.ty
       | problem t "packed fields require an array of u8"
-    let root ← resolvePlace t path.base
-    let root ← writablePlace (t.toSite.token (".".intercalate (root.root :: root.fields)))
+    let root ← writablePlace (← placeToken t path.base)
     let indices ← captureIndices path.steps none
     let input := selectedAt (← get) indices selected indices.size
     if path.steps[0]?.any (·.kind == "view") then

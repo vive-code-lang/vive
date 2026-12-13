@@ -501,8 +501,8 @@ to 9. Use `place pending = cells[i]` to name the row itself, or
 `place cells[i].low` to name one field. A local declaration evaluates each
 index expression once, from left to right. Each use checks the current
 collection at that position, so the name follows a replacement moved
-into `cells`. In a scope with a new `i`, `low += 1` still reads and
-updates the cell selected by the outer `i`. A procedure header accepts
+into `cells`. In a scope with its own `i` or `cells`, `low += 1`
+still reads and updates the selected outer cell. A procedure header accepts
 a literal or a named word.
 
 The row name also exposes the fields its type selects. For example, if

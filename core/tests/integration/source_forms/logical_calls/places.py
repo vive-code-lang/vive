@@ -452,6 +452,23 @@ pub fn caller mode -> present found used
         assert observe(fn, 2) == (1, 40, 2)
         self.check_framed()
 
+    def test_packed_update_keeps_the_captured_row(self):
+        fn = self.export("""record Row data:u8[2] derive copy forget
+fragment Count(place packet)
+  packet.u16be[0] += 1
+pub fn caller(i:word) -> lo hi original:word
+  rows:Row[2] := ..0
+  place packet = rows[i].data
+  scope
+    rows:Row[2] := ..0
+    packet.u16be[0] += 1
+    expand Count(packet)
+  return rows[0].data[1], rows[1].data[1], i
+""", [WORD])
+        assert observe(fn, 0) == (2, 0, 0)
+        assert observe(fn, 1) == (0, 2, 1)
+        self.check_framed("sourceProgram")
+
     def test_captured_index_survives_inner_names(self):
         fn = self.export("""fragment Count(place row)
   row += 1
