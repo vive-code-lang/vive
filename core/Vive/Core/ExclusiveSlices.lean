@@ -66,11 +66,11 @@ where
 /-- Collect the operands and sites that request an adapter. Resolve
     only those requests, in source order within each declaration. -/
 @[inline] def discover (ps : List Proc) (initial : α) (select : Proc → Line → Option β)
-    (request : Proc → α → β → Result α) : Result α :=
+    (request : Proc → Line → α → β → Result α) : Result α :=
   ps.foldlM (init := initial) fun state d =>
     let pick := select d
-    let selected := d.body.filterMap fun line => (pick line).map (line.location,·)
-    selected.foldlM (init := state) fun seen (loc,key) => Check.atSource loc (request d seen key)
+    let selected := d.body.filterMap fun line => (pick line).map (line,·)
+    selected.foldlM (init := state) fun seen (line,key) => Check.atSource line.location (request d line seen key)
 
 abbrev Editors := EditTargets × List (Proc × Option ResidentCall)
 
@@ -95,10 +95,10 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
   | _ => none
 
 def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
-    (d : Proc) (seen : Editors) (key : String × String) : Result Editors := do
+    (d : Proc) (line : Line) (seen : Editors) (key : String × String) : Result Editors := do
   let (target,parent) := key
   let (sourceName, _) ← nameArg target
-  let callee ← scope.resolveCall d.layoutSite sourceName
+  let callee ← scope.resolveAt d.layoutSite line.issuedIn sourceName
   let kind := editOwner records d parent
   let (ids,workers) := seen
   if ids.contains (callee.name,kind) then return seen
@@ -125,11 +125,11 @@ def PairTargets.includePublic (pairs : PairTargets) (names : List String) : Pair
   unless nested || command == "ranges.call" do none
   return (if nested then .split else .ranges, target)
 
-def pairRequest (scope : ProcedureScope) (d : Proc) (targets : PairTargets) (key : PairKind × String) :
+def pairRequest (scope : ProcedureScope) (d : Proc) (line : Line) (targets : PairTargets) (key : PairKind × String) :
     Result PairTargets := do
   let (mode,target) := key
   let (name,_) ← nameArg target
-  let callee ← scope.resolveCall d.layoutSite name
+  let callee ← scope.resolveAt d.layoutSite line.issuedIn name
   match mode with
   | .split => return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
   | .ranges => return {targets with ranges := targets.ranges.insert callee.name}

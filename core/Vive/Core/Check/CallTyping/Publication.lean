@@ -83,15 +83,10 @@ theorem ordinary_target {o : Admission.Origin} (made : o.Produces input mode exc
   rw [←scope] at found
   obtain ⟨t⟩ := scope_trace hit
   have selected : f ∈ t.localScope.procs := by
-    cases issuer with
-    | none =>
-      obtain ⟨_,read⟩ := resolveCall_origin found
-      exact local_target t read
-    | some file =>
-      rcases (resolveAt_private found).2.2 with read | ⟨mem,_⟩
-      · exact local_target t read
-      · rw [t.calls, ←Except.ok.inj t.attach] at mem
-        exact mem
+    rcases resolveAt_origin found with ⟨_,own⟩ | ⟨mem,_⟩
+    · exact local_target t own
+    · rw [t.calls, ←Except.ok.inj t.attach] at mem
+      exact mem
   obtain ⟨d,mem,same⟩ := t.published f selected
   have eq := preserved_header same
   have name : d.name = f.name := by have h := congrArg Proc.name same; exact h

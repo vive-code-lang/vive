@@ -62,6 +62,8 @@ A match on an imported result can infer a temporary whose type has no visible na
 
 An emitted code family or positional table keeps its column schema and source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
+The handler in `edit.call`, `split.call` or `ranges.call` follows the scope of its name. A literal in a fragment selects the defining file's handler. A name passed through a `syntax` parameter selects the caller's handler. Both can have the same spelling.
+
 When an imported template calls a private procedure or reads a private numeric column in its defining module, the emitted entry imports the original source. Keep that file and its imports available so the reader can identify the module that issued the call.
 
 A saved provider interface carries the same named type properties as a direct

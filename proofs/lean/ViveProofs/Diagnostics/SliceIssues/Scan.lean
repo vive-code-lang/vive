@@ -13,7 +13,7 @@ abbrev Request (α : Type) := Proc → α → Line → Result α
 def marked (f : Request α) (d : Proc) (s : α) (line : Line) := Check.atSource line.location (f d s line)
 def section_ (f : Request α) (s : α) (d : Proc) := d.body.toList.foldlM (marked f d) s
 
-theorem sequence (select : Proc → Line → Option β) (apply : Proc → α → β → Result α) :
+theorem sequence (select : Proc → Line → Option β) (apply : Proc → Line → α → β → Result α) :
     discover ps start select apply = ps.foldlM (section_ (onRequest select apply)) start :=
   discover_order select apply
 

@@ -122,6 +122,48 @@ pub fn main() -> result:word
     assert invoke(app, "run", "--entry", "main", cache="cold")["result"] == 11
 
 
+def handler_scope(work):
+    client = """import recipes (Touch)
+
+fn change(edit item:word)
+  item += 10
+
+pub fn go():word
+  let vec:buffer<word>
+  buffer.init vec 2 ?
+  using vec
+  x := 3
+  y := 4
+  buffer.put vec x ?
+  buffer.put vec y ?
+  size := 0
+  expand Touch(vec, size, change)
+  return vec[0] + vec[1] + size
+"""
+    recipes = """fn change(edit item:word)
+  item += 1
+
+fn visit(edit left right:mutslice<word>, edit size:word)
+  size += left.len + right.len
+
+fn score(n:word):word => n + 1
+
+pub fragment Touch(place vec, place size, syntax caller)
+  edit.call(change, vec, 0) ?
+  edit.call caller vec 0 ?
+  split.call(visit, vec, 1, size) ?
+  ranges.call(visit, vec, 0, 1, 1, 2, size) ?
+  size = score(size)?
+"""
+    app = package(work, "gather", client)
+    (app / "recipes.vive").write_text(recipes)
+    # The first item gets both increments. Each pair adds two to size.
+    assert invoke(app, "run", "--entry", "go")["result"] == 23
+    (app / "lib.vive").write_text(client.replace("expand Touch(vec, size, change)",
+                                                 "edit.call(recipes.change, vec, 0) ?"))
+    invoke(app, error="recipes.change")
+
+
 def private_constructor_lookup(work):
     provider = package(work, "hidden", "")
     app = package(work, "visible", """import hidden
@@ -320,5 +362,5 @@ fn trim(i:word):word => spare(i)?
 
 
 if __name__ == "__main__":
-    run(public_templates, fragment_lookups, archive_fragments, private_constructor_lookup, public_signatures,
+    run(public_templates, fragment_lookups, archive_fragments, handler_scope, private_constructor_lookup, public_signatures,
         generated_dimensions, first_publication, table_dependencies)

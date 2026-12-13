@@ -22,13 +22,21 @@ private theorem groups {ps : List Proc}
     exact shape.issued (.original d (List.mem_append_left _ parent) (.inl loc))
 
 private theorem declaration {selectors : List Proc} (bound : ProcedureScope.bind ps stable = .ok local_)
-    (ready : local_.addImports selectors = .ok scope) (hit : scope.resolve origin name = .ok q) :
+    (ready : local_.addImports selectors = .ok scope) (hit : scope.resolveAt site issuer name = .ok q) :
     OriginSite (ps ++ selectors) q.location := by
-  cases (ProcedureScope.resolve_iff bound ready).mp hit with
-  | here local_ =>
-    rw [ProcedureScope.installed_shape bound local_.1]
-    exact .original _ (List.mem_append_left _ local_.1) (.inl rfl)
-  | exported _ public_ => exact .original _ public_.1 (.inl rfl)
+  rcases ProcedureScope.resolveAt_origin hit with ⟨_,own⟩ | ⟨linked,_⟩
+  · cases (ProcedureScope.resolve_iff bound ready).mp own with
+    | here source =>
+      rw [ProcedureScope.installed_shape bound source.1]
+      exact .original _ (List.mem_append_left _ source.1) (.inl rfl)
+    | exported _ public_ => exact .original _ public_.1 (.inl rfl)
+  · rw [(ProcedureScope.imports_wellNamed (ProcedureScope.bind_wellNamed bound) ready).1,
+        (ProcedureScope.bind_lexical bound).ordered] at linked
+    rcases List.mem_append.mp linked with source | imported
+    · obtain ⟨d,mem,rfl⟩ := List.mem_map.mp source
+      rw [ProcedureScope.installed_shape bound mem]
+      exact .original d (List.mem_append_left _ mem) (.inl rfl)
+    · exact .original q (List.mem_append_right _ imported) (.inl rfl)
 
 theorem sliced (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,authored,rs)) :
     Inventory p.procs (hs ++ es.map (·.source)) out.procs := by
@@ -42,7 +50,7 @@ theorem sliced (ok : ExclusiveSlices.lower p hs es name keep = .ok (out,workers,
       refine Adapter.issued (.fixed h.operands h.locations) (.intrinsic ?_)
       rcases h.site with e|e|e <;> rw [e] <;> constructor
     | editor hit =>
-      obtain ⟨_,_,parent,found,site⟩ := editors added _ hit
+      obtain ⟨_,_,_,parent,found,site⟩ := editors added _ hit
       rw [placed_shape]
       exact .adapter (ordinary site.wide) site.uniform (site.location ▸ declaration install scope found)
 

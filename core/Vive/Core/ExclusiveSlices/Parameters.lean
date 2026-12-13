@@ -32,13 +32,13 @@ private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (
 
 /-- The ordered interpretation visits every source row. A row with
     no matching operands leaves the state unchanged. -/
-def onRequest (select : Proc → Line → Option β) (request : Proc → α → β → Result α)
+def onRequest (select : Proc → Line → Option β) (request : Proc → Line → α → β → Result α)
     (d : Proc) (seen : α) (line : Line) : Result α :=
   match select d line with
   | none => .ok seen
-  | some key => request d seen key
+  | some key => request d line seen key
 
-theorem discover_order (select : Proc → Line → Option β) (request : Proc → α → β → Result α) :
+theorem discover_order (select : Proc → Line → Option β) (request : Proc → Line → α → β → Result α) :
     discover ps start select request = ps.foldlM (fun seen d =>
       d.body.toList.foldlM (fun s l => Check.atSource l.location (onRequest select request d s l)) seen) start := by
   unfold discover
@@ -50,10 +50,10 @@ theorem discover_order (select : Proc → Line → Option β) (request : Proc �
   unfold onRequest
   cases select d line <;> rfl
 
-theorem discover_inv {request : Proc → α → β → Result α} (run : discover ps init select request = .ok out)
+theorem discover_inv {request : Proc → Line → α → β → Result α} (run : discover ps init select request = .ok out)
     (P : α → Prop) (start : P init)
     (advance : ∀ d ∈ ps, ∀ line ∈ d.body, ∀ key, select d line = some key →
-      ∀ seen next, P seen → request d seen key = .ok next → P next) : P out := by
+      ∀ seen next, P seen → request d line seen key = .ok next → P next) : P out := by
   rw [discover_order] at run
   refine foldlM_inv run P start ?_
   intro d mem _ _ prev step
@@ -76,11 +76,11 @@ theorem edit_operands (pick : editOperands? line = some (target,parent)) :
 /-- The operation in the source inventory that caused this adapter to be built. -/
 def Requested (ps : List Proc) (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (entry : Proc × Option ResidentCall) :=
-  ∃ (d : Proc) (spelling : String) (callee : Proc) (kind : EditOwner),
-    (d ∈ ps ∧ ∃ line ∈ d.body, ∃ target parent rest args,
+  ∃ (d : Proc) (spelling : String) (callee : Proc) (kind : EditOwner) (line : Line),
+    (d ∈ ps ∧ line ∈ d.body ∧ ∃ target parent rest args,
       line.words = "edit.call" :: target :: parent :: rest ∧ nameArg target = .ok (spelling,args) ∧
       editOwner records d parent = kind) ∧
-    scope.resolveCall d.layoutSite spelling = .ok callee ∧
+    scope.resolveAt d.layoutSite line.issuedIn spelling = .ok callee ∧
     editWorker n spelling (editName stem spelling callee kind) callee kind = .ok entry
 
 theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (ids,edits)) :
@@ -97,13 +97,13 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
   split at run <;> try {cases run;exact prev}
   obtain ⟨v,made,run⟩ := bind_ok run
   cases run
-  exact List.forall_mem_cons.mpr ⟨⟨d,spelling,callee,_,
-    ⟨mem,line,has,_,_,_,args,text,name,rfl⟩,resolve,made⟩,prev⟩
+  exact List.forall_mem_cons.mpr ⟨⟨d,spelling,callee,_,line,
+    ⟨mem,has,_,_,_,args,text,name,rfl⟩,resolve,made⟩,prev⟩
 
 private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,edits)) :
     ∀ d ∈ edits, NoChildren d.1 := by
   rintro ⟨d,r⟩ found
-  obtain ⟨_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
+  obtain ⟨_,_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
   exact edit_regular made
 
 private theorem group_all (done : lowerProc records scope ids edits n pairs bound d = .ok group) :

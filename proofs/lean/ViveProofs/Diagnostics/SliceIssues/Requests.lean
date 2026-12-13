@@ -11,16 +11,16 @@ theorem bind_error (x : Result α) (f : α → Result β) :
     (x >>= f) = .error msg ↔ x = .error msg ∨ ∃ a, x = .ok a ∧ f a = .error msg := by
   cases x <;> simp [bind,Except.bind]
 
-/-- An invalid target token or an unsuccessful lookup in the caller's scope. -/
-inductive Target (scope : ProcedureScope) (d : Proc) (target : String) (why : String) : Prop where
+/-- An invalid target token or an unsuccessful lookup at the recorded call site. -/
+inductive Target (scope : ProcedureScope) (d : Proc) (line : Line) (target : String) (why : String) : Prop where
   | token (bad : nameArg target = .error why)
-  | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolveCall d.layoutSite spelling = .error why)
+  | lookup (name : nameArg target = .ok (spelling,args)) (unknown : scope.resolveAt d.layoutSite line.issuedIn spelling = .error why)
 
 def nested (d : Proc) (parent : String) := ∃ c ∈ children d, c.name = parent
 
 def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :=
   ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
-    (op = "ranges.call" ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d arg msg
+    (op = "ranges.call" ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d line arg msg
 
 def forPair (scope : ProcedureScope) :=
   onRequest (fun d => pairOperands? (children d)) (pairRequest scope)
@@ -29,7 +29,7 @@ def forEdit (records : List Record) (scope : ProcedureScope) (n : Names) (stem :
   onRequest (fun _ => editOperands?) (editRequest records scope n stem)
 
 private theorem selected (bad : onRequest select apply d state line = .error msg) :
-    ∃ key, select d line = some key ∧ apply d state key = .error msg := by
+    ∃ key, select d line = some key ∧ apply d line state key = .error msg := by
   unfold onRequest at bad
   split at bad <;> try contradiction
   exact ⟨_,by assumption,bad⟩
@@ -84,8 +84,8 @@ theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signat
 
 def EditIssue (records : List Record) (scope : ProcedureScope) (d : Proc) (seen : Editors) (line : Line) (msg : String) :=
   ∃ target parent rest, line.words = "edit.call" :: target :: parent :: rest ∧
-    (Target scope d target msg ∨ ∃ spelling args callee,
-      nameArg target = .ok (spelling,args) ∧ scope.resolveCall d.layoutSite spelling = .ok callee ∧
+    (Target scope d line target msg ∨ ∃ spelling args callee,
+      nameArg target = .ok (spelling,args) ∧ scope.resolveAt d.layoutSite line.issuedIn spelling = .ok callee ∧
       ¬seen.1.contains (callee.name,editOwner records d parent) ∧ Signature callee msg)
 
 theorem edit_cause (h : forEdit records scope n stem d state line = .error msg) :

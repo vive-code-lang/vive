@@ -23,7 +23,7 @@ private theorem group (given : d ∈ xs) (done : lowerProc records scope ids edi
 theorem slice_origin (done : lower p hs ext pkg retain = .ok (q,ws,a,rs)) :
     ∀ d ∈ q.procs, WorkerOrigin p.procs d := by
   refine generationWith done (fun d m => .rewrite d m rfl rfl) (fun h => .adapter h.leaf h.private_) ?_ ?_
-  · intro base scope n src name origin target d kind v r _ _ _ made
+  · intro base scope n src name site issuer target d kind v r _ _ _ made
     obtain ⟨_,_,_,leaf,rfl⟩ := edit_installed made
     rw [placed_shape]
     exact .adapter leaf rfl

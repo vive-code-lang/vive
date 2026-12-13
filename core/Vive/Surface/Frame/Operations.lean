@@ -120,7 +120,7 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
   if op == "edit.call" then
     let handler :: store :: index :: rest := args
       | problem start "edit.call requires a handler, store and index"
-    let t := start.toSite.token (← callTarget handler)
+    let t := start.toSite.token handler
     let places ← callPlaces t ((← lookupCall t).map Callable.layout) rest (some store)
     return handler :: store :: index :: places
   if op == "pack" || op == "unpack" then return ← recordOperands start args (op == "unpack")
@@ -159,9 +159,17 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   -- A private procedure can share a primitive's spelling. Mention
   -- it only when the operands cannot form the primitive.
   let words ← try
+    -- A literal handler belongs to the template. A substituted one
+    -- belongs to the caller, even on the same operation line.
+    let handler? ← if op == "edit.call" || op == "split.call" || op == "ranges.call" then
+        some <$> syntaxP (Surface.peekAt 1)
+      else pure none
     let args ← syntaxP (st.calls.primitiveArguments op (st.operand [",",")"]))
+    let args ← match handler?,args with
+      | some t, name :: rest => pure ((← callAt {t with text := name}) :: rest)
+      | _,_ => pure args
     let raw ← primitiveOperands start op args
-    let words ← if st.logical.qualifier.isEmpty then pure (op :: raw)
+    let words ← if handler?.isSome || st.logical.qualifier.isEmpty then pure (op :: raw)
       else Source.Targets.mapM (op :: raw) callTarget
     resolveOperands words
   catch error =>

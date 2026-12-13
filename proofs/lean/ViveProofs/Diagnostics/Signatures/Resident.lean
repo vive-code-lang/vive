@@ -23,21 +23,20 @@ private theorem worker (ok : editWorker n spelling sym d kind = .ok pair) : Atta
   exact attached_wrapper _ _
 
 def Resident (scope : ProcedureScope) (q : Proc) :=
-  ∃ origin name d, scope.resolve origin name = .ok d ∧ Attached d q
+  ∃ site issuer name d, scope.resolveAt site issuer name = .ok d ∧ Attached d q
 
 theorem editors (ok : editTargets records scope n stem procs = .ok (targets,edits_)) :
     ∀ w ∈ edits_, Resident scope w.1 := by
   intro entry mem
-  obtain ⟨_,_,_,_,_,resolve,made⟩ := editTargets_produced ok entry mem
-  obtain ⟨_,resolve⟩ := ProcedureScope.resolveCall_origin resolve
-  exact ⟨_,_,_,resolve,worker made⟩
+  obtain ⟨_,_,_,_,_,_,resolve,made⟩ := editTargets_produced ok entry mem
+  exact ⟨_,_,_,_,resolve,worker made⟩
 
 theorem edits (ok : editTargets records scope n stem procs = .ok (targets,edits_)) :
     (edits_.map Prod.fst).all wide := by
   rw [List.all_eq_true]
   intro q member
   obtain ⟨pair,hit,rfl⟩ := List.mem_map.mp member
-  obtain ⟨_,_,_,_,site⟩ := editors ok _ hit
+  obtain ⟨_,_,_,_,_,site⟩ := editors ok _ hit
   exact site.wide
 
 end ViveProofs.Diagnostics.Signatures

@@ -323,6 +323,18 @@ theorem resolveAt_private {s : ProcedureScope} (hit : s.resolveAt site (some fil
       obtain ⟨⟨private_,origin⟩,rfl⟩ := local_
       exact ⟨origin,private_,.inl (by simp [resolve,get,pure,Except.pure])⟩
 
+/-- Resolve a source spelling or identify the exact linked private worker. -/
+theorem resolveAt_origin {s : ProcedureScope} (hit : s.resolveAt site issuer n = .ok q) :
+    (∃ file, s.resolve file n = .ok q) ∨
+    (q ∈ s.procs ∧ issuer = some q.origin ∧ q.isPrivate ∧ q.name = n ++ "@" ++ q.origin) := by
+  cases issuer with
+  | none => exact .inl (resolveCall_origin hit)
+  | some file =>
+    obtain ⟨origin,private_,chosen⟩ := resolveAt_private hit
+    rcases chosen with own | ⟨member,name⟩
+    · exact .inl ⟨file,own⟩
+    · exact .inr ⟨member,by rw [origin],private_,by rwa [origin]⟩
+
 /-- A private issuer can change the selected declaration, but every
     successful binding still names a retained procedure. -/
 theorem Lexical.resolvesBinding (lex : Lexical scope raw)
