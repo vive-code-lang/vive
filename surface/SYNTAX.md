@@ -3680,12 +3680,12 @@ spaces, as in `expand Match Op::lt compare_lt`. A call without operands
 can use just the template name, as in `instantiate ByteBuffers`. Use
 the parenthesized argument list when passing a table of rows.
 
-Use `local ..` to keep simple bindings private. List the places a
-caller can read or write as parameters. Each expansion gets fresh
-scratch names, even inside another expansion.
+Pass the places a fragment can read or write as parameters. Give
+temporary values ordinary names. Each expansion has its own private
+bindings, even inside another expansion.
 
 ```vive
-fragment Swap place a place b local ..
+fragment Swap place a place b
   saved := a
   a = b
   b = saved
@@ -3697,16 +3697,14 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, every name in a
-typed binding such as `a b:T := value`, all groups in a `let`, initialized
-`using` names, explicit `place name = root` aliases, loop binders and
-`static let` names. To keep an output available by its usual name, add
-a parameter such as `out=out`. A place only written by a call needs an
-explicit name, as in `local .. high` for `mulhi high a b`.
-For example, `a b:word := src` followed by `saved := a +% b` makes
-all three names private. To publish `saved`, assign it to an output parameter.
+Private bindings include `:=` declarations, typed groups such as
+`a b:T := value`, all groups in a `let`, initialized `using` names,
+`place name = root` aliases, loop binders and `static name := value`.
+An assignment with `=` updates an existing place. If an instruction
+supplies a fresh destination, make that name private with `local high`
+for `mulhi high a b`. To let the caller keep a result, assign it to a
+`place` parameter.
 
-You can also list every private name, as in `local hi mid`.
 Each call inside `static expand` gets its own locals and typed inputs,
 even when two rows have the same value. Pass an enclosing accumulator
 by name to update the same place on every row.
@@ -3716,7 +3714,7 @@ to a private name. `Code::saved` also keeps its member name. In
 the second reads the private place. The same rule applies in
 `maskof(Code saved: saved)`. A template parameter or an enclosing
 static binding still supplies its value in a selector. To keep bare
-`saved` literal everywhere, list `local .. {saved}` and use `{saved}`
+`saved` literal everywhere, list `local {saved}` and use `{saved}`
 for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you

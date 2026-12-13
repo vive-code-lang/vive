@@ -159,10 +159,6 @@ def header (statements : Bool) (assembly := false) : Parse (Token × Array Templ
   expect (if statements then "fragment" else "family")
   return (← identifier,← formals (statements && !assembly))
 
-def localName : Parse String := do
-  if ← accept ".." then return ".."
-  Family.parameter false
-
 def moreLocals : Parse Bool := do
   if (← peek).text == "<eof>" then return false
   discard (accept ",")
@@ -172,7 +168,7 @@ def definition (statements assembly : Bool) : Parse (Token × Array TemplateForm
   let (name,args) ← header statements assembly
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
-  let keys ← Family.series localName moreLocals
+  let keys ← Family.series (Family.parameter false) moreLocals
   unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)

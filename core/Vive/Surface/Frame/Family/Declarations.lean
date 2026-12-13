@@ -26,9 +26,6 @@ structure TemplateFormal where
   default? : Option String := none
   deriving Inhabited
 
-/-- A local keeps its authored key, including braces for explicit interpolation. -/
-def FragmentLocal := String
-
 structure DeclarationFamily where
   parameters : Array TemplateFormal
   body : Array String
@@ -38,7 +35,7 @@ structure DeclarationFamily where
   statements : Bool
   arithmetic : Source.ArithmeticMode
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
-  locals? : Option (Array FragmentLocal) := none
+  locals : Array String := #[]
   assembly : Bool := false
   /-- A public signature carries the inputs resolved in its declaring scope. -/
   inputs? : Option PublishedInputs := none
@@ -103,8 +100,7 @@ structure Use where
   privateRoots : PrivateRoots := .pure {}
 
 def Use.privateKeys (u : Use) :=
-  let locals : Array String := u.family.locals?.getD #[]
-  locals ++ u.values.map (·.formal)
+  u.family.locals ++ u.values.map (·.formal)
 
 end DeclarationFamily
 end Vive.Surface.Frame

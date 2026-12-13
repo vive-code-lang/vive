@@ -18,10 +18,6 @@ namespace Collection
 
 open Vive.Surface.Frame.FragmentLocals (resolve infer targets logicalRows)
 
-/-- A fragment without a wildcard has exactly its published list. -/
-theorem explicit_locals (h : ".." ∉ ks) :
-    resolve ps rows (some ks) = some ks := by simp [resolve,h]
-
 /-- Selection keeps only plain, non-discarded names from the binding
     heads and excludes every reserved parameter and explicit local. -/
 theorem inferred_iff (seen : Std.HashSet String) :
@@ -43,12 +39,12 @@ theorem inferred_distinct (seen : Std.HashSet String) (names : List String) :
     rw [infer]
     split <;> simp [ih,inferred_iff,Std.HashSet.mem_insert]
 
-theorem wildcard_iff (h : ".." ∈ ks) :
-    k ∈ (resolve ps rows (some ks)).getD #[] ↔
-      (k ∈ ks ∧ k ≠ "..") ∨
+theorem private_iff :
+    k ∈ resolve true ps rows written ↔
+      k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets row) ∧ Vive.Identifier.valid k ∧ k ≠ "_" ∧
-        k ∉ (((ps.map (·.key)) ++ ks.filter (· != "..")).toList.map Vive.Surface.Frame.Family.unbraced) := by
-  simp [resolve,h,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+        k ∉ (((ps.map (·.key)) ++ written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced) := by
+  simp [resolve,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 structure Entry where
   index : Nat
@@ -62,7 +58,7 @@ structure Entry where
   exported : Bool
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,none,none,e.exported⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve (e.statements && !e.assembly) e.params e.body.rows e.locals?,e.assembly,none,none,e.exported⟩
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []

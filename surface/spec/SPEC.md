@@ -2404,24 +2404,18 @@ before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.
 
-With `local ..`, add the distinct bare names introduced in the
-fragment's logical rows. A parenthesized initializer can continue on
-the next physical line. This includes a simple group of names before
-`=` or `:=`, a typed group such as `a b:T := value`, a chain of
-assignments, every comma-separated group in a `let`,
-an initialized `using`, `place name = path`, `static let` and named
-loop binders. An inline conditional can introduce such a statement.
-Both branches contribute names. A `set` traversal item reuses its
-place. The wildcard excludes `_`, parameters and explicit locals in
-either spelling. It can occur once anywhere in the local list. Each
-inferred name behaves like a bare name listed there. Label names,
-field selections, indexed stores, composed names, calls and the
-caller's `..body` contribute no implicit names. List additional
-private names explicitly or make caller-visible names parameters.
+A statement fragment makes bare names it declares private on each
+invocation. These include plain or typed groups before `:=`, groups
+in `let`, initialized `using` names, `place name = path` aliases,
+`static name := value` and loop binders. Parentheses can continue a
+declaration on another physical line. Both branches of an inline
+conditional contribute their declarations. The rule excludes `_`,
+parameters and explicit locals in either spelling.
 
-An implicit private assignment names one place across branches.
-`let`, `:=` and `using` introduce lexical bindings. A `static for`,
-`static expand` or `static let` can bind a private compile-time name.
+Assignments, label names, member selections, indexed stores, composed
+names, call destinations and a caller's `..body` introduce no private
+names. A `set` traversal item updates its existing place. List other
+private names in `local`. Use a parameter for a caller-visible name.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, `try` conditions,
 and calls restricted by `isolated` or `permit`. Captured places

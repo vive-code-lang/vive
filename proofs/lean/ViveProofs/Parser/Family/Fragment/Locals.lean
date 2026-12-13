@@ -17,7 +17,7 @@ def localValue (first : Nat) (active : Active) (i : Nat) :=
 
 def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) (keys : LocalKeys) :=
   ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i ∧
-    keys[key]? = some { marks := [(0,{width:=value.length})], declared := i < (u.family.locals?.getD #[]).size }
+    keys[key]? = some { marks := [(0,{width:=value.length})], declared := i < u.family.locals.size }
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :

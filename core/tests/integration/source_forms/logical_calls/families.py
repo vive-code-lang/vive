@@ -269,32 +269,32 @@ fn caller(index) -> first second used
                              ":2:25: S_SYNTAX: parenthesize a complete predicate list")
 
     def test_fragment_locals(self):
-        fn = self.export("""places: word
-arithmetic wrapping
-struct Edge width delta
+        fn = self.export("""record Edge width delta:word derive copy forget
 codes Offset = delta=2
-fragment Add dst term copy=term
-  dst += copy
-fragment Relay dst term
+fragment Add place dst term copy=term
+  dst +%= copy
+fragment Relay place dst term
   expand Add dst term
-fragment Visit input:word count dst=sum local .. {width}
+fragment Visit input:word static count place dst local {width}
   static for size axis in [2 width]
     static limit := size
     row := Edge(input.bits[..count], Offset::delta)
-    {width} = row.axis
-    if {width} then delta = row.delta
-    else delta = 0
+    {width} := row.{axis}
+    delta := if {width} != 0 then row.delta else 0
     for i in ..limit
-      term = {width} + delta + i
+      term := {width} +% delta +% i
       expand Relay ..
       ..body
-fn caller start -> total last kept
-  i limit delta term = start 10 20 30
-  sum = 0
+pub fn caller(start:word) -> total last kept:word
+  i := start
+  limit := 10
+  delta := 20
+  term := 30
+  sum := 0
   static for bits in [8]
-    expand Visit i bits
-      i += limit
-  return sum, i, delta + term
+    expand Visit i bits sum
+      i +%= limit
+  return sum, i, delta +% term
 """, [WORD])
         assert observe(fn, 0) == (1, 20, 50)
         assert observe(fn, 3) == (11, 23, 50)
@@ -357,11 +357,14 @@ pub fn caller(i:word) -> a b c:word
         assert observe(fn, 1) == (5, 7, 7)
 
     def test_fragment_let_groups(self):
-        fn = self.export("""fragment Both dst src local ..
-  let a b:word = (src +%
-    1), saved = a +% b
+        fn = self.export("""fragment Both place dst src
+  let a b:word, saved:word
+  a = (src +%
+    1)
+  b = a
+  saved = a +% b
   dst = saved
-fn caller(n:word) -> first last kept:word
+pub fn caller(n:word) -> first last kept:word
   saved := 100
   expand Both first n
   expand Both last first

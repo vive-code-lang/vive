@@ -2,7 +2,7 @@
 interface Read
   fn get(self:&Self) -> value:word
 
-fragment ReadBack place dst src local ..
+fragment ReadBack place dst src
   saved:word := src
   using task:Read := fn
     guard saved != 0

@@ -24,9 +24,8 @@ def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys
   (row.text,roles)
 
 def preceding (f : DeclarationFamily) (bindings : Substitution.Bindings) (name : String) :=
-  let locals : Array String := f.locals?.getD #[]
   let later := f.names.toList.dropWhile (· != name)
-  (locals.toList ++ later).foldl (·.erase ·) bindings
+  (f.locals.toList ++ later).foldl (·.erase ·) bindings
 
 def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys :=
   u.omitted.foldl (fun (bindings,keys) (name,src) =>
@@ -77,7 +76,7 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   if names.isEmpty then {u with privateRoots := active.privateRoots} else
     let address := (active.address first).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
-    let locals := (u.family.locals?.getD #[]).size
+    let locals := u.family.locals.size
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
       let entry := { marks := [(0,{width:=value.length})], declared := i < locals : LocalKey }

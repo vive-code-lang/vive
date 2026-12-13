@@ -35,12 +35,34 @@ def rewrite(src):
     _bindings(src)
 
 
+def _private(src, row, col):
+    # Keep explicit keys and comments around the retired wildcard.
+    start = next(i for i, t in enumerate(row) if t.column == col)
+    i = next(i for i in range(start+1, len(row)) if row[i].text == "..")
+    first, last = i, i
+    if start+2 == len(row):
+        first = start
+    elif row[i-1].text == ",":
+        first -= 1
+    elif i+1 < len(row) and row[i+1].text == ",":
+        last += 1
+    for t in row[first:last+1]:
+        pos = t.start
+        while src.text[pos-1] in " \t":
+            pos -= 1
+        adjacent = last+1 < len(row) and row[last+1].start == t.end and row[last+1].text != ","
+        src.replace(pos, t.end, " " if adjacent else "")
+
+
 def _bindings(src):
     from itertools import groupby
     # A literal code list can contain the three names in "static let n = 3".
     literal = None
-    for _, tokens in groupby(src.tokens, key=lambda t: t.line):
+    private = dict(src.trace("template_private"))
+    for line, tokens in groupby(src.tokens, key=lambda t: t.line):
         row = list(tokens)
+        if line in private:
+            _private(src, row, private[line])
         if literal == "end":
             if len(row) == 1 and row[0].text == "end":
                 literal = None

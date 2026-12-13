@@ -88,13 +88,8 @@ def targets (tokens : Array Token) : Array String := Id.run do
   if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
     Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") start
-  unless ["=",":="].contains (word stop) || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
-  let mut names := (ts.extract start stop).map Token.text
-  if word stop == "=" then
-    for i in [stop+1:ts.size:2] do
-      if word (i+1) != "=" then break
-      names := names.push (word i)
-  return names
+  unless word stop == ":=" || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
+  return (ts.extract start stop).map Token.text
 
 def infer (reserved : Std.HashSet String) : List String → List String
   | [] => []
@@ -103,12 +98,12 @@ def infer (reserved : Std.HashSet String) : List String → List String
       k :: infer (reserved.insert k) ks
     else infer reserved ks
 
-/-- Expand the marker once, before publishing a template. All inputs
-    and explicitly private names take precedence in either spelling. -/
-def resolve (params : Array TemplateFormal) (rows : Array String)
-    (locals : Option (Array String)) : Option (Array String) := locals.map fun ks =>
-  if !ks.contains ".." then ks else
-    let keys := ks.filter (· != "..")
+/-- A formal can supply a name to the caller. All other plain
+    declarations in a statement fragment belong to this invocation. -/
+def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array String)
+    (written : Option (Array String)) : Array String :=
+  let keys := written.getD #[]
+  if !runtime then keys else
     let reserved := Std.HashSet.ofList (((params.map (·.key)) ++ keys).toList.map Family.unbraced)
     keys ++ (infer reserved ((logicalRows rows).flatMap targets).toList).toArray
 
@@ -154,7 +149,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
   validate path body
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
-  let locals := FragmentLocals.resolve args body.rows locals
+  let locals := FragmentLocals.resolve (statements && !asm) args body.rows locals
   let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals,asm,none,none,exported⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 

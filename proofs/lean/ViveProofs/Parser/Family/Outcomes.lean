@@ -67,13 +67,8 @@ private theorem binderSeries {item : Parse String} (entry : Ends item)
   rw [span.tokens] at available ⊢
   omega
 
-theorem locals_end : Ends (Frame.Family.series Frame.DeclarationFamily.localName Frame.DeclarationFamily.moreLocals) := by
-  have item : Ends Frame.DeclarationFamily.localName := by
-    intro base term
-    have key := name false term
-    unfold Frame.DeclarationFamily.localName
-    resolve key
-  apply binderSeries item (fun h => (Declared.localName_iff.mp h).span)
+theorem locals_end : Ends (Frame.Family.series (Frame.Family.parameter false) Frame.DeclarationFamily.moreLocals) := by
+  apply binderSeries (name false) (fun h => (binder_iff.mp h).span)
   · intro base _; unfold Frame.DeclarationFamily.moreLocals; resolve Total.After.expect
   · intro u t h
     obtain ⟨live,_,mark⟩ := Declared.moreLocals_iff.mp h

@@ -2,16 +2,18 @@ fn next(edit counter:word):word
   counter +%= 1
   return counter
 
-fragment Blend dst term sample:expr again=sample
-  dst = term +% term +% again +% again
+fragment Blend dst term sample:expr again=sample local ..
+  tmp := term +% term +% again +% again
+  dst = tmp
 
 fn main():word
   counter := 0
   let dst:word
   Blend dst (next(edit counter)?) next(edit counter)?
   score := 100 *% counter +% dst
+  tmp := 42
   sample := 2
   again := 10
   expand Blend(dst, 0, ..)
-  guard dst == 20
+  guard dst == 20, tmp == 42
   return score

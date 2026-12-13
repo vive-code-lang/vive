@@ -47,22 +47,15 @@ private theorem list {P : Reading α} {A : Vive.Surface.Cursor → Prop}
     next => cases more.1
 
 theorem local_names (valid : Schema g) (plain : PlainNames s) (h : Declared.LocalNames s ns t) :
-    ∃ u, Syntax g localName s u ∧ Syntax g (many (seq (optional (literal ",")) localName)) u t := by
-  have item {a b k} (names : PlainNames a) (one : Declared.LocalName a k b) : Syntax g localName a b := by
-    unfold Declared.LocalName at one
-    split at one
-    · rename_i dots
-      rw [←one.2]
-      exact (Syntax.literal dots).grant (valid.forms _ _ (by simp [named]))
-    · exact (first valid names one).grant (valid.forms _ _ (by simp [named]))
+    ∃ u, Syntax g parameter s u ∧ Syntax g (many (seq (optional (literal ",")) parameter)) u t := by
   induction h with
   | last one stop =>
     rw [←stop.2]
-    exact ⟨_,item plain one,.none⟩
+    exact ⟨_,first valid plain one,.none⟩
   | next one more _ ih =>
     obtain ⟨_,_,p⟩ := more
     obtain ⟨_,next,tail⟩ := ih ((plain.span one.span.1).span p.span)
-    refine ⟨_,item plain one,(Syntax.seq ?_ next).more tail⟩
+    refine ⟨_,first valid plain one,(Syntax.seq ?_ next).more tail⟩
     unfold Probe at p
     split at p <;> rw [←p.2]
     · rename_i comma

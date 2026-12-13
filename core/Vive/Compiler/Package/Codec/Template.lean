@@ -24,17 +24,6 @@ private instance : FromJson {s : String // Surface.validName s} where
 
 deriving instance ToJson, FromJson for Surface.Frame.TemplateBinding, Surface.Frame.TemplateInput, Surface.Frame.TemplateFormal
 
-/-- The original string form stands for a braced local. -/
-private instance : ToJson Surface.Frame.FragmentLocal where
-  toJson key :=
-    if String.front key == '{' then .str (Surface.Frame.Family.unbraced key)
-    else Json.mkObj [("bare",.str key)]
-
-private instance : FromJson Surface.Frame.FragmentLocal where
-  fromJson?
-    | .str key => .ok ("{" ++ key ++ "}")
-    | j => j.getObjValAs? String "bare"
-
 private instance : ToJson (Std.HashSet String) where
   toJson s := toJson s.toList
 private instance : FromJson (Std.HashSet String) where

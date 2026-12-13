@@ -1341,7 +1341,7 @@ pub fn rgb(i:word): word
 `lanes.vive`
 
 ```vive
-fragment Clamp(place dst, input, ceiling:word) local ..
+fragment Clamp(place dst, input, ceiling:word)
   capped := min(input, ceiling)
   dst = capped
 
@@ -1365,7 +1365,7 @@ pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 
 Input 40 yields 15 and 40. Export with `pub`. Fragments require `expand` and share the caller’s refusal path. Literal calls and defaults use the defining file’s bindings, including private helpers. Names passed as arguments or selected from inline lists keep their scope. The first part of a generated name determines its scope. In `row.length()?`, the file that supplied `length` selects the method, even if another file supplied `row`.
 
-- `x` or `x:T` saves one value. `place dst` binds one path. Both initialize in order before the body. `static n` binds a constant. `syntax term` passes a name or repeated, possibly skipped expression. Group compound arguments. Defaults can read earlier inputs. `local ..` hides simple declarations and loop binders. List private destinations written only by calls.
+- `x` or `x:T` saves one value. `place dst` binds one path. Both initialize in order before the body. `static n` binds a constant. `syntax term` passes a name or repeated, possibly skipped expression. Group compound arguments. Defaults can read earlier inputs. Declarations and loop binders are private. List other scratch places, e.g. `local high` for `mulhi high a b`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward required names and keep defaults. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
 - `static for i in 1..4` scopes 1, 2, 3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. `static expand` keeps generated locals in one scope.
