@@ -39,6 +39,7 @@ For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft
 
 | Draft behavior | What the 1.0 caller should see |
 | --- | --- |
+| Braced values | A bare `return;` refuses with `fail`. A stored `Result` projection becomes a match. Earlier arguments run first, and `&&` and `||` inspect the right operand only when needed. A copyable named result remains available for later reads. |
 | Package variants | When a value body implements a mapped interface, its callers match the stored variant. The patch keeps the public launch grant and selects `result` in the package's standard modules when needed. Mapped native exports and physical providers need an adapter preserving each exit. |
 | Count loops and byte stores | The loop converts a named numeric bound to `word` and gives the index its original type inside the body. An octet store converts a named numeric value to `word` and still refuses a value above 255. |
 | [Scoped work](../tests/migration/scopes.vive491) | An explicit `foreground` preserves work on the caller’s thread. The patch binds each joined result with `await` before a calculation can refuse. The `else` arm returns the declared launch error. A worker refusal takes precedence over a nested launch denial and propagates after the join. |

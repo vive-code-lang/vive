@@ -87,6 +87,28 @@ def aliased_values(work, draft, vive):
     assert denied.returncode and b"Small" in denied.stderr, denied
 
 
+def value_results(work, draft, vive):
+    folder = work / "values"
+    archived("surface/tests/propagation", folder, ("program.vive",))
+    path = folder / "program.vive"
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+
+    def call(name, *args):
+        return run(vive, "run", path, "--entry", name, "--inputs", *args)
+
+    assert call("snapshot", "true", "2", "3")["result"] == {"tag": "Ok", "payload": [2]}
+    assert call("conjunction", "false", "0", "7")["result"] == {"tag": "Ok", "payload": [False]}
+    assert call("disjunction", "false", "1", "7")["result"] == {"tag": "Ok", "payload": [True]}
+    assert call("error_first", "false", "1", "0")["result"] == {"tag": "Err", "payload": [0]}
+    assert call("trap_first", "false", "1", "0")["status"] == "err"
+
+    archived("surface/tests/match-return-arms", work / "arms", ("candidate.vive",))
+    path = work / "arms/candidate.vive"
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+    assert call("run", "0", "0") == {"status": "ok", "result": 20}
+    assert call("run", "0", "1") == {"status": "err", "result": None}
+
+
 def projected_task(work, draft, vive):
     """Each worker must see Other(0) as a value after the exit map is removed."""
     app = work / "projection"
@@ -143,6 +165,7 @@ def check(draft, vive):
     with tempfile.TemporaryDirectory() as tmp:
         packages(Path(tmp), draft, vive)
         projected_task(Path(tmp), draft, vive)
+        value_results(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)

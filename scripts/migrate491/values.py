@@ -115,6 +115,12 @@ class Module:
                 raise Review(f"bind the {d['kind']} {name} to its provider explicitly")
 
 
+def propagates(expr):
+    if isinstance(expr, dict):
+        return expr.get("kind") == "propagate" or any(map(propagates, expr.values()))
+    return isinstance(expr, list) and any(map(propagates, expr))
+
+
 class Function:
     def __init__(self, module, decl):
         self.module, self.decl = module, decl
@@ -206,6 +212,49 @@ class Function:
                 return f"({text})"
         return f"{ty}({text})" if widen else text
 
+    def extract(self, depth, e):
+        """Project stored Results before an expression, preserving evaluation order."""
+        if not propagates(e):
+            return e
+
+        def place(arg, name):
+            return {"kind": "name", "name": {"text": name}, "site": arg["site"]}
+
+        def save(arg):
+            name = self.fresh("operand")
+            self.value(depth, f"{name}:{self.expr_type(arg)} := ", arg)
+            return place(arg, name)
+
+        def ordered(args):
+            last = max(i for i, arg in enumerate(args) if propagates(arg))
+            for i, arg in enumerate(args):
+                arg = self.extract(depth, arg)
+                if i < last and arg["kind"] not in ("name", "literal", "boolean"):
+                    arg = save(arg)
+                yield arg
+
+        match e["kind"]:
+            case "propagate":
+                name = self.fresh("unwrapped")
+                self.duties.bind(depth, name, self.extract(depth, e["arg"]))
+                return place(e, name)
+            case "call":
+                return dict(e, args=list(ordered(e["args"])))
+            case "binary":
+                op = e["op"]["text"]
+                if op in ("&&", "||") and propagates(e["rhs"]):
+                    lhs = save(self.extract(depth, e["lhs"]))
+                    label = self.expr(lhs)
+                    self.emit(depth, "if " + ("!" if op == "||" else "") + label)
+                    self.value(depth + 1, label + " = ", e["rhs"])
+                    return lhs
+                lhs, rhs = ordered([e["lhs"], e["rhs"]])
+                return dict(e, lhs=lhs, rhs=rhs)
+            case "unary":
+                return dict(e, arg=self.extract(depth, e["arg"]))
+            case _:
+                raise Review(f"preserve evaluation of {e['kind']} at {site(e)}")
+
     def expr(self, e, nested=False):
         match e["kind"]:
             case "literal" | "boolean":
@@ -248,9 +297,9 @@ class Function:
                 self.value(depth + 2, prefix, arm["value"], byte=byte)
         elif (prefix == "return " and self.duties.live and e["kind"] == "call" and
               e["name"]["text"] == "Err"):
-            self.duties.error(depth, self.expr(e["args"][0]))
+            self.duties.error(depth, self.expr(self.extract(depth, e["args"][0])))
         else:
-            text = self.expr(e)
+            text = self.expr(self.extract(depth, e))
             if byte and self.expr_type(e) in self.module.domains:
                 text = f"word({text})"
             self.emit(depth, prefix + text)
@@ -289,12 +338,12 @@ class Function:
                     self.scope(depth, s["body"])
                 case "ret":
                     if value is None:
-                        self.emit(depth, "return")
+                        self.emit(depth, "fail")
                     else:
                         self.value(depth, "return ", value)
                 case "bind":
                     if value["kind"] == "propagate":
-                        self.duties.bind(depth, name, value["arg"])
+                        self.duties.bind(depth, name, self.extract(depth, value["arg"]))
                         continue
                     annotation = s["annotation"]
                     ty = self.ty(annotation["text"], checked=False) if annotation else self.expr_type(value)
@@ -310,7 +359,7 @@ class Function:
                 case "store":
                     self.value(depth, f"{name}[{self.expr(s['index'])}] = ", value, byte=True)
                 case "branch":
-                    self.emit(depth, "if " + self.expr(s["condition"]))
+                    self.emit(depth, "if " + self.expr(self.extract(depth, s["condition"])))
                     self.statements(depth + 1, s["yes"])
                     if s["no"]:
                         self.emit(depth, "else")
