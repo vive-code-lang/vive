@@ -15,7 +15,7 @@ class BuildProfiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / 'main.vive'
-            source.write_text('module entry; pub run()->Bool {return true;}')
+            source.write_text('pub fn run():bool => true')
             output = root / 'program'
             output.write_bytes(b'old artifact')
             output.chmod(0o751)
