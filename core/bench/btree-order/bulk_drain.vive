@@ -1,16 +1,7 @@
+pub import map_drain (bulk_drain_map)
 import std.btree_set (BTreeSet, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty)
-import std.btree (BTreeMap, btree_into_iter, btree_into_next, btree_into_release_empty)
 
 arithmetic wrapping
-
-pub fn bulk_drain_map take tree:BTreeMap<word,word> edit h:word
-  open:
-  invoke btree_into_iter tree iter else open
-  next:
-  while try invoke btree_into_next(edit iter, pair)
-    unpack pair key value
-    h = (h * 33 + key) * 33 + value
-  invoke btree_into_release_empty iter else next
 
 pub fn bulk_drain_set take tree:BTreeSet<word> edit h:word
   open:

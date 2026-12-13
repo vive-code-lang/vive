@@ -1,4 +1,4 @@
-import "../../../../../core/bench/btree-order/bulk_drain.vive" (bulk_drain_map)
+import "../../../../../core/bench/btree-order/map_drain.vive" (bulk_drain_map)
 import std.btree (BTreeMap, btree_init, btree_try_insert, btree_split_off, btree_append)
 
 fn fill n offset base:word -> tree:BTreeMap<word,word>

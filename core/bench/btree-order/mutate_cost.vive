@@ -1,4 +1,4 @@
-import "bulk_drain.vive" (bulk_drain_map)
+import map_drain (bulk_drain_map)
 import std.btree (BTreeBounded, BTreeFull, BTreeIterMut, BTreeMap, BTreeMutEntry, BTreePairs, BTreeValues, btree_drop, btree_init, btree_iter_mut, btree_iter_mut_close, btree_iter_mut_next, btree_iter_mut_next_back, btree_iter_mut_put, btree_range_mut, btree_try_insert, btree_values_mut)
 
 extern c proc begin_mutate = mutate_clock_begin in mark:word ok = err =
