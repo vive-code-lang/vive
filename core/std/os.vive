@@ -19,60 +19,42 @@ namespace os
   extern c threadsafe fn truncate_raw fd size ! error = vv_os_truncate
 
   pub fn open path flags -> io ! error
-    invoke open_raw path flags fd error ?
-    socket := 0
-    pack io fd socket
+    invoke open_raw .. ?
+    return Stream(fd, 0)
 
   pub fn dup edit io -> other:Stream ! error
-    let fd socket
-    with edit io as ..
-      invoke dup_raw fd other_fd error ?
-      copy := socket
-      pack other other_fd copy
+    invoke dup_raw io.fd other_fd error ?
+    return Stream(other_fd, io.socket)
 
   static for (name, stream) in [(stdin, 0), (stdout, 1), (stderr, 2)]
     pub fn name() -> io ! error
       invoke dup_raw stream fd error ?
-      socket := 0
-      pack io fd socket
+      return Stream(fd, 0)
 
   pub fn close take io ! error
-    let fd socket
     unpack io fd socket
-    invoke close_raw fd error ?
+    invoke close_raw .. ?
 
   pub fn seek edit io offset origin -> pos ! error
-    let fd socket
-    with edit io as ..
-      invoke seek_raw fd offset origin pos error ?
+    invoke seek_raw io.fd .. ?
 
   pub fn sync edit io ! error
-    let fd socket
-    with edit io as ..
-      invoke sync_raw fd error ?
+    invoke sync_raw io.fd .. ?
 
   pub fn lock edit io ! error
-    let fd socket
-    with edit io as ..
-      invoke lock_raw fd error ?
+    invoke lock_raw io.fd .. ?
 
   pub fn truncate edit io size ! error
-    let fd socket
-    with edit io as ..
-      invoke truncate_raw fd size error ?
+    invoke truncate_raw io.fd .. ?
 
   extern c threadsafe noescape fn read_raw fd edit dst -> size ! error = vv_os_read
   extern c threadsafe noescape fn write_raw fd socket src -> size ! error = vv_os_write effect write@fd
 
   pub fn read edit io dst -> size ! error
-    let fd socket
-    with edit io as ..
-      invoke read_raw fd dst size error ?
+    invoke read_raw io.fd .. ?
 
   pub fn write edit io src -> size ! error
-    let fd socket
-    with edit io as ..
-      invoke write_raw fd socket src size error ?
+    invoke write_raw io.fd io.socket .. ?
 
   pub fn read_full edit io dst -> size ! error
     total := dst.len
@@ -84,11 +66,9 @@ namespace os
       invoke os_read io tail n error ?
       if n == 0 break
       copied +%= n
-    size = copied
-    return
+    return copied
     invalid:
-    error = 22
-    fail
+    fail 22
 
   fn write_full fd socket src ! error
     total := src.len
@@ -99,17 +79,14 @@ namespace os
       bytes.window tail src copied remaining else invalid
       invoke write_raw fd socket tail n error ?
       if n == 0
-        error = 5
-        fail
+        fail 5
       copied +%= n
     return
     invalid:
-    error = 22
-    fail
+    fail 22
 
   pub fn write_all edit io src ! error
-    with edit io as fd socket
-      invoke write_full fd socket src error ?
+    invoke write_full io.fd io.socket .. ?
 
 # These empty, single-use positions hold the original stream borrowed
 # until a successful sync or until the caller abandons the operation.
@@ -118,15 +95,12 @@ pub opaque record SyncedWrite anchored Stream
 
 namespace os
   pub fn write_pending file:&Stream src -> written:Written@file ! error
-    fd := file.fd
-    socket := file.socket
-    invoke write_full fd socket src error ?
+    invoke write_full file.fd file.socket .. ?
     pack written
 
   pub fn sync_written file:&Stream take written:Written@file -> receipt:SyncedWrite@file ! error
     drop written
-    fd := file.fd
-    invoke sync_raw fd error ?
+    invoke sync_raw file.fd .. ?
     pack receipt
 
   static for (operation, reader) in [(read_at, os_read), (read_full_at, os_read_full)]
@@ -136,8 +110,7 @@ namespace os
       invoke reader io part size error ?
       return
       invalid:
-      error = 22
-      fail
+      fail 22
 
   pub fn write_all_at edit io src first count ! error
     let part:bytes
@@ -145,8 +118,7 @@ namespace os
     invoke write_all io part error ?
     return
     invalid:
-    error = 22
-    fail
+    fail 22
 
   pub fn sync_parent path ! error
     let dir:Stream
@@ -188,18 +160,13 @@ namespace os
   static for (operation, mode) in [(listen, 1), (connect, 0)]
     pub fn operation address port -> io ! error
       invoke socket_raw address port mode fd error ?
-      socket := 1
-      pack io fd socket
+      return Stream(fd, 1)
 
   pub fn port edit io -> port ! error
-    let fd socket
-    with edit io as ..
-      invoke port_raw fd port error ?
+    invoke port_raw io.fd .. ?
 
   pub fn shutdown edit io ! error
-    let fd socket
-    with edit io as ..
-      invoke shutdown_raw fd error ?
+    invoke shutdown_raw io.fd .. ?
 
   # A nonblocking listener makes concurrent accept safe after poll reports ready.
   # Account for retries against the original monotonic budget.
@@ -221,20 +188,14 @@ namespace os
     drop reason, timeout
     goto again
     refused:
-    error = reason
-    fail
+    fail reason
 
   pub fn wait_readable edit io millis -> ready ! error
-    let fd socket
-    with edit io as ..
-      invoke await fd millis 0 ready error ?
+    invoke await io.fd millis 0 ready error ?
 
   pub fn accept_timeout edit io millis -> client:Stream ! error
-    let fd socket
-    with edit io as ..
-      invoke await fd millis 1 next error ?
-      stream := 1
-      pack client next stream
+    invoke await io.fd millis 1 next error ?
+    return Stream(next, 1)
 
   pub fn accept edit io -> client:Stream ! error
     invoke accept_timeout io word.max client error ?
@@ -278,25 +239,21 @@ namespace os
 
   pub fn spawn path args:bytes -> child ! error
     invoke argument_count args count else invalid
-    invoke spawn_raw path args count pid error ?
+    invoke spawn_raw .. ?
     pack child pid
     return
     invalid:
-    error = 22
-    fail
+    fail 22
 
   pub fn wait_child take child -> code signal ! error
-    let pid
     unpack child pid
-    invoke wait_child_raw pid code signal error ?
+    invoke wait_child_raw .. ?
 
   pub fn terminate edit child ! error
-    let pid
-    with edit child as ..
-      invoke terminate_raw pid error ?
+    invoke terminate_raw child.pid .. ?
 
   pub fn arg index -> data:buffer<u8> ! error
-    invoke arg_size index size error ?
+    invoke arg_size .. ?
     invoke byte_buffer_zeroed size data else exhausted
     invoke os_arg_copy index data error else failed
     return
@@ -304,5 +261,4 @@ namespace os
     drop data
     fail
     exhausted:
-    error = 12
-    fail
+    fail 12
