@@ -161,7 +161,7 @@ arithmetic wrapping
 
 private choose(edit count:word, width:word) =>
   count++
-  width
+  return width
 
 fn caller width -> calls, filtered, plain
   count a b = ..0

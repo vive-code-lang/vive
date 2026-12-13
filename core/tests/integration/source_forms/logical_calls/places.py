@@ -248,7 +248,7 @@ private apply box offset
 
 private pack_count(edit value:word) =>
   value = value << 16
-  value
+  return value
 
 fn caller offset -> success value visits
   let row:Row = ..0
@@ -300,7 +300,7 @@ private fn read_slot edit cells[i].value:Cells, i mode:word =>
     slots.reserve cells 1 ?
     item := Cell(40)
     slots.put cells i item ?
-  value
+  return value
 
 fn caller mode -> present found used
   using cells:Cells = ..0

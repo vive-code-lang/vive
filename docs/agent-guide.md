@@ -291,17 +291,16 @@ fn mode(name:bytes) =>
     "w" | "write" => return 2
     _ => fail
 
-fn width(n) =>
-  n <= u8.max => 1
-  n <= u16.max => 2
-  n <= u32.max => 4
-  8
+pub fn width(n:word):word
+  if n <= u8.max return 1
+  if n <= u16.max return 2
+  if n <= u32.max return 4
+  return 8
 
-fn priority(urgent ready) -> rank
-  rank =
-    urgent => 3
-    ready => 2
-    _ => 1
+pub fn priority(urgent ready:word) -> rank:word
+  if urgent != 0 then rank = 3
+  else if ready != 0 then rank = 2
+  else rank = 1
 
 fn gcd(val a b) =>
   while b != 0
@@ -320,8 +319,8 @@ private fn clear(edit n)
 
 private fn tick(edit n, k)
   match k
-    0 => invoke clear(..)?
-    1 => clear(..)?
+    0 => clear(edit n)?
+    1 => return clear(edit n)?
   n++
 
 fn ticks(k) =>
@@ -331,9 +330,9 @@ fn ticks(k) =>
 ```
 
 - Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
-- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
-- `dst[i] |= active => mask` updates and **continues**. False skips index and value. Indent alternatives under `dst[i] =` or `dst[i] |=`. First match wins. End with `_ =>` to initialize on every path.
-- `Tag => invoke f(..)?` **continues** on success. `Tag => f(..)?` **returns**, even for void calls. Indent statements below `Tag =>` to continue. `ticks(0)` gives 1, `ticks(1)` gives 0. Unmatched arms fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
+- `if test then x else y` selects a value. Write `if test return a, b` for an early exit. Write `return` on the last line too. `return f(x)?` drops partial results on refusal.
+- `if active then dst[i] |= mask` skips both index and value when false. Use `else if` to select the first matching update.
+- An inline arm and its indented spelling behave alike. In `tick`, arm 0 continues to the increment. Arm 1 returns after clearing. So `ticks(0)` gives 1 and `ticks(1)` gives 0. Unmatched integers and bytes fall through. Use `|` for alternatives and `_ => fail` to refuse. Quoted arms match whole byte strings including zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. Use `..=n` to include n, even `word.max`. `repeat n` omits the index. `repeat` with `until done` runs at least once. Backwards, decrement from n under `while i > 0` before indexing.
 - After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
@@ -697,7 +696,7 @@ imports std/segments std/slice_search
 
 fn first_mark(src:bytes, base count stride:word) -> index:word, found:word=0
   expand OffsetsFrom i at base count stride
-    src[at] => i, 1
+    if src[at] != 0 return i, 1
   return count
 
 fn nonempty_blocks(src:bytes width:word): word
