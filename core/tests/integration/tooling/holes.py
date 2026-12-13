@@ -251,6 +251,14 @@ fn update(edit row:Row, x:word)
 
 
 def scoped_exits(path):
+    path.write_text("""pub fn early(n:word):word
+  if n != 0 then return ??value
+  return 0
+""")
+    hole, = query(path)
+    assert "n" in options(hole)
+    assert not query(path, value="n")
+
     path.write_text("""record Pair x y:word
 fn first(edit p:Pair) -> n:word
   with edit p as ..

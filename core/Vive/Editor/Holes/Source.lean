@@ -102,18 +102,19 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token)
   let next := tokens[m.stop]?
   unless next.all (·.line > a.line) do
     throw s!"{name}: select a whole frame expression or statement"
-  let suspension := marker ++ if raw then ": jump " ++ marker else ":jump(" ++ marker ++ ")"
   let row := doc.row a.line
+  let nested := same && (row.any (·.text == "=>") || row[0]!.text == "if")
+  let indent := String.mk (List.replicate (row[0]!.column-1 + if nested then 2 else 0) ' ')
+  let suspension := if raw then marker ++ ": jump " ++ marker
+    else marker ++ ":\n" ++ indent ++ "goto " ++ marker
   let (kind,first,stop,text) ←
     if same && !raw && ["return","fail"].contains prior.text then do
-      let text := if row[0]!.text == "if" then
-        "\n" ++ String.mk (List.replicate (row[0]!.column + 1) ' ') ++ suspension
-        else suspension
-      pure (Kind.exit (prior.text == "return"),prior,last,text)
+      let first := if nested && tokens[i-2]!.text == "then" then tokens[i-2]! else prior
+      let text := if nested then "\n" ++ indent ++ suspension else suspension
+      pure (Kind.exit (prior.text == "return"),first,last,text)
     else if same && !raw && prior.text == "=>" &&
         row.any (fun t => t.text == "fn" || t.text == "proc") then do
       let (first,header) ← suspendArrow doc prior
-      let indent := String.mk (List.replicate (row[0]!.column + 1) ' ')
       pure (.exit true,first,last,header ++ "\n" ++ indent ++ suspension)
     else if same && !raw && ["=",":="].contains prior.text then do
       let mut head := i-2
