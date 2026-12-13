@@ -614,7 +614,8 @@ run_cmd
     unless k.shape.ready ⟨2,3,48,16⟩ && k.shape.ready ⟨2,0,0,16⟩ &&
         !k.shape.ready ⟨2,3,47,16⟩ && !k.shape.ready ⟨2,3,48,15⟩ do
       throwError "incorrect extent for the matrix energy loops"
-    let wrong := active.unit.definitions.map (·.replace "[e20] =" "[e11] =")
+    let capture := fun i : Nat => s!"= v{i};\nv{k.geometry.dest} ="
+    let wrong := active.unit.definitions.map (·.replace (capture k.geometry.row) (capture k.geometry.position))
     if (verify {active.unit with definitions := wrong}).isOk then
       throwError "accepted the sample index as the output row"
     for fast in [false,true] do
@@ -673,6 +674,9 @@ run_cmd do
       let .ordered bound := e.binding | throwError "missing ordered postlude"
       let some q := p.findProc? name | throwError "missing source root"
       let some _ := Native.ViewC.Region.Ordered.validate bound.kernel bound.final p q | throwError "wrong source postlude"
+      let high := s!"vv_word_product(s{bound.final.cursor}, UINT64_C(8)).hi"
+      if (read (defs.map (·.replace high "UINT64_C(0)"))).isOk then
+        throwError "accepted an unchecked product outside the fitted loop"
       let reorder := defs.map (·.replace "vectorize(disable)" "vectorize(enable)")
       if (read reorder).isOk then throwError "accepted a directive enabling loop vectorization"
       let later := defs.map (·.replace "p1)[UINT64_C(0)] =" "p1)[UINT64_C(1)] =")

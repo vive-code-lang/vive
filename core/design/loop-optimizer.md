@@ -1424,6 +1424,14 @@ the region checks the index against `UINT64_MAX / 4` before running
 the data loop. The [bound proof](../Vive/Core/Optimize/ArithmeticRegion/Window.lean)
 covers any positive cell width. On overflow the original worker runs
 from entry, preserving earlier writes and the source refusal.
+When the next scaled access checks the same product and the high
+word has no other readers, the shape helper checks the index once.
+The [reduction proof](../../proofs/lean/ViveProofs/Arithmetic/Ambient/Region/Walk.lean)
+follows both source instructions. In the ordered fallback, the
+[C reader](../Vive/Core/Native/ViewC/Iteration/Reload.lean) accepts a
+constant zero for the high word only inside a loop whose fitted
+byte span covers that product. The [energy examples](../tests/integration/ambient_region/energy.vive)
+exercise single reductions, matrix rows and an ordered fold.
 
 ## Which schedules share an implementation
 

@@ -83,8 +83,8 @@ theorem ready (row : UInt64) :
     exact ⟨bound,by omega,room,representation _ _ _ _ _⟩
   · intro i lt
     have h := writable ok active mem lt
-    simp only [recipe,input,field,h.1]
-    exact ⟨h.2,mem.dest.external⟩
+    simp only [recipe,input,field,h.1,(size _).1]
+    exact ⟨h.2,mem.dest.external,h.1 ▸ UInt64.toNat_lt _⟩
 
 theorem buffered (row : i < args.values 2) (col : j < args.values 3) :
     k.load.read k.p ⟨some big,true⟩ args (i*args.values 3+j) =

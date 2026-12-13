@@ -54,6 +54,11 @@ def Lane.location (s : Lane) := match s.path with
   | .row g => Atom.pos g
   | .shifted t => Atom.shifted t
 
+def Rule.scale? (d : Plan) : Rule → Option (Nat × UInt64)
+  | .offset s => some (s.index d.counter,s.layout.bytes.toUInt64)
+  | .rowOffset row _ bytes => some (row,bytes)
+  | _ => none
+
 def Rule.op (d : Plan) : Rule → Op
   | .seed => .scalar d.accumulator d.seedOp
   | .init => .set d.counter d.initial
@@ -140,7 +145,8 @@ def Rule.ready (ctx : Point d) : Rule → Prop
   | .init => ctx.i = ctx.x.word d.initial
   | .headWord _ s => s.point ctx.x 0 = 0 ∧ s.layout.bytes ≤ (ctx.x.views s.view).length
   | .headValue _ s => (s.word ctx.x 0).toNat < 2^d.p.width ∧ ctx.value = IEEE.Ambient.bits d.p (s.word ctx.x 0)
-  | .load s | .decode s => s.fits d.p ctx.x ctx.i
+  | .offset s | .load s | .decode s => s.fits d.p ctx.x ctx.i
+  | .rowOffset _ _ bytes => ctx.x.row.toNat * bytes.toNat < 2^64
   | _ => True
 
 def Lane.preflight (s : Lane) : List Rule :=

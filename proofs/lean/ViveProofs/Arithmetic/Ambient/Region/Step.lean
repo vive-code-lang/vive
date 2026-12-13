@@ -50,6 +50,21 @@ private theorem location (s : Lane) (ctx : Point d) :
   unfold Lane.location Lane.address
   cases s.path <;> rfl
 
+theorem scale_fits (r : Rule) (form : r.scale? d = some (i,w))
+    (ready : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
+    ∃ x, readArg s (.reg i) = .ok x ∧ x.toNat * w.toNat < 2^64 := by
+  cases r <;> simp [Rule.scale?] at form
+  case rowOffset =>
+    obtain ⟨rfl,rfl⟩ := form
+    exact ⟨ctx.x.row,word (one sources),ready⟩
+  case offset stream =>
+    obtain ⟨rfl,rfl⟩ := form
+    have hit := one sources
+    rw [location] at hit
+    refine ⟨_,word hit,?_⟩
+    rw [positioned,show stream.layout.bytes.toUInt64.toNat = stream.layout.bytes from Nat.mod_eq_of_lt ready.1]
+    exact ready.2.1
+
 theorem instruction (r : Rule) (mem : Memory) (area : r.accesses → mem = ctx.x.mem) (ok : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
     runOp policy s mem (r.op d) =
       .ok ⟨true,s.set! (r.write d).1 ((r.write d).2.eval ctx),mem⟩ := by

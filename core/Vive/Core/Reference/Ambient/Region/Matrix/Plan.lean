@@ -42,7 +42,8 @@ def Map.fold (d : Map) (host : Host σ) (x : Region.Input) : Nat → Run σ Memo
 structure Ready (d : Map) (x : Region.Input) : Prop where
   read : ∀ mem row, row < x.words 2 → Region.Ready d.inner {x with mem,row}
   store : ∀ row, row < x.words 2 →
-    (row*d.layout.bytes.toUInt64).toNat + d.layout.bytes ≤ (x.views 1).length ∧ (x.views 1).external
+    (row*d.layout.bytes.toUInt64).toNat + d.layout.bytes ≤ (x.views 1).length ∧
+    (x.views 1).external ∧ row.toNat * d.layout.bytes.toUInt64.toNat < 2^64
   width : ∀ v : IEEE.Raw d.inner.p, wordBits v ≤ d.layout.maxValue
 
 def Map.inputs := [PortKind.view,.edit,.word,.word,.empty]

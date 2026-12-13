@@ -33,10 +33,37 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     exact (integer (loaded (slot _ _ q))).trans (integer val).symm
 
 include typed cur in
+private theorem fittedHigh {k : UInt64} (area : Selected f loc pc r) (term : ViewC.Group.Preheader.Term f pc false e)
+    (index : Computes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e lane)
+    (active : (r.audit.rows.getD pc {}).active || r.spec.trip.postTest)
+    (span : r.spec.windows.any (fun w => decide (w.position = lane.scale k.toNat))) (pos : 0 < k.toNat) :
+    WordVal (C.Views.lookup f.worker.vars cs) (C.Scalar.WordExpressions.wordBinary .mulHi e (.literal .u64 k.toNat)) 0 := by
+  obtain ⟨entry,i,x,y,n,tr⟩ := cur.ordinals.counted r area.1 cur.live area.2.1
+  obtain ⟨j,last⟩ := tr.opened.finalTest
+  have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
+  obtain ⟨w,member,eq⟩ := List.any_eq_true.mp span
+  obtain ⟨lo,hi,top⟩ := (tr.opened.windows w member).address w (h.visit last active)
+  simp only [of_decide_eq_true eq,Lane.scale,Renderer.Views.Ordinal.plus,Renderer.Views.Ordinal.constant,Int.zero_add] at lo hi
+  obtain ⟨v,val,same⟩ := computed typed cur (known h.describes) index term
+  have nonneg := Int.nonneg_of_mul_nonneg_right lo (show (0:Int) < k.toNat by omega)
+  have smaller := Int.mul_le_mul_of_nonneg_right (show (1:Int) ≤ k.toNat by omega) nonneg
+  have exact_ := same.exact_ nonneg (by omega)
+  have value_ : Renderer.Views.Ordinal.number lane entry i = (v.toNat:Int) := by omega
+  rw [value_,←Int.natCast_mul] at hi
+  have fits : v.toNat*k.toNat < 2^64 := by rw [Nat.mul_comm]; omega
+  have zero : IR.Bin.mulHi.eval v k = 0 := by simp [IR.Bin.eval,Nat.div_eq_of_lt fits]
+  rw [←zero]
+  exact Product.high (Product.full val (eval_literal (word_range k)))
+
+include typed cur in
 theorem alias {b a : Block} (rule : Alias f pc loc b a) : b.eval f.worker.vars cs heap = a.eval f.worker.vars cs heap := by
   cases rule with
   | @memo pos expr site read =>
     have same := reload typed cur read
     cases site <;> simp only [ViewC.Iteration.Site.bind,Block.eval,C.Views.packed,C.Views.access,same] <;> rfl
+  | high area term index active span pos =>
+    have val := fittedHigh typed cur area term index active span pos
+    simp only [Block.eval,integer val]
+    rfl
 
 end ViveProofs.Renderer.Views.Iteration

@@ -279,6 +279,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let mut calls := Array.replicate p.code.size none
   let mut wantsOrder := false
   let mut flow := p.code
+  let mut highs : Std.HashSet Nat := {}
   for h : pc in [:p.code.size] do
     let .step op yes _ := p.code[pc] | continue
     if let some d := destination? op then
@@ -304,6 +305,7 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
       -- checksFor requires a zero high word. Bypass its immediate
       -- test only from this producer, leaving other predecessors alone.
       flow := flow.set! pc (.step op next next)
+      if d ≥ argc then highs := highs.insert d
     | .bin b _ a c =>
       check (safeBin b) .unsupportedOperation pc
       check (geometry a && geometry c) .sampleGeometry pc
@@ -340,6 +342,15 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let forest := Vive.ControlFlow.LoopForest.discover succ
   check forest.irreducible.isEmpty .unstructured
   check (!forest.loops.isEmpty) .noLoop
+  -- The indexed access tests the same product at its low word. Omit
+  -- the duplicate check and zero assignment if no active site reads it.
+  if !highs.isEmpty then
+    for pc in forest.reachable do
+      for (_,i) in p.graph.sites[pc]!.homes do highs := highs.erase i
+    for pc in forest.reachable do
+      let .step (.bin .mulHi d a (.lit width)) next _ := flow[pc]! | continue
+      if highs.contains d && scales[next]!.any (fun s => s.index == a && s.width.toUInt64 == width) then
+        flow := flow.set! pc (.jump next)
   let mut loops := Array.replicate p.code.size none
   let mut regions := Array.replicate p.code.size none
   for r in forest.loops do

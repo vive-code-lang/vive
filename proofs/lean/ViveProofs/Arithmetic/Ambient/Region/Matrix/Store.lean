@@ -33,7 +33,7 @@ private theorem writes (h : State pt q s d.values) (safe : Ready d pt.x) (lt : p
   have kept : State pt q s d.inner.bound := ⟨h.size,fun _ used => h.known _ (.tail _ (.tail _ (.tail _ used)))⟩
   simp only [Atom.eval] at addr bits
   have op := RepeatedStores.run_store_field (policy := policy) (m := pt.x.mem) (byteView (destination code kept))
-    (word addr) (word bits) (safe.store _ lt).1 (safe.width _) (safe.store _ lt).2
+    (word addr) (word bits) (safe.store _ lt).1 (safe.width _) (safe.store _ lt).2.1
   simp [Machine.advance,code.store,Map.store,op,Map.write,Map.offset,bind,Except.bind,pure,Except.pure]
 
 theorem saved (h : State pt q s d.inner.invariant) (safe : Ready d pt.x) (lt : pt.x.row < pt.x.words 2) :
@@ -41,7 +41,7 @@ theorem saved (h : State pt q s d.inner.invariant) (safe : Ready d pt.x) (lt : p
       (Sees p policy oracle q code.cycle.done s pt.x.mem st res mem last ↔
         Sees p policy oracle q code.head t (d.write pt.x pt.value) st res mem last) := by
   obtain ⟨v,vs,path⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.address
-    (by simp [Safe,Map.locate,Rule.ready]) h
+    (by simpa [Safe,Map.locate,Rule.ready] using (safe.store _ lt).2.2) h
   have kept : State pt q v d.record := ⟨vs.size,fun _ used => vs.known _ (.tail _ (.tail _ used))⟩
   have next := after_store (d.write pt.x pt.value) kept
   obtain ⟨t,ts,tail⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.advance

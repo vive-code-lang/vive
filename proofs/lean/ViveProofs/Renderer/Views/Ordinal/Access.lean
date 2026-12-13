@@ -24,17 +24,20 @@ theorem Fits.address (w : Window) (pass : Fits w start k) (visited : i < k.toNat
 def Within (w : Window) (start : Slots) (lap offset width : Nat) :=
   ∃ displacement : Nat, displacement+width ≤ w.span.width ∧ (offset:Int) = number w.position start lap + displacement
 
+theorem Holds.visit (h : Holds row start j i s) (final : FinalTest l x y k j)
+    (active : row.active || l.trip.postTest) : i < k.toNat := by
+  have le := h.through
+  have size := final.ordinal
+  by_cases post : l.trip.postTest
+  · rw [if_pos post] at size; omega
+  · have := h.active (by simpa [post] using active)
+    rw [if_neg post] at size; omega
+
 theorem Holds.access (h : Holds row start j i s) (opened : Opened l start x y k) (final : FinalTest l x y k j)
     (active : row.active || l.trip.postTest) (member : w ∈ l.windows) (used : matches_ row.fields a w)
     (pos : readArg s a.index = .ok idx) :
     i < k.toNat ∧ Within w start i idx.toNat a.width ∧ idx.toNat + a.width ≤ Optimizer.Elision.extent s a.owner := by
-  have visit : i < k.toNat := by
-    have le := h.through
-    have size := final.ordinal
-    by_cases post : l.trip.postTest
-    · rw [if_pos post] at size; omega
-    · have := h.active (by simpa [post] using active)
-      rw [if_neg post] at size; omega
+  have visit := h.visit final active
   obtain ⟨lo,hi,top⟩ := (opened.windows w member).address w visit
   simp only [matches_,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at used
   cases hit : Native.ViewC.Ordinal.read row.fields a.index with

@@ -27,6 +27,11 @@ inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Na
   | keep (read : canRetain r) (tail : Walk d q pc facts rs finish target) : Walk d q pc facts (r::rs) finish target
   | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
       Walk d q pc facts rs finish target
+  | scaled (source : r.scale? d = some (i,w)) (known : r.needs d ⊆ facts)
+      (high : q.code[pc]? = some (.step (.bin .mulHi scratch (.reg i) (.lit w)) test no))
+      (zero : q.code[test]? = some (.step (.cmp .eq (.reg scratch) (.lit 0)) yes bad))
+      (place : scratch < q.decl.slots.length) (fresh : scratch ∉ facts.map Prod.fst)
+      (tail : Walk d q yes facts (r::rs) finish target) : Walk d q pc facts (r::rs) finish target
   | alias {r : Rule} (pure_ : r.accesses = false) (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts rs finish target
@@ -55,6 +60,17 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
             let ⟨last,tail⟩ ← walk d q target fuel pc facts rs
             return ⟨last,.keep kept tail⟩
           match op with
+          | .bin .mulHi dst (.reg i) (.lit w) =>
+            if ok : r.scale? d = some (i,w) ∧ r.needs d ⊆ facts ∧
+                dst < q.decl.slots.length ∧ dst ∉ facts.map Prod.fst then
+              match zero : q.code[yes]? with
+              | some (.step op next _) =>
+                if h : op = .cmp .eq (.reg dst) (.lit 0) then
+                  let ⟨last,tail⟩ ← walk d q target fuel next facts (r::rs)
+                  return ⟨last,.scaled ok.1 ok.2.1 hit (h ▸ zero) ok.2.2.1 ok.2.2.2 tail⟩
+                none
+              | _ => none
+            else none
           | .set dst (.reg src) =>
             let row := Rule.aliasRow dst src
             if ok : row.needs d ⊆ facts ∧ dst < q.decl.slots.length then

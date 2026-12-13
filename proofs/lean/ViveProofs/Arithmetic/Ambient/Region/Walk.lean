@@ -64,6 +64,27 @@ private theorem operation {r : Rule} (hit : q.code[pc]? = some (.step raw yes no
   rw [←form,product,commuted] at h
   simp [Machine.advance,hit,h,bind,Except.bind,pure,Except.pure]
 
+private theorem checkedProduct (high : q.code[pc]? = some (.step (.bin .mulHi dst (.reg i) (.lit w)) test no))
+    (zero : q.code[test]? = some (.step (.cmp .eq (.reg dst) (.lit 0)) yes bad))
+    (place : dst < s.size) (read : readArg s (.reg i) = .ok x) (fits : x.toNat*w.toNat < 2^64) :
+    Same p policy oracle q m pc s yes (s.set! dst (some (.word 0))) := by
+  let t := s.set! dst (some (.word 0))
+  have lit : readArg s (.lit w) = .ok w := rfl
+  have write : Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok (.next ⟨q,test,t⟩ [] m) := by
+    simp [Machine.advance,high,runOp,read,lit,IR.Bin.eval,Nat.div_eq_of_lt fits,t,bind,Except.bind,pure,Except.pure]
+  have hit : readArg t (.reg dst) = .ok 0 := word (by simp [t,place])
+  have val : readArg t (.lit 0) = .ok 0 := rfl
+  have branch : Machine.advance p policy ⟨q,test,t⟩ [] m = .ok (.next ⟨q,yes,t⟩ [] m) := by
+    simp [Machine.advance,zero,runOp,hit,val,IR.Cmp.eval,bind,Except.bind,pure,Except.pure]
+  exact fun _ _ _ _ => (Execution.after write).trans (Execution.after branch)
+
+private theorem scratch (h : State ctx q s facts) (fresh : dst ∉ facts.map Prod.fst) :
+    State ctx q (s.set! dst (some (.word 0))) facts := by
+  refine ⟨by simpa using h.size,?_⟩
+  intro pair used
+  have ne : pair.1 ≠ dst := fun e => fresh (List.mem_map.mpr ⟨pair,used,e⟩)
+  simp [ne,Ne.symm ne,h.known _ used]
+
 def Safe (ctx : Point d) (rs : List Rule) := ∀ r ∈ rs, r.ready ctx
 
 def Synchronized (ctx : Point d) (m : Memory) (rs : List Rule) := ∀ r ∈ rs, r.accesses → m = ctx.x.mem
@@ -77,6 +98,12 @@ theorem walkWith (area : Synchronized ctx m rs) (proof : Walk d q pc facts rs fi
   | jump hit _ ih =>
     obtain ⟨t,passed,eq⟩ := ih area ok from_
     exact ⟨t,passed,fun a b c e => (Execution.after (jump hit)).trans (eq a b c e)⟩
+  | scaled source known high zero place fresh _ ih =>
+    obtain ⟨x,read,fit⟩ := scale_fits _ source (ok _ (.head _)) (keep from_.known known)
+    rw [←from_.size] at place
+    have steps := checkedProduct (p := p) (policy := policy) (oracle := oracle) (m := m) high zero place read fit
+    obtain ⟨t,passed,eq⟩ := ih area ok (scratch from_ fresh)
+    exact ⟨t,passed,fun a b c e => (steps a b c e).trans (eq a b c e)⟩
   | alias pure_ always hit chosen place _ ih =>
     have read := keep from_.known chosen
     rw [← from_.size] at place
