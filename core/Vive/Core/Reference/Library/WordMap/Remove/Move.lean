@@ -45,15 +45,17 @@ theorem Unique.preserved (u : t.Unique) (hit : t.at? i = some x) (lt : j < t.wid
     rw [u.removed hit,if_neg same] at eq
     exact eq
 
+variable {read : Pair → Value}
+
 theorem move_storage (hit : t.at? i = some x) (lt : j < t.width) (free : t.at? j = none) :
-    (t.move i j x).storage = .indexed t.len ((t.buckets.set! i none).set! j x.record) := by
+    (t.move i j x).storage read = .indexed t.len (((t.buckets read).set! i none).set! j (x.record read)) := by
   rw [storage,move_len hit lt free,move,put_buckets,put_buckets]
   rfl
 
-theorem smove_self (store : liveAt s a = .ok t.storage)
+theorem smove_self (store : liveAt s a = .ok (t.storage read))
     (from_ : readArg s src = .ok i.toUInt64) (dest : readArg s dst = .ok j.toUInt64)
     (fit : t.width < 2^64) (hit : t.at? i = some x) (lt : j < t.width) (hole : t.at? j = none) :
-    runOp policy s m (.smove a src a dst) = .ok ⟨true,s.set! a (t.move i j x).storage,m⟩ := by
+    runOp policy s m (.smove a src a dst) = .ok ⟨true,s.set! a ((t.move i j x).storage read),m⟩ := by
   rw [move_storage hit lt hole]
   simp only [runOp,indexed store,from_,dest,UInt64.toNat_ofNat_of_lt' (Nat.lt_trans (inside hit) fit),
     UInt64.toNat_ofNat_of_lt' (Nat.lt_trans lt fit),occupied hit,vacant lt hole,beq_self_eq_true,↓reduceIte,

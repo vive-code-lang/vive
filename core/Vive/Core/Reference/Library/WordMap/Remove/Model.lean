@@ -34,12 +34,12 @@ theorem guarantee {t : Table} (v : t.Valid) (k : UInt64) : Guarantee t k := by
     · rw [eq,h,done.count]; exact Table.erase_len slot
     · intro j; rw [eq,done.lookup,v.unique.removed slot]
 
-def args (t : Table) (k : UInt64) : Slots :=
-  #[some t.owner,some (.reference (.word k)),none,none]
+def args (read : Pair → Value) (t : Table) (k : UInt64) : Slots :=
+  #[some (t.owner read),some (.reference (.word k)),none,none]
 
-def output (t : Table) (k : UInt64) : Slots :=
+def output (read : Pair → Value) (t : Table) (k : UInt64) : Slots :=
   let v := t.get k
-  #[some (result t k).owner,some (.reference (.word k)),v.map (fun _ => .word k),v.map Value.word]
+  #[some ((result t k).owner read),some (.reference (.word k)),v.map (fun _ => .word k),v.map (fun n => read ⟨k,n⟩)]
 
 end Remove
 

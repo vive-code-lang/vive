@@ -39,6 +39,9 @@ pub fn replace(edit set:members.Set<word> take key:word) -> old:Option<word> ! k
 pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
   value = table.remove(edit map,key)?
 
+pub fn pop_pair(edit map:table.Map<word,owner>, key:&word) -> stored:word, value:owner
+  stored,value = table.remove_entry(edit map,key)?
+
 pub fn close(take drain:table.Drain<word,word>) -> map:table.Map<word,word> ! drain
   map = table.drain_close(move drain)?
 

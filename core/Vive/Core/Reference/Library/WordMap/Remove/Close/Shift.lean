@@ -9,18 +9,18 @@ namespace Remove
 
 namespace Close
 open Machine
-variable {t : Table} {x : Pair}
+variable {t : Table} {x : Pair} {read : Pair → Value}
 
 def located (tmp : Temp) (t : Table) (k : UInt64) :=
   let pos := word (home t.width k).toUInt64
   {tmp with home := pos,origin := pos}
 
 theorem test (c : Certificate p q) (layout : Layout t.width) (gap : hole < t.width) (idx : i < t.width) :
-    ∃ last, run p policy q m (fuel+5) 8 (slots t hole i (located tmp t k)) =
-      run p policy q m fuel (if crosses t k hole i then 13 else 1) (slots t hole i last) := by
+    ∃ last, run p policy q m (fuel+5) 8 (slots read t hole i (located tmp t k)) =
+      run p policy q m fuel (if crosses t k hole i then 13 else 1) (slots read t hole i last) := by
   let root := home t.width k
   let start := located tmp t k
-  let s := slots t hole i
+  let s := slots read t hole i
   let u := t.dist k hole
   let v := t.dist k i
   let a := {start with left := word (hole.toUInt64-root.toUInt64)}
@@ -48,13 +48,13 @@ theorem test (c : Certificate p q) (layout : Layout t.width) (gap : hole < t.wid
     _ = _ := by simpa only [decide_eq_true_eq] using step (p := p) (n := fuel) (c.body.site 12) cmp
 
 theorem move (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? i = some x) :
-    run p policy q m (fuel+3) 13 (slots t hole i tmp) = run p policy q m fuel 1 (slots (t.move i hole x) i i tmp) := by
+    run p policy q m (fuel+3) 13 (slots read t hole i tmp) = run p policy q m fuel 1 (slots read (t.move i hole x) i i tmp) := by
   let dst := t.move i hole x
-  let s := slots t hole i tmp
-  let mid := slots dst hole i tmp
-  let last := slots dst i i tmp
+  let s := slots read t hole i tmp
+  let mid := slots read dst hole i tmp
+  let last := slots read dst i i tmp
   have op : runOp policy s m (.smove 0 (.reg 4) 0 (.reg 2)) = .ok ⟨true,mid,m⟩ := by
-    rw [Table.smove_self (t := t) rfl rfl rfl v.layout.fits hit v.gap v.empty]
+    rw [Table.smove_self (read := read) (t := t) rfl rfl rfl v.layout.fits hit v.gap v.empty]
     unfold mid slots dst
     rw [Table.move_width]; rfl
   calc
@@ -63,21 +63,21 @@ theorem move (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? i = som
     _ = _ := jump (c.body.site 15)
 
 private theorem received (t : Table) (pos hole i : Nat) (k : UInt64) (tmp : Temp) :
-    let s := slots t hole i (loaded tmp pos k)
+    let s := slots read t hole i (loaded tmp pos k)
     restoreArgs s [1,6,8] (Home.output t.width k) =
       s.set! 8 (word (home t.width k).toUInt64) := rfl
 
 theorem resident (c : Certificate p q) (v : Chain t b hole pos) (hit : t.at? (following t pos) = some x)
     (placed : crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
-      ⟨q,1,slots (t.move (following t pos) hole x) (following t pos) (following t pos) e⟩ m true out m)
+      ⟨q,1,slots read (t.move (following t pos) hole x) (following t pos) (following t pos) e⟩ m true out m)
     (kept : ¬crosses t x.key hole (following t pos) → ∀ e, Returns p policy fuel
-      ⟨q,1,slots t hole (following t pos) e⟩ m true out m) :
-    Returns p policy (fuel+20) ⟨q,1,slots t hole pos tmp⟩ m true out m := by
+      ⟨q,1,slots read t hole (following t pos) e⟩ m true out m) :
+    Returns p policy (fuel+20) ⟨q,1,slots read t hole pos tmp⟩ m true out m := by
   let i := following t pos
   let pending := loaded tmp pos x.key
-  let s := slots t hole i pending
+  let s := slots read t hole i pending
   let received_ := s.set! 8 (word (home t.width x.key).toUInt64)
-  let active := slots t hole i (located pending t x.key)
+  let active := slots read t hole i (located pending t x.key)
   have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.worker.cert v.layout.fits x.key
   obtain ⟨data,path_⟩ := test (policy := policy) (m := m) (fuel := fuel+3) (tmp := pending) (k := x.key)
     c v.layout v.gap (Table.inside hit)

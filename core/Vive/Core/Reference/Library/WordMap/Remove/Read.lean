@@ -8,20 +8,20 @@ namespace Vive.Core.Reference.Library.WordMap.Remove
 
 open Adapter
 
-def spec (x : KeyRequest) : Call :=
-  ⟨args x.table x.key,x.mem,x.policy,x.table.width,(x.table.get x.key).isSome,output x.table x.key,x.mem⟩
+def spec (x : Borrow.Request) : Call :=
+  ⟨args x.read x.table x.key,x.mem,x.policy,x.table.width,(x.table.get x.key).isSome,output x.read x.table x.key,x.mem⟩
 
 private def pattern (s : Bool) : Pattern Mark Part :=
   let input := #[map false,keyRef,.vacant,.vacant]
-  let out := if s then #[map s,keyRef,reg .key,reg .value] else input
+  let out := if s then #[map s,keyRef,reg .key,cargo] else input
   ⟨input,s,out,0⟩
 
 def paths [DecidableEq Instr] (p : Checked) : Family spec Bool Mark Part p where
   all := [false,true]
   covers := by intro b; cases b <;> decide
   input := Sample
-  request _ x := ⟨x.table,x.valid,x.key,x.policy,x.mem⟩
-  complete x := ⟨_,Sample.of x.table x.valid x.key x.policy x.mem,rfl⟩
+  request _ x := x.toRequest
+  complete x := ⟨_,Sample.of x,rfl⟩
   world _ := env
   pattern := pattern
   meaning s x := by

@@ -7,21 +7,21 @@ import Vive.Core.Reference.Library.WordMap.Edit
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Table
-variable {t : Table} {x : Pair} {s : Slots} {j : Nat}
+variable {read : Pair → Value} {t : Table} {x : Pair} {s : Slots} {j : Nat}
 
-theorem indexed (h : liveAt s a = .ok t.storage) : readIndexed s a = .ok (t.len,t.buckets) := by
+theorem indexed (h : liveAt s a = .ok (t.storage read)) : readIndexed s a = .ok (t.len,t.buckets read) := by
   rw [readIndexed,h]; rfl
 
-theorem vacant (lt : i < t.width) (hole : t.at? i = none) : t.buckets[i]? = some none := by
-  have le : i < t.buckets.size := by simpa using lt
-  have h := t.buckets_at i
-  rw [hole,getElem?_pos t.buckets i le] at h
-  rw [getElem?_pos t.buckets i le]
+theorem vacant (lt : i < t.width) (hole : t.at? i = none) : (t.buckets read)[i]? = some none := by
+  have le : i < (t.buckets read).size := by simpa using lt
+  have h := t.buckets_at i read
+  rw [hole,getElem?_pos (t.buckets read) i le] at h
+  rw [getElem?_pos (t.buckets read) i le]
   exact congrArg some h
 
-theorem take (store : liveAt s a = .ok t.storage) (index : readArg s arg = .ok j.toUInt64)
+theorem take (store : liveAt s a = .ok (t.storage read)) (index : readArg s arg = .ok j.toUInt64)
     (fit : j < 2^64) (hit : t.at? j = some x) :
-    runOp policy s m (.stake a arg dst) = .ok ⟨true,(s.set! a (t.put j none).storage).set! dst x.record,m⟩ := by
+    runOp policy s m (.stake a arg dst) = .ok ⟨true,(s.set! a ((t.put j none).storage read)).set! dst (x.record read),m⟩ := by
   rw [erase_storage hit]
   simp only [runOp,indexed store,index,UInt64.toNat_ofNat_of_lt' fit,buckets_at,hit,Option.map_some,
     bind,Except.bind,pure,Except.pure]
@@ -35,18 +35,18 @@ theorem give (store : liveAt s a = .ok t.storage) (index : readArg s arg = .ok j
     bind,Except.bind,pure,Except.pure]
 
 
-theorem borrow (store : liveAt s a = .ok t.storage) (index : readArg s arg = .ok j.toUInt64)
+theorem borrow (store : liveAt s a = .ok (t.storage read)) (index : readArg s arg = .ok j.toUInt64)
     (fit : j < 2^64) :
     runOp policy s m (.borrowCell dst a arg) =
       .ok (match t.at? j with
-        | some x => ⟨true,s.set! dst (some (.reference x.record)),m⟩
+        | some x => ⟨true,s.set! dst (some (.reference (x.record read))),m⟩
         | none => ⟨false,s,m⟩) := by
   simp only [runOp,store,storage,index,UInt64.toNat_ofNat_of_lt' fit,buckets_at,bind,Except.bind,pure,Except.pure]
   cases t.at? j <;> rfl
 
-theorem occupied (atSlot : t.at? i = some x) : t.buckets[i]? = some (some x.record) := by
+theorem occupied (atSlot : t.at? i = some x) : (t.buckets read)[i]? = some (some (x.record read)) := by
   apply Option.join_eq_some.mp
-  rw [buckets_at,atSlot]; rfl
+  rw [buckets_at _ _ read,atSlot]; rfl
 
 variable {u : Table} {i : Nat}
 

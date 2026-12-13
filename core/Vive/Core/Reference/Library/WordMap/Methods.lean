@@ -21,6 +21,7 @@ open Adapter Adapter.Raw
 variable [DecidableEq Instr]
 
 private def valid := "Distinct word keys and word values in a table with legal width, bounded load and reachable entries"
+private def keyedTable := "Distinct word keys and arbitrary values in a table with legal width, bounded load and reachable entries"
 private def cursor := "A word-map cursor at or before the end of a legal table, with no live items before its position"
 private def always := "Always succeeds"
 private def miss := "Refuses an absent key"
@@ -65,7 +66,7 @@ def remove (pair : Bool) :=
   let out := slots.map Layout.Place.output
   let layout := Layout.mk (slots.map .input) .original out out
   fromFamily (model "Remove.spec" (if pair then "Removes and returns the stored key and value" else "Removes and returns the value")
-    miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width")
+    miss "Retains the query, other pairs, capacity and memory. Repairs the probe chain" "table width" keyedTable)
     layout Remove.spec Remove.paths
 
 def lifecycle (q : Iteration.Operation) (layout : Adapter.Layout) (result frame unit input : String) :=
@@ -120,11 +121,11 @@ private def select (kind : Entry.Mode) : Contract :=
         "Retains the borrowed query and memory. A miss retains the original table")
     | .offer => ("Returns an occupied ticket and value on a hit or a vacant ticket on a miss",always,
         "The ticket keeps the table, position, hash and key. Only a hit clears a bucket. Memory is unchanged")
-  ⟨model "Entry.spec" result refusal frame "table width",_,Entry.spec kind,Entry.certify? kind⟩
+  ⟨model "Entry.spec" result refusal frame "table width" keyedTable,_,Entry.spec kind,Entry.certify? kind⟩
 
 private def withdraw : Contract :=
   ⟨model "Entry.remove" "Returns the resident key and repairs the probe chain" always
-    "Preserves capacity, every other binding and memory" "table width" ("A ticket selected on a hit. " ++ valid),
+    "Preserves capacity, every other binding and memory" "table width" ("A ticket selected on a hit. " ++ keyedTable),
     _,Entry.remove,Entry.remove?⟩
 private def install : Contract :=
   ⟨model "Entry.Insert.spec" "Inserts the candidate key with the offered value" noSpace
@@ -154,12 +155,7 @@ def method : String → Option Raw.Contract
   | "map_insert_if_absent" => some (write .insert "Inserts a missing key and returns 1. On a duplicate, retains the old value and returns 0")
   | "map_copy_or_insert" => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
   | "map_put" => some (write .upsert "Inserts or replaces the value at the key")
-  | "map_open" => some (select .existing)
-  | "map_entry" => some (select .offer)
-  | "map_occupied_remove" => some withdraw
   | "map_vacant_insert" => some install
-  | "map_remove_entry" => some (remove true)
-  | "map_remove" => some (remove false)
   | "map_into_iter" => some (enter .into)
   | "map_into_next" => some (next .into)
   | "map_into_len" => some (count .into)
@@ -212,7 +208,7 @@ private def borrow (kind : Borrow.Query) : Contract :=
     | .get => ("Lends the resident value matching the query",miss)
     | .pair => ("Lends the stored key and its matching value",miss)
   rule "Vive.Core.Reference.Library.WordMap.Borrow.spec"
-    "A valid table of distinct word keys with their placement hashes, arbitrary stored values and a shared word query"
+    (keyedTable ++ ". A shared word query")
     success refusal "Retains both inputs, all residents and memory" "skipped buckets" (Borrow.spec kind) (Borrow.certify? kind)
 
 def get : Registry
@@ -226,6 +222,11 @@ def get : Registry
   | "map_iter_next",[_,_] => some (iterate .pair)
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
+  | "map_open",[.word,_] => some (select .existing)
+  | "map_entry",[.word,_] => some (select .offer)
+  | "map_occupied_remove",[.word,_] => some withdraw
+  | "map_remove_entry",[.word,_] => some (remove true)
+  | "map_remove",[.word,_] => some (remove false)
   | name,[.word,.word] => method name
   | "map_get",[.word,_] => some (borrow .get)
   | "map_get_key_value",[.word,_] => some (borrow .pair)

@@ -175,15 +175,17 @@ recovers the map and candidate without a write. These claims cover
 the ticket operations. Hashing and the preceding key search are
 outside their scope.
 
-For a word key and word value, use `offer_key` and `install_value`
-to check selection and insertion. The
-[word reader](../Vive/Core/Reference/Library/WordMap/Entry.lean)
+Use `offer_key` to check selection. The
+[entry model](../Vive/Core/Reference/Library/WordMap/Entry.lean)
 relates the selected probe to a lookup across all resident pairs.
-It assumes a legal table with distinct, reachable keys and bounded load.
-The borrowed `occupied_open` and consuming `entry` use the same search.
-`occupied_remove` repairs the probe chain. On an allocation refusal,
-`vacant_insert` retains the ticket and offered value. The memory
-result accounts for the allocator attempt.
+It assumes a legal table with distinct, reachable word keys and bounded
+load. Values may own resources. Both `occupied_open` and `entry`
+transfer the stored value on a hit. `occupied_remove` repairs the
+probe chain and returns the stored key.
+
+Use `install_value` to check insertion of a word value. On an
+allocation refusal, `vacant_insert` retains the ticket and offered
+value. The memory result accounts for the allocator attempt.
 
 ## Store keys without values
 
@@ -354,7 +356,7 @@ candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 candidate must account for every argument slot, including vacant outputs.
 The reader then checks the caller's exits, slot contents, memory effects
 and Reference instruction bound, including any steps before the call.
-The keyed write and removal proofs require word keys and word map values.
+The keyed insertion and replacement proofs require word keys and word map values.
 For example, `obtain` returns the resident word or inserts the proposal.
 Its caller keeps the proposal on both exits and also keeps the key if
 insertion fails. A `try_insert`
@@ -400,6 +402,13 @@ allows an arbitrary stored value for each distinct word key.
 It covers `contains`, `get` and `get_key_value` without changing
 either input or memory. Key membership follows from the table's
 placement and reachability invariant.
+
+Select `pop_pair` to check removal of an owning value. The
+[removal model](../Vive/Core/Reference/Library/WordMap/Remove/Model.lean)
+covers `remove_entry` and `remove` for the same word-key tables.
+A miss keeps the original table. On a hit the caller takes the value,
+and the worker shifts complete buckets to restore reachability.
+Every other binding, the capacity and memory are unchanged.
 
 The `absent` caller inverts the membership result, so its export
 omits that claim. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
