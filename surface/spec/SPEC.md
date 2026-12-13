@@ -200,7 +200,9 @@ also gives `offsetBytes`. The `byteLayouts` array describes public
 `bytefields` declarations, including the extent and each field's offset,
 width and byte order.
 
-A module query includes every exported type. The API prefers a public
+A module query lists functions by public name and includes every
+exported type. Moving a function within its file preserves the
+fingerprint. Order within each frame still matters. The API prefers a public
 name for each type. Selecting an entry limits the query and its
 fingerprint to that entry and the types visible through it. Changing a
 reachable alias target, packed layout or the order of exposed fields or

@@ -448,9 +448,9 @@ a caller can construct each type. It also gives `payloadNames` for
 readable cases and `fieldDefaults` for public constructors. Look in
 `aliases` for the resolved target of a `type` declaration and in
 `packets` for named projections of a packed byte view. These details
-affect the fingerprint. Omit
-`--entry` to include every public call and exported type, including
-`bytefields` declarations in `byteLayouts`.
+affect the fingerprint. Omit `--entry` to list every public call by
+name and include all exported types. The `byteLayouts` array describes
+public `bytefields` declarations.
 
 To inspect the installed library, use `std.search`. With the file spelling
 `std/search.vive`, a local file in the working directory takes precedence.

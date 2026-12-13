@@ -265,6 +265,18 @@ pub bytefields Header 3 tail:u16be@1
             self.assertEqual(visible['aliases']['Words']['resolved']['kind'], 'bytes<w.P>')
             self.assertEqual(context.inspect(path, 'key')['aliases'], visible['aliases'])
 
+    def test_module_identity_keeps_positional_input_order(self):
+        both = 'pub fn difference(x y:word):word => x - y\n'
+        one = 'pub fn next(x:word):word => x + 1\n'
+
+        def api(source):
+            return request('api', path='arithmetic.vive', source=source)
+
+        ordered = api(both + one)
+        self.assertEqual(api(one + both), ordered)
+        swapped = api(one + both.replace('x y:', 'y x:'))
+        self.assertNotEqual(swapped['fingerprint'], ordered['fingerprint'])
+
     def test_generic_alias_target_and_parameter_scope_affect_only_selected_frames(self):
         src = """pub type T = u16
 pub type Row<A> = A[2]

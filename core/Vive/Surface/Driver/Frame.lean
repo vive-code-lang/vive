@@ -93,7 +93,9 @@ private def api (i : Input) (name : Option String) : Except String Json := do
   let view := i.entries.get
   let ds ← match name with
     | some n => pure #[← entryDecl view n]
-    | none => pure (view.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone)
+    | none =>
+      let public_ := view.declarations.filter fun d => !d.isPrivate && d.procedure.isSome && d.emptyValue?.isNone
+      pure (public_.qsort fun a b => a.procedure.get!.name < b.procedure.get!.name)
   return frameApi i name.isNone ds
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
