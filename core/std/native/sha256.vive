@@ -158,14 +158,14 @@ asm fn finish_wide_vectors()
 end
 
 namespace sha256
-  fn instruction_blocks(edit context, data:bytes)
+  fn instruction_blocks(context, data:bytes)
     invoke finish_wide_vectors() either
     invoke sha256_rounds_isa context data ?
 
-  pub fn resident(edit context)
-    invoke instruction_blocks(context[0,104], context[104,0]) ?
+  pub fn resident(context)
+    instruction_blocks(context[..104], context[104,0])?
 
-  pub fn blocks(edit context, data:bytes)
+  pub fn blocks(context, data:bytes)
     n := data.len
     guard 0 < n, (n & 63) == 0
-    invoke instruction_blocks context[0,104] data ?
+    instruction_blocks(context[..104], data)?

@@ -5,79 +5,53 @@
 
 pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rotations)
   places: word
-  fn {prefix}_rotate value count -> rotated
-    return (value >> count | (value <<% (width -% count))) & mask
+  arithmetic wrapping
 
-  fn {prefix}_sigma value form -> result
-    at := form *% 3
-    first := rotations[at]
-    second := rotations[at +% 1]
-    third := rotations[at +% 2]
-    a := {prefix}_rotate(value, first)?
-    b := {prefix}_rotate(value, second)?
-    let c:word
-    if form >= 2
-      c = value >> third
-    else
-      c = {prefix}_rotate(value, third)?
-    return a ^ b ^ c
+  namespace {prefix}
+    fn rotate value count -> rotated
+      v := u{width}.from_bits(value)
+      return word(v >> count | v << (width - count)) & mask
 
-  fn {prefix}_get view:bytes, at -> value
-    static if wide
-      value = view.u64be[@at]
-    static else
-      value = view.u32be[@at]
+    fn sigma value form -> result
+      at := form * 3
+      a := rotate(value, rotations[at])?
+      b := rotate(value, rotations[at + 1])?
+      count := rotations[at + 2]
+      c := if form >= 2 then value >> count else rotate(..)?
+      return a ^ b ^ c
 
-  fn {prefix}_put view:mutbytes, at value
-    static if wide
-      view.u64be[@at] = value
-    static else
-      view.u32be[@at] = value & mask
+    fn schedule w a b c -> value
+      return (w + sigma(a, 2)? + b + sigma(c, 3)?) & mask
 
-  fn {prefix}_schedule w a b c -> value
-    early := {prefix}_sigma(a, 2)?
-    late := {prefix}_sigma(c, 3)?
-    return (w +% early +% b +% late) & mask
+    fn round kw a b c d e f g h -> next_a next_e
+      s1 := sigma(e, 1)?
+      choose := (f ^ g) & e ^ g
+      t1 := s1 + choose + h + kw
+      s0 := sigma(a, 0)?
+      majority := (a ^ b) & c ^ (a & b)
+      return (t1 + s0 + majority) & mask, (d + t1) & mask
 
-  fn {prefix}_round kw a b c edit d, e f g edit h
-    s1 := {prefix}_sigma(e, 1)?
-    choose := (f ^ g) & e ^ g
-    t1 := s1 +% choose +% h +% kw
-    s0 := {prefix}_sigma(a, 0)?
-    majority := (a ^ b) & c ^ (a & b)
-    d = (d +% t1) & mask
-    h = (t1 +% s0 +% majority) & mask
-
-  pub fn {prefix}_compress_words(edit state ring:mutbytes)
-    let offset a b c d e f g h:word
-    static for index, field in [a b c d e f g h]
-      offset = index <<% shift
-      field = {prefix}_get(state, offset)?
-    # Expand one complete rotation of the schedule. The next sixteen
-    # rounds consume the updated words in the same register order.
-    let w0 w1 w10 w11 w12 w13 w14 w15 w2 w3 w4 w5 w6 w7 w8 w9:word
-    static for index in ..16
-      offset = index <<% shift
-      w{index} = {prefix}_get(ring, offset)?
-    i := 0
-    let k kw:word
-    while i < rounds
-      if i >= 16
-        # Recurrence uses lags 16, 15, 7 and 2.
-        static for j in ..16
-          w{j} = {prefix}_schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
+    # Keep the schedule in registers across sixteen rounds. Save the last
+    # sixteen words in the block and add the result to the chaining state.
+    pub fn compress_words(state ring:mutbytes)
+      static size := if wide then 64 else 32
+      let a b c d e f g h next_a next_e
+      let w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
+      static for index, field in [a b c d e f g h]
+        field = state.u{size}be[@index << shift]
       static for index in ..16
-        k = constants[i]
-        kw = w{index} +% k
-        invoke {prefix}_round kw a b c d e f g h ?
-        a,b,c,d,e,f,g,h = h,a,b,c,d,e,f,g
-        i +%= 1
-    static for index in ..16
-      offset = index <<% shift
-      invoke {prefix}_put ring offset w{index} ?
-    let old result:word
-    static for index, field in [a b c d e f g h]
-      offset = index <<% shift
-      old = {prefix}_get(state, offset)?
-      result = (old +% field) & mask
-      invoke {prefix}_put state offset result ?
+        w{index} = ring.u{size}be[@index << shift]
+      i := 0
+      while i < rounds
+        if i >= 16
+          # Recurrence uses lags 16, 15, 7 and 2.
+          static for j in ..16
+            w{j} = schedule(w{j}, w{(j + 1) % 16}, w{(j + 9) % 16}, w{(j + 14) % 16})?
+        static for index in ..16
+          next_a next_e = round(w{index} + constants[i], ..)?
+          a b c d e f g h = next_a, a, b, c, next_e, e, f, g
+          i++
+      static for index in ..16
+        ring.u{size}be[@index << shift] = w{index}
+      static for index, field in [a b c d e f g h]
+        state.u{size}be[@index << shift] = (state.u{size}be[@index << shift] + field) & mask

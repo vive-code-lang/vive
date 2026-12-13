@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -19,10 +20,21 @@ def blocks(family):
     sizes = {
         "sha1": [0, 1, 16, 20, 27, 28, 63, 91, 92, 93, 127, 257],
         "sha256": [0, 1, 16, 31, 32, 63, 95, 103, 104, 105, 127, 257],
+        "sha512": [63, 199, 200, 201],
     }
     for seed in (0, 71):
         for size in sizes[family]:
             yield (bytes((seed + 17 * i) % 256 for i in range(size)),)
+
+    # Initialize the FIPS 180-4 chaining words and pad the message "abc".
+    iv = {
+        "sha1": "67452301efcdab8998badcfe10325476c3d2e1f0",
+        "sha256": "6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19",
+        "sha512": ("6a09e667f3bcc908bb67ae8584caa73b3c6ef372fe94f82ba54ff53a5f1d36f1"
+                   "510e527fade682d19b05688c2b3e6c1f1f83d9abfb41bd6b5be0cd19137e2179"),
+    }
+    block = b"abc\x80" + bytes(hashlib.new(family).block_size - 5) + b"\x18"
+    yield (bytes.fromhex(iv[family]) + (3).to_bytes(8, "big") + block,)
 
 
 def updates():
@@ -90,13 +102,18 @@ def main():
         stream.parent.mkdir()
         shutil.copy(CORE / "std/sha_stream.vive", stream)
         source = (HERE / "contexts.vive").read_text()
-        for family, resident in (("sha1", "sha1_try_resident"), ("sha256", "sha256_resident")):
+        for family, resident in (("sha1", "sha1_try_resident"), ("sha256", "sha256_resident"),
+                                 ("sha512", None)):
             frames = list(blocks(family))
             file = directory / (family + ".vive")
             header = "\npub proc run_block in data:mutbytes ok = err =\n"
             portable = f"  call {family}_compress_portable data ?\n  return ok\nend\n"
             file.write_text(source + header + portable)
             expected = schedule(file, "run_block", frames)
+            status, context = expected[-1]
+            assert status == "ok" and context.startswith(hashlib.new(family, b"abc").digest())
+            if resident is None:
+                continue
             file = directory / (family + "_accelerated.vive")
             file.write_text(f"import std.native.{family} as isa\n" + source + header +
                             f"  call isa.{resident} data -> done portable\ndone: return ok\nportable:\n" + portable)
@@ -105,13 +122,13 @@ def main():
             assert accelerated == expected
 
         template = stream.read_text()
-        reset = "    pos = blockAt\n"
+        reset = "      pos = blockAt\n"
         frames = list(updates())
         traces = []
         for variant, body in (
             ("stream", template),
-            ("shifted-reset", template.replace(reset, "    pos = blockAt + 1\n", 1)),
-            ("observable-write", template.replace(reset, reset + "    context.u32be[@countAt] = 235\n", 1)),
+            ("shifted-reset", template.replace(reset, "      pos = blockAt + 1\n", 1)),
+            ("observable-write", template.replace(reset, reset + "      context.u32be[@countAt] = 235\n", 1)),
         ):
             stream.write_text(body)
             file = directory / (variant + ".vive")
@@ -121,7 +138,7 @@ def main():
             job.result()
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")
-    print("Portable and accelerated compressions matched all 48 reference frames at -O2 and -Os.")
+    print("SHA-1, SHA-256 and SHA-512 matched hashlib and all reference frames at -O2 and -Os.")
     print("Three stream variants matched the reference on normal and refused updates.")
 
 

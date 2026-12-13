@@ -104,6 +104,22 @@ def _arguments(ts, i, separators=()):
         yield ts[start:]
 
 
+def _borrowed_workers(src, sdk, origins):
+    # A caller instantiates the family under its own name. The checked
+    # declaration still points into the SDK, unlike the binding origin.
+    families = {sdk / "sha_stream.vive", sdk / "sha2_rounds.vive"}
+    for old in src.signatures:
+        path = Path(old["declaration"]["file"])
+        if path not in families or old["kind"] != "logical" or not old["public"]:
+            continue
+        params = [dict(p, mode="read") if p["type"] == "mutbytes" and p["mode"] == "edit" else p
+                  for p in old["parameters"]]
+        if params != old["parameters"]:
+            name = old["name"]
+            origins.setdefault(name, path.relative_to(sdk).as_posix())
+            src.shared_roles[name] = dict(old, parameters=params)
+
+
 def _ordered(src, sdk, origins):
     """Recover a standard family's caller-supplied role from its checked worker."""
     families = {"StableRadixRows": sdk / "radix_rows.vive", "OrderedBound": sdk / "ordered_bound.vive"}
@@ -287,8 +303,11 @@ def _shared(src, module, name, inputs, i):
     if module == "ordered_bound.vive":
         return ""  # The generated worker reads both data and key.
     selected = _NAMES.get(module, {}).get(name, name)
-    signatures = src.standard(Path("core/std") / module)["signatures"]
-    after = next((s["parameters"] for s in signatures if s["name"] == selected and s["kind"] == "logical"), ())
+    if selected in src.shared_roles:
+        after = src.shared_roles[selected]["parameters"]
+    else:
+        signatures = src.standard(Path("core/std") / module)["signatures"]
+        after = next((s["parameters"] for s in signatures if s["name"] == selected and s["kind"] == "logical"), ())
     if i < len(after) and after[i]["mode"] in ("read", "val"):
         loan = after[i]["type"].startswith("&") and not inputs[i]["type"].startswith(("ref<", "&"))
         return "&" if loan else ""
@@ -407,6 +426,7 @@ def rewrite(src, bindings):
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
                if (p := Path(path)).parent == sdk}
+    _borrowed_workers(src, sdk, origins)
     methods, providers = interfaces.borrowed(src, sdk)
     origins.update(methods)
     origins.update((n, methods[member]) for n, member in providers.items())

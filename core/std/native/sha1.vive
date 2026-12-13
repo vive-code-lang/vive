@@ -108,5 +108,5 @@ asm fn sha1_resident edit block:mutbytes
   | 9:
 end
 
-pub fn sha1_try_resident(edit context:mutbytes)
+pub fn sha1_try_resident(context:mutbytes)
   invoke sha1_resident context[0,92] ?

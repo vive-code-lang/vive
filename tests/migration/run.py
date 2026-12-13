@@ -64,6 +64,7 @@ OUTCOMES = {
     "sequence_copy": 21,
     "sequence_growth": 17,
     "sequence_reads": 114,
+    "sha_stream": 0xba7816bf,
     "shared_exits": 42,
     "shared_roles": 66050,
     "signature_names": 77,

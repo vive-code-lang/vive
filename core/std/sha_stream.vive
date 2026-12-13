@@ -6,7 +6,7 @@ arithmetic wrapping
 # block. The compression worker can use the block as schedule scratch.
 # A bulk worker may accept a run of complete blocks at an aligned boundary.
 pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
-  pub fn {prefix}_update(edit context:mutbytes, input:bytes)
+  pub fn {prefix}_update(context:mutbytes, input:bytes)
     guard blockAt + blockSize <= context.len
     size := input.len
     count := context.u64be[@countAt]
@@ -17,30 +17,24 @@ pub family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
     end_at := blockAt + blockSize
     context.u64be[@countAt] = count + size
     at := 0
-    next:
-    guard at < size else done
-    available := size - at
-    static if bulk
-      guard pos == blockAt else fragment
-      body := available & (0 - blockSize)
-      guard body != 0 else fragment
-      guard at <= input.len && body <= input.len - at else fragment
-      invoke {prefix}_try_blocks context input[at,body] else fragment
-      at += body
-      goto next
-    fragment:
-    n := min(available,end_at - pos)
-    byte_copy(input[at,n], context[pos,n])?
-    at += n
-    pos += n
-    guard pos == end_at else done
-    invoke {prefix}_compress context ?
-    pos = blockAt
-    goto next
-    done:
+    while at < size
+      available := size - at
+      static if bulk
+        body := available & (0 - blockSize)
+        if pos == blockAt && body != 0
+          if try invoke {prefix}_try_blocks context input[at,body]
+            at += body
+            continue
+      n := min(available, end_at - pos)
+      byte_copy(input[at,n], context[pos,n])?
+      at += n
+      pos += n
+      if pos != end_at return
+      invoke {prefix}_compress context ?
+      pos = blockAt
 
   # Pad the last block, leaving its compression to the caller.
-  pub fn {prefix}_pad(edit context:mutbytes)
+  pub fn {prefix}_pad(context:mutbytes)
     end_at := blockAt + blockSize
     guard end_at <= context.len
     count := context.u64be[@countAt]

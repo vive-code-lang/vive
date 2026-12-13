@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.sha1_rounds (sha1_compress_words)
 import std.sha256_rounds (sha256_compress_words)
+import std.sha512_rounds (sha512_compress_words)
 import "../../../std/sha_stream.vive" (ShaStream)
 
-fn sha1_compress_portable(edit context:mutbytes)
-  invoke sha1_compress_words context[0,20] context[28,64] ?
+fn sha1_compress_portable(context:mutbytes)
+  sha1_compress_words(context[..20], context[28,64])?
 
-fn sha256_compress_portable(edit context:mutbytes)
-  invoke sha256_compress_words context[0,32] context[40,64] ?
+fn sha256_compress_portable(context:mutbytes)
+  sha256_compress_words(context[..32], context[40,64])?
 
-fn sha256_compress(edit context:mutbytes)
+fn sha512_compress_portable(context:mutbytes)
+  sha512_compress_words(context[..64], context[72,128])?
+
+fn sha256_compress(context:mutbytes)
   sha256_compress_portable(..)?
 
 # Exercise the ordinary copy when the bulk worker declines a block.

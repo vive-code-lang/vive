@@ -345,6 +345,7 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 
 | What you need | Where to start |
 | --- | --- |
+| Compress SHA blocks or compute a FLAC checksum | [SHA compression](#compress-a-sha-block), [incremental MD5](../bench/md5/README.md) |
 | Index borrowed names by encounter order | [Byte index](map.md#assign-ordinals-to-borrowed-byte-strings) |
 | Keep ordered byte keys and typed payloads | [Byte pool](map.md#keep-keys-and-typed-payloads-in-encounter-order) |
 | Look up a key and borrow a field | [Generic maps](map.md) |
@@ -870,6 +871,25 @@ be divisible by four. Both methods validate the shape before writing
 and leave the input counter and key available to the caller. The dense
 interior uses the same permutation as `philox4x32_10`. [Vive implementation](philox.vive),
 [Random123 known answers](https://github.com/DEShawResearch/random123/blob/v1.14.0/tests/kat_vectors#L26).
+
+## Compress a SHA block
+
+Pass a big-endian chaining state and a separate message block as writable
+byte views. Each call borrows both views, adds the compression result to
+the state and leaves the final sixteen schedule words in the block.
+
+| Module | Call | State bytes | Block bytes |
+| --- | --- | ---: | ---: |
+| [`std.sha1_rounds`](sha1_rounds.vive) | `sha1_compress_words(state, block)?` | 20 | 64 |
+| [`std.sha256_rounds`](sha256_rounds.vive) | `sha256_compress_words(state, block)?` | 32 | 64 |
+| [`std.sha512_rounds`](sha512_rounds.vive) | `sha512_compress_words(state, block)?` | 64 | 128 |
+
+Initialize the chaining words before the first block and pad the message
+before its last compression. For incremental input, [`ShaStream`](sha_stream.vive)
+keeps a byte count and pending block in the caller's context. The
+[SHA-256 example](../tests/integration/portable_sha/contexts.vive) places
+them at offsets 32 and 40. Call `sha256_update(context, input)?` for
+each chunk, then `sha256_pad(context)?` and `sha256_compress(context)?`.
 
 ## Coverage and gaps
 

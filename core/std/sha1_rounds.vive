@@ -1,75 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-
-# The state contains five big-endian words. The writable 64-byte message block
-# also holds the sixteen-word rolling schedule during compression.
 places: word
-
+places state ring block:mutbytes
 arithmetic wrapping
 
 namespace sha1
-  fn rotate(edit value count)
-    value = (value << count | (value >> (32 - count))) & 0xffffffff
+  fn rotate value count => (value << count | value >> (32 - count)) & u32.max
 
+  # After the first sixteen words the block holds a rolling schedule.
+  fn schedule block round -> value
+    slot := round & 15
+    w := block.u32be[slot]
+    if round >= 16
+      static for back in [3 8 14]
+        w ^= block.u32be[(round - back) & 15]
+      w = rotate(w, 1)?
+      block.u32be[slot] = w
+    return w
 
-  fn schedule_at ring:bytes round edit value
-    value = ring.u32be[@(round & 15) << 2]
-
-  fn schedule edit ring:mutbytes edit round value
-    let part w:word
-    part = w = 0
-    invoke schedule_at .. w ?
-    let index:word
-    if !(round < 16)
-      static for item in [3, 8, 14]
-        index = round - item
-        invoke schedule_at ring index part ?
-        w ^= part
-      invoke rotate w 1 ?
-      ring.u32be[@(round & 15) << 2] = w
-    value = w
-
-  fn accumulate state:mutbytes offset edit value
-    value += state.u32be[@offset]
-    value &= 0xffffffff
-    state.u32be[@offset] = value
-
-  fn round edit ring:mutbytes edit round, a edit b, c d edit e
-    w := 0
-    invoke schedule .. w ?
-    if !(round < 20)
-      guard round < 40 -> parity1, late
-      late:
-      guard round < 60 -> majority, parity2
-    f := (c ^ d) & b ^ d
-    k := 0x5a827999
-    goto rotate
-    parity1:
-    k = 0x6ed9eba1
-    goto parity
-    majority:
-    f = (b | c) & d | b & c
-    k = 0x8f1bbcdc
-    goto rotate
-    parity2:
-    k = 0xca62c1d6
-    parity:
-    f = b ^ c ^ d
-    rotate:
-    temp := a
-    invoke rotate temp 5 ?
-    static for field in [f, e, k, w]
-      temp += field
-    invoke rotate b 30 ?
-    e = temp & 0xffffffff
-
-  pub fn compress_words(edit state ring:mutbytes)
+  # The five big-endian state words accumulate the result. The 64-byte
+  # message block keeps the final sixteen words of the schedule.
+  pub fn compress_words state ring
     let a b c d e
     read state[0] u32be(a, b, c, d, e)
-    # Five rounds rotate the working words back to their original positions.
+    block := edit ring[..64]
     round := 0
-    while round < 80
-      static for A B C D E in [a b c d e, e a b c d, d e a b c, c d e a b, b c d e a]
-        invoke round .. A B C D E ?
+    constants:word[4] := [0x5a827999 0x6ed9eba1 0x8f1bbcdc 0xca62c1d6]
+    for phase, key in constants
+      # Choose, parity, majority and parity each run for twenty rounds.
+      repeat 20
+        f := if phase == 0 then (c ^ d) & b ^ d else if phase == 2 then (b | c) & d | b & c else b ^ c ^ d
+        next := (rotate(a, 5)? + f + e + key + schedule(..)?) & u32.max
+        a b c d e = next, a, rotate(b, 30)?, c, d
         round++
-    static for offset value in [0 a, 4 b, 8 c, 12 d, 16 e]
-      invoke accumulate state offset value ?
+    static for index, value in [a b c d e]
+      state.u32be[index] = (state.u32be[index] + value) & u32.max

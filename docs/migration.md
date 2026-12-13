@@ -337,6 +337,10 @@ when adapting a call by hand or replacing a local wrapper.
 - [Bit writers](../tests/migration/bit_writes.vive491) retain the output
   descriptor. Migration turns `bits_write(edit dst pos, width value)?`
   into `bits_write(dst, edit pos, width value)?`.
+- [SHA compression and stream updates](../tests/migration/sha_stream.vive491)
+  borrow writable byte views. Migration removes `edit` from those calls
+  even when you choose the stream's name. It keeps the declared roles
+  of your own compression worker.
 - Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
   and [sorted search](../examples/stdlib/search.vive). For example, failed
   validation returns the valid prefix and the error length. Decide which
