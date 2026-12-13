@@ -33,13 +33,14 @@ structure RunRequest where
   packages : List String
   root : String
   inputs : List String
+  bodySelectors : Option BodySelectors := none
   nominals : Option (List (String × String)) := none
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
 def RunRequest.reply (bytes : BytePayloads) (r : RunRequest) (units : List Unit) : Result Json :=
   let label := fun key => (Source.preferredNames (Std.HashMap.ofList (r.nominals.getD [])))[key]?
-  invokeReference units r.root r.inputs (bytes := bytes) (names := label)
+  invokeReference units r.root r.inputs (bytes := bytes) (names := label) (selectors := r.bodySelectors.getD [])
 
 structure DataRequest where
   packages : List String

@@ -112,7 +112,7 @@ def validate (rs : List Record) := Check.checkDeclarations {records := rs,procs 
 theorem project (merged : coalesce units = .ok img) :
     link units = (validate img.records >>= fun _ =>
       (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods))) := by
-  unfold link
+  unfold link Vive.Compiler.Package.Unit.link
   simp only [merged,bind,Except.bind,linkedImports,imported,validate,List.flatMap_cons,List.flatMap_nil,List.append_nil]
   cases Check.checkDeclarations {records := img.records,procs := []} (concreteImage := true) <;> try rfl
   cases mergeMethods [img] <;> simp only [pure,Except.pure,Except.map,List.map_map]

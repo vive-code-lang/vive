@@ -188,5 +188,32 @@ namespace lane
     invoke(pkg, error="private to its module")
 
 
+def packed_reexport(work):
+    """One body serves both paths through a diamond of archived aliases."""
+    work = work / "packed-reexport"
+    work.mkdir()
+    firm = package(work, "firm", 'pub import "detail.vive" (fee as Price)\n')
+    (firm / "detail.vive").write_text("pub fn fee(x:word):word => x +% 7\n")
+    invoke(firm, "pack", "--body", "Price", "-o", work / "firm.vpkg")
+    relay = package(work, "relay", "pub import firm (Price as Amount)\n")
+    supplier = 'firm={artifact="../firm.vpkg"}\n'
+    with (relay / "vive.toml").open("a") as manifest:
+        manifest.write(supplier)
+    archive = work / "relay.vpkg"
+    invoke(relay, "pack", "-o", archive)
+    app = package(work, "reader", "import relay (Amount as rate)\npub fn run(x:word):word => rate(x)\n")
+    manifest = app / "vive.toml"
+    alone = manifest.read_text() + 'relay={artifact="../relay.vpkg"}\n'
+    manifest.write_text(alone)
+    args = ("run", "--entry", "run", "--inputs", "3")
+    invoke(app, *args, error="Repack relay@1 with --body 'Amount'")
+    manifest.write_text(alone + supplier)
+    assert invoke(app, *args)["result"] == 10
+    manifest.write_text(alone)
+    invoke(relay, "pack", "--body", "Amount", "-o", archive)
+    assert invoke(app, *args)["result"] == 10
+
+
 if __name__ == "__main__":
-    run(sibling_files, indexed_sibling, layout_imports, layout_peer, callable_peer, layout_origins, public_imports)
+    run(sibling_files, indexed_sibling, layout_imports, layout_peer, callable_peer,
+        layout_origins, public_imports, packed_reexport)

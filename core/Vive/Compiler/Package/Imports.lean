@@ -85,11 +85,13 @@ theorem linkedImports_ok (ok : linkedImports units = .ok env) : imported units =
   obtain ⟨_,_,done⟩ := Result.bind_ok ok
   exact done
 
-def link (units : List Unit) : Result Checked := do
-  let units := [← coalesce units]
-  let lib ← linkedImports units
+def Unit.link (unit : Unit) : Result Checked := do
+  let lib ← linkedImports [unit]
   return ByteLiterals.intern {
-    records := units.flatMap (·.records), procs := lib.members.map (·.checked),
+    records := unit.records, procs := lib.members.map (·.checked),
     methods := lib.methods, residentEdits := lib.residents}
+
+def link (units : List Unit) : Result Checked :=
+  coalesce units >>= Unit.link
 
 end Vive.Compiler.Package

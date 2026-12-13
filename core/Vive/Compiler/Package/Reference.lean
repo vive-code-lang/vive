@@ -28,19 +28,24 @@ where
     let locals ← q.decl.locals.mapM bindSlot
     return {q with decl := {q.decl with locals}}
 
-def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result Checked := do
-  if let some m := (units.flatMap (·.members)).find? (·.body.isNone) then
+/-- Published body selectors in the archives supplied by the reader. -/
+abbrev BodySelectors := List (String × String × String)
+
+def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) (selectors : BodySelectors := []) :
+    Result Checked := do
+  let unit ← coalesce units
+  if let some m := unit.members.find? (·.body.isNone) then
     let d := m.signature
-    let selector := if d.isPrivate then d.name else d.sourceName
+    let (owner,selector) := (selectors.lookup d.name).getD ("the declaring package", if d.isPrivate then d.name else "*")
     let quoted := selector.replace "'" "'\\''"
     throw <| s!"Reference requires a checked body for {d.sourceName} ({d.origin}). " ++
-      s!"Repack the declaring package with --body '{quoted}' and include the bodies it calls."
-  bindByteData (← link units) bytes
+      s!"Repack {owner} with --body '{quoted}' and include the bodies it calls."
+  bindByteData (← unit.link) bytes
 
 def invokeReference (units : List Unit) (root : String) (inputs : List String)
-    (fuel := 100000) (bytes : BytePayloads := {}) (names : String → Option String := fun _ => none) :
-    Result Lean.Json := do
-  let p ← referenceProgram units bytes
+    (fuel := 100000) (bytes : BytePayloads := {}) (names : String → Option String := fun _ => none)
+    (selectors : BodySelectors := []) : Result Lean.Json := do
+  let p ← referenceProgram units bytes selectors
   let host ← HostCall.prepareTyped p root
   let bound ← (Surface.Driver.inputArray inputs >>= fun vs => HostCall.bindTyped host vs names).mapError fun why =>
     s!"{host.proc.decl.location}: S_INPUT: {why}"

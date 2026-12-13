@@ -8,18 +8,22 @@ open KeyLower
 
 open Vive.Compiler.Package (link invokeReference referenceProgram)
 
-theorem reference_ready (given : Supplies us) (used : referenceProgram us bytes = .ok p) : Headers p := by
+theorem reference_ready (given : Supplies us) (used : referenceProgram us bytes selectors = .ok p) : Headers p := by
   unfold referenceProgram at used
+  obtain ⟨u,merged,used⟩ := Result.bind_ok used
+  dsimp only at used
   split at used
   · contradiction
   · simp only [pure_bind] at used
-    obtain ⟨_,linked,bound⟩ := Result.bind_ok used
-    exact bound_headers (offered_link given linked) bound
+    obtain ⟨ground,linked,bound⟩ := Result.bind_ok used
+    have linked_ : link us = .ok ground := by simpa only [link,merged,bind,Except.bind] using linked
+    exact bound_headers (offered_link given linked_) bound
 
 /-- Exact reply from the package `run` command after the first read,
     for every public input, declared entry range and fuel supply. -/
 theorem reference_call (given : Supplies us) (root : String) :
-    (reopen us >>= fun units => invokeReference units root ins fuel bytes names) = invokeReference us root ins fuel bytes names :=
+    (reopen us >>= fun units => invokeReference units root ins fuel bytes names selectors) =
+      invokeReference us root ins fuel bytes names selectors :=
   invoke (fun _ used => reference_ready given used) root
 
 def plan (us : List Image) (roots : List String) := link us >>= (·.specializeRoots roots)

@@ -88,7 +88,6 @@ theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name 
   obtain ⟨lib,_,finish⟩ := Result.bind_ok more
   cases finish
   rw [Compiler.ByteLiterals.intern_eq]
-  change Batch units (·.records) Record.name id ([combined].flatMap (·.records))
-  simpa using (coalesced join).records
+  exact (coalesced join).records
 
 end ViveProofs.Packages.Declarations

@@ -39,9 +39,9 @@ theorem run_entry (tokens : Headers p) (flags : List String) (resolve : String �
     runEntry (graph p) flags resolve names = runEntry p flags resolve names := by
   simp only [runEntry,HostCall.prepareTyped,host tokens]
 
-private theorem first_missing (us : List Image) :
-    (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
-  simp [List.flatMap_map,image,←List.map_flatMap,List.find?_map,Function.comp_def,member]
+private theorem first_missing (u : Image) :
+    ((image u).members.find? (·.body.isNone)) = (u.members.find? (·.body.isNone)).map member := by
+  simp [image,List.find?_map,Function.comp_def,member]
 
 /-- Archive transport changes instruction token spellings. Byte payloads
     resolve in the same local slots on either side of that transport. -/
@@ -123,20 +123,31 @@ theorem bound_headers (ready : Headers p) (ok : bindByteData p bytes = .ok u) :
   · cases ok; exact ready
 
 theorem reference (us : List Image) :
-    referenceProgram (us.map image) bytes = (referenceProgram us bytes).map graph := by
-  simp only [referenceProgram,first_missing,link_image]
-  cases (us.flatMap (·.members)).find? (·.body.isNone) with
-  | some => rfl
-  | none =>
-    cases Vive.Compiler.Package.link us with
-    | error => rfl
-    | ok p => exact bound p bytes
+    referenceProgram (us.map image) bytes selectors = (referenceProgram us bytes selectors).map graph := by
+  have other := coalesce_image us
+  cases h : Vive.Compiler.Package.coalesce us with
+  | error e =>
+    rw [h] at other
+    simp only [referenceProgram,h,other]
+    rfl
+  | ok u =>
+    rw [h] at other
+    change Vive.Compiler.Package.coalesce (us.map image) = .ok (image u) at other
+    have same := link_image us
+    simp only [Vive.Compiler.Package.link,h,other,bind,Except.bind] at same
+    simp only [referenceProgram,h,other,bind,Except.bind,first_missing,same]
+    cases u.members.find? (·.body.isNone) with
+    | some => rfl
+    | none =>
+      cases u.link with
+      | error => rfl
+      | ok p => exact bound p bytes
 
-theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) (root : String) :
-    (reopen us >>= fun units => invokeReference units root inputs fuel bytes names) =
-      invokeReference us root inputs fuel bytes names := by
+theorem invoke (ready : ∀ p, referenceProgram us bytes selectors = .ok p → Headers p) (root : String) :
+    (reopen us >>= fun units => invokeReference units root inputs fuel bytes names selectors) =
+      invokeReference us root inputs fuel bytes names selectors := by
   rw [reopen_image]
-  change invokeReference (us.map image) root inputs fuel bytes names = invokeReference us root inputs fuel bytes names
+  change invokeReference (us.map image) root inputs fuel bytes names selectors = invokeReference us root inputs fuel bytes names selectors
   unfold invokeReference
   rw [reference,then_map]
   apply Replay.bind_same

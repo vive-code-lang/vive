@@ -470,8 +470,15 @@ The selected file takes the original file's role in `packet`. Its own
 directory determines relative imports, and diagnostics refer to the
 selected file. This rule applies to both `sources` and `interface`.
 A packed dependency retains its public
-contracts. For Reference execution, pack the reachable bodies with
+contracts. Reference needs a checked body for every reachable worker.
+When several archives supply the same worker, one copy of the body
+suffices if their contracts agree. Use a published name such as
+`--body packet.valid` or include every body with
 `./vive package pack "$packet" --body '*' -o packets.vpkg`.
+If a relay publishes the worker as `Amount`, pack the relay with
+`--body Amount` or supply the original archive with the body alongside
+the relay. The [import client](../tests/integration/packages/import_files.py)
+exercises both routes.
 
 ### Name a dependency
 

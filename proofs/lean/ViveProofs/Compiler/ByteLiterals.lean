@@ -17,7 +17,7 @@ open Vive.Core
 
 /-- Package linking shares the pool across all linked units. -/
 theorem linked_package (h : Vive.Compiler.Package.link units = .ok p) : Linked p := by
-  unfold Vive.Compiler.Package.link at h
+  unfold Vive.Compiler.Package.link Vive.Compiler.Package.Unit.link at h
   simp only [bind, Except.bind, pure, Except.pure] at h
   split at h
   · contradiction

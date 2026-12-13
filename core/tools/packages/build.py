@@ -93,12 +93,36 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         query = dict(packages=images.link_inputs(packages, needed), root=entry, inputs=args.inputs)
         if args.action == "run":
             query["nominals"] = list(module["nominals"].items())
+            query["bodySelectors"] = list(body_selectors(packages, images, needed))
         if args.action == "run" and data.versions:
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}
             query["byteFiles"] = data.files(sorted(refs))
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def body_selectors(packages, images, needed):
+    """Use a packed provider's published name when Reference needs a body."""
+    for pkg in packages:
+        if not pkg.binary:
+            continue
+        header = images.header(pkg)
+        missing = {m["signature"]["name"] for m in header["members"] if not m["hasBody"]} & needed
+        if not missing:
+            continue
+        for field in ("core", "tables"):
+            for label, symbol in public_names(pkg.identity, header["logical"], field):
+                if symbol not in missing:
+                    continue
+                try:
+                    selected, _ = selected_member(pkg, header, label, checked_body=True)
+                except ValueError:
+                    # A module member and a table column can share this path.
+                    continue
+                if selected == symbol:
+                    yield symbol, (pkg.identity, label)
+                    missing.remove(symbol)
 
 
 def hidden_type_names(packages, images, request):
