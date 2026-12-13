@@ -45,6 +45,13 @@ private def entryDecl (m : Source.Module) (name : String) : Except String Source
   let pos ← publicPosition m name (position? m name)
   return m.declarations[pos]!
 
+private def executableEntry (m : Source.Module) (name : String) : Except String Source.Declaration := do
+  let d ← entryDecl m name
+  if d.procedure.get!.name != name then
+    failAt (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
+      "S_ENTRY" s!"{name} requires type arguments. Call it from a concrete procedure."
+  return d
+
 private def Input.typeNames (i : Input) : Frame.TypeNames :=
   Source.preferredNames (i.files.names.getD i.root.file.get! {}).nominals
 
@@ -287,7 +294,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
 private def Input.caller (i : Input) (name : String) (inputs : Except String (Array Json)) :
     Except String (Source.Module × (FilePath → Except String Export.Product)) := do
   let physical := i.physical.get
-  let root ← entryDecl i.entries.get name
+  let root ← executableEntry i.entries.get name
   let symbol := i.symbol name
   let values ← entryInput root inputs
   let abi ← entryInput root (Compiler.HostCall.prepareWith i.checked symbol values.toList
@@ -316,7 +323,7 @@ private def graph (path : FilePath) (text : String) (r : Json) : IO Json := do
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let symbol := i.symbol entry
   let view := if entry == symbol then i.root else i.entries.get
-  let decl ← entryDecl view entry
+  let decl ← executableEntry view entry
   let args ← entryInput decl (requestInputs r)
   let host ← Compiler.HostCall.prepareTyped i.checked symbol
   let bound ← entryInput decl (Compiler.HostCall.bindTyped host args i.typeLabel)

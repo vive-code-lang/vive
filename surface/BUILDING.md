@@ -483,6 +483,9 @@ both `integer` and `integerWidth`, so a widthless interval cannot call
 it. Forwarding through a private helper carries the same requirement.
 While editing, `signature FILE --entry raw` shows the written bound in
 `type_bounds` without checking the body.
+`run`, `build` and `emit-core` require a concrete entry. To run `raw`,
+call it from a procedure such as `pub fn read(x:u8):word => raw(x)?`.
+Selecting the open procedure for execution reports `S_ENTRY`.
 
 The `domains` object gives integer bounds or storage. The
 `nominals` array shows readable fields, ordered variant cases and whether
