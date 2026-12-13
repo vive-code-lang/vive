@@ -10,6 +10,30 @@ open Vive.Source (HeaderBindings Line FrameSource FrameInterface frameHeaders pr
 open Vive.Source.Headers (State Context)
 open Vive.Surface.Frame (Callables TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
+open Vive.Surface (Site TypeLookup)
+
+theorem localParameter {types : TypeLookup} {binders : List (String × Site)}
+    (bound : binders.lookup name = some decl)
+    (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)
+    (same : Vive.Surface.Frame.sameScope sites decl site) :
+    types.shadow binders site name = some name := by
+  cases e : known site name <;> simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,e,same]
+
+theorem openParameter {types : TypeLookup} {binders : List (String × Site)}
+    (bound : binders.lookup name = some decl)
+    (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)
+    (free : known site name = none) :
+    types.shadow binders site name = some name := by
+  simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,free]
+
+/-- A nominal selected in a different scope cannot become a local parameter. -/
+theorem foreignParameter {types : TypeLookup} {binders : List (String × Site)}
+    (bound : binders.lookup name = some decl)
+    (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)
+    (foreign : ¬Vive.Surface.Frame.sameScope sites decl site) (selected : known site name = some key) :
+    types.shadow binders site name =
+      some (if key = name then Vive.Core.TypeExpr.nominalPrefix ++ name else key) := by
+  simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,foreign,selected]
 
 /-- Erasing the lexical binding for a generic parameter leaves its name unchanged. -/
 theorem shadowedType (s : TypeNames) (name : String) :

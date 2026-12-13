@@ -163,7 +163,8 @@ def residentType? (calls : Callables) (ty : String) : Option String := do
   | _ => none
 
 def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
-  if s.parameters.contains name then return name
+  if s.parameters.contains name then
+    return ← s.parameterScope?.elim (some name) fun scope => scope site name
   let some scope := s.scopeAt? site | return s.nominals.resolve name
   (scope.nominals : TypeNames).literal? s.nominals name
 
@@ -178,7 +179,23 @@ def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String :
 /-- Headers use indexed counts. The expanded body evaluates counts
     after static substitution, while each token still has its owner. -/
 def typeName? (s : Callables) (bindCounts := Dimension.lookup s.nominals) : Option TypeLookup :=
-  if s.definitions.isEmpty then none else some (bindCounts s.typeAt?)
+  if s.definitions.isEmpty then none
+  else
+    let parameter := bindParameter s.bodySites fun site n => (s.nominalsAt site).nominal? n
+    some {bindCounts s.typeAt? with parameter}
+
+def localTypes? (s : Callables) (name : String) : Option TypeLookup := do
+  let resolve ← s.typeName?
+  unless name.contains '<' do return resolve
+  let c ← s.own[Source.Targets.name name]?
+  guard (!c.binders.isEmpty)
+  return resolve.shadow c.binders
+
+def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables × RecordShapes := Id.run do
+  if !name.contains '<' then return (s,shapes)
+  let .ok proc := Core.declaredProc name | return (s,shapes)
+  let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
+  return ({s with nominals,parameters := proc.params,parameterScope? := s.localTypes? name},{shapes with procedure? := some proc})
 
 end Callables
 

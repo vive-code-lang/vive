@@ -6,7 +6,7 @@ import ViveProofs.Parser.Headers.Frames
     Every result contains a procedure with the declared name and hint. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame (PlaceTypes HeaderScope)
+open Vive.Surface.Frame (PlaceTypes HeaderScope parameterSites)
 open Vive.Surface.Frame.Logical (Header access declaredParams shadowTypes headerBody parseHeader)
 open Operands (NamedProcedure procedure_segment_iff)
 
@@ -64,10 +64,12 @@ inductive Procedure (exported : Bool) (file : Option String) (scope : HeaderScop
     (roles : PlaceTypes → PlaceTypes) (s : Cursor) : Header → Cursor → Prop
   | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
       (body : Body (token u) file (roles (scope.defaults.bindParams (declaredParams n))) (token s) vis n cold
-        {v with typeName? := shadowTypes (declaredParams n) v.typeName?,
+        {v with typeName? := shadowTypes (parameterSites v.tokens (declaredParams n)) v.typeName?,
                 typeParams := (scope.defaults.bindParams (declaredParams n)).parameters,
                 signatureTypes? := Vive.Surface.Frame.Logical.bindSignature? v (scope.defaults.bindParams (declaredParams n))} h t) :
-      Procedure exported file scope roles s {h with headers := {scope with defaults := scope.defaults.bindParams (declaredParams n)}}
+      Procedure exported file scope roles s
+        {h with binders := parameterSites v.tokens (declaredParams n),
+                headers := {scope with defaults := scope.defaults.bindParams (declaredParams n)}}
         {v with pos := t.pos}
 
 theorem parseHeader_iff : Reads (parseHeader file scope roles exported) s h t ↔
@@ -114,6 +116,15 @@ theorem Procedure.headers (h : Procedure exported file scope roles s val t) :
   | proc _ _ body =>
     obtain ⟨_,yes,_⟩ := body.procedure
     simp only [yes]
+    rfl
+
+theorem Procedure.binders (h : Procedure exported file scope roles s val t) :
+    val.binders = parameterSites s.tokens (declaredParams val.declaration.procedure.get!.name) := by
+  cases h with
+  | proc mark name body =>
+    obtain ⟨_,yes,_⟩ := body.procedure
+    have origin := ((mark.span.trans .advance).trans name.span).tokens
+    simp only [yes,origin]
     rfl
 
 theorem Procedure.contract (h : Procedure exported file scope roles s val t) :

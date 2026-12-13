@@ -201,6 +201,12 @@ def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
     if entry.declared then o.file.map fun file => {file,instance? := o.instance?}
     else entry.modules.lookup offset
 
+def sameScope (sites : Array RowOrigin) (a b : Site) : Bool :=
+  let key := fun (site : Site) =>
+    (sites[site.sourceLine-1]?.bind (·.owner? site.sourceColumn)).map
+      fun o => (o.file,o.instance?,o.inputs?.map (·.definition))
+  key a == key b
+
 def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (·.file)
 
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do

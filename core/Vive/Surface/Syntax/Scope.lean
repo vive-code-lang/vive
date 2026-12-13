@@ -11,11 +11,16 @@ namespace Vive.Surface
 structure TypeLookup where
   name? : Site → String → Option String
   counts : List Token → Except Token (List Token) := Except.ok
+  parameter : Site → Site → String → String := fun _ _ n => n
 
 instance : CoeFun TypeLookup (fun _ => Site → String → Option String) := ⟨TypeLookup.name?⟩
 
-def TypeLookup.shadow (names : List String) (lookup : TypeLookup) : TypeLookup :=
-  {lookup with name? := fun site n => if names.contains n then some n else lookup site n}
+/-- A parameter keeps its declaring token when a header or body is expanded. -/
+def TypeLookup.shadow (params : List (String × Site)) (lookup : TypeLookup) : TypeLookup :=
+  {lookup with name? := fun site n =>
+    match params.lookup n with
+    | none => lookup site n
+    | some decl => some (lookup.parameter decl site n)}
 
 inductive EncodingPart where
   | bits | msb | low | high

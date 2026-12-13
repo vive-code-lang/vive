@@ -94,7 +94,7 @@ def Context.headerWorker (ctx : Context) (row : Rows.Row) (d : Declaration)
     let name ← if worker == name then pure name else do
       let some route := calls.typeName? | pure name
       let words := d.header.words
-      let route := Headers.withParameters route (words[words.idxOf "proc"+1]?.getD "")
+      let route := Headers.withParameters route row (words[words.idxOf "proc"+1]?.getD "")
       if tokens.isEmpty then
         let ty ← Headers.memberType route ctx.path (name.drop worker.length) first.line (first.column+worker.length)
         pure (worker ++ ty)
@@ -161,7 +161,7 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   let typed := op == "locals" || op == "field" || (LayoutQuery.fromOp? op).isSome || !targets.isEmpty
   unless typed || Surface.Frame.Callables.byteAccess op || args.any Core.ByteFields.isExtent do return line
   let name := ((current.bind (·.procedure)).map (·.name)).getD ""
-  let route := if typed then calls.typeName?.map (Headers.withParameters · name) else none
+  let route := if typed then calls.localTypes? name else none
   let head := if label.isSome then 2 else 1
   let tokens := Headers.wordTokens row line.words
   let mut words := #[]

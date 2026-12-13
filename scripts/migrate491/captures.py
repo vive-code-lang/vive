@@ -13,6 +13,10 @@ class Fragment:
     callers: set = field(default_factory=set)
     bound: set = field(default_factory=set)
     rebound: set = field(default_factory=set)
+    supplied_names: dict = field(default_factory=dict)
+    default_sources: dict = field(default_factory=dict)
+    instances: list = field(default_factory=list)
+    parameters: dict = field(default_factory=dict)
     slots: set = field(default_factory=set)
     syntax: set = field(default_factory=set)
     scratch: set = field(default_factory=set)
@@ -91,7 +95,10 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     # Required inputs precede defaults. Keep the old positional bindings
     # intact by supplying a prefix in this case, or a same-name suffix.
     front = any(t.text == "=" for t in row[first:end])
-    inputs = names if family else [("syntax " if n in fragment.syntax else "place ") + n for n in names]
+    if family:
+        inputs = [fragment.supplied_names.get(n, n) for n in names]
+    else:
+        inputs = [("syntax " if n in fragment.syntax else "place ") + n for n in names]
     private, mixed = _private_owners(fragment, src, rows, scopes)
     if mixed:
         roles = dict(zip(names, inputs))
@@ -101,7 +108,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     insert_inputs(src, row[:end], first, inputs, front)
     for site in fragment.callers:
         caller, args = rows[site]
-        if not front and site in gaps:
+        if not front and not fragment.supplied_names and site in gaps:
             last = args[-2] if args[-1].text == ")" else args[-1]
             if last.column == gaps[site]:
                 continue
@@ -303,7 +310,7 @@ def syntax_names(value):
     return {t.partition(".")[0] for t in re.findall(r"[A-Za-z_][\w.]*", value)}
 
 
-def _syntax_reads(files, owner, words):
+def _syntax_reads(files, owner, words, rows, families, marks):
     bindings = {src: syntax_scope(src) for src in files.values()}
     for src in files.values():
         for line, name in src.fragment_inputs:
@@ -316,7 +323,7 @@ def _syntax_reads(files, owner, words):
             site = f"{src.path}:{src.position(pos)[0]}"
             fragment = owner.get(site)
             caller = files.get(Path(src.locate(path)))
-            if not fragment or not caller or caller is src:
+            if not fragment or not caller:
                 continue
             names = syntax_names(value)
             # The qualifier may have been inserted before a short code member.
@@ -325,14 +332,131 @@ def _syntax_reads(files, owner, words):
                 names.intersection_update(words[site] | fragment.default_names)
             selected = {n for n in names if n in bindings[caller] and
                         bindings[caller][n] != bindings[src].get(n)}
+            selected.update(n for n in fragment.parameters.get(caller, ())
+                            if n in names and n in src.bindings["syntax"])
             # A local annotation was collected with the places before :=.
             fragment.bound.difference_update(selected & fragment.declared.keys())
-            fragment.share(selected)
+            # A braced formal and a literal of the same spelling may name
+            # different caller types. Only the literal needs a fresh input.
+            reserved = {n for n in selected if site in families and "{" + n + "}" in fragment.bound}
+            if reserved:
+                for t, name in _name_tokens(src, rows[site][1]):
+                    if name.strip("`") in reserved:
+                        _capture_name(src, fragment, t, marks)
+            fragment.share(selected - reserved)
+
+
+def _parameter_tokens(labels, row):
+    if "<" not in labels or ">" not in labels:
+        return
+    start = labels.index("<")
+    prefix = labels[:start]
+    if (not {"fn", "proc", "signature", "type", "record", "variant", "resource", "interface", "dynamic", "impl"}.intersection(prefix)
+            or {"(", ":", "="}.intersection(prefix)):
+        return
+    for i in range(start + 1, labels.index(">")):
+        if labels[i - 1] in ("<", ","):
+            end = next(j for j in range(i, len(labels)) if labels[j] in (":", ",", ">"))
+            yield row[i], "".join(labels[i:end])
+
+
+_NAME = re.compile(r"(?:\w+|\{\w+\}|`\w+`)+")
+_HOLE = re.compile(r"\{(\w+)\}")
+
+
+def _name_tokens(src, row):
+    end = 0
+    for i, token in enumerate(row):
+        if token.start < end or (i and row[i-1].text in (".", "::")):
+            continue
+        if name := _NAME.match(src.text, token.start):
+            end = name.end()
+            yield token, name.group()
+
+
+def _expanded(name, values):
+    # The first part supplies the scope of a composed name.
+    def key(match):
+        return match[0] if match[0] in values else match[1]
+
+    if "{" in name:
+        first = _HOLE.match(name)
+        source = key(first) if first else None
+        value = _HOLE.sub(lambda m: values.get(key(m), m[0]), name)
+    else:
+        source = name if name in values else None
+        value = values.get(name, name)
+    return source, value.replace("`", "")
+
+
+def _default_sources(src, row):
+    columns = {col: key for line, (key, col) in src.trace("template_formal") if line == row[0].line}
+    roots, earlier = {}, {}
+    key = None
+    for i, token in enumerate(row):
+        if token.column in columns:
+            if key:
+                earlier[key] = key
+            key = columns[token.column]
+        elif token.text == "=" and key:
+            if first := next(_name_tokens(src, row[i+1:]), None):
+                origin, _ = _expanded(first[1], earlier)
+                roots[key] = (origin if origin in earlier else None), first[0]
+    return roots
+
+
+def _capture_name(src, family, t, marks, explicit=True):
+    name = t.text.strip("`")
+    family.share({name})
+    if name in family.bound or "{" + name + "}" in family.bound:
+        if name not in family.supplied_names:
+            used = {t.text for t in src.tokens} | {v.strip("{}") for v in family.supplied_names.values()}
+            key = "caller_" + name
+            while key in used:
+                key += "_"
+            family.supplied_names[name] = "{" + key + "}"
+            family.inputs.add(name)
+        marks[src, t.start] = family, t, family.supplied_names[name]
+    elif explicit:
+        marks[src, t.start] = family, t, None
+
+
+def _capture_parameters(src, family, parameters, names, marks):
+    for caller, values, defaults in family.instances:
+        literals, arguments = defaultdict(list), defaultdict(set)
+        for t, spelling in names:
+            supplied, value = _expanded(spelling, values)
+            if supplied:
+                for key in re.findall(r"[A-Za-z_][\w.]*", value):
+                    arguments[key].add(supplied)
+            else:
+                literals[value].append((t, spelling))
+        for binder, raw in parameters:
+            supplied, param = _expanded(raw, values)
+            if not supplied:
+                if param not in arguments or param not in caller.bindings["syntax"]:
+                    continue
+                _capture_name(src, family, binder, marks)
+            selected = arguments[param]
+            if not supplied or literals[param] or selected - defaults:
+                # A dependent default follows its earlier argument. Move
+                # a literal at its source so each static row keeps its value.
+                for key in selected & defaults:
+                    while key in defaults and key in family.default_sources:
+                        key, token = family.default_sources[key]
+                        if key is None:
+                            _capture_name(src, family, token, marks)
+            # Once the binder belongs to the caller, move literal references
+            # that would otherwise select a nominal from the defining file.
+            if param in src.bindings["syntax"]:
+                for t, spelling in literals[param]:
+                    _capture_name(src, family, t, marks, "{" in spelling or spelling.startswith("`"))
 
 
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
+        actuals = dict(src.trace("template_actuals"))
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:
             path = Path(src.locate(provider))
@@ -340,6 +464,8 @@ def rewrite(files, sdk=()):
                 continue
             f = fragments[f"{path}:{line}"]
             f.callers.add(f"{src.path}:{call}")
+            defaults = {key for key, (col, _) in actuals.get(call, ()) if col is None}
+            f.instances.append((src, dict(bindings), defaults))
             for name, value in bindings:
                 f.bound.add(name)
                 if value != name:
@@ -349,6 +475,7 @@ def rewrite(files, sdk=()):
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
+    braces, headers = {}, []
     for src in files.values():
         active = None
         for line, ts in groupby(src.tokens, key=lambda t: t.line):
@@ -361,6 +488,16 @@ def rewrite(files, sdk=()):
                 words[site] = set(labels)
                 if family:
                     families[site] = active
+                    if row[0].column <= level:
+                        parameters = []
+                    if declared := list(_parameter_tokens(labels, row)):
+                        level, parameters = row[0].column, declared
+                        terms = []
+                        headers.append((src, active, declared, terms))
+                        for t, _ in declared:
+                            braces[src, t.start] = active, t, None
+                    if parameters:
+                        terms.extend(_name_tokens(src, row))
                     continue
                 owner[site] = active
                 active.written.update(labels)
@@ -380,9 +517,12 @@ def rewrite(files, sdk=()):
             elif site in fragments and any(t.text in ("fragment", "family") for t in row[:2]):
                 active, margin = fragments[site], row[0].column
                 header = line
+                level, parameters = margin, []
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
                 active.default_names = {t.text for t in row[begin:]}
+                if family and begin < len(row):
+                    active.default_sources = _default_sources(src, row)
                 for value in src.qualified_defaults.get(line, {}).values():
                     active.default_names.update(re.findall(r"\w+", value))
             else:
@@ -402,19 +542,29 @@ def rewrite(files, sdk=()):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name)
 
+    for declaration in headers:
+        _capture_parameters(*declaration, braces)
     facts = _owners(files, owner, words, rows)
     declarations = {key: (name, owner.get(key[1]), formals)
                     for key, name, formals in worker_sites(files)}
     origins = {src: dict(src.bindings["origins"]) for src in files.values()}
+    scopes = owner | families
     for src in files.values():
+        generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
         # A caller can compile a local worker written in an imported fragment.
         workers = {p["name"]: binding for p in src.procedures
                    if (binding := declarations.get((p["sourceName"], p["location"])))}
         for proc in src.procedures:
             _, home, formals = workers.get(proc["name"], (None, None, ()))
+            params = set(generic.get(proc["sourceName"], ()))
+            scope = scopes.get(proc["location"])
             slots, labels = _frame(proc, facts)
             for op in proc["body"]:
                 site = op["location"]
+                # A parameter can supply a literal anywhere in the expansion,
+                # including a local declaration that emits no instruction.
+                if params and (template := scopes.get(site)) and template is not scope:
+                    template.parameters.setdefault(src, set()).update(params)
                 fragment = owner.get(site)
                 outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
                 called = set()
@@ -434,8 +584,7 @@ def rewrite(files, sdk=()):
                                       if name in origins[src] and origins[src][name] != origins[provider].get(name))
                     fragment.observe(outer, called, words[site], forwarded[site])
 
-    scopes = owner | families
-    _syntax_reads(files, scopes, words)
+    _syntax_reads(files, scopes, words, rows, families, braces)
     for src in files.values():
         for pos, (_, (path, name, declaration)) in src.trace("signature_read"):
             line, _ = src.position(pos)
@@ -474,6 +623,10 @@ def rewrite(files, sdk=()):
                     f.syntax.add(name)
                 else:
                     f.scratch.add(name)
+    for (src, _), (family, t, explicit) in braces.items():
+        name = t.text.strip("`")
+        if name in family.inputs and (explicit or name not in family.supplied_names):
+            src.replace(t.start, t.end, explicit or "{" + name + "}")
     for site, fragment in fragments.items():
         if fragment.inputs or fragment.conflicts or fragment.scratch or fragment.literal_reads:
             _expose(fragment, *rows[site], rows, gaps, scopes)

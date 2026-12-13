@@ -230,7 +230,7 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option (Strin
 
 private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable)
     (exportedOnly : Bool) (h : Frame.Logical.Header) : Scope :=
-  {s with calls := s.calls.declare name callable exportedOnly h.declaration.peer?,physicalBody := h.instructions}
+  {s with calls := s.calls.declare name {callable with binders := h.binders} exportedOnly h.declaration.peer?,physicalBody := h.instructions}
 
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some (name,trailing) ← ctx.hiddenName? r then
@@ -298,6 +298,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let proc ← Declaration.parseProcedure {header}
     let d := ctx.types.declaration {header,procedure := some proc}
     let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
+    let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
     return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := procedureRow false slice}
   if starts ["frame"] then
     let (_,d) := codeBody slice.str r.after {header := ctx.line r}

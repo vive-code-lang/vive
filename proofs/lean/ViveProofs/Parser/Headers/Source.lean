@@ -33,6 +33,14 @@ theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out sha
   obtain ⟨_,_,_,_,_,_,_,proc,done⟩ := h
   cases done <;> exact proc.headers
 
+theorem Tokens.binders (h : Tokens path file ts table defaults qualifier out shared types?) :
+    ∃ prep norm selected, Preparation path ts prep ∧ Substituted prep.tokens table defaults qualifier norm selected ∧
+      out.binders = Vive.Surface.Frame.parameterSites (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm)
+        (declaredParams out.declaration.procedure.get!.name) := by
+  obtain ⟨prep,prepared,norm,selected,sub,_,_,proc,done⟩ := h
+  refine ⟨prep,norm,selected,prepared,sub,?_⟩
+  cases done <;> exact proc.binders
+
 theorem Tokens.scope (h : Tokens path file ts table defaults qualifier out shared types?) :
     out.headers.signatures = table ∧ {out.headers.defaults with parameters := defaults.parameters} = defaults := by
   rw [h.headers]

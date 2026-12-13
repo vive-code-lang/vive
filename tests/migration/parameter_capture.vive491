@@ -1,0 +1,28 @@
+type Tag = u8
+type UserId = u8
+fn size<T>(x:T):word => sizeof<T>()
+fragment Read dst value
+  let item:Tag
+  dup item value
+  dst = size(item)?
+family Make(Name, Shape, {Kind})
+  fn {Name}<User{Kind}:ord>():word
+    return sizeof<UserId>() +% sizeof<Shape>()
+family Select(Prefix)
+  type Width<{Prefix}Id> = UserId
+family Quote(Name, {Tag}, Arg = Tag)
+  fn {Name}<`Tag`:ord>(x:`Tag`):word => sizeof<{Tag}>() +% size<Arg>(x)?
+family Visit(Name, Arg, Bound = Arg)
+  fn {Name}<Bound:ord>():word => sizeof<Arg>()
+static for Name Shape in [first Tag, last UserId]
+  instantiate Visit(Name, Shape)
+instantiate Quote(quoted, u32)
+instantiate Make(pick, UserId, Id)
+instantiate Select(User)
+fn measure<Tag>(x:Tag):word
+  let n:word
+  Read n x
+  return n
+fn main():word
+  total := measure<u16>(7)? *% 100 +% pick<u32>()? *% 10 +% sizeof<Width<u16>>()
+  return total +% quoted<u16>(255)? +% first<u16>()? *% 10 +% last<u8>()?

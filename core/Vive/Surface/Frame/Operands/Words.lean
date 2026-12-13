@@ -94,6 +94,19 @@ def Logical.viewInitializer? (ts : Array Token) (start : Nat) : Option Nat := do
   if (← ts[start+2]?).text == ":=" then return start+2
   typedInitializer? ts (start+1)
 
+/-- Core supplies the names in declaration order. Keep the site supplying
+    each one, including the implicit Self of an interface. -/
+def parameterSites (tokens : Array Token) (params : List String) : List (String × Site) := Id.run do
+  if params.isEmpty then return []
+  let kind := tokens[if tokens[0]!.text == "pub" then 1 else 0]!
+  let mut sites := if kind.text == "interface" || kind.text == "dynamic" then [kind.toSite] else []
+  for i in [:tokens.size] do
+    match tokens[i]!.text with
+    | "<" | "," => sites := tokens[i+1]!.toSite :: sites
+    | ">" | "(" | "<line>" => break
+    | _ => pure ()
+  return params.zip sites.reverse
+
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/
 def procedureName : Parse (String × Bool) := do

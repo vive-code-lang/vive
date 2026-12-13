@@ -195,6 +195,49 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (24, 2, 17))
         self.check_framed("sourceProgram")
 
+    def test_template_parameters_preserve_foreign_nominals(self):
+        (self.work / "provider.vive").write_text("""type Tag = u8
+fn bump<T:integer>(n:word):word => word(T(n) +% 1)
+pub fragment Mix(place dst, place n, syntax Shape)
+  dst = bump<Tag>(n)? +% bump<Shape>(n)? +% sizeof<Free>()
+pub family Make(Name, Shape, Bound)
+  pub fn {Name}<Tag:integer,{Bound}:integer>(n:Shape):word
+    return bump<Tag>(word(n))? +% word(n +% 1) +% Bound.bit_width
+  pub record Box<Tag> value:Shape derive copy forget
+""")
+        fn = self.export("""import provider (Mix,Make)
+type Tag = u8
+type Lane = u8
+instantiate Make(read, Tag, Lane)
+fn outer<Tag:integer,Free>(n:word):word
+  let out:word
+  expand Mix(out,n,Tag)
+  return out
+pub fn caller() -> a b c:word
+  row:Box<u16> := Box<u16>(255)
+  return outer<u16,u32>(255)?, read<u16,u32>(255)?, word(row.value +% 1)
+""", [])
+        self.assertEqual(observe(fn), (260, 288, 0))
+        self.check_framed("sourceProgram")
+
+    def test_family_uses_a_client_record_and_forward_alias(self):
+        (self.work / "provider.vive").write_text("""pub family Receive(Entry, Item, Width)
+  pub type Narrow<Index> = Width
+  pub fn {Entry}<Tag:integer>(row:&Item):word
+    batch:Item[1] := [Item(row.value)]
+    return word(batch[0].value +% 1)
+""")
+        fn = self.export("""import provider (Receive)
+record Tag value:u8 derive copy forget
+instantiate Receive(read, Tag, Index)
+type Index = u8
+pub fn caller() -> a b c:word
+  row:Tag := Tag(255)
+  return read<u16>(&row)?, sizeof<Narrow<u16>>(), word(row.value)
+""", [])
+        self.assertEqual(observe(fn), (0, 1, 255))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_fragment_endpoint_binds_each_type_at_its_source(self):
         (self.work / "provider.vive").write_text("""type Tag = u8
 type Lane<T> = T

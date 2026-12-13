@@ -2846,13 +2846,18 @@ only once visible. In `Unit:Unit := Unit.max`, the initializer reads
 the type's limit. The same scope rule applies to `Unit.from_bits(x)`,
 `type.size n Unit` and each family in an array count. When the client
 passes `Lane` for `Arg` in `u8[Lane.len + Arg::First]`, the two terms
-can refer to different families. A literal type
-missing from the template’s scope cannot bind to a client declaration.
-Pass such a type as an argument. Shared interface inputs, member
-signatures, implementation receivers and associated types in `impl` or
-`dynamic` follow this rule. The interface's `Self` and associated
-parameters shadow named types, as do the type parameters of procedures
-and implementations.
+can refer to different families. To select a client’s named type, pass
+it as an argument. Shared interface inputs, member signatures, receivers
+and associated types in `impl` or `dynamic` follow the same rule.
+
+A type parameter, including an interface’s `Self`, shadows named types
+in the scope that supplied the parameter name. A free type in a
+template can name a parameter of the consuming declaration. It cannot
+select a client’s nominal type by spelling alone. For example, a
+fragment’s private `Tag = u8` keeps its width inside a caller with
+`<Tag:integer>`. Passing the caller’s `Tag` as `Shape` selects the
+parameter. In a family, `<{Bound}:integer>` uses the supplied name as
+the parameter.
 For example, if a fragment writes `cell:Mark<Arg> := Mark<Arg>(x)`
 and receives `Unit` for `Arg`, the defining file supplies `Mark`
 and the argument's file supplies `Unit`. The same rule applies to

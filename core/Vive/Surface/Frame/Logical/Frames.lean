@@ -18,6 +18,7 @@ structure Header where
   callbackTokens : Array Token := #[]
   /-- Additional physical rows consumed before the indented body. -/
   trailing : Nat := 0
+  binders : List (String × Site) := []
   instructions : Bool := false
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
   headers : HeaderScope := {}
@@ -104,7 +105,7 @@ def headerBody (file : Option String) (site : Token) (vis : List String) (n : St
 def declaredParams (name : String) :=
   if name.contains '<' then ((Core.declaredProc name).toOption.map (·.params)).getD [] else []
 
-def shadowTypes (params : List String) (types? : Option TypeLookup) :=
+def shadowTypes (params : List (String × Site)) (types? : Option TypeLookup) :=
   if params.isEmpty then types? else types?.map (TypeLookup.shadow params)
 
 /-- The name supplies the binder for the slots and the procedure body.
@@ -118,10 +119,11 @@ def shadowTypes (params : List String) (types? : Option TypeLookup) :=
   let params := declaredParams n
   let defaults := scope.defaults.bindParams params
   let initial ← get
-  modify fun s => {s with typeName? := shadowTypes params initial.typeName?, typeParams := defaults.parameters,
+  let binders := parameterSites initial.tokens params
+  modify fun s => {s with typeName? := shadowTypes binders initial.typeName?, typeParams := defaults.parameters,
                           signatureTypes? := bindSignature? initial defaults}
   let h ← headerBody file site vis n cold (roles defaults) kind
   modify fun s => {initial with pos := s.pos}
-  return {h with headers := {scope with defaults}}
+  return {h with binders,headers := {scope with defaults}}
 
 end Vive.Surface.Frame.Logical

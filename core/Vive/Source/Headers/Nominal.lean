@@ -181,9 +181,14 @@ def wordTokens (row : Row) (words : List String) (grouped := false) : Array Toke
     rest := next.drop word.length
   return out
 
-def withParameters (route : TypeLookup) (name : String) :=
+def rawBinders (r : Row) (params : List String) : List (String × Site) := Id.run do
+  if params.isEmpty then return []
+  let .ok tokens := lex "<source>" r.slice.toString r.number | return []
+  return Frame.parameterSites tokens params
+
+def withParameters (route : TypeLookup) (r : Row) (name : String) :=
   if !name.contains '<' then route else
-  route.shadow ((Core.declaredProc name).toOption.map (·.params) |>.getD [])
+  route.shadow (rawBinders r ((Core.declaredProc name).toOption.map (·.params) |>.getD []))
 
 def memberType (route : TypeLookup) (path ty : String) (line start : Nat) : Except String String := do
   let site := Site.atPosition line start
@@ -225,7 +230,7 @@ def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except
   let raw := lineTokens r.slice
   let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
-  let words ← memberTypes (some (withParameters route name)) (line.file.getD "<source>") "proc" r raw before.length
+  let words ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>") "proc" r raw before.length
   return {line with content := .text (visibleHeader words)}
 
 /-- Brackets on a packed field hold a byte offset. -/
@@ -319,7 +324,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (words,route?) ← match route?,recordModifiers words with
     | _,(_,_, "packed" :: _) => pure (words,none)
     | some bind,(_,_,kind :: name :: tail) => do
-      let route := withParameters bind (productName kind name)
+      let route := withParameters bind start (productName kind name)
       let typed ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first)
       pure ((nominalHeader typed).2,some route)
     | _,_ => pure (words,none)

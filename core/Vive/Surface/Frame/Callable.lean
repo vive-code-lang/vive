@@ -35,6 +35,7 @@ structure Callable where
   typeParams : List String
   frame : Source.Signature
   declaredBounds : List (Core.TypeBound × String) := []
+  binders : List (String × Site) := []
   deriving Inhabited
 
 /-- The receiver fixes these arguments, in the interface's declaration order. -/

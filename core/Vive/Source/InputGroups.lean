@@ -124,7 +124,7 @@ private def Plan.contract (p : Plan) (defaults : Frame.PlaceTypes) (h : Frame.Lo
         if let .error reason := Core.TypeExpr.read (types.resolve (ty.takeWhile (· != '@'))) then
           failAt p.key.1 p.tokens[1]!.toSite "S_TYPE" reason
   let named := roles.named.map fun _ ty => p.bindings.types.capture ty
-  let resolve := Frame.Logical.shadowTypes params (p.bindings.typeName?.map Frame.deferred)
+  let resolve := Frame.Logical.shadowTypes h.binders (p.bindings.typeName?.map Frame.deferred)
   let mut tokens := #[]
   let mut bound := #[]
   for i in [:sig.tokens.size] do

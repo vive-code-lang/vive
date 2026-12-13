@@ -38,6 +38,7 @@ OUTCOMES = {
     "embedded": 56,
     "empty_frames": 17,
     "family_captures": 308,
+    "parameter_capture": 309,
     "field_reads": 411,
     "fragment_bindings": 64,
     "lanes": 5,

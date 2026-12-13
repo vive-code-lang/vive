@@ -9,7 +9,7 @@ import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Tables
-import Vive.Surface.Token
+import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.TypeNames
 
 /-! Declarations, imports and the lexical names visible to a caller. -/
@@ -77,8 +77,19 @@ structure Callables where
   hostNames : List String := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
+  parameterScope? : Option TypeLookup := none
 
 instance : Inhabited Callables := ⟨{}⟩
+
+/-- An open type names the consuming parameter. A nominal from another
+    scope keeps its identity even when its key is the parameter's name. -/
+def bindParameter (sites : Array RowOrigin) (known : Site → String → Option String)
+    (decl site : Site) (name : String) : String :=
+  match known site name with
+  | none => name
+  | some key =>
+    if sameScope sites decl site then name
+    else if key == name then Core.TypeExpr.nominalPrefix ++ name else key
 
 namespace Callables
 
@@ -127,12 +138,6 @@ def bindAliases (s : Callables) : Callables :=
     let keys := fields.fold (fun keys key _ => keys.insert key) out.packetKeys
     return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
     {s with aliasScope := some scope}
-
-def enter (s : Callables) (name : String) (shapes : RecordShapes) : Callables × RecordShapes := Id.run do
-  if !name.contains '<' then return (s,shapes)
-  let .ok proc := Core.declaredProc name | return (s,shapes)
-  let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
-  return ({s with nominals,parameters := proc.params},{shapes with procedure? := some proc})
 
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with
@@ -242,6 +247,11 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
     let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
     (scope.procedures[name]? <|> member?).map Source.Targets.bound
 
+@[inline] private def parameterTarget? (s : Callables) (site : Site) (name : String) : Option String := do
+  let resolve ← s.parameterScope?
+  guard (s.parameters.contains name)
+  resolve site name
+
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
 def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
@@ -249,13 +259,14 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   -- A static row carries the type resolved at the initializer.
   if let .integer ty := t.role then return some ty
   if localWorker && privateName t.text then return some t.text
-  let some owner := s.owner? t.toSite | return none
+  let some owner := s.owner? t.toSite | return s.parameterTarget? t.toSite t.text
   let some scope := s.scopeOf? owner | return none
   if Core.primitiveConversion t.text then return some t.text
   -- Recover a declaration name without losing its explicit type arguments.
   let stem := Source.Targets.name t.text
   let name := (t.privateSpelling? stem).getD stem
-  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
+  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|>
+      s.parameterTarget? t.toSite name <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
       -- The root may be a receiver. Keep its lexical place when no declaration matches.

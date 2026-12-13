@@ -606,6 +606,12 @@ for reading expressions. The [contract reader](../Vive/Compiler/Correspondence/F
 uses the linked declaration scope to resolve ports and type arguments.
 Package diagnostics use the package’s file labels.
 
+The [header proof](../../proofs/lean/ViveProofs/Parser/Headers/Source.lean)
+recovers the parameter sites from the substituted header. The
+[binding proof](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
+distinguishes a local parameter, a free name and a type selected in
+another scope.
+
 In [`utf8_string_remove`](../std/utf8_view.vive), `held` borrows the text.
 When the reader sees `chars:Utf8Chars@held`, it resolves `held` to its
 current slot before binding `chars`. The origin recorded by `sourceFramed`

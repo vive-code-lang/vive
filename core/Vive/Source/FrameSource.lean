@@ -72,18 +72,21 @@ def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBounda
 
 /-- A generated header can refer forward to a type in its own instance. -/
 def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
-  let resolve := Surface.Frame.Dimension.lookup b.types fun site name => do
-    let some owner := (e.site? site.sourceLine).bind (·.owner? site.sourceColumn) | return name
+  let defining? := fun (site : Surface.Site) (name : String) => do
+    let owner ← (e.site? site.sourceLine).bind (·.owner? site.sourceColumn)
     if let some i := owner.instance? then
-      if let some key := b.types.nominal? name then
-        if b.issued.nominal[name]? == some (owner.file,i) then return key
-    (b.providers owner.file).literal? b.types name
+      if b.issued.nominal[name]? == some (owner.file,i) then return b.types
+    return b.providers owner.file
+  let resolve := Surface.Frame.Dimension.lookup b.types fun site name =>
+    (defining? site name).elim (some name) (·.literal? b.types name)
+  let parameter := Surface.Frame.bindParameter e.sites fun site name =>
+    ((defining? site name).getD b.types).nominal? name
   let roles := Thunk.mk fun _ => e.sites.foldl (init := ({} : FamilyRoles)) fun known site =>
     match site.boundary with
     | .family _ origin rows =>
       if rows.isEmpty || known.contains origin then known else known.insert origin (b.declaredRoles origin.1 rows)
     | _ => known
-  {b with sites := e.sites, typeName? := some resolve,roles}
+  {b with sites := e.sites, typeName? := some {resolve with parameter},roles}
 
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/

@@ -17,7 +17,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
   let tail ← takePrefix (fun t _ => !["<line>","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
   let s ← get
-  let typeName? := s.typeName?.map (TypeLookup.shadow types)
+  let typeName? := s.typeName?.map (TypeLookup.shadow (parameterSites s.tokens types))
   let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures {scope.defaults with parameters := types} "" shared typeName?
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name true && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
@@ -81,7 +81,7 @@ def assignment (file : Option String) : Parse Source.Line := do
 def typeUse (params : List String) (stop : String) (contract : Bool) : Parse String := do
   let start ← get
   let raw ← typeOperand (parseWord [stop])
-  let start := {start with typeName? := start.typeName?.map (TypeLookup.shadow params)}
+  let start := {start with typeName? := start.typeName?.map (TypeLookup.shadow (parameterSites start.tokens params))}
   typeSpelling (boundWord start (← get).pos raw contract)
 
 def implementation (file : Option String) : Parse Source.Declaration := do
