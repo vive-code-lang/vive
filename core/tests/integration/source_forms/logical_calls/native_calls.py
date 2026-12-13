@@ -18,14 +18,15 @@ private fn pick(edit seen, part:bytes, ..r:Row) -> value
   return r.x127 + part[0] + r.x2
 fn caller data:bytes seed -> seen value old
   seen = 0
-  if try pick(edit seen, data[seed,1], {args}, item)
+  on fail return seen 77 seed
+  if try invoke pick(edit seen, data[seed,1], {args}, item)
     return seen item seed
   return seen 99 seed
 """, [BYTE, WORD, WORD])
         data = (c.c_uint8 * 2)(5, 6)
         assert observe(fn, data, 2, 1) == (1, 9, 1)
         assert observe(fn, data, 2, 0) == (1, 99, 0)
-        assert observe(fn, data, 2, 2) == (0, 99, 2)
+        assert observe(fn, data, 2, 2) == (0, 77, 2)
 
     def test_default_results(self):
         fn = self.export("""places: word

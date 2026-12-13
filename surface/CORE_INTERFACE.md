@@ -85,6 +85,12 @@ the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent�
 units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
 and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
 
+For an indented procedure, the [call evaluator](../core/Vive/Surface/Frame/Expressions/Calls.lean)
+reads each input and captures window coordinates in order. It checks the
+requested windows before granting the callee access. A failed check takes
+the caller's failure continuation. A call test therefore receives the
+callee's declared places on refusal, including any fresh diagnostic.
+
 ## Follow a call across both languages
 
 The packet example calls from Core into Surface and back into Core. The interface tells Surface how to interpret the reader’s two exits. [Package manifest](../core/tests/integration/packages/mixed/vive.toml) · [interface](../core/tests/integration/packages/mixed/interface.vive)

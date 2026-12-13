@@ -104,7 +104,7 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
 
 def Callee.matchFrame (callee : Callee) (given : List Input) : Read (Arguments × CallFrame) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given).val
+  let args := (← callee.evaluate given (separate := true)).val
   return (args, ← prepare callee.target.toSite callee.signature args.row none none declared)
 
 inductive Transfer where
@@ -281,7 +281,8 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     (expected : Option String) (edge : Option Core.Check.Continuation := none)
     (outputs? : Option Bindings := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
-  let args := (← callee.evaluate given true (resultHints dest expected)).val
+  let separate := edge.any (fun route => !(route matches .propagate)) || !callee.signature.retainsOnRefusal
+  let args := (← callee.evaluate given true (resultHints dest expected) separate).val
   let paths := EditCall.paths args
   let selections := EditCall.selections args
   match first : selections.head? with

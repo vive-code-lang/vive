@@ -37,7 +37,8 @@ private def positionalWindow (site : Surface.Site) (op : Operation) (args : List
   let slots ← (fs.zip xs).mapM fun (f,x) => do
     let parent? ← if f.live then grantedParent? site x else pure none
     return (f,x,parent?)
-  unless Windows.mayEdit xs || slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
+  let separate := !(edge matches .propagate) || !c.signature.retainsOnRefusal
+  unless separate || Windows.mayEdit xs || slots.any (fun (f,x,r) => r.isSome || ((x matches .window ..) && localWindow calls f)) do return false
   let mut inputs := #[]
   let mut outputs := #[]
   for (f,x,parent?) in slots do

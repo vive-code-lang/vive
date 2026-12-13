@@ -264,13 +264,13 @@ fn endpoints(start, count) -> a b = interval(start, count)?
 private fn peek(src:bytes, i) => src[i]
 
 fn following(src:bytes, n index) =>
-  if try peek(src[..n], index + 1, octet) return octet
+  if try invoke peek(src[..n], index + 1, octet) return octet
   return 256
 ```
 
 `span_length` maps overflow and empty intervals to zero. `endpoints` distinguishes them.
 
-In `following`, overflow propagates. A bad window or read yields 256. **Window failure skips the callee**. Form the view first to rely on the callee’s error places.
+In `following`, overflow or an invalid prefix propagates before entry. Only a failed read by `peek` yields 256. Check `n <= src.len` first to handle a short input locally.
 
 ### Evaluate once, publish deliberately
 
