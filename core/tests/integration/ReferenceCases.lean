@@ -33,7 +33,7 @@ private def load (source : String) : IO Reader := do
 private def prepare (reader : Reader) (entries : Entries) (name : String) : IO (HostEntry × Entries) := do
   if let some entry := entries[name]? then return (entry, entries)
   let key ← IO.ofExcept (Vive.Compiler.Entries.inFile reader.graph reader.file name reader.published)
-  let entry ← IO.ofExcept (prepareHostEntry reader.graph key)
+  let entry ← IO.ofExcept (Vive.Compiler.HostCall.prepareTyped reader.graph key)
   return (entry, entries.insert name entry)
 
 private def released (report : RunReport) : Bool :=

@@ -377,13 +377,17 @@ def record_fields(dll, probe):
     mirror(invalid_sibling, (1,), None, invalid_sibling)
 
 
-def copies(dll, probe):
+def copies(dll, probe, calls):
     fn = dll.vive_increment
     fn.argtypes, fn.restype = [ptr, size_t, word, c.POINTER(c.c_int32)], c.c_bool
     values = (c.c_int32 * 2)(10, 2**31-1)
+    before = bytes(values)
     result = c.c_int32()
     assert fn(values, 2, 0, c.byref(result)) and values[0] == result.value == 11
+    changed = bytes(values)
+    calls.append(Call('increment', ('hex:' + before.hex(), 0), 11, changed))
     assert not fn(values, 2, 1, c.byref(result)) and values[1] == 2**31-1 and result.value == 11
+    calls.append(Call('increment', ('hex:' + changed.hex(), 1), None, changed))
     assert not fn(values, 2, 0, c.cast(values, c.POINTER(c.c_int32))) and values[0] == 11
     fn = dll.vive_length
     fn.argtypes, fn.restype = [ptr, size_t, word, word, c.POINTER(word)], c.c_bool
@@ -470,7 +474,7 @@ def main():
         scalar_reads(dll, calls)
         ordered_rows(probe)
         record_fields(dll, probe)
-        copies(dll, probe)
+        copies(dll, probe, calls)
         check_calls(SOURCE, calls, CORE)
     print(f'Reference and native C matched {len(calls)} object view results and byte images.')
 
