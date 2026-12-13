@@ -1,12 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-# A sum of different signs always fits. With equal signs, the sum must keep
-# that sign. Leave the output vacant when the mathematical sum overflows i64.
+# Add signed i64 words. Overflow leaves the output vacant.
 pub fn i64_checked_add a b:word -> out:word
-  total := a +% b
-  sign := a.msb
-  if sign == b.msb && sign != total.msb fail
-  return total
+  return (i64.from_bits(a) + i64.from_bits(b)).bits
 
 pub fn i64_saturating_add a b:word -> out:word
   on fail return i64.max.bits +% a.msb
@@ -15,30 +11,23 @@ pub fn i64_saturating_add a b:word -> out:word
 # Sign-extend the low width bits of any word. A zero-width field is zero.
 pub fn word_sign_extend value width:word -> out:word
   guard width <= 64
-  if width != 0
-    shift := 64 -% width
-    shifted := value <<% shift
-    sar out shifted shift 64
-    return
-  out = 0
+  if width == 0 return 0
+  shift := 64 -% width
+  shifted := value <<% shift
+  sar out shifted shift 64
 
 # Clamp a signed word to inclusive bounds. Reversed bounds return err.
 pub fn i64_clamp value lower upper:word -> out:word
-  low := lower ^ i64.msb_mask
-  high := upper ^ i64.msb_mask
-  guard low <= high
-  key := value ^ i64.msb_mask
-  select.lt out high key upper value
-  key = out ^ i64.msb_mask
-  select.lt out key low lower out
+  lo := i64.from_bits(lower)
+  hi := i64.from_bits(upper)
+  guard lo <= hi
+  return max(lo, min(hi, i64.from_bits(value))).bits
 
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
 pub fn i64_saturating_sub a b:word -> out:word
-  diff := a -% b
-  if ((a ^ b) & (a ^ diff)).msb != 0 return i64.max.bits + a.msb
-  return diff
+  on fail return i64.max.bits +% a.msb
+  return (i64.from_bits(a) - i64.from_bits(b)).bits
 
 # The unsigned magnitude of the minimum signed word is 2^63.
 pub fn i64_magnitude value:word -> out:word
-  neg := 0 -% value
-  select.lt out value i64.msb_mask value neg
+  return if value < i64.msb_mask then value else 0 -% value
