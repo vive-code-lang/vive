@@ -481,9 +481,10 @@ allows arbitrary keys and values. It assumes a correct resident count
 and no occupied bucket before the cursor. Its
 [step proof](../Vive/Core/Reference/Library/MapInto/Cursor.lean) shows
 that removing the first pair preserves the unread suffix in order.
-On exhaustion the cursor is unchanged. A fixed Reference instruction
-bound counts `slots.find` as one instruction. The amount of native
-work depends on how far it searches.
+On exhaustion the cursor is unchanged. The pair worker checks the
+current bucket and searches past it only if vacant. Its 12-step
+Reference bound counts `slots.find` as one instruction. Native work
+depends on the distance to the next occupied bucket.
 
 Use `usable` to check the map before opening a cursor. Its usable
 capacity is the bucket count minus one quarter of that count rounded

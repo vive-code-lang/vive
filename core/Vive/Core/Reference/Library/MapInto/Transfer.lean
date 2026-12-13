@@ -15,7 +15,7 @@ def transfer (x : Cursor) : Call :=
   ⟨input x.t.row x.start, x.mem,x.policy,0,x.hit.isSome,
    #[some x.after.token,x.hit.map MapScan.Pair.key,x.hit.map MapScan.Pair.value],x.mem⟩
 
-theorem Kernel.transfer (c : Kernel q) (x : Cursor) : (transfer x).runs p q 10 := by
+theorem Kernel.transfer (c : Kernel q) (x : Cursor) : (transfer x).runs p q budget := by
   have live : x.hit.isSome = decide (x.t.len≠0) := by rw [x.count];exact x.present
   unfold Call.runs MapInto.transfer
   cases e : x.hit with
@@ -40,7 +40,7 @@ theorem Kernel.transfer (c : Kernel q) (x : Cursor) : (transfer x).runs p q 10 :
 
 def transfer? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation transfer p q) := do
   let k ← kernel? q
-  return ⟨⟨10,0⟩,k.down.transfer⟩
+  return ⟨⟨budget,0⟩,k.down.transfer⟩
 
 inductive Query where
   | mapLen | capacity | isEmpty | releaseMap | dropMap

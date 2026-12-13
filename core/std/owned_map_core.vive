@@ -127,11 +127,12 @@ namespace map_into
     let hash, bucket:HmBucket<K,V>
     with edit iter as ..
       guard cells.len != 0
-      let pos
-      limit := cells.capacity
-      slots.find pos cells next limit
-      slots.take cells pos bucket ?
-      next = pos +% 1
+      if !try slots.has(cells, next)
+        limit := cells.capacity
+        next +%= 1
+        slots.find next cells next limit
+      slots.take cells next bucket ?
+      next +%= 1
       unpack bucket ..
 
   pub fn len<K,V> iter:&HashMapIntoIter<K,V> -> count => iter.cells.len

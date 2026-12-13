@@ -17,7 +17,7 @@ variable {s : Bool} {t : Task}
 
 private def next (c : Next.Kernel proc) (k : Kind) :
     Summary (env (.next k) (s := s)) p (entry (env (.next k)) proc (input (.next .into))) 0 :=
-  ⟨s,out s (.next .into),0,⟨10,0⟩,false,fun x => by
+  ⟨s,out s (.next .into),0,⟨MapInto.budget,0⟩,false,fun x => by
     simp only [entry,inputs,outputs]
     have run := c.yields (p := p) (policy := x.policy) (m := x.mem) x.valid
     rw [x.has] at run
