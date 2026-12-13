@@ -78,9 +78,8 @@ private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source
 
 /-- Project the checked requirements into the same vocabulary as the frame.
     Include types that appear only in a forwarded method or property. -/
-private def apiFunction (i : Input) (types : Frame.TypeNames) :
+private def apiFunction (i : Input) (types : Frame.TypeNames) (metadata : FrameMetadata) :
     Option (String × String) → Source.Declaration → Json × List Core.Ty :=
-  let aliases := frameAliases i
   let (symbols,view) := i.requirements.get
   fun method? d => Id.run do
     let proc := d.procedure.get!
@@ -88,7 +87,7 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) :
     let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
     let some p := view.procedures[symbols.getD name name]? | return (row,[])
     let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
-    let used := p.args.map (·.ty) ++ aliases p.params proc.frame
+    let used := p.args.map (·.ty) ++ metadata.aliases p.params proc.frame
     if p.params.isEmpty then return (row,used)
     let selected := method?.elim name fun (receiver,member) => receiver ++ "." ++ member
     let view := match view.caller with
@@ -137,11 +136,11 @@ private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.De
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])
   let metadata := frameMetadata i types whole roots
-  let describe := apiFunction i types
+  let describe := apiFunction i types metadata
   let (methods,used) := if whole then inherentMethods i names describe else ([],[])
   return fun ds =>
     let entries := ds.map (describe none)
-    let contract := json <| data ++ methods ++ metadata (some ds) (used ++ entries.toList.flatMap Prod.snd) ++
+    let contract := json <| data ++ methods ++ metadata.fields (some ds) (used ++ entries.toList.flatMap Prod.snd) ++
       [("profile",Json.str "frame"),("module",.str i.name),("functions",.arr (entries.map Prod.fst))]
     contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 

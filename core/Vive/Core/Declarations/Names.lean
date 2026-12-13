@@ -73,15 +73,16 @@ def Nominal.references (r : Nominal) :=
   typeReferences <| r.fields.map (·.ty) ++ r.alternatives.flatMap Prod.snd ++
     r.anchor.toList ++ r.anchorView?.toList ++ r.pairedRoots?.toList.flatMap (fun (a,b) => [a,b])
 
-/-- Follow checked alias bodies, signatures and accessible fields. -/
-def typeClosure (nominals : List Nominal) (scope : TypeScope) : List String → Source.Reachable.Paths :=
-  let edges := Std.HashMap.ofList (nominals.map fun n => (n.name, n.references))
-  fun names =>
-    let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
-    Source.Reachable.visit edges {} (names ++ typeReferences aliases)
+def typeEdges (nominals : List Nominal) : Source.Reachable.Imports :=
+  Std.HashMap.ofList (nominals.map fun n => (n.name, n.references))
+
+/-- Follow checked alias bodies and accessible fields from the selected signature. -/
+def typeClosure (edges : Source.Reachable.Imports) (scope : TypeScope) (names : List String) : Source.Reachable.Paths :=
+  let aliases := names.filterMap fun key => (scope.alias? key).map Prod.snd
+  Source.Reachable.visit edges {} (names ++ typeReferences aliases)
 
 def Interface.reachableTypes (i : Interface) (names : List String) (scope : TypeScope) :=
-  typeClosure i.nominals scope (names ++ i.procedures.flatMap Procedure.references)
+  typeClosure (typeEdges i.nominals) scope (names ++ i.procedures.flatMap Procedure.references)
 
 /-- Expose the selected declarations and the shapes needed to read their
     signatures. An unrelated sibling in the same file adds no new type. -/

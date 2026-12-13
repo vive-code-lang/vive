@@ -123,7 +123,7 @@ private def renderMembers (i : Input) (docs : FrameSources) (members : Std.HashM
     (bodies : Std.HashSet String) : Except String (List (String × Json)) := do
   let mut selected := bodies
   for name in bodies do selected := selected.insertMany (members.get! name).calls
-  let aliases := frameAliases i
+  let metadata := frameMetadata i docs.types false []
   -- Include named intermediates from visible bodies. Compiler-only
   -- carriers such as task observation tickets have no source label.
   let named := fun (slot : Core.Slot) =>
@@ -143,10 +143,10 @@ private def renderMembers (i : Input) (docs : FrameSources) (members : Std.HashM
     let locals := if body then p.locals.filter named else []
     let env := docs.scopes[p.issuedIn.getD p.origin]?.bind (·.get.toOption)
     let c := env.bind (·.own[p.sourceName]?)
-    used := (p.args ++ locals).map (·.ty) ++ (c.elim [] fun d => aliases d.typeParams d.frame) ++ used
+    used := (p.args ++ locals).map (·.ty) ++ (c.elim [] fun d => metadata.aliases d.typeParams d.frame) ++ used
   let mut fields := [("functions",Json.mkObj rows),("omitted_functions",toJson (members.size - selected.size))]
   unless families.isEmpty do fields := ("families",Json.mkObj families.toList) :: fields
-  return fields ++ reachableTypes i docs.types false [] used
+  return fields ++ metadata.fields none used
 
 /-- Resolve each worker in its issuing file. Source-only requests still
     validate every selector, without opening bodies or rendering signatures. -/

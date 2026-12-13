@@ -5,14 +5,6 @@ import Vive.Surface.Driver.FrameBindings
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
 
-/-- A transparent alias disappears from the checked type. Retain any
-    spelling in the published frame, including inside a type argument. -/
-def frameAliases (i : Input) : List String → Source.Signature → List Core.Ty :=
-  let calls := i.files.publicCalls
-  if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
-  else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
-    if !params.contains n && (calls.typeScope.alias? n).isSome then some (.named n []) else none
-
 private def packet (fields : Core.PackedFields) : Json := json <| fields.toList.map fun (name,f) =>
   let info := json [("layout",toJson f.format.spelling)]
   (name,f.offset.elim info fun n => info.setObjVal! "offsetBytes" (integerJson n))
@@ -45,14 +37,19 @@ private def constructorInfo (shapes : Frame.RecordShapes) (r : Core.Declarations
     unless labels.isEmpty do row := row.setObjVal! "payloadNames" (json labels)
   return row
 
+structure FrameMetadata where
+  -- A transparent alias can remain in the authored frame after checking.
+  aliases : List String → Source.Signature → List Core.Ty
+  fields : Option (Array Source.Declaration) → List Core.Ty → List (String × Json)
+
 /-- Index the external view once for the entire export group. The edges
     include readable fields and cases. Opaque fields have no outgoing edges. -/
-def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
-    Option (Array Source.Declaration) → List Core.Ty → List (String × Json) :=
+def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) : FrameMetadata :=
   let declared := i.checked.records.map (Core.Declarations.nominal i.checked.records none)
   let calls := i.files.publicCalls
   let scope := calls.typeScope
-  let closure := Core.Declarations.typeClosure declared scope
+  let edges := Core.Declarations.typeEdges declared
+  let closure := Core.Declarations.typeClosure edges scope
   let exported := if whole then (i.files.exports.getD i.root.file.get! {}).nominals else {}
   let labels := exported.labels
   let preferred := fun key => types.bindings.getD key key
@@ -70,7 +67,11 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     let (params,ty) ← scope.alias? key
     return aliasInfo preferred key params ty
   let roots := extra ++ exported.values
-  fun entries? args => Id.run do
+  let aliases : List String → Source.Signature → List Core.Ty :=
+    if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
+    else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
+      if !params.contains n && (scope.alias? n).isSome then some (.named n []) else none
+  let fields := fun (entries? : Option (Array Source.Declaration)) args => Id.run do
     let reached := closure (roots ++ Core.Declarations.typeReferences args)
     let (bindings,more) := entries?.elim ([],[]) fun ds => apiBindings i types whole ds reached
     let reached := if more.isEmpty then reached else closure (reached.toList ++ more)
@@ -84,9 +85,6 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
         let ordered := rows.toArray.qsort fun a b => a.1 < b.1
         (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
       else (kind,json rows)
-
-def reachableTypes (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : List String) :
-    List Core.Ty → List (String × Json) :=
-  frameMetadata i types whole extra none
+  ⟨aliases,fields⟩
 
 end Vive.Surface.Driver.FrameRequest
