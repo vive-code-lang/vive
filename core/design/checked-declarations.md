@@ -394,7 +394,7 @@ With just the proof reader built, `./vive coverage FILE NAME` runs it directly.
 For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
 to select features when resolving its sources and dependencies.
 
-With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
+With a file path alone, `coverage` reports each public worker once, including those explicitly re-exported. For `pub import "reader.vive" (read as next)`, query `next` with `coverage` or `inspect`. The report keeps the worker’s defining name and location. A named query can also select a private helper defined in the requested file.
 
 For a helper instantiated from a family, both `coverage` and `inspect`
 accept its unique local source name. For example, query the copy of

@@ -1,4 +1,5 @@
-"""Opened fields and members of selected records."""
+"""Selected declarations, fields and members."""
+import json
 import subprocess
 import unittest
 
@@ -6,6 +7,27 @@ from caller import Caller, NATIVE, SOURCE, SURFACE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_standalone_reexport_aliases(self):
+        (self.work / "leaf.vive").write_text("""pub fn step(x:word) -> a b c:word
+  return x, x + 1, x + 2
+pub fn sibling(x:word):word => x
+""")
+        (self.work / "api.vive").write_text('pub import "leaf.vive" (step as next, sibling)\n')
+        fn = self.export("""pub import "api.vive" (next as next_step, next as caller)
+pub fn step(x:word):word => x + 7
+""", [WORD])
+        assert observe(fn, 3) == (3, 4, 5)
+        self.check_framed()
+        interface = self.work / "api.json"
+        subprocess.run([NATIVE, "export-many", "--interface", interface, self.source, self.work / "out",
+                        "--public-prefix", "vive_"], check=True)
+        exports = json.loads(interface.read_text())["exports"]
+        assert [(row["procedure"], row["symbol"]) for row in exports] == [
+            ("step", "vive_step"), ("caller", "vive_caller"), ("next_step", "vive_next_step")]
+        rows = json.loads(subprocess.check_output([VIVE, "coverage", self.source]))["exports"]
+        assert [row["sourceName"] for row in rows] == ["step", "step"]
+        self.assert_rejected([VIVE, "coverage", self.source, "sibling", "--waits"], "unknown procedure")
+
     def test_opaque_payload_of_sealed_reply(self):
         (self.work / "provider.vive").write_text("""pub fn query(x:word) -> reply:Reply => Reply.Found(Alias<word>(x))
 type Alias<T> = Hidden<T>

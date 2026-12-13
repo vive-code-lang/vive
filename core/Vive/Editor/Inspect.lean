@@ -54,7 +54,7 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       return site.report reports
   let inspectFiles := fun (files : Source.Files) => IO.ofExcept do
     let graph ← Compiler.fromFiles files
-    let name ← Compiler.Entries.inFile graph doc.path entry
+    let name ← Compiler.Entries.inFile graph doc.path entry (Compiler.Entries.published files doc.path)
     atSite files graph name selector trials shorten
   let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
   inspectFiles (← Source.loadEntry doc.path texts.toList providers)
