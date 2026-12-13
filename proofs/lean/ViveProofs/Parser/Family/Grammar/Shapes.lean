@@ -18,6 +18,8 @@ abbrev ident := Rule.token "IDENT"
 abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 abbrev rowCell := ref "static-family-cell"
+abbrev coreName := Rule.token "CORE-NAME"
+def catalogPath := coreName ⋅ many (literal "." ⋅ coreName)
 def symbol := word ⋅ many (literal "." ⋅ ident)
 def qualified (member : Rule) := symbol ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ ident)
 def indexKey := Rule.alt word (ref "code-number")
@@ -52,7 +54,7 @@ def definitionName (kind : Bool) := if kind then "fragment-header" else "family-
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
 def values : Rules := [
-  ("code-selector", literal "::" ⋅ word), ("catalog-name", symbol),
+  ("code-selector", literal "::" ⋅ coreName), ("catalog-name", ref "place-path"), ("place-path", catalogPath),
   ("code-value", ref "catalog-name" ⋅ ref "code-selector"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
   ("code-name", ident), ("code-name", ref "reserved-word"),

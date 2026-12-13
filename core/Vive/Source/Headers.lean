@@ -93,11 +93,18 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     return shapes
   return shapes.declare d
 
+/-- Header-only queries must see the same family as a linked body. -/
+private def Context.freshFamily (ctx : Context) (s : Scope) (d : Declaration) : Except String Unit := do
+  if let some f := d.codeFamily? then
+    if s.codes.direct.contains f.name || s.privateCases.direct.contains f.name then
+      failAt ctx.path (Site.atPosition d.header.number d.header.column) "S_SYNTAX" f.conflict
+
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let resolve := fun n => ctx.types.getD n n
   let d := {d with header := LocalNames.nameCodes resolve d.header,
                    sourceName? := d.header.words[1]?}
+  ctx.freshFamily s d
   let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.types.bindings
   let mut tables := if d.exported then s.tables else s.privateTables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
@@ -115,8 +122,9 @@ def productHead (row : Substring) : Bool :=
 def indentedHead (row : Substring) :=
   staticTable row || Frame.Interface.starts row || productHead row
 
-def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := Id.run do
+def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Except String Scope := do
   let d := ctx.types.declaration decl
+  ctx.freshFamily s d
   let s := {s with calls := s.calls.withType d}
   if d.isPrivate then
     if ctx.exportedOnly then return s
@@ -144,7 +152,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
       pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)
         (route? := ctx.typeName?)]
-  if Frame.variantHead row then return (ctx.variant s ds[0]!, ds.map ctx.types.declaration)
+  if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
   let mut shapes := s.shapes

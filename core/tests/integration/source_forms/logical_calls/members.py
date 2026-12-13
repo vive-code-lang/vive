@@ -217,6 +217,41 @@ pub fn caller(n:word) -> tag a b:word
 """, [WORD])
         assert observe(fn, 23) == (1, 28, 9)
 
+    def test_variant_and_wire_codes_cannot_publish_the_same_family(self):
+        rates = self.work / "rates.vive"
+        cases = "pub variant Rate = Free | Paid n:word\n"
+        wire = "codes Rate = Free=7 Hidden=31\n"
+        self.source.write_text("import rates (Rate)\npub fn caller(row:&u8[Rate::Hidden]):word => Rate::Hidden\n")
+        for decls in (cases + wire, wire + cases):
+            rates.write_text(decls)
+            report = subprocess.run([SURFACE, "signature", self.source], capture_output=True, text=True)
+            self.assertEqual(report.returncode, 2, report.stderr)
+            self.assertIn("duplicate code family", json.loads(report.stderr)["diagnostic"]["message"])
+            self.assert_rejected([VIVE, "check", self.source], "duplicate code family")
+        rates.write_text(cases + wire.replace("codes Rate", "codes Wire") +
+                         "pub fn read():word => Wire::Free\n")
+        fn = self.export("""import rates (Rate, read)
+pub fn caller() -> ordinal wire total:word => Rate::Free, read()?, Rate.len
+""", [])
+        assert observe(fn) == (0, 7, 2)
+
+    def test_protected_case_ordinals(self):
+        (self.work / "prices.vive").write_text(
+            "pub variant `price-code` = Free | `unit-cost` n:word | Empty derive forget\n")
+        fn = self.export("""import prices (`price-code` as Rate)
+pub fn caller(n:word) -> tag paid length:word
+  item := Rate.`unit-cost`(n)
+  guard item.tag == Rate::`unit-cost`
+  guard item.tag in Rate::[Free `unit-cost`]
+  text := nameof(Rate, item.tag)
+  guard text[4] in "-"
+  match item
+    Free => return 0, 0, 0
+    `unit-cost`(v) => return Rate::Empty, v +% Rate::`unit-cost`.mask, text.len
+    Empty => return 0, 0, 0
+""", [WORD])
+        assert observe(fn, 23) == (2, 25, 9)
+
     def test_case_defaults_follow_the_tag(self):
         data = self.work / "data.vive"
         data.write_text("""places: u16

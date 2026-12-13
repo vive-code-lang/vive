@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Scalar
 import Vive.Identifier.Qualified
+import Vive.Source.RecordSyntax
 
 /-! Read code declarations and expand qualified references in a token stream. -/
 namespace Vive.Surface.Frame
@@ -127,9 +128,10 @@ def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel :
 def CodeLabel.written? (name : String) (ts : Array Token) (i extra : Nat) : Option CodeLabel :=
   if h : i+1 < ts.size then
     if ts[i].text == "::" then
-      some ⟨name,ts[i+1].text,extra,.ordinal⟩
+      some ⟨Source.labelName name,Source.labelName ts[i+1].text,extra,.ordinal⟩
     else if ts[i].text == "." then
-      CodeLabel.written? (name ++ "." ++ ts[i+1].text) ts (i+2) (extra+2)
+      (CodeLabel.written? ts[i+1].text ts (i+2) (extra+2)).map fun ref =>
+        {ref with family := Source.labelName name ++ "." ++ ref.family}
     else none
   else none
 termination_by ts.size - i
@@ -139,7 +141,7 @@ def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Code
   let ref ← CodeLabel.joined? name codes <|> CodeLabel.written? name tokens (i+1) 2
   let j := i+1+ref.extra
   if tokens[j]?.any (·.text == ".") && !tokens[j+2]?.any (·.text == "(")
-      && ref.read == .ordinal && Identifier.valid ref.member then
+      && ref.read == .ordinal && Identifier.valid ref.member true then
     if let some term := tokens[j+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
       return {ref with read := term, extra := ref.extra + 2}
   return ref
@@ -191,7 +193,7 @@ where
       let label := match subset with
         | none => Codes.codeAt? name tokens i context
         | some (family,_) =>
-          if token.text == "," || token.text == "]" then none else some ⟨family,name,0,.ordinal⟩
+          if token.text == "," || token.text == "]" then none else some ⟨family,Source.labelName name,0,.ordinal⟩
       if let some ⟨name,member,extra,read⟩ := label then
         go (i+1+extra) (if member == "[" then some (name,token.toSite) else subset)
           (← context.expand path result token name member read readCell)

@@ -31,14 +31,14 @@ def Signed (sign number : Token) : Prop :=
 
 theorem Closed.item (h : Closed ts start stop) (low : start < i) (high : i < stop) :
     Signed ts[i-1]! ts[i]! ∨
-      ((Vive.Identifier.valid ts[i]!.text ∨ ts[i]!.text.front.isDigit ∨
+      ((Vive.Identifier.valid ts[i]!.unquoted.text true ∨ ts[i]!.text.front.isDigit ∨
         ∃ n, ts[i+1]? = some n ∧ Signed ts[i]! n) ∧
        (i = start+1 ∨ ts[i]!.line ≠ ts[i-1]!.line ∨ ts[i-1]!.endColumn < ts[i]!.column)) := by
   have hit := h.1.accepts i low high
   let pair := fun (s n : Token) =>
     s.text == "-" && s.line == n.line && s.endColumn == n.column && n.text.front.isDigit
   change (pair ts[i-1]! ts[i]! ||
-    ((Vive.Identifier.valid ts[i]!.text || ts[i]!.text.front.isDigit || ts[i+1]?.any (pair ts[i]!)) &&
+    ((Vive.Identifier.valid ts[i]!.unquoted.text true || ts[i]!.text.front.isDigit || ts[i+1]?.any (pair ts[i]!)) &&
      (i == start+1 || Column.separated ts i))) = true at hit
   cases next : ts[i+1]? <;> simpa [next,pair,Signed,Column.separated,and_assoc,or_assoc] using hit
 

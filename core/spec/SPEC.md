@@ -214,7 +214,9 @@ Use the same selection or re-export for a code family or table.
 For example, `import sensor (Field as Channel)` gives `Channel`
 the original member order and column values. Names used to define
 the columns resolve in `sensor` even when a caller has its own
-code family with the same name.
+code family with the same name. A variant supplies its own family
+of zero-based case ordinals. Declaring an explicit family with that
+identity is a duplicate, including in a private scope.
 
 Selection and re-export also apply to published templates. If a
 declaration family and a signature share a name, both retain it through

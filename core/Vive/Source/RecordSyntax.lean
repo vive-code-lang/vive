@@ -6,6 +6,13 @@ import Vive.Source.TypeGroups
     and Surface field projection. -/
 namespace Vive.Source
 
+/-- Decode one protected name. Qualified paths and quoted punctuation
+    keep their spelling for the reader of the enclosing form. -/
+def labelName (word : String) :=
+  if word.front != '`' then word else
+    let n := memberName word
+    if Identifier.valid n true then n else word
+
 /-- Separate source publication from the physical product's permissions.
     `opaque Name` alone declares a host-owned type. -/
 def nominalHeader (words : List String) : Bool × List String :=

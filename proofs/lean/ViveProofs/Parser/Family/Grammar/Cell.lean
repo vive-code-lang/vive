@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Grammar.Number
 import ViveProofs.Parser.Path.Syntax
+import ViveProofs.Grammar.Lexer.Classes
 
 /-! A constant is a byte, number, or a possibly qualified symbol.
     Static rows can also contain individual infix operators.
@@ -21,13 +22,23 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
   · have form : Syntax g ident s (advance s) := Syntax.ident (by simp [validName,id,kw])
     exact form.grant (valid.cells _ _ (by simp [values]))
 
+private theorem label (id : Vive.Identifier.valid (token s).text) : Syntax g coreName s (advance s) :=
+  Syntax.lexical ((Grammar.Lexical.core_name_iff _).mpr
+    (.inl (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp id))))
+
+private theorem labels (fields : DeclaredFields s xs t) :
+    Syntax g (many (.seq (literal ".") coreName)) s t := by
+  induction fields with
+  | stop => exact .none
+  | cons dot id _ ih => exact ((Syntax.literal dot).seq (label (Bool.and_eq_true_iff.mp id).1)).more ih
+
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
   · obtain ⟨family,_,_,fields,selector,member,_,rfl⟩ := h
-    have suffix := (Syntax.literal selector).seq (name valid member)
-    have path := (name valid family).seq (fields.grammar)
-    have book := path.grant (valid.cells "catalog-name" symbol (by simp [values]))
+    have suffix := (Syntax.literal selector).seq (label (g:=g) member)
+    have path := ((label family).seq (labels fields)).grant (valid.cells "place-path" catalogPath (by simp [values]))
+    have book := path.grant (valid.cells "catalog-name" _ (by simp [values]))
     have label := book.seq (suffix.grant (valid.cells "code-selector" _ (by simp [values])))
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
     exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right

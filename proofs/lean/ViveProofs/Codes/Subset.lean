@@ -5,6 +5,7 @@ import ViveProofs.Codes.Qualified
 namespace ViveProofs.Codes
 
 open Vive.Surface.Frame
+open Vive.Source (labelName)
 open Vive.Surface (Token)
 
 theorem Group.member_iff (h : Group g decl) : g.byName[key]? = some n ↔ Has decl key n := by
@@ -20,10 +21,10 @@ namespace Subset
 inductive Items (decl : List String) : List Token → List Token → Prop where
   | nil : Items decl [] []
   | sep (comma : t.text = ",") (more : Items decl ts ys) : Items decl (t::ts) (t::ys)
-  | item (name : t.text ≠ ",") (wire : Has decl t.operandName.text n) (more : Items decl ts ys) :
+  | item (name : t.text ≠ ",") (wire : Has decl (labelName t.operandName.text) n) (more : Items decl ts ys) :
       Items decl (t::ts) (token t n::ys)
 
-def Interior (t : Token) := t.operandName.text ≠ "[" ∧ t.text ≠ "]" ∧ t.operandName.text ≠ "*"
+def Interior (t : Token) := labelName t.operandName.text ≠ "[" ∧ t.text ≠ "]" ∧ labelName t.operandName.text ≠ "*"
 
 theorem Items.sites (part : Items decl ts ys) : ys.map Token.toSite = ts.map Token.toSite := by
   induction part <;> simp [token, *]
@@ -33,9 +34,9 @@ variable {g : CodeGroup} {codes : Codes} {decl : List String} {f path : String}
 include group model
 
 private theorem hit (t : Token) (ok : Interior t) :
-    fragment (codes.atSite key.toSite) path pre t f t.operandName.text = .ok xs ↔ ∃ n, Has decl t.operandName.text n ∧ xs = [token t n] := by
+    fragment (codes.atSite key.toSite) path pre t f (labelName t.operandName.text) = .ok xs ↔ ∃ n, Has decl (labelName t.operandName.text) n ∧ xs = [token t n] := by
   simp only [fragment,group,ok.1,ok.2.2,false_and,↓reduceIte,←model.member_iff]
-  cases g.byName[t.operandName.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
+  cases g.byName[labelName t.operandName.text]? <;> simp [unknown,Vive.Surface.failAt,eq_comm]
 
 omit group model in
 private theorem plain (eq : reference codes sub t ts = none) :
@@ -82,7 +83,7 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         cases part with
         | sep _ tail => exact ⟨_,tail,by simpa [List.append_assoc] using done⟩
         | item not_ => contradiction
-    · rw [named (fam:=f) (k:=t.operandName.text) (e:=0) (by simp [reference,comma,ok.2.1])]
+    · rw [named (fam:=f) (k:=labelName t.operandName.text) (e:=0) (by simp [reference,comma,ok.2.1])]
       simp only [atRef,Option.elim,beq_iff_eq,ok.1,↓reduceIte,List.drop_zero,hit group model t ok,loop]
       constructor
       · rintro ⟨xs,⟨n,wire,rfl⟩,ys,part,done⟩
@@ -92,15 +93,17 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep eq => contradiction
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
-theorem expand_iff (name : key.operandName.text = f) (simple : CodeLabel.joined? f (codes.atSite key.toSite) = none)
+theorem expand_iff (name : labelName key.operandName.text = f)
+    (simple : CodeLabel.joined? key.operandName.text (codes.atSite key.toSite) = none)
     (start : pre.getLast?.any (·.text == "in")) (sep opening end_ : Token)
     (selector : sep.text = "::") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
     Rewrite codes path pre (key::sep::opening::(ts ++ end_::tail)) (.ok out) ↔
     ∃ ys, Items decl ts ys ∧ Rewrite codes path (pre ++ [{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   unfold Rewrite
-  have marker : Vive.Identifier.valid "[" = false := by decide
-  rw [named (fam:=f) (k:="[") (e:=2) (by simp [reference,atRef,label,name,simple,selector,opened,marker])]
+  have marker : Vive.Identifier.valid "[" true = false := by decide
+  rw [named (fam:=f) (k:="[") (e:=2) (by
+    simp [reference,atRef,label,name,simple,selector,opened,show labelName "[" = "[" from rfl,marker])]
   simp only [atRef,Option.elim,fragment,group,start,and_self,↓reduceIte,Except.ok.injEq,beq_self_eq_true,List.drop_succ_cons,List.drop_zero]
   simp only [items_iff group model ts body close,exists_eq_left']
 
@@ -132,7 +135,8 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
   unfold Rewrite
   rw [plain (by simp [reference,label,keywordName,miss,dot,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
-  exact expand_iff (pre:=[keyword]) scope model name (unjoinedSymbol valid) (by simp [use_]) sep opening end_ selector opened close body
+  exact expand_iff (pre:=[keyword]) scope model (by rw [name,symbolLabel valid])
+    (by rw [name]; exact unjoinedSymbol valid) (by simp [use_]) sep opening end_ selector opened close body
 
 end Subset
 

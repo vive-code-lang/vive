@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Rows
+import ViveProofs.Codes.Ordinals
 import ViveProofs.Parser.Family.Lines.Projection.Columns
 import Vive.Surface.Frame.Family.Projection
 import Vive.Core.Result.Lists
@@ -82,7 +83,9 @@ theorem Books.variant (old : Books env) (row : Line) (qualify : String → Strin
   split <;> try exact old
   split <;> try exact old
   split <;> try exact old
-  apply overlay old (group (by assumption))
+  rename_i g found
+  obtain ⟨_,plain,keys,_⟩ := Codes.caseOrdinals found
+  exact overlay old ⟨fun _ m => name (keys _ m),by simp [plain]⟩ _
 
 theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem

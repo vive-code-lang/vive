@@ -2656,8 +2656,17 @@ A visible variant also supplies a code family. For `variant Answer = Empty | Dat
 payload, even through a shared reference or an indexed field. The
 read has the visibility rules of matching. A product field called
 `tag` remains an ordinary field. Ordinals follow declaration order,
-so changing that order can change stored codes. An explicit `codes`
-family of the same name takes precedence for named constants.
+so changing that order can change stored codes. Declaring another
+code family with the variant's name is an error, even if one is
+private. If your wire values differ from the ordinals, give their
+family a distinct name, such as `codes WireAnswer = Empty=7 Data=12`.
+Use `Answer::Data` with `answer.tag` and `WireAnswer::Data` on the wire.
+
+Backticks protect a family or member name in a reference. For
+``variant Rate = Free | `unit-cost` n:word``, the ordinal
+`` Rate::`unit-cost` `` is 1 and its `.mask` is 2.
+The same spelling works in ``x in Rate::[Free, `unit-cost`]``.
+`nameof(Rate, 1)` yields the bytes of `unit-cost`, without delimiters.
 
 Use `static for member in Answer` or `static for (member, value) in Answer`
 to generate code for each alternative. Parenthesized selectors and tuple rows
@@ -3879,13 +3888,13 @@ code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
-catalog-name = code-name, { ".", IDENT } ;
+catalog-name = place-path | family-name ;
 code-value = catalog-name, relative-code ;
-relative-code = ":", ":", ( code-name | family-name ) ;
+relative-code = ":", ":", ( CORE-NAME | family-name ) ;
 (* Relative names require a file or procedure default. Sets require one family. *)
 code-number = INT | code-value | relative-code ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = [ catalog-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
+code-set = [ catalog-name ], ":", ":", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
@@ -4133,7 +4142,7 @@ logical-set-member = logical-bound ;
 (* A flat list uses whitespace between successive cells. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
-          | [ catalog-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
+          | [ catalog-name ], ":", ":", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;

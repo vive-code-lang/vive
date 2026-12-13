@@ -15,7 +15,7 @@ private def negative (sign number : Token) : Bool :=
 def cell (ts : Array Token) (start i : Nat) : Bool :=
   let t := ts[i]!
   let prev := ts[i-1]!
-  let head := Identifier.valid t.text || t.text.front.isDigit || ts[i+1]?.any (negative t)
+  let head := Identifier.valid t.unquoted.text true || t.text.front.isDigit || ts[i+1]?.any (negative t)
   negative prev t || (head && (i == start+1 || Column.separated ts i))
 
 def close? (ts : Array Token) (start : Nat) : Option Nat :=

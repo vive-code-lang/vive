@@ -75,12 +75,12 @@ code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", ( INT | scalar-member ) ] ;
 code-name = IDENT | reserved-word ;
-catalog-name = code-name, { ".", IDENT } | family-name ;
+catalog-name = place-path | family-name ;
 code-value = catalog-name, code-selector ;
-code-selector = "::", ( code-name | family-name ) ;
+code-selector = "::", ( CORE-NAME | family-name ) ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = catalog-name, "::", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
+code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
 code-attributes = "columns", column-line, code-entries ;
 column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", catalog-name, [ ".", "mask" ] ;
@@ -330,7 +330,7 @@ logical-set-member = logical-bound ;
 (* A flat list uses whitespace between successive cells. *)
 plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
-          | catalog-name, "::", "[", code-name, code-name, { code-name }, "]" ;
+          | catalog-name, "::", "[", CORE-NAME, CORE-NAME, { CORE-NAME }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 (* A braced operator in a template must expand to a single infix-op. *)
 logical-value = frame-prefix, { ( infix-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;

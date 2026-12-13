@@ -83,6 +83,7 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
   unfold Vive.Source.Headers.Context.codes at ok
   obtain ⟨raw,normalized,ok⟩ := bind_ok ok
   obtain ⟨fields,schema,_⟩ := header h pos col family normalized
+  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨codes,g⟩,seen,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨tables,_,ok⟩ := bind_ok ok

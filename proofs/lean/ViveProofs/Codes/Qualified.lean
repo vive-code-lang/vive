@@ -6,6 +6,7 @@ import ViveProofs.Text.Split
 namespace ViveProofs.Codes
 
 open Vive.Surface.Frame
+open Vive.Source (labelName)
 open Vive.Surface (Token)
 
 open Grammar.Lexical (Name name_iff)
@@ -42,6 +43,20 @@ theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s)) : CodeLabel.join
     have empty : Codes.parts? s = none := by simp [Codes.parts?,absent,guard]
     rw [CodeLabel.joined?,empty]; rfl
   · exact unjoinedLabel (by simpa [Vive.SourceSlots.spelling,linked] using h)
+
+theorem literalLabel (h : Name s hyphen) : labelName s = s := by
+  have plain : s.front ≠ '`' := by
+    intro eq
+    have first := h.initial
+    rw [eq] at first
+    exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '`') first
+  simp [labelName,plain]
+
+theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s)) : labelName s = s := by
+  by_cases linked : Vive.SourceSlots.marked s
+  · have mark : s.front = '#' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp linked).1
+    simp [labelName,mark]
+  · exact literalLabel (by simpa [Vive.SourceSlots.spelling,linked] using h : Name s)
 
 def FamilyName (s : String) :=
   ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x

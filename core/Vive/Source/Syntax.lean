@@ -3,6 +3,7 @@ import Vive.Source.Line
 import Vive.Core.IR.ValueType
 import Vive.Source.Signature.Types
 import Vive.Source.RecordSyntax
+import Vive.Source.Targets
 
 namespace Vive.Source
 
@@ -124,6 +125,23 @@ def Declaration.tableHeader (d : Declaration) : List String :=
   | some (.cell ty) | some (.column ty) => d.words.set 2 ty
   | some (.rows offsets width) => d.words ++ ["offsets",offsets,width]
   | none => d.words
+
+/-- An explicit catalog and a variant's ordered cases occupy the same namespace. -/
+structure CodeFamily where
+  name : String
+  macro? : Option String
+  declaration : Declaration
+
+def Declaration.codeFamily? (d : Declaration) : Option CodeFamily :=
+  if d.procedure.isSome then none else
+  match (recordModifiers d.header.words).2.2 with
+  | "codes" :: key :: options => some ⟨key,options[1]?,d⟩
+  | "variant" :: raw :: _ => some ⟨Targets.name raw,none,d⟩
+  | _ => none
+
+def CodeFamily.conflict (f : CodeFamily) : String :=
+  let label := f.declaration.sourceName?.getD f.name
+  s!"duplicate code family '{label}'. Give variants and explicit codes distinct names."
 
 def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"
 

@@ -6,6 +6,7 @@ import Vive.Surface.Frame.Expressions.Place
 /-! Qualified reads, owning columns and whole-family membership. -/
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
+open Vive.Source (labelName)
 open Vive.Surface (Token ColumnName Cursor Site)
 
 /-- A template's lexical selections determine both lookups, including
@@ -19,7 +20,7 @@ theorem defining_scope (cs : Codes) (site : Site) (name : String)
 /-- Only the owning dictionary supplies a declared column. A method
     call after a qualified ordinal has its usual receiver. -/
 def property? (codes : Codes) (f key : String) (tail : List Token) : Option CodeRead :=
-  if tail[0]?.any (·.text == ".") && !tail[2]?.any (·.text == "(") && Vive.Identifier.valid key
+  if tail[0]?.any (·.text == ".") && !tail[2]?.any (·.text == "(") && Vive.Identifier.valid key true
   then tail[1]?.bind fun t => CodeRead.suffix? codes f t.text else none
 
 def values (t : Token) (i : Nat) : CodeRead → List Token
@@ -28,11 +29,11 @@ def values (t : Token) (i : Nat) : CodeRead → List Token
   | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
 private theorem written {family sep item : Token} (plain : CodeLabel.joined? family.operandName.text (cs.atSite family.toSite) = none)
-    (selector : sep.text = "::") :
-    let prop := property? (cs.atSite family.toSite) family.operandName.text item.text tail
+    (resolved : labelName family.operandName.text = family.operandName.text) (selector : sep.text = "::") :
+    let prop := property? (cs.atSite family.toSite) family.operandName.text (labelName item.text) tail
     reference cs none family (sep::item::tail) =
-      some ⟨family.operandName.text,item.text,if prop.isSome then 4 else 2,prop.getD .ordinal⟩ := by
-  simp [property?,reference,atRef,label,plain,selector]
+      some ⟨family.operandName.text,labelName item.text,if prop.isSome then 4 else 2,prop.getD .ordinal⟩ := by
+  simp [property?,reference,atRef,label,plain,resolved,selector]
   split
   · cases tail[1]?.bind (fun t => CodeRead.suffix? (cs.atSite family.toSite) family.operandName.text t.text) <;> simp
   · rfl
@@ -54,12 +55,12 @@ theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Gr
     numbering, including when another family assigns the same ordinal. -/
 theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family.operandName.text)
     (scope : group? (cs.atSite family.toSite) family.operandName.text = some g) (rows : Group g keys)
-    (selector : sep.text = "::") (member : Has keys item.text i)
-    (mode : property? (cs.atSite family.toSite) family.operandName.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
+    (selector : sep.text = "::") (member : Has keys (labelName item.text) i)
+    (mode : property? (cs.atSite family.toSite) family.operandName.text (labelName item.text) tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
     (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) selector
+  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) (literalLabel name) selector
   rw [mode] at ref
   apply RewriteCells.named ref (fragment_tag scope rows member fits)
   cases prop <;> simpa [(member_name member).2] using rest
@@ -67,16 +68,16 @@ theorem substitute {family sep item : Token} (name : Grammar.Lexical.Name family
 /-- An unrecognized member fails before processing the suffix. -/
 theorem missing {cs : Codes} {d : Vive.Source.Declaration} {f sep item : Token}
     (head : d.header.words = "codes" :: f.operandName.text :: opts) (ok : Codes.add prior d = .ok (cs.atSite f.toSite))
-    (selector : sep.text = "::") (plain : item.text ≠ "*")
-    (absent : ∀ i, ¬ Has (names d.body) item.text i) :
-    (cs.resolve path (f::sep::item::tail).toArray).map Array.toList = unknown path f f.operandName.text item.text := by
+    (selector : sep.text = "::") (plain : labelName item.text ≠ "*")
+    (absent : ∀ i, ¬ Has (names d.body) (labelName item.text) i) :
+    (cs.resolve path (f::sep::item::tail).toArray).map Array.toList = unknown path f f.operandName.text (labelName item.text) := by
   obtain ⟨g,scope,_⟩ := family head ok
-  have none_ : g.byName[item.text]? = none := by
-    cases read : g.byName[item.text]? with
+  have none_ : g.byName[labelName item.text]? = none := by
+    cases read : g.byName[labelName item.text]? with
     | none => rfl
     | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
   apply (resolve_iff ..).mpr
-  apply RewriteCells.invalid (written (unjoinedSymbol (added head ok).1.1) selector)
+  apply RewriteCells.invalid (written (unjoinedSymbol (added head ok).1.1) (symbolLabel (added head ok).1.1) selector)
   simp [atRef,fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
 
 /-- A whole-family fragment in a membership expression denotes exactly the

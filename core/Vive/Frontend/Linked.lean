@@ -85,11 +85,16 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
+/-- Check linked identities, including headers retained by compiled dependencies. -/
+private def distinctFamilies (groups : List Source.CodeFamily) : Result Unit := do
+  if let some key := duplicate? (groups.map (·.name)) then
+    for group in groups.reverse do
+      if group.name == key then group.declaration.header.problem group.conflict
+
 def parseInputs (modules : List Vive.Source.Module) : Result (List Inputs) := do
-  let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
-    if d.header.words.head? == some "codes" then some d.header.words else none
-  Identifier.distinct "code family" (codes.filterMap (·[1]?))
-  Identifier.distinct "code macro" (codes.filterMap (·[3]?))
+  let codes := modules.flatMap fun m => m.declarations.toList.filterMap Source.Declaration.codeFamily?
+  distinctFamilies codes
+  Identifier.distinct "code macro" (codes.filterMap (·.macro?))
   modules.mapM parseModule
 
 structure Vocabulary where

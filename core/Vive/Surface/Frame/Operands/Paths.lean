@@ -41,7 +41,7 @@ where
 
 def catalogName? (src : Expr) : Option Token := do
   let (root,fields) ← src.namedSelector?
-  guard (Identifier.valid root.text)
+  guard (Identifier.valid root.text true)
   return {root with text := ".".intercalate (root.text :: fields)}
 
 def extremum (name : String) := name == "min" || name == "max"

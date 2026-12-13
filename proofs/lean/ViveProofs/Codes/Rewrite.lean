@@ -3,6 +3,7 @@ import ViveProofs.Codes.Membership
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
+open Vive.Source (labelName)
 open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Site Token failAt)
@@ -10,8 +11,9 @@ open Vive.Surface (Site Token failAt)
 /-- A family path precedes the selector and member. -/
 @[simp] def writtenLabel (name : String) (extra : Nat) : List Token → Option CodeLabel
   | a :: key :: rest =>
-    if a.text = "::" then some ⟨name,key.text,extra,.ordinal⟩
-    else if a.text = "." then writtenLabel (name ++ "." ++ key.text) (extra+2) rest
+    if a.text = "::" then some ⟨labelName name,labelName key.text,extra,.ordinal⟩
+    else if a.text = "." then
+      (writtenLabel key.text (extra+2) rest).map fun ref => {ref with family := labelName name ++ "." ++ ref.family}
     else none
   | _ => none
 
@@ -19,7 +21,7 @@ def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
   let name := t.operandName.text
   let ref ← CodeLabel.joined? name codes <|> writtenLabel name 2 xs
   if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
-      && ref.read == .ordinal && Vive.Identifier.valid ref.member then
+      && ref.read == .ordinal && Vive.Identifier.valid ref.member true then
     if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
       return {ref with read := term, extra := ref.extra + 2}
   return ref
@@ -33,7 +35,7 @@ def reference (codes : Codes) (subset : Option (String × Site)) (t : Token) (ta
   match subset with
   | none => label (atRef codes subset t) t tail
   | some (family,_) =>
-    if t.text == "," || t.text == "]" then none else some ⟨family,t.operandName.text,0,.ordinal⟩
+    if t.text == "," || t.text == "]" then none else some ⟨family,labelName t.operandName.text,0,.ordinal⟩
 
 def token (source : Token) (n : Nat) := {source with text := toString n}
 
@@ -52,7 +54,7 @@ private theorem marker (ts : Array Token) (i extra : Nat) (name : String) :
     simp only [Bool.and_eq_true,beq_iff_eq]
     split <;> try rfl
     split <;> try rfl
-    exact marker ts (i+2) (extra+2) _
+    rw [marker ts (i+2) (extra+2) _]
   · rename_i h
     have short : (ts.toList.drop i).length < 2 := by simp; omega
     generalize ts.toList.drop i = xs at *
