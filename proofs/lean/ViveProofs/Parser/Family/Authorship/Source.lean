@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Authorship.Expansion
 import ViveProofs.Parser.Family.Lines.Source
 
 /-! The family loader supplies authored files and column origins.
-    Physical line numbers also require single-line code members. The location returned
+    Each stored snapshot retains its single-line code members. The location returned
     by the compiler for a generated line names an original field
     of the input package. -/
 namespace ViveProofs.Parser.Family
@@ -25,20 +25,20 @@ theorem original (h : SourceRow files path p i r) : Placed files.texts path r :=
   exact trail.final
 
 theorem stored {i : Nat} (h : Stored files table path src ty p) (chosen : p.expansion = some e)
-    (hit : (all e.source)[i]? = some l) (books : Lines.Projection.Books (Loader.fileCodes files path)) :
+    (hit : (all e.source)[i]? = some l) :
     ∃ r, SourceRow files path p i r ∧ r.text = l.slice.toString ∧ e.site? l.number = some r.origin ∧
       Placed files.texts path r := by
-  obtain ⟨addr,r,proof,txt,site⟩ := h.visits chosen hit books
+  obtain ⟨addr,r,proof,txt,site⟩ := h.visits chosen hit
   have row : SourceRow files path p i r := ⟨_,_,_,addr,h,proof⟩
   exact ⟨r,row,txt,site,original row⟩
 
 theorem loaded {files : Files} {path : String} {i : Nat} (run : files.bindFrameImports focus seed symbol types = .ok result)
     (new : files.preparedFrames[path]? = none) (found : result.preparedFrames[path]? = some p) (chosen : p.expansion = some e)
-    (hit : (all e.source)[i]? = some l) (books : Lines.Projection.Books (Loader.fileCodes files path)) :
+    (hit : (all e.source)[i]? = some l) (backed : Loader.SourceBacked files) :
     ∃ r, SourceRow files path p i r ∧ r.text = l.slice.toString ∧ e.site? l.number = some r.origin ∧
       Placed files.texts path r := by
-  obtain ⟨_,_,_,pick⟩ := Loader.fresh run new found
-  exact stored pick chosen hit books
+  obtain ⟨_,_,_,pick⟩ := Loader.fresh run new found backed
+  exact stored pick chosen hit
 
 theorem transferred {line : Line} (h : Stored files table path src ty p) (chosen : p.expansion = some e)
     (name : line.file = some path) (site : e.site? line.number = some o) :

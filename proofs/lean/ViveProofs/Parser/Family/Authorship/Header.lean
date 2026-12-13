@@ -53,30 +53,42 @@ def Published (files : Files) (path : String) (p : FrameSource) (n : Nat) (h : L
   | none => ∃ src, (path,src) ∈ files.texts ∧ SourcePoint src (some path) n h.declaration.header
   | some e => ∃ r, SourceRow files path p (n-1) r ∧ HeaderSite files.texts (some path) e n r h.declaration.header
 
-theorem selected_header (frame : Loader.Selected files path p) (hit : p.headers[n]? = some h)
-    (books : Lines.Projection.Books (Loader.fileCodes files path)) : Published files path p n h := by
+/-- A private expression can acquire a result type after its frame
+    is prepared. Its published header still points to the same keyword. -/
+theorem selected_header (frame : Loader.Selected files path p) (hit : p.headers[n]? = some h) :
+    Published files path p n h := by
   obtain ⟨table,src,ty,chosen⟩ := frame
-  have exp := Loader.prepare_iff.mpr chosen.ready
+  obtain ⟨raw,ready,changed⟩ := chosen.ready
+  obtain ⟨prior,key,edit⟩ := changed.header hit
+  have point {text} (orig : Point path (some path) n text prior.declaration.header) :
+      Point path (some path) n text h.declaration.header :=
+    ⟨edit.point.1.trans orig.file,edit.point.2.1.trans orig.number,edit.point.2.2.symm ▸ orig.spelling⟩
+  have exp := Loader.prepare_iff.mpr ready
   unfold Published
   cases which : p.expansion with
   | none =>
-    refine ⟨src,chosen.present,?_⟩
-    simpa [CoreSyntax.Headers.input,which] using CoreSyntax.Headers.header_site exp hit
+    have same := changed.expansion.symm.trans which
+    have read := CoreSyntax.Headers.header_site exp key
+    simp only [CoreSyntax.Headers.input,same,Option.map_none,Option.getD_none] at read
+    obtain ⟨row,index,num,at_⟩ := read
+    exact ⟨src,chosen.present,row,index,num,point at_⟩
   | some e =>
-    obtain ⟨a,r,read,_,site⟩ := prepared_header exp which hit chosen.present (imported chosen.inventory path) books
-    exact ⟨r,⟨table,src,ty,a,chosen,read,fun _ m => read.authored chosen.imports chosen.present m⟩,site⟩
+    obtain ⟨a,r,read,_,site⟩ := prepared_header exp (changed.expansion.symm.trans which) key
+      chosen.present (imported chosen.inventory path) chosen.books
+    exact ⟨r,⟨table,src,ty,a,chosen,read,fun _ m => read.authored chosen.imports chosen.present m⟩,
+      make (point site.input) site.indexed site.original⟩
 
 theorem loaded_header {files : Files} {path : String}
     (run : files.bindFrameImports focus seed symbol types = .ok result)
     (new : files.preparedFrames[path]? = none) (found : result.preparedFrames[path]? = some p) (hit : p.headers[n]? = some h)
-    (books : Lines.Projection.Books (Loader.fileCodes files path)) : Published files path p n h :=
-  selected_header (Loader.fresh run new found) hit books
+    (backed : Loader.SourceBacked files) : Published files path p n h :=
+  selected_header (Loader.fresh run new found backed) hit
 
 theorem requested_header {files : Files} {path : String} (run : files.bindFrameImports focus seed symbol types = .ok result)
     (file_ : (name,src) ∈ files.texts) (active : Directive.Requested src)
     (found : result.preparedFrames[path]? = some p) (hit : p.headers[n]? = some h)
-    (books : Lines.Projection.Books (Loader.fileCodes files path)) : Published files path p n h :=
-  selected_header (Loader.requested run file_ active found) hit books
+    (backed : Loader.SourceBacked files) : Published files path p n h :=
+  selected_header (Loader.requested run file_ active found backed) hit
 
 end Authorship
 
