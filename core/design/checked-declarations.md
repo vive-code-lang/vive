@@ -646,6 +646,11 @@ matches the remaining roles to the selected handler's field names in order.
 The resident or two child windows are supplied by the store.
 Within `..`, the replay takes optional inputs from the declaration and
 records any typed slot initialized for a default before dispatch.
+When each group occupies one argument,
+[`grouped_ordered`](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
+relates every individual slot to the operand at its original position.
+A logical caller can infer the type of a fresh destination on either
+side of the group.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. When `flip(edit right, 1)?`

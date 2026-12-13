@@ -24,12 +24,13 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
 
 /-- Defaults belong to the declaration. A non-word literal needs a
     slot of its declared type before a storage operation enters. -/
-def Callable.handlerDefaults [Monad m] (c : Callable) (omitted : List Source.Formal)
+def Callable.handlerDefaults [Monad m] (c : Callable) (omitted : List Source.Field)
     (prepare : String → String → m String) : m (Std.HashMap String String) := do
   let defaults := inputDefaults c.frame.logical
   if defaults.isEmpty then return {}
   let mut slots := {}
-  for f in omitted do
+  for field in omitted do
+    let .slot f := field | continue
     if let some n := defaults[f.name]? then
       let ty := f.type.getD "word"
       let place ← if ty == "word" then pure (toString n) else prepare ty (toString n)

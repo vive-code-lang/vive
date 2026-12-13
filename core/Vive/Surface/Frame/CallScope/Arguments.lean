@@ -40,6 +40,18 @@ structure CallLayout where
 def Callable.layout (c : Callable) : CallLayout :=
   ⟨c, c.frame.entry.mapM fun | .slot f => some f | _ => none⟩
 
+/-- Keep groups in the cut. Only an individual slot at a known
+    position can give a fresh destination its type. -/
+@[inline] def CallLayout.individuals (c : CallLayout) (skip : Nat) (actuals : List α) :
+    List Source.Formal × List α :=
+  if let some slots := c.slots? then (slots.drop skip,actuals)
+  else
+    let fields := c.callee.frame.entry.drop skip
+    if fields.length != actuals.length then ([],[])
+    else ((fields.zip actuals).filterMap fun
+      | (.slot f,arg) => some (f,arg)
+      | _ => none).unzip
+
 def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
     (slots : List Source.Formal) (args : List String) (typeOf : String → m (Option String))
     (promote : String → String → Core.IntDomain → m String) : m (List String) := do

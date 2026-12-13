@@ -667,13 +667,14 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   let some layout := known | return (written,none)
   let views := (← get).inputViews
   let supplied ← suppliedFrame target written layout views
-  let some formals := layout.slots? | return (supplied,none)
   let st ← get
   unless st.calls.bodySites.isEmpty do
-    for arg in supplied, field in formals do
+    let (fields,places) := layout.individuals 0 supplied
+    for arg in places, field in fields do
       if !field.live then
         if let .place n := arg.value then
           if let some t := arg.origin? then syntaxP (st.checkDestination {t with text := n})
+  let some formals := layout.slots? | return (supplied,none)
   let names? := if permitted then some (frameNames supplied) else none
   return (frameResidents target supplied formals views (← get).cursor,names?)
 

@@ -66,38 +66,40 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
       let dst ← declare token place.ty
       beginResult start.toSite dst place.ty
 
-private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (fields : List Source.Formal) :
+private def handlerActuals (site : Token) (c : Callable) (tokens : List Token) (fields : List Source.Field) :
     Compile (List String) := do
   let s ← get
   let args ← expandRangeM site tokens fields (·.text == "..") fun gap omitted => do
     let defaults ← c.handlerDefaults omitted fun ty v => do
       Expressions.assignSlot site.toSite (some (← freshSlot ty)) v
-    omitted.mapM fun f => match defaults[f.name]? with
-      | some value => pure (gap.toSite.token value)
-      | none => s.forwardRole gap f.name f.live id
-  for t in args, f in fields do
-    if !f.live then syntaxP (s.checkDestination t)
+    omitted.mapM fun
+      | .group marker | .capability marker => s.forwardRole gap marker false id
+      | .slot f => match defaults[f.name]? with
+        | some value => pure (gap.toSite.token value)
+        | none => s.forwardRole gap f.name f.live id
+  for t in args, field in fields do
+    if let .slot f := field then
+      if !f.live then syntaxP (s.checkDestination t)
   return args.map Token.text
 
 /-- Forward the places following any roles supplied by a store. -/
 def callPlaces (start : Token) (known : Option CallLayout) (args : List String)
     (store : Option (HandlerKind × String) := none) (written : List Token := []) : Compile (List String) := do
   let named := args.contains ".."
-  let some ⟨c,slots?⟩ := known
+  let some layout := known
     | if named then problem start s!"unknown signature for {start.text}" else pure args
+  let c := layout.callee
   let skip := store.elim 0 (·.1.roles)
-  let some slots := slots? | do
-    unless named do return args
-    let gap := (written.find? (·.text == "..")).getD start
-    forwardActuals gap args ((c.frameOperands (·.name)).drop skip) id (fun _ => false)
-  let formals := slots.drop skip
   let operands := if named && written.isEmpty then args.map start.toSite.token else written
-  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands formals
-  let (callee,fields) ← inferOutputStorage c formals actuals store
-  let values ← if store.isSome then pure actuals else
-    c.widenInputs (← get).shapes formals actuals nameType fun x ty d => do
+  let actuals ← if operands.isEmpty then pure args else handlerActuals start c operands (c.frame.entry.drop skip)
+  let values ← match store,layout.slots? with
+    | none,some slots => c.widenInputs (← get).shapes slots actuals nameType fun x ty d => do
       promoteInteger start.toSite (← resolve x) ty d
-  declareCallOutputs start callee fields actuals
+    | _,_ => pure actuals
+  if c.frame.entry.any (fun | .slot f => !f.live | _ => false) then
+    let (formals,places) := layout.individuals skip actuals
+    let (callee,fields) ← inferOutputStorage c formals places store
+    declareCallOutputs start callee fields places
   return values
 
 private def declarePrimitiveOutputs (site : Site) (op : String) (args : List String) : Compile Unit := do

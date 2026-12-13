@@ -205,4 +205,32 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]
   omega
+
+open Vive.Source (Field Formal) in
+inductive SlotAlignment : List Field → List α → List Formal × List α → Prop where
+  | nil : SlotAlignment [] [] ([],[])
+  | slot (tail : SlotAlignment fs xs (fields,places)) :
+      SlotAlignment (.slot f :: fs) (x :: xs) (f :: fields,x :: places)
+  | group (tail : SlotAlignment fs xs row) : SlotAlignment (.group g :: fs) (x :: xs) row
+  | capability (tail : SlotAlignment fs xs row) : SlotAlignment (.capability cap :: fs) (x :: xs) row
+
+/-- A group or capability occupies one position. Every individual slot
+    keeps the operand at its own position after the store's leading roles. -/
+theorem grouped_ordered (c : CallLayout) (skip : Nat) (args : List α)
+    (grouped : c.slots? = none) (width : (c.callee.frame.entry.drop skip).length = args.length) :
+    SlotAlignment (c.callee.frame.entry.drop skip) args (c.individuals skip args) := by
+  simp only [CallLayout.individuals,grouped,width,bne_self_eq_false,Bool.false_eq_true,if_false]
+  generalize c.callee.frame.entry.drop skip = fs at *
+  induction fs generalizing args with
+  | nil => cases args <;> cases width; exact .nil
+  | cons f fs ih =>
+    cases args with
+    | nil => cases width
+    | cons x xs =>
+      have tail := ih xs (Nat.succ.inj width)
+      cases f with
+      | slot _ => exact .slot tail
+      | group _ => exact .group tail
+      | capability _ => exact .capability tail
+
 end ViveProofs.Parser.Ranges

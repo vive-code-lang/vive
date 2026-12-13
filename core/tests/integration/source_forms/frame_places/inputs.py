@@ -225,10 +225,26 @@ pub fn handlers(seed:word):word
   if try ranges.call(two, rows, 0, 1, 1, 1, ..)
     held +%= 42
   return data +% held
+proc echo<T>(item:T, %State, answer?:T) ok(item,%State,answer) err(=)
+  data +%= 1
+  answer = item
+pub fn inferred(seed:word):word
+  data := 11
+  held := 7
+  input := seed
+  invoke echo(input, ..)?
+  let rows:buffer<u8>
+  buffer.init rows 1 ?
+  using rows
+  x := u8(13)
+  buffer.put rows x ?
+  edit.call(echo, rows, 0, .., byte) ?
+  return answer +% word(byte) +% data
 """
     path.write_text(source)
-    run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)])
-    for name in ('placed', 'filled', 'handlers'):
+    run_cases(path, placed=[(13, 25)], filled=[(13, 13)], handlers=[(0, 33), (13, 114)],
+              inferred=[(17, 43)])
+    for name in ('placed', 'filled', 'handlers', 'inferred'):
         check_framed(path, name)
     for args in ('..', '.., %State'):
         unpassed = source.replace(', syntax members', '').replace('Fill(seed, %State)', 'Fill(seed)')

@@ -692,7 +692,7 @@ own default. Once a success group has a default, every following
 success group needs one. Use the same rule in a shared signature.
 [Named result defaults](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
-`places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named declaration, then the enclosing default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
+`places: word` supplies a default type for unannotated logical parameters, results and locals in the enclosing namespace or file. An explicit annotation takes precedence, followed by a named declaration, then the enclosing default. A named frame such as `proc seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. In a call from a logical function, a whole frame occupies one argument. A vacant individual result before or after the frame can be a [fresh destination](../../core/tests/integration/source_forms/frame_places/inputs.py). Its type comes from the instantiated signature. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.

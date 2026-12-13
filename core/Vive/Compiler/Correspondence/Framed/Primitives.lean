@@ -26,11 +26,11 @@ private def needsPlace (key : String) : Read Bool := do
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-def freshResults (site : Site) (callee : Callable) (args : List String) (store : Option (HandlerKind × String) := none) : Read Unit := do
+def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (args : List String) (store : Option (HandlerKind × String) := none) : Read Unit := do
   let skip := store.elim 0 (·.1.roles)
   let c ← read
-  let some slots := callee.layout.slots? | return
-  let formals := slots.drop skip
+  let callee := layout.callee
+  let (formals,args) := layout.individuals skip args
   let mut evidence ← c.calls.handlerEvidence callee store nameType
   for (f, key) in formals.zip args do
     if let some ty := (← nameType key) <|> c.source.defaults.named? key then
@@ -66,12 +66,14 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let signature ← liftM (c.calls.lookup target)
   let names := signature.elim [] fun f => f.frameOperands (·.name)
   let (args,windows) ← op.supplied names
-  if let some ⟨callee,some slots⟩ := signature.map Callable.layout then
-    let values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
-      promoteInteger site (← name x) ty d
-    freshResults site callee args
-    return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
-  return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
+  let mut values := args
+  if let some callee := signature then
+    let layout := callee.layout
+    if let some slots := layout.slots? then
+      values ← callee.widenInputs c.source.environment.shapes slots args nameType fun x ty d => do
+        promoteInteger site (← name x) ty d
+    freshResults site layout args
+  return ⟨signature,args,values.map (← get).scope.names.argument,windows⟩
 
 /-- Both exits publish their selected slots directly, including live
     takes that the handler returns to the caller. -/
@@ -97,7 +99,7 @@ def Callee.directCall (callee : Callee) (site : Site) (args : Arguments) (frame 
 
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let frame := CallFrame.mk sig inputs outputs none
-  if !outputs.isEmpty then freshResults site sig frame.row
+  if !outputs.isEmpty then freshResults site sig.layout frame.row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
   return {frame with vacant}
 
@@ -172,13 +174,13 @@ private def handlerArgs (kind : HandlerKind) (c : Context) (site : Site) (range?
   match h : forwarded written (EditCall.operands range? fields defaults) id with
   | .error why => throw why
   | .ok actual =>
-    if let some callee := signature then freshResults site callee (actual.drop n) (some (kind,store))
+    if let some callee := signature then freshResults site callee.layout (actual.drop n) (some (kind,store))
     return ⟨fields,defaults,actual,forwarded_iff.mp h⟩
 where
   prepareDefaults (signature : Option Callable) (n : Nat) : Read (Std.HashMap String String) := do
     let some sig := signature | return {}
     if (sig.frame.logical.bind (·.defaults?)).isNone then return {}
-    let .gap _ _ omitted _ := Surface.Frame.alignArguments (written.drop n) (sig.frame.formals.drop kind.roles) (· == "..")
+    let .gap _ _ omitted _ := Surface.Frame.alignArguments (written.drop n) (sig.frame.entry.drop kind.roles) (· == "..")
       | return {}
     sig.handlerDefaults omitted fun ty v => do put site (some (← temporary ty)) v
 
