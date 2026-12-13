@@ -1,187 +1,121 @@
-"""Independent public Source-only copyable-record contracts; execution unrun.
-
-Original Sources and reused values precede implementation.
-"""
-from contextlib import contextmanager
-import hashlib
+"""Check imported scalar-record snapshots and their public declaration shapes."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.fixtures.records import check_snapshots
 from surface.tools import context
+from surface.tools.native_frontend import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/records/public'
-INFORMED = PACKET / 'informed'
+PACKET = Path(__file__).resolve().parents[1] / 'records/public/CASES.json'
+
+SHAPES = """module shapes
+pub domain Wide = 0..=63
+pub domain Count = 0..=17
+pub record Pair left:Count ready:bool derive copy forget
+pub record Bundle item:Pair bonus:Count derive copy forget
+record Hidden value:Count derive copy forget
+arithmetic trap
+pub fn make(n:Wide, flag:bool):Pair => Pair(Count(n), flag)
+pub fn copy(val value:Pair):Pair
+  saved := value
+  value = Pair(0, false)
+  return saved
+pub fn wrap(value:Pair):Bundle => Bundle(value, 1)
+pub fn unwrap(value:Bundle):Pair => value.item
+fn hidden(value:Pair):Pair => value
+"""
+IMPORTED = """module application
+import shapes as sh
+pub fn run [trap](n:sh.Wide, flag:bool):sh.Wide
+  original := sh.Pair(sh.Count(n), flag)
+  saved := sh.copy(original)?
+  original = sh.Pair(0, false)
+  nested := sh.wrap(saved)?
+  projected := nested.item
+  nested = sh.Bundle(sh.Pair(0, false), 0)
+  returned := sh.unwrap(sh.Bundle(projected, 1))?
+  if returned.ready return sh.Wide(returned.left) + 1
+  return sh.Wide(returned.left)
+"""
+DIRECT = """module application
+import shapes as sh
+pub fn run [trap](n:sh.Wide, flag:bool):sh.Wide
+  value := sh.make(n, flag)?
+  first := sh.copy(value)?.left
+  second := sh.wrap(value)?.item.left
+  if first != second return 0
+  if flag return sh.Wide(first) + 1
+  return sh.Wide(second)
+"""
 
 
-def fixture(row, cases):
-    base = cases['accepted'][0] if 'file' in row else row
-    files = {name: (PACKET / source).read_text() for name, source in base['files'].items()}
-    if 'file' in row:
-        files.update({name: (PACKET / source).read_text() for name, source in row.get('extra_files', {}).items()})
-        for old, new in row.get('replace_once', []):
-            if files[row['file']].count(old) != 1:
-                raise ValueError('literal replacement must match once: ' + repr(old))
-            files[row['file']] = files[row['file']].replace(old, new)
-        files[row['file']] += row.get('append', '')
-    return files
-
-
-def scalar_api():
-    value = {'profile': 'scalar-0', 'module': 'application',
-             'domains': {'shapes.Wide': [0, 63]},
-             'functions': {'run': {'parameters': [['n', 'shapes.Wide'], ['flag', 'Bool']],
-                                   'result': 'shapes.Wide'}}}
-    wire = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
-    return {**value, 'fingerprint': hashlib.sha256(wire).hexdigest()}
+def fields(reply):
+    return {row['name']: [(f['name'], f['ty'].get('name', f['ty']['kind'])) for f in row['fields']]
+            for row in reply.get('nominals', [])}
 
 
 class PublicRecords(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.cases = json.loads((PACKET / 'CASES.json').read_text())
+    def setUp(self):
+        self.packet = json.loads(PACKET.read_text())
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.shapes = root / 'shapes.vive'
+        self.shapes.write_text(SHAPES)
+        self.source = root / 'source.vive'
+        self.source.write_text(IMPORTED)
 
-    @contextmanager
-    def checked(self, files, entry='source.vive'):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name, text in files.items():
-                (root / name).write_text(text)
-            yield load(root / entry)
+    def test_copies_and_direct_projections_preserve_the_scalar_histories(self):
+        grouped = DIRECT.replace('sh.copy(value)?.left', '(value).left')
+        cases = self.packet['behaviors']
+        for name, source in [('copied', IMPORTED), ('direct', DIRECT), ('grouped', grouped)]:
+            with self.subTest(form=name):
+                self.source.write_text(source)
+                for row in cases:
+                    n, flag = row['inputs']
+                    actual = request('run', path=self.source, entry='run', inputs=[n, bool(flag)])['observation']
+                    expected = row['expected']
+                    self.assertEqual(actual['status'], 'trap' if expected['status'] == 'trap' else 'ok', row['id'])
+                    self.assertEqual(actual.get('result'), expected['value'], row['id'])
+                check_snapshots(self, self.source, cases, self.packet['abi']['sentinel'])
 
-    def test_literal_recipes_and_five_reused_scalar_oracles_are_preserved(self):
-        self.assertEqual(len(self.cases['accepted']), 1)
-        self.assertEqual(len(self.cases['refused']), 6)
-        self.assertEqual(len(self.cases['behaviors']), 5)
-        for row in [*self.cases['accepted'], *self.cases['refused']]:
-            self.assertIn('shapes.vive', fixture(row, self.cases))
-        old = json.loads((ROOT / 'surface/tests/records/CASES.json').read_text())['behaviors']
-        for row in self.cases['behaviors']:
-            identity = row['reused_from'].split('#')[1]
-            previous = next(item for item in old if item['id'] == identity)
-            for key in ('inputs', 'expected', 'first_failure', 'ordering_observation'):
-                self.assertEqual(row.get(key), previous.get(key))
-        self.assertEqual([row['expected']['value'] for row in self.cases['behaviors']], [0, 8, 7, 18, None])
+    def test_public_helpers_accept_and_return_nested_values(self):
+        pair = {'left': 7, 'ready': True}
+        bundle = {'item': pair, 'bonus': 1}
+        for name, args, value in [('make', [7, True], pair), ('copy', [pair], pair),
+                                  ('wrap', [pair], bundle), ('unwrap', [bundle], pair)]:
+            with self.subTest(entry=name):
+                actual = request('run', path=self.shapes, entry=name, inputs=args)['observation']
+                self.assertEqual(actual, {'status': 'ok', 'result': value})
 
-    def test_public_record_apis_preserve_logical_fields_and_close_native_layouts(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        with self.checked(files) as checked:
-            self.assertEqual(checked.api('run'), scalar_api())
-            self.assertNotIn('records', checked.api('run'))
-            self.assertEqual(set(checked.observation['resources']), set())
-        with self.checked(files, entry='shapes.vive') as checked:
-            for name, expected in self.cases['selected_source_api'].items():
-                with self.subTest(helper=name):
-                    api = checked.api(name)
-                    self.assertEqual({key: api['functions'][name][key] for key in ('parameters', 'result')},
-                                     {key: expected[key] for key in ('parameters', 'result')})
-                    self.assertNotIn('surface_only', api['functions'][name])
-                    self.assertIn('native_words', api['functions'][name])
-                    self.assertEqual(api['records'], expected['records'])
-                    self.assertEqual(api['domains'], expected['domains'])
-                    self.assertNotIn('resources', api)
-            default = checked.api()
-            self.assertEqual(set(default['records']), {'shapes.Pair', 'shapes.Bundle'})
-            self.assertEqual(set(default['functions']), {'make', 'copy', 'wrap', 'unwrap'})
-            self.assertNotIn('shapes.Hidden', default['records'])
-            # Do not impose unrelated changes on legacy default domain tables.
+    def test_selected_shapes_and_domains_follow_visible_names(self):
+        expected = self.packet['selected_source_api']['wrap']['records']
+        for prefix, view in [('', request('api', path=self.shapes, entry='wrap')),
+                             ('', context.inspect(self.shapes, 'wrap')),
+                             ('sh.', context.inspect(self.source, 'run', dependencies=True))]:
+            def visible(name):
+                return 'bool' if name == 'Bool' else prefix + name.removeprefix('shapes.')
+            self.assertEqual(fields(view), {visible(n): [(field, visible(ty)) for field, ty in fs]
+                                            for n, fs in expected.items()})
+            self.assertEqual(view['domains'][prefix + 'Count']['bounds'], [0, 17])
+        api = request('api', path=self.source, entry='run')
+        self.assertFalse(fields(api))
+        self.assertEqual(api['domains'], {'sh.Wide': {'bounds': [0, 63]}})
 
-    def test_historical_plain_record_refusals_have_explicit_native_adoption(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        adoption = json.loads((PACKET.parent / 'native/ADOPTION.json').read_text())['adoptions'][0]
-        self.assertEqual(self.cases['native_record_entry_refusals'], adoption['original_row'])
-        self.assertEqual(files['shapes.vive'], adoption['original_source'])
-        with self.checked(files, entry='shapes.vive') as checked:
-            for name in self.cases['native_record_entry_refusals']['functions']:
-                with self.subTest(helper=name):
-                    self.assertNotIn('surface_only', checked.api(name)['functions'][name])
-                    for emit in (lambda: export(checked, name), lambda: export(checked, name, calls='shared')):
-                        core, _ = emit()
-                        self.assertTrue(core)
+    def test_imports_cannot_select_private_names(self):
+        for private, source in [('Count', SHAPES.replace('pub domain Count', 'domain Count')),
+                                ('Pair', SHAPES.replace('pub record Pair', 'record Pair')),
+                                ('Hidden', SHAPES + 'pub fn raw(n:Count):Hidden => Hidden(n)\n'),
+                                ('hidden', SHAPES)]:
+            with self.subTest(name=private):
+                self.shapes.write_text(source)
+                with self.assertRaisesRegex(Diagnostic, f"does not export '{private}'"):
+                    request('check', path=self.source, source=f'import shapes ({private})\npub fn run():word => 1')
 
-    def test_imported_constructors_snapshots_and_scalar_wrapper_emit_with_module_maps(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        with self.checked(files) as checked:
-            for strategy in ('inline', 'shared'):
-                with self.subTest(strategy=strategy):
-                    core, mapping = export(checked, 'run', calls=strategy)
-                    self.assertTrue(core)
-                    self.assertTrue(mapping)
-                    sources = set()
-                    for position in mapping:
-                        self.assertIs(type(position['core_line']), int)
-                        self.assertGreaterEqual(position['core_line'], 1)
-                        self.assertLessEqual(position['core_line'], len(core.splitlines()))
-                        self.assertGreaterEqual(position['line'], 1)
-                        self.assertGreaterEqual(position['column'], 1)
-                        if position.get('source'):
-                            self.assertIn(position['source'], files)
-                            sources.add(position['source'])
-                    self.assertEqual(sources, set(files))
-
-    def test_private_exposure_access_and_foreign_nominal_identity_stay_refused(self):
-        for row in self.cases['refused']:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(fixture(row, self.cases)):
-                    pass
-            self.assertEqual(caught.exception.code, row['expected']['code'])
-            self.assertGreaterEqual(caught.exception.token.line, 1)
-            self.assertGreaterEqual(caught.exception.token.column, 1)
-        # Explicit diagnostic adoption: the old private-Pair public signature
-        # remains invalid; preserve its original profile-exclusion forecast.
-        prior = ROOT / 'surface/tests/records'
-        old = json.loads((prior / 'CASES.json').read_text())
-        identity = 'N06-public-record-input'
-        self.assertEqual(old['diagnostic_code_adoption']['codes'][identity], 'S_UNSUPPORTED')
-        recipe = next(row for row in old['refused'] if row['id'] == identity)
-        text = (prior / recipe['source']).read_text() + recipe['append']
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked({'source.vive': text}):
-                pass
-        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-
-    def test_context_retains_ordered_public_record_dependencies_without_private_leaks(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        expected = self.cases['selected_source_api']['wrap']
-        with self.checked(files, entry='shapes.vive') as checked:
-            view = context.describe(checked, 'wrap')
-            self.assertEqual(view['records'], expected['records'])
-            self.assertEqual(view['domains'], expected['domains'])
-            self.assertEqual(view['functions']['wrap']['parameters'], [['value', 'shapes.Pair']])
-            self.assertEqual(view['functions']['wrap']['result'], 'shapes.Bundle')
-            self.assertIsInstance(json.dumps(view), str)
-        with self.checked(files) as checked:
-            view = context.describe(checked, 'run', dependencies=True)
-            self.assertEqual(view['records'], expected['records'])
-            self.assertEqual(view['domains'], {'shapes.Wide': [0, 63], 'shapes.Count': [0, 17]})
-            self.assertEqual(set(view['functions']), {'run', 'shapes.copy', 'shapes.wrap', 'shapes.unwrap'})
-            self.assertNotIn('shapes.Hidden', view['records'])
-            self.assertNotIn('shapes.hidden', view['functions'])
-            self.assertIsInstance(json.dumps(view), str)
-
-
-    def test_informed_direct_public_helper_result_projections_remain_scalar(self):
-        direct = (INFORMED / 'direct-projections.vive').read_text()
-        fragment = 'first := sh.copy(value).left;'
-        self.assertEqual(direct.count(fragment), 1)
-        grouped = direct.replace(fragment, 'first := (value).left;')
-        for name, text in (('direct', direct), ('grouped', grouped)):
-            files = fixture(self.cases['accepted'][0], self.cases)
-            files['source.vive'] = text
-            self.assertNotIn('record ', text)
-            with self.subTest(form=name), self.checked(files) as checked:
-                self.assertEqual(checked.api('run'), scalar_api())
-                for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls='shared')):
-                    core, mapping = emit()
-                    self.assertTrue(core)
-                    self.assertTrue(mapping)
-                    self.assertEqual({row['source'] for row in mapping if row.get('source')},
-                                     {'source.vive', 'shapes.vive'})
-
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_equal_fields_do_not_make_a_foreign_record_interchangeable(self):
+        self.source.with_name('other.vive').write_text(
+            'import shapes (Count)\npub record Pair left:Count ready:bool derive copy forget\n')
+        source = IMPORTED.replace('import shapes as sh', 'import shapes as sh\nimport other')
+        source = source.replace('original := sh.Pair', 'original := other.Pair')
+        with self.assertRaisesRegex(Diagnostic, 'sh.Pair.*other.Pair'):
+            request('check', path=self.source, source=source)

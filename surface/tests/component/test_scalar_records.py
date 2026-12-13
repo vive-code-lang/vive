@@ -1,17 +1,13 @@
 """Replay the independent scalar-record cases through the typed reader."""
-import ctypes as c
 import json
-import os
 import tempfile
 from pathlib import Path
 import unittest
 
-from core.tests.integration.native_workers import load_workers
+from surface.tests.fixtures.records import check_snapshots
 from surface.tools.native_frontend import Diagnostic, request
 
-TESTS = Path(__file__).resolve().parents[1]
-CORE = TESTS.parents[1] / "core"
-PACKET = TESTS / "records" / "CASES.json"
+PACKET = Path(__file__).resolve().parents[1] / "records" / "CASES.json"
 
 DOMAINS = """domain Wide = 0..=63
 domain Count = 0..=17
@@ -66,25 +62,13 @@ class ScalarRecords(unittest.TestCase):
                 self.assertEqual(observed.get('result'), expected['value'])
 
     def test_native_snapshot_publication(self):
-        cases = json.loads(PACKET.read_text())['behaviors']
+        packet = json.loads(PACKET.read_text())
         with tempfile.TemporaryDirectory() as tmp:
             for name, source in SOURCES.items():
                 path = Path(tmp) / name
                 path.write_text(source)
-                for mode in ('-O0', '-O2'):
-                    lib = load_workers(CORE, os.environ.get('CC', 'clang'), tmp, path,
-                                       names=['run'], flags=('-std=c11', mode))
-                    fn = lib.vive_run
-                    fn.argtypes = [c.c_uint64, c.c_bool, c.POINTER(c.c_uint64)]
-                    fn.restype = c.c_bool
-                    for row in cases:
-                        if row['source'] != name:
-                            continue
-                        with self.subTest(case=row['id'], mode=mode):
-                            out = c.c_uint64(987654321)
-                            ok = fn(*row['inputs'], c.byref(out))
-                            self.assertEqual(ok, row['expected']['status'] == 'returned')
-                            self.assertEqual(out.value, row['expected']['physical_output'])
+                cases = [row for row in packet['behaviors'] if row['source'] == name]
+                check_snapshots(self, path, cases, packet['abi']['sentinel'])
 
     def test_constructor_checks_the_first_argument_before_calling_the_second(self):
         # Give the two failures distinct outcomes so their order is observable.
