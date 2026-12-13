@@ -591,6 +591,12 @@ pub fn visit<A>():word => step<word,A>(1)?
     assert override["referencedBindings"] != old["referencedBindings"]
     assert switched["procedures"]["visit"] != old["procedures"]["visit"]
 
+    # The unrelated unsafe override already excludes workerSafe from the ABI.
+    # Removing threadsafe from the fallback also breaks spawning visit<word>.
+    trusted = pure.replace("=> 2", "=> read_safe()?") + "extern c threadsafe fn read_safe() -> out:word = reader\n"
+    before = capture(trusted)
+    assert capture(trusted.replace("threadsafe ", ""))["referencedBindings"] != before["referencedBindings"]
+
     (work / "policy.vive").write_text("""pub domain Digit = 0..=9
 pub family Reader(name)
   pub fn name(x:Digit):word => word(x)

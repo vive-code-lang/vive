@@ -166,7 +166,8 @@ def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
 
 def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (dataSymbols : List (String × Nat))
-    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
+    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module)
+    (summaries := true) (retainWorkers := false) : Result Product := do
   let dependencies := [dep]
   let program := preparedSource source.program dep dataSymbols origins
   let deps ← imported dependencies
@@ -189,6 +190,7 @@ def admitDeclared (issuer : Admission.Issuer) (previous : MemoSnapshot) (origins
   let (reads, applications, overrides) ← reads p members
   return {
     image, cache, dependencies, reads, applications, overrides, recordTerms := saved.catalog rows,
+    reviewWorkers := if retainWorkers then p.procs else [],
     checked := (rows.filter (!·.reused)).map (·.member.signature.name),
     reused := (rows.filter (·.reused)).map (·.member.signature.name)}
 

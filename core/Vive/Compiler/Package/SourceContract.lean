@@ -18,6 +18,7 @@ private structure View where
   declarations : Declarations.RequirementView
   members : Std.HashMap String Member
   defaults : Declarations.DefaultSelections
+  restrictions : CallPolicies (Std.HashSet String)
 
 /-- Equal source names in distinct files can carry separate obligations. -/
 private def reference (d : Proc) :=
@@ -39,10 +40,14 @@ private def View.requirements (v : View) (m : Member) (name : String) : List (St
   let named := Std.HashSet.ofList <| exposed.filterMap fun u => match u.reported with
     | .inr app | .inl (.binding app) => some app
     | _ => none
-  let apps := (v.applications m.signature.name).filterMap fun app => do
+  let selections := v.applications m.signature.name
+  let apps := selections.filterMap fun app => do
     guard (!named.contains app)
     return toJson {app with name := reference v.declarations.procedures[app.name]!}
-  ("requires",requires) :: if apps.isEmpty then [] else [("applications",Promises.unique apps)]
+  let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
+  let blocked := if selections.isEmpty && !defaultBody then [] else Declarations.bodyExcludes v.restrictions m.signature.name
+  ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++
+    (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)])
 
 /-- A re-export can expose a specialization without selecting its worker.
     Keep the obligations of each target, naming only public workers. -/
@@ -143,9 +148,14 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
   let members := Analysis.toMap u.members fun m => (m.signature.name,m)
   let duties : Declarations.RequirementView := ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none⟩
+  let checked := a.product.reviewWorkers
+  let bodies := if u.methods.any (·.2.hasDefault) then Analysis.toMap checked fun q => (q.decl.name,q) else {}
   let defaults := duties.defaultSelections entries u.methods fun name =>
-    ((members[name]?.bind (·.body)).bind fun b => (b.decl.bodyFlow b.code).toOption).elim [] (·.calls)
-  let view : View := ⟨duties,members,defaults⟩
+    (bodies[name]?.bind (·.callSites.toOption)).getD []
+  let restrictions ← if u.methods.isEmpty then pure ⟨{},{},{}⟩ else do
+    let blocked := checked.filter fun q => !members[q.decl.name]!.abi.isolated
+    Declarations.bodyRestrictions blocked u.methods u.records
+  let view : View := ⟨duties,members,defaults,restrictions⟩
   let member : String → Option Json := fun symbol => do
     let m ← view.members[symbol]?
     let h := frames[symbol]?

@@ -271,7 +271,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "source-contract" => do
       let r : SourceRequest ← read input
       let loaded ← loadSources r [] none (retainReaderTypes := true)
-      let admitted ← loaded.admit r [] []
+      let admitted ← loaded.admit r [] [] (retainWorkers := true)
       IO.ofExcept (SourceContract.describe admitted loaded.files)
     | "inspect-edits" => do
       let request : EditRequest ← read input

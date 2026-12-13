@@ -33,5 +33,7 @@ structure AdmissionReport where
 structure Product extends AdmissionReport where
   cache : List (String × Previous)
   recordTerms : RecordTerms
+  /-- Kept in memory for a source contract, outside the published image and edit cache. -/
+  reviewWorkers : List CheckedProc := []
 
 end Vive.Compiler.Package

@@ -8,6 +8,24 @@ import Vive.Core.IR.ExitMasks
 /-! Caller-visible declarations of a checked Core program. -/
 namespace Vive.Core.Declarations
 
+/-- Restrictions reached without selecting another implementation. The
+    name-based ABI also includes overrides that a concrete caller can skip. -/
+def bodyRestrictions (workers : List CheckedProc) (methods : MethodTable) (records : List Record) :
+    Result (CallPolicies (Std.HashSet String)) := do
+  let native ← CallPolicy.Storage.resolve records
+  let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) workers ⟨[],[],[]⟩ []
+  let choices := Std.HashSet.ofList (methods.map Prod.fst)
+  let ordinary := edges.filter fun (_,callee) => !choices.contains callee
+  let blocked := fun seeds => (dependents ordinary seeds).map Std.HashSet.ofList
+  let faults ← blocked direct.faults
+  let workers ← if direct.workers == direct.faults then pure faults else blocked direct.workers
+  let isolation ← if direct.isolation == direct.workers then pure workers else blocked direct.isolation
+  return ⟨faults,workers,isolation⟩
+
+def bodyExcludes (r : CallPolicies (Std.HashSet String)) (name : String) : List String :=
+  [("faultFree",r.faults),("workerSafe",r.workers),("isolated",r.isolation)].filterMap fun (key,blocked) =>
+    if blocked.contains name then some key else none
+
 private def receiverBinding (params : List String) (procs : Std.HashMap String Proc) (entry : Ty × String) :
     Option ReceiverBinding := do
   let impl ← procs[entry.2]?

@@ -4147,6 +4147,14 @@ requirements. An override that calls a foreign function can prevent an
 existing caller from spawning the worker. A nested selection that depends on
 using a specific default appears with that default. If the caller also
 makes the nested call directly, its own entry records the selection.
+
+The `ensures` list accounts for all registered overrides. An unsafe override
+can keep `workerSafe` out of that list even if the default is safe to spawn.
+For a default or a caller that selects a method, `bodyExcludes` lists the
+guarantees ruled out by the body and its ordinary calls. Removing
+`threadsafe` from a foreign function used only by the default can add
+`workerSafe` to this list while leaving `ensures` unchanged.
+
 A `methods` entry
 lists the inherent methods of an exported type, including those available
 through a type alias. Importing a helper into the module does not publish

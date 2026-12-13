@@ -64,11 +64,12 @@ private def moduleDiagnostic (scope : Surface.Package.Scope) (files : Std.HashMa
 /-- The package builder and editor admit the same units. Only an editor
     supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
-    (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
+    (old : List (String × Previous)) (openTables? : Option OpenTables := none)
+    (summaries := true) (retainWorkers := false) : IO Admitted := do
   let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
   let check := fun dep source headers => do
     let result ← admitDeclared (r.issuer prepared) ⟨old,r.memoRecords⟩
-      prepared.origins prepared.hidden (r.dataSymbols.getD []) dep source headers summaries
+      prepared.origins prepared.hidden (r.dataSymbols.getD []) dep source headers summaries retainWorkers
     return (result,editor && source.program.procs.any (ExclusiveSlices.needsWorker !dep.slices.isEmpty))
   let report := moduleDiagnostic prepared.scope files.names deps
   let (result,children) ← match openTables? with
