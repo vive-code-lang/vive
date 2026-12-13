@@ -1,5 +1,5 @@
 """Preserve the selected collection operation and its operands."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 
@@ -10,15 +10,14 @@ _NAMES = {
         "btree_take": "btree_remove_entry",
     },
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
-    "owned_map_core.vive": {},
-    "owned_hash_map.vive": {},
-    "owned_map_storage.vive": {
+    # Both public providers reexport the storage workers.
+    **dict.fromkeys(("owned_map_storage.vive", "owned_map_core.vive", "owned_hash_map.vive"), {
         "map_remove_ref": "map_remove",
         "map_take_entry": "map_remove_entry",
         "map_insert": "map_insert_if_absent",
         "map_get_or_insert": "map_copy_or_insert",
         "map_capacity_ref": "map_capacity",
-    },
+    }),
     "owned_hash_set.vive": {
         "set_take_ref": "set_take",
         "set_erase_ref": "set_erase",
@@ -43,9 +42,15 @@ _NAMES = {
 def renamed(src, origin, name):
     """Look up an export in its defining SDK file before applying local aliases."""
     path = Path(origin)
-    if path.parent == src.draft / "core/std":
-        return _NAMES.get(path.name, {}).get(name, name)
-    return name
+    sdk = src.draft / "core/std"
+    if path.parent != sdk:
+        return name
+    return _NAMES.get(path.name, {}).get(name, name)
+
+
+def local_name(src, name):
+    """Keep a local alias where a draft export or unresolved use needs it."""
+    return src.collection_locals.get(name, name)
 
 
 # Replacements for written edits, in receiver and query order. An explicit
@@ -170,12 +175,15 @@ def _call(src, i, name, module, qualified, physical):
 
 
 def rewrite(src):
+    src.collection_locals = {}
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
                if (p := Path(path)).parent == sdk and p.name in _NAMES}
     if not origins:
         return
-    # A member spelling can also be a local field, or come from another SDK file.
+    # A mixed package reports linked symbols instead of file imports.
+    symbols = src.request({"operation": "migration"}).get("symbols", {}) if src.braced else {}
+    written = {}
     calls = defaultdict(set)
     for proc in src.procedures:
         for op in proc["body"]:
@@ -183,7 +191,12 @@ def rewrite(src):
                 if module := origins.get(target):
                     file, _, line = op["location"].rpartition(":")
                     if src.locate(file) == str(src.path):
-                        name = target.removeprefix("module_10_std_2e_map_") if module == "map.vive" else target
+                        if target in symbols:
+                            spelling = symbols[target]
+                            written[spelling] = module
+                            name = spelling.rsplit(".", 1)[-1]
+                        else:
+                            name = target.removeprefix("module_10_std_2e_map_") if module == "map.vive" else target
                         calls[int(line)].add((module, name))
     # Generated member names may have no writable site in the original text.
     # In particular, a surviving "get" would change a copy into a live loan.
@@ -195,10 +208,15 @@ def rewrite(src):
     ts = src.tokens
     inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}
+    plain = defaultdict(list)
     for i, t in enumerate(ts):
         qualified = i >= 2 and ts[i - 1].text == "."
         name = t.text if qualified else selected.get(t.text, t.text)
-        module = aliases.get(ts[i - 2].text) if qualified else origins.get(name)
+        if qualified:
+            qualifier = ts[i - 2].text
+            module = written.get(qualifier + "." + name, aliases.get(qualifier))
+        else:
+            module = origins.get(name)
         if (module, name) not in calls.get(t.line, ()):
             continue
         start = i - 2 if qualified else i
@@ -206,8 +224,17 @@ def rewrite(src):
         if site in receivers:
             continue
         physical = site in inferred or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
-        # Plain imports bind the new target under its local draft name.
         if _call(src, i, name, module, qualified, physical):
             pending.discard((t.line, name))
+            if not qualified and name == t.text and name in _NAMES[module]:
+                plain[name].append(t)
+    if plain and src.imports and not receivers and not any(r["kind"] == "publish" for r in src.imports):
+        counts = Counter(t.text for t in ts)
+        for name, sites in plain.items():
+            new = _NAMES[origins[name]][name]
+            if len(sites) == counts[name] and new not in counts:
+                src.collection_locals[name] = new
+                for t in sites:
+                    src.replace(t.start, t.end, new)
     for line, name in sorted(pending):
         src.review(src.offset(line), "write the selected collection operation explicitly for " + name)
