@@ -127,7 +127,7 @@ def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureS
     (b : MethodBinding) (m : Proc) : Result Binding := do
   let receiver? ← receiverType b m
   checkOwner names b m
-  let dest ← scope.resolve b.origin b.target
+  let dest ← scope.resolveBinding b.origin b.target b.targetIssuer?
   checkTarget names b m dest
   selectBinding b m dest receiver? registry
 
@@ -142,7 +142,7 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
   let mut registry := Registry.of (known.append (localSignatures scope.procs known))
   for b in p.bindings do
     let (m, entry) ← problemAt b.location do
-      let m ← scope.resolve b.origin b.method "procedure"
+      let m ← scope.resolveBinding b.origin b.method b.methodIssuer?
       return (m, ← bindImplementation records scope registry b m)
     registry := registry.install m entry
   let table := registry.rows.table

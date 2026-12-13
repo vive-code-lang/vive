@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Methods
 import Vive.Core.ByteLiterals
-import Vive.Core.SourceScope.Bindings
+import Vive.Core.SourceScope.Visibility
 
 /-! Method keys stay unique when declarations extend an imported table. -/
 namespace Vive.Core
@@ -45,7 +45,7 @@ private theorem initial_unique (src : (ds.map Proc.name).Nodup) (imports : Metho
 
 private theorem link_invariant (done : link p scope imports = .ok methods)
     (inv : MethodTable → Prop) (start : inv (imports ++ localSignatures scope.procs (Rows.of imports)))
-    (advance : ∀ table origin name q impls, inv table → scope.resolve origin name = .ok q →
+    (advance : ∀ table (b : MethodBinding) q impls, inv table → scope.resolveBinding b.origin b.method b.methodIssuer? = .ok q →
       inv ((q.name,impls) :: table.filter (fun row => row.1 != q.name))) :
     inv methods := by
   unfold link at done
@@ -61,7 +61,7 @@ private theorem link_invariant (done : link p scope imports = .ok methods)
     obtain ⟨_,_,eq⟩ := bind_ok selected
     cases Except.ok.inj eq
     cases step
-    exact ⟨_,rfl,advance _ _ _ _ _ ok found⟩
+    exact ⟨_,rfl,advance _ d _ _ ok found⟩
   dsimp at last
   split at last
   · cases last; exact yes
@@ -73,16 +73,23 @@ theorem link_unique (done : link p scope imports = .ok methods)
     (known : (scope.procs.map Proc.name).Nodup) (start : MethodTable.Unique imports) :
     MethodTable.Unique methods :=
   link_invariant done MethodTable.Unique (initial_unique known start)
-    fun _ _ _ _ _ ok _ => ok.replace _ _
+    fun _ _ _ _ ok _ => ok.replace _ _
 
 theorem link_names (done : link p scope [] = .ok methods) (lex : scope.Lexical raw) :
     methods.map Prod.fst ⊆ scope.procs.map Proc.name := by
   refine link_invariant done (fun rows => rows.map Prod.fst ⊆ scope.procs.map Proc.name) ?_ ?_
   · simp only [List.nil_append,signature_keys]
     exact (List.Sublist.map _ List.filter_sublist).subset
-  · intro table origin name q impls inv present n hn
+  · intro table b q impls inv present n hn
     rcases List.mem_cons.mp hn with rfl | other
-    · exact List.mem_map.mpr ⟨q,lex.resolves present,rfl⟩
+    · apply List.mem_map.mpr
+      refine ⟨q,?_,rfl⟩
+      unfold ProcedureScope.resolveBinding at present
+      split at present
+      · exact lex.resolves present
+      · rcases (ProcedureScope.resolveAt_private present).2.2 with own | linked
+        · exact lex.resolves own
+        · exact linked.1
     · exact inv ((List.Sublist.map _ List.filter_sublist).subset other)
 
 theorem inherit_methods : (Methods.inheritPromises p).methods = p.methods := by

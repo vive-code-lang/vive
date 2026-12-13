@@ -129,7 +129,10 @@ private theorem declaration (run : FileNames.linkDeclaration names calls d = .ok
   obtain ⟨q,updated,run⟩ := Result.bind_ok run
   obtain ⟨form,original,file,number,name,sig⟩ := callback updated
   split at run
-  case' isFalse => obtain ⟨sites,_,run⟩ := Result.bind_ok run
+  case' isFalse =>
+    split at run
+    case' isTrue => obtain ⟨_,_,run⟩ := Result.bind_ok run
+    all_goals obtain ⟨sites,_,run⟩ := Result.bind_ok run
   all_goals
     obtain ⟨lines,bound,run⟩ := Result.bind_ok run
     have kept : Matches Row d.body.toList lines.toList := by

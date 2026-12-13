@@ -20,7 +20,7 @@ def NominalSite (g : Rules) (text : String) (file : Option String) (m : Module) 
 
 def BindingSite (g : Rules) (text : String) (file : Option String) (m : Module) (b : MethodBinding) :=
   ∃ d ∈ m.declarations.toList, ∃ row scope, Here text file d row ∧
-    Physical.Bindings.Binding scope (m.file.getD "") (locatedLine (m.file.getD "") d.header) b ∧
+    Physical.Bindings.Binding scope (m.file.getD "") (Vive.Frontend.locatedBinding (m.file.getD "") d) b ∧
     Accepts g (.ref "storage-binding") (written row ++ ["\n"])
 
 def ByteSite (g : Rules) (text : String) (file : Option String) (m : Module) (out : ByteFields) :=

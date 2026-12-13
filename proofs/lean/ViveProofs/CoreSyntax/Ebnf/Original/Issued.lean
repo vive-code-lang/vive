@@ -17,7 +17,7 @@ structure Issued (g : Grammar.Rules) (ds : SourceDeclarations) (out : Checked) (
     ∃ item ∈ out.records, ∃ scope, Physical.Nominal.Produced scope path (Vive.Frontend.locatedRecord path d) item ∧
       Written g Nominal.nominal (written row ++ ["\n"])
   binding : d.header.words.head? = some "bind" →
-    ∃ b ∈ ds.program.bindings, ∃ scope, Physical.Bindings.Binding scope path (locatedLine path d.header) b ∧
+    ∃ b ∈ ds.program.bindings, ∃ scope, Physical.Bindings.Binding scope path (Vive.Frontend.locatedBinding path d) b ∧
       Accepts g (.ref "storage-binding") (written row ++ ["\n"])
   bytes : d.header.words.head? = some "bytefields" →
     ∃ layout ∈ ds.byteLayouts, ByteRules.Checked g (written row) layout
@@ -38,6 +38,7 @@ theorem issued (r : Reference md) (typed : declarations modules = .ok ds)
     exact ⟨item,perm.symm.subset in_,scope,from_,syntax_⟩
   · intro tag
     obtain ⟨scope,all⟩ := Physical.Bindings.collected typed
+    let line := Vive.Frontend.locatedBinding path d
     have member : (path,line) ∈ Physical.Bindings.sourceRows modules := List.mem_flatMap.mpr
       ⟨m,unit,List.mem_map.mpr ⟨line,Linked.RowKind.binding.member.mpr ⟨d,mem,tag,rfl⟩,rfl⟩⟩
     obtain ⟨b,found,read⟩ := all.left member

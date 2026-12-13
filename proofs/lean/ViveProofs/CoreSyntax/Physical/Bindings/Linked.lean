@@ -6,7 +6,8 @@ import ViveProofs.CoreSyntax.Linked.Source
 /-! The linked method binding list corresponds pointwise to the
     authored headers and their declaring module identities. -/
 namespace ViveProofs.CoreSyntax.Physical.Bindings
-open Vive.Core (TypeScope MethodBinding Line)
+open Vive.Core (TypeScope MethodBinding)
+open Vive.Frontend (BindingHeader locatedBinding)
 open Vive.Source (Module Declaration)
 open Vive.Frontend (Inputs parseModule readBinding readBindings declarations locatedLine)
 open Linked (RowKind Plan)
@@ -15,7 +16,7 @@ open Types (Each each_iff)
 def inputRows (fs : List Inputs) := fs.flatMap fun f => f.bindings.toList.map (f.path,·)
 def sourceRows (ms : List Module) := ms.flatMap fun m => (RowKind.binding.lines m).map (m.file.getD "",·)
 
-def Collection (scope : TypeScope) := Each fun (r : String × Line) => Binding scope r.1 r.2
+def Collection (scope : TypeScope) := Each fun (r : String × BindingHeader) => Binding scope r.1 r.2
 
 private theorem source_rows {ms : List Module} (ok : ms.mapM parseModule = .ok fs) :
     inputRows fs = sourceRows ms :=
@@ -45,7 +46,7 @@ theorem collected (h : declarations modules = .ok out) :
 
 def Source (scope : TypeScope) (ms : List Module) (out : MethodBinding) :=
   ∃ m ∈ ms, ∃ d ∈ m.declarations.toList,
-    Binding scope (m.file.getD "") (locatedLine (m.file.getD "") d.header) out
+    Binding scope (m.file.getD "") (locatedBinding (m.file.getD "") d) out
 
 theorem Collection.member (h : Collection scope (sourceRows ms) bs) : b ∈ bs ↔ Source scope ms b := by
   constructor
@@ -57,7 +58,7 @@ theorem Collection.member (h : Collection scope (sourceRows ms) bs) : b ∈ bs �
     exact ⟨m,unit_,d,in_,read⟩
   · rintro ⟨m,mem,d,member,decl⟩
     let path := m.file.getD ""
-    let ln := locatedLine path d.header
+    let ln := locatedBinding path d
     have tag : d.header.words.head? = some "bind" := by
       obtain ⟨_,_,_,_,words,_⟩ := decl
       exact congrArg List.head? words

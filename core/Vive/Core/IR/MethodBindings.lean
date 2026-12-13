@@ -11,7 +11,11 @@ structure MethodBinding where
   /-- An interface impl may bind a nominal constructor's parameters. -/
   params : List String := []
   target : String
+  /-- The module that owns this implementation, independently of where
+      a template selected a private method or worker. -/
   origin : String
+  methodIssuer? : Option String := none
+  targetIssuer? : Option String := none
   location : String
   deriving Repr, Inhabited
 

@@ -13,6 +13,12 @@ open Vive.Core.Syntax (RawProc)
 structure RecordHeader extends Line where
   emptyValue? : Option (List (String × Int)) := none
 
+structure BindingHeader extends Line where
+  methodIssuer? : Option String := none
+  targetIssuer? : Option String := none
+
+instance : Coe Line BindingHeader := ⟨fun toLine => {toLine}⟩
+
 structure Inputs where
   path : String
   dependencies : List String := []
@@ -23,7 +29,7 @@ structure Inputs where
   byteFields : Array Line := #[]
   records : Array RecordHeader := #[]
   procs : Array RawProc := #[]
-  bindings : Array Line := #[]
+  bindings : Array BindingHeader := #[]
   deriving Inhabited
 
 /-- Attach the authored file and line to a Core instruction. The
@@ -37,6 +43,10 @@ def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
 def locatedRecord (path : String) (d : Vive.Source.Declaration) : RecordHeader :=
   {toLine := locatedHeader path d, emptyValue? := d.emptyValue?.map Prod.snd}
 
+def locatedBinding (path : String) (d : Vive.Source.Declaration) : BindingHeader :=
+  let issuer? := fun i => d.callSites.findSome? fun (j,file) => if i == j then some file else none
+  {toLine := locatedLine path d.header,methodIssuer? := issuer? 1,targetIssuer? := issuer? 2}
+
 namespace Inputs
 
 inductive Item where
@@ -46,7 +56,7 @@ inductive Item where
   | byteFields (line : Line)
   | record (line : RecordHeader)
   | proc (raw : RawProc)
-  | binding (line : Line)
+  | binding (line : BindingHeader)
 
 /-- A renamed implementation keeps the interface labels. A qualified role
     expands its public path even if its implementation uses a flat slot. -/
@@ -115,7 +125,7 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
   | ["import", dep] => importItem loc dep
   | "type" :: _ | "domain" :: _ => return .alias ln
   | "bytefields" :: _ => return .byteFields ln
-  | "bind" :: _ => return .binding ln
+  | "bind" :: _ => return .binding (locatedBinding path d)
   | _ => return .proc (← worker path d)
 
 def append (doc : Inputs) : Item → Inputs

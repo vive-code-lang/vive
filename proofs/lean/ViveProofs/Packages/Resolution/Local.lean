@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Resolution.Installation
+import Vive.Core.SourceScope.Visibility
 
 /-! Every new implementation installed by method linking has an exact
     lexical derivation from one checked source binding. Every input
@@ -9,14 +10,26 @@ open Vive.Core Methods
 
 structure Authorizes (records : List Record) (scope : ProcedureScope) (b : MethodBinding)
     (name : String) (item : Binding) (m dest : Proc) : Prop where
-  method : scope.resolve b.origin b.method = .ok m
+  method : scope.resolveBinding b.origin b.method b.methodIssuer? = .ok m
   name : m.name = name
-  target : scope.resolve b.origin b.target = .ok dest
+  target : scope.resolveBinding b.origin b.target b.targetIssuer? = .ok dest
   arguments : ∃ receiver, OpenArguments b m receiver
   owner : CanBind records b m
   frame : Fits records b m dest
   access : ReadOnly m dest
   entry : Supplies b dest item
+
+/-- Private operands remain local to their own issuing files even
+    when the implementation belongs to a third module. -/
+theorem Authorizes.issued (h : Authorizes records scope b key item m dest) :
+    (∀ f, b.methodIssuer? = some f → m.origin = f ∧ m.isPrivate) ∧
+    (∀ f, b.targetIssuer? = some f → dest.origin = f ∧ dest.isPrivate) := by
+  have bound {n issuer q f} (read : scope.resolveBinding b.origin n issuer = .ok q)
+      (selected : issuer = some f) : q.origin = f ∧ q.isPrivate := by
+    rw [selected] at read
+    obtain ⟨origin,hidden,_⟩ := ProcedureScope.resolveAt_private (site := b.origin) read
+    exact ⟨origin,hidden⟩
+  exact ⟨fun _ => bound h.method,fun _ => bound h.target⟩
 
 def Local (p : Program) (scope : ProcedureScope) (b : MethodBinding) (name : String) (item : Binding) :=
   ∃ m dest, Authorizes p.records scope b name item m dest
@@ -45,7 +58,7 @@ theorem Local.nonempty (h : Local p scope b n (.tuple ts t)) : ts ≠ [] := by
     simp [empty,fixed] at arity
     exact need (List.length_eq_zero_iff.mp arity.symm)
 
-private theorem bind_local {p : Program} (found : scope.resolve b.origin b.method = .ok m)
+private theorem bind_local {p : Program} (found : scope.resolveBinding b.origin b.method b.methodIssuer? = .ok m)
     (hit : bindImplementation (RecordIndex.prepare p.records) scope tab b m = .ok item) :
     Local p scope b m.name item ∧ ∀ asked,
       Offered (Binding.insert (tab.row m) item) asked ↔ asked = item ∨ Offered (get tab.rows.table m.name) asked := by

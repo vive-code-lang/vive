@@ -135,6 +135,13 @@ def ProcedureScope.resolveAt (s : ProcedureScope) (site : LayoutSite) (issuedIn 
     | some q => .ok q
     | none => .error s!"unknown private procedure '{name}' in {file}"
 
+/-- An expanded template can name a private worker in the issuing file.
+    Ordinary binding operands resolve in the implementing module. -/
+def ProcedureScope.resolveBinding (s : ProcedureScope) (origin name : String) (issuer? : Option String) :=
+  match issuer? with
+  | none => s.resolve origin name
+  | some file => s.resolveAt origin (some file) name
+
 /-- A bare statement can spell a built-in operation and a private procedure.
     Only look for the latter when explaining a failed instruction. -/
 def Check.atStatement (scope : ProcedureScope) (origin : String) (line : Line) (r : Result α) : Result α :=

@@ -107,8 +107,8 @@ theorem edit_cause (h : forEdit records scope n stem d state line = .error msg) 
   · contradiction
 
 def BindingIssue (scope : ProcedureScope) (b : MethodBinding) (msg : String) :=
-  scope.resolve b.origin b.method = .error msg ∨
-    ∃ d, scope.resolve b.origin b.method = .ok d ∧ children d ≠ [] ∧ scope.resolve b.origin b.target = .error msg
+  scope.resolveBinding b.origin b.method b.methodIssuer? = .error msg ∨
+    ∃ d, scope.resolveBinding b.origin b.method b.methodIssuer? = .ok d ∧ children d ≠ [] ∧ scope.resolveBinding b.origin b.target b.targetIssuer? = .error msg
 
 theorem binding_cause (h : boundTargets scope b = .error msg) : BindingIssue scope b msg := by
   simp only [boundTargets,pure_bind] at h

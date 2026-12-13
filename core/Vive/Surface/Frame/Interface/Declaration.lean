@@ -70,8 +70,9 @@ def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : 
 def assignment (file : Option String) : Parse Source.Line := do
   let name ← Surface.declaredName
   Surface.expect "="
+  let worker ← Surface.peek
   let target ← parseWord ["<line>"]
-  return declarationLine file name [name.text,target]
+  return declarationLine file worker [name.text,target]
 
 /-- Resolve associated arguments and the receiver where they were written.
     The contract itself belongs to the method namespace. -/

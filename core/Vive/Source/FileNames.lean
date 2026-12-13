@@ -109,6 +109,11 @@ def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : D
   let d ← d.mapCallback (bindTarget calls d.header (resolve d.header))
   let mut callSites := d.callSites
   unless calls.privateCalls.isEmpty && calls.tables.privateOrigins.isEmpty do
+    if d.words.head? == some "bind" then
+      for i in Targets.indices d.words do
+        let some operand := d.words[i]? | continue
+        let some (_,file) := privateTarget? calls (Targets.name operand) | continue
+        callSites := callSites.push (i,file)
     for h : i in [0:d.body.size] do
       let some (_,file) := (Targets.ofInstruction d.body[i].content).findSome? (privateTarget? calls) | continue
       callSites := callSites.push (i,file)

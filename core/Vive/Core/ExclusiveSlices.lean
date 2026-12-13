@@ -138,9 +138,9 @@ def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTarget
   discover procs {} (fun d => pairOperands? (children d)) (pairRequest scope)
 
 def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List String) := do
-  let generic ← scope.resolve b.origin b.method "procedure"
+  let generic ← scope.resolveBinding b.origin b.method b.methodIssuer?
   if (children generic).isEmpty then return []
-  return [generic.name, (← scope.resolve b.origin b.target).name]
+  return [generic.name, (← scope.resolveBinding b.origin b.target b.targetIssuer?).name]
 
 private def pairForms (nestedSplits ranges : Bool) : List PairForm :=
   let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []

@@ -95,7 +95,8 @@ structure Declaration where
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none
-  /-- Body positions at which a template issued a call to its own private helper. -/
+  /-- Issuing files of private workers in an expansion. For a procedure the
+      key is a body position. For a binding it is the target operand index. -/
   callSites : Array (Nat × String) := #[]
   deriving Inhabited
 

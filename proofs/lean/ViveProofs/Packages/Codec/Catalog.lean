@@ -8,6 +8,8 @@ abbrev Image := Vive.Compiler.Package.Unit
 
 instance : Roundtrip ResidentCall := ⟨fun x => by restore_fields⟩
 instance : Roundtrip InterfaceImpl := ⟨fun x => by restore_fields⟩
+attribute [local simp] lookup_optional optional_default List.lookup_append
+
 instance : Roundtrip MethodBinding := ⟨fun x => by restore_fields⟩
 instance : Roundtrip ProcedureBindings := ⟨fun x => by restore_fields⟩
 

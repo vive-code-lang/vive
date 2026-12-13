@@ -283,11 +283,14 @@ pub fn sum_pair(x:word):word
 
 def typed_closure_scopes(work):
     provider = work / "firm.vive"
-    provider.write_text("""pub interface Read
+    provider.write_text("""interface Read
   fn get(self:&Self) -> value:u8
+fn adjust(n:&word):word => 5
 pub family Declare
   pub interface Read
     fn get(self:&Self) -> value:word
+  impl Read for word
+    get = adjust
   pub fn own(x:word):word
     using task:Read := fn
       return x
@@ -300,15 +303,21 @@ pub fragment Observe(place dst) local task
     client = work / "read.vive"
     client.write_text("""import firm (Declare, Observe)
 instantiate Declare
+fn adjust(n:&word):word => 9
 pub fn exercise(x:word):word
   value := x
   expand Observe(value)
-  return value +% own(x)?
+  return value +% own(x)? +% Read.get(&x)?
 """)
-    run_native_and_reference(work, client, "exercise", [(257, 258)])
-    provider.write_text(provider.read_text().replace("interface Read", "interface Other", 1))
-    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
-    assert error.returncode == 1 and "unknown interface 'Read'" in error.stderr, error
+    run_native_and_reference(work, client, "exercise", [(257, 263)])
+    source = provider.read_text()
+    for site, message in [
+        ("interface Read", "unknown interface 'Read'"),
+        ("fn adjust", "'adjust' is not in the template"),
+    ]:
+        provider.write_text(source.replace(site, site + "Other", 1))
+        error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+        assert error.returncode == 1 and message in error.stderr, error
 
 
 def typed_instance_scopes(work):

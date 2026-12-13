@@ -13,7 +13,7 @@ open Data (declarationLine)
 
 def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
   ∃ name v, LocatedName s name v ∧ (token v).text = "=" ∧
-    ∃ target, Operand ["<line>"] (advance v) target t ∧ declarationLine file name [name.text,target] = value
+    ∃ target, Operand ["<line>"] (advance v) target t ∧ declarationLine file (token (advance v)) [name.text,target] = value
 
 theorem assignment_iff : Reads (Interface.assignment file) s value t ↔ Assignment file s value t := by
   simp [Interface.assignment,Assignment,←locatedName_iff,Operands.operand_iff,and_assoc,exists_and_left]

@@ -85,7 +85,9 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
-    else Surface.Frame.elaborateDeclaration ctx.calls state.blocks.shapes d
+    else
+      let calls := if d.words.head? == some "impl" then Surface.Frame.Logical.bodyCalls ctx.calls ctx.sites else ctx.calls
+      Surface.Frame.elaborateDeclaration calls state.blocks.shapes d
   return state.append ds
 
 /-- A raw instruction in a family has the same operand origins as an

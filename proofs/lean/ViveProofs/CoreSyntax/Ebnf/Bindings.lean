@@ -29,14 +29,14 @@ theorem binding_form (link : MethodRules g) :
     exact ⟨_,rfl,[a],[b,"\n"],rfl,⟨a,rfl,x⟩,[b],["\n"],rfl,⟨b,rfl,y⟩,rfl⟩
 
 theorem bound (link : MethodRules g) (ok : Binding scope path ln result) :
-    Accepts g (ref "storage-binding") (ln.words ++ ["\n"]) := by
+    Accepts g (ref "storage-binding") (ln.toLine.words ++ ["\n"]) := by
   obtain ⟨app,impl,_,_,words,args,_,decl,_⟩ := ok
   rw [words,link.binding_form]
   exact ⟨app,impl,rfl,.inl ⟨_,_,args⟩,.inr ⟨_,decl⟩⟩
 
 theorem binding_iff (link : MethodRules g) (scope : Vive.Core.TypeScope) :
     Vive.Frontend.readBinding scope.resolve path ln = .ok out ↔
-      Accepts g (ref "storage-binding") (ln.words ++ ["\n"]) ∧ Binding scope path ln out := by
+      Accepts g (ref "storage-binding") (ln.toLine.words ++ ["\n"]) ∧ Binding scope path ln out := by
   rw [Physical.Bindings.binding_iff scope]
   exact ⟨fun h => ⟨link.bound h,h⟩, And.right⟩
 

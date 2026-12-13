@@ -46,13 +46,17 @@ def binding (site : Source.Line) (method : String) (types : List String) (target
     Source.Declaration :=
   {header := {site with content := ["bind",applied method types,target]}}
 
-private def bindImpl (d : Source.Declaration) (name receiver : String)
+private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver : String)
     (args params : List String) (c : Contract) : Except String (Array Source.Declaration) := do
   let mut entries : Std.HashMap String (Source.Line × String) := {}
   for site in d.body do
     let [member,target] := site.words | site.problem "expected a method binding"
     if entries.contains member then site.problem s!"duplicate implementation member '{member}'"
     unless (c.methods.lookup member).isSome do site.problem s!"unknown method '{name}.{member}'"
+    let token := (Site.atPosition site.number site.column).token target
+    let target ← match calls.definitionTarget? "" token with
+      | .ok name => pure (name.getD target)
+      | .error why => site.problem why
     entries := entries.insert member (site,target)
   c.methods.toArray.mapM fun (member,_) => do
     let some (site,target) := entries[member]? | d.header.problem s!"missing implementation of '{name}.{member}'"
@@ -155,7 +159,7 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
     return #[decl]
   | "impl" :: spec :: receiver :: params =>
     let (name,args,c) ← specialized calls d.header spec
-    if !d.body.isEmpty then return ← bindImpl d name receiver args params c
+    if !d.body.isEmpty then return ← bindImpl calls d name receiver args params c
     let cases ← alternatives calls d.header receiver params
     let mut result := #[]
     for (member,call) in c.methods do

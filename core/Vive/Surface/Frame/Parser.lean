@@ -96,27 +96,6 @@ def callTarget (name : String) : Compile String := do
   if let some key := missing then rememberMiss key
   return target
 
-/-- Template arguments use their original lexical scope after substitution.
-    Literal applications use only the definition's bindings. -/
-def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token) : Except String (Option String) := do
-  let some owner := s.owner? t.toSite | return none
-  let some scope := s.scopeOf? owner | return none
-  let name := Source.Targets.name t.text
-  -- Members generated together belong to this instantiation. An unrelated
-  -- declaration in the caller cannot supply a missing literal helper.
-  let member := if name.startsWith qualifier then name else qualifier ++ name
-  let member := (s.memberTarget? member).getD member
-  if s.issued member owner then
-    return some (s.nominals.call (member ++ t.text.drop name.length))
-  let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
-  let target ← match scope.procedures[name]? <|> member? with
-    | some key => pure (Source.Targets.bound key)
-    | none =>
-      if let some id := scope.nominals[name]? then pure id
-      else if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
-      else pure name
-  return some (s.nominals.call (target ++ t.text.drop name.length))
-
 /-- Mark intrinsic names in the same lexical scope as ordinary calls.
     Literal extrema can inherit a width only when no declaration owns the name. -/
 def CodeSymbols.valueNames? (members : CodeSymbols) (shapes : RecordShapes) (calls : Callables)

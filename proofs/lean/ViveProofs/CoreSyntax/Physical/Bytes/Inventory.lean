@@ -11,7 +11,7 @@ open Vive.Frontend.Inputs (classify)
 open Linked (RowKind)
 
 abbrev original := RowKind.fields.original
-abbrev lines := RowKind.fields.lines
+abbrev lines : Module → List Line := RowKind.fields.lines
 
 theorem byte_item_iff : classify path d = .ok (.byteFields ln) ↔
     d.header.words.head? = some "bytefields" ∧ locatedLine path d.header = ln := RowKind.fields.classify_iff

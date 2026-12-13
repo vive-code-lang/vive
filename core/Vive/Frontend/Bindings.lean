@@ -16,12 +16,13 @@ def bindingArguments (args : List String) : Result (List String × Nat) := do
     return ([receiver], rest.length)
   return (args, 0)
 
-def readBinding (resolve : Resolve) (origin : String) (line : Line) : Result MethodBinding := problemAt line.location do
-  let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
+def readBinding (resolve : Resolve) (origin : String) (line : BindingHeader) : Result MethodBinding := problemAt line.location do
+  let ["bind", spec, target] := line.toLine.words | throw "expected 'bind method<T,...> implementation'"
   let (method, args) ← nameArg spec
   let (concrete, openArity) ← bindingArguments args
   let (target,params) ← declaredName target
-  return {method, types := ← concrete.mapM (resolve params), openArity, target, params, origin, location := line.location}
+  return {method, types := ← concrete.mapM (resolve params), openArity, target, params, origin,
+          methodIssuer? := line.methodIssuer?, targetIssuer? := line.targetIssuer?, location := line.location}
 
 def readBindings (resolve : Resolve) (files : List Inputs) : Result (List MethodBinding) :=
   files.flatMapM fun f => f.bindings.toList.mapM (readBinding resolve f.path)
