@@ -91,6 +91,7 @@ def member_values():
     ])
     yield Probe('sampled', [u64, u64], u64, [(3, 0, 34), (3, 1, 34)])
     yield Probe('byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
+    yield Probe('signed_byte', [i8], u64, [(-1, 0), (65, 1)])
     yield Probe('compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
     yield Probe('above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
 
@@ -149,7 +150,7 @@ def random_words():
     yield Probe('splitmix64_mix', [u64], u64, [
         (0, 0), (0x9e3779b97f4a7c15, 0xe220a8397b1dcdaf),
         (2**64 - 1, 0xb4d055fcf2cbbd7b), (0x0123456789abcdef, 0xb2c058e4ebb5112c),
-    ])
+    ], CORE / 'std/splitmix64.vive')
     # Random123 v1.14.0 tests/kat_vectors, philox4x32 10.
     yield Probe('philox_matches', [u64]*7, u64, [
         (0, 0, 0,

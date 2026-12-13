@@ -1,9 +1,10 @@
-import ../../../std/bit_unpack.vive
-import ../../../std/bitmap.vive
+import std.bit_unpack (StrideFields)
+import std.bitmap (BitmapStridedWords)
 places: word
 
-fn list_strided_masks edit out:mutview<word>, first count stride limit:word
-  used = 0
+pub fn list_strided_masks edit out:mutview<word>, first count stride limit:word
+  let i mask:word
+  used := 0
   expand BitmapStridedWords first count stride i mask
     out[2 * used] = i
     out[2 * used + 1] = mask
@@ -11,7 +12,7 @@ fn list_strided_masks edit out:mutview<word>, first count stride limit:word
     if used == limit then break
 
 static for carrier in [word u32 u16 u8]
-  fn strided_{carrier} input width stride kept packing:word =>
-    value = input
+  pub fn strided_{carrier}(input width stride kept packing:word):word
+    value := input
     expand StrideFields value width stride packing carrier kept
-    value
+    return value

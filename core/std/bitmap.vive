@@ -10,6 +10,7 @@ pub fragment BitmapEdges first:word stop:word syntax left syntax right syntax he
 # Visit each intersected word of [first, stop) in increasing order.
 pub fragment BitmapWords first:word stop:word syntax index syntax mask local left right head tail
   if first < stop
+    let left right head tail:word
     expand BitmapEdges ..
     for index in left..(right + 1)
       mask = if index == right then head & tail else head
@@ -21,25 +22,26 @@ pub fragment BitmapWords first:word stop:word syntax index syntax mask local lef
 # word.max refuses after the body has seen all earlier masks. An early exit
 # ends the unsigned progression at the current word.
 pub fragment BitmapStridedWords first:word count:word stride:word syntax index syntax mask local ..
-  at remaining gap = first count stride
-  if !gap
-    remaining = min(1 remaining)
+  at, remaining, gap := first, count, stride
+  if gap == 0
+    remaining = min(1, remaining)
     gap = 1
-  pattern = 1
-  shift = gap
+  pattern := 1
+  shift := gap
   while shift < 64
     pattern |= pattern <<% shift
     shift *= 2
   # In later words the first selected bit lies less than gap from the
   # boundary. One extra cell fits when that bit lies within the remainder.
-  whole tail = 64 / gap, 64 % gap
+  whole, tail := 64 / gap, 64 % gap
+  let capacity:word
   expand ClipBlock capacity at gap 64 remaining
-  advance = 0
-  while remaining
+  advance := 0
+  while remaining != 0
     guard advance <= word.max - at
     at += advance
-    take = min(remaining capacity)
-    last = (take - 1) * gap
+    take := min(remaining, capacity)
+    last := (take - 1) * gap
     index = at / 64
     mask = ((word.max >> (63 - last)) & pattern) <<% (at & 63)
     advance = take * gap
@@ -50,9 +52,10 @@ pub fragment BitmapStridedWords first:word count:word stride:word syntax index s
 # Fill [first, stop) in increasing word order. Only the ends need a read.
 pub fragment BitmapAssign syntax cells first:word stop:word value:word local left right head tail fill k
   if first < stop
+    let left right head tail:word
     expand BitmapEdges ..
     if left == right then head &= tail
-    fill = if value then word.max else 0
+    fill := if value != 0 then word.max else 0
     cells[left] = (cells[left] & ~head) | (head & fill)
     if left != right
       for k in (left + 1)..right
@@ -65,12 +68,13 @@ pub fragment BitmapAssign syntax cells first:word stop:word value:word local lef
 pub fragment BitmapHas syntax cells first:word stop:word value:word syntax found local left right head tail reject i
   found = 0
   if first < stop
+    let left right head tail:word
     expand BitmapEdges ..
-    reject = if value then 0 else word.max
+    reject := if value != 0 then 0 else word.max
     if left == right then found = ((cells[left] ^ reject) & head & tail) != 0
     else
-      found = ((cells[left] ^ reject) & head) || ((cells[right] ^ reject) & tail)
-      if !found
+      found = ((cells[left] ^ reject) & head) != 0 || ((cells[right] ^ reject) & tail) != 0
+      if found == 0
         for i in (left + 1)..right
           if cells[i] != reject
             found = 1
@@ -79,8 +83,7 @@ pub fragment BitmapHas syntax cells first:word stop:word value:word syntax found
 # At the loop head, done + size copies are covered, starting with the original.
 # Each shift adds at most that many and stops at count.
 pub fragment CoverShifts count:word step:word syntax shift local done size
-  let done size:word
-  done size = 0, 1
+  done, size := 0, 1
   while done + size < count
     done += size
     size = min(done, count - done)
@@ -89,15 +92,15 @@ pub fragment CoverShifts count:word step:word syntax shift local done size
 
 # Observe the old bit, then mark it only when the body falls through.
 pub fragment BitmapMark syntax cells bit:word syntax present local width slot mask
-  width = cells.stride * 8
-  slot mask = bit / width, 1 << (bit % width)
+  width := cells.stride * 8
+  slot, mask := bit / width, 1 << (bit % width)
   present = (cells[slot] & mask) != 0
   ..body
   cells[slot] |= mask
 
 # Set the indexed bit, discarding its previous value.
 pub fragment BitmapSet syntax cells syntax index
-  _ = cells.bitmap_exchange(index, 1)?
+  bitmap_exchange(edit cells, index, 1)?
 
 # A fixed set shares its word representation with the bitmap operations.
 pub family WordBitmap Shape count test intersect
@@ -107,7 +110,7 @@ pub family WordBitmap Shape count test intersect
 
   pub fn intersect left:&Shape right:Shape
     for a b in left right over ..left.len
-      if a & b return
+      if a & b != 0 return
     fail
 
 namespace bitmap

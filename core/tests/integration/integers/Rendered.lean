@@ -66,13 +66,15 @@ private def widthCase : IO Unit := do
     throw (IO.userError "incorrect EBML marker or width")
   let .returned false _ := run 50 7 | throw (IO.userError "expected width refusal")
 
-private def optimizedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
+private def certifiedCase (path name : String) (cases_ : List (Int × Int × Option Int)) : IO Unit := do
   let source ← Vive.Compiler.load path
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)
   let l ← IO.ofExcept (Lowering.prepare graph name "" false)
-  let .optimized v ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
-    | throw (IO.userError "expected optimizer and C certificates")
-  for (x,y,out) in cases_ do worker v.chain.image x y out
+  let proof ← IO.ofExcept (Vive.Compiler.Rendered.verify graph l name)
+  for (x,y,out) in cases_ do
+    match proof with
+    | .direct v => worker v.image x y out
+    | .optimized v => worker v.chain.image x y out
 
 private def divisionCase : IO Unit := do
   let (proc,w,text) ← readImage "bench/word-division/divide.vive" "divide"
@@ -112,7 +114,7 @@ private def selectionCase : IO Unit := do
 -- The alternate edge still enters the high assignment directly.
 private def literalCase : IO Unit := do
   let path := "bench/optimizer/literal-branches/branches.vive"
-  optimizedCase path "combined" [(0,1,some 222),(42,0,some 111),(0,42,some 111)]
+  certifiedCase path "combined" [(0,1,some 222),(42,0,some 111),(0,42,some 111)]
   let (q,w,text) ← readImage path "joined"
   for (x,y,bypass,expected) in [(0,1,0,7),(0,0,0,2^63+7),(0,1,1,2^63+7)] do
     let .returned true dest := runWorker text w.address w.blocks.length (w.storage [x,y,bypass])
@@ -147,7 +149,7 @@ private def resultTable : IO Unit := do
     let arms := rows.map fun (k,x,y) => s!"    {k} => return {x}, {y}\n"
     let fallback := otherwise?.elim "fail" fun (x,y) => s!"return {x}, {y}"
     let source ← IO.ofExcept (Vive.Compiler.fromSource
-      ("fn decoder(key:word) -> x y:word\n  match key\n" ++ String.join arms ++ s!"    _ => {fallback}\n"))
+      ("pub fn decoder(key:word) -> x y:word\n  match key\n" ++ String.join arms ++ s!"    _ => {fallback}\n"))
     let (g,_) ← IO.ofExcept (source.prepareRoots "decoder")
     let l ← IO.ofExcept (Lowering.prepare g "decoder" "" false)
     let some mode := Vive.Compiler.Rendered.Groups.Mode.fused? l.graph | throw (IO.userError "expected a packed decoder")
@@ -178,7 +180,7 @@ private def sharedResultTail : IO Unit := do
       let miss := if i == 7 then "miss" else s!"test{i+1}"
       s!"test{i}:\n  eq key {i} -> hit{i} {miss}\nhit{i}:\n{arm}  jump shared\n"
     let init := if privateWrites then "" else "  set x 1\n"
-    let text := "proc decoder in key:word x?:word y?:word ok = x y err =\n  jump test0\n" ++
+    let text := "pub proc decoder in key:word x?:word y?:word ok = x y err =\n  jump test0\n" ++
       String.join tests ++ s!"shared:\n{init}  set y 17\n  return ok\nmiss:\n  return err\nend\n"
     let g ← IO.ofExcept (Vive.Compiler.fromSource text)
     let some q := g.findProc? "decoder" | throw (IO.userError "missing shared-tail decoder")
@@ -187,7 +189,7 @@ private def sharedResultTail : IO Unit := do
       throw (IO.userError "the shared assignments must stay in the continuation")
   let tests := (List.range 6).map fun i =>
     s!"test{i}:\n  eq key {i} -> arm{i % 2} test{i+1}\n"
-  let text := "proc grouped in key:word bypass:word x?:word ok = x err =\n  eq bypass 1 -> arm1 test0\n" ++ String.join tests ++
+  let text := "pub proc grouped in key:word bypass:word x?:word ok = x err =\n  eq bypass 1 -> arm1 test0\n" ++ String.join tests ++
     "test6:\n  return err\narm0:\n  set x 7\n  return ok\narm1:\n  set x 2\n  return ok\nend\n"
   let g ← IO.ofExcept (Vive.Compiler.fromSource text)
   let l ← IO.ofExcept (Lowering.prepare g "grouped" "" false)
@@ -218,7 +220,7 @@ private def pairedCase : IO Unit := do
 private def specializedCase : IO Unit := do
   let compile := fun (flag : Nat) => do
     let text := "places: word\nfn spend(mode, edit n)\n  guard mode == 0\n  while 0 < n\n    n -%= 1\n" ++
-      "fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
+      "pub fn outer(edit n)\n  spend(" ++ toString flag ++ ", edit n)?\n"
     let raw ← Vive.Compiler.fromSource text
     let (g,_) ← raw.prepareRoots "outer"
     -- Keep the branch in the worker so the interval checker must justify it.
@@ -249,8 +251,8 @@ private def specializedCase : IO Unit := do
     throw (IO.userError "accepted a helper specialized for a different caller")
 
 private def earlyExit : IO Unit := do
-  let program := "module counter; pub domain Count=0..18446744073709551615;\n" ++
-    "pub short(n:Count)->Count {seen:Count:=0;for i in 0..n {seen=seen+1;if i==2 {break;}}return seen;}"
+  let program := "pub fn short [trap](n:word):word\n" ++
+    "  seen := 0\n  for i in 0..n\n    seen += 1\n    if i == 2 break\n  return seen\n"
   let raw ← IO.ofExcept (Vive.Compiler.fromSource program)
   let (g,_) ← IO.ofExcept (raw.prepareRoots "short")
   let l ← IO.ofExcept (Lowering.prepare g "short" "" false)
@@ -321,7 +323,7 @@ private def countCase : IO Unit := do
 
 -- Averaging within each byte rounds up in both helper bodies.
 private def packedCase : IO Unit := do
-  let text := "places: word\nfn run a b -> value\n  value = lane.avg_up(a,b,8)\n"
+  let text := "places: word\npub fn run a b -> value\n  value = lane.avg_up(a,b,8)\n"
   let graph ← IO.ofExcept (Vive.Compiler.fromSource text)
   let l ← IO.ofExcept (Lowering.prepare graph "run" "packed_" false)
   let unit ← IO.ofExcept l.render
@@ -410,10 +412,10 @@ def main : IO Unit := do
   sharedResultTail
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
-  optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]
-  optimizedCase path "remainder" [(23,4,some 3),(1,0,none)]
-  optimizedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
-  optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
+  certifiedCase path "quotient" [(23,4,some 5),(1,0,none)]
+  certifiedCase path "remainder" [(23,4,some 3),(1,0,none)]
+  certifiedCase "std/slice_chunks_mut.vive" "last_chunk_start" [(8,3,some 5),(2,3,none)]
+  certifiedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
   widthCase
   let files ← Vive.Source.loadRoots ["tests/integration/integers/kernels.vive",

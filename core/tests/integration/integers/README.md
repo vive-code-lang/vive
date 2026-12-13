@@ -3,10 +3,10 @@
 Use a range to say which values are legal. Add a width when an interface requires a particular representation. In the [update fixture](kernels.vive), both types accept values from −40 through 100, inclusive. A `Score` field occupies one byte and a `WideScore` field occupies four.
 
 ```vive
-type Score = range<-40,100>
-type WideScore = range<-40,100,i32>
+pub type Score = range<-40,100>
+pub type WideScore = range<-40,100,i32>
 
-fn update(x delta:Score) -> result:WideScore = x + delta
+pub fn update(x delta:Score) -> result:WideScore => x + delta
 ```
 
 For a Boolean procedure argument, pass `true` or `false`. The external
@@ -57,7 +57,7 @@ The fixed-width types are `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64` and `i64
 | `<<%`, `>>%` | Reduce the shift count modulo the data width. |
 
 A logical shift accepts a count of any integer type. For example,
-`fn shift(x:u8, k:word) -> u8 = x >> k` refuses when `k` is 256.
+`fn shift(x:u8, k:word):u8 => x >> k` refuses when `k` is 256.
 Both `x >>% k` at `k = 256` and `x >>% 256` return `x` because 256 is a multiple of 8.
 
 ## Core instructions

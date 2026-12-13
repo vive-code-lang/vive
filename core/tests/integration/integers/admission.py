@@ -20,23 +20,23 @@ def invalid_inputs(root):
                  'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                  'fn id<T:integer>(x:T):T => x\n'
                  'pub fn bad(flag:bool):bool => id(flag)?',
-                 'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
-                 'type T = u8\nprivate fn pass<T>(take x:T) -> y:T = move x\n'
-                 'fn bad(val x:i64) -> out:u16 = pass(move x)?',
-                 'fn bad() -> y:i8 = u8.max',
-                 'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
-                 'fn bad(x:word) -> r:word = x in [1 -1]',
-                 'fn bad(x:i8) -> r:word = x in "A"',
-                 'fn bad(a:i8, b:u8) -> result:i16 = min(a b)',
-                 'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
-                 'fn bad(a:u8, b:i8) -> result:bool = a < b',
-                 'fn bad(a:u8, b:i8) -> result:i16 = a + b',
+                 'type Bad = range<0,256,u8>', 'pub fn bad(x:i16):i8 => x',
+                 'type T = u8\nfn pass<T>(take x:T):T => move x\n'
+                 'pub fn bad(val x:i64):u16 => pass(move x)?',
+                 'pub fn bad():i8 => u8.max',
+                 'pub fn bad(x:i16):word => x', 'pub fn bad(x:u8):i8 => x',
+                 'pub fn bad(x:word):word => x in [1, -1]',
+                 'pub fn bad(x:i8):word => x in [128]',
+                 'pub fn bad(a:i8, b:u8):i16 => min(a, b)',
+                 'pub fn bad(a:u64, b:i64):i64 => max(a, b)',
+                 'pub fn bad(a:u8, b:i8):bool => a < b',
+                 'pub fn bad(a:u8, b:i8):i16 => a + b',
                  'pub fn bad(a:u8, b:i16):i16 => a + b',
                  'pub fn bad(a:word, b:u64):word => a +% b',
-                 'fn bad(a:u8, b:f32) -> result:word = a << b',
+                 'pub fn bad(a:u8, b:f32):word => a << b',
                  'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
-                 'fn bad(row:Row, col:Col) -> result:bool = row == col',
-                 'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
+                 'pub fn bad(row:Row, col:Col):bool => row == col',
+                 'pub fn bad():i8 => 128', 'pub fn bad(x:range<0,9>):range<0,9> => x +% 1']:
         example.write_text(text + '\n')
         check = subprocess.run([VIVE, 'check', example], capture_output=True)
         assert check.returncode == 1, text

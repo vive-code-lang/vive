@@ -1,37 +1,36 @@
-import ../../../std/bitmap.vive
-import ../../../std/splitmix64.vive
-import ../../../std/signed_divmod.vive
-import ../../../std/word_product.vive
-import ../../../std/philox.vive
+import std.bitmap (BitmapAssign, BitmapEdges, BitmapHas, BitmapMark, BitmapSet, BitmapWords, CoverShifts, WordBitmap)
+import std.signed_divmod (signed_divmod, signed_divmod32)
+import std.word_product (wide_divmod)
+import std.philox (philox4x32_10, philox4x32_10_blocks, philox4x32_10_words)
 
-methods bitmap_exchange, occupied
+methods occupied
 instantiate WordBitmap Seats 2 occupied share_a_seat
 
-fn shared_seat a b:word -> value:word
-  let row:Seats = ..0
-  let wanted:Seats = ..0
+pub fn shared_seat a b:word -> value:word
+  row:Seats := ..0
+  wanted:Seats := ..0
   expand BitmapSet row 3
   expand BitmapSet row a
   expand BitmapSet wanted b
   share_a_seat(&row, wanted)?
   value = row.occupied(b)?
 
-type Score = range<-40,100>
-type WideScore = range<-40,100,i32>
-type ResultScore = Score
-record Pair left:i16 right:i16 derive copy forget
-record Bounds min max:word derive copy forget
+pub type Score = range<-40,100>
+pub type WideScore = range<-40,100,i32>
+pub type ResultScore = Score
+pub record Pair left:i16 right:i16 derive copy forget
+pub record Bounds min max:word derive copy forget
 
-fn lower_bound(score:word) -> result:i64
-  if score
+pub fn lower_bound(score:word) -> result:i64
+  if score != 0
     return ResultScore.min
   return i64.min
 
-fn upper_bound(x:word) -> result:word
+pub fn upper_bound(x:word) -> result:word
   select.eq result x word.max Score.max u32.max
 
-fn projected_bound(x:word) -> result:word
-  if x
+pub fn projected_bound(x:word) -> result:word
+  if x != 0
     word := Bounds(x, u64.max)
     return word.max - word.min
   return word.max
@@ -42,187 +41,193 @@ pub fn truncate(x:word) -> result:word
   return low32(y)?
 
 interface Delta
-  fn subtract left right:Self -> :Self
+  fn subtract(left right:Self):Self
 
 static for T in [word i16]
-  private fn sub_{T} [checked] left right:T -> :T = left - right
+  fn sub_{T}(left right:T):T => left - right
   impl Delta for T
     subtract = sub_{T}
 
-fn difference(a:i16, b:i16) -> result:i16
-  pair = Pair(a,b)
-  delta = Delta.subtract(..pair)?
+pub fn difference(a:i16, b:i16) -> result:i16
+  pair := Pair(a,b)
+  delta := Delta.subtract(..pair)?
   if delta < -1
     return delta
   return -1
 
-fn negative_cap(n:i64, cap:i8) -> value:i64
+pub fn negative_cap(n:i64, cap:i8) -> value:i64
   return min(n, max(-16, min(cap, -1)))
 
 pub fn lower_bound_pair(x:i16, y:u8) -> value:i32 => min(x,i16(y))
 
-fn higher_score(a:Score, b:ResultScore) -> best:Score
+pub fn higher_score(a:Score, b:ResultScore) -> best:Score
   best = a
   if b > a
     best = Score(b)
 
-fn update(x delta:Score) -> result:WideScore = x + delta
+pub fn update(x delta:Score) -> result:WideScore => x + delta
 
-fn update_or_keep(x delta:Score) -> result:i64
+pub fn update_or_keep(x delta:Score) -> result:i64
   result = x
   on fail
     return result
   result = update(x, delta)?
 
-private fn read_at(data:bytes, i:u8) -> value:word = data[i]
-fn lookup(i:u8, enabled:u16) -> result:word
-  guard enabled
+fn read_at(data:bytes, i:u8) -> value:word => data[i]
+pub fn lookup(i:u8, enabled:u16) -> result:word
+  guard enabled != 0
   return read_at("XYZ", i)?
 
-private fn next_slot(i:u8) -> :u8 = i +% 1
+fn next_slot(i:u8):u8 => i +% 1
 
-fn slot_value(i:u8, strict:word) -> result:word
-  let row:word[257] = ..0
+pub fn slot_value(i:u8, strict:word) -> result:word
+  row:word[257] := ..0
   row[i +% 1] = 9
-  if strict return row[i + 1]
+  if strict != 0 return row[i + 1]
   return row[next_slot(i)?]
 
-private fn advance_step(edit step:i16) -> next:i16
+fn advance_step(edit step:i16) -> next:i16
   step += 1
   return step
 
-fn member_step(val step:i16) -> result:i16
-  guard advance_step(edit step)? in [-7 -2 -0 9]
+pub fn member_step(val step:i16) -> result:i16
+  guard advance_step(edit step)? in [-7, -2, -0, 9]
   return step
 
-fn next_step(enabled:i64, val step:i16) -> result:i16
-  if enabled && advance_step(edit step)? return step
-  guard step
-  return !enabled
+pub fn next_step(enabled:i64, val step:i16) -> result:i16
+  if enabled != 0 && advance_step(edit step)? != 0 return step
+  guard step != 0
+  return enabled == 0
 
-type Tick = u16
-private fn Tick(edit x:word) -> value:word
+pub type Tick = u16
+fn Tick(edit x:word) -> value:word
   x += 1
   return x
 
-private fn digits(before after:word) -> code:word = 10 * before + after
-fn sampled(x nested:word) -> out:word
-  state = x
-  if nested return digits(state, word(Tick(edit state)))?
-  return digits(state, Tick(edit state))?
+fn digits(before after:word) -> code:word => 10 * before + after
+pub fn sampled(x nested:word) -> out:word
+  state := x
+  if nested != 0 return digits(state, word(Tick(edit state)?))?
+  return digits(state, Tick(edit state)?)?
 
-fn byte_class(raw:u8) -> result:word
+pub fn byte_class(raw:u8) -> result:word
   if raw == 255 return 3
   if 128 <= raw return 2
   return raw < 7
 
-fn signed_less(x:i16, y:i16) -> result:bool = x < y
-fn compare_score(raw:u8, score:i16) -> result:word
-  value := i16(raw)
-  if score < value
+pub fn signed_byte(x:i8):word => x in b"A\xff"
+
+pub fn signed_less(x:i16, y:i16) -> result:bool => x < y
+pub fn compare_score(raw:u8, score:i16) -> result:word
+  if score < i16(raw)
     return 2
-  return value == score
+  return i16(raw) == score
 
-fn above_floor(floor:Score, score:i16) -> result:word = score > floor
+pub fn above_floor(floor:Score, score:i16) -> result:word => score > floor
 
-fn raise_floor(floor:i8, score:i16) -> result:i16
+pub fn raise_floor(floor:i8, score:i16) -> result:i16
   result = score
   if floor > score
     result = floor
 
-fn combine(raw:u8, base:i16) -> out:i16
+pub fn combine(raw:u8, base:i16) -> out:i16
   next := i16(raw + 1) + base
   return next ^ i16(raw)
 
-fn flagged_step(raw:u8) -> out:word
-  let present:bool = raw != 0
+pub fn flagged_step(raw:u8) -> out:word
+  present:bool := raw != 0
   count := present + (raw + true)
   return count
 
-fn combine_scores(x:Score, y:WideScore) -> result:WideScore
-  subtotal := x + y
+pub fn combine_scores(x:Score, y:WideScore) -> result:WideScore
+  subtotal := x + Score(y)
   return y + subtotal
 
-fn advance_byte(x:i8, advance:word) -> result:i16
+pub fn advance_byte(x:i8, advance:word) -> result:i16
   result = x
   if advance != 0
     result = x +% 1
 
-fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y
-fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
-fn unsigned(x:u64, y:u64) -> result:u64 = x * y
-fn quotient(x:i64, y:i64) -> result:i64 = x / y
-fn remainder(x:i64, y:i64) -> result:i64 = x % y
+pub fn flags_differ(x:bool, y:bool) -> result:bool => x ^ y
+pub fn wrapping(x:u16, y:u16) -> result:u16 => x *% y
+pub fn unsigned(x:u64, y:u64) -> result:u64 => x * y
+pub fn quotient(x:i64, y:i64) -> result:i64 => x / y
+pub fn remainder(x:i64, y:i64) -> result:i64 => x % y
 
 static for op in [signed_divmod, signed_divmod32]
-  fn result_{op}(a b part:word) -> result:word
-    q, r = op(a, b)?
+  pub fn result_{op}(a b part:word) -> result:word
+    q, r := op(a, b)?
     select.eq result part 0 q r
 
-fn result_wide_divmod(hi lo divisor part:word) -> result:word
-  q, r = wide_divmod(hi, lo, divisor)?
+pub fn result_wide_divmod(hi lo divisor part:word) -> result:word
+  q, r := wide_divmod(hi, lo, divisor)?
   select.eq result part 0 q r
 
-fn shift(x:i32, count:i32) -> result:i32 = x << count
-fn magnitude(x:i8) -> result:u8 = u8(x)
-fn negative(x:u32) -> result:i8 = i8(x)
-type Position = range<1,255,u64>
-fn position(x:i16) -> result:Position = Position(x)
+pub fn shift(x:i32, count:i32) -> result:i32 => x << count
+pub fn magnitude(x:i8) -> result:u8 => u8(x)
+pub fn negative(x:u32) -> result:i8 => i8(x)
+pub type Position = range<1,255,u64>
+pub fn position(x:i16) -> result:Position => Position(x)
 
-proc ranked in left:i32 right:i32 result?:word ok = result err =
+pub proc ranked in left:i32 right:i32 result?:word ok = result err =
   value.cmp result left right
   return ok
 end
 
-proc same_on_overflow in value:i8 n:i8 result?:i8 ok = result err =
+pub proc same_on_overflow in value:i8 n:i8 result?:i8 ok = result err =
   int.add value value n else done
 done:
   dup result value
   return ok
 end
 
-fn philox_matches(low high key:word, expect0 expect1 expect2 expect3:word) -> yes:word
+pub fn philox_matches(low high key:word, expect0 expect1 expect2 expect3:word) -> yes:word
   let x0 x1 x2 x3:word
   x0, x1, x2, x3 = philox4x32_10(low, high, key)?
   return x0 == expect0 && x1 == expect1 && x2 == expect2 && x3 == expect3
 
-fn philox_sample(low high key size lane blocks index:word) -> sample:word
-  let output:u8[272] = ..0
-  if blocks
+pub fn philox_sample(low high key size lane blocks index:word) -> sample:word
+  output:u8[272] := ..0
+  if blocks != 0
     philox4x32_10_blocks(edit output[..size], low, high, key)?
   else
     philox4x32_10_words(edit output[..size], low, high, key, lane)?
-  return output.u32le[4 * index]
+  return output.u32le[@4 * index]
 
 places: word
 
-fn mark_interval edit words:mutview<word>, first stop:word
+pub fn mark_interval edit words:mutview<word>, first stop:word
+  let mask:word
   expand BitmapWords first stop i mask
     words[i] |= mask
 
-fn fill_interval edit cells:mutview<word>, first stop value:word
+pub fn fill_interval edit cells:mutview<word>, first stop value:word
   expand BitmapAssign ..
 
-fn find_interval cells:view<word>, first stop value:word =>
+pub fn find_interval(cells:view<word>, first stop value:word):word
+  let found:word
   expand BitmapHas .. found
-  found
+  return found
 
-fn mark_once edit tags:mutbytes<u24be>, bit:word
+pub fn mark_once edit tags:mutbytes<u24be>, bit:word
+  let present:word
   expand BitmapMark tags bit present
-    guard !present
+    guard present == 0
     tags[0] |= 1
 
-fn sum_shifts bound factor:word =>
+pub fn sum_shifts(bound factor:word):word
+  let shift count skipped step total:word
   count step total skipped = bound factor ..0
   expand CoverShifts count step shift
     count step = ..0
-    if shift == 2 && !skipped
+    if shift == 2 && skipped == 0
       skipped = 1
       continue
     total += shift
-  total
+  return total
 
-fn edge_intersection first stop:word =>
+pub fn edge_intersection(first stop:word):word
+  let head tail left right:word
   left right = first stop
   expand BitmapEdges left right left right head tail
-  head & tail
+  return head & tail

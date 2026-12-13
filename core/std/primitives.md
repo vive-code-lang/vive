@@ -387,9 +387,10 @@ under `[dependencies]` and omit the file import below.
 
 <!-- vive:check -->
 ```vive
-imports std/bitmap
+import std.bitmap (BitmapWords)
 
-fn mark_interval edit words:mutview<word>, first stop:word
+pub fn mark_interval edit words:mutview<word>, first stop:word
+  let mask:word
   expand BitmapWords first stop i mask
     words[i] |= mask
 ```
@@ -424,7 +425,7 @@ It tests the first word, then the last, then the interior. A match in the
 first word finishes the search. An absent last word can cause refusal before
 an interior match. Both operations treat `first >= stop` as empty.
 
-`bitmap_contains(words bit)?` tests one bit. `bitmap_exchange(edit words, bit
+`bitmap_contains(words, bit)?` tests one bit. `bitmap_exchange(edit words, bit,
 value)?` sets it for nonzero `value` or clears it for zero and returns the
 previous bit. An optional last argument `base` selects the first word of a
 bitmap within a larger view. Both calls refuse if `base + bit / 64`
@@ -432,9 +433,9 @@ overflows or that word is absent. An exchange publishes its write after
 this check. The [job scan](../examples/collect_once.vive) uses the old
 bit to charge each match once.
 
-`BitmapSet cells index` sets one bit in a word view. Instantiate
-`WordBitmap Seats 2 occupied share_a_seat` to name a two-word array
-and two operations. `row.occupied(index)?` reads a bit, returning 0 or
+`expand BitmapSet cells index` sets one bit in a word view. Write
+`instantiate WordBitmap Seats 2 occupied share_a_seat` to name a two-word
+array and two operations. `occupied(&row, index)?` reads a bit, returning 0 or
 1. `share_a_seat(&row, wanted)?` succeeds when at least one position
 is set in both arrays. `BitmapSet` and `occupied` refuse if the index
 exceeds the array's last bit. [Integer example](../tests/integration/integers/kernels.vive)
@@ -445,13 +446,14 @@ positions in a byte bitmap with a checked addition.
 
 <!-- vive:check -->
 ```vive
-imports std/bitmap
+import std.bitmap (BitmapMark)
 
-fn count_new edit seen:mutbytes, positions:word[] -> count:word ! count
+pub fn count_new edit seen:mutbytes, positions:word[] -> count:word ! count
   count = 0
+  let present:bool
   for bit in positions
     expand BitmapMark seen bit present
-      count += !present
+      if !present then count += 1
 ```
 
 An out-of-range bit refuses before the body runs. On fallthrough, the
