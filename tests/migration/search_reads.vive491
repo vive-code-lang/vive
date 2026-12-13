@@ -2,9 +2,13 @@ import std/slice_match.vive
 import std/slice_search.vive
 import std/vector_search.vive
 import std/owned_vector.vive
+import std/packed_bytes.vive
 fn main():word
   rows := [2 5 5 9]
-  key := word(5)
+  octets:u8[3] := [9 5 7]
+  using packed := packed_from(edit octets[..], 1, 2)?
+  using view := &packed
+  key := packed_get(key: edit view, index: 0)?
   sorted := slice_is_sorted(edit rows[..])?
   pos found := slice_binary_search(edit rows[..], &key)?
   high := slice_upper_bound(data: edit rows[..], key: &key)?

@@ -1,4 +1,4 @@
-"""Preserve the selected collection operation and its operands."""
+"""Preserve standard library call names, positions and shared reads."""
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -6,9 +6,6 @@ from pathlib import Path
 _NAMES = {
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {"deque_len_ref": "deque_len"}),
-    **dict.fromkeys(("deque_iter_mut.vive", "deque_mut_slices.vive", "deque_search.vive"), {}),
-    **dict.fromkeys(("slice.vive", "slice_compare.vive", "slice_match.vive", "slice_order_by.vive",
-                     "slice_search.vive", "slice_search_by.vive", "vector_search.vive"), {}),
     "btree.vive": {
         "btree_read_len": "btree_len",
         "btree_get_word": "btree_copy",
@@ -58,45 +55,6 @@ def local_name(src, name):
     return src.collection_locals.get(name, name)
 
 
-# Replacements for written edits, in receiver and query order. An explicit
-# invoke without modes already borrows an owner to fill a reference role.
-_EDITS = {
-    **dict.fromkeys(("slice_first", "slice_last", "slice_get", "slice_sub", "slice_is_empty",
-                     "slice_split_first", "slice_split_last", "slice_split_at", "slice_is_sorted",
-                     "slice_binary_search_by", "slice_search_probe", "slice_partition_answer",
-                     "deque_partition_answer", "vector_as_slice", "vector_slice"), ("",)),
-    **dict.fromkeys(("slice_equal_words", "slice_contains", "slice_starts_with", "slice_ends_with",
-                     "slice_strip_prefix", "slice_strip_suffix", "slice_is_sorted_by",
-                     "slice_lower_bound", "slice_upper_bound", "slice_binary_search"), ("", "")),
-    **dict.fromkeys(("vector_lower_bound", "vector_upper_bound", "vector_binary_search"), ("", None, None, "")),
-    "slice_search_key_answer": ("", None, "", ""),
-    **{f"{seq}_{op}": ("",) for seq in ("list", "deque")
-       for op in ("front", "back", "iter", "iter_next", "iter_next_back")},
-    **dict.fromkeys(("deque_get", "deque_range", "deque_runs", "deque_binary_search_by", "deque_search_probe",
-                     "deque_filter_probe", "deque_iter_mut_len", "deque_mut_slices_lengths", "list_cursor_current"), ("",)),
-    **dict.fromkeys(("deque_contains", "deque_lower_bound", "deque_upper_bound", "deque_binary_search"), ("", "")),
-    **dict.fromkeys(("deque_iter_len", "deque_run_len", "list_iter_len"), (None, "")),
-    **dict.fromkeys(("deque_binary_search_by_key", "deque_binary_search_by_key_with_settlement"), ("", None, "")),
-    "deque_run_get": ("", "", ""),
-    "list_contains": ("&", "&"),
-    **dict.fromkeys(("map_into_len", "set_into_len"), ("",)),
-    **dict.fromkeys(("iter_len", "map_projection_len", "map_projection_clone", "map_iter_len", "set_iter_len"),
-                    ("", "")),
-    **dict.fromkeys(("btree_iter_len", "btree_set_iter_len"), ("",)),
-    **dict.fromkeys(("map_contains", "set_contains", "btree_contains", "btree_set_contains",
-                     "btree_get_word"), ("&", "&")),
-    **dict.fromkeys(("map_remove", "map_take_entry", "set_take", "set_erase", "btree_take",
-                     "btree_set_take"), (None, "&")),
-    **dict.fromkeys(("map_get", "map_get_key_value", "map_copy", "map_get_bytes", "map_get_key_value_bytes",
-                     "set_get", "set_get_bytes", "btree_get", "btree_get_key_value", "btree_copy",
-                     "btree_set_get"), ("", "")),
-    **dict.fromkeys(("map_remove_ref", "map_remove_entry", "map_remove_bytes", "map_remove_entry_bytes",
-                     "set_take_ref", "set_erase_ref", "set_take_bytes", "set_erase_bytes",
-                     "btree_remove", "btree_remove_entry"), (None, "")),
-    **{f"{prefix}_{op}": ("",) for prefix in ("map", "set", "btree", "btree_set")
-       for op in ("iter", "iter_next", "iter_next_back", "keys", "keys_next",
-                  "values", "values_next", "scan_next", "bound", "range", "range_next", "range_next_back")},
-}
 _LABELS = {
     "len": {"count": "size"}, "next": {"cursor": "next"},
     "iter": {"cursor": "iter"}, "iter_next": {"cursor": "iter"},
@@ -159,7 +117,18 @@ def _replace_set(src, name, t, i):
                "Handle refusal on the error exit, which keeps the offered key")
 
 
-def _call(src, i, name, module, qualified, physical, positions):
+def _shared(src, module, name, inputs, i):
+    # A former edit of an owner may now borrow that owner. An edit of
+    # an existing reference already supplied the required loan.
+    selected = _NAMES.get(module, {}).get(name, name)
+    signatures = src.standard(Path("core/std") / module)["signatures"]
+    after = next((s["parameters"] for s in signatures if s["name"] == selected and s["kind"] == "logical"), ())
+    if i < len(after) and after[i]["mode"] in ("read", "val"):
+        loan = after[i]["type"].startswith("&") and not inputs[i]["type"].startswith(("ref<", "&"))
+        return "&" if loan else ""
+
+
+def _call(src, i, name, module, qualified, physical, inputs):
     ts = src.tokens
     t = ts[i]
     i += 1
@@ -172,7 +141,7 @@ def _call(src, i, name, module, qualified, physical, positions):
             i += 1
     if not physical and (i == len(ts) or ts[i].text != "("):
         return False
-    if qualified and (new := _NAMES[module].get(name)):
+    if qualified and (new := _NAMES.get(module, {}).get(name)):
         src.replace(t.start, t.end, new)
     if generic and name == "btree_get_word":
         close = ts[i - 1].end - 1
@@ -185,8 +154,8 @@ def _call(src, i, name, module, qualified, physical, positions):
     length = physical and name in ("list_len_ref", "deque_len_ref")
     if length:
         labels = {"len": "count" if name == "list_len_ref" else "size"}
-    edits = _EDITS.get(name, ())
-    if edits or labels or module == "map.vive" and name == "init":
+    if inputs or labels or module == "map.vive" and name == "init":
+        positions = {p["name"]: i for i, p in enumerate(inputs)}
         args = list(_arguments(ts, i))
         if module == "map.vive" and name == "init":
             _init(src, t, args)
@@ -198,14 +167,16 @@ def _call(src, i, name, module, qualified, physical, positions):
         for j, arg in enumerate(args):
             if len(arg) > 1 and arg[1].text == ":":
                 label = arg[0].text
-                j = positions.get(label, len(edits))
+                j = positions.get(label, len(inputs))
                 if label in labels:
                     src.replace(arg[0].start, arg[0].end, labels[label])
                 arg = arg[2:]
             if arg and arg[0].text == ".." and labels and not length:
                 src.review(arg[0].start, "name the collection and result places explicitly")
-            if j < len(edits) and edits[j] is not None and len(arg) > 1 and arg[0].text == "edit":
-                src.replace(arg[0].start, arg[1].start, edits[j])
+            if j < len(inputs) and len(arg) > 1 and arg[0].text == "edit":
+                marker = _shared(src, module, name, inputs, j)
+                if marker is not None:
+                    src.replace(arg[0].start, arg[1].start, marker)
     return True
 
 
@@ -213,7 +184,7 @@ def rewrite(src):
     src.collection_locals = {}
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
-               if (p := Path(path)).parent == sdk and p.name in _NAMES}
+               if (p := Path(path)).parent == sdk}
     if not origins:
         return
     # A mixed package reports linked symbols instead of file imports.
@@ -243,8 +214,7 @@ def rewrite(src):
     ts = src.tokens
     inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}
-    positions = {s["name"]: {p["name"]: i for i, p in enumerate(s["parameters"])}
-                 for s in src.signatures if s["kind"] == "logical"}
+    inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] == "logical"}
     plain = defaultdict(list)
     for i, t in enumerate(ts):
         qualified = i >= 2 and ts[i - 1].text == "."
@@ -262,9 +232,9 @@ def rewrite(src):
             continue
         physical = site in inferred or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
         spelling = qualifier + "." + name if qualified else t.text
-        if _call(src, i, name, module, qualified, physical, positions.get(spelling, positions.get(name, {}))):
+        if _call(src, i, name, module, qualified, physical, inputs.get(spelling, inputs.get(name, ()))):
             pending.discard((t.line, name))
-            if not qualified and name == t.text and name in _NAMES[module]:
+            if not qualified and name == t.text and name in _NAMES.get(module, {}):
                 plain[name].append(t)
     if plain and src.imports and not receivers and not any(r["kind"] == "publish" for r in src.imports):
         counts = Counter(t.text for t in ts)

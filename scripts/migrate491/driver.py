@@ -1,6 +1,7 @@
 """Propose a draft 491 migration and check the complete replacement before writing."""
 import argparse
 import difflib
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -40,9 +41,14 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
-    sdk = sdk_fragments.bind(files, lambda path: current(vive, ["signature", ROOT / path]))
-    captures.rewrite(files, sdk)
+
+    @cache
+    def standard(path):
+        return current(vive, ["signature", ROOT / path])
+
+    captures.rewrite(files, sdk_fragments.bind(files, standard))
     for src in files.values():
+        src.standard = standard
         modules = rewrite(src)
         if manifests and modules:
             manifests[src.manifest].modules.update(modules)
