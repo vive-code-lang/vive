@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap_remove_back, deque_swap_remove_front)
 
-resource SwapItem tag:word box:owner
+pub resource SwapItem tag:word box:owner
 
-private proc fill in q:Deque<SwapItem> n:word front:word ok = err =
+proc fill in q:Deque<SwapItem> n:word front:word ok = err =
   locals i:word tag:word tail:word box:owner item:SwapItem
   set i 0
 next:
@@ -28,7 +28,7 @@ done:
   return ok
 end
 
-private proc settle in item:SwapItem h:word ok h err h
+proc settle in item:SwapItem h:word ok h err h
   locals tag:word box:owner value:word
   unpack item tag box
   owner.load value box 0 else release
@@ -41,7 +41,7 @@ release:
   return ok
 end
 
-private proc drain in q:Deque<SwapItem> h:word ok h err h
+proc drain in q:Deque<SwapItem> h:word ok h err h
   locals item:SwapItem
 again:
   call deque_pop_front<SwapItem> q item else empty
@@ -52,7 +52,7 @@ done:
   return ok
 end
 
-proc deque_swap_trace in cap:word n:word front:word mode:word left:word right:word result?:word ok = result err =
+pub proc deque_swap_trace in cap:word n:word front:word mode:word left:word right:word result?:word ok = result err =
   locals q:Deque<SwapItem> item:SwapItem h:word
   set h 7
   call deque_init<SwapItem> q cap else refused

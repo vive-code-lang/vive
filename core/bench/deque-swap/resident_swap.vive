@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_capacity_ref, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap)
 
-resource Resident id:word box:owner
+pub resource Resident id:word box:owner
 
-private proc settle in item:Resident h:word ok h err h
+proc settle in item:Resident h:word ok h err h
   locals id:word box:owner tag:word
   unpack item id box
   owner.load tag box 0 else failed
@@ -17,7 +17,7 @@ failed:
   return err
 end
 
-proc swap_trace in cap:word n:word front:word left:word right:word result?:word ok = result err =
+pub proc swap_trace in cap:word n:word front:word left:word right:word result?:word ok = result err =
   locals q:Deque<Resident> item:Resident box:owner i:word id:word tag:word tail:word h:word size:word borrowed:ref<Deque<Resident>>
   set h 7
   call deque_init<Resident> q cap else refused

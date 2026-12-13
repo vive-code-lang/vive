@@ -8,7 +8,7 @@ CORE=HERE.parents[1]
 MASK=2**64-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import worker_symbol
+from core.bench.host_oracle import worker_declaration, worker_symbol
 from core.tests.integration.reference_cases import check_owner_rows
 
 
@@ -50,9 +50,9 @@ def tape(rows):
 
 
 def observe(unit,name):
-    rx=rf'(?m)^(static inline (bool|int) {name}\(([^)]+)\)) \{{'
-    m=re.search(rx,unit);assert m and len(re.findall(rx,unit))==1,name
-    signature,return_type,args=m.groups()
+    signature,return_type,args=worker_declaration(unit,name)
+    head=signature+" {"
+    assert unit.count(head)==1, name
     parts=args.split(',');assert len(parts)==3 and 'a0' in parts[0]
     a,b=[('*' if '*' in p else '')+f'a{i}' for i,p in enumerate(parts[1:],1)]
     element=re.search(r'typedef struct\s*\{\s*uint64_t f0;\s*vv_owner f1;\s*\} (vv_type_\d+);',unit)
@@ -62,7 +62,7 @@ def observe(unit,name):
              f'{signature} {{\n  snapshot(&a0->f0,a0->f1,{a},{b},false,false);\n'
              f'  {return_type} answer={name}_original(a0,a1,a2);\n'
              f'  snapshot(&a0->f0,a0->f1,{a},{b},true,answer==1);\n  return answer;\n}}\n')
-    return unit[:m.start()]+m.group().replace(name,name+'_original')+unit[m.end():]+wrapper
+    return unit.replace(head,head.replace(name,name+'_original'))+wrapper
 
 
 def run(out,issuer):
@@ -97,9 +97,9 @@ def run(out,issuer):
     denials = sum(answer["status"] == "err" for answer in answers)
     owned = sum(case[1] for case, answer in zip(trials, answers, strict=True) if answer["status"] == "ok")
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
-    rel=os.path.relpath(CORE/'std/owned_deque.vive',out)
     bad=out/'borrowed-source.vive'
-    bad.write_text('import '+rel+'\n'+'''proc bad in q:Deque<word> left:word right:word ok = err =
+    bad.write_text('''import std.owned_deque (Deque, deque_get, deque_swap)
+proc bad in q:Deque<word> left:word right:word ok = err =
   locals r:ref<Deque<word>> item:ref<word>
   ref.local r q
   call deque_get<word> r left item else empty

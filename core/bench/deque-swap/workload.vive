@@ -1,8 +1,8 @@
-import ../../std/owned_deque.vive
+import "../../std/owned_deque.vive" (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap_control, deque_swap_remove_back, deque_swap_remove_front)
 
 # Each removal immediately returns the same item to the opposite end.
 # The logical length and original allocation stay fixed throughout the batch.
-private proc swap_batch<T> in q:Deque<T> n:word mode:word ok = err =
+proc swap_batch<T> in q:Deque<T> n:word mode:word ok = err =
   locals i:word mask:word left:word right:word side:word item:T
   eq mode 0 -> done start
 start:
@@ -51,7 +51,7 @@ done:
   return ok
 end
 
-proc swap_word in n:word mode:word h?:word ok = h err =
+pub proc swap_word in n:word mode:word h?:word ok = h err =
   locals q:Deque<word> i:word quarter:word value:word item:word
   call deque_init<word> q n else refused
   shr quarter n 2
@@ -90,7 +90,7 @@ refused:
   return err
 end
 
-proc swap_owner in n:word mode:word h?:word ok = h err =
+pub proc swap_owner in n:word mode:word h?:word ok = h err =
   locals q:Deque<owner> i:word quarter:word value:word item:owner tail:word
   call deque_init<owner> q n else refused
   shr quarter n 2

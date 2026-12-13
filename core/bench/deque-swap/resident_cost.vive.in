@@ -1,6 +1,6 @@
-import @MODULE@
+import "@MODULE@" (Deque, deque_init, deque_pop_front, deque_push_back, deque_push_front, deque_release_empty, deque_swap)
 
-proc swap_cost in n:word front:word shape:word spare:word result?:word ok = result err =
+pub proc swap_cost in n:word front:word shape:word spare:word result?:word ok = result err =
   locals q:Deque<@T@> item:@T@ i:word tag:word tail:word cap:word left:word right:word h:word
   add cap n spare
   call deque_init<@T@> q cap else refused

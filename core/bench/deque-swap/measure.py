@@ -48,9 +48,10 @@ if __name__ == "__main__":
         library.mkdir(parents=True)
         workload.mkdir(parents=True)
         std = HERE.parents[1] / "std"
-        for name in ("iter_steps.vive", "ordered_bound.vive"):
-            shutil.copyfile(std / name, library / name)
-        source = (std / "owned_deque.vive").read_text()
+        # Keep the ring's opaque layout grant local to the staged provider.
+        shutil.copyfile(std / "deque_storage.vive", library / "deque_storage.vive")
+        source = (std / "owned_deque.vive").read_text().replace(
+            "pub import std.deque_storage ", 'pub import "deque_storage.vive" ')
         control = (HERE / "full-swap-control.vive.inc").read_text()
         (library / "owned_deque.vive").write_text(source + "\n" + control)
         for name in ("workload.vive", "clock.rs"):
