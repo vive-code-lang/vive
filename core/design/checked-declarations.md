@@ -686,6 +686,12 @@ In [`next_step`](../tests/integration/integers/kernels.vive),
 `guard step` accepts a negative `i16`. `sourceFramed` checks the
 signed comparison with zero and the refusal when they are equal.
 
+With `[trap]`, `sourceFramed` checks where a failed integer operation
+goes. In `nonzero(x)? + 1`, a refusal from `nonzero` can reach `on fail`.
+If the addition overflows, the procedure faults even with that handler.
+The same rule applies to narrowing conversions in an
+[imported function](../../surface/tests/inference/public-numeric-schemes/README.md).
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the

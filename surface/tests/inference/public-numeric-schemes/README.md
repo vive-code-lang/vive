@@ -46,7 +46,10 @@ To check the imported body after specialization, run
 
 The `sourceProgram` report uses the function’s type parameter for `T`.
 It follows the selected `Byte` instance and retains the provider’s
-`Offset`. See [proof coverage](../../../../core/design/checked-declarations.md#check-proof-coverage)
+`Offset`. In `adjust`, `sourceFramed` checks the fault paths for
+`T(extra)` and the addition. Every `Offset` fits `Byte`, but the sum
+can exceed 255.
+See [proof coverage](../../../../core/design/checked-declarations.md#check-proof-coverage)
 for what this result establishes.
 
 To return a Boolean independently of the operand type, write an

@@ -153,6 +153,7 @@ pub fn caller [trap] (edit dst:mutbytes, x:word) -> wide next low:word
             outputs = [WORD(999) for _ in range(3)]
             assert not fn(dst, 1, n, *(c.byref(x) for x in outputs))
             assert dst[0] == 7 and all(x.value == 999 for x in outputs)
+        self.check_framed()
 
     def test_selection_keeps_operand_width(self):
         fn = self.export("""pub fn caller(x:u8, cap:u16, keep:bool) -> small large chosen:word

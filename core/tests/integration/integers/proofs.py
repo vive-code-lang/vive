@@ -22,6 +22,7 @@ if __name__ == '__main__':
     client = CORE.parent / 'surface/tests/inference/public-numeric-schemes/client_a.vive'
     cover('run_repeat', 'sourceProgram', client)
     cover('run_adjust', 'sourceProgram', client)
+    cover('run_adjust', 'sourceFramed', client)
     reads = CORE.parent / 'surface/tests/inference/private-numeric-generics/repeated-read.vive'
     cover('times_three', 'sourceProgram', reads)
     cover('difference', 'sourceProgram', reads)

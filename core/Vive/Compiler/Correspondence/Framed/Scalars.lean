@@ -98,19 +98,19 @@ def calculate (t : Token) (a b : String) (dst : Option String)
   let left ← typeOf a
   let right ← typeOf b
   let context := (← dst.mapM typeOf).join <|> expected
+  let op? := intOp ((← read).source.body.logical.arithmetic == .wrapping) t.text
+  let checked := (op?.bind Core.IntFn.parse?).any (·.checked)
   if let some ty := types.fixedOperation? t.text left right context then
-    let wrapping := (← read).source.body.logical.arithmetic == .wrapping
-    let some op := intOp wrapping t.text | throw s!"unknown integer operator '{t.text}'"
-    let checked := (Core.IntFn.parse? op).any (·.checked)
+    let some op := op? | throw s!"unknown integer operator '{t.text}'"
     let compute := fun out x y => effect t.toSite op [out,x,y] (if checked then .propagate else .next)
-    return ← receiveNumber t.toSite ty dst expected fun slot => do
+    return ← receiveNumber t.toSite ty dst expected fun slot => numericChecks t.toSite checked do
       if (Surface.IntegerOp.shift? t.text).isSome then
         let shift := if types.isWord ty then fun out x y => do
           discard <| arithmetic t x y (some out)
         else compute
         types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) shift
       else compute slot a b
-  arithmetic t a b dst
+  numericChecks t.toSite checked (arithmetic t a b dst)
 
 def minus (t : Token) (a : String) (dst expected : Option String) : Read String := do
   if let some ty ← floatPlace? a then return ← typed t.toSite dst ty "fp.neg" [a]
