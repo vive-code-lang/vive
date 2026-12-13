@@ -932,13 +932,14 @@ apply. A named override such as `read(..left, x: 0, width)?`
 substitutes just that operand. The same alias and occupancy checks
 apply to the expanded call. [Example](../../core/examples/page_log.vive)
 
-In a propagated logical call statement with several named results, a
-final `..` supplies the success destinations in declaration order. For
-`fn pair(val key) -> low high ! low`, both `key.pair(..)?` and
-`pair(key, ..)?` bind `low high = pair(key)?`. On refusal `low` receives the published
-value and an initialized `high` retains its previous value. A written
-destination list supplies all the bindings, including when the call
-also forwards inputs. [Result bindings](../../core/tests/integration/source_forms/logical_calls/results.py)
+In a logical call, `..` forwards required inputs. A statement such as
+`rows[i].bump(..)?` leaves fresh results unbound. Their types must
+permit forgetting. Matching local names do not bind outputs.
+To receive the results of `fn pair(val key) -> low high ! low`,
+write `low high = pair(key)?`. On refusal `low` receives the published
+value and an initialized `high` retains its previous value.
+[Result bindings](../../core/tests/integration/source_forms/logical_calls/results.py) ·
+[Indexed call](../../core/tests/integration/source_forms/logical_calls/members.py)
 
 In a logical expression call without a range, a positional prefix can be
 followed by named inputs in declaration order. This is the same rule as

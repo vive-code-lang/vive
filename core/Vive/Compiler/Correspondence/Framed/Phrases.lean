@@ -292,6 +292,7 @@ private def sequence (reading : Bool) : Parse Statement := do
 
 private def placeWrite : Parse Statement := do
   let target ← Frame.valueExpression 12
+  if target.indexedMethodCall then return .invoke target
   -- In an assignment head the opening token denotes the value supplied by the arms.
   if (← peek).text == "=" && (← peekAt 1).text == "match" && (← peekAt 2).text == "<eof>" then
     discard take

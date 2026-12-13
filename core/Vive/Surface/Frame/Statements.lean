@@ -121,13 +121,6 @@ private def withBlock (contents block : Compile Unit) : Compile Unit := do
     return
   openPlace contents
 
-private def procedureStatement? : Compile Bool := do
-  let some call ← logicalCall? | return false
-  unless ← accept ";" do
-    problem (← peek) "use 'invoke' with an explicit call continuation"
-  discard <| Expressions.evaluator.callResults call none
-  return true
-
 /-- Borrowed inputs have separate permissions for descriptor and contents.
     Other unmarked inputs preserve the caller's slot. -/
 private def inputModes (s : State) (l : LogicalExits) : LogicalExits :=
@@ -242,8 +235,10 @@ mutual
     else if t.text == "{" || t.text == "}" then
       problem t "use indentation for blocks. Indent a standalone block under 'scope'."
     else if ← structured? t block itemBody then pure ()
-    else if ["(","<","."].contains next && (← procedureStatement?) then pure ()
-    else operation
+    else
+      if ["(","<","."].contains next then
+        if let some call ← logicalCall? then return ← callStatement call
+      operation
 
   private partial def contents : Compile Unit := do
     expect "<indent>"

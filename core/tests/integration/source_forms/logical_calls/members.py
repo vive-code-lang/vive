@@ -183,6 +183,24 @@ pub fn caller(x:word) -> a b c:word
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "use explicit destructuring")
 
+    def test_indexed_method_statement(self):
+        fn = self.export("""record Cell value:word derive copy forget
+fn Cell_bump(edit cell:Cell, n:word) -> before after:word
+  before = cell.value
+  cell.value +%= n
+  return before, cell.value
+pub fn caller(i:word) -> first last marker:word
+  rows:Cell[2] := [Cell(2),Cell(7)]
+  n := 3
+  before := 91
+  on fail return rows[0].value, rows[1].value, 0
+  rows[i].bump(..)?
+  return rows[0].value, rows[1].value, before
+""", [WORD])
+        assert observe(fn, 1) == (2, 10, 91)
+        assert observe(fn, 2) == (2, 7, 0)
+        self.check_framed()
+
     def test_opened_inputs(self):
         source = """places: word
 record Span repr C low high:word derive copy forget

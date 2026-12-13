@@ -81,6 +81,11 @@ def logicalCall? (tested := false) : Compile (Option ResolvedCall) := do
   modify fun s => {s with cursor := next}
   return some call
 
+def callStatement (call : ResolvedCall) : Compile Unit := do
+  unless ← accept ";" do
+    problem (← peek) "use 'invoke' with an explicit call continuation"
+  discard <| evaluator.callResults call none
+
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   if let .unary marker rhs := e then
     if marker.text == Logical.Updates.checkedField then

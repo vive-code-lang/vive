@@ -260,9 +260,7 @@ def store (supply : String → Compile Unit) : Compile Unit := do
   let t ← peek
   let target ← syntaxP (valueExpression 12)
   if target.indexedMethodCall then
-    discard <| expressionValue target
-    expect ";"
-    return
+    if let some call ← expressionCall? target then return ← callStatement call
   let lhs := match target with | .propagate _ p => p | _ => target
   writableProjection lhs
   let s ← get
