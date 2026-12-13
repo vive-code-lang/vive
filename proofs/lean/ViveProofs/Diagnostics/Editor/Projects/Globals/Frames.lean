@@ -44,9 +44,7 @@ theorem frames (i : Index) : focus (i.frames ps prefixes) n = focus i n := by
   rintro ⟨p,s⟩ mem ⟨bounds,prev⟩ same
   have original := found mem
   change focus prev n = focus i n at same
-  simp only [Id.run]
-  split <;> simp only [step,slots]
-  · exact same
+  simp only [Id.run,step,slots]
   rw [add _ (fun h => by rw [same,←h,original])]
   exact same
 

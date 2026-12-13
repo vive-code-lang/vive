@@ -15,7 +15,7 @@ open Returned
 @[simp] theorem header_uses (i : Index) : (i.headers docs names visibleCalls).uses = i.uses :=
   congrArg State.Anchors.uses (State.headers_anchors i)
 
-@[simp] theorem frame_uses (i : Index) : (i.frames procs).uses = i.uses :=
+@[simp] theorem frame_uses (i : Index) : (i.frames procs prefixes).uses = i.uses :=
   congrArg State.Anchors.uses (State.frames_anchors i)
 
 @[simp] theorem type_uses (i : Index) : (i.frameTypes docs units rs orig).uses = i.uses :=
