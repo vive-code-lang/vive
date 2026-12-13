@@ -1,31 +1,47 @@
-"""An authored fallback expression and its owner's cleanup have distinct sites."""
-from surface.tests.component.test_scope_origins import ORACLE, _SourceFixture, site_ref
-from surface.tests.native import Diagnostic, parse, request
+"""The fallback expression and the consuming refusal handler have distinct sites."""
+import json
+import unittest
+
+from surface.tests.fixtures.packages import workspace
+from surface.tests.fixtures.scope_recovery import HISTORIES, PACKET, SOURCE, inspect, line_of, model, stage
+from surface.tools.native_frontend import Diagnostic, request
 
 
-class ScopeOriginPartition(_SourceFixture):
-    def test_fallback_rhs_stays_authored_while_the_owner_has_a_cleanup_duty(self):
-        source = self.source()
-        worker = next(decl for decl in parse(source)['declarations'] if decl['name']['text'] == 'worker')
-        using, pattern, consume, returned = worker['body']['statements']
-        self.assertEqual([using['kind'], pattern['kind'], consume['kind'], returned['kind']],
-                         ['using', 'patternBind', 'bind', 'ret'])
-        fallback, = pattern['failure']
-        self.assertEqual(fallback['kind'], 'ret')
-        argument, = fallback['value']['args']
-        self.assertEqual(argument['name'], {'text': 'work_code', 'line': 13, 'column': 45})
-        row = next(r for r in ORACLE['positives'] if r['id'] == 'before/worker/2')
-        report = self.sites()
-        actual, = [s for s in report['statements'] if site_ref(s) == row['expected']['site']]
-        self.assertEqual(actual['live'], row['expected']['live'])
-        self.assertEqual(actual['trap_duty'], row['expected']['trap_duty'])
-        self.assertEqual(actual['visible']['work_code'], row['expected_visible']['work_code'])
+class ScopeOriginPartition(unittest.TestCase):
+    def test_fallback_rhs_has_a_live_owner_and_a_separate_close_site(self):
+        oracle = json.loads((PACKET.parent / 'scope-origins/oracle.json').read_text())
+        expected = next(r['expected'] for r in oracle['positives'] if r['id'] == 'before/worker/2')
+        expression = inspect(SOURCE, line_of(SOURCE, 'Err(Code(work_code))'))
+        handler = inspect(SOURCE, line_of(SOURCE, 'on fail invoke'))
+        for site in expression:
+            owners = [slot['sourceName'] for slot in site['slots'] if slot['name'] in site['owners']]
+            self.assertEqual(owners, [owner['name'] for owner in expected['live']])
+            self.assertIsNone(site['call'])
+        self.assertEqual([s['call']['sourceName'] for s in handler if s['call']],
+                         [duty['action'] for duty in expected['trap_duty']])
 
-    def test_renamed_fallback_expression_is_checked_at_its_own_source_position(self):
-        source = self.source().replace('return Err(work_code);', 'return Err(absent);')
-        for operation in ('check', 'authoring-sites'):
-            with self.subTest(operation=operation):
-                with self.assertRaises(Diagnostic) as caught:
-                    request(operation, **self.fields(source=source))
-                error = caught.exception
-                self.assertEqual((error.code, error.token.line, error.token.column), ('S_NAME', 13, 45))
+    def test_only_a_failed_read_evaluates_the_fallback_conversion(self):
+        with workspace() as work:
+            path, provider = stage(work, 'main')
+            for row, expected in [
+                ('R01-valid-upper-byte', dict(status='ok', result=dict(tag='Ok', payload=[63]))),
+                ('R02-recover-zero-after-successful-close', dict(status='err', result=None)),
+            ]:
+                script = next(r['provider'] for r in HISTORIES if r['id'] == row)
+                model(provider, script)
+                actual = request('run', path=path, entry='fallback_trap', inputs=[64])
+                self.assertEqual(actual['observation'], expected)
+
+    def test_errors_point_to_the_actual_operand_in_an_unsaved_fallback(self):
+        text = SOURCE.read_text().replace('Code(work_code)', 'Code(absent)')
+        line = line_of(SOURCE, 'Err(Code(work_code))')
+        column = text.splitlines()[line - 1].index('absent') + 1
+        for operation in ('check', 'inspect'):
+            with self.subTest(operation=operation), self.assertRaises(Diagnostic) as caught:
+                request(operation, path=SOURCE, entry='run', source=text)
+            error = caught.exception
+            self.assertEqual((error.code, error.token.line, error.token.column), ('S_NAME', line, column))
+
+
+if __name__ == '__main__':
+    unittest.main()

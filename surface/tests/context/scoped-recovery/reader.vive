@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "../../resources/failure-scope/loops/provider.vive" as p (Reader)
+import std.result (Result)
+
+pub domain Byte = 0..=63
+pub domain Code = 0..=63
+pub domain Wide = 0..=255
+domain Done = 0
+pub type Reply = Result<Byte,Code>
+
+fn close(take h:Reader):Result<Done,Code>
+  if try invoke p.close_reader(h,data)
+    return Ok(Done(data))
+  return Err(Code(data))
+
+fn worker(work_code:Wide, recover:bool):Reply
+  if try invoke p.open_reader(h,opened)
+    on fail invoke p.close_reader(h,unused) either
+    if try invoke p.read_reader(h,data)
+      value := Byte(data)
+      on fail fail
+      match close(move h)?
+        Ok(_) => return Ok(value)
+        Err(code) => return Err(code)
+    reason := Code(data)
+    if recover && work_code == 0
+      on fail fail
+      match close(move h)?
+        Ok(_) => return Ok(0)
+        Err(code) => return Err(code)
+    prior:Reply := Err(Code(work_code))
+    on fail fail
+    settled := close(move h)?
+    return prior
+  return Err(Code(opened))
+
+pub fn fallback_trap(wide:Wide):Reply
+  return worker(wide,false)?
+
+pub fn run(work_code:Code):Reply
+  return worker(Wide(work_code),true)?

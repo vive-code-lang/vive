@@ -1,51 +1,94 @@
-"""Surface admission and authored custody at the recovery sites of three edits."""
-from pathlib import Path
+"""Replay a checked body edit against independent file histories and two neighboring callers."""
+import json
+import os
+import subprocess
+import unittest
 
-from surface.tests.component.test_scope_origins import _SourceFixture
-from surface.tests.native import export, load, request
+from surface.tests.fixtures.core import collection_rows
+from surface.tests.fixtures.loop_cleanup import controls
+from surface.tests.fixtures.packages import ROOT, workspace
+from surface.tests.fixtures.scope_recovery import HISTORIES, PROVIDER, SOURCE, edit, inspect, line_of, model, stage
+from surface.tools.native_frontend import request
+
+OBSERVER = '''import "reader.vive" as s
+
+pub fn project(input:word) -> tag payload:word
+  match s.run(s.Code(input))?
+    Ok(value) => return 0,word(value)
+    Err(code) => return 1,word(code)
+
+pub fn observe(input reserved last:word) -> tag payload padding:word
+  t,v := project(input)?
+  return t,v,0
+'''
 
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/context/scoped-recovery'
-SEEDS = ROOT / 'surface/tests/context/scope-origins'
-EDITIONS = (
-    (SEEDS / 'before.vive', PACKET / 'candidate-main.vive', 'worker'),
-    (SEEDS / 'after.vive', PACKET / 'candidate-wrapper9.vive', 'worker'),
-    (SEEDS / 'shadow.vive', PACKET / 'candidate-shadow.vive', 'run'),
-)
+def build(path, provider):
+    generated = path.with_suffix('.c')
+    generated.write_bytes(subprocess.check_output([
+        ROOT / 'core/.lake/build/bin/nativeC', 'export', path, 'observe', 'vive_loop',
+        '--trust-foreign-module', provider]))
+    binary = path.with_name('observer')
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-DVIVE_OBSERVER_REPORT',
+                    '-I', ROOT / 'core/runtime', generated, ROOT / 'surface/authoring/count-resource/observer.c',
+                    '-o', binary], check=True)
+    return binary
 
 
-class ScopedRecoveryPrerequisites(_SourceFixture):
-    def test_edits_preserve_the_public_contract_and_both_lowering_modes(self):
-        for seed, candidate, _ in EDITIONS:
-            original = load(seed, self.library())
-            recovery = load(candidate, self.library())
-            self.assertEqual(original.api(), recovery.api())
-            for path, program in ((seed, original), (candidate, recovery)):
-                overlay = load(path, self.library(), source=path.read_text())
-                for name in program.api()['functions']:
-                    for calls in ('inline', 'shared'):
-                        with self.subTest(source=path.name, entry=name, calls=calls):
-                            core, mappings = export(program, name, calls=calls)
-                            self.assertTrue(core)
-                            self.assertTrue(mappings)
-                            self.assertEqual((core, mappings), export(overlay, name, calls=calls))
+class ScopedRecoveryPrerequisites(unittest.TestCase):
+    def test_recovery_consumes_the_reader_before_either_return(self):
+        line = line_of(SOURCE, 'return Ok(0)')
+        call = next(s for s in inspect(SOURCE, line - 1) if s['call'])
+        self.assertIn('h', call['owners'])
+        for returned in (line, line + 1):
+            for site in inspect(SOURCE, returned):
+                self.assertNotIn('h', site['owners'])
 
-    def test_consuming_recovery_match_changes_the_owner_before_both_returns(self):
-        for _, candidate, name in EDITIONS:
-            with self.subTest(source=candidate.name):
-                program = load(candidate, self.library())
-                report = request('authoring-sites', **program.fields)
-                source = candidate.read_text().splitlines()
-                def at(text):
-                    line, = [i for i, value in enumerate(source, 1) if text in value]
-                    site, = [row for row in report['statements'] if row['function']['name'] == name
-                             and row['head_span'][0] == line]
-                    return site
-                match = at('match close_reader(h)')
-                self.assertEqual([duty['name'] for duty in match['live']], ['h'])
-                for text in ('return Ok(0);', 'return Err(c);'):
-                    returned = at(text)
-                    self.assertEqual(returned['kind'], 'return')
-                    self.assertEqual(returned['live'], [])
-                    self.assertEqual(returned['trap_duty'], [])
+    def test_body_edit_preserves_the_caller_and_changes_only_the_selected_fallback(self):
+        for edition in sorted({row['edition'] for row in HISTORIES}):
+            with workspace() as work:
+                path, provider = stage(work, edition)
+                api = request('api', path=path)
+                meta = edit(path, 'inspect')
+                body = meta['body']
+                before = body[:body.index('    if recover')] + body[body.index('    prior:Reply'):]
+                observer = path.with_name('observe.vive')
+                observer.write_text(OBSERVER)
+                replacement = work / 'worker.body'
+                for version, selected in [('before', before), ('intended', body)]:
+                    provider.write_bytes(PROVIDER.read_bytes())
+                    replacement.write_text(selected)
+                    meta = edit(path, 'apply', '--expect', meta['revision'], '--body-file', replacement)
+                    self.assertEqual(request('api', path=path), api)
+                    binary = build(observer, provider)
+                    for row in HISTORIES:
+                        if row['edition'] != edition:
+                            continue
+                        with self.subTest(case=row['id'], version=version):
+                            expected = row[version]
+                            args = controls.inputs(dict(provider=row['provider'], inputs=[row['input'], 0, 0]))
+                            actual = json.loads(subprocess.check_output([binary, *map(str, args)]))
+                            self.assertEqual({k: actual[k] for k in ('ok', 'words', 'outputs_after')},
+                                             expected['native'])
+                            self.assertEqual(actual['events'], expected['events'])
+                            self.assert_custody(actual, expected)
+                            model(provider, row['provider'])
+                            ref, = collection_rows(observer, [dict(inputs=[row['input']])], entry='project')
+                            self.assertEqual(dict(ok=ref['status'] == 'returned', words=ref['words'],
+                                                  fault=ref['fault']), expected['reference'])
+
+    def assert_custody(self, actual, expected):
+        counters = ('acquisitions', 'read_attempts', 'close_attempts', 'finalizations', 'live')
+        self.assertEqual([actual[k] for k in counters], expected['custody'])
+        physical = actual['physical']
+        if actual['acquisitions']:
+            self.assertTrue(physical['read_and_close_use_exact_opened_file'])
+        before = physical['live_before_open']
+        trace = [0 if before is None else before, physical['live_after_open'],
+                 *(physical['live_at_each_read'] or [None]),
+                 physical['live_before_close'], physical['live_after_close'], actual['live']]
+        self.assertEqual([{None: None, 0: [], 1: ['O']}[s] for s in trace], expected['owner_trace'])
+
+
+if __name__ == '__main__':
+    unittest.main()

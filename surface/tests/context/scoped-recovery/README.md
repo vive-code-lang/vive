@@ -1,5 +1,32 @@
 # Settle once, then recover
 
+The [reader](reader.vive) has two callers. `run` allows recovery on a
+failed read with primary code zero. If closing succeeds it returns `Ok(0)`.
+If closing refuses it returns the close error, even when that code is zero.
+`fallback_trap` narrows its wider input only on read failure and keeps the
+earlier error. A failed conversion runs the installed close handler.
+
+Inspect `worker` at the recovery match and at either return. The call to
+`close` owns `h` on entry. Neither return owns it. Use `sourceName` to
+relate a physical slot to its lexical binding. With a shadowed name, the
+instruction and owner list identify which slot is in use.
+
+```sh
+./dev build vive nativeC surfaceCompiler collectionCases
+./vive edit inspect surface/tests/context/scoped-recovery/reader.vive --entry worker
+./vive inspect surface/tests/context/scoped-recovery/reader.vive worker line:28
+python3 -m unittest surface.tests.component.test_scope_origins surface.tests.component.test_scope_origin_partition surface.tests.component.test_scoped_recovery
+```
+
+The tests replace the checked worker body in temporary copies of three
+callers. They compare the [13 histories](HISTORIES.json) before and after
+the edit. Reference uses a scripted provider. An independent C observer
+tracks the opened file, finalization and caller output.
+
+## Earlier recovery study
+
+The following notes cover the [draft task](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/context/scoped-recovery).
+
 This independently specified, informed development task passes its
 [Source/Core prerequisites](results/prerequisites-summary.json) and
 [bounded runtime qualification](results/runtime-summary.json). At `03912cf88`,

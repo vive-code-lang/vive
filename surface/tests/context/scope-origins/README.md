@@ -1,5 +1,9 @@
 # Internal scoped authored origins
 
+See [Settle once, then recover](../scoped-recovery/README.md) for the
+current source, inspection commands and body edit. The notes below cover
+the earlier origin experiment.
+
 The default-off internal pilot is qualified at `421180d8b`. Its
 [Source summary](results/source-summary.json) records 126 affected tests in each
 Python mode, 1,926 full Python regressions and 816 guarded Source operations.
