@@ -1,180 +1,88 @@
-import std.owned_hash_map (HashMap, HashMapIntoIter, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_into_iter, map_into_len, map_into_next, map_into_release_empty, map_put, map_scan_next, map_vacant_close, map_vacant_insert)
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.owned_map_core (
+  HashMap, map_init, map_try_insert, map_scan_next,
+  map_into_iter, map_into_next, map_into_len, map_into_release_empty
+)
 
 pub resource IterPending data:owner
+places: word
+arithmetic wrapping
 
-proc make_owner in id:word data?:owner ok id data err id
-  locals tail:word
-  xor tail id 90
-  owner.from data id tail else denied
-  return ok
-denied:
-  return err
-end
+fn make id -> data:owner
+  tail := id ^ 90
+  owner.from data id tail ?
 
-proc settle in value:IterPending ok - err -
-  locals data:owner
-  unpack value data
-  drop data
-  return ok
-end
+fn settle take item:IterPending
+  unpack item data
+  drop(data)
 
-proc insert in map:HashMap<owner,IterPending> key:owner value:IterPending ok map err map key value
-  locals occ:MapEntry<owner,IterPending> vac:MapVacant<owner,IterPending> prior:IterPending selection:HashMapLookup<owner,IterPending>
-  call map_entry<owner,IterPending> map key selection ?
-  match selection Occupied occ prior -> replace | Vacant vac -> vacant
-replace:
-  call settle prior -> close close
-close:
-  call map_close<owner,IterPending> occ value map -> done close
-vacant:
-  call map_vacant_insert<owner,IterPending> vac value map -> done recover
-recover:
-  call map_vacant_close<owner,IterPending> vac map key -> denied recover
-done:
-  return ok
-denied:
-  return err
-end
+# Both traces build distinct keys, retaining the prefix on refusal.
+static for (append,T,pending) in [(offer_pending,IterPending,true),(offer,owner,false)]
+  fn append edit table:HashMap<owner,T>, id
+    using on fail key := make(id)?
+    data := make(id + 32)?
+    static if pending
+      item := IterPending(move data)
+      if try map_try_insert(edit table, move key item) return
+      settle(move item)
+    static else
+      if try map_try_insert(edit table, move key data) return
+      drop(data)
+    drop(key)
+    fail
 
-proc observe in key:ref<owner> value:ref<IterPending> h:word ok = err =
-  locals data:ref<owner> id:word
-  ref.load id key 0 else failed
-  mul h h 33
-  add h h id
-  ref.field data value data
-  ref.load id data 0 else release
-  mul h h 33
-  add h h id
-  drop data
-  return ok
-release:
-  drop data
-failed:
-  return err
-end
+fn observe key:&owner, item:&IterPending, edit h
+  h = h * 33 + key[0]?
+  data := &item.data
+  h = h * 33 + data[0]?
 
-# Keep the first pair across the next call, then read both through the same map.
-proc scan in map:ref<HashMap<owner,IterPending>> pos:word h:word ok = err =
-  locals key:ref<owner> val:ref<IterPending> next_key:ref<owner> next_val:ref<IterPending>
-again:
-  call map_scan_next<owner,IterPending> map pos key val else end_scan
-  call map_scan_next<owner,IterPending> map pos next_key next_val else last
-  call observe key val h -> pair pair
-pair:
-  drop key
-  drop val
-  call observe next_key next_val h -> release release
-release:
-  drop next_key
-  drop next_val
-  jump again
-last:
-  call observe key val h -> finish finish
-finish:
-  drop key
-  drop val
-end_scan:
-  return ok
-end
+# Borrow the second pair before reading the first.
+fn scan table:&HashMap<owner,IterPending>, edit pos h
+  while try invoke map_scan_next(table, pos, key, item)
+    if !try invoke map_scan_next(table, pos, other, last)
+      observe(key, item, edit h)?
+      break
+    observe(key, item, edit h)?
+    observe(other, last, edit h)?
 
+fn trace n, edit start, steps reserve -> result
+  table := map_init<owner,IterPending>(reserve)?
+  for id in ..n
+    if !try offer_pending(edit table, id) break
+  h := 7
+  invoke scan table start h either
+  it := map_into_iter(move table)
+  seen := 0
+  while true
+    if seen == steps
+      if try invoke map_into_release_empty(it) return h * 33 + 11
+      h = h * 33 + 13
+    h = h * 33 + map_into_len(&it)
+    # Repeated exhaustion leaves the same iterator available for release.
+    if !try invoke map_into_next(it, key, item)
+      if !try invoke map_into_next(it, key, item) break
+    invoke observe key item h either
+    drop(key)
+    settle(move item)
+    seen++
+  while !try invoke map_into_release_empty(it)
+    continue
+  return h
+
+# A Core caller can read the advanced cursor. The host takes start by value.
 pub proc iter_trace in n:word start:word steps:word reserve:word result?:word ok = result err =
-  locals map:HashMap<owner,IterPending> view:ref<HashMap<owner,IterPending>> iter:HashMapIntoIter<owner,IterPending> key:owner data:owner val:IterPending kr:ref<owner> vr:ref<IterPending> i:word id:word count:word h:word
-  call map_init<owner,IterPending> map reserve else refused
-  set h 7
-  set i 0
-fill:
-  lt i n else inspect
-  call make_owner i key else inspect
-  add id i 32
-  call make_owner id data else held_key
-  pack val data
-  call insert map key val else held_pair
-  add i i 1
-  jump fill
-held_pair:
-  call settle val -> held_key held_key
-held_key:
-  drop key
-inspect:
-  ref.local view map
-  call scan view start h -> begin begin
-begin:
-  drop view
-begin_iter:
-  call map_into_iter<owner,IterPending> map iter -> drain begin_iter
-drain:
-  set i 0
-step:
-  eq i steps -> try_close next
-try_close:
-  call map_into_release_empty<owner,IterPending> iter -> released not_empty
-not_empty:
-  mul h h 33
-  add h h 13
-next:
-  call map_into_len<owner,IterPending> iter count else next
-  mul h h 33
-  add h h count
-  drop count
-  call map_into_next<owner,IterPending> iter key val else exhausted
-read:
-  ref.local kr key
-  ref.local vr val
-  call observe kr vr h -> settle_pair settle_pair
-settle_pair:
-  drop kr
-  drop vr
-  drop key
-  call settle val -> advance advance
-advance:
-  add i i 1
-  jump step
-exhausted:
-  call map_into_next<owner,IterPending> iter key val -> read release_empty
-release_empty:
-  call map_into_release_empty<owner,IterPending> iter -> done release_empty
-released:
-  mul h h 33
-  add h h 11
-done:
-  set result h
+  call trace n start steps reserve result ?
   return ok
-refused:
-  return err
 end
 
-# Abandon a partially consumed iterator whose remaining owners are disposable.
-pub proc iter_drop in n:word steps:word result?:word ok = result err =
-  locals map:HashMap<owner,owner> iter:HashMapIntoIter<owner,owner> key:owner val:owner id:word i:word h:word
-  call map_init<owner,owner> map n else refused
-  set i 0
-fill:
-  lt i n else begin
-  call make_owner i key else begin
-  add id i 32
-  call make_owner id val else held_key
-  call map_put<owner,owner> map key val else held_pair
-  add i i 1
-  jump fill
-held_pair:
-  drop val
-held_key:
-  drop key
-begin:
-  call map_into_iter<owner,owner> map iter -> drain begin
-drain:
-  set h 0
-next:
-  lt h steps else done
-  call map_into_next<owner,owner> iter key val else done
-  drop key
-  drop val
-  add h h 1
-  jump next
-done:
-  set result h
-  drop iter
-  return ok
-refused:
-  return err
-end
+# Early exit lets the iterator dispose of every unread pair.
+pub fn iter_drop n steps -> result
+  table := map_init<owner,owner>(n)?
+  for id in ..n
+    if !try offer(edit table, id) break
+  using it := map_into_iter(move table)
+  result = 0
+  while result < steps
+    if !try invoke map_into_next(it, key, item) break
+    drop key, item
+    result++

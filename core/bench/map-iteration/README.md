@@ -15,6 +15,14 @@ CC=clang python3 bench/map-iteration/check.py
 CC=gcc python3 bench/map-iteration/check.py --sanitize
 ```
 
+The two [trace clients](trace.vive) build distinct keys and keep the successfully inserted prefix after a refusal. `iter_drop` can abandon a partial traversal. `iter_trace` lends two pairs at once, then consumes the table and explicitly settles each pending value. Its physical entry point lets a Core caller read the advanced scan position while the host passes that position by value.
+
+From the repository root, consume two of five pairs and drop the rest. The result is `2`.
+
+```sh
+./vive run core/bench/map-iteration/trace.vive iter_drop 5 2
+```
+
 ## Timed workloads
 
 Two clients build a map of distinct word keys with word values or independently allocated two-word owners. The dense modes request space for the element count and the sparse modes request eight times that capacity. Each scans once through shared resident references or consumes each binding and releases it. All arms multiply the structural value hash by its key plus one and sum the terms modulo 2⁶⁴. This makes the checksum independent of physical visitation order. The custody fixture above separately checks ordered visits against an independent bucket model.
