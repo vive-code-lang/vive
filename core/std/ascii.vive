@@ -2,48 +2,33 @@
 pub import std.ascii_digits (AsciiDigits, ascii_decimal_suffix, ascii_decimal_width, ascii_hex_suffix, ascii_write_decimal)
 
 places: word
-
 places src:bytes
-
 arithmetic wrapping
 
 namespace ascii
   pub fn skip_space src at edit next
-    size := src.len
-    pos := at
-    loop:
-    guard pos < size else done
-    c := src.u8[pos]
-    if c != 32
-      guard (c - 9) < 5 else done
-    pos++
-    goto loop
-    done:
-    next = pos
+    next = at
+    while next < src.len
+      c := src[next]
+      if c != 32 && c - 9 >= 5 break
+      next++
 
   fn scan_uint src at limit saturate -> next value overflow
-    size := src.len
-    divmod max_prefix last_digit limit 10 ?
-    let large n pos:word
-    pos, n, large = at, 0, 0
-    loop:
-    guard pos < size else finish
-    digit := (src.u8[pos]) - 48
-    guard digit < 10 else finish
-    if n >= max_prefix
-      guard n == max_prefix, digit <= last_digit else clamp
-    n = n * 10 + digit
-    goto advance
-    clamp:
-    if saturate != 0
-      n, large = limit, 1
-      advance:
+    divmod prefix last limit 10 ?
+    pos := at
+    n := 0
+    while pos < src.len
+      digit := src[pos] - 48
+      if digit >= 10 break
       pos++
-      goto loop
-      finish:
-      guard at < pos
-      return pos, n, large
-    fail
+      if n >= prefix && (n != prefix || digit > last)
+        guard saturate != 0
+        while pos < src.len && src[pos] - 48 < 10
+          pos++
+        return pos, limit, 1
+      n = n * 10 + digit
+    guard pos > at
+    return pos, n, 0
 
   # Consume the entire decimal field and report whether its value exceeded limit.
   pub fn uint src at limit -> next value overflow
@@ -51,23 +36,18 @@ namespace ascii
 
   # Refuse at the first overflowing digit, leaving both outputs vacant.
   pub fn uint_exact src at limit -> next value
-    let overflow
-    next, value, overflow = scan_uint(.., 0)?
+    next value _ = scan_uint(.., 0)?
 
   pub fn radix_digit byte edit value
     digit := byte - 48
     if digit >= 10
       digit = (byte | 32) - 97
-      if digit < 26
-        value = digit + 10
-        return
-      fail
+      guard digit < 26
+      digit += 10
     value = digit
-    return
 
   # Require exactly one unsigned decimal field within the supplied bound.
   pub fn decimal text:bytes limit -> value
-    n := text.len
-    invoke uint_exact text 0 limit end v?
-    guard end == n
-    value = v
+    end v := uint_exact(text, 0, limit)?
+    guard end == text.len
+    return v
