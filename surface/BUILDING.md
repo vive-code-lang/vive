@@ -677,6 +677,11 @@ dotted name such as `std.bit_count` selects the installed module. Use
 absolute paths or keys relative to the entry directory for edited
 dependencies, including indirect imports and provider files.
 
+Use `authoring-parse` for an outline of the entry's declarations
+and body spans while a body still has errors. It uses the same
+entry text. To check the indentation of a replacement body alone,
+use `authoring-fragment` with the body in `source`.
+
 The edits apply to one request. If the source is invalid,
 `error.token` gives the token at the reported site when available.
 When you compile emitted Core separately, its imports refer to

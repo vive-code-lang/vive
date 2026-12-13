@@ -163,26 +163,5 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
       let bound := !providers.isEmpty || files.preparedFrames.values.any fun frame => !frame.localScope.calls.bindings.isEmpty
       physicalModule root program (bound || needsScope files root)),requirements⟩
 
-/-- Use the loader's saved edges. Resolving a symlink again here could
-    associate the checked text with a different destination. -/
-def capturedSources (files : Source.Files) (providers : List String) : Authoring.CapturedSources := Id.run do
-  let root := FilePath.mk files.texts.head!.1
-  let dir := root.parent.getD "."
-  let label := root.fileName.getD ""
-  let mut links := #[(label,root.toString)]
-  let mut standard : Std.HashMap (String × String) String := {}
-  for (path,src) in files.texts do
-    let imports := files.importsAt path src
-    let owner := files.preambles[path]?.bind (·.owner?)
-    for (dep,target) in imports do
-      let (name,requested) := Source.importPath path owner dep
-      let logical := Source.relativeImport requested dir
-      links := links.push (logical,target)
-      if dep.standard then standard := standard.insert (logical,target) name
-    if path == root.toString then
-      for target in providers do
-        links := links.push (Source.relativeImport target dir,target)
-  return ⟨⟨label,links⟩,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name)),standard⟩
-
 end FrameRequest
 end Vive.Surface.Driver

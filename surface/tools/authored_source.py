@@ -114,9 +114,9 @@ def _provider(library):
 def checked_context(path, data, entry, library, expand, dependencies, output_format):
     """Select checked bodies and capture their sources in one compiler request."""
     source = data.decode('utf-8')
-    result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry, snapshot=True,
+    result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry,
                      expand=list(expand), dependencies=dependencies, context=output_format != 'source',
-                     full_source=output_format != 'structured', **_provider(library))
+                     **_provider(library))
     files = CapturedFiles(path, data, result['files'])
     files.require_current()
     return files, Source(source, result['imports']), result
@@ -131,19 +131,12 @@ class Graph(CapturedFiles):
         snapshot = query('authoring-graph', path=Path(path).absolute(), source=proposed,
                          providerFiles=list(map(str, providers)))
         super().__init__(path, original, snapshot['files'])
-        self.capture = snapshot['capture']
         self.module_roots = snapshot['moduleRoots']
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 
-    def authoring_request(self, operation, entry, library=None, **fields):
-        # The module reader restores a capture by physical path, including installed libraries.
-        return self.query(operation, path=str(self.entry), capture=self.capture, entry=entry,
-                          files=self.physical_files(), **_provider(library), **fields)
-
-    def selection(self, entry, library=None, *, expand=(), dependencies=False,
-                  include_context=False, full_source=False):
-        result = self.authoring_request('authoring-context', entry, library, expand=list(expand),
-                                        dependencies=dependencies, context=include_context,
-                                        full_source=full_source)
+    def selection(self, entry, library=None, *, expand=(), dependencies=False, include_context=False):
+        result = self.query('authoring-context', path=str(self.entry), files=self.physical_files(),
+                            entry=entry, expand=list(expand), dependencies=dependencies,
+                            context=include_context, **_provider(library))
         self.require_current()
         return result

@@ -172,8 +172,11 @@ pub fn copy(x:word) -> y:word => x
 
             link = path.with_name('link.vive')
             link.symlink_to(path)
+            broken = dict(path=link, files={link.name: 'pub fn bad():word => missing'})
+            fn, = request('authoring-parse', **broken)['functions']
+            self.assertEqual(fn['name']['text'], 'bad')
             with self.assertRaises(Diagnostic) as error:
-                request('check', path=link, files={link.name: 'pub fn old():word => missing'})
+                request('check', **broken)
             self.assertEqual((error.exception.code, error.exception.token.text), ('S_NAME', 'missing'))
 
     def test_standard_module_query_and_import_ignore_unsaved_project_namesakes(self):

@@ -343,15 +343,6 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
       .ok ⟨"main",(i.launchImports out root d).push wrapper⟩
     else render i out "main" captured)
 
-/-- Body inspection also works before a faulty body has been repaired. -/
-private def graph (req : FileRequest) : IO Json := do
-  let (files,providers) ← capture req
-  let sources := capturedSources files providers
-  let lib ← ModuleGraph.library
-  let outline ← IO.ofExcept (Authoring.outline req.path.toString req.text)
-  return json [("profile","frame"),("root",outline),("files",sources.filesJson lib),
-               ("moduleRoots",toJson files.moduleRoots),("capture",toJson sources.capture)]
-
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let symbol := i.symbol entry
   let view := if entry == symbol then i.root else i.entries.get
@@ -384,7 +375,6 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
     describe (productJson p mapped) n pos
 
 def handle (op : String) (req : FileRequest) : IO Json := do
-  if op == "authoring-graph" then return ← graph req
   let r := req.options
   let mapped := field? r "includeMap" != some (.bool false)
   let whole := op == "api" && (field? r "entry").isNone

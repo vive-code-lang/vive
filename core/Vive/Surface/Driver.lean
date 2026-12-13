@@ -3,7 +3,6 @@ import Vive.Surface.Driver.ApiJson
 import Vive.Surface.Driver.Options
 import Vive.Surface.Driver.Protocol
 import Vive.Surface.Driver.Request
-import Vive.Surface.Authoring
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
@@ -13,19 +12,13 @@ private def host (args : List String) : IO UInt32 := do
   let child ← IO.Process.spawn {cmd := "python3",args := #[script.toString] ++ args.toArray}
   child.wait
 
-private def request (session? : Option Core.Declarations.Session) (r : Json) :=
-  handle r Authoring.request session?
-
 private def dispatch (o : Options) : IO UInt32 := do
-  let req := o.request.setObjVal! "opt" o.opt
-  let req := if let some out := o.output then req.setObjVal! "output" (toJson out.toString) else req
-  let result ← request none req
+  let result ← request none o.request
   if let some dest := o.sourceMap then
     let mappings ← IO.ofExcept <| result.getObjVal? "mappings"
     let filename := (FilePath.mk o.path).fileName.getD o.path
-    let metadata := ["core_entry","call_selection"].filterMap fun name =>
-      (field? result name).map fun value => (name,value)
-    let record := json ([("source",toJson filename),("mappings",mappings)] ++ metadata)
+    let entry ← IO.ofExcept <| result.getObjVal? "core_entry"
+    let record := json [("source",toJson filename),("mappings",mappings),("core_entry",entry)]
     IO.FS.writeFile dest (record.pretty ++ "\n")
   match o.operation with
   | "emit-core" | "emit-core-export" =>

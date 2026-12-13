@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Callees
-import Vive.Surface.Authoring.Definition
+import Vive.Surface.Authoring.Graph
 import Vive.Surface.Authoring.Query
 import Vive.Surface.Driver.FrameTypes
 import Vive.Surface.Driver.AuthoredFrames

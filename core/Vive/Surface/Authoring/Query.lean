@@ -9,7 +9,7 @@ structure FrameDescription where
   row : Json
   family? : Option (String × Thunk Json) := none
 
-/-- Keep frame rendering behind the same selection boundary as value bodies. -/
+/-- Render a frame after deciding whether to include its body. -/
 structure FrameMember where
   calls : Array String
   render : Bool → Except String FrameDescription
@@ -25,7 +25,6 @@ structure ContextQuery where
   expand : Array String
   dependencies : Bool
   structured : Bool
-  fullSource : Bool
 
 namespace ContextQuery
 

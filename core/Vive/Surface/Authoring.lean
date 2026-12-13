@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Tables
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Authoring.Context
 import Vive.Surface.Authoring.Frames
-import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Authoring
 open Lean
@@ -14,8 +12,7 @@ private def query (obj : Json) : Except String ContextQuery := do
   let entry ← obj.getObjValAs? String "entry"
   return {
     entry, expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[],
-    dependencies := enabled obj "dependencies", structured := enabled obj "context",
-    fullSource := enabled obj "full_source"}
+    dependencies := enabled obj "dependencies", structured := enabled obj "context"}
 
 private def reply (selected : Except String Json) : IO Json := do
   match selected with
@@ -31,13 +28,10 @@ private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSo
   return Json.mkObj [("profile","frame"),("description",desc)]
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
-def request (operation : String) (obj : Json) : IO Json := do
-  if operation != "authoring-context" then return ← parseRequest operation obj
-  let path ← Driver.stringField obj "path"
-  let req ← Driver.FileRequest.read path obj
-  let q ← IO.ofExcept (query obj)
+def context (req : Driver.FileRequest) : IO Json := do
+  let q ← IO.ofExcept (query req.options)
   let input ← Driver.FrameRequest.load req
-  let files := Driver.FrameRequest.capturedSources input.files input.providers
+  let files := CapturedSources.ofFiles input.files input.providers
   let value ← reply (frameContext input files q)
   let lib ← ModuleGraph.library
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports

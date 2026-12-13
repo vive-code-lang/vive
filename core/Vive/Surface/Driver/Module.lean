@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Authoring.Graph
+import Vive.Surface.Driver.Wire
 import Vive.Source.Module
 
 namespace Vive.Surface.Driver
@@ -27,6 +27,11 @@ def providerFiles (obj : Json) : Except String (List FilePath) := do
   let some files := field? obj "providerFiles" | return []
   return (← fromJson? (α := List String) files).map FilePath.mk
 
+private def fileOverrides (obj : Json) : Except String (Std.HashMap String String) := do
+  let some fileData := field? obj "files" | return {}
+  (← fileData.getObj?).foldM (fun (files : Std.HashMap String String) name value =>
+    return files.insert name (← value.getStr?)) {}
+
 /-- One root text and absolute dependency overlay for file and editor queries. -/
 structure FileRequest where
   path : FilePath
@@ -36,11 +41,11 @@ structure FileRequest where
   options : Json
 
 def FileRequest.read (name : String) (r : Json) (rootOnly := false) : IO FileRequest := do
-  let files ← IO.ofExcept (Authoring.fileOverrides r)
+  let files ← IO.ofExcept (fileOverrides r)
   let source ← (field? r "source").mapM fun v => IO.ofExcept v.getStr?
   let requested := FilePath.mk name
   let direct := source <|> files[name]? <|> requested.fileName.bind (files[·]?)
-  -- Lexing an edited root needs no filesystem or dependency resolution.
+  -- Reading an edited outline or token stream needs no filesystem or dependency resolution.
   if rootOnly then
     if let some text := direct then return ⟨requested,requested,text,{},r⟩
   let path ← if direct.isSome then pure requested else ModuleGraph.entryPath requested files

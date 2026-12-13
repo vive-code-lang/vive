@@ -63,10 +63,10 @@ def options (args : List String) : Except String Options := do
 
 def Options.request (o : Options) : Json :=
   let dir := o.output.map fun f => (f.parent.getD ".").toString
-  let options := [("entry",o.entry),("exportName",o.exportName),("outputDir",dir)]
+  let options := [("entry",o.entry),("exportName",o.exportName),("outputDir",dir),("output",o.output.map (·.toString))]
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),
     ("inputs",toJson o.inputs),("providerFiles",toJson o.providers),
-    ("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
+    ("opt",toJson o.opt),("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
     ("observationOnly",toJson o.sourceMap.isNone),("includeMap",toJson o.sourceMap.isSome)] ++
     options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
 

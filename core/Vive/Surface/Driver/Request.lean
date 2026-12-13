@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations
-import Vive.Compiler.HostCall
+import Vive.Surface.Authoring
 import Vive.Surface.SyntaxJson
 import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Driver.Module
-import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
 
 namespace Vive.Surface.Driver
@@ -14,27 +13,34 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .ok value => pure (toJson value)
   | .error why => throw <| IO.userError (CoreRejection.declarations file why).compress
 
-def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Core.Declarations.Session := none) : IO Json := do
+def request (session? : Option Core.Declarations.Session) (r : Json) : IO Json := do
   let op ← stringField r "operation"
-  if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
-  if op == "entry-path" then
+  let file := FileRequest.read path r
+  match op with
+  | "entry-path" =>
     let dir := FilePath.mk (← stringField r "directory")
     let selected ← ModuleGraph.entryPath (FilePath.mk path) (project := some dir)
     return toJson (dir / selected).toString
-  if op == "provider-interface" then
-    let file := FilePath.mk path
+  | "provider-interface" =>
     let within := (r.getObjValAs? Bool "within").toOption.getD false
-    return ← providerReply file (← Core.Declarations.queryFile file within session?)
-  if op == "provider-snapshot" || op == "provider-sources" then
-    let file := FilePath.mk path
+    providerReply path (← Core.Declarations.queryFile path within session?)
+  | "provider-snapshot" | "provider-sources" =>
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) session?)
-  let req ← FileRequest.read path r (rootOnly := op == "lex")
-  if op == "lex" then return .arr <| (← IO.ofExcept (lex req.path.toString req.text 1)).map SyntaxJson.token
-  if op == "parse" then return ← FrameRequest.parse req
-  if op == "signature" then return ← signatures req
-  FrameRequest.handle op req
+    providerReply path (← Core.Declarations.sourceEnvelope path (op == "provider-snapshot") (roots.map FilePath.mk) session?)
+  | "authoring-fragment" =>
+    IO.ofExcept <| Authoring.fragment path (← stringField r "source")
+    return .null
+  | "authoring-parse" | "lex" =>
+    let req ← FileRequest.read path r (rootOnly := true)
+    if op == "lex" then return .arr <| (← IO.ofExcept (lex req.path.toString req.text 1)).map SyntaxJson.token
+    IO.ofExcept <| Authoring.outline req.path.toString req.text
+  | "authoring-graph" => Authoring.graph (← file)
+  | "authoring-context" => Authoring.context (← file)
+  | "parse" => FrameRequest.parse (← file)
+  | "signature" => signatures (← file)
+  | _ =>
+    if op.startsWith "authoring-" then throw <| IO.userError s!"unknown authoring request {op}"
+    FrameRequest.handle op (← file)
 
 end Vive.Surface.Driver
