@@ -15,6 +15,23 @@ checks all 4,381 tape rows against the Vive, C++ and Rust readers.
 `observe` returns the tag and three words. An invalid header returns four
 zeros. See the [draft cost comparison](costs/README.md) for the earlier compiler.
 
+## Borrowed windows and grouped exports
+
+The [typed client](typed.vive) checks the word payloads from the reader.
+A selected header must satisfy all three domain checks even when the
+caller keeps only the span. A malformed header returns a stored `Err`.
+An invalid window refuses before the reader runs.
+
+Run the [call tests](../../../component/test_byte_library_calls.py),
+[grouped exports](../../../component/test_byte_export_batch.py) and
+[six deliberate mistakes](../../../component/test_byte_mutations.py)
+against the original observations.
+
+```sh
+python3 -m unittest surface.tests.component.test_byte_library_calls \
+  surface.tests.component.test_byte_export_batch surface.tests.component.test_byte_mutations
+```
+
 ## Historical provider and tape
 
 `headers.bin` and `headers.c` are byte-for-byte originals supplied by the Core

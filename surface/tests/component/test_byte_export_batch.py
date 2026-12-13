@@ -1,68 +1,63 @@
-"""Internal export reuse must preserve per-entry contracts and failed groups."""
-import importlib
+"""Grouped byte exports preserve result types and reject stale providers."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.tests.native import Diagnostic, Provider, check, export, request
-from surface.tests.fixtures.providers import byte_interface as interface, byte_source as source, BYTE_PROVIDER as PROVIDER
+from surface.tests.fixtures.providers import BYTE_HERE as HERE
+from surface.tests.native import Diagnostic, request
+from surface.tools import export_groups as groups
 
-batch=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.batch.emit')
-ENTRIES=['header','via','window','ignore','repeated']
+SOURCE = HERE / 'typed.vive'
+ENTRIES = ['header', 'via', 'window', 'ignore', 'repeated']
 
 
 class ByteExportBatch(unittest.TestCase):
-    def test_one_check_retains_every_fresh_emitter_source_api_and_map(self):
-        with tempfile.TemporaryDirectory() as path:
-            destination=Path(path)/'exports'
-            for calls in ('inline','shared'):
-                with self.subTest(calls=calls),patch.object(batch,'request',wraps=request) as group_request:
-                    products=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,calls)
-                    self.assertEqual([call.args[0] for call in group_request.call_args_list], ['export-group'])
-                for item in products:
-                    checked=check(source(),Provider(PROVIDER,interface(),destination,
-                        experimental_word_outcomes=True,experimental_byte_views=True))
-                    text,mapping=export(checked, item['entry'], calls=calls)
-                    self.assertEqual(item['core'],text)
-                    self.assertEqual(item['receipt']['mappings'],mapping)
-                    self.assertEqual(item['receipt']['api'],checked.api(item['entry']))
-                    self.assertFalse(destination.exists())
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def test_invalid_last_entry_budget_source_and_provider_cannot_publish(self):
-        with tempfile.TemporaryDirectory() as path:
-            destination=Path(path)/'exports'
-            for entries in ([],['header','header'],['header','missing'],['../header'],[f'entry{i}' for i in range(9)]):
-                with self.subTest(entries=entries),self.assertRaises((ValueError, Diagnostic)):
-                    batch.products(source(),PROVIDER,interface(),destination,entries,'inline')
-                self.assertFalse(destination.exists())
-            bad=interface();bad['procedures'][0]['formals'][0]['ok']=False
-            with self.assertRaises(Diagnostic):batch.products(source(),PROVIDER,bad,destination,ENTRIES,'inline')
-            with self.assertRaises(Diagnostic):batch.products(source().replace('view input','edit input'),PROVIDER,interface(),destination,ENTRIES,'inline')
-            self.assertFalse(destination.exists())
+    def test_grouped_exports_preserve_each_entry_and_result(self):
+        for bundle in (False, True):
+            dest = self.base / str(bundle)
+            plan = groups.prepare(SOURCE, ENTRIES, output_dir=dest, bundle=bundle)
+            self.assertFalse(dest.exists())
+            groups.publish(plan, dest)
+            manifest = json.loads((dest / 'manifest.json').read_text())
+            self.assertEqual([item['entry'] for item in manifest['entries']], ENTRIES)
+            for item in manifest['entries']:
+                entry = item['entry']
+                with self.subTest(bundle=bundle, entry=entry):
+                    self.assertEqual(item['api'], request('api', path=SOURCE, entry=entry))
+                    path = dest / manifest.get('core_module', item['core'])
+                    inputs = ['hex:ff0a03ff', 1, 3] if entry == 'window' else ['hex:0a03']
+                    result = request('run', path=path, entry=item['core_entry'], inputs=inputs)['observation']
+                    payload = [5] if entry == 'ignore' else [5, 3, 1]
+                    self.assertEqual(result, dict(status='ok', result=dict(tag='Ok', payload=payload)))
 
-    def test_complete_manifest_existing_targets_and_io_failure_preserve_outputs(self):
-        with tempfile.TemporaryDirectory() as path:
-            destination=Path(path)/'exports'
-            planned=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,'inline')
-            original=Path.open
-            def refuse_map(file,*args,**kwargs):
-                if file.name.endswith('.map.json'):raise OSError('independent publication failure')
-                return original(file,*args,**kwargs)
-            with patch.object(Path,'open',refuse_map),self.assertRaises(OSError):batch.publish(destination,planned)
-            self.assertFalse(destination.exists())
-            receipt=batch.publish(destination,planned)
-            self.assertEqual(json.loads((destination/'manifest.json').read_text()),receipt)
-            before={p.name:p.read_bytes() for p in destination.iterdir()}
-            with self.assertRaises(FileExistsError):batch.publish(destination,planned)
-            self.assertEqual({p.name:p.read_bytes() for p in destination.iterdir()},before)
-            empty=Path(path)/'empty';empty.mkdir()
-            with self.assertRaises(FileExistsError):batch.publish(empty,planned)
-            self.assertEqual(list(empty.iterdir()),[])
-            link=Path(path)/'link';link.symlink_to(destination,target_is_directory=True)
-            with self.assertRaises(FileExistsError):batch.publish(link,planned)
-            self.assertTrue(link.is_symlink())
+    def test_invalid_final_entry_does_not_publish_earlier_entries(self):
+        dest = self.base / 'out'
+        for names in ([], ['header', 'header'], ['header', 'helper'], ['header', 'missing'], ['header', '../via']):
+            with self.subTest(entries=names), self.assertRaises((groups.ExportGroupError, Diagnostic)):
+                groups.prepare(SOURCE, names, output_dir=dest)
+            self.assertFalse(dest.exists())
+
+    def test_changed_provider_cannot_publish_a_stale_plan(self):
+        provider = self.base / 'reader.vive'
+        provider.write_text('pub fn first(input:bytes):word => input[0]\n')
+        source = self.base / 'source.vive'
+        source.write_text('import "reader.vive" (first)\n'
+                          'pub fn head(input:bytes):word => first(input)?\n'
+                          'pub fn next(input:bytes):word => first(input[1..])?\n')
+        dest = self.base / 'out'
+        plan = groups.prepare(source, ['head', 'next'], output_dir=dest)
+        provider.write_text('pub fn first(edit input:mutbytes):word => input[0]\n')
+        with self.assertRaises(groups.ExportGroupError) as err:
+            groups.publish(plan, dest)
+        self.assertEqual(err.exception.code, 'S_STALE')
+        self.assertFalse(dest.exists())
+        with self.assertRaises(Diagnostic):
+            groups.prepare(source, ['head', 'next'], output_dir=dest)
 
 
-if __name__=='__main__':unittest.main()
+if __name__ == '__main__':
+    unittest.main()
