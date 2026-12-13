@@ -21,7 +21,6 @@ def Case.moves : Case → Bool | .denied | .grown => true | _ => false
 def Case.ok : Case → Bool | .denied | .exhausted => false | _ => true
 def Case.writes (s : Case) (q : Operation) := s.ok && (s != .hit || q == .upsert)
 
-def Request.old (r : Request) := (r.table.get r.key).getD 0
 def Request.target (r : Request) := r.chosen.getD Capacity.largest
 def Request.next (r : Request) := r.allocation.table
 def Request.units (r : Request) :=

@@ -5,6 +5,12 @@ import std.set as members
 pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
   value = table.get(map,key)?
 
+pub fn obtain(edit map:table.Map<word,word> take key:word val proposal:word) -> value:word ! key
+  invoke table.copy_or_insert map key proposal value ?
+
+pub fn add(edit set:members.Set<word> take key:word) ! key
+  invoke members.try_insert set key ?
+
 pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
   value = table.remove(edit map,key)?
 

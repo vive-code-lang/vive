@@ -4,16 +4,14 @@ import Vive.Core.Reference.Library.WordMap.Rehash.Outcome
 import Vive.Core.Reference.Library.WordMap.Query
 
 /-! S-LIBRARY-032/034. An existing key consumes no new capacity. Insert
-    keeps its value, while upsert replaces it. A fresh key needs one more
+    and copy-or-insert keep its value. Put replaces it. A fresh key needs one more
     usable slot, with a staged resize only when the backing is full. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Write
 
-inductive Operation where | insert | upsert
+inductive Operation where | insert | upsert | copyOrInsert
   deriving DecidableEq, Repr
-def Operation.name : Operation → String | .insert => "insert" | .upsert => "upsert"
-def Operation.all : List Operation := [.insert,.upsert]
 
 structure Request where
   table : Table
@@ -37,7 +35,11 @@ def written (r : Request) := r.allocation.table.add r.item
 def final (r : Request) (q : Operation) := if r.writes q then r.written else r.allocation.table
 
 def inserted (r : Request) := r.allocation.ok && !r.found
-def payload (r : Request) (q : Operation) : UInt64 := if r.inserted && q == .insert then 1 else 0
+def old (r : Request) := (r.table.get r.key).getD 0
+def payload (r : Request) : Operation → UInt64
+  | .insert => if r.inserted then 1 else 0
+  | .upsert => 0
+  | .copyOrInsert => if r.inserted then r.value else r.old
 def args (r : Request) := #[some r.table.owner,word r.key,word r.value,none,none]
 def output (r : Request) (q : Operation) :=
   #[some (r.final q).owner,word r.key,word r.value,word (if r.allocation.ok then 0 else 1),word (r.payload q)]
@@ -117,6 +119,11 @@ theorem size (r : Request) (q : Operation) :
 @[simp] theorem final_width (r : Request) (q : Operation) : (r.final q).width = r.allocation.table.width := by
   unfold final written
   split <;> simp
+
+theorem selected (r : Request) (ok : r.allocation.ok) :
+    (r.final .copyOrInsert).get r.key = some (r.payload .copyOrInsert) := by
+  rw [stored]
+  cases h : r.table.get r.key <;> simp [writes,inserted,found,payload,old,h,ok]
 
 structure Guarantee (r : Request) (q : Operation) : Prop where
   valid : (r.final q).Valid

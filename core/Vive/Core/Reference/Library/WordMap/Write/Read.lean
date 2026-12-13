@@ -12,12 +12,6 @@ namespace Write
 open Adapter
 variable {s : Case}
 
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  shape : Shape proc false 2 2
-  cost : Cost
-  writes : ∀ r : Request, Returns p r.policy (cost.bound r.units) (Machine.frame proc r.args) r.mem
-    true (r.output q) r.allocation.mem
-
 private theorem full (x : Sample s) (absent : s ≠ .hit) :
     IR.Cmp.le.eval x.r.table.capacity.toUInt64 x.r.table.len.toUInt64 = !(s == .free) := by
   have size := x.r.valid.layout.fits
@@ -49,11 +43,14 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (s
 
 private def owner (state : State) (meta : Mark) : Slot := (Payload.tuple [.atom state,.word (.ref meta)]).symbol
 private def content (s : Case) (q : Operation) := if s.writes q then State.written else ready s
-private def payload (s : Case) (q : Operation) : UInt64 := if s.ok && s != .hit && q == .insert then 1 else 0
+private def payload (s : Case) : Operation → Slot
+  | .insert => .word (.lit (if s.ok && s != .hit then 1 else 0))
+  | .upsert => .word (.lit 0)
+  | .copyOrInsert => if s.ok && s != .hit then reg .value else reg .old
 
 private def input : Frame := #[owner .original .mask,reg .key,reg .value,.vacant,.vacant]
 private def out (s : Case) (q : Operation) : Frame :=
-  #[owner (content s q) (mark s),reg .key,reg .value,.word (.lit (if s.ok then 0 else 1)),.word (.lit (payload s q))]
+  #[owner (content s q) (mark s),reg .key,reg .value,.word (.lit (if s.ok then 0 else 1)),payload s q]
 
 private theorem physical (x : Sample s) (q : Operation) :
     (env x).value (owner (content s q) (mark s)) = some (x.r.final q).owner := by
@@ -74,8 +71,14 @@ private theorem physical (x : Sample s) (q : Operation) :
   rfl
 
 private theorem output (x : Sample s) (q : Operation) : (env x).slots (out s q) = x.r.output q := by
-  have val : x.r.payload q = payload s q := by rw [Request.payload,Request.inserted,x.ok,x.found]; rfl
-  rw [Request.output,x.ok,val,←physical x]
+  have val : (env x).value (payload s q) = word (x.r.payload q) := by
+    cases q <;> simp only [payload,Request.payload,Request.inserted,x.ok,x.found]
+    · rfl
+    · rfl
+    · change (env x).value (if s.ok && s != .hit then reg .value else reg .old) =
+        word (if s.ok && s != .hit then x.r.value else x.r.old)
+      split <;> rfl
+  rw [Request.output,x.ok,←val,←physical x]
   rfl
 
 private theorem memory (x : Sample s) : (env x).memory (mem s) = x.r.allocation.mem := by
@@ -96,12 +99,6 @@ def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec q) Ca
   pattern s := ⟨input,true,out s q,mem s⟩
   meaning _ x := by simp only [Pattern.eval,output,memory]; rfl
   reader := reader p
-
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) := do
-  if shape : Shape proc false 2 2 then
-    let c ← (paths p q).certify? proc
-    return ⟨shape,c.cost,c.executes⟩
-  none
 
 end Write
 

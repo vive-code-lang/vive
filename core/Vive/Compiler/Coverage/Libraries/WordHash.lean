@@ -26,7 +26,9 @@ private def anchor (name : String) (result : Value) : Value :=
 /-- The first callee selects a candidate. Its contract must certify
     the selected caller, including its own exits and fuel. -/
 def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value := do
-  let symbol ← target? proc 0
+  let symbol ← proc.code.findSome? fun
+    | .step (.call name ..) .. => some name
+    | _ => none
   let worker ← (p.procedure symbol).toOption
   let instance_ ← InstanceNames.instanceOf named symbol
   let name := worker.decl.sourceName

@@ -43,15 +43,17 @@ def membership : Adapter.Layout :=
   let args := [(Layout.Place.input 0).loan,(Layout.Place.input 1).loan]
   let input := args ++ [.vacant]
   ⟨input,.tag (.output 2) 0,args ++ [.output 3],input⟩
-def keyed (pair : Bool) : Adapter.Layout :=
+def keyed (out : List Layout.Place) : Adapter.Layout :=
   let args := [Layout.Place.input 0,(Layout.Place.input 1).loan]
-  let out := (if pair then [(Layout.Place.input 1).loan] else []) ++ [(Layout.Place.output 3).loan]
   let input := args++List.replicate out.length Layout.Place.vacant
   ⟨input,.tag (.output 2) 0,args++out,input⟩
-def write (q : Write.Operation) (result : String) :=
-  fromFamily (model "Write.spec" result noSpace
-    "Consumes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
-    "maximum probe or rehash work") (scalar 3 (q==.insert) [1,2]) (Write.spec q) (fun p => Write.paths p q)
+def write (q : Write.Operation) (result : String) (refusal := noSpace)
+    (layout := scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])) :=
+  let frame := if q == .copyOrInsert then
+      "Retains the proposal word on both exits. Takes the key on success and retains it on refusal"
+    else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
+  fromFamily (model "Write.spec" result refusal frame "maximum probe or rehash work")
+    layout (Write.spec q) (fun p => Write.paths p q)
 def remove (pair : Bool) :=
   let raw := Remove.Form.provider true
   let slots := if pair then [0,1,2,3] else [0,1,3]
@@ -117,10 +119,15 @@ def method : String → Option Raw.Contract
   | "map_capacity" => some (read .capacity "Returns the usable capacity")
   | "map_is_empty" => some (read .isEmpty "Returns 1 iff the table is empty")
   | "map_contains" => some (read .contains "Returns 1 iff the key is present" membership)
-  | "map_get" => some (read .get "Borrows the stored value" (keyed false))
-  | "map_get_key_value" => some (read .get "Borrows the stored key and value" (keyed true))
+  | "map_copy" => some (read .get "Returns a copy of the stored value" (keyed [.output 3]))
+  | "map_get" => some (read .get "Borrows the stored value" (keyed [.loan (.output 3)]))
+  | "map_get_key_value" => some (read .get "Borrows the stored key and value" (keyed [.loan (.input 1),.loan (.output 3)]))
   | "map_drop" => some (read .release "Disposes the map" (scalar 1))
+  | "map_try_insert" => some (write .insert "Stores a fresh pair"
+      "Refuses a duplicate key, unrepresentable growth or denied allocation"
+      {scalar 3 false [1,2] with status := .tag (.output 4) 1})
   | "map_insert_if_absent" => some (write .insert "Inserts a missing key and returns 1. On a duplicate, retains the old value and returns 0")
+  | "map_copy_or_insert" => some (write .copyOrInsert "Returns the resident value, inserting the proposal only when the key is absent")
   | "map_put" => some (write .upsert "Inserts or replaces the value at the key")
   | "map_remove_entry" => some (remove true)
   | "map_remove" => some (remove false)

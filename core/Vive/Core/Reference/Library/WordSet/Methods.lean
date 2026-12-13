@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Contract
+import Vive.Core.Reference.Library.Adapter.Projection
 import Vive.Core.Reference.Library.WordSet.Read.Provider
 import Vive.Core.Reference.Library.WordSet.Init.Provider
 import Vive.Core.Reference.Library.WordSet.Clear.Provider
-import Vive.Core.Reference.Library.WordSet.Write.Provider
+import Vive.Core.Reference.Library.WordSet.Write.Reader
 
 /-! Core word-set operations on their raw slot frames. -/
 namespace Vive.Core.Reference.Library.WordSet.Methods
@@ -20,13 +20,20 @@ def setInit := rule (raw++"Init.Provider.spec") "A word reserve"
 def setClear := rule (raw++"Clear.Provider.spec") setModel "Removes all residents and resets the high water mark"
   "Always succeeds" "Preserves capacity, both allocations and memory" "slot capacity"
   WordSet.Clear.Provider.spec WordSet.Clear.Provider.certify?
-def setWrite (insert : Bool) := rule (raw++"Write.Provider.spec") setModel
-  (if insert then "Inserts the word and returns 1 for a new key, 0 for a duplicate"
-   else "Reserves capacity for the live count plus the increment, retaining all residents in order")
-  "Refuses unrepresentable growth or denied allocation, returning the original set and scalar"
-  (if insert then "Consumes the incoming word on success. Reuses the first hole before growing. Tracks exact allocation outcomes"
-   else "Retains the additional count and tracks exact allocation outcomes")
-  "slots below high water mark" (WordSet.Write.Provider.spec insert) (WordSet.Write.Provider.certify? insert)
+private def write (insert : Bool) (layout : Adapter.Layout) (success refusal frame : String) :=
+  project ⟨raw++"Write.spec",setModel,success,refusal,frame,"slots below high water mark"⟩
+    layout (WordSet.Write.spec insert) (fun p => WordSet.Write.paths p insert)
+
+private def noSpace := "Refuses unrepresentable growth or denied allocation, retaining the set and scalar"
+private def offered := "Consumes the word on success. Reuses the first hole before growing. Records exact allocation effects"
+
+def reserve := write false (scalar 2)
+  "Reserves capacity for the live count plus the increment, retaining all residents in order"
+  noSpace "Retains the additional count and records exact allocation effects"
+def insert := write true (scalar 2 true [1])
+  "Returns 1 on insertion and 0 on a duplicate" noSpace offered
+def tryInsert := write true {scalar 2 false [1] with status := .tag (.output 3) 1}
+  "Stores a fresh key" "Refuses duplicate keys or failed growth, retaining the set and key" offered
 
 def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
   let refusal := match q with
@@ -41,8 +48,9 @@ def setRead (q : WordSet.Read.Provider.Op) (success : String) :=
 def get : Registry
   | "set_init",[.word] => some setInit
   | "set_clear",[.word] => some setClear
-  | "set_insert_if_absent",[.word] => some (setWrite true)
-  | "set_reserve",[.word] => some (setWrite false)
+  | "set_try_insert",[.word] => some tryInsert
+  | "set_insert_if_absent",[.word] => some insert
+  | "set_reserve",[.word] => some reserve
   | "set_len",[.word] => some (setRead .len "Returns the number of resident keys")
   | "set_capacity",[.word] => some (setRead .cap "Returns the sparse capacity")
   | "set_drop",[.word] => some (setRead .drop "Releases the set")

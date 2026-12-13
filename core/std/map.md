@@ -134,18 +134,22 @@ or `erase` to dispose of it. Both preserve the query and refuse a miss.
 
 ## Check a word operation
 
-The [example callers](../tests/integration/tooling/hash.vive) borrow a value,
-remove a value, recover a drained map and test membership. From the repository root, run
+The [example callers](../tests/integration/tooling/hash.vive) exercise
+lookup, insertion, removal and drain recovery. From the repository root, run
 
 ```sh
 ./vive coverage core/tests/integration/tooling/hash.vive find
 ```
 
-Read `proofs.librarySemantics` in the export row. When the caller starts
-with a call to a registered worker, the reader selects its [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
+Read `proofs.librarySemantics` in the export row. The first call selects a
+candidate [map](../Vive/Core/Reference/Library/WordMap/Methods.lean) or
 [set](../Vive/Core/Reference/Library/WordSet/Methods.lean) contract. The
 reader checks the caller's exits, slot contents, memory effects and
-Reference instruction bound. It requires word keys and word map values.
+Reference instruction bound, including any steps before the call. It
+requires word keys and word map values. For example, `obtain` returns
+the resident word or inserts the proposal. Its caller keeps the proposal
+on both exits and also keeps the key if insertion fails. A `try_insert`
+caller keeps its offer on a duplicate or failed growth.
 The `absent` caller inverts the membership result, so the membership
 contract does not apply. The `held` caller stores owners, outside the
 word model. Both omit this field. See [proof coverage](../design/checked-declarations.md#check-proof-coverage)
