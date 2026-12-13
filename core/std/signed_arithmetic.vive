@@ -30,4 +30,5 @@ pub fn i64_saturating_sub a b:word -> out:word
 
 # The unsigned magnitude of the minimum signed word is 2^63.
 pub fn i64_magnitude value:word -> out:word
-  return if value < i64.msb_mask then value else 0 -% value
+  neg := 0 -% value
+  select.lt out value i64.msb_mask value neg
