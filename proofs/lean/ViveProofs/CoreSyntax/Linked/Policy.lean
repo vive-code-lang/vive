@@ -26,7 +26,7 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
   call_ : (Vive.Source.statement revised.words).2 = op :: target :: terms
   previous : Reader
   prefix_ : Body.scan v.types.resolve v.records v.fields (start (Body.header p))
-    ((w.declaration.body.map (locatedLine w.input.path)).toList.take i) = .ok previous
+    ((locatedBody w.input.path w.declaration).toList.take i) = .ok previous
   scope : Body.header (atLine previous) = Body.header p
   words : List String
   resolved : Expanded v.fields (atLine previous) revised.content target terms words
@@ -47,7 +47,7 @@ theorem AuthoredWorker.policy {i : Nat} (w : AuthoredWorker ms v m d p) (hit : d
   obtain ⟨_,_,_,r,hdr⟩ := w.typed.header
   unfold BodyRead at r
   rw [←hdr] at r
-  have text : (w.declaration.body.map (locatedLine w.input.path))[i]? = some (locatedLine w.input.path row) := by
+  have text : (locatedBody w.input.path w.declaration)[i]? = some (locatedRow w.input.path w.declaration i row) := by
     simp [new_]
   obtain ⟨s,pc,l,read_,hdr_,put,issued,us,layout,slots,ps,g,ls,loc,rest⟩ := Call.Forwarding.read_at text shape perm r
   have position : (locatedLine w.input.path row).location = (locatedLine (m.file.getD "") ln).location := by

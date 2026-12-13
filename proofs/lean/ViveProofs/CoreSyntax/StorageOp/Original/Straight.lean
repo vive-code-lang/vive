@@ -57,11 +57,12 @@ theorem linked (w : Linked.AuthoredWorker ms v m d p) (all : ∀ ln ∈ d.body, 
     · exact Bound.idle_rows run (fun l m => same (line := l) (all _ m).1 (all _ m).2.plain.1)
   obtain ⟨_,hd,sig,read⟩ := w.typed
   have empty := congrArg Proc.body sig.result
-  have src : ∀ ln ∈ w.declaration.body.map (Vive.Frontend.locatedLine w.input.path), Input ln.content := by
-    rw [kept]
+  have src : ∀ ln ∈ Linked.locatedBody w.input.path w.declaration, Input ln.content := by
     intro ln mem
-    obtain ⟨_,r,rfl⟩ := Array.mem_map.mp mem
-    exact all _ r
+    obtain ⟨i,at_⟩ := Array.mem_iff_getElem?.mp mem
+    rw [Linked.located_at,kept] at at_
+    obtain ⟨line,hit,rfl⟩ := Option.map_eq_some'.mp at_
+    exact all line (Array.mem_iff_getElem?.mpr ⟨i,hit⟩)
   exact output (p := Linked.entry v w.input w.declaration w.source hd) empty src read
 
 end ViveProofs.CoreSyntax.StorageOp.Original

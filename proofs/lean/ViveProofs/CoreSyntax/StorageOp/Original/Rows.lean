@@ -7,7 +7,6 @@ import ViveProofs.CoreSyntax.StorageOp.Original.Straight
 namespace ViveProofs.CoreSyntax.StorageOp.Original
 open Vive.Source (statement)
 open Vive.Source.Rows (Row)
-open Vive.Frontend (locatedLine)
 open File (written)
 open Ebnf (Reference Written)
 
@@ -34,7 +33,9 @@ private theorem label (w : Linked.AuthoredWorker ms v m d p) (mem : row ∈ d.bo
     (e : (statement row.words).1 = some name) : Header.Name name := by
   have pos := retained w.mapped mem src plain
   let path := w.input.path
-  have inside : locatedLine path row ∈ w.declaration.body.map (locatedLine path) := Array.mem_map.mpr ⟨row,pos,rfl⟩
+  obtain ⟨i,h⟩ := Array.mem_iff_getElem?.mp pos
+  have inside : Linked.locatedRow path w.declaration i row ∈ Linked.locatedBody path w.declaration :=
+    Array.mem_iff_getElem?.mpr ⟨i,by simp [h]⟩
   obtain ⟨pre,post,split⟩ := List.append_of_mem (Array.mem_toList.mpr inside)
   obtain ⟨_,hd,sig,run⟩ := w.typed
   have begin_ : (Linked.entry v w.input w.declaration w.source hd).labels = [] := by

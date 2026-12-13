@@ -8,8 +8,7 @@ import ViveProofs.CoreSyntax.Policy.Binding.Grants
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel
 open Vive.Core (Proc Line Slot)
 open Vive.Frontend (parallelInputs)
-open Vive.Frontend (locatedLine)
-open CoreSyntax.Linked (AuthoredWorker BodyRead)
+open CoreSyntax.Linked (AuthoredWorker BodyRead locatedBody locatedRow)
 open Policy.Binding (Published Selector Single)
 open Vive.Core.Parallel.Grant (requested)
 
@@ -27,7 +26,7 @@ theorem read_pair {i : Nat} (h : AuthoredWorker ms v m d p) (hit : h.declaration
   obtain ⟨_,_,_,r,hdr⟩ := h.typed.header
   unfold BodyRead at r
   rw [←hdr] at r
-  have src : (h.declaration.body.map (locatedLine h.input.path))[i]? = some (locatedLine h.input.path ln) := by simp [hit]
+  have src : (locatedBody h.input.path h.declaration)[i]? = some (locatedRow h.input.path h.declaration i ln) := by simp [hit]
   have slots := prepared h
   change Physical (Body.header p) at slots
   obtain ⟨s,_,placed⟩ := read_at src ws lay same slots r

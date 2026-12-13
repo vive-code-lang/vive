@@ -7,23 +7,25 @@ import ViveProofs.CoreSyntax.StorageOp.Original.Worker
     statement. The declaration, worker and compiler stages all
     refer to the command after removal of its optional label. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Original
-open Vive.Frontend (locatedLine)
 open Vive.Source (statement)
 open Ebnf (Accepts)
 open Grammar (Rules)
 
 theorem present (w : Linked.AuthoredWorker ms v m d p) (mem : row ∈ d.body)
     (text : row.content = .text row.words) (src : Plain (statement row.words).2) :
-    Body.command (locatedLine w.input.path row) ∈ p.body := by
-  have kept := retained w.mapped mem text src.1
+    ∃ i, w.declaration.body[i]? = some row ∧
+      Body.command (Linked.locatedRow w.input.path w.declaration i row) ∈ p.body := by
+  obtain ⟨i,kept⟩ := Array.mem_iff_getElem?.mp (retained w.mapped mem text src.1)
   obtain ⟨_,_,_,read⟩ := w.typed
-  exact emitted (ln := locatedLine w.input.path row) text src (Array.mem_map.mpr ⟨row,kept,rfl⟩) read
+  refine ⟨i,kept,emitted (ln := Linked.locatedRow w.input.path w.declaration i row) text src ?_ read⟩
+  exact Array.mem_iff_getElem?.mpr ⟨i,by simp [kept]⟩
 
 theorem statement_ (w : Linked.AuthoredWorker ms v m d p) (ok : Statements g p.body)
     (mem : row ∈ d.body) (text : row.content = .text row.words)
     (raw : Plain (statement row.words).2) (body : Authored.Words row.words) :
-    Accepts g Ebnf.StorageProc.op (statement row.words).2 :=
-  ok _ (present w mem text raw) rfl (words body) rfl
+    Accepts g Ebnf.StorageProc.op (statement row.words).2 := by
+  obtain ⟨_,_,hit⟩ := present w mem text raw
+  exact ok _ hit rfl (words body) rfl
 
 def Commands (g : Rules) (rows : List Vive.Source.Rows.Row) :=
   ∀ r ∈ rows, Plain (statement (File.written r)).2 → Accepts g Ebnf.StorageProc.op (statement (File.written r)).2
