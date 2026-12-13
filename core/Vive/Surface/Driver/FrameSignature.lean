@@ -252,6 +252,15 @@ structure TemplateSchema where
   types : List String := []
   header? : Option String := none
 
+def headerFields (h : Logical.Header) (types : TypeNames) : Except String (String × List (String × Json)) := do
+  let p := h.declaration.procedure.get!
+  let (name,c) ← Callable.ofProcedure h.declaration.header p
+  let view := frameSignatureInfo {} name c types
+  let opens := Std.HashMap.ofList <| h.inputs.filterMap fun q => q.opening?.map (q.label,·)
+  let values := h.outputs.filterMap fun q => q.defaultValue?.map fun v => (q.label,toJson (toString v))
+  return (name,[("cold",toJson p.cold),("result_defaults",Json.mkObj values)] ++
+    view.roles (fun p => reportOpening p.report opens[p.name]?))
+
 /-- Read the closed contract through the same typed header and role
     projection used for a procedure. Body defaults also belong to the template. -/
 private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate) (types : TypeNames) :
@@ -261,14 +270,10 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let ts := #[token "signature", token "Worker"] ++ sig.tokens ++ #[token "<eof>"]
   let h ← Logical.readSignature file ts (sig.bind {}) (some {name? := fun _ name => some name})
   let p := h.declaration.procedure.get!
-  let (name,c) ← Callable.ofProcedure h.declaration.header p
+  let (_,fields) ← headerFields h types
   let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
-  let view := frameSignatureInfo {} name c types
-  let opens := Std.HashMap.ofList <| h.inputs.filterMap fun q => q.opening?.map (q.label,·)
-  let values := h.outputs.filterMap fun q => q.defaultValue?.map fun v => (q.label,toJson (toString v))
-  let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),("cold",toJson p.cold),
-    ("public",toJson f.exported),("requires_body",.bool false),("result_defaults",Json.mkObj values)] ++
-    view.roles (fun p => reportOpening p.report opens[p.name]?)
+  let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
+    ("public",toJson f.exported),("requires_body",.bool false)] ++ fields
   return {data, types := p.frame.formals.filterMap (·.type), header? := some header}
 
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)

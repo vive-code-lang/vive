@@ -655,6 +655,25 @@ pub fn answer():word
             with self.assertRaises(Diagnostic):
                 request('run', **call)
 
+    def test_family_reports_the_default_its_client_uses(self):
+        source = """signature Header(n:word=99):word
+pub family Build name
+  signature Header(n:word=7):word
+  pub fn {name}:Header => n
+"""
+        args = dict(path='root.vive', files={'data.vive': source})
+        query = dict(args, source='pub import data (Build)')
+        call = dict(args, entry='answer', source='import data (Build)\ninstantiate Build calc\n'
+                    'pub fn answer():word => calc()?\n')
+        before = request('api', **query)
+        self.assertEqual(request('run', **call)['observation']['result'], 7)
+        args['files']['data.vive'] = source.replace('=99', '=3').replace('=> n', '=> n + 0')
+        self.assertEqual(before['fingerprint'], request('api', **query)['fingerprint'])
+        args['files']['data.vive'] = source.replace('=7', '')
+        self.assertNotEqual(before['fingerprint'], request('api', **query)['fingerprint'])
+        with self.assertRaises(Diagnostic):
+            request('run', **call)
+
     def test_literal_signatures_follow_the_template_without_exporting_their_names(self):
         source = """type Width = u16
 signature Group(n:Width=3)

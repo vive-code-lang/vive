@@ -531,6 +531,13 @@ pub fragment First(place out, input:word[Book::Cells], syntax Book=Sizes)
   out = input[0]
 """
     assert capture(dimension)["templates"] != capture(dimension.replace("Cells=1", "Cells=2"))["templates"]
+    state = """frame State n:word
+  expose n
+pub family Build name
+  pub proc name(%State)
+    return
+"""
+    assert capture(state)["templates"] != capture(state.replace("%State", "%State.empty"))["templates"]
     output = "type Width = u16\npub signature Read():Width\n"
     assert capture(output)["referencedTypes"] != capture(output.replace("u16", "u32"))["referencedTypes"]
     group = "record Item n:u16\nrecord Row a b:Item\npub signature Read x.a(n):&Row\n"

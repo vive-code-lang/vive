@@ -42,6 +42,7 @@ private structure Reads where
   visited : Std.HashSet UseId := {}
   reports : Std.HashMap UseId Json := {}
   signatures : Array Frame.DeclarationFamily := #[]
+  headers : Array (String × Bool × Frame.Logical.Header) := #[]
   types : List String := []
   expansions : Array Json := #[]
 
@@ -108,9 +109,10 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
   return local_
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Source.HeaderBindings)
-    (passed : Captured := {}) (omitted? : Option (List String) := none) : List (String × Json) := Id.run do
+    (passed : Captured := {}) (omitted? : Option (List String) := none)
+    (annotations : List String := []) : List (String × Json) := Id.run do
   let scope := Thunk.mk fun _ => fixedInputs f b passed f.parameters.size
-  let mut reads := []
+  let mut reads := annotations.flatMap fun ty => codeReads b f.definitionId ty scope
   for i in [:f.parameters.size] do
     let p := f.parameters[i]!
     if omitted?.isNone then
@@ -198,18 +200,24 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
     unless f.body.any (fun row => initials.any row.contains) do owner := {}
   let typed := !owner.isEmpty || passed.values.any fun v => v.any fun a =>
     !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
-  let expands := fun (row : Substring) => Frame.FamilyDirective.starts row.trimLeft "expand"
-  unless groups || typed || f.body.any (fun s => expands s.toSubstring) do return ()
+  let candidate := fun (row : Substring) =>
+    let starts := Frame.FamilyDirective.starts row.trimLeft
+    starts "expand" || (!f.statements && (starts "pub" || starts "fn" || starts "proc" || starts "signature"))
+  unless groups || typed || f.body.any (fun s => candidate s.toSubstring) do return ()
   let mut local_ := fixedInputs f b passed f.parameters.size
   let identity := Thunk.mk fun _ => Std.HashMap.ofList (f.names.toList.map fun n => (n,n))
   let line := fun i (s : String) => if s.contains '{' then (f.row i identity.get).text else s.drop f.indent
   let issued := Thunk.mk fun _ => if f.statements then #[] else
     (Source.LocalNames.inventory ("\n".intercalate (f.body.mapIdx line).toList)).nominal.map (·.1)
-  let roles := {roles with groups := scope.reader,issuer? := some ⟨fun _ _ => some f.definitionId,scope.signature?⟩}
+  let issuer : Frame.IssuedSignatures := ⟨fun _ sibling => if sibling.isSome then none else some f.definitionId,
+    fun _ name => do
+      let a ← fixedName f.definitionId local_ name.text
+      scope.signature? (some a.site) {name with text := a.text}⟩
+  let mut env : Frame.HeaderScope := {defaults := {roles with groups := scope.reader,issuer? := some issuer}}
   let mut stop := 0
   for j in [:f.body.size] do
     if j < stop then continue
-    unless groups || typed || expands f.body[j]!.toSubstring do continue
+    unless groups || typed || candidate f.body[j]!.toSubstring do continue
     let (last,text) := Frame.FamilyBody.group f.body j
     let text := if !text.contains '{' then text else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
@@ -245,13 +253,19 @@ private def headerReads (f : Frame.DeclarationFamily) (b : Source.HeaderBindings
       let tail := ts.extract (i+1) ts.size
       let closure := head.text == "fn" && tail[0]?.any (fun n => ["(",":"].contains n.text)
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
-      let ts := pre ++ tail
-      if typed then
-        if let .ok h := Frame.Logical.parseTokens f.file none ts {} roles then
-          let p := h.declaration.procedure.get!
-          let annotations := p.frame.formals.filterMap (·.type)
-          let args := annotationTypes f owner passed b.providers annotations p.name issued
-          modify fun r => {r with types := args ++ r.types}
+      let public_ := i == 1 && ts[0]!.text == "pub"
+      let emitted := !f.statements && !closure && head.text != "signature" && (i == 0 || public_)
+      let ts := if emitted then ts else pre ++ tail
+      if typed || emitted then
+        if let .ok h := Frame.Logical.parseTokens f.file none ts env.signatures env.defaults then
+          if emitted then modify fun r => {r with headers := r.headers.push (head.text,public_,h)}
+          if typed then
+            let p := h.declaration.procedure.get!
+            let annotations := p.frame.formals.filterMap (·.type)
+            let args := annotationTypes f owner passed b.providers annotations p.name issued
+            modify fun r => {r with types := args ++ r.types}
+      if !f.statements && head.text == "signature" then
+        if let .ok next := Frame.Logical.signatureScope env f.file ts then env := next
       unless groups do continue
       let find? := fun n => (fixedName f.definitionId local_ n).bind fun a => scope.before a.site a.text
       let issuer : Frame.IssuedSignatures := ⟨fun _ _ => some f.definitionId, fun _ n => do
@@ -308,8 +322,14 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
+      let headers := reads.headers.filterMap fun (form,visible,h) => do
+        let (name,fields) ← (headerFields h (display?.getD {})).toOption
+        return Json.mkObj <| [("name",toJson name),("header",toJson form),("public",toJson visible)] ++ fields
+      unless headers.isEmpty do row := row.setObjVal! "headers" (.arr headers)
       unless reads.expansions.isEmpty do row := row.setObjVal! "expansions" (.arr reads.expansions)
-      let constants := templateConstants f bindings
+      let annotations := reads.headers.toList.flatMap fun (_,_,h) =>
+        h.declaration.procedure.get!.frame.formals.filterMap (·.type)
+      let constants := templateConstants f bindings (annotations := annotations)
       unless constants.isEmpty do row := row.setObjVal! "constants" (Json.mkObj constants)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)

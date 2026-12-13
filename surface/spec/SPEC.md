@@ -321,8 +321,8 @@ A typed input and a syntax default supplying its type refer to the
 definition’s scope. A `signature` displays the caller’s visible
 spelling. Syntax parameters keep their own names. A template’s
 optional `constants` object maps fixed scalar code reads in parameter
-defaults and input types to their values, including masks, column cells
-and family lengths.
+defaults, input types and readable worker headings to their values,
+including masks, column cells and family lengths.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 literal contracts used in generated headers or closures, in order of
@@ -338,6 +338,13 @@ The input types resolve code reads in annotations and explicit syntax
 arguments using the file that supplied each name. An explicit argument
 replaces the default. A default naming an input signature contributes
 its shape under `signatures` when the header uses it.
+For a declaration family, `headers` lists readable `fn` and `proc`
+declarations in body order. Each gives its `name`, `header` kind,
+visibility, input and exit roles, defaults and physical frame. Template
+parameters stand for themselves. The reader uses earlier signatures
+and resolves names supplied by defaults in their original scope.
+If a heading needs additional syntax to resolve, query the instantiated
+worker for its contract.
 A referenced private signature contributes its shape and types
 without adding a public spelling. Explicit type annotations in generated
 headers can also reach a private type, directly or through a syntax

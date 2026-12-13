@@ -436,6 +436,10 @@ A family or fragment can use a private signature in a generated
 header or closure. Look under `signatures` for those inputs, defaults
 and exits. This includes a signature passed by name to a nested helper.
 A signature supplied by a caller has no fixed shape here.
+For a declaration family, `headers` shows worker headings the reader
+can resolve before instantiation. A heading such as
+`pub fn {name}(x:word=3):word` shows the placeholder `name` and the
+default for `x`. Query the instantiated worker to see its concrete name.
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. If the helper requires `word[N]`
 and the caller supplies `Sizes.len`, the type shows that caller’s count.
