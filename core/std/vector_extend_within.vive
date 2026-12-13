@@ -18,33 +18,20 @@ namespace vector_extend
 
   # The original element borrows this exact edit, so append must wait until the
   # caller has finished reading it. The original range stays live on cancellation.
-  pub fn within_source<T>(edit edit:&VectorExtendWithin<T>) -> item:&T
-    let field:&word, pos, stop
-    field = &edit.next
-    ref.word pos field
-    field = &edit.stop
-    ref.word stop field
-    if pos < stop
-      vec := &edit.vec
-      if try buffer.borrow(item, vec, pos) return
-    fail
+  pub fn within_source<T> edit:&VectorExtendWithin<T> -> item:&T
+    pos := edit.next
+    guard pos < edit.stop
+    item = &edit.vec[pos]
 
   pub fn within_put<T>(edit edit, take clone:T) ! clone
-    unpack(edit, vec, pos, stop)
-    guard pos < stop else refused
-    buffer.put vec clone else refused
-    pos +%= 1
-    pack(edit, vec, pos, stop)
-    return
-    refused:
-    pack(edit, vec, pos, stop)
-    fail
+    with edit edit as vec pos stop
+      guard pos < stop
+      buffer.put vec clone ?
+      pos +%= 1
 
   pub fn within_finish<T>(take edit) -> vec ! edit
-    let pos stop
-    with move edit as vec pos ..
-      if pos == stop return
-      fail
+    with move edit as vec pos stop
+      guard pos == stop
 
   pub fn within_into_partial<T>(take edit) -> vec ! vec
     unpack(edit, vec, pos, stop)

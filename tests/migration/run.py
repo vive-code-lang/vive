@@ -50,6 +50,7 @@ OUTCOMES = {
     "scopes": 19,
     "sdk_fragments": 354,
     "search_reads": 311131,
+    "sequence_growth": 17,
     "sequence_reads": 114,
     "shared_exits": 42,
     "slice_order": 7123,

@@ -1,43 +1,33 @@
-import std.owned_vector (Vector, vector_reserve, vector_truncate)
+import std.owned_vector (Vector, vector_push_reserved, vector_reserve, vector_truncate)
 
-# The producer runs in the caller. Reserve before requesting its first value.
-pub opaque record VectorResize<T> vec:Vector<T> remaining:word
+# Reserve before the first call to the producer. Each accepted item stays in
+# the collection even when the caller stops before filling the target.
+pub family ResizeSteps kind Collection Growth container append
+  pub opaque record Growth<T> {container}:Collection<T> remaining:word
+  namespace kind
+    pub fn resize_put<T> edit edit:Growth<T> take item:T -> remaining:word ! item
+      with edit edit as container need
+        guard need != 0
+        invoke append container item ?
+        need -%= 1
+        remaining = need
+
+    pub fn resize_finish<T> take edit:Growth<T> -> {container}:Collection<T> ! container
+      unpack(edit, container, need)
+
+instantiate ResizeSteps vector Vector VectorResize vec vector_push_reserved
 
 places: word
 
-places edit:VectorResize<T>
-
 namespace vector
-  pub fn resize_with<T> take vec:Vector<T> edit target -> edit, remaining ! vec
+  pub fn resize_with<T> take vec:Vector<T>, target -> edit:VectorResize<T>, remaining ! vec
     len := vec.len
     let need:word
     if len < target
       need = target -% len
       invoke reserve vec need ?
-      goto ready
-    need = 0
-    guard len == target -> ready, truncate
-    truncate:
-    invoke truncate vec target ?
-    ready:
+    else
+      need = 0
+      if len != target then truncate(edit vec, target)?
     remaining = need
     pack(edit, vec, need)
-    return
-
-  # A full edit returns the offered owner unchanged. Each accepted value is
-  # already part of the vector if the caller stops producing on the next step.
-  pub fn resize_put<T>(edit edit, take item:T) -> remaining ! item
-    unpack(edit, vec, need)
-    guard need == 0 -> refused, append
-    append:
-    buffer.put vec item else refused
-    need -%= 1
-    remaining = need
-    pack(edit, vec, need)
-    return
-    refused:
-    pack(edit, vec, need)
-    fail
-
-  pub fn resize_finish<T>(take edit) -> vec:Vector<T> ! vec
-    unpack(edit, vec, need)

@@ -92,9 +92,13 @@ pub fn increment edit counts:Vector<word> index:word
 ```
 
 The [resize protocols](sequence_resize.vive) also use geometric growth.
-`vector_resize_words` reserves first, then fills with `vector_extend_to`.
+Pass the target length by value. For example,
+`vector_resize_words(edit rows, 8, 0)?` grows or truncates a word
+vector to eight residents and fills any new positions with zero.
 Use `vector_resize` when each new element needs an independent clone
-of an owned seed. The caller supplies the clones and moves the seed last.
+of an owned seed. When more than one destination remains,
+`resize_clone_seed(&growth)?` lends the seed. End the loan before
+offering a clone. The final append moves the original seed.
 
 After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of
@@ -146,8 +150,11 @@ If allocation fails, the destination keeps its previous contents.
 Assigning an empty slice clears the vector. Assignment also requires
 permission to forget the old elements. The source must borrow a
 different owner. Use [vector_extend_copy_within](vector_extend_within.vive)
-to duplicate part of the same buffer, or the [clone cursor](slice_clone.vive)
-to supply a new owner for each element that cannot be copied.
+to duplicate part of the same buffer. For an owned element, start
+`vector_extend_from_within(move rows, first, stop)?` and read the
+next original with `vector_extend_within_source(&growth)?`. Each
+accepted clone advances the source toward the original stop.
+For a separate source slice use the [clone cursor](slice_clone.vive).
 
 ## Copy bytes into a fresh buffer
 
@@ -336,8 +343,8 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 | Resize with a producer | `vector_resize_with` truncates a disposable suffix or reserves for the target length. `vector_resize_put` moves one item and reports how many remain. `vector_resize_finish` recovers the vector with every completed put if production stops early. | [Resize](vector_resize.vive) · [Producer checks](../bench/vector-resize/README.md) |
 | Consume both ends | `vector_into_iter` takes the vector. Each `vector_into_next` or `vector_into_next_back` transfers one owner. `vector_into_remaining` recovers unread elements in order. `vector_into_release_empty` frees exhausted storage. | [Consuming iterator](vector_into_iter.vive) · [Checks](../bench/vector-iteration/README.md) |
 | Drain an interval | `vector_drain` takes the vector for `[first, end)`. Take from either end, then `vector_drain_finish_empty` returns the original allocation with survivors in order. `vector_drain_close` drops unread disposable items for an early finish. Invalid bounds return the vector. Every successful open requires a finish or close, even for words. | [Drain](vector_into_iter.vive) · [Ownership checks](../bench/vector-drain/README.md) |
-| Replace an interval | `vector_splice` also takes a replacement vector. Take the displaced elements, then use `vector_splice_finish_empty`, or `vector_splice_close` for disposable elements. Invalid bounds or refused growth return both vectors. | [Splice](vector_splice.vive) · [Checks](../bench/vector-splice/README.md) |
-| Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if` selects an interval. Probe with a shared reference, or take an item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
+| Replace an interval | `vector_splice` also takes a replacement vector. `vector_splice_len(&splice)?` counts the displaced elements left to take. Then use `vector_splice_finish_empty`, or `vector_splice_close` for disposable elements. Invalid bounds or refused growth return both vectors. | [Splice](vector_splice.vive) · [Checks](../bench/vector-splice/README.md) |
+| Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if(move rows, first, end)?` selects an interval. Read the next item with `vector_retain_probe(&scan)?`, or take the item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
 
 Read the remaining count with `vector_into_len(&iter)?` or `vector_drain_len(&drain)?`. The same shared view can lend the unread interval with `vector_into_slice(view)?` or `vector_drain_slice(view)?`. The [qualified example](tests/collections/intervals.vive) counts while the slice is live. After taking both ends of `[a, b, c, d]`, the slice contains `[b, c]`. It becomes empty after exhaustion. End the loan before advancing again. Native code opens the view over the existing storage. [Unread views](../bench/vector-cursor-slice/README.md)
 

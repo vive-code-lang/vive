@@ -1,0 +1,24 @@
+import std/sequence_resize.vive
+import std/vector_retain.vive
+
+private fn resident(edit view:&VectorRetain<word>):word
+  using item := vector_retain_probe(edit view)?
+  let v:word
+  dup v item
+  return v
+
+fn main():word
+  using v := vector_init<word>(0)?
+  target := word(4)
+  vector_resize_words(edit v, edit target, 17)?
+  first := word(2)
+  scan := vector_extract_if(move v, edit first, target)?
+  view := &scan
+  let value:word
+  resident(view, value) -> finish, missing
+  missing:
+  value = 0
+  finish:
+  drop(view)
+  vector_retain_finish(scan, v) either
+  return value

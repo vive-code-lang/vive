@@ -1,47 +1,25 @@
-import std.vector_resize (VectorResize, vector_resize_finish, vector_resize_with)
+import std.vector_resize (ResizeSteps, VectorResize, vector_resize_finish, vector_resize_with)
 import std.owned_deque (Deque, deque_len, deque_push_back, deque_reserve, deque_truncate)
 import std.owned_vector (Vector, vector_push_reserved, vector_extend_to, vector_reserve, vector_truncate)
 
-# The caller owns its generator. Reserve before the first call, and keep
-# every value already appended when generation stops.
-pub opaque record DequeResize<T> ring:Deque<T> remaining:word
+instantiate ResizeSteps deque Deque DequeResize ring deque_push_back
 
 places: word
-
-places ring:Deque<T> edit:DequeResize<T> item seed:T
-
+places item seed:T
 arithmetic wrapping
 
 namespace deque
-  pub fn resize_with<T> take ring edit target -> edit, remaining ! ring
+  pub fn resize_with<T> take ring:Deque<T>, target -> edit:DequeResize<T>, remaining ! ring
     invoke len ring len?
     let need:word
     if len < target
       need = target - len
       invoke deque_reserve ring need ?
-      goto ready
-    need = 0
-    invoke truncate ring target ?
-    ready:
+    else
+      need = 0
+      invoke truncate ring target ?
     remaining = need
     pack(edit, ring, need)
-    return
-
-  pub fn resize_put<T>(edit edit, take item) -> remaining ! item
-    unpack(edit, ring, need)
-    guard need == 0 -> refused, append
-    append:
-    invoke deque_push_back ring item else refused
-    need--
-    remaining = need
-    pack(edit, ring, need)
-    return
-    refused:
-    pack(edit, ring, need)
-    fail
-
-  pub fn resize_finish<T>(take edit) -> ring ! ring
-    unpack edit ..
 
 # The seed stays in the resize operation until its final move or cancellation.
 # Growth uses an independent clone for every earlier destination.
@@ -50,20 +28,16 @@ pub resource ResizeClone<C,T> collection:C seed:T remaining:word
 static for (kind, Collection, Growth, container) in [
   (vector, Vector, VectorResize, vec), (deque, Deque, DequeResize, ring)
 ]
-  pub fn {kind}_resize<T> take {container}:Collection<T> edit target take seed -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
+  pub fn {kind}_resize<T> take {container}:Collection<T> val target take seed -> edit:ResizeClone<Collection<T>,T>, remaining ! container, seed
     let growth:Growth<T>
     invoke {kind}_resize_with(.., growth, need) ?
-    invoke {kind}_resize_finish(growth, container) -> ready, ready
-    ready:
+    invoke {kind}_resize_finish(growth, container) either
     remaining = need
     pack(edit, container, seed, need)
 
-pub fn resize_clone_seed<C,T>(edit edit:&ResizeClone<C,T>) -> seed:&T
-  let remaining
-  remaining = edit.remaining
-  guard 1 < remaining
+pub fn resize_clone_seed<C,T> edit:&ResizeClone<C,T> -> seed:&T
+  guard 1 < edit.remaining
   seed = &edit.seed
-  return
 
 # Cancellation returns the partial collection and its unspent seed. This is
 # also how a caller recovers the seed when no growth was necessary.
@@ -74,29 +48,20 @@ static for (kind, Collection, container, append) in [
   (vector, Vector, vec, vector_push_reserved), (deque, Deque, ring, deque_push_back)
 ]
   pub fn {kind}_resize_clone_put<T>(edit edit:ResizeClone<Collection<T>,T>, take item) -> remaining ! item
-    unpack(edit, container, seed, left)
-    guard 1 < left else refused
-    invoke append(container, item) else refused
-    left -= 1
-    remaining = left
-    pack(edit, container, seed, left)
-    return
-    refused:
-    pack(edit, container, seed, left)
-    fail
+    with edit edit as container seed left
+      guard 1 < left
+      invoke append container item ?
+      left -= 1
+      remaining = left
 
   pub fn {kind}_resize_last<T>(take edit:ResizeClone<Collection<T>,T>) -> {container}:Collection<T> ! edit
-    unpack(edit, container, seed, left)
-    guard left == 1 else refused
-    invoke append(container, seed) else refused
-    return
-    refused:
-    pack(edit, container, seed, left)
-    fail
+    with move edit as container seed left
+      guard left == 1
+      invoke append container seed ?
 
 # Words have no clone or destructor effect. Reserve once, then append the value
 # directly without opening a seed loan for each destination.
-pub fn vector_resize_words(edit vec:Vector<word>, edit target, value)
+pub fn vector_resize_words(edit vec:Vector<word>, target value)
   len := vec.len
   if len < target
     vector_reserve(edit vec, target - len)?

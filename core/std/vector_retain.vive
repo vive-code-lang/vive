@@ -11,7 +11,7 @@ places item:T vec:Vector<T>
 places scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
 namespace vector
-  pub fn extract_if<T> take vec edit first, end -> scan ! vec
+  pub fn extract_if<T> take vec, first end -> scan ! vec
     let cursor:compact<T>
     n := vec.len
     guard first <= end, end <= n
@@ -27,19 +27,11 @@ namespace vector
 namespace vector_retain
   # Read the next original slot before the caller decides whether to move it.
 
-  pub fn probe<T>(edit scan:&VectorRetain<T>) -> item:&T
-    let left, first:T[]
-    left = scan.left
-    guard left != 0 else exhausted
-    open:
+  pub fn probe<T> scan:&VectorRetain<T> -> item:&T
+    guard scan.left != 0
     cursor := &scan.cursor
-    if try slice.open(first, cursor, 0, 1)
-      if try slice.get(item, first, 0)
-        drop first
-        return
-      drop(first)
-    exhausted:
-    fail
+    first := cursor[..1]
+    item = &first[0]
 
   # The visit holds the vacancy while the caller exclusively owns the element.
   pub fn visit<T> take scan -> visit, item ! scan
