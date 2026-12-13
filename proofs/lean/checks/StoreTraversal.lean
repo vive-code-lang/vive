@@ -10,7 +10,7 @@ run_cmd
   let files ← Vive.Source.load "../../surface/tests/concurrency/scopes/partition.vive"
   let cert ← IO.ofExcept (ViveProofs.Traversal.certify files "run")
   let graph := cert.1.selected.graph
-  let paint ← IO.ofExcept (graph.procedure "paint")
+  let some paint := graph.procs.find? (·.decl.sourceName == "paint") | throwError "missing paint"
   let headers := (List.range paint.code.size).filter (fun i => (find? paint i).isSome)
   unless cert.2.val.sum == 1 && headers.length == 1 do throwError "missing paint traversal"
 

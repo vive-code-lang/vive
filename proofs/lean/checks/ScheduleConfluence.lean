@@ -51,8 +51,8 @@ private instance (s m) : Decidable (expected s m) := by unfold expected; infer_i
 private def Behavior (p : Checked) :=
   ∃ q, p.findProc? "run" = some q ∧
     let start := Runnable.boot q args initial
-    ∀ ticks, (∀ {s hs bs w}, Schedule.run p {} {} start.1 start.2 ticks = .ok (.returned s hs bs,w) → 126 ≤ ticks.length) ∧
-      (126 ≤ ticks.length → ∃ slots hs bs w,
+    ∀ ticks, (∀ {s hs bs w}, Schedule.run p {} {} start.1 start.2 ticks = .ok (.returned s hs bs,w) → 96 ≤ ticks.length) ∧
+      (96 ≤ ticks.length → ∃ slots hs bs w,
         Schedule.run p {} {} start.1 start.2 ticks = .ok (.returned (.returned true slots) hs bs,w) ∧ expected slots w.memory)
 
 private def check (p : Checked) : Option (PLift (Behavior p)) := do
@@ -65,7 +65,7 @@ private def check (p : Checked) : Option (PLift (Behavior p)) := do
   if closed : p.procs.all (·.decl.nativeLeaf.isNone) then
     if sig : scope.proc.decl.args.map (fun s => (s.ty,s.live)) = signature then
       if fit : Compatible (fields witness.history) then
-        if outcome : witness.horizon = 126 ∧ witness.ok = true ∧
+        if outcome : witness.horizon = 96 ∧ witness.ok = true ∧
             expected witness.slots (perform (fields witness.history) initial) then
           return ⟨by
             obtain ⟨reply,accepts⟩ := Runnable.localProviders (names := scope.frame.names) (driver := Hosted.closed) closed
