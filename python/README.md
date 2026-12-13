@@ -158,7 +158,7 @@ vive signature std.fold --entry ViewFold
 ```
 
 The first JSON report includes parameter modes, outcomes and the call
-`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)?`.
+`byte_lookup_rows(src, table, width, rows, count, pitch, dst)?`.
 The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold(name, Item, State, combine)` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
@@ -185,13 +185,13 @@ cat > decode.vive <<'VIVE'
 import std.byte_translate (byte_lookup_rows)
 places: word
 pub record Grid width:u8 rows count:u32 pitch
-pub fn decode src table:bytes shape:&Grid edit dst:mutbytes
-  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, edit dst)?
+pub fn decode src table:bytes shape:&Grid dst:mutbytes
+  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)?
 VIVE
 vive inspect decode.vive decode line:5 --shorten
 ```
 
-Look for `byte_lookup_rows(src, table, ..shape, edit dst)?` under
+Look for `byte_lookup_rows(src, table, ..shape, dst)?` under
 `shorter.trial.line`. The range supplies four fields from `shape`.
 The two byte inputs and the destination stay explicit.
 Vive offers the edit only if the checked frame and

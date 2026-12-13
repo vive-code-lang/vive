@@ -52,7 +52,7 @@ asm fn bfloat_row edit dst, src
     jb 1b
 end
 
-pub fn native_f32_to_bf16_flush_row edit dst, src
+pub fn native_f32_to_bf16_flush_row dst src
   if src.len != 0 && (src.len & 127) == 0 && dst.len == (src.len >> 1)
     if try invoke bfloat_row(..) return
   f32_to_bf16_flush_row(..)?

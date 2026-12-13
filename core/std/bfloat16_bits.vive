@@ -48,7 +48,7 @@ pub fragment BfloatExtent syntax wide syntax narrow place count
   guard wide.len & 3 == 0, narrow.len == count << 1
 
 pub family BfloatWiden operation convert
-  pub fn operation edit dst:mutbytes src:bytes
+  pub fn operation dst:mutbytes src:bytes
     let count:word
     expand BfloatExtent dst src count
     for i in ..count
@@ -56,7 +56,7 @@ pub family BfloatWiden operation convert
       dst.u32le[@i << 2] = convert(bits)?
 
 pub family BfloatNarrow operation convert
-  pub fn operation edit dst:mutbytes src:bytes
+  pub fn operation dst:mutbytes src:bytes
     let count:word
     expand BfloatExtent src dst count
     for i in ..count
@@ -70,7 +70,7 @@ static for kind in [bf16 bf16_flush]
 
 # At the midpoint above the largest finite BF16, ties round to infinity.
 # The same magnitude test excludes either infinity and every NaN.
-pub fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
+pub fn f32_to_finite_bf16_row dst:mutbytes src:bytes
   let count:word
   expand BfloatExtent src dst count
   largest:i32 := 0

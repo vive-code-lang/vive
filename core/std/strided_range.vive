@@ -54,10 +54,10 @@ pub fragment PackedTraversal unit size rows count pitch step available place dst
 # Lend the active bytes to each line.
 pub fragment PackedLines syntax worker place dst place src rows count pitch step columns total advance first length needed offset origin span syntax direction syntax fill syntax size
   if columns == total
-    worker(edit dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
+    worker(dst[..rows *% length], src[..needed], .., count: total, offset: first, step: advance)?
   else
     for row in ..rows
-      worker(edit dst[row *% length,length], src[origin +% row *% pitch,span], ..)?
+      worker(dst[row *% length,length], src[origin +% row *% pitch,span], ..)?
 
 # A nonzero unit specializes contiguous inputs. The explicit zero step
 # lets a separate source convert once and fill the destination.

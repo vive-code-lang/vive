@@ -1,29 +1,13 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.bfloat16_bits (bf16_bits_to_canonical_f32_bits, bf16_bits_to_f32_bits, bf16_bits_to_f32_flush_bits, bf16_to_canonical_f32_row, bf16_to_f32_flush_row, bf16_to_f32_row, f32_bits_to_bf16_bits, f32_bits_to_bf16_flush_bits, f32_to_bf16_flush_row, f32_to_bf16_row, f32_to_finite_bf16_row)
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.bfloat16_bits as raw
 
-signature Bits(val bits:word) -> result:word
-signature Row(edit dst:mutbytes, src:bytes)
+static for name source target in [
+  widen_bits bf16 f32, widen_canonical bf16 canonical_f32, widen_flush bf16 f32_flush,
+  narrow f32 bf16, narrow_flush f32 bf16_flush
+]
+  pub fn name(bits:word) -> result:word => raw.{source}_bits_to_{target}_bits(bits)?
+  pub fn {name}_row(dst:mutbytes, src:bytes)
+    raw.{source}_to_{target}_row(..)?
 
-pub fn widen_bits: Bits
-  invoke bf16_bits_to_f32_bits(bits, result)?
-pub fn widen_bits_row: Row
-  bf16_to_f32_row(..)?
-pub fn widen_canonical: Bits
-  invoke bf16_bits_to_canonical_f32_bits(bits, result)?
-pub fn widen_canonical_row: Row
-  bf16_to_canonical_f32_row(..)?
-pub fn widen_flush: Bits
-  invoke bf16_bits_to_f32_flush_bits(bits, result)?
-pub fn widen_flush_row: Row
-  bf16_to_f32_flush_row(..)?
-
-pub fn narrow: Bits
-  invoke f32_bits_to_bf16_bits(bits, result)?
-pub fn narrow_row: Row
-  f32_to_bf16_row(..)?
-pub fn narrow_flush: Bits
-  invoke f32_bits_to_bf16_flush_bits(bits, result)?
-pub fn narrow_flush_row: Row
-  f32_to_bf16_flush_row(..)?
-pub fn narrow_finite_row: Row
-  f32_to_finite_bf16_row(..)?
+pub fn narrow_finite_row(dst:mutbytes, src:bytes)
+  raw.f32_to_finite_bf16_row(..)?

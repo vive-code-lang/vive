@@ -173,21 +173,21 @@ static for key, _ read fp clamp in Int32Rules
 instantiate Int32Layout(integer, false, [], ..)
 instantiate Int32Layout(ambient_integer, true, [int32], ..)
 
-pub fn ambient_int32_rows edit dst, src rows count pitch step width policy
+pub fn ambient_int32_rows dst src rows count pitch step width policy
   int32_ambient_integer_layout(.., 0 0)?
 
-pub fn ambient_int32_inplace edit dst, width policy
+pub fn ambient_int32_inplace dst width policy
   let count:word
   expand Int32Pack ..
-  int32_ambient_integer_layout(edit dst, "", 1 count 0 4, .., 0 1)?
+  int32_ambient_integer_layout(dst, "", 1 count 0 4, .., 0 1)?
 
 # The next group reads from the edited view after each group of up to
 # 16 reads and stores. Refuse before editing if the provider cannot load it.
-pub fn native_int32_load_inplace edit dst, count step width policy
+pub fn native_int32_load_inplace dst count step width policy
   let load:word
   expand Int32Load ..
   guard count != 0, width in [8 16 32], load != 0
   guard width == 32 || step == (width >> 3)
-  int32_ambient_integer_layout(edit dst, "", 1 count 0 step, .., 0 1)?
+  int32_ambient_integer_layout(dst, "", 1 count 0 step, .., 0 1)?
 
 instantiate Int32Rows([int32_ambient_integer_layout], ..)

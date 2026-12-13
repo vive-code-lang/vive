@@ -110,7 +110,7 @@ The [pixel decoder](../examples/byte_pixels.vive) returns a record this way.
 
 For a table supplied at runtime, use the following byte-view operations.
 
-Call `byte_translate(src, table, edit dst)?` with two `bytes` inputs and
+Call `byte_translate(src, table, dst)?` with two `bytes` inputs and
 a `mutbytes` destination. For each source byte `b`, the result is
 `table[b]`. A table with 256 entries covers every byte. A shorter table
 works until the first missing entry. On a missing entry or a short
@@ -118,12 +118,12 @@ destination, the call refuses and keeps the prefix already written.
 An empty source succeeds. The two inputs may overlap, but neither may
 overlap the destination.
 
-Use `byte_lookup(src, table, width, edit dst)?` for a table of
+Use `byte_lookup(src, table, width, dst)?` for a table of
 little-endian cells. The width is 1, 2, 4 or 8 bytes. Each source byte
 selects one complete cell. The call retains all preceding cells when
 the table or destination ends early.
 
-`byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)?`
+`byte_lookup_rows(src, table, width, rows, count, pitch, dst)?`
 reads `rows` windows of `count` byte indices. The first begins at byte
 zero and each subsequent window starts `pitch` bytes after the previous
 one. A zero pitch reuses the first window. The output packs all rows
@@ -146,8 +146,8 @@ import std.byte_translate (byte_lookup_rows)
 
 places: word
 pub record Grid repr C width:u8 rows count:u32 pitch derive copy forget
-pub fn decode src table:bytes shape:&Grid edit dst:mutbytes
-  byte_lookup_rows(src, table, ..shape, edit dst)?
+pub fn decode src table:bytes shape:&Grid dst:mutbytes
+  byte_lookup_rows(src, table, ..shape, dst)?
 ```
 
 With two three-byte rows and a pitch of five, the call reads indices at
@@ -171,9 +171,9 @@ windows. Between them, `..` supplies `width`, `rows`, `count` and
 import std.byte_translate (byte_lookup_rows)
 
 pub record Job repr C origin extent offset capacity:word width:u8 rows count:u32 pitch:word derive copy forget
-pub fn decode src table:bytes edit dst:mutbytes jobs:Job[]
+pub fn decode src table:bytes dst:mutbytes jobs:Job[]
   for job(..) in &jobs
-    byte_lookup_rows(src[origin,extent], table, .., edit dst[offset,capacity])?
+    byte_lookup_rows(src[origin,extent], table, .., dst[offset,capacity])?
 ```
 
 Jobs run in order. If a later call refuses, the earlier writes remain
@@ -245,7 +245,7 @@ Select `transpose` for checked cell copies or `native/transpose` for an
 implementation that also uses x86 or AArch64 vector instructions. The native provider
 needs the grant `asm:std@1/native/transpose.vive`.
 
-`transpose_matrix(edit dst, src, dp, sp, rows, columns, size)?` reads
+`transpose_matrix(dst, src, dp, sp, rows, columns, size)?` reads
 a rectangle of 1-, 2-, 4- or 8-byte cells. Source rows begin `sp` bytes
 apart and destination rows begin `dp` bytes apart. Cell `(row,col)` moves
 to `(col,row)`. The operation visits source columns from left to right
@@ -255,14 +255,14 @@ This order also determines the last write for overlapping output rows.
 
 For example, to split an image with four one-byte channels per pixel,
 make each pixel a source row. Call
-`transpose_matrix(edit channels, pixels, count, 4, count, 4, 1)?`
+`transpose_matrix(channels, pixels, count, 4, count, 4, 1)?`
 for `count` pixels. The first `count` bytes of the result hold the
 first channel, and so on. The [installed example](../../python/smoke.py)
 combines this operation with a lookup table.
 
 To pack those planes back into pixels, swap the row and column counts
 and both pitches. Call
-`transpose_matrix(edit pixels, channels, 4, count, 4, count, 1)?`.
+`transpose_matrix(pixels, channels, 4, count, 4, count, 1)?`.
 The native provider can pack 2, 3, 4 or 8 byte planes into consecutive
 records. Set `sp` to the distance in bytes between the starts of the
 planes, including any padding. For two or three byte channels, the
@@ -271,7 +271,7 @@ A single packed row or column copies contiguously for all four cell sizes.
 
 For records with two or four fields, set `sp` to the full record size
 and `columns` to the number of leading fields to copy. For example,
-`transpose_matrix(edit channels, pixels, count, 4, count, 3, 1)?`
+`transpose_matrix(channels, pixels, count, 4, count, 3, 1)?`
 separates the first three of four byte channels. The native provider
 can read complete records in blocks and write just the selected fields.
 The checked path handles a short final record with missing fields.
@@ -314,7 +314,7 @@ all columns. A refusal preserves the entire destination. Use
 `[transpose_strips transpose_bands]` to combine both providers in
 `MatrixTranspose`.
 
-`load_transposed_panel(edit dst, src, first, layout)?` reads selected
+`load_transposed_panel(dst, src, first, layout)?` reads selected
 columns from complete groups of input rows. The window `dst` holds one
 row per selected column. Each row receives as many transposed cells as
 will fit, followed by zeros. A cell contains a square of items in row-major

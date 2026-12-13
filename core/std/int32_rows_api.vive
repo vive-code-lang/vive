@@ -56,7 +56,7 @@ pub fragment Int32Load place load policy
 # Only the ambient layout uses the conversion and exception-mask workers.
 pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigned integer_promote ambient_integer_from_f32_bits ambient_integer_from_f64_bits int32_masked
   static for key, _ read fp clamp in Int32Rules
-    fn int32_{name}_{key} edit dst, src size count offset step direction
+    fn int32_{name}_{key} dst src size count offset step direction
       let at width raw bits result:word
       static is_signed := key % 2 == 1
       signed := word(is_signed)
@@ -96,7 +96,7 @@ pub family Int32Layout name ambient Kernels Int32Shapes wide_signed wide_unsigne
               bits = result & mask
       fail
 
-  fn int32_{name}_layout edit dst, src rows count pitch step width policy direction inplace
+  fn int32_{name}_layout dst src rows count pitch step width policy direction inplace
     let advance columns first length load needed offset origin span total:word
     if rows == 0 || count == 0 return
     guard width in [8 16 32 64]
@@ -156,7 +156,7 @@ pub family Int32Rows Providers int32_integer_layout
   pub fn int32_write_map(floating input_signed signed):word
     expand Int32Select 0 input_signed ..
 
-  fn int32_convert edit dst, src rows count pitch step width policy direction inplace
+  fn int32_convert dst src rows count pitch step width policy direction inplace
     if rows == 0 || count == 0 return
     static for provider in Providers
       if direction == Int32Rounding::Ambient
@@ -166,11 +166,11 @@ pub family Int32Rows Providers int32_integer_layout
     int32_integer_layout(..)?
 
   # The source begins at its lowest byte, with signed row and cell strides.
-  pub fn convert_int32_rows edit dst, src rows count pitch step width policy direction
+  pub fn convert_int32_rows dst src rows count pitch step width policy direction
     int32_convert(.., 0)?
 
   # The input has one dword per cell. Narrowing writes the packed prefix.
-  pub fn convert_int32_inplace edit dst, width policy direction
+  pub fn convert_int32_inplace dst width policy direction
     let count:word
     expand Int32Pack ..
-    int32_convert(edit dst, "", 1 count 0 4, .., 1)?
+    int32_convert(dst, "", 1 count 0 4, .., 1)?

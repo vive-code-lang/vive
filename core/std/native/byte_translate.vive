@@ -134,7 +134,7 @@ end
 
 # Map the source into the destination prefix. If a table entry or a
 # destination byte is missing, retain the writes before that index.
-pub fn byte_translate:ByteTable
+pub fn byte_translate src table:bytes dst:mutbytes
   if src.len >= 16 && dst.len >= src.len && table.len >= 256
     if try invoke translate_blocks(..) return
   for i in ..src.len
@@ -149,7 +149,7 @@ static for kind n load key store value in VectorRows
 
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
-fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
+fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word dst:mutbytes
   guard rows != 0 && count != 0 && pitch.msb == 0
   guard (rows - 1) * pitch + count <= src.len
   cells := rows * count

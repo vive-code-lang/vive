@@ -28,14 +28,14 @@ pub fragment SelectBfloat syntax src syntax Providers syntax mode place dst half
 
 pub family BfloatLayouts Boxes Selectors Joins Splits
   static for op arg kernel providers in [f32_to_bf16_flush_words upper BoxBfloat Boxes, bf16_to_f32_flush_words half SelectBfloat Selectors]
-    pub fn op edit dst:mutbytes src:bytes {arg}:word
+    pub fn op dst:mutbytes src:bytes {arg}:word
       guard dst.len == src.len
       expand kernel src providers read ..
 
-    pub fn {op}_inplace edit dst:mutbytes {arg}:word
+    pub fn {op}_inplace dst:mutbytes {arg}:word
       expand kernel dst providers edit ..
 
-  fn join_row edit dst:mutbytes low high:bytes
+  fn join_row dst:mutbytes low high:bytes
     for i, x in low.LE32
       a := f32_bits_to_bf16_flush_bits(x)?
       b := f32_bits_to_bf16_flush_bits(high.LE32[i])?
@@ -43,7 +43,7 @@ pub family BfloatLayouts Boxes Selectors Joins Splits
 
   # Each packed row reads 'columns' inputs from each of two planes.
   # Their row starts advance by 'pitch' bytes, including overlapping rows.
-  pub fn f32_to_bf16_flush_pairs edit dst:mutbytes low high:bytes columns pitch:word
+  pub fn f32_to_bf16_flush_pairs dst:mutbytes low high:bytes columns pitch:word
     line := columns * 4
     guard line != 0 && dst.len % line == 0
     if dst.len == 0 return
@@ -61,7 +61,7 @@ pub family BfloatLayouts Boxes Selectors Joins Splits
       invoke join_row dst[out,line] low[at,line] high[at,line] ?
 
   # Each row of pairs expands to adjacent rows of low and high values.
-  pub fn bf16_pairs_to_f32_flush_rows edit dst:mutbytes src:bytes columns:word
+  pub fn bf16_pairs_to_f32_flush_rows dst:mutbytes src:bytes columns:word
     expand SplitWordPairs Splits line at out ..
       next := out +% line
       invoke bf16_to_f32_flush_words dst[out,line] src[at,line] 0 ?

@@ -95,7 +95,7 @@ static for name floor op in [
     expand RoundNeon op
   end
 
-  pub fn name edit dst, src
+  pub fn name dst src
     let value:word
     guard (dst.len & 3) == 0, src.len == 0 || src.len == dst.len
     if dst.len != 0 && (dst.len & 127) == 0

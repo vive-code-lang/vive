@@ -262,7 +262,7 @@ def check_std_import(work):
     info = signature(draft, "byte_lookup_rows")
     assert signature("std.byte_translate", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
-    assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)?"
+    assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, dst)?"
 
     values = work / "values.vive"
     values.write_text("import std.byte_order (byte_compare as compare)\n"
@@ -296,13 +296,13 @@ def check_std_import(work):
     draft.write_text("""import std.byte_translate (byte_lookup_rows)
 places: word
 pub record Grid width:u8 rows count:u32 pitch
-pub fn decode src table:bytes shape:&Grid edit dst:mutbytes
-  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, edit dst)?
+pub fn decode src table:bytes shape:&Grid dst:mutbytes
+  byte_lookup_rows(src, table, shape.width, shape.rows, shape.count, shape.pitch, dst)?
 """)
     def shorten():
         return json.loads(subprocess.check_output(
             [sys.executable, "-I", "-m", "vive", "inspect", draft, "decode", "line:5", "--shorten"]))
-    line = "byte_lookup_rows(src, table, ..shape, edit dst)?"
+    line = "byte_lookup_rows(src, table, ..shape, dst)?"
     assert shorten()["shorter"]["trial"]["line"].strip() == line
     # The same edit would typecheck but read the wrong pitch.
     draft.write_text(draft.read_text().replace("&Grid edit", "&Grid pitch edit")
@@ -366,11 +366,11 @@ join_planes = "vive_join"
     (src / "lib.vive").write_text("""import std.native.byte_translate (byte_lookup_rows)
 import std.native.transpose (transpose_matrix)
 import std.native.bfloat16_rows (f32_to_bf16_flush_pairs)
-pub fn separate(src table:bytes, edit tmp dst:mutbytes, pixels channels:word)
-  byte_lookup_rows(src, table, 1, pixels, channels, channels, edit tmp)?
-  transpose_matrix(edit dst, tmp, pixels, channels, pixels, channels, 1)?
-pub fn join_planes low high:bytes edit dst:mutbytes
-  f32_to_bf16_flush_pairs(edit dst, low high 32 160)?
+pub fn separate(src table:bytes, tmp dst:mutbytes, pixels channels:word)
+  byte_lookup_rows(src, table, 1, pixels, channels, channels, tmp)?
+  transpose_matrix(dst, tmp, pixels, channels, pixels, channels, 1)?
+pub fn join_planes low high:bytes dst:mutbytes
+  f32_to_bf16_flush_pairs(dst, low high 32 160)?
 """)
     path = work / "channels.so"
     vive.build(src, path, cc=CC, cache=work / "cache")
@@ -601,7 +601,7 @@ def stage_native(work, package, trial, src):
     override.symlink_to(rounded)
     rows.write_text("""import "rounding.vive" (narrow_row)
 pub fn convert(edit dst:mutbytes, src:bytes)
-  narrow_row(edit dst, src)?
+  narrow_row(dst, src)?
 """)
     stage("rows", rows, "convert=vive_convert")
     ieee = FIXTURES.parents[1] / "bench/ieee"
@@ -726,7 +726,7 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     selected = branch.parent / "selected.vive"
     truncate = work / "truncate.vive"
     upward = work / "upward.vive"
-    upward.write_text("pub fn narrow_row(edit dst:mutbytes, src:bytes)\n"
+    upward.write_text("pub fn narrow_row(dst:mutbytes, src:bytes)\n"
                       "  dst[0] = src[2] + 1\n  dst[1] = src[3]\n")
     selected.symlink_to(upward)
     run(build, "edited")

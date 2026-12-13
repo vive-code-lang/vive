@@ -554,7 +554,7 @@ pub fn decimal_roundtrip(n:word): word
 
 `ascii_write_decimal(dst, at, n)?` returns the end offset. `dst:mutbytes` retains the descriptor but permits stores, so omit `edit`. Allow 20 bytes per word plus one for newline.
 
-In `std.byte_copy`, `byte_copy(src, dst)?` returns length. `byte_copy_range(src, dst, read, write, count)?` prechecks both windows, as does `byte_move(data, read, write, count)?` from `std.byte_ranges` for overlap. `byte_translate(src, table, edit dst)?` from `std.byte_translate` retains partial stores.
+In `std.byte_copy`, `byte_copy(src, dst)?` returns length. `byte_copy_range(src, dst, read, write, count)?` prechecks both windows, as does `byte_move(data, read, write, count)?` from `std.byte_ranges` for overlap. `byte_translate(src, table, dst)?` from `std.byte_translate` retains partial stores.
 
 ### Validate text without allocating
 

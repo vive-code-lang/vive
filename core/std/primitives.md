@@ -827,25 +827,25 @@ Select the [binary16](binary16.vive) standard module for IEEE half-precision con
 
 `f32_bits_to_f16_bits` and `f64_bits_to_f16_bits` round once from the input precision to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` preserve the NaN sign and high ten fraction bits. They set the fraction to 1 when all ten are zero. These helpers preserve signed zero and use integer operations independent of the host floating-point environment.
 
-The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to_f32_words(edit dst)` widens each low halfword in place, preserving signaling NaNs. `f32_to_f16_words_inplace(edit dst, upper)` narrows each word in place, filling its high half with `upper`. It rejects an incomplete word or an upper half greater than 65535 before writing. Other operations use disjoint views. `f16_to_f32_row(edit dst, src, stride)` widens one halfword per complete destination word. The input byte stride can be zero, and the final element needs only two readable bytes. The `f16_to_quiet_f32_row` and `f16_to_canonical_f32_row` variants use the corresponding NaN policies. `f32_to_f16_row(edit dst, src)` narrows a complete dense row. `f32_to_f16_words(edit dst, src, upper)` puts the half in the low 16 bits of each destination word and fills the high 16 bits with `upper`.
+The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to_f32_words(dst)` widens each low halfword in place, preserving signaling NaNs. `f32_to_f16_words_inplace(dst, upper)` narrows each word in place, filling its high half with `upper`. It rejects an incomplete word or an upper half greater than 65535 before writing. Other operations use disjoint views. `f16_to_f32_row(dst, src, stride)` widens one halfword per complete destination word. The input byte stride can be zero, and the final element needs only two readable bytes. The `f16_to_quiet_f32_row` and `f16_to_canonical_f32_row` variants use the corresponding NaN policies. `f32_to_f16_row(dst, src)` narrows a complete dense row. `f32_to_f16_words(dst, src, upper)` puts the half in the low 16 bits of each destination word and fills the high 16 bits with `upper`.
 
-`f16_pairs_to_canonical_f32_rows(edit dst, src)` splits pairs of halfwords into two consecutive rows of canonical binary32 values. For `n` pairs, supply exactly `4*n` source bytes and `8*n` destination bytes. The low halves fill the first row and the high halves fill the second. Invalid lengths leave the destination unchanged.
+`f16_pairs_to_canonical_f32_rows(dst, src)` splits pairs of halfwords into two consecutive rows of canonical binary32 values. For `n` pairs, supply exactly `4*n` source bytes and `8*n` destination bytes. The low halves fill the first row and the high halves fill the second. Invalid lengths leave the destination unchanged.
 
-`f16_pairs_to_canonical_f32_blocks(edit dst, src, columns)` applies this split to each row of `columns` pairs in order. Supply a positive column count, a whole number of source rows and twice as many destination bytes.
+`f16_pairs_to_canonical_f32_blocks(dst, src, columns)` applies this split to each row of `columns` pairs in order. Supply a positive column count, a whole number of source rows and twice as many destination bytes.
 
-The checked [float16_rows](float16_rows.vive) module and the native [binary16_rows](binary16_rows.vive) module expose the same operations. `convert_float16_rows(edit dst, src, rows, count, pitch, step, policy)` converts a rectangle of little-endian cells between binary32 and binary16 or BF16. `pitch` and `step` are signed byte strides between rows and columns. A zero stride broadcasts. Pass the source view starting at its lowest byte. For three rows of 17 binary16 cells, `pitch = i64(-34).bits` and `step = 2` read the last row first and preserve column order. The result is packed in row order. Both buffers must cover the complete rectangle before the first write. Empty rectangles succeed.
+The checked [float16_rows](float16_rows.vive) module and the native [binary16_rows](binary16_rows.vive) module expose the same operations. `convert_float16_rows(dst, src, rows, count, pitch, step, policy)` converts a rectangle of little-endian cells between binary32 and binary16 or BF16. `pitch` and `step` are signed byte strides between rows and columns. A zero stride broadcasts. Pass the source view starting at its lowest byte. For three rows of 17 binary16 cells, `pitch = i64(-34).bits` and `step = 2` read the last row first and preserve column order. The result is packed in row order. Both buffers must cover the complete rectangle before the first write. Empty rectangles succeed.
 
-`f16_to_signed_nan_bf16_row(edit dst, src)` converts a packed binary16 row directly to BF16. Both views must have the same even byte length. Empty rows succeed. Rounding is to nearest with ties to even. Zeros and infinities retain their sign. NaNs become `0x7fc0` or `0xffc0` according to the input sign. For one cell, use `f16_bits_to_signed_nan_bf16_bits(bits)` on the low 16 bits of a word.
+`f16_to_signed_nan_bf16_row(dst, src)` converts a packed binary16 row directly to BF16. Both views must have the same even byte length. Empty rows succeed. Rounding is to nearest with ties to even. Zeros and infinities retain their sign. NaNs become `0x7fc0` or `0xffc0` according to the input sign. For one cell, use `f16_bits_to_signed_nan_bf16_bits(bits)` on the low 16 bits of a word.
 
-`f16_to_finite_bf16_row(edit dst, src)` writes the same row and then refuses if any input was infinite or NaN. Invalid lengths leave the destination unchanged in both operations. For example, the halfwords `0xfc01, 0x8000` produce `0xffc0, 0x8000` even when the finite policy refuses. The native module can use AVX-512 BF16 or little-endian AArch64 BF16 instructions on rows of at least 16 cells. Both paths preserve floating-point settings and flags.
+`f16_to_finite_bf16_row(dst, src)` writes the same row and then refuses if any input was infinite or NaN. Invalid lengths leave the destination unchanged in both operations. For example, the halfwords `0xfc01, 0x8000` produce `0xffc0, 0x8000` even when the finite policy refuses. The native module can use AVX-512 BF16 or little-endian AArch64 BF16 instructions on rows of at least 16 cells. Both paths preserve floating-point settings and flags.
 
-Choose a `Float16Map` member named for its scalar conversion, such as `Float16Map::f32_bits_to_raw_f16_bits`, or construct the policy with `float16_map(bfloat, widen, retain)`. Set `bfloat` for BF16 and `widen` to produce binary32. The default NaN is positive and quiet. With `retain`, widening preserves every bit, narrowing to binary16 retains sign and the high ten fraction bits with a minimum NaN fraction of 1, and narrowing to BF16 preserves sign with a canonical quiet payload. `convert_float16_inplace(edit dst, policy)` reads whole words. Widening converts each low halfword to a full word. Narrowing packs the halfwords at the start and preserves the remaining bytes. `Float16Map::boxed_f16` writes a canonical half in the low bits of a zero-extended word.
+Choose a `Float16Map` member named for its scalar conversion, such as `Float16Map::f32_bits_to_raw_f16_bits`, or construct the policy with `float16_map(bfloat, widen, retain)`. Set `bfloat` for BF16 and `widen` to produce binary32. The default NaN is positive and quiet. With `retain`, widening preserves every bit, narrowing to binary16 retains sign and the high ten fraction bits with a minimum NaN fraction of 1, and narrowing to BF16 preserves sign with a canonical quiet payload. `convert_float16_inplace(dst, policy)` reads whole words. Widening converts each low halfword to a full word. Narrowing packs the halfwords at the start and preserves the remaining bytes. `Float16Map::boxed_f16` writes a canonical half in the low bits of a zero-extended word.
 
 For a source containing the binary32 signaling NaN `0xff800001`, these calls write binary16 `0xfc01` to `retained` and `0x7e00` to `canonical`.
 
 ```text
-convert_float16_rows(edit retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw_f16_bits)?
-convert_float16_rows(edit canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)?
+convert_float16_rows(retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw_f16_bits)?
+convert_float16_rows(canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)?
 ```
 
 The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar conversions to and from binary32 for every input encoding. The [row tests](../tests/integration/ieee_bits/binary16.py) compare direct binary16 to BF16 conversion with exact widening followed by nearest-even rounding on all 65,536 inputs. Choose `float16_rows` to use these operations without an assembly provider.
@@ -856,8 +856,8 @@ The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the ke
 
 The [native/f32_integral_rows](native/f32_integral_rows.vive) module rounds little-endian binary32 words
 with a fixed direction and preserves the caller’s floating-point controls
-and flags. `f32_floor_flush_row(edit dst, src)?` flushes subnormals to signed zero,
-rounds downward and canonicalizes NaNs. `f32_to_i32_nearest_even_row(edit dst, src)?`
+and flags. `f32_floor_flush_row(dst, src)?` flushes subnormals to signed zero,
+rounds downward and canonicalizes NaNs. `f32_to_i32_nearest_even_row(dst, src)?`
 rounds to the nearest signed integer, saturates at the i32 endpoints and
 maps NaNs to zero. Give the worker two views of the same length or
 an empty source to edit the destination in place. A partial cell or
@@ -867,12 +867,12 @@ The module needs the grant `asm:std@1/native/f32_integral_rows.vive`.
 It uses the scalar calculation if the row or target does not support
 the batch operation.
 
-In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It uses integer arithmetic and needs no grants. `convert_int32_rows(edit dst, src, rows, count, pitch, step, width, policy, direction)` reads little-endian fields into packed rows. The source starts at its lowest byte. Signed byte strides, broadcast and preflight have the same meaning as in `convert_float16_rows`. Width is 8, 16, 32 or 64 bits on the variable-width integer side. The other side always occupies four bytes.
+In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It uses integer arithmetic and needs no grants. `convert_int32_rows(dst, src, rows, count, pitch, step, width, policy, direction)` reads little-endian fields into packed rows. The source starts at its lowest byte. Signed byte strides, broadcast and preflight have the same meaning as in `convert_float16_rows`. Width is 8, 16, 32 or 64 bits on the variable-width integer side. The other side always occupies four bytes.
 
 - `int32_read_map(signed, floating)` reads an integer of the given width. For integer output it sign-extends or zero-extends and keeps the low 32 bits. For floating output it rounds directly to binary32, including for 64-bit inputs.
 - `int32_write_map(floating, input_signed, signed)` reads binary32 or a signed or unsigned 32-bit integer. It rounds floating inputs and clamps the result to the output range. Infinities select their respective endpoints. NaNs select the upper endpoint.
 - `Int32Map::f32_via_f64_to_unsigned` and `Int32Map::f32_via_f64_to_signed` promote binary32 to binary64, round and clamp to the requested integer width. With `Int32Rounding::Ambient` the promotion observes the host's controls for subnormal inputs and signaling NaNs. Rounding has binary64 `nearbyint` semantics, suppressing inexact exceptions. Each earlier store is visible before a trap. With an explicit direction the promotion is exact and the checked result equals direct binary32 saturation.
-- `convert_int32_inplace(edit dst, width, policy, direction)` takes a write policy and width 8, 16 or 32. It packs a whole number of 32-bit cells into the prefix of `dst`, preserving the suffix.
+- `convert_int32_inplace(dst, width, policy, direction)` takes a write policy and width 8, 16 or 32. It packs a whole number of 32-bit cells into the prefix of `dst`, preserving the suffix.
 
 Choose one of the named `Int32Map` operations directly or use the selectors above. `IntegerRounding` provides `NearestEven`, `TowardZero`, `Upward` and `Downward`. The checked conversions preserve subnormals and floating status.
 
@@ -910,14 +910,14 @@ argument, use `step.bits`. For a backward step of two bytes, use
 checked arithmetic. This example reads two rows of 17 signed halfwords in reverse column order and writes 34 binary32 values.
 
 ```text
-convert_int32_rows(edit dst, src, 2, 17, 34, i64(-2).bits, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
+convert_int32_rows(dst, src, 2, 17, 34, i64(-2).bits, 16, Int32Map::signed_to_f32, IntegerRounding::NearestEven)?
 ```
 
 The [native module](native/int32_rows.vive) offers the same operations. Grant `std@1/native/int32_rows.vive` and `asm:std@1/native/int32_rows.vive` to use `Int32Rounding::Ambient` or its direct forms `ambient_int32_rows` and `ambient_int32_inplace` with the direction argument omitted. These apply the host's rounding and subnormal controls. They can set floating exception flags and trap. For each policy the x86 provider processes 16 smaller cells with AVX-512F or eight wide cells with AVX-512DQ. The [shared traversal](strided_range.vive) checks the source extent and packed output size. It joins adjacent rows and visits a negative stride from its high end. For direct strided binary32 conversion to a 64-bit integer, the provider rounds before checking the range. For the promoted policy a quiet comparison observes the input flags before integral rounding. Every fractional binary32 input has an exactly representable rounded integer, so the provider can round in binary32. With invalid or denormal traps enabled it uses scalar promotion in order. For 64-bit input with precision traps enabled, each conversion publishes its result in order. Other targets use the scalar host operations. A nonempty checked call refuses the ambient direction.
 
 On little-endian AArch64, the native ambient conversion uses NEON for a contiguous binary32 input and 32-bit integer output, including in-place rows. It rounds four lanes at a time in the current direction, clips them before the integer conversion, and handles the last one to three cells individually. When invalid or input-denormal traps are enabled, the scalar path publishes each preceding store in order.
 
-`if try native_int32_load_inplace(edit dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/int32_rows.py)
+`if try native_int32_load_inplace(dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/int32_rows.py)
 
 The [scalar proof](../../proofs/lean/ViveProofs/Exports/Conversion/IntegerToF32.lean)
 covers `integer_to_f32_bits` on every signed and unsigned 64-bit
@@ -953,7 +953,7 @@ cover every input word. The [row model](../../proofs/lean/ViveProofs/Libraries/A
 uses the same law at each position and leaves the destination unchanged
 when the lengths disagree.
 
-Use `bf.narrow_finite_row(edit dst, src)?` when every result must be finite.
+Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row
 refuses if an input is a NaN, an infinity or a finite value that rounds
 to infinity. It checks the largest input magnitude while writing the
@@ -972,15 +972,15 @@ AVX-512F and narrowing uses AVX-512 BF16. Interleaving also needs AVX-512BW.
 On little-endian AArch64, the join rounds eight pairs at a time using
 NEON integer operations, preserving the caller's FP controls and status.
 Unsupported hosts and partial groups use the portable loops. The native module also exports
-`native_f32_to_bf16_flush_row(edit dst, src)` for a dense BF16 output.
+`native_f32_to_bf16_flush_row(dst, src)` for a dense BF16 output.
 Both modules round to nearest, ties to even, and flush subnormal inputs.
 
 | Operation | Layout |
 | --- | --- |
-| `f32_to_bf16_flush_words(edit dst, src, upper)` | Each 32-bit output holds a BF16 followed by the supplied 16-bit `upper` |
-| `bf16_to_f32_flush_words(edit dst, src, half)` | Widen half `0` (low) or `1` (high) of each 32-bit input |
-| `f32_to_bf16_flush_pairs(edit dst, low, high, columns, pitch)` | Join corresponding entries from two binary32 rows. Each output word holds the low and high BF16 values in that order. |
-| `bf16_pairs_to_f32_flush_rows(edit dst, src, columns)` | Expand each row of paired words to a row of widened low halves followed by a row of widened high halves. |
+| `f32_to_bf16_flush_words(dst, src, upper)` | Each 32-bit output holds a BF16 followed by the supplied 16-bit `upper` |
+| `bf16_to_f32_flush_words(dst, src, half)` | Widen half `0` (low) or `1` (high) of each 32-bit input |
+| `f32_to_bf16_flush_pairs(dst, low, high, columns, pitch)` | Join corresponding entries from two binary32 rows. Each output word holds the low and high BF16 values in that order. |
+| `bf16_pairs_to_f32_flush_rows(dst, src, columns)` | Expand each row of paired words to a row of widened low halves followed by a row of widened high halves. |
 
 Both `_words` operations require equal source and destination byte lengths
 divisible by four. Their `_inplace` forms take the destination and final
@@ -1000,7 +1000,7 @@ import std.bfloat16_rows (f32_to_bf16_flush_pairs)
 
 pub record Grid columns pitch:u32 derive copy forget
 pub fn pack(edit dst:mutbytes, low high:bytes, grid:Grid)
-  f32_to_bf16_flush_pairs(edit dst, low, high, ..grid)?
+  f32_to_bf16_flush_pairs(dst, low, high, ..grid)?
 ```
 
 With three columns and a pitch of 16 bytes, two rows read bytes

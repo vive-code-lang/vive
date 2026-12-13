@@ -10,7 +10,7 @@ pub record ColumnPanelLayout repr C item_bytes tile_side input_pitch output_pitc
 # Copy each source column to a destination row. A short window retains
 # the complete cells of the prefix preceding the first failed access.
 pub family MatrixTranspose name Sizes Providers
-  pub fn name(edit dst:mutbytes, src:bytes, dp sp rows columns size:word)
+  pub fn name(dst:mutbytes, src:bytes, dp sp rows columns size:word)
     guard size in Sizes
     if rows == 0 || columns == 0 return
     static for provider in Providers
@@ -41,7 +41,7 @@ pub fragment CopyPanel place dst place src first syntax layout cell columns rows
 pub family TransposedPanels Transfer
   # Load selected columns from complete groups of source rows. Each
   # destination row holds one column up to its capacity, followed by zeros.
-  pub fn load_transposed_panel(edit dst:mutbytes, src:bytes, first:word, layout(..):&ColumnPanelLayout)
+  pub fn load_transposed_panel(dst:mutbytes, src:bytes, first:word, layout(..):&ColumnPanelLayout)
     guard item_bytes in [1, 2, 4, 8], tile_side in [1, 2, 4]
     guard input_pitch != 0 && output_pitch != 0 && group_rows != 0 && group_pitch >= group_rows * input_pitch
     cell := item_bytes * tile_side * tile_side

@@ -2,8 +2,7 @@
 import std.transpose_api (ColumnPanelLayout, CopyPanel, MatrixTranspose, TransposedPanels)
 import std.byte_layouts (LECells)
 places: word
-signature: src:bytes
-signature edit: dst:mutbytes
+signature: src:bytes dst:mutbytes
 signature Matrix dst src dp sp rows columns size
 
 # Each pass exchanges a column bit for a row bit. SSE requires an
@@ -204,7 +203,7 @@ pub asm fragment StripTargets width isa vec move item side panel span lane
       3:
 
 pub family TransposeKernel name width isa vec move item side panel span lane
-  asm fn name dst src dp sp rows stride
+  asm fn name edit dst, src dp sp rows stride
     expand StripTargets ..
   end
 
@@ -468,7 +467,7 @@ static for item cell permute feature entry in PlaneWidths
     static if item <= largest
       static for skip in ..(if parts % 3 != 0 then parts else 1)
         static active := parts - skip
-        asm fn planes_{parts}_{item}_{active} dst src dp total fields
+        asm fn planes_{parts}_{item}_{active} edit dst, src dp total fields
           expand X86PlaneTarget ..
           target aarch64 __ARM_NEON __AARCH64EL__
           operand scratch src dst total
@@ -503,7 +502,7 @@ pub static table NeonBands
   2 8 1, 4 8 2, 8 8 3, 4 4 2, 8 2 3
 
 static for item height shift in NeonBands
-  asm fn band_{item}_{height} dst src dp sp columns step
+  asm fn band_{item}_{height} edit dst, src dp sp columns step
     target aarch64 __ARM_NEON __AARCH64EL__
     operand scratch dst src columns step
     clobber x9 x10 v[16..32]
