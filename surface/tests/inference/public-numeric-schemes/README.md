@@ -38,6 +38,17 @@ requirements depend on the eventual type. For example, `deferred`
 returns 1. A caller can select `Byte`, but a domain starting at 2 cannot
 store that result.
 
+To check the imported body after specialization, run
+
+```sh
+./vive coverage surface/tests/inference/public-numeric-schemes/client_a.vive run_adjust
+```
+
+The `sourceProgram` report uses the function’s type parameter for `T`.
+It follows the selected `Byte` instance and retains the provider’s
+`Offset`. See [proof coverage](../../../../core/design/checked-declarations.md#check-proof-coverage)
+for what this result establishes.
+
 For examples with a different visibility boundary, see a
 [private function](../private-numeric-generics/README.md) or an
 [archived definition](../package-numeric-schemes/README.md). The

@@ -2,7 +2,7 @@
 import json
 import subprocess
 
-from check import HERE, SOURCE, VIVE
+from check import CORE, HERE, SOURCE, VIVE
 
 
 def cover(name, claim, source=SOURCE):
@@ -19,3 +19,6 @@ if __name__ == '__main__':
     cover('flip_byte', 'sourceFramed', HERE / 'generic.vive')
     cover('signed_pattern', 'sourceProgram', HERE / 'generic.vive')
     cover('bucket_signed', 'sourceProgram', HERE / 'generic.vive')
+    client = CORE.parent / 'surface/tests/inference/public-numeric-schemes/client_a.vive'
+    cover('run_repeat', 'sourceProgram', client)
+    cover('run_adjust', 'sourceProgram', client)
