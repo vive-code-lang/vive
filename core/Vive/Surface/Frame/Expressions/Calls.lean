@@ -509,7 +509,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let enclosing := (← get).closing
   let separate := test?.isSome || !call.callee.retainsOnRefusal
   let prepared ← eval.prepareCall call dests expected test? (separate := separate)
-  let ⟨⟨names,windows,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
+  let ⟨⟨names,_,_,owners,_⟩,callee,success,_,fresh,bound,destinations⟩ := prepared
   let t := call.target
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   -- At the call, keep only the temporaries the refusal exit returns.
@@ -533,7 +533,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     mark t.toSite err
     for (f,tmp) in refused do
       if let some dst := refusalBinding? bound[f.name]? then publishResult t.toSite dst tmp
-      else emit t.toSite [refusalDiscard !windows.isEmpty,tmp]
+      else emit t.toSite ["drop",tmp]
     emitFailure t.toSite
     mark t.toSite ok
   unless owners.isEmpty do modify fun s => {s with closing := enclosing}

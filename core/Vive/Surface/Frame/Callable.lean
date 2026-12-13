@@ -139,8 +139,8 @@ def successResults (c : Callable) := c.results true
 
 def failureResults (c : Callable) := c.results false
 
-/-- Index selection can refuse before the call. Its refusal frame
-    must therefore match the callee's, including any returned owners. -/
+/-- A projected window and the call can share a refusal edge when
+    the callee keeps the caller's entry mask. -/
 def retainsOnRefusal (c : Callable) : Bool :=
   c.frame.logical.elim (c.frame.err.inheritEntry && c.frame.err.fields.isEmpty) fun m =>
     if m.consumed.isEmpty then m.failure.isEmpty else
