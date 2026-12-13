@@ -1,7 +1,2 @@
-module utf8_client;
-import std.utf8 as u;
-pub validate(view input:Bytes)->u.Validation {return u.validate(input);}
-pub valid(view input:Bytes)->Bool {return u.valid(input);}
-pub window(view input:Bytes,first:u.Count,last:u.Count)->u.Validation {
-  return u.validate(input[first..last]);
-}
+import std.utf8
+pub import "../source.vive" (Step, validate, valid, window)

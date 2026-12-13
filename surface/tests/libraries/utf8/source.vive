@@ -1,15 +1,14 @@
-module utf8_checked;
-pub domain Count=0..18446744073709551615;
-pub domain Step=0..3;
-pub sum Validation { Ok(Count), Err(Count,Step) }
-utf8_validate(view src:Bytes)->Validation;
-pub validate(view input:Bytes)->Validation {return utf8_validate(input);}
-pub valid(view input:Bytes)->Bool {
-  match utf8_validate(input) {
-    Ok(size)=>{return true;}
-    Err(prefix,step)=>{return false;}
-  }
-}
-pub window(view input:Bytes,first:Count,last:Count)->Validation {
-  return utf8_validate(input[first..last]);
-}
+import proc utf8_validate
+
+pub domain Step = 0..=3
+pub fn validate(input:bytes) -> tag:word prefix:word step:word
+  if try invoke utf8_validate(input, valid, error) return 0, valid, 0
+  width := Step(error)?
+  return 1, valid, word(width)
+
+pub fn valid(input:bytes):bool
+  tag, prefix, step := validate(input)?
+  return tag == 0
+
+pub fn window(input:bytes, first last:word) -> tag:word prefix:word step:word
+  return validate(input[first..last])?

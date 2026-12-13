@@ -1,17 +1,55 @@
 # Checked UTF-8 validation
 
-Surface calls Core's existing UTF-8 validator through its normal readonly byte
-adapter. `validate` returns `Ok(byte_length)` or `Err(prefix_bytes,step)`;
-`valid` projects that outcome to Bool. Invalid encoding is an ordinary outcome,
-including step0 truncation. Invalid window geometry or malformed provider output
-traps and publishes no output. No decoder or Core operation is duplicated.
+The [standard validator](../../../../core/std/utf8.vive) reads a byte
+view. It returns the valid prefix length on either exit. On refusal
+the error width is zero for an incomplete suffix, 1 for an invalid
+lead or first continuation, and 2 or 3 for later continuations.
 
-`prefix_bytes` counts complete scalar encodings before the bad fragment. Step0
-means truncation;1 also covers an invalid leading byte or first continuation,
-while2/3 identify later continuation failures. Preserve these provider details,
-not an invented RFC error taxonomy. Success padding is canonical zero. The API
-validates scalar encodings, including NUL/BOM/noncharacters; it does not count
-graphemes, normalize text or guarantee assigned characters.
+The [client](source.vive) reports `0, length, 0` for valid input and
+`1, prefix, width` for invalid input. A malformed input encoding is
+an ordinary result. An invalid subview or an error width outside
+0 through 3 refuses before publishing any output.
+
+The [module](modules/client.vive) selects the installed provider.
+Call the client with `--core-library` to select a provider explicitly.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/libraries/utf8/modules/client.vive --entry window --inputs hex:ffe282acff 1 4
+```
+
+```json
+{"status":"ok","result":[0,3,0]}
+```
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/libraries/utf8/source.vive --core-library std.utf8 --entry validate --inputs '["hex:61c328"]'
+```
+
+```json
+{"status":"ok","result":[1,1,1]}
+```
+
+## Replay the cases
+
+```sh
+python3 -m unittest surface.tests.component.test_std_utf8
+python3 surface/tests/libraries/utf8/check.py /tmp/vive-utf8
+```
+
+The [runner](check.py) reuses the [33 full inputs and six windows](CASES.json).
+The Boolean projection uses the same 33 inputs. It records the
+source and relocated bundle results from Reference and native C at
+`-O0` and `-O3` in a fresh directory. Four [separate controls](controls/CASES.json)
+substitute providers to detect a wrong length, reject an invalid
+error width and distinguish truncation from a successful empty input.
+
+## Earlier implementation
+
+The [original commands and receipts](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/utf8/README.md)
+refer to the draft interfaces. The remaining sections describe those
+earlier runs.
 
 ## First standalone gate (#401)
 
@@ -75,7 +113,7 @@ ownership or performance/cost result.
 
 ## Ordinary std.utf8 module (#402)
 
-The [frozen importing client](modules/client.vive) at5c83348da uses public canonical
+The [frozen importing client](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/libraries/utf8/modules/client.vive) at5c83348da uses public canonical
 Count/Step/Validation and private provider binding. The actual module lives in
 [surface/std](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/std/utf8.vive). Compilation supplies Core explicitly;
 there is no implicit resolver/runtime. Its changed helper-window graph must be

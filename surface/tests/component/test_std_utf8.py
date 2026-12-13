@@ -1,70 +1,35 @@
-"""Ordinary UTF8 module contracts using explicit synthetic provider declarations.
-
-Actual provider metadata and behavior are qualified separately by the UTF8 runner.
-"""
-from contextlib import contextmanager
+"""The UTF-8 client can select a provider without exporting its private binding."""
 from pathlib import Path
-import shutil
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.native import Diagnostic, request
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = ROOT/'surface/tests/libraries/utf8'
-
-
-def library():
-    def formal(name, kind, entry, ok, err):
-        return dict(name=name,ty={'kind':kind},entry=entry,ok=ok,err=err,loanFrom=None)
-    interface=dict(nominals=[],procedures=[dict(name='utf8_validate',params=[],orderParams=[],keyParams=[],
-        formals=[formal('src','bytes',True,True,True),formal('valid','word',False,True,True),
-                 formal('error','word',False,False,True)])])
-    return Provider(ROOT/'core/std/utf8.vive',interface,
-                       experimental_word_outcomes=True,source_byte_bindings=True)
+HERE = Path(__file__).resolve().parents[1] / 'libraries/utf8'
+CLIENT = HERE/'modules/client.vive'
+SOURCE = HERE/'source.vive'
 
 
-class StandardUTF8(unittest.TestCase):
-    @contextmanager
-    def project(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory)
-            (root/'std').mkdir()
-            shutil.copy2(ROOT/'surface/std/utf8.vive',root/'std/utf8.vive')
-            shutil.copy2(HERE/'modules/client.vive',root/'client.vive')
-            yield root,root/'client.vive'
+class StandardUtf8(unittest.TestCase):
+    def test_selected_provider_and_imported_client_share_window_results(self):
+        for client in [dict(path=SOURCE, providerFiles=['std.utf8']), dict(path=CLIENT)]:
+            for stop, expected in [(4, [0, 3, 0]), (3, [1, 0, 0])]:
+                call = request('run', **client, entry='window', inputs=['hex:ffe282acff', 1, stop])
+                self.assertEqual(call['observation']['result'], expected)
 
-    def test_closed_nominal_contracts_and_both_routes(self):
-        with self.project() as (_,source):
-            checked=load(source,library())
-            api=checked.api('validate')
-            self.assertEqual(api['functions']['validate']['result'],'std.utf8.Validation')
-            self.assertEqual(api['sums']['std.utf8.Validation'],
-                [['Ok',['std.utf8.Count']],['Err',['std.utf8.Count','std.utf8.Step']]])
-            self.assertEqual(api['domains']['std.utf8.Step'],[0,3])
-            for entry in ['validate','valid','window']:
-                self.assertEqual(checked.api(entry)['functions'][entry]['access'],{'input':'view'})
-                export(checked, entry)
-                export(checked, entry, calls="shared")
+    def test_repeated_import_keeps_the_step_domain(self):
+        source = '''import "modules/client.vive" as u
+import "source.vive" (Step)
+pub fn width(n:word):u.Step => Step(n)?
+'''
+        call = request('run', path=HERE/'alias.vive', source=source, entry='width', inputs=[3])
+        self.assertEqual(call['observation']['result'], 3)
 
-    def test_repeated_import_keeps_type_identity(self):
-        with self.project() as (_,source):
-            before=load(source,library()).api('validate')
-            source.write_text(source.read_text().replace('import std.utf8 as u;',
-                'import std.utf8 as u;import std.utf8 as again;').replace(
-                'return u.validate(input);','return again.validate(input);'))
-            self.assertEqual(load(source,library()).api('validate'),before)
-
-    def test_provider_is_explicit_and_private_binding_remains_hidden(self):
-        with self.project() as (_,source):
-            with self.assertRaises(Diagnostic):
-                load(source)
-            source.write_text(source.read_text()+'pub invalid(view input:Bytes)->u.Validation {'
-                              'return u.utf8_validate(input);}')
-            with self.assertRaises(Diagnostic) as caught:
-                load(source,library())
-            self.assertEqual(caught.exception.code,'S_VISIBILITY')
+    def test_binding_needs_a_provider_and_stays_private(self):
+        with self.assertRaisesRegex(RuntimeError, 'no public provider'):
+            request('check', path=SOURCE)
+        with self.assertRaisesRegex(Diagnostic, 'utf8_validate'):
+            request('signature', path=CLIENT, entry='utf8_validate')
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     unittest.main()
