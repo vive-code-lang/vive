@@ -62,7 +62,7 @@ fn secret() -> out:word
   Item, get as left
 ), "high.vive" as h
 pub fn choose(x:word) -> result:word
-  let first:Item = left(x)?
+  first:Item := left(x)?
   next := h.make(first.a)?
   return next.b +% min(8, 5)
 """
@@ -102,7 +102,7 @@ pub fn read(..Params) -> result:Box
     (work / "client.vive").write_text("""import reader (Options as Params, Box)
 instantiate reader.Options(Local)
 pub fn answer(..Params) -> result:word
-  let data:Box = reader.read(n)?
+  data:Box := reader.read(n)?
   x := Local(data.value)
   return x.value
 """)
