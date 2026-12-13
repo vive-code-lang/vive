@@ -2208,6 +2208,9 @@ For example, [`IndexedQuick`](../../core/std/indexed_sort.vive) takes
 `heap`, `insertion`, `partition` and `quick` as syntax parameters.
 `expand IndexedQuick ..` supplies those names from the caller.
 The fragment imports `order_small_partition` in its own file.
+Declaration families can use the same forwarding. For instance,
+[`instantiate ByteLookups(false, ..)`](../../core/std/byte_translate.vive)
+supplies the caller’s `byte_translate` and `translate_row_blocks` procedures.
 
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 

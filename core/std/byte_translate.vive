@@ -24,4 +24,4 @@ fn translate_row_blocks src table:bytes width rows count pitch:word edit dst:mut
     return
   fail
 
-instantiate ByteLookups(false)
+instantiate ByteLookups(false, ..)
