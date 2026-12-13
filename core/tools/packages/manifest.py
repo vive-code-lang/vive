@@ -13,9 +13,7 @@ STDLIB = SDK_ROOT / "std" / "vive.toml"
 # A declaration's origin is one package component followed by its resolved file.
 IDENTITY_ESCAPES = str.maketrans({"%": "%25", "@": "%40", "/": "%2F", "\\": "%5C"})
 
-
-def encode(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+encode = json.JSONEncoder(sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode
 
 
 def manifest_path(path):
