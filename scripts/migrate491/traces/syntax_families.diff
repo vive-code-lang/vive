@@ -1,0 +1,110 @@
+--- a/core/Vive/Surface/Frame/Dimensions.lean
++++ b/core/Vive/Surface/Frame/Dimensions.lean
+@@ -50,9 +50,9 @@
+   return names
+ 
+-def fold (length? : String → Option Nat) : Expr → Option Int
++def fold (length? : Token → Option Nat) : Expr → Option Int
+   | .literal _ n => some n
+   | .field (.name n) f => do
+     guard (f.text == "len")
+-    return ← length? n.text
++    return ← length? n
+   | .binary op lhs rhs => do
+     guard (["+", "-", "*", "/", "%"].contains op.text)
+@@ -68,5 +68,5 @@
+   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
+   let .ok (e,_) := Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}} | return types
+-  let some n := fold (fun name => (codes.group? name).map (·.members.size)) e | return types
++  let some n := fold (fun name => (codes.group? name.text).map (·.members.size)) e | return types
+   let literal := toString n
+   return (types.insert name literal).insert (key expanded) literal
+--- a/core/Vive/Surface/Frame/Logical/CodeScope.lean
++++ b/core/Vive/Surface/Frame/Logical/CodeScope.lean
+@@ -223,10 +223,13 @@
+ /-- Translate an arithmetic placeholder after static substitution. A name
+     immediately before its opening brace receives the decimal suffix. -/
+-def splice (groups : Families) (ts : Array Token) (i : Nat) : Except String Spelling := do
++def splice (path : String) (groups : Families) (ts : Array Token) (i : Nat) : Except String Spelling := do
+   let some (name,start) := head? ts i | return .keep
+   let read := expression <* expect "}"
+   let .ok (e,s) := read.finish {path := "",tokens := ts,pos := start} |
+     throw "expected a word expression and a closing '}'"
+-  let some w := Dimension.fold (length? groups) e | throw "expected constant arithmetic in a computed name"
++  let length := fun (n : Token) =>
++    dbg_trace (syntaxRead path n)
++    length? groups n.text
++  let some w := Dimension.fold length e | throw "expected constant arithmetic in a computed name"
+   unless 0 ≤ w && w < UInt64.size do throw "computed name needs an unsigned word"
+   return .join (name ++ toString w) (s.pos-(i+1))
+@@ -235,5 +238,5 @@
+ 
+ def resolve (path : String) (groups : Families) (ts : Array Token) : Except String (Array Token) := do
+-  let ts ← apply path ts 0 (Formula.present ts) (Formula.splice groups ts)
++  let ts ← apply path ts 0 (Formula.present ts) (Formula.splice path groups ts)
+   apply path ts 0 (!groups.tail.isEmpty) (lookup ts groups)
+ 
+--- a/core/Vive/Surface/Frame/Codes.lean
++++ b/core/Vive/Surface/Frame/Codes.lean
+@@ -193,4 +193,5 @@
+           if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
+       if let some ⟨name,member,extra,read⟩ := label then
++        if subset.isNone && !path.isEmpty then dbg_trace (syntaxRead path token name)
+         go (i+1+extra) (if member == "[" then some name else subset)
+           (← codes.expand path result token name member read readCell)
+--- a/core/Vive/Surface/Frame/CodeNames.lean
++++ b/core/Vive/Surface/Frame/CodeNames.lean
+@@ -69,4 +69,5 @@
+   let codes := (← get).codes
+   let some g := codes.group? book.text | problem book (codes.unknownFamily book.text)
++  if let some path := (← get).file then dbg_trace (syntaxRead path book)
+   return g
+ 
+--- a/core/Vive/Surface/Frame/Expressions/Selection.lean
++++ b/core/Vive/Surface/Frame/Expressions/Selection.lean
+@@ -224,4 +224,5 @@
+         let codes := (← get).codes
+         if let some group := codes.group? n.text then
++          if let some path := (← get).file then dbg_trace (syntaxRead path n)
+           return ← assignSlot field.toSite dest (toString group.members.size)
+         if let some reason := codes.ambiguity? n.text then problem n reason
+--- a/core/Vive/Surface/Frame/Family/StaticWord.lean
++++ b/core/Vive/Surface/Frame/Family/StaticWord.lean
+@@ -101,4 +101,5 @@
+   let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
+   let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (codes.unknownFamily book.text)
++  dbg_trace (syntaxRead path book)
+   let bits ← if args.size == 1 then
+     Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
+@@ -132,5 +133,8 @@
+   | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
+   | e => match property books e with
+-    | .ok n => checked path e.site n
++    | .ok n => do
++      if let .field (.name root) key := e then
++        if key.text == "len" then dbg_trace (syntaxRead path root)
++      checked path e.site n
+     | .error msg => failAt path e.site "S_SYNTAX" msg
+ termination_by e => sizeOf e
+@@ -203,4 +207,5 @@
+   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
+   let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (codes.unknownFamily family.text)
++  dbg_trace (syntaxRead path family)
+   let some spelling := g.spelling? (toString n)
+     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
+--- a/core/Vive/Surface/Frame/Family/Header.lean
++++ b/core/Vive/Surface/Frame/Family/Header.lean
+@@ -145,4 +145,5 @@
+       match s.boundRows group.text (tuple || arity > 1) arity with
+       | .ok rows =>
++        dbg_trace (syntaxRead (← get).path group)
+         let bound := s.contextualRows group rows
+         if rows != bound then
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -196,4 +196,5 @@
+   let site := Lean.toJson ((← get).path,t.line,t.column)
+   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "bare_members",site,Lean.toJson (owner,t.text)]).compress)
++  dbg_trace (syntaxRead (← get).path t owner)
+   modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
+ 

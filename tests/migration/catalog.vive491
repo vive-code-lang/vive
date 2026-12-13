@@ -1,0 +1,9 @@
+private variant Order = B | A
+fragment Measure dst
+  dst = {(100 * Order.len)}
+fragment Pick dst
+  dst += B + ::B + Order::B
+fragment Compute dst
+  Measure dst
+  Pick dst
+  dst += maskof(Order, B) + Order.len

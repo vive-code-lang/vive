@@ -30,6 +30,7 @@ OUTCOMES = {
     "domains": 28,
     "embedded": 56,
     "empty_frames": 17,
+    "family_captures": 308,
     "field_reads": 411,
     "fragment_bindings": 64,
     "lanes": 5,
@@ -483,8 +484,8 @@ def check(draft, vive):
         for name, word in [*OUTCOMES.items(), ("permit", 763), ("buffer", 8)]:
             shutil.copyfile(HERE / (name + ".vive491"), path)
             options = []
-            if name == "scopes":
-                shutil.copyfile(HERE / "units.vive491", Path(tmp) / "units.vive")
+            if aux := {"scopes": "units", "family_captures": "catalog"}.get(name):
+                shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):
                 path.rename(path.with_name("client.vive"))
                 shutil.copyfile(HERE / f"{name}-relay.vive491", path)

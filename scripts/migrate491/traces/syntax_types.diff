@@ -1,12 +1,22 @@
+--- a/core/Vive/Surface/Syntax/Scope.lean
++++ b/core/Vive/Surface/Syntax/Scope.lean
+@@ -6,4 +6,8 @@
+ /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
+ namespace Vive.Surface
++
++def syntaxRead (path : String) (t : Token) (name := t.text) : String :=
++  let site := Lean.toJson (path,t.line,t.column)
++  "VIVE491 " ++ (Lean.Json.arr #[.str "syntax_read",site,Lean.toJson (path,name)]).compress
+ 
+ inductive EncodingPart where
 --- a/core/Vive/Surface/Syntax/Cursor.lean
 +++ b/core/Vive/Surface/Syntax/Cursor.lean
-@@ -45,6 +45,18 @@
+@@ -45,6 +45,17 @@
      (NumericMember.named? field).bind fun member =>
        if c.hasPlace root then none else c.scalarEndpoint? (typeName ()) member
  
 +def Cursor.migrationRead (c : Cursor) (t : Token) (name : String) : String :=
-+  let site := Lean.toJson (c.path, t.line, t.column)
-+  "VIVE491 " ++ (Lean.Json.arr #[.str "syntax_read",site,Lean.toJson (c.path,name)]).compress
++  syntaxRead c.path t name
 +
 +def Cursor.migrationEndpoint? (c : Cursor) (root : Token) (field : String)
 +    (typeName : Unit → String) : Option ScalarEndpoint := do
@@ -19,7 +29,7 @@
  open scoped Pass.Recursion
  
  abbrev Parse := Pass Cursor
-@@ -203,7 +215,7 @@
+@@ -203,7 +214,7 @@
  def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do
    if !fields.isEmpty then
      let typeName := fun () => (callName root fields.pop).text
@@ -28,7 +38,7 @@
        -- A raw endpoint is already a word. Keep the bit selector
        -- on that word when a subscript follows its final field.
        if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
-@@ -217,7 +229,7 @@
+@@ -217,7 +228,7 @@
          let n := fields.size - drop
          unless (EncodingPart.ofName? fields[n]!.text).isSome do break
          let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
@@ -37,7 +47,7 @@
            return (fields.extract n fields.size).foldl .field (v.expr root)
    return fields.foldl .field (c.placeExpr root)
  
-@@ -301,7 +313,9 @@
+@@ -301,7 +312,9 @@
    let words := args.map (·.callee.text)
    set {c with pos}
    let name := root.callee

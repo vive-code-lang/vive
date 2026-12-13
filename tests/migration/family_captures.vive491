@@ -1,0 +1,7 @@
+import catalog.vive
+codes Order = A B C
+codes: Order::*
+fn main():word
+  dst := 0
+  Compute dst
+  return dst
