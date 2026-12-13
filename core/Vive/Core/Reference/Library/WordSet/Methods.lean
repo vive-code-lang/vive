@@ -100,7 +100,7 @@ def get : Registry
   | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen)
   | "set_drain_finish_empty",[_] => some SetInto.Methods.finish
   | "set_drain_close",[_] => some SetInto.Methods.close
-  | "set_init",[.word] => some init
+  | "set_init",[_] => some init
   | "set_clear",[.word] => some clear
   | "set_try_insert",[.word] => some tryInsert
   | "set_insert_if_absent",[.word] => some insert
@@ -121,6 +121,11 @@ def get : Registry
   | "set_get",[.word] => some (read .get "Borrows the resident matching the query")
   | "set_take",[.word] => some (read .take "Removes and returns the exact resident")
   | "set_erase",[.word] => some (read .erase "Removes the resident matching the borrowed key")
+  | "set_clear",[_] => some SetInto.Methods.clear
+  | "set_len",[_] => some (SetInto.Methods.into .setLen)
+  | "set_capacity",[_] => some (SetInto.Methods.into .capacity)
+  | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty)
+  | "set_drop",[_] => some (SetInto.Methods.into .dropSet)
   | _,_ => none
 
 end Vive.Core.Reference.Library.WordSet.Methods

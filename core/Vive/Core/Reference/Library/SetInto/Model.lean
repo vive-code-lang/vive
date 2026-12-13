@@ -67,18 +67,25 @@ theorem Request.suffix (x : Request) (h : x.live) :
 theorem Request.step (x : Request) (h : x.live) : x.len=x.advance.len+1 := by
   unfold len Sparse.count; rw [x.suffix h];rfl
 
-inductive Query where | start | next | len | empty | drain | drainNext | drainLen
+inductive Query where
+  | setLen | capacity | isEmpty | dropSet
+  | start | next | len | empty | drain | drainNext | drainLen
 def spec (kind : Query) (x : Request) : Call :=
   let advance (v : Request → Value) : Call :=
     let args := #[some (v x),none]
     ⟨args,x.mem,x.policy,x.units,x.live,
       if x.live then #[some (v x.advance),some x.item] else args,x.mem⟩
-  let length (v : Value) : Call :=
+  let read (v : Value) (n : UInt64) : Call :=
     let src := some v.reference
-    ⟨#[src,none],x.mem,x.policy,x.units,true,#[src,some (.word x.len.toUInt64)],x.mem⟩
+    ⟨#[src,none],x.mem,x.policy,x.units,true,#[src,some (.word n)],x.mem⟩
+  let length (v : Value) := read v x.len.toUInt64
   let open_ (v : Value) (m : Memory) : Call :=
     ⟨#[some x.owner,none],x.mem,x.policy,x.units,true,#[none,some v],m⟩
   match kind with
+  | .setLen => length x.owner
+  | .capacity => read x.owner x.rest.length.toUInt64
+  | .isEmpty => read x.owner (if x.live then 0 else 1)
+  | .dropSet => ⟨#[some x.owner],x.mem,x.policy,x.units,true,#[none],Reference.release x.owner x.mem⟩
   | .start => open_ x.init.token (Reference.release x.dir x.mem)
   | .next => advance Request.token
   | .len => length x.token

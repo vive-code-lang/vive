@@ -10,7 +10,13 @@ private def drain := cursor++". The matching directory and mask satisfy 3×capac
 private def raw := "Vive.Core.Reference.Library.SetInto."
 
 def into (kind : Query) : Contract :=
+  let read (result : String) := (row,result,"Always succeeds","Retains the set, every resident and memory","constant")
   let (input,success,refusal,frame,unit) := match kind with
+    | .setLen => read "Returns the resident count"
+    | .capacity => read "Returns the number of allocated slots"
+    | .isEmpty => read "Returns one exactly when no residents remain"
+    | .dropSet => (row,"Consumes the set","Always succeeds",
+        "Releases the directory, backing and all residents in reverse slot order","constant")
     | .start => (row,"Opens the key iterator at slot zero","Always succeeds",
         "Consumes the set and releases its directory. Retains the entire sparse row","constant")
     | .drain => (row,"Opens a drain at slot zero and records the original resident count",
@@ -27,6 +33,11 @@ def into (kind : Query) : Contract :=
   rule (raw++"spec") input success refusal frame unit (spec kind) (certify? kind)
 
 variable [DecidableEq Instr]
+def clear := rule (raw++"Drain.clear") (row++". The mask and directory match the capacity, and 3×capacity<2^64")
+  "Releases every resident in ascending slot order and resets the high water mark and free list" "Always succeeds"
+  "Retains both allocations. Clears the directory heads when there were residents" "slot capacity"
+  Drain.clear Finish.clear?
+
 private def recovered := "Consumes the drain and returns an empty set with both allocations. "++
   "The high-water mark, free list and every bucket head are zero"
 def finish := rule (raw++"Drain.finish") drain recovered

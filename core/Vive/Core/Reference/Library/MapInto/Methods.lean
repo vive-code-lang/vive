@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapInto.Close
+import Vive.Core.Reference.Library.MapInto.Clear
 import Vive.Core.Reference.Library.Adapter.Contract
 
 namespace Vive.Core.Reference.Library.MapInto.Methods
@@ -43,6 +44,9 @@ private def close (kind : Close.Mode) : Contract :=
     frame "unread pairs" kind.spec (Close.certify? kind)
 
 def get : Registry
+  | "map_clear",[_,_] => some (rule "Vive.Core.Reference.Library.MapInto.Clear.spec" row
+      "Releases each occupied bucket in ascending index order, value before key" "Always succeeds"
+      "Returns an empty row with the same width and mask" "live pairs" Clear.spec Clear.certify?)
   | "map_len",[_,_] => some (ruleFor .mapLen)
   | "map_capacity",[_,_] => some (ruleFor .capacity)
   | "map_is_empty",[_,_] => some (ruleFor .isEmpty)

@@ -397,7 +397,8 @@ word model. Both omit this field. See [proof coverage](../design/checked-declara
 for the other guarantees and native trust assumptions.
 
 The [Lean check](../../proofs/lean/checks/WordHash.lean) covers the
-registered workers and their direct callers. From `proofs/lean`, run
+registered word and owner workers and their direct callers. From
+`proofs/lean`, run
 
 ```sh
 VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean
@@ -405,7 +406,18 @@ VIVE_LIBRARY_ROOT=$(cd ../.. && pwd) lake lean checks/WordHash.lean
 
 ## Check shared set iteration
 
-Use `walk`, `remaining` and `advance` in the same coverage command.
+Use `new_owned` in the same coverage command to check a set of owners.
+Map and set initialization create empty storage, so the allocation
+and refusal proofs apply to any admitted key and value type.
+The [set model](../Vive/Core/Reference/Library/SetInto/Model.lean) also
+checks `len`, `capacity`, `is_empty` and disposal for any resident type.
+Select `clear_set` to check a [set clear](../Vive/Core/Reference/Library/SetInto/Finish.lean).
+It releases residents in ascending slot order and retains both allocations.
+It clears the heads of a populated directory and resets the high water
+mark and free list. The `std.owned_hash_set.set_drop` worker releases
+the directory and visits residents in descending slot order.
+
+Use `walk`, `remaining` and `advance` for borrowed iteration.
 The [shared set model](../Vive/Core/Reference/Library/SetScan/Model.lean)
 covers arbitrary key types, including owners. It models the live count
 as the number of occupied slots below the high-water mark. Each
@@ -496,6 +508,12 @@ A nonempty map refuses `release_empty` and keeps every pair and its
 backing. The `std.owned_map_core.map_drop` worker consumes a disposable
 map, releasing its backing and each value before its key in descending
 bucket order.
+
+Use `clear_owned` to check a map clear. The
+[sparse sweep](../Vive/Core/Reference/Library/MapInto/Clear.lean) keeps
+the mask and backing, visits occupied buckets in ascending order and
+releases each value before its key. Its Reference instruction bound
+grows with the resident count.
 
 Use `take_key` to check disposal of the companion value and `recover_map`
 to check that only an exhausted drain returns its backing as an empty map.

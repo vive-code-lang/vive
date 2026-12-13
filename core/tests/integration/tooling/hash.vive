@@ -106,6 +106,15 @@ pub fn recover(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
 pub fn discard_rest(take it:members.Drain<owner>) -> set:members.Set<owner> ! it
   set = members.drain_close(move it)?
 
+pub fn clear_owned(edit map:table.Map<owner,owner>)
+  table.clear(edit map)?
+
+pub fn clear_set(edit set:members.Set<owner>)
+  members.clear(edit set)?
+
+pub fn new_owned(n:word) -> set:members.Set<owner>
+  return members.init(n)?
+
 pub fn usable(map:&table.Map<owner,owner>) -> n:word
   return table.capacity(map)?
 

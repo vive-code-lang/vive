@@ -217,6 +217,7 @@ def get : Registry
   | "map_keys_next",[_,_] => some (iterate .key)
   | "map_values_next",[_,_] => some (iterate .value)
   | name,[.word,.word] => method name
+  | "map_init",[_,_] => some init
   | "map_into_projection_len",[.word,.word,_] => some (count .drain)
   | "map_into_projection_pairs",[.word,.word,_] => some pairs
   | "map_into_projection_release_empty",[.word,.word,_] => some closeProjection

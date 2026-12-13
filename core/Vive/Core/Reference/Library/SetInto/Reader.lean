@@ -11,9 +11,14 @@ private def pat (kind : Query) (b : Bool) : Pattern Mark Part :=
   let advance (before after_ : Part) : Pattern Mark Part :=
     let input := frame before .vacant
     ⟨input,b,if b then frame after_ (obj .key) else input,0⟩
-  let length (t : Part) : Pattern Mark Part := ⟨frame (.ref t) .vacant,true,frame (.ref t) (reg .len),0⟩
+  let read (t : Part) (n : Slot) : Pattern Mark Part := ⟨frame (.ref t) .vacant,true,frame (.ref t) n,0⟩
+  let length (t : Part) := read t (reg .len)
   let holder := drain current .initial
   match kind with
+  | .setLen => length setPart
+  | .capacity => read setPart (reg .width)
+  | .isEmpty => read setPart (.word (.lit (if b then 0 else 1)))
+  | .dropSet => ⟨#[owner],true,#[.vacant],3⟩
   | .start => open_ fresh 1
   | .drain => open_ (drain fresh .len) 0
   | .next => advance current advanced
@@ -56,20 +61,36 @@ private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapt
       some ⟨true,s.set! i .vacant,1,fun x => by
         have src : liveAt ((world b x).slots s) i=.ok x.val.dir := (world b x).held h.1
         simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
+    else if h : s.object? i=some setPart ∧ m=0 then
+      some ⟨true,s.set! i .vacant,3,fun x => by
+        have src : liveAt ((world b x).slots s) i=.ok x.val.owner := (world b x).held h.1
+        simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
     else structured? (env b) (.drop i) s m
   | .slen n i =>
-    if h : s.object? i=some (.atom .full) ∨ s.object? i=some (.ref (.atom .row)) then
+    if h : s.object? i=some (.atom .full) ∨ s.object? i=some (.ref (.atom .full)) ∨
+        s.object? i=some (.ref (.atom .row)) then
       some ⟨true,s.set! n (reg .len),m,fun x => by
-        rcases h with full | read
-        · have src : liveAt ((world b x).slots s) i=.ok (Sparse.entry 0 x.val.rest) := (world b x).held full
-          simp only [runOp,readIndexed,src,Sparse.entry,Env.put,bind,Except.bind,pure,Except.pure];rfl
-        · have src : liveAt ((world b x).slots s) i=.ok (.reference x.val.row) := (world b x).held read
-          simp only [runOp,readIndexed,src,Request.row,Sparse.entry,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
+        rcases h with h | h | h <;>
+          simp only [runOp,readIndexed,(world b x).held h,Env.put,bind,Except.bind,pure,Except.pure] <;> rfl⟩
+    else none
+  | .scap n i =>
+    if h : s.object? i=some (.ref (.atom .full)) then
+      some ⟨true,s.set! n (reg .width),m,fun x => by
+        have src : liveAt ((world b x).slots s) i=.ok (.reference (Sparse.entry 0 x.val.rest)) := (world b x).held h
+        simp only [runOp,readIndexed,src,Sparse.entry,Sparse.size,Nat.zero_add,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
     else none
   | .releaseEmpty i => if h : s.object? i=some (.atom .row) ∧ m=0 then some (h.2 ▸ close b s i h.1) else none
   | other => structured? (env b) other s m
 
+private def rules (p : Checked) (b : Bool) : Reader (world b) p where
+  worker := worker b p
+  primitive := primitive b
+  compare op x y := match op,x,y with
+    | .eq,.ref .len,.lit n => if h : n=0 then
+      some ⟨!b,fun x => by subst n;exact x.val.exhaustion.trans (congrArg Bool.not x.property)⟩ else none
+    | _,_,_ => none
+
 def paths (kind : Query) (p : Checked) : Cases (spec kind) Bool Mark Part p :=
-  ⟨[false,true],by decide,Request.live,world,pat kind,meaning kind,fun b => {worker:=worker b p,primitive:=primitive b}⟩
+  ⟨[false,true],by decide,Request.live,world,pat kind,meaning kind,rules p⟩
 def certify? (kind : Query) (p : Checked) (q : CheckedProc) := (paths kind p).certify? q
 end Vive.Core.Reference.Library.SetInto
