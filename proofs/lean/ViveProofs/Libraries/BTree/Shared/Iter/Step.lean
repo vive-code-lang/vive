@@ -14,18 +14,17 @@ namespace Iter
 namespace Step
 
 def code (step : String) : List Instr :=
-  [.step (.unpack 1 [5, 6]) 1 1,
-   .step (.set 4 (.reg 2)) 2 2,
-   .step (.call step [] [0, 5, 4, 3] []) 3 6,
-   .step (.bin .sub 6 (.reg 6) (.lit 1)) 4 4,
-   .step (.pack 1 [5, 6]) 5 5,
+  [.step (.unpack 1 [4, 5]) 1 1,
+   .step (.call step [] [0, 4, 2, 3] []) 2 5,
+   .step (.bin .sub 5 (.reg 5) (.lit 1)) 3 3,
+   .step (.pack 1 [4, 5]) 4 4,
    .ret true,
-   .step (.pack 1 [5, 6]) 7 7,
+   .step (.pack 1 [4, 5]) 6 6,
    .ret false]
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 3 (Range.Step.Layout p)
+abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 2 (Range.Step.Layout p)
 
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 2 code 3 (Range.Step.inspect p)
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 1 code 2 (Range.Step.inspect p)
 
 def args (v : Arena) (x : Interval) (s : Paths) (b : Bool) (val : Option Value) :=
   #[ref v.object,some (Iter.image v x s),word (dir b),val]
@@ -40,22 +39,21 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b val) m := by
     let init := ((Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))).put 2 (dir b)
     apply Produces.returns
-    refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
+    refine Produces.start g.body (n:=6) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [Range.image v x s,.word x.length.toUInt64] rfl ?_
-    refine At.set (g.body.site 1) (dir b) rfl ?_
-    refine At.call g.target (g.body.site 2) (fun t => (t.set 5 (some u)).set 3 val) run_ rfl
+    refine At.call g.target (g.body.site 1) (fun t => (t.set 4 (some u)).set 3 val) run_ rfl
       (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [useful,live,decide_true,↓reduceIte]
       have pos : 1 ≤ x.length := by unfold Interval.live Interval.length at *; omega
       have minus : x.length.toUInt64-1 = y.length.toUInt64 := by rw [Interval.length_next]; exact Library.word_sub pos
-      refine At.bin (g.body.site 3) minus rfl ?_
-      refine Records.pack (g.body.site 4) [u,.word y.length.toUInt64] rfl ?_
-      exact At.finish (g.body.site 5) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
+      refine At.bin (g.body.site 2) minus rfl ?_
+      refine Records.pack (g.body.site 3) [u,.word y.length.toUInt64] rfl ?_
+      exact At.finish (g.body.site 4) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
     · simp only [useful,live,decide_false,Bool.false_eq_true,↓reduceIte]
       have eq : y = x := by simp [y,Interval.next,live]
-      refine Records.pack (g.body.site 6) [u,.word x.length.toUInt64] rfl ?_
-      refine At.finish (g.body.site 7) (args v y out b val) ?_ ⟨rfl,rfl,rfl⟩
+      refine Records.pack (g.body.site 5) [u,.word x.length.toUInt64] rfl ?_
+      refine At.finish (g.body.site 6) (args v y out b val) ?_ ⟨rfl,rfl,rfl⟩
       rw [eq];simp only [u,eq];rfl
   obtain ⟨cost,ran⟩ := proof
   exact ⟨cost,out,ran,rest⟩

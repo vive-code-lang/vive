@@ -21,19 +21,18 @@ def releaseOther (values : Bool) (v : Arena) (x : Interval) (b : Bool) (m : Memo
 namespace Field
 
 def code (values : Bool) (target : String) : List Instr :=
-  [.step (.unpack 0 [6]) 1 1,
-   .step (.set 5 (.reg 1)) 2 2,
-   .step (.call target [] [6, 5, 3] []) 3 7,
-   .step (.unpack 3 (if values then [4,2] else [2,4])) 4 4,
-   .step (.drop 4) 5 5,
-   .step (.pack 0 [6]) 6 6,
+  [.step (.unpack 0 [5]) 1 1,
+   .step (.call target [] [5, 1, 3] []) 2 6,
+   .step (.unpack 3 (if values then [4,2] else [2,4])) 3 3,
+   .step (.drop 4) 4 4,
+   .step (.pack 0 [5]) 5 5,
    .ret true,
-   .step (.pack 0 [6]) 8 8,
+   .step (.pack 0 [5]) 7 7,
    .ret false]
 
-abbrev Layout (p : Checked) (q : CheckedProc) (values : Bool) := Delegate p q (code values) 4 (Step.Layout p)
+abbrev Layout (p : Checked) (q : CheckedProc) (values : Bool) := Delegate p q (code values) 3 (Step.Layout p)
 def inspect (p : Checked) (q : CheckedProc) (values : Bool) : Option (Layout p q values) :=
-  delegate p q 2 (code values) 4 (Step.inspect p)
+  delegate p q 1 (code values) 3 (Step.inspect p)
 
 def args (v : Arena) (x : Interval) (s : Cursor) (b : Bool) (item : Option Value) :=
   #[some (image v s x),word (dir b),item]
@@ -52,20 +51,19 @@ theorem worker (g : Layout p q pick) (fit : Fits v z) (ok : Consuming v s x) (b 
       (args v y out b (field pick v x b)) mem := by
     let init := (Bank.empty.set 0 (some (wrap start))).put 1 (dir b)
     apply Produces.returns
-    refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
+    refine Produces.start g.body (n:=6) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [start] rfl ?_
-    refine At.set (g.body.site 1) (dir b) rfl ?_
-    refine At.call g.target (g.body.site 2) (fun b_ => (b_.set 6 (some val)).set 3 (Step.output v x b))
+    refine At.call g.target (g.body.site 1) (fun b_ => (b_.set 5 (some val)).set 3 (Step.output v x b))
       read_ rfl (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [Step.output,field,Interval.pick,live,decide_true,↓reduceIte,Option.map_some,mem,releaseOther]
-      refine Records.unpack (g.body.site 3) [v.key i,v.value i] rfl ?_
-      refine dispose (g.body.site 4) (part (!pick) v i) (by cases pick <;> rfl) ?_
-      refine Records.pack (g.body.site 5) [val] (by cases pick <;> rfl) ?_
-      refine At.finish (g.body.site 6) (args v y out b (some (part pick v i))) (by cases pick <;> rfl) ⟨rfl,rfl,rfl⟩
+      refine Records.unpack (g.body.site 2) [v.key i,v.value i] rfl ?_
+      refine dispose (g.body.site 3) (part (!pick) v i) (by cases pick <;> rfl) ?_
+      refine Records.pack (g.body.site 4) [val] (by cases pick <;> rfl) ?_
+      refine At.finish (g.body.site 5) (args v y out b (some (part pick v i))) (by cases pick <;> rfl) ⟨rfl,rfl,rfl⟩
     · simp only [Step.output,field,Interval.pick,live,decide_false,↓reduceIte,Option.map_none,mem,releaseOther]
-      refine Records.pack (g.body.site 7) [val] rfl ?_
-      exact At.finish (g.body.site 8) (args v y out b none) rfl ⟨rfl,rfl,rfl⟩
+      refine Records.pack (g.body.site 6) [val] rfl ?_
+      exact At.finish (g.body.site 7) (args v y out b none) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,done_⟩ := run_
   exact ⟨cost,out,done_,pos,cp⟩
 

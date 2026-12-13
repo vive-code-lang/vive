@@ -17,16 +17,15 @@ namespace Project
 namespace Step
 
 def code (step : String) : List Instr :=
-  [.step (.set 5 (.reg 2)) 1 1,
-   .step (.unpack 1 [4]) 2 2,
-   .step (.call step [] [0, 4, 5, 3] []) 3 5,
-   .step (.pack 1 [4]) 4 4,
+  [.step (.unpack 1 [4]) 1 1,
+   .step (.call step [] [0, 4, 2, 3] []) 2 4,
+   .step (.pack 1 [4]) 3 3,
    .ret true,
-   .step (.pack 1 [4]) 6 6,
+   .step (.pack 1 [4]) 5 5,
    .ret false]
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 2 (Iter.Step.Layout p)
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 2 code 2 (Iter.Step.inspect p)
+abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 1 (Iter.Step.Layout p)
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := delegate p q 1 code 1 (Iter.Step.inspect p)
 
 def args (v : Arena) (x : Interval) (s : Paths) (b : Bool) (val : Option Value) :=
   #[ref v.object,some (wrap (Iter.image v x s)),word (dir b),val]
@@ -41,16 +40,15 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b val) m := by
     let init := ((Bank.empty.set 0 (ref v.object)).set 1 (some (wrap (Iter.image v x s)))).put 2 (dir b)
     apply Produces.returns
-    refine Produces.start g.body (n:=6) (s:=init) ?_ rfl
-    refine At.set (g.body.site 0) (dir b) rfl ?_
-    refine Records.unpack (g.body.site 1) [Iter.image v x s] rfl ?_
-    refine At.call g.target (g.body.site 2) (fun t => (t.set 4 (some u)).set 3 val) run_ rfl
+    refine Produces.start g.body (n:=5) (s:=init) ?_ rfl
+    refine Records.unpack (g.body.site 0) [Iter.image v x s] rfl ?_
+    refine At.call g.target (g.body.site 1) (fun t => (t.set 4 (some u)).set 3 val) run_ rfl
       (restore_pair rfl) ?_
     cases useful x
-    · refine Records.pack (g.body.site 5) [u] rfl ?_
-      exact At.finish (g.body.site 6) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
-    · refine Records.pack (g.body.site 3) [u] rfl ?_
-      exact At.finish (g.body.site 4) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
+    · refine Records.pack (g.body.site 4) [u] rfl ?_
+      exact At.finish (g.body.site 5) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
+    · refine Records.pack (g.body.site 2) [u] rfl ?_
+      exact At.finish (g.body.site 3) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨_,ran⟩ := proof
   exact ⟨_,out,ran,rest⟩
 
