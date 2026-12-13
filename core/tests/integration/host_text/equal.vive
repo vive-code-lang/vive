@@ -1,7 +1,7 @@
-host INLINE_TEXT
+pub host INLINE_TEXT
   left right:str
 
-fn equal_pair(val pair:INLINE_TEXT) -> result:word
+pub fn equal_pair(val pair:INLINE_TEXT) -> result:word
   if pair.left == pair.right
     return 1
   return 0

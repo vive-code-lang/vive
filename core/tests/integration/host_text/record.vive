@@ -1,7 +1,3 @@
-module inline_record;
+pub host INLINE_TEXT value:word
 
-pub host INLINE_TEXT { value:word; }
-
-pub fn read_value(val input:INLINE_TEXT) -> result:word {
-  return input.value;
-}
+pub fn read_value(val input:INLINE_TEXT) -> result:word => input.value

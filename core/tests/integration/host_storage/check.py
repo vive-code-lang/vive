@@ -19,7 +19,7 @@ def check_wide_call(work):
     count = 40
     places = " ".join(f"w{i}" for i in range(count))
     source = work / "wide.vive"
-    source.write_text(f"""fn copy_first(edit {places}:mutbytes, rows:slice<bytes>) -> n:word
+    source.write_text(f"""pub fn copy_first(edit {places}:mutbytes, rows:slice<bytes>) -> n:word
   row := rows[0]
   w0[0] = row[0]
   n = rows.len

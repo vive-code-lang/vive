@@ -1,4 +1,4 @@
-proc remember in state:slots<owner> command:word value:word result?:word ok = result err =
+pub proc remember in state:slots<owner> command:word value:word result?:word ok = result err =
   locals item:owner saved:word
   eq command 0 -> insert other
 insert:
@@ -26,7 +26,7 @@ crash:
   fault
 end
 
-proc increment in data:owner result?:word ok = result err = result
+pub proc increment in data:owner result?:word ok = result err = result
   set result 0
   load result data 0 else empty
   add result result 1
