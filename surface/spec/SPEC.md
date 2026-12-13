@@ -191,7 +191,8 @@ or trailing input without an argument must have a default.
 With bare `..`, required inputs take the caller’s visible places by
 public path. For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
-Generated slot names do not participate in lookup.
+Generated slot names do not participate in lookup. An argument label
+names the callee's role regardless of the caller's slot names.
 Optional inputs take their declared defaults. Write `fee: fee`
 to pass a visible place for an optional role. With `..p`, a record or
 named input group supplies its visible members. A missing optional

@@ -547,7 +547,8 @@ fn charge(..price:Rate) -> total:word
   price.base +%= price.fee
   return price.base
 """
-        fn = self.export(charge + """fn relay(..price:Rate):word => charge(..)?
+        fn = self.export(charge + """fn send(vvarg_5_price_4_base:word):word => vvarg_5_price_4_base
+fn relay(..price:Rate):word => send(vvarg_5_price_4_base: charge(..)?)?
 pub fn caller(seed:word) -> a b c:word
   price := Price(seed, 77)
   a = charge(..)?
