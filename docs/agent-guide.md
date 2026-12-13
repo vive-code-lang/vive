@@ -939,7 +939,7 @@ fn last(): word
   return vector_pop(edit xs)?
 ```
 
-The set consumes even duplicates. The vector preserves first occurrence order, so popping gives 4. Empty input yields an empty vector whose pop refuses.
+The set consumes duplicates. The vector keeps first occurrences, so popping gives 4. Popping an empty vector refuses.
 
 | Generic vector operation | Contract |
 | --- | --- |
@@ -977,20 +977,21 @@ Use `HashMap<PackedBytes,V>` for byte keys. `map_put_bytes(edit m, label, move v
 
 With `m:&HashMap<PackedBytes,V>`, `invoke map_get_bytes m key resident ?` lends `&V`. For its buffer field, `return resident.data[..]` lends `u8[]@m`. A window of an input byte view uses `bytes@src`.
 
-Use `m.len()` or `map_len(&m)?` for size. Fields are private.
+`map_len(&m)?` gives size. Pass `(edit m, move k, move v)` to the first three writes. Refusal returns both offers.
 
 | Call | Behavior |
 | --- | --- |
-| `map_insert(edit m, move k, move v)?` | 1 if inserted, 0 if already present. A duplicate consumes the offer and **keeps the old value**. |
-| `map_put(edit m, move k, move v)?` | Insert or replace. Both operands are returned on refusal. |
+| `map_try_insert` | Refuse duplicates. Accepts linear values. |
+| `map_insert` | 1 if inserted. Drop duplicate offers and return 0. |
+| `map_put` | Insert or replace the value, keeping the resident key. |
 | `map_get(&m, &k)?` | Borrow `&V` from m. Missing key refuses. |
-| `map_copy(&m, &k)?` | Return an independent V when copyable. Missing key refuses. |
-| `map_remove(edit m, edit k)?` | Remove and return V. `map_take_entry` also returns the stored key. Use a local query key. |
-| `map_get_or_insert(edit m, move k, default_value)?` | Return the existing copyable value or insert and return the default. |
+| `map_copy(&m, &k)?` | Copy V. Missing key refuses. |
+| `map_remove(edit m, edit k)?` | Take V. `map_take_entry` also returns the stored key. |
+| `map_get_or_insert(edit m, move k, default_value)?` | Copy the resident or insert and return the default. |
 | `map_intern(edit ids, move k)?` | Dense zero-based IDs if only interning from empty. |
 | `map_intern_row(edit ids, move k, edit rows, move initial)?` | Dense append-only IDs. Keep existing or prefilled rows, else append initial. Consume both offers or return both. |
 
-Use a local or `val k` for `&k`. Release resident loans before editing. One lookup can edit the **proposal** or the **resident**.
+Use a local or `val k` for `&k`. End loans before editing.
 
 `prices.vive`
 
@@ -1074,7 +1075,7 @@ fn find(t:word): word
   return value
 ```
 
-`btree_try_insert` refuses duplicates and returns both offers on refusal. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward respectively. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
+Use `btree_try_insert`, `btree_insert_if_absent`, `btree_put`, `btree_get` and `btree_copy` for the same five policies. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
 
 ## 10. Share a contract without hiding effects
 
