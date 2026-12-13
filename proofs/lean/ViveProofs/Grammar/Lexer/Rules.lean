@@ -49,7 +49,8 @@ def Category.message (kind : Category) (c : Char) : String :=
   match kind with
   | .block => "unterminated block comment"
   | .binary | .quoted => "unterminated quoted operand"
-  | _ => s!"unexpected character '{c}'"
+  | _ => if c == ';' then "unexpected ';'. The newline ends this statement."
+         else s!"unexpected character '{c}'"
 
 def Category.keep (kind : Category) (site : Site) (piece : List Char) : List Token :=
   if kind.visible then [site.token (String.mk piece)] else []

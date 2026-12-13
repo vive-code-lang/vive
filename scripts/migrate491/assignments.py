@@ -103,8 +103,29 @@ def _group_types(src, tokens, types, end, pad):
     src.replace(end, end, copies)
 
 
-def initializers(src, statements):
+def _statements(src, rows, labels):
+    """Split at observed jump labels and at statement separators."""
+    for row in rows:
+        start = 0
+        for i, t in enumerate(row):
+            label = t.start in labels and t.text == ":"
+            if not label and t.text != ";":
+                continue
+            if not label and start < i:
+                yield row[start:i]
+            start = i + 1
+            if start < len(row) and t.line == row[start].line:
+                lead = src.text[src.offset(t.line):t.start]
+                pad = lead[:len(lead) - len(lead.lstrip())]
+                gap = src.text[t.end:row[start].start].rstrip()
+                src.replace(t.end if label else t.start, row[start].start, gap + "\n" + pad)
+        if start < len(row):
+            yield row[start:]
+
+
+def initializers(src, rows):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
+    labels = {pos for pos, _ in src.trace("jump_labels")}
     # A jump can reach a read above the draft declaration. The slot
     # moves to the header, but its initializer must stay on its path.
     late = set()
@@ -127,6 +148,8 @@ def initializers(src, statements):
         if len(groups) == 1 and src.tokens[head+1].start in late:
             continue
         pad = "" if src.braced else src.text[src.offset(src.position(offset)[0]):offset]
+        if head and (src.tokens[head-1].start in labels or src.tokens[head-1].text == ";"):
+            pad = pad[:len(pad) - len(pad.lstrip())]
         if len(groups) > 1 and pad.strip():
             src.review(offset, "split the local initializers inside this statement")
             continue
@@ -150,12 +173,7 @@ def initializers(src, statements):
                 src.replace(src.tokens[eq].start, src.tokens[eq].end, ":=")
             previous = initialized
 
-    for ts in statements:
-        # A draft brace block can put a label and a binding between
-        # consecutive semicolons.
-        if late and src.braced and len(ts) > 2 and ts[1].text == ":" and ts[0].start not in late and (
-                ts[2].start in late or ts[2].text == "let"):
-            ts = ts[2:]
+    for ts in _statements(src, rows, labels):
         words = [t.text for t in ts]
         first = 1 if words[0] == "let" else 0
         if late and first < len(ts) and ts[first].start in late:

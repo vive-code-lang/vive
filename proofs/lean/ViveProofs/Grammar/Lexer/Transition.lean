@@ -66,7 +66,7 @@ private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬Quote c)
     let site := Site.atPosition line col
     let (i,w) := word s pos (lead c)
     Effect k path pos site .token c cs
-      (if w.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{s.get ⟨pos⟩}'"
+      (if w.isEmpty then failAt path site "S_SYNTAX" (unexpected (s.get ⟨pos⟩))
        else k i.val line (col + (i.val-pos)) (some w)) := by
   have spec := word_longest h ordinary unprefixed
   rw [h.getByte] at spec

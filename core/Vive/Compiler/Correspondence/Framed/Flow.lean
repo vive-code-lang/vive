@@ -97,7 +97,8 @@ private def valueFunction? (words : Phrase) : Option Flow := do
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if a.val.text == "using" || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
+    if b.val.text == ":" && rest.isEmpty then .label a
+    else if a.val.text == "using" || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
     else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 
@@ -106,7 +107,6 @@ private def collect : List Row → Core.Result Tail
   | row :: rest => do
     let after ← collect rest
     match row with
-    | .label name _ => after.insert (.label name)
     | .statement words _ => after.insert (statement words)
     | .block header _ body _ => form header (← (← collect body).complete) after
 

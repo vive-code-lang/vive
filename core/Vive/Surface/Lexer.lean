@@ -10,7 +10,7 @@ namespace Lexer
     first ASCII byte. Every occurrence shares its punctuation spelling. -/
 def symbols : Array (String × List (UInt8 × String)) := Id.run do
   let mut table := Array.replicate 128 ("",[])
-  for c in "{}();,:.+*<>=!?/%&|^[]-@~$".toList do
+  for c in "{}(),:.+*<>=!?/%&|^[]-@~$".toList do
     table := table.set! c.toNat (String.singleton c,[])
   for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
     table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
@@ -146,6 +146,10 @@ inductive Leading (pos : Nat) where
     | none => .unfinished
   else .visible b
 
+def unexpected (c : Char) :=
+  if c == ';' then "unexpected ';'. The newline ends this statement."
+  else s!"unexpected character '{c}'"
+
 /-- Consume one maximal span. The continuation receives its endpoint,
     the next source coordinate and the spelling of a visible token. -/
 @[inline] def scanStep (source path : String) (pos line column : Nat)
@@ -168,7 +172,7 @@ inductive Leading (pos : Nat) where
       | none => failAt path site "S_SYNTAX" "unterminated quoted operand"
     else
       let (i,spelling) := word source pos b
-      if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
+      if spelling.isEmpty then failAt path site "S_SYNTAX" (unexpected (source.get ⟨pos⟩))
       else continueAt i line (column+(i.val-pos)) (some spelling)
 
 def scanTokens (source path : String) (pos line column : Nat) (out : Array Token) :

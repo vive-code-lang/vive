@@ -119,3 +119,15 @@
    let mut rest := []
    while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
    return (first,rest.reverse)
+--- a/core/Vive/Surface/Frame/Statements.lean
++++ b/core/Vive/Surface/Frame/Statements.lean
+@@ -240,6 +240,9 @@
+     else if next == ":" then
+       let n ← name; expect ":"
+       let s ← get
++      let colon := s.cursor.tokens[s.cursor.pos - 1]!
++      let site := Lean.toJson (s.cursor.path,colon.line,colon.column)
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "jump_labels",site,Lean.Json.null]).compress)
+       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
+       let labels := (n.text,aliases) :: s.labelPlaces
+       let cleanup := if s.closing.isEmpty then s.labelCleanup

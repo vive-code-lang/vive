@@ -1222,9 +1222,11 @@ Functions named `while` or `repeat` leave the loop headers
 `while (busy)` and `repeat (count)` unchanged.
 
 For one local, `x:T := expression` supplies the type of the new place. The
-initializer can read an outer `x`. End a label's line at the colon
-before a fresh binding. On one line, `label: x := value` binds a
-local named `label` with type `x`.
+initializer can read an outer `x`. Put each jump label on its own line,
+ending in `:`. On one line, `x: T := value` binds a local named `x`
+with type `T`. Write `x = value` to update it. `x:T = value` is an
+error even if `T` is also the name of a local.
+[Label and binding example](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 For several locals, `a b:T := expression` evaluates one initializer
 in the enclosing scope and binds `a` to its
@@ -3093,7 +3095,7 @@ The [draft scalar profile](https://github.com/vive-code-lang/vive/blob/909abda2d
 ## Source text and grammar
 
 <a id="s-lex-001"></a>
-**S-LEX-001 - Tokens.** Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. `#` and `//` comments end at the next newline. `/*` comments end at the next `*/` and do not nest. Comments separate tokens even in an import or a header. They preserve line breaks and character columns. Keep a top-level declaration in column 1 by placing a leading comment on its own line. Markers inside quotes or literal assembly instructions are data. The lexer chooses the longest token.
+**S-LEX-001 - Tokens.** Source must be valid UTF-8. An unquoted identifier starts with an ASCII letter or underscore, followed by ASCII letters, digits or underscores. Case is significant. Line breaks end statements and indentation groups them into blocks. A bare semicolon is a syntax error. `#` and `//` comments end at the next newline. `/*` comments end at the next `*/` and do not nest. Comments separate tokens even in an import or a header. They preserve line breaks and character columns. Keep a top-level declaration in column 1 by placing a leading comment on its own line. Markers inside quotes or literal assembly instructions are data. The lexer chooses the longest token.
 
 A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit after the underscore. At end of input `0xa_` yields `0xa`, `_` and the end marker at column 5. Adding one space moves the end marker to column 6. [Lexer regression](../../core/tests/unit/SurfaceLexer.lean) · [Token span proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Spans.lean)
 

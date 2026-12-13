@@ -81,6 +81,7 @@ def main():
             assert json.loads(actual) == expected, actual
         reject(path, "pub fn echo(x:word):word {\n  return x;\n}\n", "indent the procedure body")
         reject(path, "fn f():word\n  return 3;\n", ":2:11: S_SYNTAX: unexpected ';'")
+        reject(path, "fn f():word\n  n := 3; return n\n", ":2:9: S_SYNTAX: unexpected ';'")
         path.write_text("pub fn echo(x:word):word\n  return x\n")
         actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
         assert json.loads(actual) == {"status": "ok", "result": 7}

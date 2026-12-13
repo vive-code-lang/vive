@@ -21,9 +21,7 @@ fn forward(x:word):word
   goto start
   done:
   return routed + fee
-  start:
-  routed:word := x
-  fee = 0
+  start: routed:word := x; fee = 0
   goto done
 
 fn main():word

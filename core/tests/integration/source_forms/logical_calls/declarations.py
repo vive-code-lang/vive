@@ -474,6 +474,21 @@ pub fn caller n -> a b c:word
         self.source.write_text("pub fn get(src:bytes, peer:bytes):bytes@src => peer\n")
         self.assert_rejected([VIVE, "check", self.source], "reference result of type bytes must derive from 'src'")
 
+    def test_jump_label_ends_the_line(self):
+        src = """pub fn caller(n:word):word
+  u8 := 11
+  x:word := 300
+  goto x
+  x:
+  u8 = n
+  return x +% u8
+"""
+        fn = self.export(src, [WORD])
+        assert observe(fn, 512)[0] == 812
+        self.check_framed()
+        self.source.write_text(src.replace("x:\n  u8 =", "x:u8 ="))
+        self.assert_rejected([VIVE, "check", self.source], "jump label", "typed local")
+
     def test_forwarded_scope(self):
         # A nested function can need a hidden capture when its argument shadows the root.
         source = """places: word

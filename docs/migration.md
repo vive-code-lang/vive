@@ -101,6 +101,7 @@ derive `copy` or `forget`.
 | A typed expression called a procedure with the same name as a case of the receiving variant | The tool asks for review. Use `invoke` or bind the call in a fresh inferred local first. For example, if `r:Report := Value(2)?` called a helper that returns `Report`, write `r := Value(2)?`. |
 | A single output could be a label or a type | `):word` for an unnamed word. `-> count:word` for a result called `count`. `! writer` returns a taken writer on refusal. |
 | [Several initializers in one `let`](../tests/migration/braced.vive491) | Each initializer gets a `:=` binding in declaration order. Vacant places keep `let`. |
+| [Labels or semicolons joined statements on one line](../tests/migration/bindings.vive491) | End each label at the colon. Put each statement on its own line at the same indentation. |
 | A first write created procedure-wide storage | `:=` for a new local or a vacant `let` outside the branches that initialize it. Later writes use `=`. |
 | An indexed name distinguished a pair of comparisons from a generic call | Attach type arguments to the callee, as in `pick<u16[2],word>(rows,n)`. Put a space before `<` in `both(n < rows[0], n > (1))`. |
 | [An inline condition selected a whole tuple](../tests/migration/tuple_choices.vive491) | A Boolean `match` selects the row. A call tested by `if try` or `if !try` keeps a separate assignment on each exit. |

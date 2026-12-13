@@ -40,7 +40,7 @@ def Anchored (ts : Array Token) : Ending → Prop
 
 private theorem uses_head (ts : Array Token) (form : Form) : Anchored ts (endOf ts form) := by
   cases form with
-  | plain b => cases b <;> simp only [endOf] <;> split <;> simp [Anchored]
+  | plain b => cases b <;> simp only [endOf] <;> first | rfl | split <;> rfl
   | _ => trivial
 
 theorem Statement.anchored (h : Statement ts deep e) : Anchored ts e.ending := by

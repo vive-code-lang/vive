@@ -9,7 +9,7 @@ namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface.Lexer
 
-def singles : List Char := "{}();,:.+*<>=!?/%&|^[]-@~$".toList
+def singles : List Char := "{}(),:.+*<>=!?/%&|^[]-@~$".toList
 
 def doubles : List (Char × Char) :=
   [('+','%'), ('-','%'), ('*','%'), ('=','='), (':','='), ('!','='),

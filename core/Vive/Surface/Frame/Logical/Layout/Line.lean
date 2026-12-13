@@ -150,7 +150,7 @@ def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
   if opens then
     if first.text == "using" && !storedHeader line then .binding first else .block first
-  else if line.back!.text == ":" then .complete else .semi first.toSite
+  else .semi first.toSite
 
 def spell (line : Array Token) : Form → Emission
   | .handler i => ⟨handler line i,.complete⟩

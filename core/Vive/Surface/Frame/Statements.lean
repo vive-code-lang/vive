@@ -214,7 +214,10 @@ mutual
     else if Closure.starts cursor binding then discard closure
     else if binding matches .typed _ then localPlaces true
     else if next == ":" then
-      let n ← readLabel; expect ":"
+      let n ← readLabel
+      expect ":"
+      unless ← accept ";" do
+        problem t "end a jump label's line at ':'. Use ':=' to initialize a typed local."
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := (n.text,aliases) :: s.labelPlaces
@@ -256,11 +259,6 @@ mutual
     else if t.text == "retry" then retryBlock t block
     else if t.text == "with" then withBlock contents block
     else if t.text == "{" then block
-    else if t.text == ";" then
-      -- Indented layout stamps the inserted delimiter at the start of its line.
-      let prev := cursor.tokens[cursor.pos-1]!
-      let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
-      problem at_ "unexpected ';'. The newline ends this statement."
     else if ← structured? t block itemBody then pure ()
     else if ["(","<","."].contains next && (← procedureStatement?) then pure ()
     else operation
