@@ -28,16 +28,12 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   let aliases := input.aliases.push (requested.toString,selected.toString)
   return ({input with aliases := bundled.elim aliases (fun file => file.record aliases selected.toString)}, selected)
 
-/-- The library label and requested path before any bundled fallback.
-    Dotted names resolve from the module root, paths from beside the caller. -/
-def importPath (path : System.FilePath) (owner : Option String) (name : String) :
-    String × System.FilePath := Id.run do
+/-- Quoted files resolve beside the caller. A dotted module resolves
+    against the module root. The standard namespace belongs to the installation. -/
+def importPath (path : System.FilePath) (owner : Option String) (dep : FileImport) :
+    String × System.FilePath :=
   let dir := path.parent.getD "."
-  if FileImport.isPath name then
-    let label := PathLiteral.fileName name
-    return (label,dir / label)
-  let label := name.replace "." "/" ++ ".vive"
-  return (label,moduleRoot dir owner / label)
+  (dep.label,(if dep.relative then dir else moduleRoot dir owner) / dep.label)
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
@@ -48,22 +44,32 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
     pure text
 
 private def providerImports (paths : List System.FilePath) : Array FileImport :=
-  paths.toArray.map fun file => ⟨file.toString,none,1,.provider⟩
+  paths.toArray.map fun file => {name := file.toString,alias := none,line := 1,kind := .provider,relative := true}
 
 open scoped Vive.Analysis.IOOrder in
 def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (context : ImportContext := {}) : IO Snapshot := do
   if prior.seen.contains path.toString then return prior
   let source ← Snapshot.fetch path supplied context.site
-  let frame := prior.frames[path.toString]?
-  let imports := fileImports source (frame.map (·.unit)) ++ providerImports context.providers
-  let mut input := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts,
-                               localImports := prior.localImports && imports.all (fun dep => siblingFile dep.name)}
+  let key := path.toString
+  let preamble ← match prior.frames[key]? with
+    | some p => pure {owner? := p.sourceModule,items := fileImports source (some p.unit)}
+    | none => IO.ofExcept (ImportHeader.read key source)
+  let imports := preamble.items ++ providerImports context.providers
+  let mut input := {prior with
+    seen := prior.seen.insert key, texts := (key,source) :: prior.texts,
+    preambles := prior.preambles.insert key preamble,
+    localImports := prior.localImports && imports.all (fun dep => siblingFile dep.label)}
   for dep in imports do
-    let request := importPath path (frame.bind (·.sourceModule)) dep.name
-    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
+    if !dep.relative && input.moduleExports.contains dep.name then
+      let deps := input.dependencies.alter key fun edges => some (dep.name :: edges.getD [])
+      input := {input with dependencies := deps}
+      continue
     let site := some s!"{path}:{dep.line}"
-    let (resolved,child) ← input.resolve choices request.2 site bundled
+    let request ← if !dep.relative && dep.name.startsWith "std." then do
+      pure ((← Surface.ModuleGraph.libraries).core / dep.label)
+    else pure (importPath path preamble.owner? dep).2
+    let (resolved,child) ← input.resolve choices request site
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices {site}
   return input
@@ -80,8 +86,10 @@ def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices 
   return {snapshot with texts := snapshot.texts.reverse}
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
-    (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
-  return (← Snapshot.capture paths supplied choices {frames}).toFiles
+    (frames : Std.HashMap String Surface.Frame.Pending := {}) (modules : ExportIndex := {})
+    (owners : Symbols := {}) (interfaces : Std.HashSet String := {}) : IO Files := do
+  let moduleExports := owners.fold (fun index _ owner => index.insertIfNew owner {}) modules
+  return (← Snapshot.capture paths supplied choices {frames,moduleExports,owners,interfaces}).toFiles
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})
@@ -121,8 +129,7 @@ def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : 
     if imports || Rows.any src familyHead then roots := System.FilePath.mk file :: roots
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
   let files ← IO.ofExcept files.bindFileNames
-  let families ← IO.ofExcept files.availableFamilies
-  let plan ← IO.ofExcept (files.planHeaders families (files.texts.map Prod.fst) templates)
+  let plan ← IO.ofExcept (files.planHeaders (files.texts.map Prod.fst) templates)
   let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
   let mut result := {}
   for (file,src) in sources do

@@ -32,7 +32,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
   | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books fs = .error msg
   | .iteration =>
       s.books.advance path s.output.rows = .error msg ∨ ∃ books, s.books.advance path s.output.rows = .ok books ∧
-        let read := Vive.Surface.Frame.CodeProjection.select books.codes path (original n row) {}
+        let read := Vive.Surface.Frame.FamilyPass.iteration books.codes path (original n row)
         read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines n = .error msg ∨
           ∃ b, Body lines n b ∧ instances books.codes path fs (masked mask) ⟨f,b⟩ {}
             {arithmetic:=s.output.arithmetic} = .error msg)

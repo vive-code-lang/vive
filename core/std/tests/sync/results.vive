@@ -81,7 +81,7 @@ fn advance(edit p:Point, delta:word):word
   return p.x
 
 pub fn snapshot_point(n:word):word !{spawn}
-  let p:Point = Point(n, 0)
+  p := Point(n, 0)
   match parallel before(p) | advance(edit p, advance(edit p, 1)?)
     ok(x), ok(y) => return x *% 100 +% y
     ok(_), err => fail

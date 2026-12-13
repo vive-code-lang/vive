@@ -50,7 +50,6 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   runtime : r.runtime = l.convention.runtime member
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  ranges : r.entryRanges = []
   header : r.inlineBodies = []
   state : r.stateTypes = handles r.records r.bodies
   bodies : r.bodies = (order.map (part l o member)).map Part.body
@@ -80,7 +79,7 @@ theorem built (ran : buildWorker l o m = .ok (r,uses)) : ∃ order, Certificate 
   change l.initializerNames (tableRoots l o m order) = .ok names at tables
   have reached := (reachableFromRoots_exact (tableNames ▸ tables)).2.1
   cases done
-  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,rfl,⟨names,tables,rfl⟩,?_,?_,?_⟩
+  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,rfl,⟨names,tables,rfl⟩,?_,?_,?_⟩
   · intro row
     simp only [List.mem_filter,←Std.HashSet.mem_iff_contains,needed]
   · exact congrArg List.eraseDups rows.included

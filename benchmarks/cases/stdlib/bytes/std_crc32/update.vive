@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../../../core/std/crc32.vive
+import std.crc32 (crc32_ieee_update)
 
 pub fn checksum(data:bytes, val seed:word):word
   crc32_ieee_update(data, edit seed)?

@@ -149,9 +149,9 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/
 def computedOperand? : Parse (Option Expr) := do
-  unless (← get).logicalFrame && ![",",")"].contains (← Surface.peekAt 1).text do return none
-  let group := (← Surface.peek).text == ".." && placeName (← Surface.peekAt 1).text
-  let e ← if group then Parser.argument true else Surface.expression
+  unless (← get).logicalFrame &&
+      (![",",")"].contains (← Surface.peekAt 1).text || booleanWord (← Surface.peek).text) do return none
+  let e ← if (← Surface.peek).text == ".." then Parser.argument true else Surface.expression
   if [",",")"].contains (← Surface.peek).text &&
       (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
   return none
@@ -164,14 +164,9 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
 /-- A whole frame can omit its modes. Keep an explicit mode separate
     from the operand until the receiving signature is known. -/
 def parseMarkedOperand (operand : List String → Parse String := parseWord) : Parse (Option Token × CallOperand) := do
-  let c ← get
-  if c.separatedMode c.pos then
-    let mode ← Surface.take
-    discard Surface.take
-    return (some mode, ← parseCallOperand operand)
   let head ← Surface.peek
   let next ← Surface.peekAt 1
-  let mode ← if ["edit","move","take"].contains head.text && placeName next.text then
+  let mode ← if ["edit","move","take"].contains head.text && transferOperand next.text then
     some <$> Surface.take
   else pure none
   return (mode, ← parseCallOperand operand)

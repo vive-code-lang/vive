@@ -9,7 +9,7 @@ class Domains(Caller):
         source = """pub domain Code = u8
 type Alias = Code
 pub fn caller(x:Code) -> inv next width:word
-  let y:Alias = ~x
+  y:Alias := ~x
   z := x +% 1
   return y.bits, z.bits, Alias.bit_width
 """

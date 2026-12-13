@@ -164,10 +164,10 @@ theorem Candidate.call (h : Candidate s stop) :
 
 def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
   let args := ((s.tokens.toList.drop s.pos).take (stop-s.pos)).map (·.callee.text)
-  {root.callee with text := root.callee.text ++ String.join args}
+  {root.unquoted.callee with text := root.unquoted.callee.text ++ String.join args}
 
 def plainName (root : Token) (s : Cursor) :=
-  if s.logicalFrame && (token s).text == "(" then root.callee else root
+  if !s.logicalFrame then root else if (token s).text == "(" then root.unquoted.callee else root.unquoted
 
 /-- A call uses its authored name and explicit type arguments. A place
     keeps its slot identity and leaves any following infix operator unread. -/

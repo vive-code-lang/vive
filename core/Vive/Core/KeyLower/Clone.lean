@@ -156,8 +156,7 @@ def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (own
   return { d with
     name := ownName
     params := []
-    keyParams := []
-    orderParams := []
+    bounds := []
     args := d.args.map concrete
     locals := locals
     labels := labels

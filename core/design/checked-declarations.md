@@ -542,8 +542,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
-| `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
-| `sourceTaskResults` | Does every ordinary [scheduler completion](../Vive/Compiler/Correspondence/Tasks/History/Runs.lean) account for the lexical calls and their actual outcomes, including nested launch denial? |
+| `sourceTaskObservations` | On every ordinary return from a directly declared parent, was [each issued observation](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) consumed once, even if the group ran repeatedly? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
@@ -622,8 +621,7 @@ that width when selecting a lane map.
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision
-from the operands. This also applies to a `proc` with an embedded
-`surface frame` body. The `workers.framed` count includes both bodies
+from the operands. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
 In [`next_step`](../tests/integration/integers/kernels.vive),
@@ -662,6 +660,13 @@ already made. [Collection example](../std/tests/collections/orders.vive),
 [grant check](../Vive/Compiler/Correspondence/Framed/Grants/Check.lean),
 [restoration proof](../Vive/Compiler/Correspondence/Framed/Grants/Settlement.lean).
 
+In this [indexed call](../tests/integration/source_forms/logical_calls/results.py)
+with `rows:u8[4][2]`, `sourceOwnership` proves that
+leaving the array live on return loses no owned value. The
+[inventory proof](../Vive/Core/Reference/FrameOccupancy/Inventory.lean)
+follows the element through every inline dimension. An array of buffers
+still needs to be transferred or disposed of.
+
 The schedule check follows each reachable pair of instructions through calls,
 forks and all four join outcomes. It compares the grant cuts, bank layout,
 retained slots and launch conditions. At the same ticks with the same inputs
@@ -669,36 +674,19 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-A mutable scope can use either `end := Count(data.len);` or
-`end:Count := data.len;` for its checked extent. `sourceTaskWindows` reads
-the unsigned domains, endpoints and worker identities from the checked
-Surface declaration. It follows the selected caller symbolically and checks
-every nested partition and fork. The Reference scheduler returns false at
-a failed check. With valid bounds and permission to launch, a schedule
-visiting each left continuation first issues all workers before their
-bodies run. Worker slots contain their authored scalar arguments, including
-literals, input values and the converted extent. Each nonempty window starts at the requested address, every
-window has its requested length, and each byte of the original view belongs
-to one worker. Launch preserves memory. The inputs are an editable byte
-view of length below 2⁶⁴ and one word per remaining parameter.
 
-`sourceTaskResults` checks [direct scopes](../Vive/Compiler/Correspondence/Tasks/Ordinary.lean)
-and [editable partitions](../Vive/Compiler/Correspondence/Tasks/History.lean)
-against each worker's source arguments and output layout. Every ordinary completion has an account of the launches,
-joins and denials in its actual schedule. Each issued worker starts with
-its specified captures, including repeated reads of one byte descriptor or
-exclusive partitions of an editable view. Its subtrace records both
-ends of every visit, including changes to the world. This holds for the
-built-in scheduled executor and for a host choosing admission at each gate.
+Run `./vive coverage surface/spec/examples/tasks.vive norm3` to check both
+child observations. `sourceTaskObservations` recovers the local tickets from
+each directly declared lexical parent and finds them in the selected graph.
+On every returning Reference path, the empty packs and unpacks of each ticket
+form pairs. These operations succeed, so each issuance has exactly one
+consumption before the next issuance or return. A skipped scope issues no
+tickets. Faults and termination are outside this claim.
 
-When all jobs succeed, the parent resumes with their returned fields,
-including error constructors carried as values. A worker refusal takes
-priority over a nested launch denial. Otherwise, denial identifies the
-first unstarted job after a successful prefix, and the parent publishes
-`Err(0)` in its declared result layout. An editable partition restores the original
-byte descriptor on each of these paths. With valid bounds and launch
-permission disabled from the first gate, the parent can return `Err(0)`
-with the entire initial memory.
+The check does not establish that a worker received the intended captures or
+returned the intended value. The separate schedule checks compare the selected
+graph with the graph from replaying the source. For the earlier braced syntax,
+see the [draft 491 window and result proofs](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/design/checked-declarations.md#check-proof-coverage).
 
 An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives

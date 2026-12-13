@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module text;
-import std.order;
-import std.utf8;
+import std.utf8 (utf8_validate as validate)
 
-pub domain Limit = word;
-
-pub length(view src:Bytes, limit:Limit) -> Limit {
-  if utf8.valid(src) { return order.min(Limit(src.len),limit); }
-  return Limit(0);
-}
+pub fn length(src:bytes, limit:word):word
+  match try validate(edit src)
+    ok(n) => return min(n, limit)
+    err(prefix, error) => return 0

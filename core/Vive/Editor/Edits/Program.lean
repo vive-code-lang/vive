@@ -33,24 +33,6 @@ structure Syntax where
   interfaces : Array Json := #[]
   shared : Std.HashMap String Json := {}
   publicValues : Std.HashSet Site := {}
-  bounds : Std.HashMap String (List Compiler.Package.WordContract) := {}
-
-private def Syntax.addModule (x : Syntax) (file : String) (src : String)
-    (m : Surface.ParsedModule) : Syntax := Id.run do
-  let chars := Surface.Authoring.Document.ofString src
-  let mut x := x
-  for d in m.declarations do
-    if d.bodySpan.isSome then
-      let site := (file,d.name.line,d.name.column)
-      x := {x with ranges := x.ranges.insert site (chars.valueRange d)}
-      if d.isPublic then x := {x with publicValues := x.publicValues.insert site}
-  return x
-
-private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFunction)
-    (types : Surface.TypeEnv) : Syntax :=
-  let site := (file,f.decl.name.line,f.decl.name.column)
-  let row : Value := ⟨f,types,x.publicValues.contains site⟩
-  {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
 inductive Admission where
   | file (checked : Core.Checked) (files : Source.Files)
@@ -91,32 +73,26 @@ def ofProject (project : Project) : IO Snapshot := do
   let requirements := Compiler.Package.Member.requirementsByName rows
   return ⟨.project linked,requirements,admitted.flatMap (·.modules),(admitted.flatMap (·.paths)).toArray⟩
 
-private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
+private def Syntax.ofProject (linked : Project.Linked) : Syntax := Id.run do
   let mut x : Syntax := {}
   for (spec,img) in linked.images do
-    let id := spec.request.identity
     let some a := img.admitted | continue
-    let label := fun disk => id ++ "/" ++ disk
-    if let some index := a.sources.index? then
-      for u in index.units do
-        if let some m := u.parsed then x := x.addModule (label u.disk) u.contents m
-      for f in index.functions do x := x.addValue (label f.path) f index.types
-    for rule in a.sources.rules do
-      if !rule.ranges.isEmpty then x := {x with bounds := x.bounds.insert rule.name rule.ranges}
-    for s in spec.request.logicalModules.getD [] do
-      let scope ← IO.ofExcept (a.sources.scope.module? s.name)
-      for (name,member) in scope.members do
-        let target := Surface.Package.memberName id s.name name
-        x := {x with shared := x.shared.insert target member.api}
-      let some disk := s.interface | continue
-      let doc := img.docs[label disk]!
-      let m ← IO.ofExcept <| Surface.parseModule disk doc.map.source .interface
+    for m in spec.request.logicalModules.getD [] do
+      let some disk := m.interface | continue
+      let key := Project.documentKey spec.request disk
+      let doc := img.docs[key]!
       let chars := Surface.Authoring.Document.ofString doc.map.source
-      for d in m.declarations do
-        if d.value matches .function .. then
-          let target := Surface.Package.memberName id s.name d.name.text
-          x := {x with interfaces := x.interfaces.push <| Json.mkObj [
-            ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
+      let some source := a.sources.direct[key]? | continue
+      for (line,h) in source.headers do
+        let some p := h.declaration.procedure | continue
+        let name := Source.Targets.name p.name
+        let symbol := Surface.Package.memberName spec.request.identity m.name name
+        let start := chars.starts[line-1]!
+        let stop := start + (doc.row line).back?.elim 0 (fun t => t.column - 1 + t.text.length)
+        let span : Definition := {name,start,body := stop,stop}
+        x := {x with shared := x.shared.insert symbol (Compiler.Package.Promises.sourceShape p.frame)}
+        x := {x with interfaces := x.interfaces.push <| Json.mkObj [
+          ("file",toJson doc.path),("target",toJson symbol),("range",toJson span)]}
   return x
 
 def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
@@ -131,7 +107,7 @@ def Snapshot.program (s : Snapshot) : IO Program := do
   | .file _ files =>
     let texts := Std.HashMap.ofList files.sourceTexts
     return ⟨s,texts.map Document.parse,{}⟩
-  | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
+  | .project linked => return ⟨s,linked.documents,Syntax.ofProject linked⟩
 
 def load (r : Input) : IO Program := do
   let s ← if r.packages.isEmpty then ofFile r.file r.texts

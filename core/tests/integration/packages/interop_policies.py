@@ -3,6 +3,7 @@ import ctypes
 import shutil
 
 from check import HERE, invoke, run
+from scoped_imports import package
 
 CASES = [(b'',0,0),(bytes.fromhex('00000000'),0,0),(bytes.fromhex('01000000'),0,1),
          (bytes.fromhex('00000001ff'),1,1),(b'abcd',1,0),(b'abcd',(1<<64)-1,0)]
@@ -30,7 +31,7 @@ def policies(tmp):
 vive_valid = ["input"]
 '''
     writable.write_text(writable.read_text().replace('input','row'))
-    core=original.replace('"reader.vive",','"policy-core.vive", "reader.vive",').replace('["policy.vive"]','[]')
+    core=original.replace('"policy.vive"','"policy-core.vive"')
     consumer=tmp/'consumer'
     consumer.mkdir()
     app_manifest='''[package]
@@ -39,14 +40,14 @@ name="application"
 version="1"
 [[module]]
 name="app"
-surface=["main.vive"]
+sources=["main.vive"]
 [dependencies]
 packets={path="../lib"}
 [exports]
 "app.test"="vive_app_test"
 '''
-    (consumer/'main.vive').write_text('module app; import packet as wire;\n'
-        'pub test(view input:Bytes,i:wire.Word)->Bool { return wire.valid(input,i); }\n')
+    (consumer/'main.vive').write_text('import packets.packet as wire\n'
+        'pub fn test(input:bytes, i:word):bool => wire.valid(input, index:i)?\n')
     (consumer/'vive.toml').write_text(app_manifest)
     for name,config in [('surface',original),('core',core)]:
         manifest.write_text(config)
@@ -80,18 +81,73 @@ packets={path="../lib"}
         invoke(consumer, cache, 'build', '-o', out)
         native(out,'vive_app_test',CASES)
     base=writable.read_text()
-    writable.write_text(base.replace('set answer 1','set answer 2'))
-    invoke(p, cache, 'check', error='cannot establish ok word')
+    writable.write_text(base.replace('bool-set answer true','set answer 2'))
+    invoke(p, cache, 'check', error='expected word, found bool')
     writable.write_text(base)
     manifest.write_text(original)
-    # A third outcome in the Surface implementation must not become Short.
-    manifest.write_text(original.replace('"reader.vive", ','').replace('"policy.vive"]','"policy.vive","reader-surface.vive"]'))
-    s=p/'reader-surface.vive'
-    s.write_text('module packet; implements read(input,index) { return Found(index); }')
-    invoke(p, cache, 'check')
-    s.write_text('module packet; implements read(input,index) { return Found(index+1); }')
-    invoke(p, cache, 'check', error='can trap')
+    # Private declarations can be implemented in another file. They never
+    # become visible to a package that imports the assembled module.
+    caller = consumer/'main.vive'
+    caller.write_text(caller.read_text().replace('as wire', 'as wire (read)'))
+    invoke(consumer, cache, 'check', error='read')
+    # Removing a body leaves the shared declaration unimplemented.
+    manifest.write_text(original.replace('"reader.vive", ', ''))
+    invoke(p, cache, 'check', error='missing implementation')
+
+
+def two_versions(tmp):
+    for version in ["1", "2"]:
+        library = tmp / version
+        library.mkdir()
+        (library / "vive.toml").write_text(f'[package]\nlanguage="1"\nname="codec"\nversion="{version}"\n')
+        (library / "lib.vive").write_text(f"pub fn pick(x:word, bias:word={version}):word => x + bias\n")
+    app = tmp / "difference"
+    app.mkdir()
+    (app / "vive.toml").write_text(
+        '[package]\nlanguage="1"\nname="app"\nversion="1"\n[dependencies]\n'
+        'old = {package="codec", version="1", path="../1"}\n'
+        'new = {package="codec", version="2", path="../2"}\n')
+    (app / "lib.vive").write_text(
+        "import old (pick as left)\npub import new (pick as right)\n"
+        "pub fn delta(x:word):word => right(x)? - left(x)?\n")
+    cache = tmp / "cache"
+    artifact = tmp / "app.vpkg"
+    invoke(app, cache, "pack", "--body", "*", "-o", artifact)
+    for p in [app, artifact]:
+        assert invoke(p, cache, "run", "--entry", "delta", "--inputs", "8")["result"] == 1
+        sig, = invoke(p, cache, "signature", "--entry", "right")["signatures"]
+        assert sig["declaration"]["file"] == "codec@2/lib.vive"
+        assert sig["parameters"][1]["default"] == "2"
+
+
+def reexported_type(tmp):
+    package(tmp, "types", """pub signature Read(x:word)
+pub record Box value:word derive copy forget
+pub fn Box_read(row:Box):word => row.value
+fn Box_secret(row:Box):word => 72
+""")
+    bridge = package(tmp, "bridge", "pub import types (Box as Item, Read as Params)\n", "types")
+    source = """import bridge (Item as Cell, Params)
+fn Cell_read(row:Cell):word => 17
+pub fn receive(..Params):word
+  row:Cell := Cell(x)
+  return row.read()?
+"""
+    app = package(tmp, "receiver", source, "bridge")
+    cache = tmp / "cache"
+    assert invoke(app, cache, "run", "--entry", "receive", "--inputs", "7")["result"] == 7
+    invoke(bridge, cache, "pack", "-o", tmp / "bridge.vpkg")
+    config = app / "vive.toml"
+    config.write_text(config.read_text().replace('"../bridge"', '{artifact="../bridge.vpkg"}')
+                      + '[exports]\nreceive="vive_receive"\n')
+    library = tmp / "receive.so"
+    invoke(app, cache, "build", "-o", library)
+    receive = ctypes.CDLL(str(library)).vive_receive
+    result = ctypes.c_uint64()
+    assert receive(ctypes.c_uint64(7), ctypes.byref(result)) and result.value == 7
+    (app / "lib.vive").write_text(source.replace("row.read()", "row.secret()"))
+    invoke(app, cache, "check", error="no method 'secret'")
 
 
 if __name__ == "__main__":
-    run(policies)
+    run(policies, two_versions, reexported_type)

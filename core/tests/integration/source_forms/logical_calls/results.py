@@ -70,6 +70,38 @@ pub fn caller(n:word):word !{spawn}
         assert out.value == 99
         self.check_framed()
 
+    def test_matched_resident_window(self):
+        source = """fn mark(edit b:mutbytes, row:word):word
+  b[0] = 7
+  guard row == 0
+  return b.len
+
+fn next(edit i:word):word
+  old := i
+  i +%= 1
+  return old
+
+pub fn caller(row offset:word):word
+  rows:u8[4][2] := ..0
+  i := row
+  on fail return 100 +% i
+"""
+        matched = """  match try mark(edit rows[i][offset,2], next(edit i)?)
+    ok(n) => return n
+    err => return 10 +% word(rows[row][offset])
+"""
+        physical = """  if try invoke mark(edit rows[i][offset,2], next(edit i)?, n)
+    return n
+  return 10 +% word(rows[row][offset])
+"""
+        for body in (matched, physical):
+            fn = self.export(source + body, [WORD, WORD])
+            assert observe(fn, 0, 2)[0] == 2
+            assert observe(fn, 1, 2)[0] == 17
+            assert observe(fn, 1, 3)[0] == 102
+            assert observe(fn, 2, 2)[0] == 103
+            self.check_framed("sourceResidentEdit", "sourceOwnership")
+
     def test_matched_refusal(self):
         source = """resource Job id:word
 
@@ -104,17 +136,17 @@ pub fn caller(reject:word):word
     def test_repeated_result(self):
         source = """places: word
 arithmetic wrapping
-struct Item value
-private fn item value -> :Item = .(..)
-private fn amount row:Item => row.value
-private fn read_small i =>
+record Item value derive copy forget
+fn item(value):Item => .(..)
+fn amount row:Item => row.value
+fn read_small(i):word
   guard i < 3
   return i + 1
 
-fn caller n -> sum accepted refused
+pub fn caller n -> sum accepted refused
   sum accepted refused = ..0
   for i in ..n
-    if !try read_small(i, part)
+    if !try invoke read_small(i, part)
       refused += 1
       part = 0
     else accepted += 1
@@ -126,7 +158,7 @@ fn caller n -> sum accepted refused
         src = self.work / "bad.vive"
         for bad, reason in [
             (source.replace("refused += 1", "refused += part"), "not definitely live"),
-            (source.replace("  for i", "  part = 9\n  for i"), "must be vacant"),
+            (source.replace("  for i", "  part := 9\n  for i"), "must be vacant"),
         ]:
             src.write_text(bad)
             self.assert_rejected([NATIVE, "export", src, "caller", "vive_caller"], reason)
@@ -134,14 +166,14 @@ fn caller n -> sum accepted refused
     def test_partial_result_updates(self):
         fn = self.export("""places: word
 methods pair
-private fn pair(val key) -> low high ! low
+fn pair(val key) -> low high ! low
   low = key
   guard key < 8
   high = key +% 1
-fn caller key -> hits low high
+pub fn caller key -> hits low high
   hits low high = 0 91 92
   on fail return hits low high
-  let keys:word[2] = .(key key)
+  keys:word[2] := .(key key)
   low high = keys[0].pair()?
   hits +%= 1
   low high = pair(high)?
@@ -157,27 +189,27 @@ fn caller key -> hits low high
 
     def test_vacant_tuple_paths(self):
         fn = self.export("""places: word
-struct Pair low high:word
-private fn split k -> low high
+record Pair low high:word derive copy forget
+fn split k -> low high
   low high = k, k +% 1
-private fn choose k -> low high
-  if k & 1
+fn choose k -> low high
+  if (k & 1) != 0
     invoke split(k, ..)?
     return
   invoke split(0, ..)?
-private fn advance(edit row:Pair)
+fn advance(edit row:Pair)
   place ..row
   low high = split(high)?
-private fn accumulate n =>
-  sum = 0
+fn accumulate(n):word
+  sum := 0
   for i in ..n
     low high := split(i)?
     high++
     sum += low + high
   return sum
-fn caller seed -> first second third
+pub fn caller seed -> first second third
   let low high
-  k = seed +% 1
+  k := seed +% 1
   invoke choose(..)?
   row := Pair(low high)
   advance(edit row)?
@@ -189,33 +221,33 @@ fn caller seed -> first second third
 
     def test_result_selection(self):
         source = """places: word
-struct Cell<T> low:T
+record Cell<T> low:T derive copy forget
 type Selected<A,B> = B
-struct Packet cell:Cell<u8>
+record Packet cell:Cell<u8> derive copy forget
 
-private fn advance edit clock -> c:Cell<u8>
+fn advance edit clock -> c:Cell<u8>
   clock += 1
   guard clock > 1
   return .(u8(clock))
 
-private fn digits a b c -> total = 100 * a + 10 * b + c
-private saved<T>(value:T) -> c:Selected<word,Cell<T>> = .(value)
-private fn lend data:bytes -> part:bytes@data = data[..]
-private fn borrow p:&Packet -> row:&Packet@p = &p
-private fn octet c:&Cell<u8> -> value:u8 = c.low
+fn digits a b c -> total => 100 * a + 10 * b + c
+fn saved<T>(value:T) -> c:Selected<word,Cell<T>> => .(value)
+fn lend data:bytes -> part:bytes@data => data[..]
+fn borrow p:&Packet -> row:&Packet@p => &p
+fn octet c:&Cell<u8> -> value:u8 => c.low
 
-private fn advance_row edit clock, data:bytes -> order byte successor
-  n = digits(clock, advance(edit clock)?.low, clock)?
+fn advance_row edit clock, data:bytes -> order byte successor
+  n := digits(clock, advance(edit clock)?.low, clock)?
   while clock < data.len && advance(edit clock)?.low < data.len
     continue
-  item = lend(data)?[clock & 1]
+  item := lend(data)?[clock & 1]
   p := Packet(Cell<u8>(u8(clock)))
   field := octet(&borrow(&p)?.cell)?
   next := 1 + saved(field)?.low
   return n, item, next
 
-fn caller val clock, data:bytes -> order byte successor
-  if try advance_row(..) return
+pub fn caller val clock, data:bytes -> order byte successor
+  if try invoke advance_row(..) return
   return clock, 0, 0
 """
         fn = self.export(source, [WORD, BYTE, c.c_size_t])
@@ -230,20 +262,20 @@ fn caller val clock, data:bytes -> order byte successor
 
     def test_call_assignment(self):
         fn = self.export("""places: word
-struct Meter peak:word seen:word
-private fn sample(edit m:Meter) -> :word
+record Meter peak:word seen:word derive copy forget
+fn sample(edit m:Meter):word
   m.peak += 1
   m.seen += 1
   return m.seen
 
-private fn offer peak step limit -> :word
+fn offer(peak step limit):word
   guard step <= limit
   return peak + step
 
-private fn apply(edit m:Meter, limit:word)
+fn apply(edit m:Meter, limit:word)
   m.peak .= offer(sample(edit m)?, limit)?
 
-fn caller limit -> peak seen accepted
+pub fn caller limit -> peak seen accepted
   m := Meter(7 2)
   accepted = 0
   if try apply(edit m, limit) then accepted = 1
@@ -258,20 +290,20 @@ fn caller limit -> peak seen accepted
 
     def test_indexed_call_assignment(self):
         fn = self.export("""places: word
-private fn next edit i -> :word
-  before = i
+fn next(edit i):word
+  before := i
   i += 1
   return before
 
-private fn pair x y => x + y
+fn pair x y => x + y
 
-fn caller initial -> sum other cursor
-  let buckets:word[2] = ..0
+pub fn caller initial -> sum other cursor
+  buckets:word[2] := ..0
   buckets[0] = 7
   buckets[1] = 9
-  i = initial
+  i := initial
   buckets[i16(next(edit i)?)] .= pair(next(edit i)?)?
-  at = initial
+  at := initial
   buckets[at] .= pair(next(edit at)? + 1)?
   sum other cursor = buckets[0] buckets[1] i
 """, [WORD])
@@ -281,11 +313,11 @@ fn caller initial -> sum other cursor
 
     def test_returned_word_operations(self):
         fn = self.export("""places: word
-private fn packed a b =>
+fn packed(a b):word
   return lane.add(a,b,8)
-private fn leading value =>
+fn leading(value):word
   return clz(value)
-fn caller a b -> sum zeros physical
+pub fn caller a b -> sum zeros physical
   sum = packed(a,b)?
   zeros = leading(a)?
   lane.add(physical,a,b,8)
@@ -294,27 +326,27 @@ fn caller a b -> sum zeros physical
 
     def test_returned_results(self):
         source = """places: word
-struct Row first last
-private fn row first last -> :Row
+record Row first last derive copy forget
+fn row(first last):Row
   return .(..)
-private fn last take read:Row =>
+fn last(take read:Row):word
   using read
   return read.last
-private fn item data:bytes<u16le> pos -> sample ! sample
+fn item data:bytes<u16le> pos -> sample ! sample
   sample = 99
-  if !data.len fail
+  if data.len == 0 fail
   sample = data[pos]
 methods load_item
-private fn load_item data:bytes<u16le> pos =>
+fn load_item(data:bytes<u16le> pos):word
   return item(..)?
-private fn lookup data:bytes<u16le> pos =>
+fn lookup(data:bytes<u16le> pos):word
   return data.load_item(pos)?
-private fn bounded value =>
+fn bounded(value):word
   return min(value, 2000)
-private fn pair_of first last -> :Row
+fn pair_of(first last):Row
   return Row(first, bounded(last)?)
-fn caller data:bytes<u16le> pos -> a b c
-  if !try lookup data pos value return ..0
+pub fn caller data:bytes<u16le> pos -> a b c
+  if !try invoke lookup(data, pos, value) return ..0
   pair := row(pos value)?
   limited := pair_of(pos, last(move pair)?)?
   return last(move limited)?, pos, 1
@@ -328,10 +360,10 @@ fn caller data:bytes<u16le> pos -> a b c
         data[3] = 255
         assert observe(fn, data, len(data), 1) == (2000, 1, 1)
         for ty in ("f32", "f64"):
-            self.source.write_text(f"fn caller x y:{ty} -> :{ty}\n  return x + y\n")
+            self.source.write_text(f"pub fn caller(x y:{ty}):{ty}\n  return x + y\n")
             self.check_framed()
-        entry = "fn missing data:bytes<u16le> pos =>\n"
-        for body in ("  item(data pos answer)?", "  invoke item data pos answer ?", "  if pos\n    data[pos]"):
+        entry = "fn missing(data:bytes<u16le> pos):word\n"
+        for body in ("  item(data pos answer)?", "  invoke item data pos answer ?", "  if pos != 0\n    data[pos]"):
             file = self.work / "bad.vive"
             file.write_text(source + entry + body + "\n")
             self.assert_rejected([VIVE, "check", file])
@@ -341,15 +373,15 @@ fn caller data:bytes<u16le> pos -> a b c
 codes Signal
   Idle Retry=6
 end
-private fn root x:f64 -> :f64
+fn root(x:f64):f64
   return sqrt(x)
-private fn linear x y:f64 -> :f64
+fn linear(x y:f64):f64
   return fma(x,y,1.0)
-private fn flags() =>
+fn flags():word
   return maskof(Signal, Retry)
-private fn scale() -> :f64
+fn scale():f64
   return static(sqrt(4))
-fn caller n -> root_bits linear_bits mask
+pub fn caller n -> root_bits linear_bits mask
   x:f64 := f64(n)
   a:f64 := root(x)?
   b:f64 := linear(x,scale()?)?
@@ -386,16 +418,16 @@ fn caller n -> root_bits linear_bits mask
 
     def test_indexed_assignment(self):
         index = self.export("""places: word
-private fn store(edit cells:word[1], i, flag)
+fn store(edit cells:word[1], i, flag)
   static for n in [1 2]
     if flag == n then cells[i] = 22 + n
   if (flag ==
       3) then cells[i] |= 2
-fn caller i flag -> cell accepted extra
-  let cells:word[1] = ..0
+pub fn caller i flag -> cell accepted extra
+  cells:word[1] := ..0
   cells[0] = 5
-  status = 0
-  if try store(cells i flag)
+  status := 0
+  if try store(edit cells, i, flag)
     status = 1
   return cells[0], status, 9
 """, [WORD, WORD])
@@ -408,25 +440,25 @@ fn caller i flag -> cell accepted extra
         assert observe(index, 0, 3) == (7, 1, 9)
         assert observe(index, 1, 3) == (5, 0, 9)
 
-    def test_braced_positional_groups(self):
-        fn = self.export("""frame module groups;
-fn pair(n step:word) -> low high:word { return n, n +% step; }
-fn caller(n:word) -> first other saved:word {
-  a b := pair(n 3)?;
-  a b = b a;
-  return a b n;
-}
+    def test_positional_groups(self):
+        fn = self.export("""module groups
+fn pair(n step:word) -> low high:word
+  return n, n +% step
+pub fn caller(n:word) -> first other saved:word
+  a b := pair(n 3)?
+  a b = b a
+  return a b n
 """, [WORD])
         assert observe(fn, 8) == (11, 8, 8)
         self.check_framed()
 
     def test_early_exits(self):
         fn = self.export("""places: word
-fn caller n target -> position stop, kind=0
-  let cap = fn(value:word) -> limit:word
+pub fn caller n target -> position stop, kind=0
+  cap := fn(value:word) -> limit:word
     if value > 8 return 8
     return value
-  end = cap(n)?
+  end := cap(n)?
   for i in ..end
     match i
       2 => if target == 77 return i, end, 9
@@ -441,21 +473,21 @@ fn caller n target -> position stop, kind=0
 
     def test_refusal_branch(self):
         source = """places: word
-struct Diagnostic reason:word
-private fn accept(take ticket:owner, mode) -> a b ! ticket, error:Diagnostic
+record Diagnostic reason:word derive copy forget
+fn accept(take ticket:owner, mode) -> a b ! ticket, error:Diagnostic
   on fail error = Diagnostic(7)
-  guard mode
+  guard mode != 0
   a = ticket[0]
   drop ticket
   b = mode
-private fn consume(mode) -> x y ! x y
+fn consume(mode) -> x y ! x y
   x y = mode, 41
-  guard mode
-fn caller(mode) -> left right seen
+  guard mode != 0
+pub fn caller(mode) -> left right seen
   let ticket:owner
   owner.from ticket 13 ?
-  reason = 23
-  if !try accept(ticket, mode, first, second, error)
+  reason := 23
+  if !try invoke accept(move ticket, mode, first, second, error)
     place error.reason
     on fail drop(ticket)
     left = ticket[0]
@@ -463,7 +495,7 @@ fn caller(mode) -> left right seen
     right = reason
   else
     left right = first, second
-  if !try consume(mode, x, y) return left, right, x +% y +% reason
+  if !try invoke consume(mode, x, y) return left, right, x +% y +% reason
   return left, right, x +% reason
 """
         fn = self.export(source, [WORD])
@@ -474,19 +506,19 @@ fn caller(mode) -> left right seen
     def test_tuple_ranges(self):
         source = """places: word
 
-private fn mixed(tag) -> small:u8, value:f64, mark
+fn mixed(tag) -> small:u8, value:f64, mark
   return ..0, tag
 
 record Pair first second:word derive copy forget
 record Envelope pair:Pair derive copy forget
 
-private fn unpack(envelope:&Envelope) -> first second
+fn unpack(envelope:&Envelope) -> first second
   return ..envelope.pair
 
-private fn decline(tag) -> left right ! left right
+fn decline(tag) -> left right ! left right
   fail ..6
 
-fn caller(data:bytes, mode) -> a b c
+pub fn caller(data:bytes, mode) -> a b c
   first second last := 17, ..2
   first second last = ..3, first
   if mode == 1
@@ -536,13 +568,13 @@ fn caller(data:bytes, mode) -> a b c
 
     def test_result_cells(self):
         fn = self.export("""places: word
-private fn order x y -> first last ! first last
+fn order x y -> first last ! first last
   first last = x y
   if x < y return first last
   first last = last first
   fail first last
-fn caller x y -> ok a b
-  if try order(x y first last) return 1 first last
+pub fn caller x y -> ok a b
+  if try invoke order(x y first last) return 1 first last
   return 0 first, last + 1
 """, [WORD, WORD])
         assert observe(fn, 2, 7) == (1, 2, 7)
@@ -551,15 +583,16 @@ fn caller x y -> ok a b
 
     def test_tuple_columns(self):
         fn = self.export("""places: word
-struct Pair lo hi
-private fn step n => n +% 1
-private fn visit edit n, valid -> next
-  guard valid
+record Pair lo hi derive copy forget
+fn step n => n +% 1
+fn visit edit n, valid -> next
+  guard valid != 0
   n +%= 1
   next = n
-private fn revise edit x y count, active
+fn revise edit x y count, active
   x y = visit(edit count, each [1 active])?
-fn caller each:bytes active -> x y count
+pub fn caller each:bytes active -> x y count
+  let p q:word
   p q = each[0], each [1]
   lo hi := step(each [p q])?
   lo = step(lo)?
@@ -575,7 +608,7 @@ fn caller each:bytes active -> x y count
     again:
     guard y <= count
     return
-  if !try revise(x y count active) return
+  if !try revise(edit x y count, active) return
 """, [BYTE, c.c_size_t, WORD])
         data = (c.c_uint8 * 2)(7, 13)
         assert observe(fn, data, 2, 0) == (16, 10, 1)
@@ -588,7 +621,7 @@ fn caller each:bytes active -> x y count
             ("each [1 2] + each [1 2 3]", ":3:22: S_SYNTAX: expected 2 cells in 'each', found 3"),
             ("each [1 18446744073709551616]", ":3:17: S_SYNTAX: integer does not fit in a word"),
         ]:
-            source.write_text(f"places: word\nfn caller n -> x y\n  x y = {expr}\n")
+            source.write_text(f"places: word\npub fn caller n -> x y\n  x y = {expr}\n")
             self.assert_rejected([NATIVE, "export", source, "caller", "vive_caller"], diagnostic)
 
     def test_return_order(self):
@@ -596,7 +629,7 @@ fn caller each:bytes active -> x y count
 fn bump edit pos -> result
   result = pos
   pos +%= 1
-fn caller val n -> pos result input
+pub fn caller val n -> pos result input
   pos = n
   return pos, bump(edit pos)?, pos
 """, [WORD])
@@ -605,14 +638,14 @@ fn caller val n -> pos result input
 
     def test_partial_tuple(self):
         fn = self.export("""places: word
-private fn accept n -> next
-  guard n
+fn accept n -> next
+  guard n != 0
   return n + 1
-private fn revise edit x y z, n
+fn revise edit x y z, n
   x y z = z, accept(n)?, x
-fn caller n -> a b d
+pub fn caller n -> a b d
   a b d = 1 2 3
-  if !try revise(a b d n) return
+  if !try revise(edit a b d, n) return
   return d, b +% 2, a
 """, [WORD])
         assert observe(fn, 0) == (1, 2, 3)

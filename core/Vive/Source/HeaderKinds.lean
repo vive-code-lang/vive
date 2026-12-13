@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Source.LineLexer
 import Vive.Source.RowHead
 
 namespace Vive.Source
@@ -8,10 +9,10 @@ private def startsWord (row : Substring) (word : String) : Bool :=
   (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
 def publicImport (row : Substring) : Bool :=
-  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import"
 
 def fileGroupDirective (row : Substring) : Bool :=
-  startsWord row "imports" || startsWord row "providers" || publicImport row
+  (startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
@@ -28,7 +29,7 @@ def visibilityWords : List String → List String
   | words => "private" :: words
 
 def usesPublicMarker (words : List String) :=
-  words.head?.any (["proc","method","extern","asm","ambient","table"].contains ·) ||
+  words.head?.any (["proc","method","extern","asm","ambient","table","map"].contains ·) ||
     words.take 2 == ["policy","proc"]
 
 def visibleHeader (words : List String) :=
@@ -41,11 +42,26 @@ def sourceHeader (words : List String) :=
 
 def procHeads := [["proc"],["pub","proc"],["pub","policy","proc"]]
 
+/-- A raw instruction header spells its slot clauses with in/ok/err.
+    A structured header carries roles, frame states or parenthesized masks. -/
+def structuredSlots (words : List String) : Bool :=
+  let args := (words.drop (words.idxOf "proc" + 2)).dropWhile (["cold","deadlock_free"].contains ·)
+  match args with
+  | "in" :: _ => false
+  | "(" :: xs =>
+    match xs.dropWhile (· != ")") with
+    | ")" :: "ok" :: t :: _ => t == "("
+    | _ => true
+  | _ => true
+
+def structuredProc (row : Substring) :=
+  procHeads.any (RowHead.begins row) && structuredSlots (lineTokens row)
+
 namespace Headers
 
 def physicalHeads := procHeads ++
   [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
-   ["asm","proc"],["ambient","fn"],["table"],["private","table"],
+   ["asm","proc"],["ambient","fn"],["table"],["pub","table"],
    ["frame"],["method"],["pub","method"],["import","proc"]]
 
 def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
@@ -88,6 +104,6 @@ def functionHead (s : Substring) :=
   privateHead s || RowHead.begins s ["pub","fn"] || RowHead.begins s ["pub","policy","fn"]
 
 def logicalHead (s : Substring) :=
-  functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
+  functionHead s || structuredProc s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
 
 end Vive.Source.Bodies

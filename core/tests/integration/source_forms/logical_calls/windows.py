@@ -9,19 +9,19 @@ class Windows(Caller):
     def test_selected_window(self):
         source = """places: word
 type Wire = bytes<f32be>
-struct Step value:word
+record Step repr C value:word derive copy forget
 
-private step edit cut -> result:Step
+fn step edit cut -> result:Step
   cut += 1
   return Step(cut)
-private fn measure(left:Wire, a, right:Wire, b) -> code
+fn measure(left:Wire, a, right:Wire, b) -> code
   return left.len * 1000 + a * 100 + right.len * 10 + b
-private fn borrow(data:Wire) -> row:bytes@data = data.bytes
-private fn lend(data:Wire) -> row:Wire@data = data[..]
+fn borrow(data:Wire) -> row:bytes@data => data.bytes
+fn lend(data:Wire) -> row:Wire@data => data[..]
 
-fn caller(data:Wire) -> code bits size
+pub fn caller(data:Wire) -> code bits size
   cut := 1
-  result = measure(lend(data)?[..cut], step(edit cut)?.value, borrow(data)?.f32be[..cut], step(edit cut)?.value)?
+  result := measure(lend(data)?[..cut], step(edit cut)?.value, borrow(data)?.f32be[..cut], step(edit cut)?.value)?
   value := 1.0 + borrow(data)?.f32be[..1][0]
   return result, value.bits, cut
 """
@@ -33,23 +33,23 @@ fn caller(data:Wire) -> code bits size
     def test_resident_windows(self):
         fn = self.export("""places: word
 
-private fn step(edit i, mode) =>
+fn step(edit i, mode):word
   i += 1
   guard mode != 1
   return mode
 
-private fn mark(prefix:bytes, edit suffix:mutbytes, mode)
+fn mark(prefix:bytes, edit suffix:mutbytes, mode)
   suffix[0] = prefix[0]
   guard mode != 2
 
-private fn stamp(value, edit suffix:mutbytes)
+fn stamp(value, edit suffix:mutbytes)
   suffix[0] = value
 
-fn caller(index cut mode) -> result low high
-  let rows:array<array<u8,4>,2> = ..0
+pub fn caller(index cut mode) -> result low high
+  rows:u8[4][2] := ..0
   rows[0][0] = 11
   rows[1][0] = 22
-  i = index
+  i := index
   on fail goto finish
   if mode == 4
     invoke stamp(i, edit rows[i][step(edit i, cut)?..]) ?
@@ -92,14 +92,14 @@ pub fn caller(data:bytes, n:word) -> before width after:word
     def test_captured_window(self):
         fn = self.export("""record Row repr C values:word[2] derive copy forget
 type Writable<T> = mutview<T>
-private fn change rows:Writable<Row>, i:word -> :word
+fn change(rows:Writable<Row>, i:word):word
   rows[0].values[1] = 17
   return i
 
-fn caller data:mutbytes i:word -> old now:word
+pub fn caller data:mutbytes i:word -> old now:word
   let rows:Writable<Row>
   view.open rows data 0 1 ?
-  let select = fn() -> value:word
+  select := fn() -> value:word
     return change(rows, i)?
   return rows[0].values[select()?], rows[0].values[1]
 """, [BYTE, c.c_size_t, WORD])
@@ -108,12 +108,12 @@ fn caller data:mutbytes i:word -> old now:word
         self.check_framed()
 
     def test_returned_windows(self):
-        fn = self.export("""private fn split(src:bytes, cut past:word) -> front back:bytes
+        fn = self.export("""fn split(src:bytes, cut past:word) -> front back:bytes
   return src[..cut], src[cut..past]
-private fn relay(src:bytes, cut past:word) -> left right:bytes
+fn relay(src:bytes, cut past:word) -> left right:bytes
   before after := split(src, cut, past)?
   return before, after
-fn caller(src:bytes, cut past:word) -> first second byte:word
+pub fn caller(src:bytes, cut past:word) -> first second byte:word
   a b := relay(src, cut, past)?
   return a.len, b.len, b[0]
 """, [BYTE, c.c_size_t, WORD, WORD])
@@ -172,15 +172,15 @@ pub fn caller(edit data:mutbytes, width:word) -> stage size reason:word
 
     def test_partial_window(self):
         fn = self.export("""places: word
-private fn first edit calls, rows:word[] -> total ! total
+fn first edit calls, rows:word[] -> total ! total
   calls +%= 1
   total = 17
   total = rows[0]
-private fn head edit calls, input:word[], n =>
+fn head(edit calls, input:word[], n):word
   return first(edit calls, input[..n])?
-fn caller input:word[], n -> success value calls
+pub fn caller input:word[], n -> success value calls
   calls = 0
-  if try head(calls input n got)
+  if try invoke head(calls input n got)
     return 1 got calls
   return 0 0 calls
 """, [OUT, WORD, WORD])
@@ -193,21 +193,21 @@ fn caller input:word[], n -> success value calls
     def test_buffer_inputs(self):
         fn = self.export("""places: word
 mobile record Bank rows:buffer<word>
-private fn count<T> rows:T[] => rows.len
-private fn grow edit rows:buffer<word> =>
-  value = 9
+fn count<T> rows:T[] => rows.len
+fn grow(edit rows:buffer<word>):word
+  value := 9
   buffer.put rows value ?
   return rows.len
-private fn read rows:word[], length => rows.len + length
-private fn both a b:word[] => 100 * a.len + 10 * b.len + a[0] + b[b.len-1]
-fn caller seed -> marked forwarded result
+fn read rows:word[], length => rows.len + length
+fn both a b:word[] => 100 * a.len + 10 * b.len + a[0] + b[b.len-1]
+pub fn caller seed -> marked forwarded result
   using bank := Bank(..0)
   buffer.reserve bank.rows 4 ?
   guard count(..bank)? == 0
-  first = seed
+  first := seed
   buffer.put bank.rows first ?
-  one = read(&bank.rows, grow(edit bank.rows)?)?
-  two = read(..bank, grow(edit bank.rows)?)?
+  one := read(&bank.rows, grow(edit bank.rows)?)?
+  two := read(..bank, grow(edit bank.rows)?)?
   guard count(bank.rows[..1])? == 1
   invoke both(bank.rows, bank.rows[..grow(edit bank.rows)?], total)?
   return one two total
@@ -218,11 +218,11 @@ fn caller seed -> marked forwarded result
         # A temporary descriptor lasts for this call, with ordinary alias checks.
         path = self.work / "loan.vive"
         declarations = """places: word
-private fn select rows:word[] -> result:&word@rows
+fn select rows:word[] -> result:&word@rows
   result = &rows[0]
-private fn edit_and_read edit owner:buffer<word>, rows:word[] => rows.len
-fn caller n =>
-  using rows:buffer<word> = ..0
+fn edit_and_read(edit owner:buffer<word>, rows:word[]):word => rows.len
+pub fn caller(n:word):word
+  using rows:buffer<word> := ..0
 """
         for body, reason in [
             ("  item := select(rows)?\n  return word(item)", "cannot escape the call"),
@@ -233,16 +233,16 @@ fn caller n =>
 
     def test_whole_windows(self):
         fn = self.export("""places: word
-record Row pair:array<word,2> derive copy forget
+record Row pair:word[2] derive copy forget
 fn next(edit i) -> n
   n = i
   i +%= 1
-fn width(xs:slice<word>) -> n = xs.len
-fn marked(xs:slice<word>, offset) -> n = xs.len + offset
+fn width(xs:word[]) -> n => xs.len
+fn marked(xs:word[], offset) -> n => xs.len + offset
 fn write(edit dst:mutbytes, n)
   dst[0] = n
-fn caller(edit dst:mutbytes) -> a b c
-  let rows:array<Row,1> = ..0
+pub fn caller(edit dst:mutbytes) -> a b c
+  rows:Row[1] := ..0
   i := 0
   n := width(rows[next(edit i)?].pair[..])?
   part := width(rows[0].pair[..next(edit i)?])?
@@ -263,14 +263,14 @@ fn caller(edit dst:mutbytes) -> a b c
     def test_packed_window_edit(self):
         source = """places: word
 packed Samples runs:u24be last:u8[8]
-private fn middle(edit data:mutbytes<Samples>, count) -> cells:mutbytes<u24be>@data
+fn middle(edit data:mutbytes<Samples>, count) -> cells:mutbytes<u24be>@data
   return edit data[3,count].runs
-private fn advance(edit cells:mutbytes<u24be>, before)
+fn advance(edit cells:mutbytes<u24be>, before)
   cells[0] += cells.bytes.len - before
-private fn step(edit n) -> before
+fn step(edit n) -> before
   before = n
   n = n +% 1
-fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
+pub fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
   i := 0
   on fail return 0, i, 0
   data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
@@ -291,12 +291,12 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
     def test_nested_window(self):
         source = """places: word
 packed Block samples:u24be
-private fn tick(edit visits) -> next
+fn tick(edit visits) -> next
   visits += 1
   return visits
-private fn write_one(edit dst:mutbytes<u24be>, value)
+fn write_one(edit dst:mutbytes<u24be>, value)
   dst[0] = value
-fn caller(edit data:mutbytes<Block>, size index) -> total steps last
+pub fn caller(edit data:mutbytes<Block>, size index) -> total steps last
   visits := 0
   on fail return 0, visits, 0
   write_one(edit data[1,size].samples[index,1], tick(edit visits)?)?
@@ -341,11 +341,11 @@ pub fn caller [wrapping] (src:bytes, start stop:word) -> size visits last:word
     def test_endpoint_window(self):
         source = """places: word
 packed Block samples:u24be
-private fn tick(edit visits) -> next
+fn tick(edit visits) -> next
   visits += 1
   return visits
-private fn measured(xs:bytes<u24be>, stamp) -> n = xs.len + stamp
-fn caller [wrapping] (row:Block, start stop) -> n steps sum
+fn measured(xs:bytes<u24be>, stamp) -> n => xs.len + stamp
+pub fn caller [wrapping] (row:Block, start stop) -> n steps sum
   visits := start
   on fail return 0, visits, 0
   used := measured(row.samples[tick(edit visits)?..stop], tick(edit visits)?)?
@@ -369,34 +369,35 @@ fn caller [wrapping] (row:Block, start stop) -> n steps sum
 mobile record Row count:word values:buffer<word>
 type Window = mutslice<Row>
 
-private append(edit values:buffer<word>, prior:&word) =>
+fn append(edit values:buffer<word>, prior:&word):word
   let n:word
   ref.word n prior
   buffer.reserve values 1 ?
   buffer.put values n ?
   return values[0]
 
-private observe(edit count:word, edit row:&Row)
+fn observe(edit count:word, edit row:&Row)
   count += row.count
 
-private visit(edit left right:Window, n index:word) =>
+fn visit(edit left right:Window, n index:word):word
   place row = right[index]
   row.count += n
-  let shared:slice<Row>
+  let shared:Row[]
   slice.view shared right ?
-  let read:word = 0
-  if try observe read &shared[index]
+  read:word := 0
+  if try invoke observe read &shared[index]
     drop shared
   else
     drop shared
     fail
   guard read == row.count
-  if n & 1 then return append(edit row.values, &row.count)?
-  if try append row.values &row.count result then return result
+  if n & 1 != 0 then return append(edit row.values, &row.count)?
+  let result:word
+  if try invoke append row.values &row.count result then return result
   fail
 
-fn caller(n index:word) -> first last appended:word
-  using rows:buffer<Row> = ..0
+pub fn caller(n index:word) -> first last appended:word
+  using rows:buffer<Row> := ..0
   buffer.reserve rows 2 ?
   for i in ..2
     using on fail row := Row(i ..0)

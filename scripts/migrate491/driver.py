@@ -1,0 +1,163 @@
+"""Propose a draft 491 migration and check the complete replacement before writing."""
+import argparse
+import difflib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+from . import (assignments, builtins, byte_index, call_order, calls, conditions, forwarding, literals,
+               loops, methods, native, numbers, packages, parallel, policies, products, returns,
+               signatures, spawn, substitutions, templates, values)
+from .build import ROOT, observer
+from .draft import observe_files
+from .edits import Source
+from .project import observe_project
+
+FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, numbers, parallel, returns)
+LINE_RULES = (assignments, builtins, loops, native, policies, products, signatures, spawn, substitutions, templates)
+
+
+def rewrite(src):
+    for rule in FRAME_RULES:
+        rule.rewrite(src)
+    if src.braced:
+        values.rewrite(src)
+    else:
+        for rule in LINE_RULES:
+            rule.rewrite(src)
+
+
+def propose(paths, draft, features=()):
+    if len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg")):
+        manifests, files = observe_project(paths[0], draft, features)
+    else:
+        manifests, files = [], observe_files(paths, draft)
+    for src in files.values():
+        rewrite(src)
+    files = files.copy()
+    for path in manifests:
+        src = Source(path, path.read_bytes().decode())
+        packages.manifest(src)
+        files[path] = src
+    return files, {path: src.apply() for path, src in files.items()}
+
+
+def current(vive, args, request=None):
+    run = subprocess.run([vive, *args], input=request, text=True, capture_output=True)
+    if run.returncode:
+        raise ValueError(run.stderr.strip() or run.stdout.strip() or
+                         f"{vive} exited with status {run.returncode}")
+    return json.loads(run.stdout)
+
+
+def check_files(vive, paths, files, result):
+    overlay = {str(path): text for path, text in result.items()}
+    for path, src in files.items():
+        request = dict(path=str(path), source=result[path], files=overlay)
+        if path in paths:
+            current(vive, ["request"], json.dumps(dict(request, operation="check")))
+        response = current(vive, ["request"], json.dumps(dict(request, operation="signature")))
+        compare_signatures(src, response["result"]["signatures"])
+
+
+def compare_signatures(src, signatures, prefix=""):
+    visible = {s["name"]: s for s in signatures if s["public"] and s["scope"] != "imported"}
+    module = None
+    for old in src.signatures:
+        if not old["public"] or old["scope"] != "local":
+            continue
+        name = prefix + old["name"]
+        new = visible.get(name)
+        site = old["declaration"]
+        pos = src.offset(site["line"], site["column"]) if site["file"] == str(src.path) else 0
+        if not new:
+            src.review(pos, f"the public declaration {name} is missing")
+            continue
+        if old["kind"] == "function":
+            module = module or values.Module(src.request({"operation": "migration"}), src.signatures)
+            params = []
+            for field in old["parameters"]:
+                mode = field["mode"]
+                ty = module.type(field["type"], mode, old["type_params"])
+                params.append(dict(field, type=ty, mode="read" if mode == "view" else mode))
+            result = module.type(old["success"][0]["type"], binders=old["type_params"])
+            old = dict(old, parameters=params, success=[{"name": "", "type": result}])
+        fields = ["type_params", "parameters", "success", "failure"]
+        if old["kind"] == "physical":
+            fields.append("frame")
+        for field in fields:
+            if old[field] != new.get(field):
+                src.review(pos, f"{name} changed {field} from {old[field]} to {new.get(field)}")
+
+
+def check_project(vive, path, files, result, features):
+    # Relative imports and sibling package paths keep their directory structure.
+    with tempfile.TemporaryDirectory(prefix="vive-migrate-") as tmp:
+        def stage(file):
+            return Path(tmp) / file.relative_to(file.anchor)
+
+        for file, text in result.items():
+            dest = stage(file)
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(text.encode())
+            if file.suffix == ".toml" and (contract := tomllib.loads(text)["package"].get("contract")):
+                old = (file.parent / contract).resolve()
+                dest = stage(old)
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                dest.write_bytes(old.read_bytes())
+        options = [arg for name in features for arg in ("--feature", name)]
+        current(vive, ["check", str(stage(path)), *options])
+        checked = {}
+        for file, src in files.items():
+            if file.suffix == ".toml":
+                continue
+            if src.manifest not in checked:
+                options = [arg for name in src.features for arg in ("--feature", name)]
+                report = current(vive, ["signature", str(stage(src.manifest)), *options])
+                checked[src.manifest] = report["signatures"]
+            compare_signatures(src, checked[src.manifest], src.module_prefix)
+
+
+def show_diff(path, source, output):
+    name = os.path.relpath(path)
+    for line in difflib.unified_diff(source.splitlines(keepends=True), output.splitlines(keepends=True),
+                                     fromfile="a/" + name, tofile="b/" + name):
+        sys.stdout.write(line)
+        if not line.endswith("\n"):
+            sys.stdout.write("\n\\ No newline at end of file\n")
+
+
+def main(argv, *, draft=None, vive=ROOT / "vive"):
+    parser = argparse.ArgumentParser(prog="vive migrate", description=__doc__)
+    parser.add_argument("paths", metavar="FILE|PROJECT", nargs="+", type=Path)
+    parser.add_argument("--feature", action="append", default=[], help="select a package feature")
+    parser.add_argument("--write", action="store_true",
+                        help="update files and their local dependencies after all checks succeed")
+    args = parser.parse_args(argv)
+    paths = [path.resolve() for path in args.paths]
+    try:
+        files, result = propose(paths, draft or observer(), args.feature)
+        changed = sorted(path for path in files if result[path] != files[path].text)
+        if not args.write:
+            for path in changed:
+                show_diff(path, files[path].text, result[path])
+        if not any(src.issues for src in files.values()):
+            if any(path.suffix == ".toml" for path in result):
+                check_project(vive, paths[0], files, result, args.feature)
+            else:
+                check_files(vive, paths, files, result)
+        issues = [reason for src in files.values() for reason in src.issues]
+        if issues:
+            raise ValueError("\n".join(dict.fromkeys(issues)))
+        if args.write:
+            for path in changed:
+                path.write_bytes(result[path].encode())
+            print(f"Updated {len(changed)} file" + ("." if len(changed) == 1 else "s."))
+    except (ValueError, OSError, subprocess.CalledProcessError) as err:
+        print(f"vive migrate: {err}", file=sys.stderr)
+        return 1
+    return 0

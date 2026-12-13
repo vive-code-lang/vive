@@ -31,7 +31,7 @@ private theorem exported (d : Proc) (h : Bool) : Public (Publication.mark h (Pub
 
 def Exported (u : Vive.Compiler.Package.Unit) := ∀ m ∈ u.members, Public m.signature
 
-theorem product_exports (done : Request.produce r prev f = .ok p) : Exported p.image := by
+theorem product_exports (done : Request.produce r prev = .ok p) : Exported p.image := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,publication⟩ := Publication.admitted done
   intro m mem
   obtain ⟨_,_,describes⟩ := publication.fromSource m mem
@@ -64,7 +64,7 @@ structure Context (c : Bodies) : Prop where
   headers : ∀ d ∈ c.program.procs, Public d
 
 theorem context (supplied : Supplied r) (ok : Request.prepare r = .ok j) : Context j.batch := by
-  obtain ⟨_,decls,valid⟩ := bound_records (binding ok [] plain)
+  obtain ⟨_,decls,valid⟩ := bound_records (binding ok [])
   refine ⟨?_,?_⟩
   · intro n
     rw [←Std.HashMap.get!_eq_getElem!]
@@ -141,8 +141,8 @@ theorem Matches.hits (ok : Matches prior current prev) (a : Context prior.batch)
     Other workers can be added, deleted and replaced freely. -/
 theorem typed_edit (h : History s prev) (supplied : Supplied s) (next : Supplied r)
     (before : s.prepare = .ok prior) (after : r.prepare = .ok curr)
-    (records : prior.batch.program.records = curr.batch.program.records) (keys : Matches prior curr prev) (f : Refine) :
-    (r.produce prev f).map result = (r.produce [] f).map result :=
-  local_edit h before after (keys.hits (context supplied before) (context next after) records) f
+    (records : prior.batch.program.records = curr.batch.program.records) (keys : Matches prior curr prev) :
+    (r.produce prev).map result = (r.produce []).map result :=
+  local_edit h before after (keys.hits (context supplied before) (context next after) records)
 
 end ViveProofs.Cost.Cache

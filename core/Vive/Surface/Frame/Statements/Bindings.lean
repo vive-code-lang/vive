@@ -138,6 +138,7 @@ def returns (site : Site) : Compile Unit := do
   expect ";"
   for (dst,tmp,moving) in writes do
     emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
+  closeTo 0 (arm.text == "err")
   emit site ["return",arm.text]
 
 /-- A word that is still in its original place at publication can be

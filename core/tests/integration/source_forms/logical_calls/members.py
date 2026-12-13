@@ -12,7 +12,7 @@ type Hidden<T> = Meter<T>
 pub sealed variant Reply = Missing | Found meter:Meter<word> derive forget
 pub opaque record Meter<T> read stamp:T secret:word=7 derive forget
 """)
-        source = """import "provider.vive"
+        source = """import "provider.vive" (query)
 pub fn caller(x:word) -> a b c:word
   state := query(x)?
   match state
@@ -33,7 +33,7 @@ static codes Tags =
   static for key in State
     {key}
 pub fn caller(n:word) -> tag a b:word
-  let choices:word[State.len] = [3 5]
+  choices:word[State.len] := [3 5]
   s := State.Up(n, 9)
   match s
     Down => return Tags::Down, choices[0], 0

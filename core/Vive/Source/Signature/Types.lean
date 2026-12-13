@@ -87,8 +87,8 @@ structure Signature where
   spawn? : Option Bool := none
   deriving Repr, Inhabited
 
-def Signature.spawnBound (s : Signature) (isPrivate : Bool) : Option Bool :=
-  if isPrivate then s.spawn? else some (s.spawn?.getD false)
+def spawnPermission (isPrivate : Bool) (bound : Option Bool) :=
+  if isPrivate then bound else some (bound.getD false)
 
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f

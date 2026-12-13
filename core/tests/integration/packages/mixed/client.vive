@@ -1,4 +1,4 @@
-proc accept in input:bytes val index:word answer?:word ok = answer err =
-  call packet.valid input index answer ?
+pub proc accept in input:bytes val index:word answer?:bool ok = answer err =
+  call valid input index answer ?
   return ok
 end

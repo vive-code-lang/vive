@@ -39,13 +39,13 @@ private theorem payload (h : Payload wd d xs) : ∀ ws ∈ present d, Row ws := 
   obtain ⟨_,entry⟩ := row.member included
   exact value entry
 
-theorem Rules.typed (r : Rules g) (t : Typed path d p) : Block g d.header.words (present d) := by
+theorem Rules.typed (r : Rules g) (t : Typed path d p) : Block g (Vive.Source.sourceHeader d.header.words) (present d) := by
   obtain ⟨n,wd,form,_,read,_⟩ := t
   obtain ⟨_,contents,_⟩ := Physical.Tables.Offsets.payload_iff.mp read
   exact ⟨r.header_iff.mpr (simple form),payload contents⟩
 
 theorem Rules.offsets (r : Rules g) (h : Has d n wd idx iw) (out : Physical.Tables.Offsets.Published path d n wd idx iw ps) :
-    Block g d.header.words (present d) := by
+    Block g (Vive.Source.sourceHeader d.header.words) (present d) := by
   obtain ⟨_,content,_⟩ := out
   exact ⟨r.header_iff.mpr (companion h),payload content⟩
 

@@ -29,8 +29,8 @@ theorem parsed (ran : packageDeclarations modules hs = .ok (s,headers)) (member 
   cases done
   exact CoreSyntax.Linked.names ok member
 
-theorem before (origins edits) (src : Program)
-    (own : Public (admissionProgram src origins edits).procs d) : Public src.procs d := by
+theorem before (origins) (src : Program)
+    (own : Public (admissionProgram src origins).procs d) : Public src.procs d := by
   unfold admissionProgram at own
   split at own
   · exact own
@@ -44,14 +44,14 @@ private theorem spelled (spell : ∀ d ∈ xs, Name d.name) (own : Public xs d) 
   exact spell src mem
 
 theorem prepared (source : packageDeclarations modules hs = .ok (src,headers))
-    (bound_ : bindBodies (preparedSource src.program dep symbols origins edits) false env (some memo) = .ok b)
+    (bound_ : bindBodies (preparedSource src.program dep symbols origins) false env (some memo) = .ok b)
     (hit : d ∈ b.locals) :
     Assigned src.program.procs d ∧ Valid d := by
   have checked := (Admission.bound_records bound_).2.2
   have form := Check.decl_header (Check.local_decl (Check.declaration_local checked hit)).1
   rcases local_names bound_ hit with private_ | ⟨public_,named⟩
   · exact ⟨.inl private_,.inl private_,form⟩
-  obtain ⟨_,mem,priv,pos⟩ := before origins edits (bindData (bindDisposers src.program dep.records) symbols) named
+  obtain ⟨_,mem,priv,pos⟩ := before origins (bindData (bindDisposers src.program dep.records) symbols) named
   obtain ⟨decl,here,_,rfl⟩ := Publication.data_source mem
   rw [Publication.bound_procs] at here
   have own : Public src.program.procs d := ⟨decl,here,priv,pos⟩
@@ -61,7 +61,6 @@ private theorem retained (run : Cost.Cache.rows c locals memo = .ok rows) (mem :
     r.member.signature ∈ locals := by
   obtain ⟨⟨d,body⟩,source,done⟩ := mapM_produced run mem
   change c.cached memo d body = .ok r at done
-  obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   cases done
@@ -89,8 +88,8 @@ private theorem advertised (h : Typing.Signature.Header d) : Typing.Signature.He
     exact h.exits
 
 /-- The effective name and visibility of every advertised member.
-    The signature is checked for all refinement hooks and memo inputs. -/
-theorem published (ran : admit id_ modules deps old origins hidden refine_ edits symbols = .ok product) :
+    The signature is checked for all memo inputs. -/
+theorem published (ran : admit id_ modules deps old origins hidden symbols = .ok product) :
     ∃ dep src hs, coalesce deps = .ok dep ∧ packageDeclarations modules dep.headers = .ok (src,hs) ∧
       ∀ m ∈ product.image.members, Exposed src.program.procs hidden m.signature ∧ Valid m.signature := by
   obtain ⟨dep,src,hs,env,s,graph,merged,read,_,_,ok,names⟩ := Publication.admitted ran

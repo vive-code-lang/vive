@@ -13,7 +13,7 @@ open Cost.Cache (Request Job Saved)
 open Diagnostics.Cache (key)
 
 def Original (saved : Std.HashMap String Vive.Compiler.Package.Previous) (batch : Admission.Bodies) (row : OutputRow) :=
-  ∃ b q hidden, Except.ok b ∈ batch.resolved ∧ Physical batch b q ∧
+  ∃ b q hidden, Except.ok b ∈ batch.resolved ∧ Cost.Cache.Source batch b q ∧
     row.entry.1 = q.decl.name ∧ row.entry.2.toSavedFrame = Packages.Memo.frame q ∧
     row.entry.2.key.encode = (InputKey.logical (key batch b)).compress ∧
     row.worker.body = some (Body.pack (Publication.markBody hidden q)) ∧
@@ -47,7 +47,7 @@ private theorem hit {p : Product} {xs : List Admission.Row} (unique : (xs.map Pa
 /-- Each emitted line belongs to a specific input of the public
     source producer, still available even when its older body is used. -/
 theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
-    (keeps : Preserves f) (decl : Packages.Memo.Refines f) (run : r.produce c.previous.toList f = .ok product) :
+    (run : r.produce c.previous.toList = .ok product) :
     ∃ j, r.prepare = .ok j ∧ ∀ x ∈ publication product c inc,
       Original (.ofList c.previous.toList) j.batch x := by
   obtain ⟨u,merged,more⟩ := Result.bind_ok run
@@ -55,14 +55,14 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := Cost.Cache.prepared_rows safe
-  let prog := preparedSource source_.program u r.dataSymbols r.origins r.edits
+  let prog := preparedSource source_.program u r.dataSymbols r.origins
   let saved := Cost.Cache.savedRows c.previous.toList r.memoRecords prog.records
   let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.identity {} Cost.Cache.plain)); return Job.mk r.identity prog env b r.memoRecords) = _
+    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.identity {})); return Job.mk r.identity prog env b r.memoRecords) = _
     rw [Cost.Cache.binds] at bound
     rw [bound]; rfl
   obtain ⟨describe,ok,rest⟩ := Result.bind_ok done
@@ -72,7 +72,7 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   have frames : product.cache = s.rows.map (cacheEntry saved) := by cases finished; rfl
   have bodies : product.image.members = s.rows.map print := by cases finished; rfl
   have flags : product.reused = (s.rows.filter (·.reused)).map Packages.Memo.identityOf := by cases finished; rfl
-  have ordered := (Packages.Memo.issued decl _ _).checked safe
+  have ordered := (Packages.Memo.issued _ _).checked safe
   have unique : (s.rows.map Packages.Memo.identityOf).Nodup := by
     have seen := ordered.unique
     simp only [Packages.Memo.headers,Packages.Memo.localHeaders,List.map_append,List.map_map] at seen
@@ -89,7 +89,7 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   cases read_ with
   | error _ => contradiction
   | ok raw =>
-    obtain ⟨keys,phys⟩ := cached keeps row
+    obtain ⟨keys,phys⟩ := Cost.Cache.row_source row
     have bytes := encoded (stored fixed_) row
     have input : v.inputs.decl.name = v.member.checked.decl.name := by rw [keys,phys.decl];rfl
     refine ⟨raw,v.member.checked,r.hidden.contains v.member.signature.name,source,phys,?_,?_,?_,?_,?_⟩

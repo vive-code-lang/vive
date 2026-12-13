@@ -32,7 +32,7 @@ private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token
 
 /-- Use the same header boundary for context, inspection and body edits. -/
 def inlineMarker? (tokens : Array Token) : Option Token := do
-  let i ← Frame.Logical.bodyMarker? tokens true
+  let i ← Frame.Logical.bodyMarker? tokens
   tokens[i]?
 
 /-- For a braced frame keep visibility modifiers, which precede the
@@ -70,7 +70,9 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
     unless ["fn","proc","implements"].contains head.text do continue
     let mut body := chars.starts[i+1]?.getD (last i)
     let mut stop := last i
-    if head.text == "fn" then
+    let structured := head.text == "fn" || Source.structuredProc lines[i]!.toSubstring ||
+      (head.text == "implements" && row[2]?.any (·.text == "("))
+    if structured then
       let mut indented := false
       for j in [i+1:lines.size] do
         if rows[j]!.isEmpty then continue
@@ -86,7 +88,7 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
           break
     if stop ≥ body then
       -- prepareHeader drops pub before recording the site. Keep it in the editable text.
-      let site := if t.text == "pub" then head else t
+      let site := if structured && t.text == "pub" then row[1]! else t
       ranges := ranges.insert (i+1,site.column) {name := name.text,start := chars.starts[i]!,body,stop}
   return ranges
 

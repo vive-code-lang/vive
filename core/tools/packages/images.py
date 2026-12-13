@@ -226,16 +226,6 @@ class Images:
                 paths[full] = str(path)
             return paths[full]
 
-    def contract_query(self, pkg, entry):
-        header = self.header(pkg)
-        image = physical_unit(header)
-        # Source members have passed admission. Let Core decode every archive
-        # member so it can diagnose missing metadata before selecting a name.
-        if entry is not None and not pkg.binary:
-            image["members"] = [m for m in image["members"]
-                                if entry in (m["signature"]["name"], m["signature"]["sourceName"])]
-        return dict(image=image, logical=header.get("logical", {}), entry=entry)
-
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
 

@@ -10,9 +10,7 @@ open Vive.Core Admission
 open Vive.Compiler.Package (Previous packageMemo)
 open Diagnostics.Cache (key restored obtainProc)
 
-def plain : Refine := fun q _ => .ok q
-
-def selected (saved : Saved) (c : Bodies) (b : Body) := (restored c (packageMemo "" saved plain) b).isSome
+def selected (saved : Saved) (c : Bodies) (b : Body) := (restored c (packageMemo "" saved) b).isSome
 
 def Recorded (c : Bodies) (b : Body) (old : Previous) :=
   ∃ fresh, c.admit b (c.plan b) = .ok fresh ∧ retained old = payload fresh
@@ -22,26 +20,19 @@ def Recorded (c : Bodies) (b : Body) (old : Previous) :=
 def Genuine (c : Bodies) (saved : Saved) (read_ : Result Body) :=
   ∀ b, read_ = .ok b → selected saved c b → ∀ old, saved.frames[b.decl.name]? = some old → Recorded c b old
 
-theorem cold (c b identity f) : restored c (packageMemo identity {} f) b = none := by
+theorem cold (c b identity) : restored c (packageMemo identity {}) b = none := by
   unfold restored packageMemo
   simp
 
-theorem memo_nil (name source records f) :
-    packageMemo name (savedRows [] source records) f = packageMemo name {} f := by
+theorem memo_nil (name source records) :
+    packageMemo name (savedRows [] source records) = packageMemo name {} := by
   simp [packageMemo,savedRows,Vive.Compiler.Package.MemoSnapshot.openRows,Std.HashMap.ofList_nil]
 
-def refined (c : Bodies) (saved : Saved) (f : Refine) (b : Body) :=
-  (obtainProc c (packageMemo "" saved f) b).bind fun q => f q c.withoutErr
-
-private theorem fresh (c b f) :
-    refined c {} f b = (c.admit b (c.plan b)).bind (fun q => f q c.withoutErr) := by
-  unfold refined obtainProc; rw [cold]; rfl
-
-theorem authentic (h : Genuine c saved (.ok b)) (hit : restored c (packageMemo identity saved f) b = some q) :
+theorem authentic (h : Genuine c saved (.ok b)) (hit : restored c (packageMemo identity saved) b = some q) :
     c.admit b (c.plan b) = .ok q := by
-  obtain ⟨old,idx,rebuild⟩ := restore_source (identity := identity) (f := f) hit
+  obtain ⟨old,idx,rebuild⟩ := restore_source (identity := identity) hit
   have yes : selected saved c b := by
-    change (restored c (packageMemo identity saved f) b).isSome
+    change (restored c (packageMemo identity saved) b).isSome
     rw [hit]
     rfl
   obtain ⟨new,checked,same⟩ := h b rfl yes old idx
@@ -49,14 +40,11 @@ theorem authentic (h : Genuine c saved (.ok b)) (hit : restored c (packageMemo i
   exact checked
 
 theorem obtained (h : Genuine c saved (.ok b)) :
-    obtainProc c (packageMemo identity saved f) b = c.admit b (c.plan b) := by
+    obtainProc c (packageMemo identity saved) b = c.admit b (c.plan b) := by
   unfold obtainProc
-  cases hit : restored c (packageMemo identity saved f) b with
+  cases hit : restored c (packageMemo identity saved) b with
   | none => rfl
-  | some old => exact (authentic h (identity := identity) (f := f) hit).symm
-
-theorem refinement (h : Genuine c saved (.ok b)) : refined c saved f b = refined c {} f b := by
-  rw [fresh,refined,obtained h]
+  | some old => exact (authentic h (identity := identity) hit).symm
 
 /-- Erase the bit recording whether a check was reused. -/
 def report (r : Row) := {r with reused := false}
@@ -65,28 +53,41 @@ private def row (c : Bodies) (d : Proc) (b : Body) (q : CheckedProc) (hit : Bool
   ⟨⟨d,q,c.withoutErr.contains d.name⟩,key c b,hit⟩
 
 theorem issued (c : Bodies) (b : Body) :
-    c.cached (packageMemo identity saved f) d (.ok b) =
-      (refined c saved f b).map (fun q => row c d b q (selected saved c b)) := by
+    c.cached (packageMemo identity saved) d (.ok b) =
+      (obtainProc c (packageMemo identity saved) b).map (fun q => row c d b q (selected saved c b)) := by
   change (do
-    let q ← obtainProc c (packageMemo "" saved f) b
-    let body ← f q c.withoutErr
-    return row c d b body (selected saved c b)) = _
-  unfold refined
-  cases obtainProc c (packageMemo "" saved f) b with
-  | error _ => rfl
-  | ok p => simp only [bind,Except.bind]; cases f p c.withoutErr <;> rfl
+    let q ← obtainProc c (packageMemo identity saved) b
+    return row c d b q (selected saved c b)) = _
+  cases obtainProc c (packageMemo identity saved) b <;> rfl
+
+/-- Reuse restores frame data. The declaration and graph come from the current source. -/
+theorem row_source {c : Bodies} (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) :
+    r.inputs = key c b ∧ Source c b r.member.checked := by
+  rw [issued] at got
+  cases h : obtainProc c (packageMemo label saved) b <;> rw [h] at got
+  · contradiction
+  cases Except.ok.inj got
+  refine ⟨rfl,?_⟩
+  unfold obtainProc at h
+  cases old : restored c (packageMemo label saved) b <;> rw [old] at h
+  · exact source h
+  cases h
+  obtain ⟨_,_,rfl⟩ := restore_source old
+  exact ⟨rfl,rfl,rfl⟩
 
 private theorem examine (c : Bodies) (b : Body) :
-    (c.cached (packageMemo identity saved f) d (.ok b)).map report =
-      (refined c saved f b).map (fun q => row c d b q false) := by
-  rw [issued]; cases refined c saved f b <;> rfl
+    (c.cached (packageMemo identity saved) d (.ok b)).map report =
+      (obtainProc c (packageMemo identity saved) b).map (fun q => row c d b q false) := by
+  rw [issued]; cases obtainProc c (packageMemo identity saved) b <;> rfl
 
 theorem transparent (h : Genuine c saved body) :
-    (c.cached (packageMemo identity saved f) d body).map report =
-      (c.cached (packageMemo identity {} f) d body).map report := by
+    (c.cached (packageMemo identity saved) d body).map report =
+      (c.cached (packageMemo identity {}) d body).map report := by
   cases body with
   | error msg => simp only [Bodies.cached,bind,Except.bind]
-  | ok b => rw [examine,examine,refinement h]
+  | ok b =>
+    rw [examine,examine,obtained h]
+    simp [obtainProc,cold]
 
 def rows (c : Bodies) (locals : List Proc) (memo : Memo) :=
   (locals.zip c.resolved).mapM (fun (d,b) => c.cached memo d b)
@@ -112,8 +113,8 @@ private theorem map_all {get fresh : α → Result β} {xs : List α} {see : β 
     rw [mapped,mapped,head,ih tail]
 
 theorem batch (h : Authentic c locals saved) :
-    (rows c locals (packageMemo identity saved f)).map (List.map report) =
-      (rows c locals (packageMemo identity {} f)).map (List.map report) := by
+    (rows c locals (packageMemo identity saved)).map (List.map report) =
+      (rows c locals (packageMemo identity {})).map (List.map report) := by
   apply map_all
   rintro ⟨d,b⟩ m
   exact transparent (h _ m)
@@ -132,8 +133,8 @@ private theorem check_eq (c : Bodies) (memo : Memo) :
   | ok rs => simp [assemble,Except.bind,Except.map,observed,List.map_map,report,Function.comp_def]
 
 theorem checked (h : Authentic c locals saved) :
-    (c.check locals (some (packageMemo identity saved f)) excluded).map observed =
-      (c.check locals (some (packageMemo identity {} f)) excluded).map observed := by
+    (c.check locals (some (packageMemo identity saved)) excluded).map observed =
+      (c.check locals (some (packageMemo identity {})) excluded).map observed := by
   rw [check_eq,check_eq,batch h]
 
 end ViveProofs.Cost.Cache

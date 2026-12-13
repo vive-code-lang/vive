@@ -27,11 +27,11 @@ theorem NamedResults.valid (h : NamedResults stop types s ps t) :
   · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
 
 def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ ty, TypeWord [",","!","=","=>","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
+  ∃ ty, TypeWord [",","!","=","<body>","=>","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
 
 def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = ":" then TypedResult (advance s) ps t
-  else if (token s).text = "->" then NamedResults ["!","=","=>","<eof>"] types (advance s) ps t
+  else if (token s).text = "->" then NamedResults ["!","=","<body>","=>","<eof>"] types (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
@@ -62,7 +62,7 @@ theorem Results.valid (h : Results ty s ps t) :
   · rw [←h.1]; simp
 
 def ErrorGroup (types : ExitTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
-  ∃ ns u, Names ["!","=","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["!","=","=>","<eof>"] u ty v ∧
+  ∃ ns u, Names ["!","=","<body>","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["!","=","<body>","=>","<eof>"] u ty v ∧
     failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
 theorem errorGroup_iff : Reads (failureGroup types outs) s ps t ↔ ErrorGroup types outs s ps t := by
@@ -87,7 +87,7 @@ theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, Gram
   obtain ⟨n,mem,rfl⟩ := List.mem_map.mp hx
   exact ns.valid n mem
 
-def moreError (s : Cursor) := (token s).text ≠ "!" ∧ (token s).text ≠ "=" ∧ (token s).text ≠ "=>" ∧ (token s).text ≠ "<eof>"
+def moreError (s : Cursor) := (token s).text ≠ "!" ∧ (token s).text ≠ "=" ∧ (token s).text ≠ "<body>" ∧ (token s).text ≠ "=>" ∧ (token s).text ≠ "<eof>"
 
 def refusalMarker (s : Cursor) := (token s).text = "!" ∧ (token s 1).text ≠ "{"
 

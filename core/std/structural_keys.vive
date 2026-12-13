@@ -1,9 +1,9 @@
-imports splitmix64
+import splitmix64 (SplitMix64)
 places: word
 
 # FNV-1a consumes whole words. Apply SplitMix64 once at the end.
 pub codes Fnv64 = Offset=14695981039346656037 Prime=1099511628211
-pub fragment FoldWord state value
+pub fragment FoldWord place state value
   state ^= value
   state *%= Fnv64::Prime
 
@@ -30,7 +30,7 @@ pub fn equal_word(left right)
 pub fn compare_word left right edit order
   value.cmp order left right
 
-fragment WidePair a b x y
+fragment WidePair syntax a syntax b x y
   let a b
   u8.to_word a x
   u8.to_word b y
@@ -48,11 +48,11 @@ pub fn compare_u8 edit left right:u8 edit order
   expand WidePair a b left right
   value.cmp order a b
 
-fragment Read_word value key
+fragment Read_word syntax value syntax key
   let value
   dup value key
 
-fragment Read_u8 value key local byte
+fragment Read_u8 syntax value syntax key local byte
   let byte:u8, value
   dup byte key
   u8.to_word value byte

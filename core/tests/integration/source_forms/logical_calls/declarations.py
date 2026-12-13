@@ -13,6 +13,39 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_declaration_after_physical_block(self):
+        self.source.write_text("""  # Indented comments leave the next header at top level.
+pub proc answer in result?:word ok = result err =
+  set result 42
+  return ok
+end
+  private record Stray field:word
+""")
+        self.assert_rejected([VIVE, "check", self.source], "caller.vive:6", "column 1")
+
+    def test_defaults_before_required_places(self):
+        rates = """signature Rate(base:word, fee:u8=3)
+fn add(..cost:Rate, edit total:word, factor:u8=2)
+  total +%= (cost.base +% word(cost.fee)) *% word(factor)
+"""
+        self.source.write_text(rates)
+        call = self.signature("add")["calls"][0]["text"]
+        source = rates + f"""fn client(..cost:Rate, edit total:word)
+  {call}
+pub fn caller(seed:word) -> a b c:word
+  a = 0
+  add(seed, total: edit a)?
+  b = 1
+  add(seed, 0, edit b)?
+  c = 2
+  client(seed, 9, edit c)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (16, 11, 18)
+        self.check_framed()
+        self.source.write_text(source.replace("add(seed, 0, edit b)", "add(seed, 0)"))
+        self.assert_rejected([VIVE, "check", self.source], "missing required input 'total'")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
@@ -20,54 +53,80 @@ pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
 
+    def test_import_emitted_product_defaults(self):
+        self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
+pub opaque record Counter read n:word derive forget zero(n: 7)
+pub fn __vive_empty_Counter():word => 40
+pub fn sample(n:word):word
+  t := Stats(n)
+  c:Counter := ..0
+  return t.x + t.y + c.n
+""")
+        target = self.work / "roundtrip.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "sample", "-o", target],
+                       check=True)
+        fn = self.export("""import "roundtrip.vive" (Stats, Counter, __vive_empty_Counter)
+pub fn caller(n:word) -> a b c:word
+  t := Stats(n)
+  z:Counter := ..0
+  let bias:word
+  invoke __vive_empty_Counter(bias)?
+  return t.x, t.y, z.n + bias
+""", [WORD])
+        assert observe(fn, 41) == (41, 2, 47)
+        self.source.write_text(self.source.read_text().replace(
+            "z:Counter := ..0", "let z:Counter\n  invoke __vive_empty_Counter_(z)?"))
+        self.assert_rejected([VIVE, "check", self.source], "private to its module")
+
     def test_type_limits_fill_omitted_inputs_and_fields(self):
-        source = """struct Meter initial:word=u16.max
-private fn step n:word = u8.max -> word => n
-fn caller() -> a b c:word
+        source = """record Meter repr C initial:word=u16.max derive copy forget
+fn step(n:word=u8.max):word => n
+pub fn caller() -> a b c:word
   meter := Meter()
   return step()?, step(3)?, meter.initial
 """
         assert observe(self.export(source, [])) == (255, 3, 65535)
 
     def test_named_inline_result_defaults(self):
-        source = """signature Stats n:word -> first second:word, limit:word=u8.max
-fn caller:Stats => n, n +% 1
+        source = """signature Stats n:word -> first:word, second:word=8, limit:word=u8.max
+pub fn caller:Stats => n, n +% 1
 """
         assert observe(self.export(source, [WORD]), 2**64 - 1) == (2**64 - 1, 0, 255)
         self.check_framed()
+        assert observe(self.export(source.replace("=> n, n +% 1", "=> n"), [WORD]), 3) == (3, 8, 255)
 
     def test_edit_defaults(self):
         source = """places: word
-struct Counter count
+record Counter repr C count derive copy forget
 signature edit: state:Counter step:word
 signature Seed(value:word) -> step
 signature: edit other:u32
 
-private fn initial: Seed = value
-private fn byte(edit) -> :word = word(edit)
+fn initial: Seed => value
+fn byte(edit):word => word(edit)
 
-fn advance ..state step
+pub fn advance ..state step
   count += step
   step += 1
-private fn read_count state:Counter => state.count
-private fn advance_from val step => step
-private fn consume take state =>
+fn read_count(state:Counter):word => state.count
+fn advance_from(val step):word => step
+fn consume(take state):word
   using state
   return state.count
 
-fn caller n -> a b c
+pub fn caller n -> a b c
   state := Counter(n)
-  step = initial(byte(3)?)?
+  step := initial(byte(3)?)?
   advance(edit state, edit step)?
-  current = read_count(state)?
-  last = advance_from(step)?
+  current := read_count(state)?
+  last := advance_from(step)?
   return consume(move state)?, current, last
 """
         fn = self.export(source, [WORD])
         self.check_framed()
         assert observe(fn, 14) == (17, 17, 4)
         signature = self.signature("advance")
-        assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)"
+        assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)?"
         for old, new, diagnostic in (
             ("advance(edit state", "advance(state", "declares 'edit state:Counter'"),
             ("advance ..state step", "advance ..state step:word", "requires an edit parameter"),
@@ -80,22 +139,22 @@ fn caller n -> a b c
         source = """places: word
 signature Region src:view<word> i, edit dst:mutview<word>
 
-private fn bump edit dst:mutview<word>, i, src:view<word> =>
+fn bump(edit dst:mutview<word>, i, src:view<word>):word
   dst[i] += src[0]
   return dst[i]
 
-private fn current dst:mutview<word>, i => dst[i]
+fn current(dst:mutview<word>, i):word => dst[i]
 
-private fn pair ..a:Region ..b:Region =>
-  let update = fn() -> n
+fn pair(..a:Region, ..b:Region):word
+  update := fn() -> n
     return bump(..a, i: 0)?
-  before = update()?
-  after = bump(..b)?
+  before := update()?
+  after := bump(..b)?
   return before + after
 
-fn caller ..left:Region ..right:Region -> total first second
-  x = pair(..left, ..right)?
-  y = current(..left, i: 0)?
+pub fn caller ..left:Region ..right:Region -> total first second
+  x := pair(..left, ..right)?
+  y := current(..left, i: 0)?
   return x y, right.dst[right.i]
 """
         region = [OUT, c.c_size_t, WORD, OUT, c.c_size_t]
@@ -114,8 +173,8 @@ fn caller ..left:Region ..right:Region -> total first second
 signature One c
 signature Two b_c
 signature Pair ..a_b:One ..a:Two
-struct Names a_b a
-fn caller ..Pair a_b_c -> x y z
+record Names repr C a_b a derive copy forget
+pub fn caller ..Pair a_b_c -> x y z
   row := Names(..0, a_b: a_b.c, a: a.b_c)
   return row.a_b row.a a_b_c
 """, [WORD] * 3)
@@ -123,24 +182,24 @@ fn caller ..Pair a_b_c -> x y z
         assert observe(caller, 7, 8, 9) == (7, 8, 9)
 
         anchored = """places: word
-private record Position anchored bytes read index:word
-private record Pair paired x y x:Position y:Position
+opaque record Position anchored bytes read index:word
+opaque record Pair paired x y x:Position y:Position
 signature Row data:bytes spot:Position@data
-private fn place_at data:bytes i -> spot:Position@data
-  at = i
+fn place_at data:bytes i -> spot:Position@data
+  at := i
   pack spot at
-private fn compare ..a:Row ..b:Row -> choice:Position@a.data
-  let pick = fn(..a:Row) -> selected:Position@a.data
-    index = if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
+fn compare ..a:Row ..b:Row -> choice:Position@a.data
+  pick := fn(..a:Row) -> selected:Position@a.data
+    index := if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
     pack selected index
   return pick(..a)?
-private fn pair ..a:Row ..b:Row -> both:Pair@a.data&b.data
-  let merge = fn(..a:Row) -> selected:Pair@a.data&b.data
+fn pair ..a:Row ..b:Row -> both:Pair@a.data&b.data
+  merge := fn(..a:Row) -> selected:Pair@a.data&b.data
     using on fail pa := place_at(a.data a.spot.index)?
     pb := place_at(b.data b.spot.index)?
     pack selected pa pb
   return merge(..a)?
-fn caller src:bytes peer:bytes -> x y z
+pub fn caller src:bytes peer:bytes -> x y z
   using here := place_at(src 1)?
   using there := place_at(peer 0)?
   using p := compare(src here peer there)?
@@ -154,15 +213,15 @@ fn caller src:bytes peer:bytes -> x y z
         info = self.signature("compare")
         assert info["parameters"][-1] == {"name": "b.spot", "mode": "read", "type": "Position@b.data"}
         assert info["success"][0]["type"] == "Position@a.data"
-        assert info["calls"][0]["text"] == "choice = compare(..a, ..b)"
+        assert info["calls"][0]["text"] == "choice := compare(..a, ..b)?"
 
         borrowed = """type View = bytes
 signature Input data:View
-private fn partial ..row:Input -> left right:View
+fn partial ..row:Input -> left right:View
   left = row.data[0,1]
   using on fail left
   right = row.data[1,2]
-fn caller src:bytes -> x y z:word
+pub fn caller src:bytes -> x y z:word
   a, b := partial(src)?
   return a[0], b[0], b[1]
 """
@@ -175,7 +234,7 @@ fn caller src:bytes -> x y z:word
         bad = self.work / "bad.vive"
         for text, why in [
             (source.replace("pair(..left, ..right)", "pair(..left, ..left)"), "duplicate slot in call"),
-            (source.replace("  x = pair", "  left = 0\n  x = pair"), "select or forward"),
+            (source.replace("  x := pair", "  left = 0\n  x := pair"), "select or forward"),
             (source.replace("caller ..left:Region", "caller left ..left:Region"), "duplicate input name"),
             (source.replace("caller ..left:Region", "caller ..left:Region left"), "duplicate input name"),
             (borrowed.replace("data:View", "data other:View").replace("partial(src)", "partial(src, src)"),
@@ -208,19 +267,56 @@ pub fn caller n -> count echoed err
         assert observe(fn, 100) == (100, 100, 100)
         assert observe(fn, 256) == (0, 256, 27)
 
+    def test_shared_masks_stage_writes_and_close_resources(self):
+        source = """signature Exchange(a:u8, b:u8, val n:word) ok(=) err(=)
+proc exchange:Exchange
+  using scratch:slots<word> := ..0
+  if n == 0
+    return err(a = 7)
+  return ok(a = b, b = u8(n)?)
+
+pub fn caller(n:word) -> x y flag:word
+  a:u8 := 11
+  b:u8 := 12
+  if try invoke exchange(a, b, n)
+    return word(a), word(b), 1
+  return word(a), word(b), 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (12, 5, 1)
+        assert observe(fn, 0) == (7, 12, 0)
+        assert observe(fn, 256) == (11, 12, 0)
+
+    def test_interleaved_result_and_returned_take(self):
+        source = """signature Exchange(?out:word, take old:word, add:word) -> out old ! old
+proc exchange:Exchange
+  if add == 0 fail old
+  return old +% add, old
+
+pub fn caller(seed:word) -> old incremented ok:word
+  old = 9
+  invoke exchange(incremented, old, seed) else refused
+  return old, incremented, 1
+  refused:
+  return old, 0, 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (9, 14, 1)
+        assert observe(fn, 0) == (9, 0, 0)
+
     def test_anonymous_results(self):
         source = """places: u32
 signature Input result
-signature Classify ..Input -> word ! code:word
-private fn keep ..Input => result
-private fn echo result =>
+signature Classify(..Input):word ! code:word
+fn keep(..Input):u32 => result
+fn echo(result):u32
   return keep(..)?
-private fn classify: Classify
-  if !result fail 27
+fn classify: Classify
+  if result == 0 fail 27
   return word(result)
-fn caller n -> a b c:word
+pub fn caller n -> a b c:word
   result := echo(n)?
-  if try classify(.., answer, reason)
+  if try invoke classify(.., answer, reason)
     return word(result), answer, 1
   return word(result), reason, 0
 """
@@ -229,13 +325,13 @@ fn caller n -> a b c:word
         assert observe(fn, 0) == (0, 27, 0)
         assert observe(fn, 0xffffffff) == (0xffffffff, 0xffffffff, 1)
         example = self.signature("keep")["calls"][0]["text"]
-        assert example == "result_ = keep(result)", example
+        assert example == "result_ := keep(result)?", example
         bad = self.work / "bad.vive"
         for old, new, diagnostic in (
             (".., answer, reason", ".., reason", "anonymous result positionally"),
             (".., answer, reason", ".., answer: answer, reason", "anonymous result positionally"),
             ("signature Input result", "signature Input result => result", "signature cannot have a body"),
-            ("keep ..Input", "keep: Input", "expected 0 return values"),
+            ("keep(..Input):u32", "keep: Input", "expected 0 return values"),
         ):
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], diagnostic)
@@ -249,11 +345,11 @@ fn caller n -> a b c:word
     def test_forwarded_scope(self):
         # A nested function can need a hidden capture when its argument shadows the root.
         source = """places: word
-private fn change(edit _frame0)
+fn change(edit _frame0)
   _frame0 = 5
-fn caller(val x) -> v
+pub fn caller(val x) -> v
   place original = x
-  let read = fn(x) -> n
+  read := fn(x) -> n
     change(..)?
     return original + x
   return read(2)?
@@ -272,12 +368,12 @@ fn caller(val x) -> v
         path = self.source
         path.write_text("""places: word
 record Item _frame0 __vive_0:word derive copy forget
-private fn claim(n) -> _frame0 __vive_0 = n, n
-private fn read_value(val item:Item) -> k
+fn claim(n) -> _frame0 __vive_0 => n, n
+fn read_value(val item:Item) -> k
   using fixed:word := 3
     with edit item as ..
       k = fixed
-fn caller(n) -> result
+pub fn caller(n) -> result
   let item:Item
   let ..item
   invoke claim(..)?
@@ -291,19 +387,20 @@ fn caller(n) -> result
         # Both branches share a private place. A lexical shadow ends before
         # the tuple reads that place and a field of another private value.
         fn = self.export("""places: word
-struct Field width
-private successor x => x + 1
-fragment Measure x a b local {width} row extra
+record Field repr C width derive copy forget
+fn successor(x):word => x + 1
+fragment Measure(x, place a, place b) local {width} row extra
   row := Field(0)
   clz row.width x
   ctz {width} x
-  if x then invoke successor {width} extra ?
+  let extra:word
+  if x != 0 then invoke successor {width} extra ?
   else {width} = extra = 0
-  if x
+  if x != 0
     extra := 2
     guard extra == 2
   a b = successor(each [row.width extra])?
-fn caller extra -> first second original
+pub fn caller extra -> first second original
   expand Measure extra first second
   return first, second, extra
 """, [WORD])
@@ -314,67 +411,61 @@ fn caller extra -> first second original
         # Restricted calls must select the lexical swap and its captures.
         # Inside it, the two private functions use different saved places.
         path.write_text("""places: word
-private fn swap()
+fn swap()
   return
-fragment Read src dst
+fragment Read(src, place dst)
   dst = src
-fragment Exchange x y local {saved} spare restore
+fragment Exchange(place x, place y) local {saved} spare restore
   static expand i src in [0 x, 1 y]
     {saved}{i} := src
-  let spare = fn => {saved}1
-  let restore = fn()
-    guard {saved}0
+  spare := fn => {saved}1
+  restore := fn()
+    guard {saved}0 != 0
     expand Read {saved}0 y
     x = spare()?
   if !try restore()
     x y = 7 11
-fn caller value -> result
-  first spare = value 7
-  let swap = fn()
+pub fn caller value -> result
+  first spare := value 7
+  swap := fn()
     expand Exchange first spare
-  isolated swap()?
+  isolated invoke swap()?
   guard first == 7
-  permit[] swap()?
+  permit[] invoke swap()?
   return first
 """)
         for seed, expected in [(0, 11), (3, 3)]:
             result = subprocess.check_output([VIVE, "run", path, "caller", str(seed)])
             assert json.loads(result) == {"status": "ok", "result": expected}
         self.check_framed()
-        path.write_text("""proc risky in val x:word ok = err =
-  fault
-end
-private fn swap()
+        path.write_text("""fn risky(val x:word)
+  fault()
+fn swap()
   return
-fn caller x:word
-  let swap = fn()
-    risky(x)?
-  isolated swap()?
+pub fn caller x:word
+  swap := fn()
+    invoke risky(x)?
+  isolated invoke swap()?
 """)
         self.assert_rejected([VIVE, "check", path], "reachable fault")
 
-        # Inside a physical block only the marked occurrence is private.
-        path.write_text("""fragment Bump(slot, n) local {value}
-  let {value}:word;
-  {value} = 7;
-  slot = n +% {value};
-proc caller in val vvlocal_7_3_0:word y?:word ok = y err =
-surface frame {
-  expand Bump(y, vvlocal_7_3_0)
-  return ok;
-}
-end
+        # The generated fragment slot can share a spelling with a parameter.
+        path.write_text("""fragment Bump(place slot, n) local {value}
+  {value} := 7
+  slot = n +% {value}
+pub fn caller(vvlocal_5_3_0:word) -> y:word
+  expand Bump(y, vvlocal_5_3_0)
 """)
         result = subprocess.check_output([VIVE, "run", path, "caller", "3"])
         assert json.loads(result) == {"status": "ok", "result": 10}
         self.check_framed()
 
     def test_typed_exits(self):
-        fn = self.export("""private fn byte_limits n:word -> first last:u8 count:word ! count code:u8 limit:word
+        fn = self.export("""fn byte_limits n:word -> first last:u8 count:word ! count code:u8 limit:word
   if n > 255 fail n, 2, 255
   return 0, 255, n
 
-fn caller(n:word) -> tag:word size value:word
+pub fn caller(n:word) -> tag:word size value:word
   if try invoke byte_limits(.., code: status)
     return word(first), count, word(last)
   return word(status), count, limit
@@ -402,12 +493,34 @@ fn caller(n:word) -> tag:word size value:word
         self.source.write_text(source.replace("prior count =", "prior cout ="))
         self.assert_rejected([VIVE, "check", self.source], "unknown place 'cout'")
 
+    def test_bracketed_statement_keywords(self):
+        fn = self.export("""fn bump(edit x:word)
+  x +%= 2
+fn pair(n:word) -> row:array<word,2> ! row
+  return := 11
+  fail := 13
+  if n == 0
+    fail [fail, 17]
+  return [return, n]
+pub fn caller(edit permit:mutbytes, n:word) -> a b c:word
+  permit[0] = 3
+  seed := permit[0]
+  permit[] invoke bump(seed)?
+  if try invoke pair(n, row)
+    return seed, row[0], row[1]
+  return seed, row[1], row[0]
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 1)()
+        assert observe(fn, data, 1, 0) == (5, 17, 13)
+        assert observe(fn, data, 1, 9) == (5, 11, 9)
+        self.check_framed()
+
     def test_grouped_initializer(self):
-        fn = self.export("""private fn bump(edit n:word) -> value:u8
+        fn = self.export("""fn bump(edit n:word) -> value:u8
   n +%= 1
   return u8(n)?
 
-fn caller(val n:word) -> a b c:word
+pub fn caller(val n:word) -> a b c:word
   left right:u8 := bump(edit n)?
   left -%= 1
   on fail return word(left), word(right), n
@@ -420,17 +533,17 @@ fn caller(val n:word) -> a b c:word
 
         path = self.work / "invalid.vive"
         for text, diagnostic in [
-            ("resource Key serial:word\nfn caller()\n  one two:Key := Key(1)\n  drop one,two\n",
+            ("resource Key serial:word\npub fn caller()\n  one two:Key := Key(1)\n  drop one,two\n",
              "does not permit copying"),
-            ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
+            ("places: word\npub fn caller(x)\n  left right:word := x, unused\n", "one initializer"),
         ]:
             path.write_text(text)
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], diagnostic)
 
     def test_typed_call_conversion(self):
-        source = """private fn read(n:word): word = n
-private fn small(): u8 = 7
-fn caller(n:word) -> a b c:word
+        source = """fn read(n:word):word => n
+fn small():u8 => 7
+pub fn caller(n:word) -> a b c:word
   width:word := small()?
   x y:u32 := u32(read(n)?)?
   return width x y
@@ -442,37 +555,37 @@ fn caller(n:word) -> a b c:word
         self.source.write_text(source.replace("u32(read(n)?)?", "read(n)?"))
         self.assert_rejected([VIVE, "check", self.source],
                              "'x' expects u32", "'read' returns word", "u32(value)")
-        self.source.write_text("""private fn read(n:word): word = n
-fn caller(n:word) -> a b:u32
+        self.source.write_text("""fn read(n:word):word => n
+pub fn caller(n:word) -> a b:u32
   return read(n)?, 0
 """)
         self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
 
     def test_local_types(self):
         (self.work / "lane.vive").write_text("""types Lane: Packet Header
-record LanePacket payload:word derive copy forget
+pub record LanePacket payload:word derive copy forget
 record LaneBox<Packet> field:Packet derive copy forget
-private record LaneHeader packet:Packet derive copy forget
-private fn LanePacket_offset(packet:&Packet, n:word) -> y:word = packet.payload +% n
-private fn LanePacket_next(edit packet:Packet) -> y:word
+pub opaque record LaneHeader packet:Packet derive copy forget
+fn LanePacket_offset(packet:&Packet, n:word) -> y:word => packet.payload +% n
+fn LanePacket_next(edit packet:Packet) -> y:word
   packet.payload +%= 1
   return packet.payload
-fn lane(x:word) -> result:Header
-  let box:LaneBox<word> = LaneBox(x)
+pub fn lane(x:word) -> result:Header
+  box:LaneBox<word> := LaneBox(x)
   packet := Packet(box.field)
   result = Header(packet)
   result.packet.next()?
-fn unwrap(x:ref<Header>) -> y:word = x.packet.offset(0)?
+pub fn unwrap(x:ref<Header>) -> y:word => x.packet.offset(0)?
 """)
-        (self.work / "ring.vive").write_text("""private type Packet = RingPacket
-record RingPacket<T> first second:T derive copy forget
-fn ring(x:word) -> result:Packet<word> = Packet(x, x +% 1)
+        (self.work / "ring.vive").write_text("""type Packet<T> = RingPacket<T>
+pub record RingPacket<T> first second:T derive copy forget
+pub fn ring(x:word) -> result:Packet<word> => Packet(x, x +% 1)
 """)
-        imports = "import lane.vive\nimport ring.vive\n"
+        imports = "import lane (LaneHeader, LanePacket, unwrap)\nimport ring (RingPacket)\n"
         fn = self.export(imports + """types Lane: Header
-fn caller(x:word) -> a b c:word
-  let left:Header = lane(x)?
-  let right:RingPacket<word> = ring(x)?
+pub fn caller(x:word) -> a b c:word
+  left:Header := lane.lane(x)?
+  right:RingPacket<word> := ring.ring(x)?
   return unwrap(&left)?, right.first, right.second
 """, [WORD])
         assert observe(fn, 19) == (20, 19, 20)
@@ -484,10 +597,10 @@ fn caller(x:word) -> a b c:word
             path.write_text(lane.replace("result.packet.next()?", f"{place}.offset({place}.next()?)?"))
             self.assert_rejected([VIVE, "check", path], "live read span or reference")
         for source, message in [
-            ("fn f(x:Packet) -> y:Packet = x\n", "unknown"),
+            ("fn f(x:Packet) -> y:Packet => x\n", "unknown"),
             ("types Lane: Packet Packet\n", "already in scope"),
             ("types Ring: Absent\n", "unknown type 'RingAbsent'"),
-            ("private type LanePacket = RingPacket\n", "already in scope"),
+            ("type LanePacket<T> = RingPacket<T>\n", "conflicts with a local declaration"),
             ("types Lane: Packet\nrecord Packet value:word\n", "already in scope"),
             ("types Lane: *\n", "expected types Prefix"),
         ]:
@@ -496,20 +609,20 @@ fn caller(x:word) -> a b c:word
 
     def test_selected_generic_types(self):
         (self.work / "scope.vive").write_text("""types Lane: Hidden
-struct LaneKey value:word
-struct SignalKey count:word
-private record LaneHidden field:word derive copy forget zero(field: word.max)
-record LaneBox<Key> value:Key derive copy forget
-fn hide(x:word) -> value:Hidden = Hidden(x)
-fn reveal(value:Hidden) -> x:word = value.field
+pub record LaneKey repr C value:word derive copy forget
+pub record SignalKey repr C count:word derive copy forget
+pub opaque record LaneHidden field:word derive copy forget zero(field: word.max)
+pub record LaneBox<Key> value:Key derive copy forget
+pub fn hide(x:word) -> value:Hidden => Hidden(x)
+pub fn reveal(value:Hidden) -> x:word => value.field
 """)
-        imports = "imports scope\n"
+        imports = "import scope (LaneBox, LaneHidden, LaneKey, SignalKey, hide, reveal)\n"
         fn = self.export(imports + """types Lane: Box Hidden Key
-struct Item exact:word
-fn caller(Key:word) -> a b c:word
-  let empty:Hidden = ..0
+record Item repr C exact:word derive copy forget
+pub fn caller(Key:word) -> a b c:word
+  empty:Hidden := ..0
   guard reveal(empty)? == word.max
-  let hidden:Hidden = hide(Key)?
+  hidden:Hidden := hide(Key)?
   signal := SignalKey(Key +% 1)
   local := Key(signal.count)
   item := Item(local.value +% 1)
@@ -526,8 +639,8 @@ signature Inner ..box:Loan
 signature Pair ..left:Inner ..right:Loan
 interface Pick
   fn get(self:ref<Self>, ..Pair) -> view:ref<word>@left.box.data
-fn caller(..left:Base) -> observed original other:word
-  using pick:Pick := fn =>
+pub fn caller(..left:Base) -> observed original other:word
+  using pick:Pick := fn
     return &left.box.data
   fn:word := 3
   m := fn +% left.box
@@ -543,7 +656,7 @@ fn caller(..left:Base) -> observed original other:word
     def test_contextual_loan_source(self):
         source = """interface Pick
   fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first
-fn caller(n:word) -> observed original other:word
+pub fn caller(n:word) -> observed original other:word
   using pick:Pick := fn(x, y) => &x
   m := n +% 3
   borrowed := pick.get(&n, &m)?
@@ -552,10 +665,10 @@ fn caller(n:word) -> observed original other:word
   return observed n m
 """
         groups = "signature Loan data:ref<word>\nsignature Pair ..left:Loan ..right:Loan\n"
-        block = source.replace("fn(x, y) => &x", "fn(..Pair) =>\n    return &left.data")
+        block = source.replace("fn(x, y) => &x", "fn(..Pair) -> view:ref<word>@left.data\n    return &left.data")
         method = groups + source.replace("first second:ref<word>", "..Pair").replace("@first", "@left.data")
         inline = method.replace("fn(x, y) => &x", "fn(..Pair) => &left.data")
-        inherited = method.replace("fn(x, y) => &x", "fn =>\n    return &left.data")
+        inherited = method.replace("fn(x, y) => &x", "fn\n    return &left.data")
         for variant in (source, groups + block, inline, inherited):
             fn = self.export(variant, [WORD])
             assert observe(fn, 7) == (7, 7, 10)
@@ -565,23 +678,22 @@ fn caller(n:word) -> observed original other:word
 
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""calls lane: adjust
-struct LanePacket value:word
-private fn lane_adjust(x:word) -> n:word = x +% 2
-fn lane_advance(x:word) -> n:word = adjust(x)?
-fn lane_echo<T>(x:T) -> value:T = x
-fn lane_apply(x:word) -> n:word = 17
-fn lane_pack(x:word) -> n:word = 42
-fn other_advance(x:word) -> n:word = 50
+pub record LanePacket repr C value:word derive copy forget
+fn lane_adjust(x:word) -> n:word => x +% 2
+pub fn lane_advance(x:word) -> n:word => adjust(x)?
+pub fn lane_echo<T>(x:T) -> value:T => x
+pub fn lane_apply(x:word) -> n:word => 17
+pub fn lane_pack(x:word) -> n:word => 42
+pub fn other_advance(x:word) -> n:word => 50
 """)
-        imports = "imports lane\n"
+        imports = "import lane (LanePacket, lane_advance, lane_echo)\n"
         fn = self.export(imports + """types Lane: Packet
 calls lane: advance echo
 namespace other
-fn lane_advance(x:word) -> n:word = 100
-fn apply(x:word) -> n:word = advance(x)?
-fn choose(x:word) -> n:word = apply(x)?
-namespace
-fn caller(x:word) -> a b c:word
+  fn lane_advance(x:word) -> n:word => 100
+  fn apply(x:word) -> n:word => advance(x)?
+  fn choose(x:word) -> n:word => apply(x)?
+pub fn caller(x:word) -> a b c:word
   first := other_choose(x)?
   let second:word
   invoke advance first second ?
@@ -595,12 +707,12 @@ fn caller(x:word) -> a b c:word
 
         path = self.work / "invalid.vive"
         for source, message in [
-            ("fn caller(x:word) -> n:word = adjust(x)?\n", "unknown"),
+            ("pub fn caller(x:word) -> n:word => adjust(x)?\n", "unknown"),
             ("calls lane: advance advance\n", "already in scope"),
             ("calls lane: *\n", "expected calls Prefix"),
             ("calls lane: adjust\n", "unknown procedure 'lane_adjust'"),
             ("calls lane: missing\n", "unknown procedure 'lane_missing'"),
-            ("calls lane: advance\nfn advance(x:word) -> n:word = x\n", "already in scope"),
+            ("calls lane: advance\nfn advance(x:word) -> n:word => x\n", "already in scope"),
         ]:
             path.write_text(imports + source)
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], message)
@@ -613,10 +725,10 @@ fn update(edit x)
   x +%= 1
 fn clear(x) -> y => x
 namespace scope
-pub fn read(x) -> y => clear(x)?
+  pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
-        header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"
+        header = "import provider\nplaces: word\npub fn client(val x) -> a b\n"
         cmd = [VIVE, "check", src]
         for name, statement, line, remedy in [
             ("pair", "a, b = pair(x)?", 2, "public wrapper"),
@@ -633,13 +745,13 @@ pub fn read(x) -> y => clear(x)?
 
     def test_extraction(self):
         helper = """places: word
-fn choose(x) -> value ! value
+pub fn choose(x) -> value ! value
   value = 99
   guard x != 0
   value = x +% 1
 """
         body = """places: word
-fn caller(x) -> value accepted input
+pub fn caller(x) -> value accepted input
   accepted, input = 0, x
   invoke choose x value else done
   accepted = 1
@@ -650,14 +762,17 @@ fn caller(x) -> value accepted input
             if form == "local":
                 text = helper + body
             elif form == "imported":
-                text = "import provider.vive\n" + body
+                text = "import provider (choose)\n" + body
             else:
-                text = "import reader.vive\nimport provider.vive\n"
+                text = """import reader
+import provider (choose)
+pub fn caller(x:word) -> a b c:word => reader.caller(x)?
+"""
                 reader = self.work / "reader.vive"
                 reader.write_text(body)
                 entry = self.work / "entry.vive"
                 entry.write_text(text)
-                self.assert_rejected([VIVE, "check", entry], "requires import")
+                self.assert_rejected([VIVE, "check", entry], "unknown procedure 'choose'")
                 reader.write_text("import\tproc\tchoose\n" + body)
             fn = self.export(text, [WORD])
             assert observe(fn, 0) == (99, 0, 0)
@@ -665,13 +780,13 @@ fn caller(x) -> value accepted input
 
     def test_imported_pair(self):
         provider = self.work / "pair.vive"
-        provider.write_text("mobile record Pair<K,V> key:K value:V\ntype PairOf<V> = Pair<word,V>\n")
-        caller = """import pair.vive
+        provider.write_text("pub mobile record Pair<K,V> key:K value:V\npub type PairOf<V> = Pair<word,V>\n")
+        caller = """import pair (PairOf)
 places: word
-fn caller(val x) -> first second accepted
+pub fn caller(val x) -> first second accepted
   let pair:PairOf<word>
-  key = x
-  value = x ^ 255
+  key := x
+  value := x ^ 255
   pack(pair, ..)
   on fail goto refused
   with edit pair as other ..
@@ -688,8 +803,8 @@ fn caller(val x) -> first second accepted
         for x in (0, 255, 2**64-1):
             assert observe(fn, x) == (x, ((x ^ 255)+1) % 2**64, x != 255)
         # A public alias to a private representation does not expose its fields.
-        provider.write_text("private " + provider.read_text())
-        self.assert_rejected([VIVE, "check", self.source], "unknown record 'PairOf'")
+        provider.write_text(provider.read_text().replace("pub mobile", "pub opaque mobile"))
+        self.assert_rejected([VIVE, "check", self.source], "unknown record", "PairOf")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
-  return ts.set! 0 (name.toSite.token "fn")
+  return ts
 
 /-- The header parser consumes the sentinel for a declaration and stops
     at the body marker for an implementation. Defaults belong to the header. -/
@@ -53,7 +53,7 @@ def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Tok
 /-- A named signature supplies every exit, including the empty one.
     Its body marker must not create an anonymous result. -/
 def namedBody (tail : Array Token) : Array Token :=
-  tail.modify 0 fun t => if t.text == "=>" then { t with text := "=" } else t
+  tail.modify 0 fun t => if t.text == "=>" then { t with text := "<body>" } else t
 
 /-- A qualified signature occupies one group. Keep the root's location
     and count the suffix tokens so the caller retains its own body. -/
@@ -81,7 +81,7 @@ def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (to
 namespace InputGroup
 
 def eligible (sig : Array Token) : Bool :=
-  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" &&
+  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" && !hasMasks sig 0 &&
     !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
 
 def contents (sig : Array Token) : List Token :=

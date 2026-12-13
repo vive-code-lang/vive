@@ -20,8 +20,8 @@ def separator (first : Nat) (previous : Option Token) (item : Token) : List Toke
                   else [prior.toSite.token (if prior.line = first then "{" else ";")]
 
 def ending (first : Nat) (previous : Option Token) (eof : Token) : List Token :=
-  let open_ := if previous.any (·.line == first) then [eof.toSite.token "{"] else []
-  open_ ++ [eof.toSite.token "}",eof]
+  let last := if previous.any (·.line == first) then "{" else ";"
+  [eof.toSite.token last,eof.toSite.token "}",eof]
 
 def spelling (first : Nat) (eof : Token) (previous : Option Token) : List Token → List Token
   | [] => ending first previous eof
@@ -96,7 +96,7 @@ private theorem ends (h : Clean raw) : ∃ ts, spelling first eof prev raw = ts 
     simp only [spelling,ending]
     split
     · exact ⟨[eof.toSite.token "{",eof.toSite.token "}"],rfl,by simp [Clean,Site.token]⟩
-    · exact ⟨[eof.toSite.token "}"],rfl,by simp [Clean,Site.token]⟩
+    · exact ⟨[eof.toSite.token ";",eof.toSite.token "}"],rfl,by simp [Clean,Site.token]⟩
   | cons t ts ih =>
     obtain ⟨xs,spell,plain⟩ := ih (prev := some t) (fun _ m => h _ (.tail _ m))
     refine ⟨separator first prev t ++ t :: xs,by simp [spelling,spell],?_⟩

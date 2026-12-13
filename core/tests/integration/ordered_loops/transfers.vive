@@ -1,7 +1,7 @@
 import ../../../std/strided_range.vive
 
 # A shifted copy deliberately uses one backing view for both ranges.
-proc copy_forward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+pub proc copy_forward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals i:word byte:word copied:word
   set i 0
   set byte 0
@@ -17,8 +17,8 @@ done: set last byte
   return ok
 end
 
-type SmallByte = range<1,40,u8>
-fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
+pub type SmallByte = range<1,40,u8>
+pub fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
   value := 0
   for i in 0..count
     small := SmallByte(data[src +% i])
@@ -26,7 +26,7 @@ fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
     data[dst +% i] = value
   return value
 
-proc copy_backward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+pub proc copy_backward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals byte:word
   set byte 0
 loop: eq count 0 -> done body
@@ -40,7 +40,7 @@ done: set last byte
   return ok
 end
 
-proc copy_words in data:mutbytes src:word dst:word count:word last?:word ok = last err =
+pub proc copy_words in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals value:word
   set value 0
 loop: eq count 0 -> done body
@@ -54,7 +54,7 @@ done: set last value
   return ok
 end
 
-proc scatter in data:mutbytes start:word stop:word pitch:word last?:word ok = last err =
+pub proc scatter in data:mutbytes start:word stop:word pitch:word last?:word ok = last err =
   locals src:word dst:word value:word high:word
   set src 0
   set high 0
@@ -70,7 +70,7 @@ done: set last high
   return ok
 end
 
-proc fill in data:mutbytes start:word stop:word value:word ok = err =
+pub proc fill in data:mutbytes start:word stop:word value:word ok = err =
 loop: lt start stop else done
   bytes.store data start value ?
   add start start 1
@@ -79,7 +79,7 @@ done: return ok
 end
 
 # The offset remains observable after all complete records are marked.
-proc mark_records in data:mutbytes start:word stop:word last?:word ok = last err =
+pub proc mark_records in data:mutbytes start:word stop:word last?:word ok = last err =
   locals offset:word
   set offset 0
 loop: lt start stop else done
@@ -91,7 +91,7 @@ done: set last offset
   return ok
 end
 
-proc pretested in src:bytes start:word stop:word result?:word ok = result err =
+pub proc pretested in src:bytes start:word stop:word result?:word ok = result err =
   locals a:word b:word next:word acc:word
   set acc 17
 loop: lt start stop else done
@@ -107,7 +107,7 @@ done: set result acc
   return ok
 end
 
-proc posttested in src:bytes start:word stop:word result?:word ok = result err =
+pub proc posttested in src:bytes start:word stop:word result?:word ok = result err =
   locals a:word b:word next:word acc:word
   set acc 17
 loop: bytes.load a src start ?
@@ -123,7 +123,7 @@ done: set result acc
 end
 
 # Four-byte FP loads and stores can overlap on consecutive three-byte laps.
-proc strided_f32 in data:mutbytes start:word stop:word shift:word seed:word ok = err =
+pub proc strided_f32 in data:mutbytes start:word stop:word shift:word seed:word ok = err =
   locals cursor:word target:word bits:word x:f32 acc:f32
   fp.from_bits acc seed ?
   set cursor start
@@ -139,7 +139,7 @@ head: lt cursor stop else done
 done: return ok
 end
 
-private proc span_gate in trace:mutbytes value:word marker:word last:word ok = err =
+proc span_gate in trace:mutbytes value:word marker:word last:word ok = err =
   set last value
   bytes.store trace 0 value else refused
   eq value marker -> marked passed
@@ -150,7 +150,7 @@ passed: return ok
 end
 
 # Both outer laps enter the same unit-stride inner loop with new limits.
-proc shared_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word last?:word ok = last err = last
+pub proc shared_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word last?:word ok = last err = last
   locals cursor:word bound:word phase:word byte:word result:word
   set last 777
   set phase 0
@@ -184,7 +184,7 @@ refused: return err
 end
 
 # Expose the live word on both checked outcomes through one ordinary value result.
-proc observe_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word report?:word ok = report err =
+pub proc observe_spans in src:bytes dst:mutbytes trace:mutbytes first:word stop:word restart:word finish:word marker:word bias:word report?:word ok = report err =
   locals last:word
   call shared_spans src dst trace first stop restart finish marker bias last -> accepted declined
 accepted:
@@ -197,7 +197,7 @@ declined:
 end
 
 # Return the observable prefix on both source and capacity refusals.
-proc append_window in src:bytes out:mutbytes start:word stop:word capacity:word result?:word ok = result err =
+pub proc append_window in src:bytes out:mutbytes start:word stop:word capacity:word result?:word ok = result err =
   locals data:buffer<u8> value:word byte:u8 last:u8 code:word size:word at:word
   buffer.init data capacity ?
   u8.from_word byte 171 else failed
@@ -242,13 +242,13 @@ failed:
   return err
 end
 
-private fn push_until(edit rows:buffer<u8>, limit:word, value:u8)
+fn push_until(edit rows:buffer<u8>, limit:word, value:u8)
   while rows.len < limit
     cell := value
     buffer.put rows cell ?
 
 # The first loop counts appends. The second uses the live length itself.
-fn append_runs(edit out:mutbytes, first stop:word) -> complete:word
+pub fn append_runs(edit out:mutbytes, first stop:word) -> complete:word
   let rows:buffer<u8>
   capacity := out.len
   buffer.init rows capacity ?
@@ -258,27 +258,27 @@ fn append_runs(edit out:mutbytes, first stop:word) -> complete:word
     dup cell seed
     buffer.put rows cell ?
   last := u8(239)
-  ok = 0
-  if try push_until(rows, stop, last)
+  ok := 0
+  if try invoke push_until(rows, stop, last)
     ok = 1
   for i in 0..rows.len
     out[i] = word(rows[i])
   drop rows
   return ok
 
-private fn copy_until(edit rows:buffer<u8>, src:slice<u8>, limit:word, edit index:word)
+fn copy_until(edit rows:buffer<u8>, src:slice<u8>, limit:word, edit index:word)
   while rows.len < limit
     index = rows.len
     cell := src[index]
     buffer.put rows cell ?
 
-fn append_slice(edit out:mutbytes, src:slice<u8>, stop:word) -> last:word
+pub fn append_slice(edit out:mutbytes, src:slice<u8>, stop:word) -> last:word
   let rows:buffer<u8>
   capacity := out.len
   buffer.init rows capacity ?
   on fail drop rows
-  i = 99
-  if try copy_until(rows, src, stop, i)
+  i := 99
+  if try invoke copy_until(rows, src, stop, i)
     i += 100
   for j in 0..rows.len
     out[j] = word(rows[j])
@@ -286,29 +286,29 @@ fn append_slice(edit out:mutbytes, src:slice<u8>, stop:word) -> last:word
   return i
 
 # A decimal fold may have leading zeros. Length alone must never reject it.
-fn decimal_window(data:bytes, start:word, n:word) -> result:word
-  acc = 0
+pub fn decimal_window(data:bytes, start:word, n:word) -> result:word
+  acc := 0
   for i in 0..n
     acc = acc * 10 + data[start+i]?
   return acc
 
 # Publish the prefix through the caller's refusal continuation.
-fn strided_xor(src:bytes, first stop stride seed:word) -> total:word
+pub fn strided_xor(src:bytes, first stop stride seed:word) -> total:word
   on fail return state
   state := seed
   for i in first..stop
-    value := src.u32le[i * stride]
+    value := src.u32le[@i * stride]
     state ^= value
   return state
 
-fn record_low(edit dst:mutbytes, src:bytes, write first stop:word)
+pub fn record_low(edit dst:mutbytes, src:bytes, write first stop:word)
   for i in first..stop
-    dst.u32le[i *% write] = src.u16le[i *% 5]
+    dst.u32le[@i *% write] = src.u16le[@i *% 5]
 
-fn signed_zip(edit dst:mutbytes, left right:i64[], count:word)
+pub fn signed_zip(edit dst:mutbytes, left right:i64[], count:word)
   for i in ..count
-    dst.u64le[8 *% i] = left[i].bits -% right[i].bits
+    dst.u64le[@8 *% i] = left[i].bits -% right[i].bits
 
-fn sample_runs(edit dst:mutbytes, offsets:i64[], indexed:word)
+pub fn sample_runs(edit dst:mutbytes, offsets:i64[], indexed:word)
   expand IndexedRowRuns offsets 12 2 24 5 2 row col at indexed 3
     dst[3*row + col/2] = at.bits[..8]

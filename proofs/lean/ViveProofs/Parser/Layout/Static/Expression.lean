@@ -3,16 +3,28 @@ import ViveProofs.Parser.Layout.Static.Mask
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Infix
 
-/-! A selected operand must be a word. Boolean operators may omit the
-    right operand. Ordinary binary arithmetic uses the unsigned rules. -/
+/-! Static rows publish words. Each selected operation is checked at its
+    integer width. Boolean operators may omit the right operand. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (checked eval callOperand applyCall)
+open Vive.Core (IntRep)
+open Frame.StaticWord (checked eval plan unary binary calculate call checkRep integer? unaryHint dataHint callHint callContext callOperand applyCall)
 
 def Fits (n : Int) := 0 ≤ n ∧ n < UInt64.size
 
 private theorem checked_iff : checked path site n = .ok v ↔ Fits n ∧ n = v := by
   simp only [checked,Fits,Bool.and_eq_true,decide_eq_true_eq]
+  split <;> simp_all only [Except.ok.injEq,failAt,reduceCtorEq,true_and,false_and]
+
+def FitsRep (rep : IntRep) (n : Int) := rep.lower ≤ n ∧ n ≤ rep.upper
+
+private theorem checkRep_iff : checkRep path site r n = .ok v ↔ FitsRep r n ∧ n = v := by
+  by_cases word : r = ⟨false,.u64⟩
+  · subst r
+    simp only [checkRep,beq_self_eq_true,↓reduceIte,checked_iff,Fits,FitsRep]
+    change (0 ≤ n ∧ n < 18446744073709551616) ∧ n = v ↔ (0 ≤ n ∧ n ≤ 18446744073709551615) ∧ n = v
+    omega
+  simp only [checkRep,FitsRep,beq_iff_eq,if_neg word,Bool.and_eq_true,decide_eq_true_eq]
   split <;> simp_all only [Except.ok.injEq,failAt,reduceCtorEq,true_and,false_and]
 
 /-- A dotted path may refer only to a built-in type and a numeric
@@ -140,7 +152,9 @@ private theorem included_iff : includes op xs = some b ↔ Included op xs b := b
       cases inclusive <;> cases b <;> simp <;> omega
 
 def Applied (op : Token) (n : Nat) (child : Fin n → Int → Prop) (v : Int) :=
-  if h : op.text = "if word" ∧ n = 3 then
+  if let some r := integer? op.text then
+    ∃ h : n = 1, child ⟨0,by omega⟩ v ∧ FitsRep r v
+  else if h : op.text = "if word" ∧ n = 3 then
     ∃ x, child ⟨0,by omega⟩ x ∧ (if x = 0 then child ⟨2,by omega⟩ v else child ⟨1,by omega⟩ v)
   else ∃ xs b, Each child (List.finRange n) xs ∧ Included op.text xs b ∧ (if b then 1 else 0) = v
 
@@ -148,6 +162,9 @@ private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n 
     (val : ∀ i w, read i = .ok w ↔ child i w) :
     applyWord path op n read = .ok v ↔ Applied op n child v := by
   unfold applyWord Applied
+  cases integer? op.text
+  case some r => by_cases one : n = 1 <;> simp [one,bind_result,val,checkRep_iff,failAt]
+  simp only
   split
   · rw [bind_result]
     refine exists_congr fun x => and_congr (val _ _) ?_
@@ -165,38 +182,74 @@ private theorem smaller {args : Array Expr} {i : Nat} {h : i < args.size} :
   have sm := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) h)
   exact Nat.lt_of_le_of_lt (Frame.StaticWord.operand_size ..) (Nat.lt_of_lt_of_le sm (by simp))
 
-def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) : Expr → Int → Prop
-  | .literal _ n,v => Fits n ∧ (n:Int) = v
+def hint : Expr → Frame.StaticWord.Hint
+  | .literal .. | .boolean .. => .literal false
+  | .unary op e => unaryHint op e (hint e)
+  | .binary op a b =>
+    if (IntegerOp.parse? op.text).isSome then dataHint op (hint a) (hint b) else .literal false
+  | .call op args => callHint op args.size (fun i => hint (callOperand op args[i.val]))
+  | e => .literal ((Frame.StaticWord.endpoint? e).any (· < 0))
+termination_by e => sizeOf e
+decreasing_by all_goals first | decreasing_tactic | exact smaller
+
+private theorem child (f : Fin n → Frame.StaticWord.Plan) (i : Fin n) : (Vector.ofFn f).get i = f i :=
+  Vector.getElem_ofFn i.isLt
+
+theorem plan_hint : (plan books path e).hint = hint e := by
+  induction e using Frame.StaticWord.plan.induct with
+  | case1 | case2 => rw [plan,hint]
+  | case3 op x ih => rw [plan,hint]; simp only [unary,ih]
+  | case4 op x y a b => rw [plan,hint]; simp only [binary,a,b]
+  | case5 op args ih => rw [plan,hint]; simp only [call,child,ih]
+  | case6 e a b c d f => rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f,hint.eq_6 _ a b c d f]
+
+def EvaluatesIn (books : Frame.DeclarationFamily.BookSource) (path : String)
+    (context : Option IntRep) : Expr → Int → Prop
+  | .literal _ n,v => FitsRep (context.getD ⟨false,.u64⟩) n ∧ (n:Int) = v
   | .boolean _ b,v => (if b then 1 else 0) = v
-  | .unary op e,v => ∃ x, Evaluates books path e x ∧
+  | .unary op e,v =>
+    ∃ r, (hint (.unary op e)).resolve path op context = .ok r ∧
+    ∃ x, EvaluatesIn books path (if op.text == "!" || Frame.negativeAtom (.unary op e) then none else some r) e x ∧
       if op.text = "!" then (if x = 0 then 1 else 0) = v
-      else if op.text = "~" then (UInt64.size : Int) - 1 - x = v
-      else op.text = "-" ∧ Fits (-x) ∧ -x = v
-  | .binary op lhs rhs,v => ∃ x, Evaluates books path lhs x ∧
+      else if op.text = "~" then (if r.signed then -1 else r.upper) - x = v
+      else op.text = "-" ∧ FitsRep r (-x) ∧ -x = v
+  | .binary op lhs rhs,v =>
+    ∃ r, (dataHint op (hint lhs) (hint rhs)).resolve path op (if (IntegerOp.parse? op.text).isSome then context else none) = .ok r ∧
+    ∃ x, EvaluatesIn books path (some r) lhs x ∧
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
-      else ∃ y, Evaluates books path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
+      else ∃ y, EvaluatesIn books path (if (IntegerOp.shift? op.text).isSome then none else some r) rhs y ∧
+        IntegerConstant.evaluate path op x y r.signed r.width = .ok v ∧ FitsRep r v
   | .call op args,v =>
-    let child := fun (i : Fin args.size) z => Evaluates books path (callOperand op args[i.val]) z
-    if op.text = "maskof" then Mask.Value books args child v else Applied op args.size child v
-  | e,v => Property books e v ∧ Fits v
+    ∃ r, (hint (.call op args)).resolve path op context = .ok r ∧
+      let child := fun (i : Fin args.size) z => EvaluatesIn books path (callContext op r i) (callOperand op args[i.val]) z
+      if op.text = "maskof" then Mask.Value books args child v else Applied op args.size child v
+  | e,v => Property books e v ∧ FitsRep (context.getD ⟨v < 0,.u64⟩) v
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
 
-theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
-  induction e using Frame.StaticWord.eval.induct books generalizing v with
-  | case1 => rw [eval,Evaluates]; exact checked_iff
-  | case2 => simp only [eval,Evaluates,pure,Except.pure,Except.ok.injEq]
+theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books path ctx e v := by
+  induction e using Frame.StaticWord.plan.induct generalizing ctx v with
+  | case1 => rw [plan,EvaluatesIn]; exact checkRep_iff
+  | case2 => simp only [plan,EvaluatesIn,pure,Except.pure,Except.ok.injEq]
   | case3 op e ih =>
-    rw [eval,Evaluates,bind_result]
+    rw [plan,EvaluatesIn,hint]
+    simp only [unary,plan_hint]
+    rw [bind_result]
+    refine exists_congr fun r => and_congr_right fun _ => ?_
+    rw [bind_result]
     refine exists_congr fun x => and_congr ih ?_
     by_cases neg : op.text = "!"
     · simp only [beq_iff_eq,neg,↓reduceIte,pure,Except.pure,Except.ok.injEq]
     by_cases inv : op.text = "~"
     · simp [inv,pure,Except.pure,bind,Except.bind]
-    · by_cases minus : op.text = "-" <;> simp [neg,inv,minus,checked_iff,failAt]
+    · by_cases minus : op.text = "-" <;> simp [neg,inv,minus,checkRep_iff,failAt]
   | case4 op a b left right =>
-    rw [eval,Evaluates,bind_result]
+    rw [plan,EvaluatesIn]
+    simp only [binary,plan_hint]
+    rw [bind_result]
+    refine exists_congr fun r => and_congr_right fun _ => ?_
+    rw [calculate,bind_result]
     refine exists_congr fun x => and_congr left ?_
     simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne]
     split
@@ -206,58 +259,40 @@ theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
     · simp only [pure,Except.pure,Except.ok.injEq]
     rw [bind_result]
     refine exists_congr fun y => and_congr right ?_
-    cases IntegerConstant.evaluate path op x y false <;>
-      simp only [checked_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
+    cases IntegerConstant.evaluate path op x y r.signed r.width <;>
+      simp only [checkRep_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
     constructor <;> rintro ⟨a,b⟩ <;> subst v <;> simp_all
   | case5 op args ih =>
-    rw [eval,Evaluates]
+    rw [plan,EvaluatesIn,hint]
+    simp only [call,child,plan_hint]
+    rw [bind_result]
+    refine exists_congr fun r => and_congr_right fun _ => ?_
     simp only [applyCall,beq_iff_eq]
     split
-    · exact Mask.value_iff ih
-    · exact applied_iff ih
-  | case6 e a b c d f n hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,Evaluates.eq_6 _ _ _ _ a b c d f,←property_iff,hit]
-    by_cases same : n = v <;> simp [checked_iff,same]
-  | case7 e a b c d f msg hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,Evaluates.eq_6 _ _ _ _ a b c d f,←property_iff,hit]
-    simp [failAt]
+    · exact Mask.value_iff (fun i _ => ih i)
+    · exact applied_iff (fun i _ => ih i)
+  | case6 e a b c d f =>
+    rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f,EvaluatesIn.eq_6 _ _ _ _ _ a b c d f,←property_iff]
+    cases hit : Frame.StaticWord.property books e with
+    | error => simp [hit,failAt]
+    | ok n => by_cases same : n = v <;> simp [hit,checkRep_iff,same]
 
-theorem Evaluates.fits (h : Evaluates books path e v) : Fits v := by
-  have zero : Fits 0 := by unfold Fits; decide
-  have one : Fits 1 := by unfold Fits; decide
-  unfold Evaluates at h
-  split at h
-  · exact h.2 ▸ h.1
-  · rw [←h]; split <;> assumption
-  · obtain ⟨_,arg,h⟩ := h
-    split at h
-    · rw [←h]; split <;> assumption
-    split at h
-    · have input := Evaluates.fits arg
-      unfold Fits at input ⊢
-      omega
-    · exact h.2.2 ▸ h.2.1
-  · obtain ⟨_,_,h⟩ := h
-    split at h
-    · exact h ▸ zero
-    split at h
-    · exact h ▸ one
-    exact h.choose_spec.2.2
-  · rename_i op args
-    dsimp only at h
-    split at h
-    · exact h.fits
-    unfold Applied at h
-    split at h
-    · obtain ⟨x,_,arm⟩ := h
-      split at arm <;> exact Evaluates.fits arm
-    · obtain ⟨_,_,_,_,rfl⟩ := h
-      split <;> assumption
-  · exact h.2
-termination_by sizeOf e
-decreasing_by all_goals subst_vars; first | exact smaller | decreasing_tactic
+def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) (e : Expr) (v : Int) :=
+  EvaluatesIn books path none e v ∧ Fits v
+
+theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
+  simp [eval,bind_result,checked_iff,evalIn_iff,Evaluates]
+
+theorem Evaluates.fits (h : Evaluates books path e v) : Fits v := h.2
 
 open Total (Result)
+
+private theorem checkRepResult (path site rep n) : Result path (checkRep path site rep n) := by
+  unfold checkRep checked
+  repeat' first | exact Result.syntaxError _ _ | trivial | split
+
+private theorem resolveResult (h : Frame.StaticWord.Hint) (path op ctx) : Result path (h.resolve path op ctx) := by
+  cases h <;> first | trivial | exact Result.syntaxError _ _
 
 private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, Result path (read i)) :
     Result path (applyWord path t n read) := by
@@ -268,6 +303,13 @@ private theorem appliedResult {read : Fin n → Except String Int} (ok : ∀ i, 
       rw [List.mapM_cons]
       exact (ok h).bind (fun _ _ => ih.bind (by intros; trivial))
   unfold applyWord
+  cases integer? t.text
+  case some r =>
+    simp only
+    split
+    · exact (ok _).bind fun _ _ => checkRepResult ..
+    · exact Result.syntaxError _ _
+  simp only
   split
   · apply (ok _).bind; intro w _; dsimp only; split <;> exact ok _
   · apply (all_ _).bind; intro xs _; dsimp only
@@ -279,23 +321,30 @@ private theorem checkResult (path site n) : Result path (checked path site n) :=
   · trivial
   · exact Result.syntaxError _ _
 
-theorem evalResult (books path e) : Result path (eval books path e) := by
-  induction e using Frame.StaticWord.eval.induct books with
-  | case1 => simp only [eval,checkResult]
-  | case2 => rw [eval]; trivial
+theorem evalInResult (books path ctx e) : Result path ((plan books path e).run ctx) := by
+  induction e using Frame.StaticWord.plan.induct generalizing ctx with
+  | case1 => simp only [plan,checkRepResult]
+  | case2 => rw [plan]; trivial
   | case3 _ _ arg =>
-    rw [eval]
-    apply arg.bind
+    rw [plan]
+    simp only [unary]
+    apply (resolveResult ..).bind
+    intro r _
+    apply (arg _).bind
     intro n _
     dsimp only
     split
     · trivial
     split
     · trivial
-    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case4 _ _ _ left right =>
-    rw [eval]
-    apply left.bind
+    split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
+  | case4 op a b left right =>
+    rw [plan]
+    simp only [binary]
+    apply (resolveResult ..).bind
+    intro r _
+    unfold calculate
+    apply (left _).bind
     intro x _
     dsimp only
     split
@@ -303,20 +352,25 @@ theorem evalResult (books path e) : Result path (eval books path e) := by
     simp only [pure_bind]
     split
     · trivial
-    apply right.bind
+    apply (right _).bind
     intro y _
     dsimp only
-    split <;> first | exact checkResult .. | exact Result.syntaxError _ _
+    split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
   | case5 _ _ ih =>
-    rw [eval,applyCall]
+    rw [plan]
+    simp only [call,child]
+    apply (resolveResult ..).bind
+    intro r _
+    unfold applyCall
     split
-    · exact Mask.result ih
-    · exact appliedResult ih
-  | case6 e a b c d f _ hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,hit]
-    exact checkResult ..
-  | case7 e a b c d f msg hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,hit]
-    exact Result.syntaxError _ _
+    · exact Mask.result (fun i => ih i _)
+    · exact appliedResult (fun i => ih i _)
+  | case6 e a b c d f =>
+    rw [Frame.StaticWord.plan.eq_6 _ _ _ a b c d f]
+    dsimp only
+    split <;> first | exact checkRepResult .. | exact Result.syntaxError _ _
+
+theorem evalResult (books path e) : Result path (eval books path e) :=
+  (evalInResult books path none e).bind fun _ _ => checkResult ..
 
 end ViveProofs.Parser.Layout.Static

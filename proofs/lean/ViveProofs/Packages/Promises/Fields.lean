@@ -86,28 +86,4 @@ theorem guarantees (m : Member) (n : String) : n ∈ Promises.guarantees m ↔
   rw [Promises.guarantees,mem]
   simp
 
-def supplied (s : Vive.Surface.Package.SourceScheme) : Wire.Object.Fields := [
-  ("frame",Vive.Surface.SyntaxJson.numericScheme s.unit.declarations[0]!),("numeric",toJson s.requirements),
-  ("effects",.arr #[])]
-
-theorem scheme (s : Vive.Surface.Package.SourceScheme) : Promises.schemeOffer s = Json.mkObj (supplied s) := rfl
-
-theorem scheme_key : (Promises.schemeOffer s).getObjVal? k = .ok v ↔ (k,v) ∈ supplied s := by
-  rw [scheme,Wire.Object.field (by simp [supplied])]
-
-theorem numeric {prior : Vive.Surface.NumericRequirements}
-    (h : Entry promise (Promises.schemeOffer s)) (asked : ("numeric",toJson prior) ∈ rows promise) :
-    prior.implies s.requirements := by
-  obtain ⟨_,hit,accepts⟩ := h.2 _ _ asked
-  simp [scheme_key,supplied] at hit
-  subst_vars
-  change Domain (toJson prior) (toJson s.requirements) at accepts
-  simpa [Domain,numeric_roundtrip] using accepts
-
-theorem widening (h : Entry (Promises.schemeOffer before) (Promises.schemeOffer after)) :
-    Widens before.requirements after.requirements := by
-  apply widens (numeric h ?_)
-  rw [scheme,Wire.Object.pairs (by simp [supplied])]
-  simp [supplied]
-
 end ViveProofs.Packages.Contracts

@@ -33,7 +33,7 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
     (← StructuralKeys.relate p cmp.proc .order key).down⟩
 
 def args (v : Arena) (needle : Value) (at_ : Nat) (hit order : UInt64) :=
-  #[some v.table,some v.entries,ref needle,reg at_,word hit,word order]
+  #[ref v.table,ref v.entries,ref needle,reg at_,word hit,word order]
 
 theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.Ready needle)
     (hit : v.Points a i) (old order : UInt64) :
@@ -42,11 +42,11 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
   obtain ⟨_,rank,cmp,rel⟩ := g.cmpJob pol m _ _ (v.valid _ hit.rank) valid
   have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle a old order)) m true
       (args v needle a (v.slot i).toUInt64 rank) m := by
-    let s := (((((Bank.empty.set 0 (some v.table)).set 1 (some v.entries)).set 2 (ref needle)).set 3 (reg a)).put 4 old).put 5 order
+    let s := (((((Bank.empty.set 0 (ref v.table)).set 1 (ref v.entries)).set 2 (ref needle)).set 3 (reg a)).put 4 old).put 5 order
     apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=s) ?_ rfl
     refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
-    refine v.toStore.borrow (g.body.site 1) hit.rank (.inr rfl) rfl ?_
+    refine v.toStore.borrow (g.body.site 1) hit.rank (.inl rfl) rfl ?_
     refine At.borrow (g.body.site 2) (v.key i) rfl ?_
     refine At.set (g.body.site 3) 1 rfl ?_
     refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (restore_set rfl) ?_

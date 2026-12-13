@@ -18,15 +18,10 @@ structure PackageInput where
   archive : Option Json
   deriving Lean.FromJson
 
-/-- One public module header, with import sites for each source file. -/
-structure ModuleSource where
-  symbol : Symbol
-  imports : Std.HashMap String (Array Surface.ImportDecl) := {}
-
 /-- Module origins and physical linker names are different key spaces. -/
 structure SymbolCatalog where
   symbols : Symbols := {}
-  origins : Std.HashMap String ModuleSource := {}
+  origins : Symbols := {}
 
 /-- Named file imports are lexical even inside a manifest module. Keep the
     loader's selected paths and public symbols, including for raw procedures. -/
@@ -34,12 +29,12 @@ structure FileScope where
   names : Source.FileNames
   imports : Array (Source.FileImport × String)
   calls : Surface.Frame.Callables
-  braced : Bool
 
 structure PackageImage extends SymbolCatalog where
   unit : Compiler.Package.Unit
   api : List Json
   templates : Surface.Package.Templates := []
+  templateBindings : Surface.Package.TemplateBindings := []
   admitted : Option Admitted := none
   docs : Std.HashMap String Document := {}
   fileScopes : Std.HashMap String FileScope := {}
@@ -105,18 +100,15 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
   let ts ← doc.findProcedure name d.header.number d.header.column
   return (key,doc.frameSymbol name ts n (Surface.Driver.frameSignatureInfo {} n c))
 
-private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document)
-    (units : Array (String × Surface.ParsedModule)) : Std.HashMap String ModuleSource := Id.run do
-  let parsed := Std.HashMap.ofList units.toList
+private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document) : Symbols := Id.run do
+  let specs := {name := "",sources := r.sources} :: r.logicalModules.getD []
   let mut origins := {}
-  for spec in r.logicalModules.getD [] do
+  for spec in specs do
     let key := label r spec.name
-    for file in spec.interface.toList ++ spec.surface.getD [] do
-      let some doc := docs[documentKey r file]? | continue
-      let header := (parsed[file]?).map fun p => (p.name,p.imports)
-      let some (name,imports) := header <|> doc.frameHeader? | continue
-      let src : ModuleSource := origins.getD key {symbol := {doc.moduleSymbol name with target := key}}
-      origins := origins.insert key {src with imports := src.imports.insert doc.path imports}
+    let some doc := spec.files.findSome? (fun file => docs[documentKey r file]?) | continue
+    let name := if spec.name.isEmpty then r.identity.takeWhile (· != '@') else spec.name
+    let site := (doc.findName name 1 1).getD ((Surface.Site.atPosition 1 1).token name)
+    origins := origins.insert key {doc.moduleSymbol site with target := key}
   return origins
 
 /-- Index definitions by the linker's physical identity. A caller's lexical
@@ -138,30 +130,10 @@ def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Docume
         if let some (key,sym) := procedureSymbol ids doc d p then symbols := symbols.insert key sym
       else if let some n := Surface.Frame.TypeNames.declared? d then
         let some t := doc.findName n d.header.number d.header.column | continue
-        let sym := doc.symbol t .struct (String.intercalate " " d.header.words)
+        let sym := doc.symbol t .struct (String.intercalate " " d.nominalWords)
         let id := nominal.getD n
         symbols := symbols.insert id sym
-  let mut units := #[]
-  for spec in r.logicalModules.getD [] do
-    if let some path := spec.interface then
-      let some d := docs[documentKey r path]? | continue
-      if let .ok parsed := Surface.parseModule path d.map.source .interface then
-        units := units.push (path,parsed)
-  if let some info := a.sources.index? then
-    for unit in info.units do
-      if let some p := unit.parsed then units := units.push (unit.disk,p)
-  for (file,parsed) in units do
-    let some doc := docs[documentKey r file]? | continue
-    let .ok owner := a.sources.scope.module? parsed.name.text | continue
-    let ctx : Surface.Package.Names := ⟨a.sources.scope,owner,file,a.sources.privateNames.getD file {}⟩
-    for d in parsed.declarations do
-      let id := ctx.local d.name.text
-      let sym := declaration doc d
-      -- A declaration in an interface offers a signature, while its body
-      -- may be a physical procedure in another file.
-      if symbols.contains id && d.value matches .function {body := .signature,..} then continue
-      symbols := symbols.insert id sym
-  return {symbols,origins := moduleSources r docs units}
+  return {symbols,origins := moduleSources r docs}
 
 /-- An archive supplies the checked contracts but has no navigable files. -/
 private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
@@ -182,7 +154,7 @@ private def fileScopes (r : SourceRequest) (files : Source.Files) : Std.HashMap 
     let some names := files.names[path]? | continue
     let imports := if names.imports.isEmpty then #[] else files.importsAt path text
     let calls := (files.frameImports.getD path {}).calls
-    scopes := scopes.insert (documentKey r path) ⟨names,imports,calls,(files.declaredModule? path).isSome⟩
+    scopes := scopes.insert (documentKey r path) ⟨names,imports,calls⟩
   return scopes
 
 /-- Load an archive or check a source package under the active overlays. -/
@@ -193,8 +165,10 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     return {
       unit, api := modules ((archive.getObjVal? "logical").toOption.getD .null)
       templates := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templates").toOption.getD (.arr #[])))
+      templateBindings := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templateBindings").toOption.getD (.arr #[])))
       symbols := archiveSymbols unit }
   let r := {spec.request with logicalImports := some (deps.flatMap (·.api)),
+                              templateBindings := some (deps.flatMap (·.templateBindings)),
                               templateImports := some (deps.flatMap (·.templates))}
   let previous := ((old.bind (·.admitted)).map (·.product.cache)).getD []
   let units := deps.map (·.unit)
@@ -209,7 +183,8 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     let doc := existing.getD (Document.parse canonical text)
     docs := docs.insert key doc
   return {
-    unit := a.product.image, api := modules a.sources.logical, templates := a.sources.templates, admitted := some a, docs
+    unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
+    templates := a.sources.templates, templateBindings := a.sources.templateBindings
     toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
     fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls }
 
@@ -239,67 +214,6 @@ def refresh (project : Project) (texts : Std.HashMap String String) (changed : O
 def documentAt (r : SourceRequest) (img : PackageImage) (path disk : String) :=
   (img.docs[documentKey r disk]?).any (·.path == path)
 
-def sourceUnit? (r : SourceRequest) (img : PackageImage) (doc : Document) (info : Surface.Package.SourceIndex) :=
-  info.units.find? fun unit => unit.parsed.isSome && documentAt r img doc.path unit.disk && unit.contents == doc.map.source
-
-private def context (r : SourceRequest) (img : PackageImage) (a : Admitted) (path : String) : Option Surface.Package.Names := do
-  let sources := a.sources
-  if let some info := sources.infos.find? (documentAt r img path ·.disk) then
-    -- Surface admission uses the module's imports. Core instructions
-    -- use the file's own import aliases.
-    let owner ← if info.authoredSurface then (sources.scope.module? info.origin).toOption
-      else (info.names sources.scope).toOption.map (·.owner)
-    return ⟨sources.scope,owner,info.disk,sources.privateNames.getD info.disk {}⟩
-  let m ← (r.logicalModules.getD []).find? (·.interface.any (documentAt r img path))
-  let disk ← m.interface
-  let owner ← (sources.scope.module? m.name).toOption
-  return ⟨sources.scope,owner,disk,{}⟩
-
-private def publicTypes (ctx : Surface.Package.Names) : Std.HashMap String String := Id.run do
-  let mut names := {}
-  for (_,m) in ctx.scope.modules do
-    let qualifier := Surface.Package.reexportQualifier ctx.scope ctx.owner m
-    for (n,d) in m.types do
-      if d.isPublic then
-        names := names.insert (Surface.Package.memberName m.package m.name n) (qualifier ++ "." ++ n)
-  return names
-
-def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatalog) : Index := Id.run do
-  let calls := idx.calls
-  let shown := (Surface.Package.frameTypeNames ctx.scope ctx.owner).insertMany idx.typeNames
-  let origins := Thunk.mk fun _ => publicTypes ctx
-  let mut idx := {idx with typeNames := shown.bindings, typeOrigin? := fun n => origins.get[n]?}
-  -- Keep every global alias. The last spelling of a type becomes its label.
-  let imports := ctx.owner.imports.toList.mergeSort fun a b => Surface.Driver.preferredSpelling a.1 b.1 == b.1
-  let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: imports
-  for (alias,key) in aliases do
-    let .ok m := ctx.scope.module? key | continue
-    -- An archive can name a qualifier without supplying a definition site.
-    let header := (catalog.origins[m.origin]?).map (·.symbol)
-    let module_ := header.getD {
-      name := m.name, target := m.origin, kind := .module
-      presentation := .pure {detail := "module " ++ m.name}}
-    idx := idx.qualifier alias (some module_)
-    let names := m.order.toList ++ m.schemes.keys ++ m.core.keys ++ m.types.keys ++ m.nominals.keys
-    for n in names do
-      let target := if alias.isEmpty then n else alias ++ "." ++ n
-      let id? := if let some id := m.nominals[n]? then some id else
-        ((ctx.resolve (Surface.Package.textToken target)).toOption.map (·.text))
-      let some id := id? | continue
-      if m.types.contains n then idx := {idx with typeNames := idx.typeNames.insert id target}
-      let kind := if m.types.contains n || m.nominals.contains n then Lean.Lsp.SymbolKind.struct else .function
-      let sym := catalog.symbols.getD id {name := n, kind, presentation := .pure {detail := target}}
-      let sym := if let some f := m.members[n]? then
-        let sig := Surface.Package.callableInfo m f.name f.params f.result #[] f.effects
-        sym.signature (.pure {sig with name := target})
-        else if let some c := calls.find? target then
-          sym.signature (Surface.Driver.frameSignatureInfo calls target c shown)
-        else sym
-      idx := idx.add target sym
-  let authored := (catalog.origins[ctx.owner.origin]?).bind (·.imports[idx.doc.path]?)
-  let entries := authored.getD (idx.doc.coreImports (Source.fileImports idx.doc.map.source none))
-  return {idx with locals := idx.importSites entries}
-
 def ownsProcedure (doc : Document) (img : PackageImage) (p : Core.Proc) :=
   (img.docs[p.origin]?).any (·.path == doc.path)
 
@@ -315,70 +229,58 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
     if let some (n,s) := privateHeader? idx.doc img member.signature then tab.insert n s else tab
   {idx with globals}
 
-/-- A linked module member has a short spelling only in its own module
-    or a file that opened it. An unrelated provider cannot shadow it. -/
-private def moduleMember (img : PackageImage) (p : Core.Proc) :=
-  p.linkageOrigin.isSome || (p.name != p.sourceName && (img.fileScopes[p.origin]?).any (·.braced))
-
+/-- Completion and navigation use the same exact names as the file reader.
+    A dependency may supply a definition site or only an archived signature. -/
 private def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
-    (scope : Option FileScope) (calls : Surface.Frame.Callables) : Index :=
-  let locals := scope.elim #[] fun sc =>
-    fileModules doc sc.imports (fun path => img.docs[documentKey r path]?) sc.braced
+    (scope : Option FileScope) (calls : Surface.Frame.Callables)
+    (modules : Surface.Package.Scope) (catalog : SymbolCatalog) : Index := Id.run do
   let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
-  let bind := fun (tab : Symbols) n id =>
-    match img.symbols[id]?, calls.find? n with
-    | some sym, some c => tab.insert n (sym.signature (Surface.Driver.frameSignatureInfo calls n c types))
-    | _, _ => tab
-  let globals := scope.elim {} fun sc =>
-    let opened := sc.names.opened.fold (fun tab n target => target.symbol?.elim tab (bind tab n)) {}
-    sc.names.procedures.fold bind opened
-  {doc,calls,locals,globals,typeNames := types.bindings}
-
-def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
-    (a : Admitted) (disk : String) : Index := Id.run do
-  let file := label spec.request disk
-  let scope := img.fileScopes[file]?
-  let calls := (a.sources.lexical[file]?.map (·.calls) <|> scope.map (·.calls)).getD {}
-  let mut idx := fileIndex doc spec.request img scope calls
-  let mut names : SymbolCatalog := {}
-  let all := deps ++ [img]
-  for dep in all do
-    names := ⟨names.symbols.insertMany dep.symbols,names.origins.insertMany dep.origins⟩
-    idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
-    -- A public child header is published separately from its private workers.
-    for p in dep.unit.slices.map (·.source) ++ dep.unit.members.map (·.signature) do
-      if p.isPrivate then
-        let name := short p.sourceName
-        unless p.grants ⟨file,some file⟩ && (calls.find? name).any (·.modulePath == some p.origin) do continue
-      else if moduleMember dep p && !ownsProcedure doc dep p then continue
-      let some s := dep.symbols[p.name]? <|> dep.symbols[p.sourceName]? | continue
-      idx := idx.add (short p.sourceName) s
-  if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx names
-  for dep in all do
-    if let some source := dep.admitted then
-      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
-    else idx := idx.archiveTypes dep.unit.records file
-  idx := (privateHeaders idx img).methodUses a.modules file
-  let procs := img.unit.members.filterMap fun m => do
-    let body ← m.body
-    let p := body.decl
-    guard (ownsProcedure doc img p && (p.sourceSlots.isEmpty || !p.childWindows.isEmpty))
-    return {p with sourceName := short p.sourceName}
-  return idx.frames procs
+  let mut idx : Index := {doc,calls,typeNames := types.bindings}
+  let some sc := scope | return idx
+  for (n,id) in sc.names.procedures do
+    let some c := calls.find? n | continue
+    let sym := catalog.symbols.getD id {name := n,kind := .function}
+    idx := idx.add n (sym.signature (Surface.Driver.frameSignatureInfo calls n c types))
+  for (n,id) in sc.names.types.bindings do
+    let sym := catalog.symbols.getD id {name := n,kind := .struct}
+    idx := idx.add n sym
+  for (entry,path) in sc.imports do
+    let some alias := entry.alias | continue
+    let key := modules.names.getD path path
+    let other := (img.docs[documentKey r path]?).map fun d =>
+      d.moduleSymbol ((Surface.Site.atPosition 1 1).token alias)
+    let fallback : Symbol := {name := alias,target := key,kind := .module}
+    let sym := (catalog.origins[key]? <|> other).getD fallback
+    idx := idx.qualifier alias (some sym)
+  return {idx with locals := idx.importSites (doc.coreImports (sc.imports.map Prod.fst))}
 
 def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) : Index := Id.run do
-  let disk := doc.path.drop (spec.request.directory.length+1)
-  let mut idx := frameIndex doc spec img deps a disk
-  let some info := a.sources.index? | return idx
-  let some unit := sourceUnit? spec.request img doc info | return idx
-  let some parsed := unit.parsed | return idx
-  let privateNames := a.sources.privateNames.getD unit.disk {}
-  for decl in parsed.declarations do
-    idx := idx.noteBody decl
-    if privateNames.contains decl.name.text || !idx.globals.contains decl.name.text then
-      idx := idx.add decl.name.text (declaration doc decl)
-  return idx.scalarLocals (info.functions.filter (·.path == unit.disk))
+  let file := documentKey spec.request doc.path
+  let scope := img.fileScopes[file]?
+  let calls := (a.sources.lexical[file]?.map (·.calls) <|> scope.map (·.calls)).getD {}
+  let all := deps ++ [img]
+  let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
+    ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
+  let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names
+  for dep in all do
+    idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
+    if let some source := dep.admitted then
+      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
+    else idx := idx.archiveTypes dep.unit.records file
+  -- A public child header is published separately from its private workers.
+  for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
+    unless ownsProcedure doc img p do continue
+    let some s := img.symbols[p.name]? | continue
+    idx := idx.add (short p.sourceName) s
+  idx := (privateHeaders idx img).methodUses a.modules file
+  let procs := img.unit.members.filterMap fun m => do
+    let body ← m.body
+    guard (ownsProcedure doc img body.decl)
+    return {body.decl with sourceName := short body.decl.sourceName}
+  let prefixes := (a.sources.direct[file]?).elim #[] fun source =>
+    headerNamespaces file source.headers source.expansion
+  return idx.frames procs prefixes
 
 def index? (project : Project) (doc : Document) : Option Index := Id.run do
   for spec in project.packages do

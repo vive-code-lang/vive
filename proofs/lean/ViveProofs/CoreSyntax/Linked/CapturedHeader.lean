@@ -75,7 +75,7 @@ theorem captured_rows (input : Textual files path text) (read : files.moduleAt p
   obtain ⟨d',member,corresponds⟩ := link.each d mem
   have shape := corresponds.form (by simp [opened]) kind
   obtain ⟨_,_,cache,parsed⟩ := parseAt_original input parse
-  obtain ⟨rows,_,doc,site⟩ := File.procedure_named (Bool.and_eq_true_iff.mp input.format).2 cache parsed member shape.block
+  obtain ⟨rows,_,doc,site⟩ := File.procedure_named input.format cache parsed member shape.block
   have eq := corresponds.frame
   rw [opened] at eq
   cases first : d'.procedure

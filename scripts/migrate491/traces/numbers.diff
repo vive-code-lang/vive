@@ -1,0 +1,124 @@
+--- a/core/Vive/Surface/Syntax/Cursor.lean
++++ b/core/Vive/Surface/Syntax/Cursor.lean
+@@ -14,4 +14,5 @@
+   tokens : Array Token
+   pos : Nat := 0
++  expressionSpans : Std.HashMap (Nat × Nat) (Token × Token) := {}
+   recordHeads : Bool := false
+   statementHeads : StatementHeads := {}
+--- a/core/Vive/Surface/Syntax.lean
++++ b/core/Vive/Surface/Syntax.lean
+@@ -156,5 +156,5 @@
+     let first ← Parser.primary t c.logicalFrame spelling
+     let lhs ← Parser.postfix c.logicalFrame first
+-    Parser.operators c.logicalFrame minimum lhs
++    Parser.operators c.logicalFrame minimum lhs #[] t
+   partial_fixpoint
+ 
+@@ -265,5 +265,13 @@
+ 
+   def Parser.operators (logical : Bool) (minimum : Nat) (lhs : Expr)
+-      (comparisons : Array Nat := #[]) : Parse Expr := do
++      (comparisons : Array Nat := #[]) (start : Token := default) : Parse Expr := do
++    if logical then
++      modify fun c =>
++        let span := (start,c.tokens[c.pos-1]!)
++        let put := fun (seen : Std.HashMap (Nat × Nat) (Token × Token)) (site : Site) =>
++          seen.insert (site.line,site.column) span
++        let seen := put c.expressionSpans lhs.site
++        let seen := if let .propagate _ x := lhs then put seen x.site else seen
++        {c with expressionSpans := seen}
+     let op ← peek
+     let membership := logical && op.text == "in"
+@@ -277,5 +285,5 @@
+     let next ← if membership then Parser.membership op lhs
+       else do pure (.binary op lhs (← expression (power+1)))
+-    Parser.operators logical minimum next comparisons
++    Parser.operators logical minimum next comparisons start
+   partial_fixpoint
+ 
+--- a/core/Vive/Surface/Frame/Expressions/Emit.lean
++++ b/core/Vive/Surface/Frame/Expressions/Emit.lean
+@@ -2,4 +2,5 @@
+ import Vive.Surface.Frame.CallScope.Views
+ import Vive.Surface.Frame.Parser
++import Numbers
+ 
+ /-! Lowering primitives for branches, typed result slots and scalar conversions. -/
+@@ -135,4 +136,5 @@
+   let fit := (← get).shapes.integerFit (some ty) (some target)
+   if let .wider d := fit then
++    Numbers.promotion s (some ty) (some target) dest.isSome
+     let out ← dest.elim (freshSlot target) pure
+     let src ← freshSlot ty
+--- a/core/Vive/Surface/Frame/Expressions/Evaluator.lean
++++ b/core/Vive/Surface/Frame/Expressions/Evaluator.lean
+@@ -88,7 +88,9 @@
+     eval.intOperand e other dest
+   let l ← holdBefore lhs (← input lhs rhs) rhs
+-  if mixed && (rhs matches .field .. | .index ..) then
+-    return (l,← eval.word rhs none (← placeType l))
+-  return (l,← input rhs lhs)
++  let r ← if mixed && (rhs matches .field .. | .index ..) then eval.word rhs none (← placeType l)
++    else input rhs lhs
++  if compared then Numbers.operands lhs rhs l r
++  if mixed then Numbers.operands rhs lhs r l
++  return (l,r)
+ 
+ def Evaluator.operands (eval : Evaluator) (args : Array Expr)
+@@ -226,4 +228,6 @@
+   unless (← get).shapes.checkedPayload target e do return ← eval.value e (some dst)
+   if let .call {text := "if word", ..} #[test, yes, no] := e then
++    Numbers.checkedArm yes (← bindingHint true yes) target
++    Numbers.checkedArm no (← bindingHint true no) target
+     if (← get).shapes.isWord target && ((yes,no) matches (.literal .., .literal ..)) then return ← eval.value e (some dst)
+     choose e.site (eval.branch test) (eval.payload yes dst true) (eval.payload no dst true)
+--- a/core/Vive/Surface/Frame/Expressions/Value.lean
++++ b/core/Vive/Surface/Frame/Expressions/Value.lean
+@@ -124,4 +124,5 @@
+   let mixed := commonArithmetic op.text
+   let (x,y) ← eval.pair lhs rhs dest (comparison? op.text).isSome mixed
++  Numbers.shift op.text lhs y
+   let (y,x) ← if mixed then
+       (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
+@@ -136,4 +137,5 @@
+   if t.text == "if word" then
+     let #[test,yes,no] := args | problem t "expected two conditional values"
++    Numbers.selection t.toSite yes no (← bindingHint true yes) (← bindingHint true no) (← dest.mapM placeType).join
+     let result ← if let some slot := dest then pure slot
+       else freshSlot ((← get).initialType (← bindingType e) e)
+@@ -200,4 +202,5 @@
+       let args := extremumOperands t args
+       let #[a,b] := args | problem t "min and max require at least two operands"
++      Numbers.selection t.toSite a b (← bindingHint true a) (← bindingHint true b) (← dest.mapM placeType).join
+       let s ← get
+       if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
+@@ -246,7 +249,10 @@
+           discard <| eval.value a (some dst)
+         else if (← eval.typedPredicate? a (some dst) none).isNone then
+-          castInto t.toSite dst (← eval.word a)
++          let x ← eval.word a
++          Numbers.intermediate a x (some ty)
++          castInto t.toSite dst x
+     let s ← get
+     if let some dst := dest then
++      Numbers.promotion t.toSite (some "word") (← placeType dst)
+       if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
+         let arg := if let .name n := a then n.text else "value"
+@@ -319,4 +325,5 @@
+         let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
+         if r.implicit then
++          Numbers.promotion e.site (some (r.referent?.getD from_)) (some ty) dest.isSome
+           let out ← match dest with | some out => pure out | none => freshSlot ty
+           readInteger e.site out (← eval.word e) r
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -335,5 +335,7 @@
+       let out ← dst.elim (freshSlot ty) pure
+       match conversion with
+-      | .integer r => readInteger t.toSite out result r
++      | .integer r =>
++        Numbers.promotion t.toSite (r.referent? <|> (← placeType result)) (some ty) dst.isSome
++        readInteger t.toSite out result r
+       | .boolWord => emit t.toSite ["bool-word",out,result]
+       | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"

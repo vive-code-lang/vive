@@ -5,14 +5,14 @@ import ViveProofs.Parser.Headers.Projection
 import ViveProofs.Parser.Headers.States
 import ViveProofs.Parser.Frames.Procedure
 
-/-! Both forms of a logical header produce a checked Core signature.
+/-! Structured headers produce a checked Core signature.
     A named frame defaults omitted completion clauses to inheritance.
     The per-place form enriches the Core signature with the authored
-    permissions and retains the exact expression after the equals sign. -/
+    permissions and retains the tokens of an inline expression. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound stateHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause spawnBound stateWords physicalHeader expressionTail portHeader)
 open Vive.Source (Signature)
 open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
@@ -32,34 +32,66 @@ theorem Clause.span (h : Clause kw s xs t) : Span s t := by
 
 def schemaWords (ins success error : List String) := ["in"] ++ ins ++ ["ok"] ++ success ++ ["err"] ++ error
 
-inductive Branded (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
+inductive Layout : Bool → Cursor → List String → Cursor → Prop
+  | states (open_ : (token s).text = "(") (entry : States (advance s) ins u) (close : (token u).text = ")")
+      (success : Clause "->" (advance u) ok v) (failure : Clause "!" v err w) :
+      Layout false s (schemaWords ins ok err) w
+  | masks (entry : Frames.Formals s args u) (ok : (token u).text = "ok") (yes : Operands.Words (advance u) good v)
+      (err : (token v).text = "err") (no : Operands.Words (advance v) bad w) :
+      Layout true s (Frames.signatureWords args good bad) w
+
+theorem layout_iff {masked : Bool} : Reads (if masked then Vive.Surface.Frame.readMasks else stateWords) s words t ↔
+    Layout masked s words t := by
+  cases masked
+  · simp only [Bool.false_eq_true,↓reduceIte,stateWords,reads_bind,states_iff,reads_expect,clause_iff,
+      reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
+    constructor
+    · rintro ⟨open_,_,_,entry,close,_,_,yes,_,_,no,rfl,rfl⟩
+      exact .states open_ entry close yes no
+    · rintro ⟨open_,entry,close,yes,no⟩
+      exact ⟨open_,_,_,entry,close,_,_,yes,_,_,no,rfl,rfl⟩
+  · simp only [↓reduceIte,Vive.Surface.Frame.readMasks,reads_bind,Frames.formals_iff,reads_expect,
+      Operands.arguments_segment_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',exists_const]
+    constructor
+    · rintro ⟨_,_,entry,ok,_,_,yes,err,_,_,no,rfl,rfl⟩
+      exact .masks entry ok yes err no
+    · intro h
+      cases h with
+      | masks entry ok yes err no => exact ⟨_,_,entry,ok,_,_,yes,err,_,_,no,rfl,rfl⟩
+
+theorem Layout.span (h : Layout masked s words t) : Span s t := by
+  cases h with
+  | states _ entry _ yes no => exact (((Span.advance.trans entry.span).trans .advance).trans yes.span).trans no.span
+  | masks entry _ yes _ no => exact (((entry.span.trans .advance).trans yes.span).trans .advance).trans no.span
+
+inductive Physical (file : Option String) (site : Token) (vis : List String) (name : String) (cold masked : Bool)
     (s : Cursor) : Header → Cursor → Prop
-  | declared (entry : States s ins u) (close : (token u).text = ")")
-      (success : Clause "->" (advance u) ok v) (failure : Clause "!" v err w)
-      (auth : Authority w a z) (end_ : (token z).text = "<eof>") (sig : CoreSyntax.Header.Frame (schemaWords ins ok err) f) :
-      Branded file site vis name cold s
+  | declared (entry : Layout masked s words w)
+      (auth : Authority w a z) (end_ : (token z).text = "<eof>") (sig : CoreSyntax.Header.Frame words f) :
+      Physical file site vis name cold masked s
         { declaration := sourceDeclaration file site vis name cold ({f with spawn? := a} : Signature).render {f with spawn? := a},
-          outputs := [], failure := [], inputs := [], expression := #[] } (advance z)
+          outputs := [], failure := [], inputs := [], expression := #[], masked } (advance z)
 
-theorem branded_iff : Reads (stateHeader file site vis name cold) s h t ↔ Branded file site vis name cold s h t := by
-  simp only [stateHeader,reads_bind,states_iff,reads_expect,clause_iff,authority_iff,reads_pure,lift_iff,signature_iff,
-    and_assoc,exists_and_left,exists_eq_left']
+theorem physical_iff : Reads (physicalHeader file site vis name cold masked) s h t ↔
+    Physical file site vis name cold masked s h t := by
+  simp only [physicalHeader,reads_bind,layout_iff,reads_expect,authority_iff,reads_pure,lift_iff,signature_iff,
+    and_assoc,exists_and_left,exists_eq_left',exists_const]
   constructor
-  · rintro ⟨_,_,entry,close,_,_,_,yes,_,_,no,_,_,auth,eof,_,_,sig,rfl,rfl⟩
-    exact .declared entry close yes no auth eof sig
-  · rintro ⟨entry,close,yes,no,auth,eof,sig⟩
-    exact ⟨_,_,entry,close,(),_,_,yes,_,_,no,_,_,auth,eof,(),_,sig,rfl,rfl⟩
+  · rintro ⟨_,_,entry,_,_,auth,eof,_,sig,rfl,rfl⟩
+    exact .declared entry auth eof sig
+  · rintro ⟨entry,auth,eof,sig⟩
+    exact ⟨_,_,entry,_,_,auth,eof,_,sig,rfl,rfl⟩
 
-theorem Branded.span (h : Branded file site vis name cold s obj t) : Span s t := by
-  obtain ⟨entry,_,yes,no,auth,_⟩ := h
-  exact ((((entry.span.trans .advance).trans yes.span).trans no.span).trans auth.span).trans .advance
+theorem Physical.span (h : Physical file site vis name cold masked s obj t) : Span s t := by
+  obtain ⟨entry,auth,_⟩ := h
+  exact (entry.span.trans auth.span).trans .advance
 
 inductive Tail (s : Cursor) : Array Token → Cursor → Prop
   | end_ (kw : (token s).text = "<eof>") : Tail s #[] (advance s)
-  | expression (op : (token s).text = "=" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
+  | expression (op : (token s).text = "<body>" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
-  by_cases op : (token s).text = "=" ∨ (token s).text = "=>"
+  by_cases op : (token s).text = "<body>" ∨ (token s).text = "=>"
   · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .expression op
@@ -116,32 +148,41 @@ theorem portFrame_iff : Schema.frame s = f ↔ PortFrame s f := by
       by_cases marked : p.mode = "take" <;> simp [marked,ih]
   cases h : s.taken.isEmpty <;> simp [Schema.frame,PortFrame,empty,h,slot_typed,eq_comm]
 
-inductive Individual (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
-    (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
-  | declared (input : Declared defaults s ps u) (valid : Legal (ps.schema defaults))
-      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
-      Individual file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
+def Kind (k : Token) (physical : Bool) :=
+  k.text = (if physical then "proc" else "fn") ∨ k.text = "signature"
 
-theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
-    Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,tail_iff,
+theorem kind_iff : Reads (Vive.Surface.Frame.Logical.checkKind k b) s x t ↔
+    Kind k b ∧ s = t := by
+  cases x
+  simp [Vive.Surface.Frame.Logical.checkKind,Kind,reads_ite]
+
+inductive Individual (kind : Token) (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
+    (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
+  | declared (input : Declared defaults s ps u) (style : Kind kind (ps.declared.any (·.mode == "out")))
+      (valid : Legal (ps.schema defaults))
+      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
+      Individual kind file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
+
+theorem individual_iff : Reads (portHeader file site vis name cold defaults kind) s h t ↔
+    Individual kind file site vis name cold defaults s h t := by
+  simp only [portHeader,Schema.header,reads_bind,declared_iff,kind_iff,validate_iff,reads_pure,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro ⟨_,_,ps,legal,_,_,_,expr,rfl,rfl⟩
-    exact .declared ps legal (portFrame_iff.mp rfl) expr
-  · rintro ⟨ps,legal,sig,expr⟩
+  · rintro ⟨_,_,ps,style,legal,_,_,_,_,expr,rfl,rfl⟩
+    exact .declared ps style legal (portFrame_iff.mp rfl) expr
+  · rintro ⟨ps,style,legal,sig,expr⟩
     cases portFrame_iff.mpr sig
-    exact ⟨_,_,ps,legal,(),_,_,expr,rfl,rfl⟩
+    exact ⟨_,_,ps,style,legal,(),(),_,_,expr,rfl,rfl⟩
 
-theorem Individual.span (h : Individual file site vis name cold defaults s x t) : Span s t := by
-  cases h with | declared ps _ _ expr => exact ps.span.trans expr.span
+theorem Individual.span (h : Individual kind file site vis name cold defaults s x t) : Span s t := by
+  cases h with | declared ps _ _ _ expr => exact ps.span.trans expr.span
 
-theorem Individual.call (h : Individual file site vis name cold defaults s x t) :
+theorem Individual.call (h : Individual kind file site vis name cold defaults s x t) :
     ∃ ps u f, Declared defaults s ps u ∧ Legal (ps.schema defaults) ∧
       PortFrame (ps.schema defaults) f ∧ Tail u x.expression t ∧
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
         q.frame.spawn? = ps.spawn? ∧ q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
-  obtain ⟨input,legal,sig,tail⟩ := h
+  obtain ⟨input,_,legal,sig,tail⟩ := h
   cases portFrame_iff.mpr sig
   exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
 

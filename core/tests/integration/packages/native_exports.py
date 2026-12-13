@@ -103,20 +103,24 @@ int main(void) {
 
 
 def c_entries(work):
+    """Exercise public C and Vive entries alongside a private thread-local disposer."""
     from concurrent.futures import ThreadPoolExecutor
 
     project = work / "entries"
     project.mkdir()
-    (project / "lib.vive").write_text("""places: word
-fn advance pc base step -> :word
-  if !pc || !step then fail
-  base + step
-fn echo(x:i32) -> :i32 = x
-pub extern c threadsafe noescape fn thread_swap next -> previous = cursor thread_local
-pub extern c threadsafe noescape fn global_swap next -> previous = cursor global
-fn remember x limit
-  if x >= limit then return
-  old = thread_swap(x)?
+    (project / "lib.vive").write_text("""pub fn advance(pc base step:word):word
+  guard pc != 0 && step != 0
+  return base + step
+pub fn echo(x:i32):i32 => x
+pub extern c threadsafe noescape fn thread_swap(next:word) -> previous:word = cursor thread_local
+pub extern c threadsafe noescape fn global_swap(next:word) -> previous:word = cursor global
+opaque mobile record Ticket dispose via put value:word
+fn put(value:word)
+  old := thread_swap(value)?
+pub fn remember(x limit:word)
+  if x >= limit
+    return
+  using ticket := Ticket(x)
 """)
     source = project / "vive.toml"
     spec = """[package]
@@ -125,7 +129,7 @@ name="entries"
 version="1"
 [exports]
 advance="vive_checked_advance"
-echo="vive_checked_echo"
+echo="vive__cleanup_echo"
 thread_swap="vive_thread_swap"
 global_swap="vive_global_swap"
 remember="vive_remember"
@@ -135,7 +139,7 @@ trust=["entries@1/lib.vive"]
 swap_here="vive_thread_swap(uint64_t) -> uint64_t"
 swap_image="vive_global_swap(uint64_t) -> uint64_t"
 offset="vive_checked_advance(caller, void*, size_t) -> void*"
-relay="vive_checked_echo(int) -> int"
+vive__cleanup_relay="vive__cleanup_echo(int) -> int"
 """
     source.write_text(spec)
     client = project / "main.c"
@@ -144,7 +148,7 @@ int main(void) {
   char data[4];
   if (!vive_remember(7, 7) || swap_here(0)) return 1;
   if (!vive_remember(7, 8) || swap_here(0) != 7) return 1;
-  return offset(data, 2) != data + 2 || offset(data, 0) || relay(-8) != -8;
+  return offset(data, 2) != data + 2 || offset(data, 0) || vive__cleanup_relay(-8) != -8;
 }
 """)
     cache = project / "cache"
@@ -153,7 +157,7 @@ int main(void) {
     invoke(project, cache, "build", *options)
     subprocess.run(["cc", client, lib, "-o", exe], check=True)
     subprocess.run([exe], check=True)
-    source.write_text(spec.replace("relay=", "renamed="))
+    source.write_text(spec.replace("vive__cleanup_relay=", "renamed="))
     lib = project / "client.so"
     invoke(project, cache, "build", "--kind", "shared", "-o", lib)
     # Two global libraries must still dispatch to their own checked workers.
@@ -175,11 +179,11 @@ int main(void) {
         assert threads.submit(loaded.swap_image, 19).result() == 47
         assert threads.submit(loaded.swap_here, 8).result() == 0
     assert loaded.swap_here(0) == 6 and twin.swap_image(0) == 81
-    assert loaded.renamed(-9) == -9 and not hasattr(loaded, "relay")
+    assert loaded.renamed(-9) == -9 and not hasattr(loaded, "vive__cleanup_relay")
     source.write_text(spec.replace("void*, size_t", "void*, unsigned"))
     invoke(project, cache, "build", *options, error="vive_checked_advance")
     source.write_text(spec)
-    code.write_text(code.read_text().replace("global_swap next", "global_swap(edit next:word)"))
+    code.write_text(code.read_text().replace("global_swap(next:word)", "global_swap(edit next:word)"))
     invoke(project, cache, "interface", error="one word by value")
 
 

@@ -6,17 +6,6 @@ import Vive.Compiler.Inspect.Replacements
 namespace Vive.Compiler.Package
 open Lean (Json toJson)
 
-/-- Surface materialization records the disk spellings before projecting
-    mixed-module headers and bodies into the physical input. -/
-private def LoadedSources.authored (input : LoadedSources) (root : System.FilePath) :
-    IO (Std.HashMap String String) := do
-  let mut texts := Std.HashMap.ofList input.files.sourceTexts
-  if let some index := input.prepared.index? then
-    for unit in index.units do
-      let file ← Surface.ModuleGraph.overlayPath (root / unit.disk)
-      texts := texts.insert file.toString unit.contents
-  return texts
-
 deriving instance DecidableEq for Core.ByteField, Core.ByteFields, Frontend.SourceDeclarations
 
 private def sameInputs (deps : List Unit) (before after : List Source.Module) : Bool :=
@@ -41,11 +30,11 @@ private theorem sameInputs_replay (hit : sameInputs deps before after) (check :
     simp [bind,Except.bind,a,b,hit]
 
 /-- If the same request produces identical inputs to Core, its first
-    admission suffices. A logical module has extra refinement and privacy
-    inputs. An external contract must be checked again on the overlay. -/
+    admission suffices. A shared interface also supplies public headers.
+    An external contract must be checked again on the overlay. -/
 private def sameProgram (r : SourceRequest) (deps : List Unit)
     (before after : List Source.Module) : Bool := Id.run do
-  if r.contract.isSome || !(r.logicalModules.getD []).isEmpty then return false
+  if r.contract.isSome || (r.logicalModules.getD []).any (·.interface.isSome) then return false
   -- Avoid extra declaration passes when an edit moved a source row.
   for a in before, b in after do
     for x in a.declarations, y in b.declarations do
@@ -86,7 +75,7 @@ def inspectReplacements (request : SourceRequest) (deps : List Unit)
     (edits : Array Inspect.Replacement) (allowLocalRenaming explain := false) : IO Json := do
   let root ← IO.FS.realPath request.directory
   let input ← loadSources request deps (some {}) (retainReaderTypes := true)
-  let texts ← input.authored root
+  let texts := Std.HashMap.ofList input.files.sourceTexts
   let mut paths : Std.HashMap String String := {}
   for e in edits do
     if paths.contains e.file then continue

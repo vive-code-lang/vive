@@ -140,7 +140,7 @@ theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c b) s text t ↔
     intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
 
 def Selected (f : TemplateFormal) (b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
-  Spelling f.input.captured (b || f.key == "..") s x.text t ∧ x = ⟨f.key,x.text,s,t,f.input,none⟩
+  Spelling f.input.captured (b || f.key == "..") s x.text t ∧ x = ⟨f,x.text,s,t,none⟩
 
 theorem selected_iff : Reads (operand f b) s x t ↔ Selected f b s x t := by
   simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,
@@ -167,7 +167,7 @@ theorem Chosen.length (h : Chosen p sep params s xs t) : xs.length = params.leng
 theorem Chosen.keys (h : Chosen p sep params s xs t) : xs.map (·.key) = params.map (·.key) := by
   induction h with
   | nil => rfl
-  | cons _ item _ ih => simp [ih,congrArg Operand.key item.2]
+  | cons _ item _ ih => simp [ih,congrArg (fun (x : Operand) => x.key) item.2]
 
 theorem Chosen.span (h : Chosen p sep params s xs t) : Span s t := by
   induction h with

@@ -9,7 +9,7 @@ namespace Vive.Core.Keys
 
 /-- The embedded key library has the same lexical imports as its file form. -/
 def keyFiles (source : String) : Result Vive.Source.Files :=
-  Vive.Source.Files.embedded [("std/splitmix64.vive",splitmix64Source),("std/structural_keys.vive",source)]
+  Vive.Source.Files.embedded [("std/structural_keys.vive",source),("std/splitmix64.vive",splitmix64Source)]
 
 /-- Capturing the source keeps parsing inside the first request for key procedures. -/
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>

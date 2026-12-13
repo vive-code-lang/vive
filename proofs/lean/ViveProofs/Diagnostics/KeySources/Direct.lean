@@ -34,7 +34,7 @@ theorem owned (k read ty name) : Direct (name k ty) (Keys.owned k read ty name) 
 theorem integer (k d name) : Direct (name k (.integer d)) (Keys.integerTraversal k d name) := by
   unfold Keys.integerTraversal
   apply direct
-  cases d.rep.signed <;> cases k <;> rfl
+  cases d.storage.rep.signed <;> cases k <;> rfl
 
 theorem record (k r ts name) : Direct (name k (.named r.name ts)) (Keys.recordTraversal k r ts name) := by
   unfold Keys.recordTraversal

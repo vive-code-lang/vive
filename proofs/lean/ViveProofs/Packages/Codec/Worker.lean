@@ -71,6 +71,7 @@ variant_codec ByteLayout
 payload_codec ByteLayout
 variant_codec MapCapture
 payload_codec MapCapture
+attribute [local simp] lookup_optional optional_default List.lookup_append in
 record_codec MapSpec
 payload_codec MapSpec
 variant_codec ForeignMode

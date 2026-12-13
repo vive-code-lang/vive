@@ -11,7 +11,7 @@ open Frame.DeclarationFamily (readLine header application)
 
 namespace Declared
 
-theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
+theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts false) path row lineNum pair :=
   readLine_iff signature_iff
 
 theorem definition_read : readLine (Frame.DeclarationFamily.reader kind assembly exported) path row n = .ok out ↔
@@ -21,7 +21,7 @@ theorem definition_read : readLine (Frame.DeclarationFamily.reader kind assembly
 theorem application_iff : application path row lineNum fs stmts = .ok out ↔ Document (UseSpec fs stmts) path row lineNum out :=
   readLine_iff call_iff
 
-theorem Document.distinct (h : Document (Signature statements) path row lineNum pair) : (pair.2.map (·.key)).toList.Nodup := by
+theorem Document.distinct (h : Document (Signature statements assembly) path row lineNum pair) : (pair.2.map (·.key)).toList.Nodup := by
   obtain ⟨_,_,_,sig,_⟩ := h
   exact sig.distinct
 

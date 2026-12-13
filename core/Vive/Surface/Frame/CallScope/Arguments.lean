@@ -48,12 +48,11 @@ def refusalDiscard (window : Bool) : String := if window then "clear" else "drop
 
 namespace Callable
 
-/-- Supply a missing suffix after ordinary positional inputs. A complete
-    call or a declaration with no defaults has nothing to expand. -/
-def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
-  let some defaults := c.frame.logical.bind (·.defaults?) | return []
-  let missing := c.inputs.length - count
-  return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
+/-- A storage group stays intact until Core expands its private members. -/
+def frameOperands (c : Callable) (slot : Source.Formal → String) : List String :=
+  c.frame.entry.map fun
+    | .slot f => slot f
+    | .group marker | .capability marker => marker
 
 /-- Read a delivered value in its own type before converting it. -/
 inductive ResultConversion

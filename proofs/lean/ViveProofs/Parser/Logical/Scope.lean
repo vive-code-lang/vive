@@ -76,18 +76,13 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
     have separated : Applications.Separated u.tokens.toList := by simpa only [span.tokens] using lexical.separated
     exact h.lexed_grammar forms (separated.slice _ _) (span.tokens.symm ▸ scanned)
 
-/-- A frame whose tokens contain no unshadowed `spawn` needs no premise
-    about the grammar of a spawned block. -/
-def NoSpawn (s : Cursor) := ∀ tok ∈ s.tokens.toList, tok.text = "spawn" → s.hasPlace tok.text
+/-- An expression without spawn needs no premise about spawned bodies. -/
+def NoSpawn (s : Cursor) := ∀ tok ∈ s.tokens.toList, tok.text ≠ "spawn"
 
 theorem NoSpawn.form (h : NoSpawn s) (input : Terminal s.tokens) (span : Span s u) : SpawnForm g body u := by
   intro _ _ kw _ _
-  have text := keyword_text kw (by decide)
   have last : Terminal u.tokens := span.tokens.symm ▸ input
-  have old : token u ∈ s.tokens.toList := span.tokens ▸ last.member
-  have shadow := h _ old text
-  rw [←span.names] at shadow
-  simp [keyword,shadow] at kw
+  exact (h _ (span.tokens ▸ last.member) kw).elim
 
 namespace Shapes
 

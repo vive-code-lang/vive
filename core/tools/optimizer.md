@@ -282,7 +282,7 @@ Two modules can each declare a private `helper`. To edit a call's operands, keep
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
-For evenly spaced tags with gaps, such as 2, 4, 6 and 8, `nameof(Kind, i)` can use fewer slots. [Refresh draft 490 cases](../../docs/migration.md#refresh-a-saved-optimizer-case) if replay reports a frame mismatch.
+For evenly spaced tags with gaps, such as 2, 4, 6 and 8, `nameof(Kind, i)` can use fewer slots. [Refresh draft 490 cases](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/docs/migration.md#refresh-a-saved-optimizer-case) if replay reports a frame mismatch.
 
 When the saved blocks match the linked declarations, the reducer tries removing groups of declarations, then smaller line ranges. It uses procedure headers from the checked program to group the lines in each module. Removed lines stay blank so the retained instructions keep their original locations. Each source candidate must pass admission and reproduce the symptom with freshly generated frames. Finally, the reducer removes blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
@@ -303,7 +303,9 @@ For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, t
 
 The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Both `./dev probe` and `./dev opt probe` accept `--runtime DIR` to select the headers and `runtime.c` for this run. Pass it again when replaying a saved case. With `./dev probe --assembly`, the saved assembly uses the same headers.
 
-The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
+The probe compares the exit, its ordered payload and all scalar and byte edits. If the declaration returns values on refusal, the probe calls a struct-returning wrapper and checks those values under `error`. Otherwise it uses the pointer wrapper and checks that refusal preserves every output sentinel. See [named host results](../bench/host-results/README.md).
+
+Floating results are compared bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 

@@ -25,7 +25,7 @@ private theorem drop_one (h : text.toList = c :: cs) : (text : String).drop 1 = 
   exact window
 
 theorem symbol_eq (t : Token) : (Frame.symbolText t).toList = spelling t := by
-  unfold Frame.symbolText spelling
+  unfold Frame.symbolText Token.unquoted spelling
   simp only [Text.front_iff _ '`' (by decide)]
   split
   · rename_i yes

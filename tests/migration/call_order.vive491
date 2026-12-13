@@ -1,0 +1,15 @@
+fn first(a b:word):word => a
+
+fn tick(edit n:word):word
+  n++
+  return n
+
+fn peek(src:bytes, index:word):word => src[index]
+
+fn main():word
+  n := 4
+  invoke first(n, tick(edit n)?, old)?
+  let data:bytes = "ab"
+  if try peek(data[..n], tick(edit n)?, byte)
+    return byte
+  return old + n

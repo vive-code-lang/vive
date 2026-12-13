@@ -29,6 +29,7 @@ payload_codec EarlySuccess
 record_codec CallSummary
 payload_codec CallSummary
 variant_codec Requirements.Property
+variant_codec Requirements.IntegerLimit
 record_codec ProcInstance
 payload_codec ProcInstance
 variant_codec Requirements.Predicate
@@ -55,8 +56,7 @@ theorem read_body : Reconstruct body := by intro x; unfold body; restore_fields
 payload_codec Body
 theorem body_stable (b : Body) : body (body b) = body b := by simp [body,procedure_stable]
 
-open Vive.Compiler.Package (Body Member Recipe Initializers WordContract BoundEntry)
-record_codec WordContract
+open Vive.Compiler.Package (Body Member Recipe Initializers BoundEntry)
 record_codec BoundEntry
 record_codec Native.TableShape
 record_codec Native.RowImage

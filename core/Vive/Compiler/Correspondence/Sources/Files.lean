@@ -26,7 +26,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     Slices.index (← Frontend.declarations (← modules.get)).program
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
-    if prepared.headers.isEmpty && !Source.hasEmbedded text then none else
+    if prepared.headers.isEmpty then none else
       let imports := files.frameImports.getD file {}
       let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {}) imports.tables
       some (LogicalSource.prepare layouts (imports.includeProvider prepared.localScope) file snapshot)
@@ -36,7 +36,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     withProjection (← children.get) proc fun target lookup => do
       let origin := lookup.origin
       let some doc := docs[origin]?.bind Thunk.get | return none
-      directSource doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
+      LogicalSource.find doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 

@@ -50,15 +50,15 @@ theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.r
 
 namespace Declared
 
-private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := by
+private theorem head_end (kind asm) : Ends (Frame.DeclarationFamily.header kind asm) := by
   intro base term
-  have params := formals_end kind term
+  have params := formals_end (kind && !asm) term
   unfold Frame.DeclarationFamily.header
   resolve params
 
-private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition kind) := by
+private theorem definition_end (kind asm) : Ends (Frame.DeclarationFamily.definition kind asm) := by
   intro base term
-  have head := head_end kind term
+  have head := head_end kind asm term
   have locals := locals_end term
   unfold Frame.DeclarationFamily.definition
   apply Total.After.bind _ _ head
@@ -132,13 +132,13 @@ private theorem checked (h : Ends p) : Result path (readLine p path text lineNum
   · exact Result.syntaxError _ _
 
 theorem signature_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.header kind) path text n) :=
-  checked (head_end kind)
+  checked (head_end kind false)
 
 theorem definition_checked (kind assembly exported path text n) :
     Result path (readLine (Frame.DeclarationFamily.reader kind assembly exported) path text n) := by
   apply checked
   intro base term
-  have decl := definition_end kind term
+  have decl := definition_end kind assembly term
   unfold Frame.DeclarationFamily.reader
   resolve decl
 

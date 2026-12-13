@@ -25,7 +25,7 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : 
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   match shapes.scalar? ty with
   | some .word => wordAllowed
-  | some (.integer _) | some .octet => true
+  | some (.integer _) | some .octet | some (.var _) => true
   | _ => false
 
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
@@ -125,7 +125,7 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
     (bound : String → m Bool) (name : String) : m (Option String) := do
   let ty := match shapes.scalar? name with
-    | some (.integer _) | some .octet => some name
+    | some (.integer _) | some .octet | some (.var _) => some name
     | some (.fp p) => some p.spelling
     | some .word => some "word"
     | _ => none
@@ -215,7 +215,7 @@ def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
   (shapes.integerDomain? ty).any (·.rep.signed)
 
 def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
-  (shapes.integerDomain? ty).any (fun d => d.lo < 0)
+  (shapes.scalar? ty).any fun t => (t matches .var _) || t.intDomain?.any (·.lo < 0)
 
 /-- Intervals over nonnegative domains share the word representation.
     In a signed interval, literals get the signed context and typed

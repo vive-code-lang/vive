@@ -62,7 +62,7 @@ private theorem decimal_list (ns : List Nat) : Written (ns.map toString) := by
 private theorem column (c : Render.Column) (group : Single c.group) : Written c.lines := by
   have table : Single c.name := (group.append (by decide : Single "_")).append (name (Render.suffix_name c.field))
   have width := name (Render.width_name c.table.width)
-  have safe : Written ["private","table",c.name,CoreSyntax.Physical.Tables.spelling c.table.width] := by
+  have safe : Written ["table",c.name,CoreSyntax.Physical.Tables.spelling c.table.width] := by
     simp [Written,table,width]
     decide
   have title : Single c.header := c.header_eq ▸ safe.join (by decide : Single " ")

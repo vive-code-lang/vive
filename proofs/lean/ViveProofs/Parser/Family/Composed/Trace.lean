@@ -12,7 +12,7 @@ import ViveProofs.Parser.Family.Composed.Binding
     Each nested block restores its caller's arithmetic mode. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive)
+open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once dedent)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Vive.Source (ArithmeticMode)
@@ -34,31 +34,45 @@ def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{nu
 
 def Action (w : Writer) (body : FamilyBody) (env : ScopeMap) (i : Nat)
     (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
-  (Directive.Starts (margin body w.mask i) "static" ∧
-    Projection.Choice w.codes w.path body.rows (physical body i) env prev d) ∨
-  (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)
+  if grouped body w.mask i then d = some (i+1, .rows once none)
+  else (Directive.Starts (margin body w.mask i) "static" ∧
+      Projection.Choice w.codes w.path body.rows (physical body i) env prev d) ∨
+    (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)
 
 theorem action_iff {w : Writer} (live : i < body.rows.size) :
     w.action (directive body w.mask i) body env i prev = .ok d ↔ Action w body env i prev d := by
-  unfold Writer.action Action
-  rw [←start_iff]
+  unfold Writer.action Action grouped
   split
-  next act =>
-    simp only [act,true_and,not_true_eq_false,false_and,or_false,located]
-    exact Projection.choice_iff live
-  next ordinary => simp [ordinary,eq_comm]
+  · simp [eq_comm]
+  · rw [←start_iff]
+    split
+    next act =>
+      simp only [act,true_and,not_true_eq_false,false_and,or_false,located]
+      exact Projection.choice_iff live
+    next ordinary => simp [ordinary,eq_comm]
 
 theorem Action.chosen (h : Action w body env i prev (some op)) :
-    Projection.Choice w.codes w.path body.rows (physical body i) env prev (some op) := by
-  rcases h with ⟨_,chosen⟩ | ⟨_,impossible⟩
-  · exact chosen
-  · cases impossible
+    op = (i+1,.rows once none) ∨ Projection.Choice w.codes w.path body.rows (physical body i) env prev (some op) := by
+  unfold Action at h
+  split at h
+  · exact .inl (Option.some.inj h)
+  · rcases h with ⟨_,chosen⟩ | ⟨_,impossible⟩
+    · exact .inr chosen
+    · cases impossible
 
 theorem Action.progress (h : Action w body env i prev (some (first,op))) (live : i < body.rows.size) :
     i < first := by
-  cases h.chosen with
+  rcases h.chosen with eq | step
+  · cases eq; exact Nat.lt_succ_self _
+  cases step with
   | loop _ capture _ => exact (capture.range live).1
   | staged => exact Nat.lt_succ_self _
+
+def Opening (r : Rules) (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode)
+    (rows : List ExpandedRow) :=
+  if grouped body r.writer.mask i then r.piece body env i mode rows else rows = []
+
+def closing (group : Bool) (number : Nat) := if group then [dedent number] else []
 
 def sibling (body : FamilyBody) (i : Nat) (previous : Option Bool) :=
   previous.filter fun _ => !Vive.Surface.Frame.FamilyBody.content body.rows[i]!
@@ -93,9 +107,14 @@ inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → P
   | nest (inside : i < body.rows.size) (yes : Action r.writer body env i prev (some (first,.rows f test)))
       (block : Child body first f sub)
       (allowed : r.accepts sub.body)
-      (inner : Trace r (all sub env) prior xs) (final : current prior xs mid)
+      (opening : Opening r body env i prior before)
+      (entered : current prior before start)
+      (inner : Trace r (all sub env) start xs)
+      (final : current start (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i))) mid)
       (rest : Trace r (.rows body env (afterBlock body sub) test) prior ys) :
-      Trace r (.rows body env i prev) prior ((xs ++ marks (r.writer.site.getD (line body i)) mid prior) ++ ys)
+      Trace r (.rows body env i prev) prior
+        (((before ++ (xs ++ closing (grouped body r.writer.mask i) (r.writer.site.getD (line body i)))) ++
+          marks (r.writer.site.getD (line body i)) mid prior) ++ ys)
 
 /-- The remaining rows decrease on entry to a nested block.
     At equal size, starting or finishing a copy decreases the tuple count. -/

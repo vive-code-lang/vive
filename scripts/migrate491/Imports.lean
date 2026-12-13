@@ -24,16 +24,16 @@ private def sourceNames (files : Source.Files) (families : Source.FamilyMap)
 
 /-- The expanded rows include generic members that do not yet have a
     closed instance. Checked targets include methods and implicit calls. -/
-def bindings (files : Source.Files) (path : String) (checked : Core.Checked) : Json := Id.run do
+def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String) : Json := Id.run do
   let frame := files.preparedFrames.getD path {}
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
   let available := files.availableFamilies.toOption.getD {}
   let exports := files.texts.map fun (file,_) => (file,sourceNames files available file)
   let mut used : Std.HashSet String := {}
   for p in checked.procs do
-    if p.decl.origin == path then
+    if p.decl.origin == label then
       for l in p.decl.body do used := used.insertMany (Source.Targets.ofInstruction l.content)
-  let text := files.texts.head!.2 ++ frame.expansion.elim "" (fun e => "\n" ++ e.source)
+  let text := source ++ frame.expansion.elim "" (fun e => "\n" ++ e.source)
   let words := Std.HashSet.ofList (text.split fun c => !c.isAlphanum && c != '_')
   let types := env.calls.nominals
   let names := {types with provider? := fun n => (env.codes.group? n).map Surface.Frame.CodeGroup.family <|> types.provider? n}

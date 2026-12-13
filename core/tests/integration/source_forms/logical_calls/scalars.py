@@ -6,6 +6,17 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_static_integer_width(self):
+        source = """pub fn caller() -> low stride signed:word
+  static byte := u8(255) +% 1
+  static step := 1 << u8(8)
+  static sign := word(i8(-128) >>% u16(9) == -64)
+  return byte, step, sign
+"""
+        assert observe(self.export(source, [])) == (0, 256, 1)
+        self.source.write_text(source.replace("+% 1", "+ 1"))
+        self.assert_rejected([VIVE, "check", self.source], "outside u8")
+
     def test_contextual_integer_width(self):
         fn = self.export("""fn first<T>(a b:T) -> value:T => a
 pub fn caller(x k:u8) -> mask stride wrapped:word
@@ -321,8 +332,9 @@ fn caller(seed) -> low next changed
 signature: tag:u8
 places item:u16
 pub fn caller(n:word) -> value width narrow:word
-  let tag = n
-  let item = 65535
+  let tag, item
+  tag = n
+  item = 65535
   return tag, tag + 1, word(item +% 1)
 """, [WORD])
         assert observe(fn, 65535) == (65535, 65536, 0)

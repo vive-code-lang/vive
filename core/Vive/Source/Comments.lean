@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Catalog
-import Vive.Source.Braced
 import Vive.Surface.Frame.Family.Directive
 import Vive.Source.AssemblyText
 
@@ -10,13 +9,12 @@ import Vive.Source.AssemblyText
 namespace Vive.Source
 
 /-- At the left margin, a physical instruction label can use any
-    directive name. A braced Surface body replaces the instruction body. -/
+    directive name. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
-    let s := row.trimLeft
-    !(Braced.starts s || codeEnd s)
+    !codeEnd row.trimLeft
   else
-    row.front == 'p' && procHeads.any (RowHead.begins row)
+    row.front == 'p' && procHeads.any (RowHead.begins row) && !structuredSlots (lineTokens row)
 
 namespace Comments
 open Surface.Frame
@@ -25,7 +23,6 @@ open Surface.Lexer (BlockRange LineInfo)
 inductive Region where
   | core
   | logical
-  | braced (last : Nat)
   | family (table : Bool) (template_ : Option Rows.Row := none) (literal : Option Nat := none)
 
 /-- A bare template parameter can spell a Surface branch keyword. -/
@@ -39,15 +36,10 @@ def enter (row : Rows.Row) : Region :=
   else if FamilyDirective.defines row.slice then .family false (some row)
   else if staticCodes row.slice || staticTable row.slice || FamilyDirective.applies row.slice then .family false
   else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
-  else if Braced.starts row.slice then
-    match Braced.ending row "" true with
-    | .ok (some (last,_)) => .braced last.number
-    | _ => .core
   else .core
 
 def Region.inside (row : Rows.Row) : Region → Bool
   | .core => false
-  | .braced last => row.number < last
   | .logical => !Rows.topLevel row.slice
   | .family table .. => table || !Rows.topLevel row.slice
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../crc32_portable.vive
+import std.crc32_portable (crc32_ieee_update_portable)
 
 # x9 points to the tail and x10 counts its full 16-byte groups.
 # The low 4 bits of the original length select the last loads.

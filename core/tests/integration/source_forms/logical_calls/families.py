@@ -153,21 +153,21 @@ fn caller val n -> state result good
         self.check_framed()
 
     def test_fragment_owners(self):
-        source = """places: word
-type Words = ref<owner>
-private fn parcel(x) -> item:owner
+        source = """type Words = ref<owner>
+fn parcel(x:word) -> item:owner
   owner.from item x 3 ?
-private fn total(src:Words) =>
-  n = 0
+fn total(src:Words):word
+  n := 0
   for value in src
     n +%= value
   return n
-fragment Consume(item:expr, dst)
+fragment Consume(item, place dst)
   using item
   dst = total(&item)?
-fragment Forward(dst, block:expr)
+fragment Forward(place dst, block)
   expand Consume(move block, dst)
-fn caller(x) -> left right good
+pub fn caller(x:word) -> left right good:word
+  let a b:word
   pkg := parcel(x)?
   expand Forward(a, move pkg)
   expand Consume parcel(x + 1)? b
@@ -177,12 +177,11 @@ fn caller(x) -> left right good
         assert observe(fn, 70) == (73, 74, 1)
         self.check_framed()
 
-        escaped = """places: word
-struct Box value:word
-fragment Lend(item:expr)
+        escaped = """record Box value:word derive copy forget
+fragment Lend(item)
   return &item
-private fn box(value) -> b:Box = .(value)
-fn caller(source:&Box) -> ref:&Box@source
+fn box(value:word) -> b:Box = Box(value)
+pub fn caller(source:&Box) -> ref:&Box@source
   expand Lend(box(source.value)?)
 """
         for text, diagnostic in [
@@ -239,9 +238,6 @@ fn caller(index) -> first second used
             (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
             ("import mutate.vive\nproc get in out?:word ok = out err =\n"
          "  expand CopyRaw(out)\n  return ok\nend\n", "mutate.vive:12:1: S_SYNTAX: use a fragment"),
-            ("fragment Copy() local {held}\n  {held} := 3;\n  return {held};\n"
-         "proc get in out?:word ok = out err =\nsurface {\n  expand Copy()\n}\nend\n",
-             "caller.vive:2:1: S_SYNTAX: use a fragment"),
             ("fragment Twice()\n  ..body\n  ..body\n", "only one ..body"),
         ]:
             file = self.source
@@ -305,11 +301,35 @@ fn caller start -> total last kept
         assert observe(fn, 259) == (11, 279, 50)
         self.check_framed()
 
+    def test_fragment_modes(self):
+        fn = self.export("""fn next(edit i:word):word
+  i +%= 1
+  return i
+
+fragment Stamp(place dst, first, second:word, static base=10, combined:word=(first *% base +% second))
+  dst = combined
+  dst +%= first
+
+fragment Deferred(place dst, enabled, syntax term)
+  if enabled != 0
+    dst = term +% term
+
+pub fn caller(on:word) -> count first second:word
+  i := 0
+  rows:word[2] := [4 7]
+  expand Stamp(rows[next(edit i)?], next(edit i)?, next(edit i)?)
+  expand Deferred rows[0] on (next(edit i)?)
+  return i, rows[1], rows[0]
+""", [WORD])
+        assert observe(fn, 0) == (3, 25, 4)
+        assert observe(fn, 1) == (5, 25, 9)
+        self.check_framed()
+
     def test_fragment_index(self):
-        fn = self.export("""fragment Copy target value
+        fn = self.export("""fragment Copy place target value
   target = value
-fn caller(i:word) -> a b c:word
-  let rows:word[3] = [5 7 11]
+pub fn caller(i:word) -> a b c:word
+  rows:word[3] := [5 7 11]
   expand Copy rows[i +% 1] rows[i]
   return rows[0], rows[1], rows[2]
 """, [WORD])
