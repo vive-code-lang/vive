@@ -2852,10 +2852,15 @@ can continue a declaration on another physical line. Both branches of an inline
 conditional contribute their declarations. The rule excludes `_`,
 parameters and explicit locals in either spelling.
 
-Assignments, jumps, member selections, indexed stores, composed
-names, call destinations and a caller's `..body` introduce no private
-names. A `set` traversal item updates its existing place. List other
-private names in `local`. If a primitive operation or physical call
+A composed declaration such as `cell_{i}:word := i` makes
+its literal prefix `cell_` private. With `i = 0`, `{cell_}0` refers
+to that place. To expose names under a caller-chosen prefix, declare
+`syntax cell_` and supply the prefix at each expansion.
+
+Assignments, jumps, member selections, indexed stores, call
+destinations and a caller's `..body` introduce no private names.
+A `set` traversal item updates its existing place. List other private
+names in `local`. If a primitive operation or physical call
 introduces a destination, list it in `local` or pass its name as a
 `syntax` input. This also applies to the places produced by `unpack`
 and `edit.call`.

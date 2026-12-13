@@ -174,6 +174,7 @@ def targetToken (t : Token) (target : String) : Token :=
   if t.text == target then t else
     let role := match t.role with
       | .ordinary | .qualified .. => TokenRole.spelling t.text
+      | .composed _ => .spelling ((t.privateSpelling? t.text).getD t.text)
       | other => other
     {t with text := target, role}
 

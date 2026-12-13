@@ -79,7 +79,16 @@ def copyName (outer : PrivateRoots) (stamp key : String) : String :=
 def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) : Token :=
   if t.text == ".." then
     {t with role := t.role.recordRange (.copy line stamp)}
-  else {t with text := copyName outer stamp t.text}
+  else
+    let text := copyName outer stamp t.text
+    let role := match t.role with
+      | .composed marks =>
+        -- The stamp lengthens the first private root and moves its suffix.
+        let shifted := if text == t.text then marks else marks.map fun (off,m) =>
+          if off == 0 then (0,{m with width := m.width + stamp.length}) else (off+stamp.length,m)
+        TokenRole.composed shifted
+      | role => role
+    {t with text,role}
 
 def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token) :=
   if n == 0 || outer.isNone then body

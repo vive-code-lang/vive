@@ -197,7 +197,7 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
     apply (privateName_iff _).mpr
     apply (Text.startsWith_iff ..).mpr
     exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
-  simp [Logical.markedName,LocalMark.token,Id.run,Vive.Surface.Token.operandName,hidden]
+  simp [Logical.markedName,LocalMark.token,Id.run,Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :

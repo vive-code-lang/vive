@@ -119,8 +119,8 @@ private def workerRoles (b : Binding) (calls : Callables) : List (String × Stri
     if t.text == ":" then
       if let .ok _ end_ := Logical.annotation (")" :: "!" :: Logical.headerEnd) {path := "",tokens,pos := i} then
         annotationEnd := end_.pos
-    else if privateName t.text then
-      if let .spelling role := t.role then roles := (t.text,role) :: roles
+    else if let some role := t.privateSpelling? t.text then
+      roles := (t.text,role) :: roles
   return roles
 
 /-- References inside the worker still have the private spelling.

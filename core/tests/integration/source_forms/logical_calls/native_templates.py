@@ -215,6 +215,37 @@ pub fn caller() -> a b c:word
         self.assertEqual(observe(fn), (4294967295, 8, 256))
         self.check_framed("sourceProgram")
 
+    def test_fragment_generated_names_keep_private_roots(self):
+        (self.work / "provider.vive").write_text("""type Tag_a = u8
+type Tag_b = u16
+fn step_a(n:word):word => n +% 1
+fn step_b(n:word):word => n +% 3
+pub fragment Count(place dst)
+  rows:word[1] := [0]
+  static expand key in [a b]
+    edit rows[0] as n -> Tag_{key}:Tag_{key}?
+      Tag_{key} = Tag_{key}(255)
+    step_{key}:word := step_{key}(word(Tag_{key} +% 1))?
+    dst +%= step_{key}
+pub fragment Pair syntax item_
+  static expand key in [a b]
+    item_{key}:word := 123
+""")
+        fn = self.export("""import provider (Count, Pair)
+type Tag_a = u16
+type Tag_b = u8
+pub fn caller() -> acc existing chosen:word
+  Tag_a := 7
+  Tag_b := 9
+  n := 0
+  static expand round in [0 1]
+    expand Count(n)
+  expand Pair selected_
+  return n, Tag_a +% Tag_b, selected_a +% selected_b
+""", [])
+        self.assertEqual(observe(fn), (520, 16, 246))
+        self.check_framed("sourceProgram")
+
     def test_fragment_private_places_preserve_literal_callees(self):
         (self.work / "provider.vive").write_text("""type Lane<T> = T
 type Next = u16

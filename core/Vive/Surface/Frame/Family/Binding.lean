@@ -107,28 +107,28 @@ def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
 
 /-- Render the holes in source order. Unbound private names keep their
     new positions for the next static row. Inserted text is never rescanned. -/
-@[specialize] def compose (t : Token) (holes : List (Nat × Nat))
+@[specialize] def compose (t : Token) (holes : LocalMarks)
     (plain : String → String) (slot : String → String × Bool) : Token := Id.run do
   let mut pos := 0
   let mut text := ""
   let mut pending := []
-  for (start,width) in holes do
+  for (start,mark) in holes do
     let src := t.text.toSubstring.drop pos
     text := text ++ plain (src.take (start-pos)).toString
-    let (value,keep) := slot (((src.drop (start-pos)).take width).toString)
-    if keep then pending := (text.length,value.length) :: pending
+    let (value,keep) := slot (((src.drop (start-pos)).take mark.width).toString)
+    if keep then pending := (text.length,{mark with width := value.length}) :: pending
     text := text ++ value
-    pos := start+width
+    pos := start+mark.width
   let role := if pending.isEmpty then .ordinary else .composed pending.reverse
   return {t with role,text := text ++ plain (t.text.drop pos)}
 
-def composed (env : Substitution.Bindings) (t : Token) (holes : List (Nat × Nat)) :=
+def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) :=
   compose t holes (fun part => if part.contains '{' then Substitution.text part env else part)
     (fun key => (Substitution.interpolation env key).elim (key,true) (fun value => (value,false)))
 
 def firstKey (t : Token) :=
   match t.role with
-  | .composed ((0,width) :: _) => "{" ++ t.text.take width ++ "}"
+  | .composed ((0,m) :: _) => "{" ++ t.text.take m.width ++ "}"
   | _ => t.text
 
 /-- Raw expansion can already have replaced an explicit hole by the

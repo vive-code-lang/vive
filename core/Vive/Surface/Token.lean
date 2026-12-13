@@ -5,6 +5,15 @@ import Vive.Surface.Lexer.ASCII
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
 namespace Vive.Surface
 
+/-- A private root can also name a literal role, type or procedure. -/
+structure Frame.LocalMark where
+  width : Nat
+  /-- A private place keeps its authored spelling for roles and types. -/
+  spelling? : Option String := none
+  deriving Repr, DecidableEq
+
+abbrev Frame.LocalMarks := List (Nat × Frame.LocalMark)
+
 structure Site where
   line : Nat
   column : Nat
@@ -41,8 +50,8 @@ inductive TokenRole where
   | qualified (selector : Site) (root? : Option String)
   /-- The caller's module qualifier has no authority over this receiver. -/
   | receiver (selector : Site)
-  /-- Offsets and widths of private names inside a generated spelling. -/
-  | composed (holes : List (Nat × Nat))
+  /-- Private roots and their offsets in a spelling awaiting static substitution. -/
+  | composed (holes : Frame.LocalMarks)
   /-- The actual place for an explicitly forwarded template input. -/
   | forwarded
   | copiedRange (steps : List RangeStep)
@@ -110,6 +119,16 @@ def Token.widthThrough (t last : Token) := last.endColumn - t.column
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 
+/-- A static row may complete the spelling after a private root. -/
+def Token.privateSpelling? (t : Token) (name : String) : Option String :=
+  if Identifier.privateName name then
+    match t.role with
+    | .spelling key => some key
+    | .qualified _ (some key) => some (key ++ name.dropWhile (· != '.'))
+    | .composed [(0,m)] => m.spelling?.map (· ++ name.drop m.width)
+    | _ => none
+  else none
+
 /-- A qualified input and an imported callable can share a spelling.
     Recover the authored path when the parser selects a call. -/
 def Token.callee (t : Token) : Token :=
@@ -150,8 +169,11 @@ def Token.selectorSite (t : Token) :=
 
 def callName (root : Token) (fields : Array Token) : Token :=
   if fields.isEmpty then root else
+    let spelling := match root.role with
+      | .composed _ => root.privateSpelling? (root.text.takeWhile (· != '<'))
+      | _ => root.constructorName
     {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
-               role := .qualified fields.back!.toSite root.constructorName}
+               role := .qualified fields.back!.toSite spelling}
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.
     Field reads have separate tokens; a qualified function call carries one name. -/

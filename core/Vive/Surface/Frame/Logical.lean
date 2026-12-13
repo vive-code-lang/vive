@@ -228,7 +228,7 @@ def markedName (t : Token) (marks : LocalMarks) : Token := Id.run do
   if marks.isEmpty then return t
   if let [(0,mark)] := marks then
     if mark.width == t.text.length then return mark.token t
-  return RowBinding.compose t (marks.map fun (off,m) => (off,m.width)) id fun name => (privateSymbol name,true)
+  return RowBinding.compose t marks id fun name => (privateSymbol name,true)
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>

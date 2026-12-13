@@ -237,7 +237,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   if Core.primitiveConversion t.text then return some t.text
   -- Recover a declaration name without losing its explicit type arguments.
   let stem := Source.Targets.name t.text
-  let name := if privateName stem then t.constructorName.getD stem else stem
+  let name := (t.privateSpelling? stem).getD stem
   let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key
     | none =>

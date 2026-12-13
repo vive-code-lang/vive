@@ -2,6 +2,7 @@
 import Vive.Source.Syntax
 import Vive.Surface.Frame.LocatedMessage
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Token
 
 namespace Vive.Surface.Frame
 
@@ -16,14 +17,6 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   if offset < edit.start then offset
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
-
-/-- At a colon the parser distinguishes a private declaration from a label. -/
-structure LocalMark where
-  width : Nat
-  /-- A private place keeps its authored spelling for roles and types. -/
-  spelling? : Option String := none
-
-abbrev LocalMarks := List (Nat × LocalMark)
 
 structure StatementInputs where
   definition : String × Nat

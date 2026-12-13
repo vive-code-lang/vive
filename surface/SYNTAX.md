@@ -3325,6 +3325,10 @@ use the type from the fragment's module. To choose a type at the call, pass it a
 a `syntax` input. A name introduced by `edit rows[i] as n -> score:word?`
 is private. To name that destination at the call, pass `syntax out`
 and write `-> {out}:word?`.
+In a static loop, `cell_{i}:word := i` makes `cell_` private.
+Inside the fragment, `{cell_}0` refers to the place created at
+`i = 0`. To let the caller read `part_0`, declare `syntax cell_`
+and pass `part_` to the fragment.
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.

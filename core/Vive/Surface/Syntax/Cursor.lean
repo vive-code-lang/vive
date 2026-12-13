@@ -77,10 +77,9 @@ def expect (spelling : String) : Parse Unit := do
 /-- A typed private place retains its hidden symbol in a declaration.
     A label describes the callee and uses the fragment's original name. -/
 def Token.operandName (t : Token) : Token :=
-  match t.role with
-  | .spelling key | .qualified _ (some key) =>
-    if Identifier.privateName t.text then {t with text := key,role := .ordinary} else t
-  | _ => t
+  match t.privateSpelling? t.text with
+  | some key => {t with text := key, role := .ordinary}
+  | none => t
 
 @[inline] def Parser.fieldLabel (spelling : Token → Token := id) (physical := false) : Parse Token := do
   let label := spelling (← take)

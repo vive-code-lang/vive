@@ -53,7 +53,7 @@ def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label :
   return steps.foldr (fun step (t : Token) =>
     match step with
     | .select cells => selectedRole cells t
-    | .copy line stamp => {t with text := Logical.Static.copyName (scope.privateRoots line) stamp t.text}) t
+    | .copy line stamp => Logical.Static.copyToken (scope.privateRoots line) line stamp t) t
 
 /-- A fragment forwards its own inputs and locals, in the same way
     as a nested template. A bare role never sees a caller by accident. -/

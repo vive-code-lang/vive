@@ -169,7 +169,7 @@ def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
     at the token that supplied it before the parser joined the spelling. -/
 def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String := do
   let root := Source.Targets.name spelling
-  let key ← s.typeAt? t.toSite ({t with text := root} : Token).operandName.text
+  let key ← s.typeAt? t.toSite ((t.privateSpelling? root).getD root)
   if root == spelling then return key
   return key ++ s.nominals.annotation (spelling.drop root.length)
 

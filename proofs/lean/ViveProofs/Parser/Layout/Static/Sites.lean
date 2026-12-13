@@ -60,7 +60,8 @@ private theorem copiedBody_sites (body : Array Token) :
     unfold Frame.Logical.Static.copyToken
     split
     · exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-    · exact ⟨src,h,rfl,rfl,Nat.le_refl _,.inl rfl⟩
+    · refine ⟨src,h,rfl,rfl,Nat.le_refl _,.inl ?_⟩
+      cases role : src.role <;> simp [Token.constructorName,role]
 
 private theorem enclosed (h : Pattern.Binds p row made)
     (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :

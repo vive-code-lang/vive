@@ -17,6 +17,8 @@ class Fragment:
     shared: set = field(default_factory=set)
     labels: dict = field(default_factory=dict)
     declared: dict = field(default_factory=dict)
+    composed: dict = field(default_factory=dict)
+    literal_reads: set = field(default_factory=set)
     inputs: set = field(default_factory=set)
     conflicts: set = field(default_factory=set)
 
@@ -48,6 +50,12 @@ def insert_inputs(src, row, first, values, front):
 
 
 def _expose(fragment, src, row, rows, gaps):
+    for site, name in sorted(fragment.literal_reads):
+        provider, tokens = rows[site]
+        root = fragment.composed[name]
+        for i, t in enumerate(tokens):
+            if t.text == name and (i == 0 or tokens[i-1].text not in (".", "::")):
+                provider.replace(t.start, t.end, "{" + root + "}" + name[len(root):])
     for name in sorted(fragment.conflicts):
         src.review(row[0].start, f"the draft selected the caller's place {name}. "
                    f"Rename the fragment input {name} and pass the caller's place separately.")
@@ -107,13 +115,23 @@ def _targets(ws):
     return ()
 
 
-def _owners(files, owner, words):
+def _owners(files, owner, words, rows):
     locals_, labels, assignments = defaultdict(dict), defaultdict(dict), defaultdict(dict)
     for src in files.values():
         for event, index in (("frame_local", locals_), ("frame_label", labels)):
             for pos, (path, (proc, name)) in src.trace(event):
                 key = src.locate(path), proc.partition("<")[0]
-                index[key][name] = owner.get(f"{src.path}:{src.position(pos)[0]}")
+                site = f"{src.path}:{src.position(pos)[0]}"
+                home = owner.get(site)
+                index[key][name] = home
+                if home and event == "frame_local" and name not in words[site]:
+                    # The draft reports completed names at their declaration site.
+                    row = rows[site][1]
+                    for root, hole in zip(row, row[1:]):
+                        if (root.text in home.declared and name.startswith(root.text)
+                                and hole.text == "{" and root.end == hole.start):
+                            home.composed[name] = root.text
+                            break
         for pos, slot in src.trace("assignments"):
             site = _write_site(src, slot)
             if not slot["lexical"] and "=" not in words.get(site, ()):
@@ -143,9 +161,12 @@ def _observe_slots(op, fragment, written, slots, labels):
         if home is not fragment:
             outer.add(name)
             if home:
-                home.shared.add(name)
+                home.shared.add(home.composed.get(name, name))
         elif home and name in written and name not in home.bound:
-            home.scratch.add(name)
+            if name in home.composed:
+                home.literal_reads.add((op["location"], name))
+            else:
+                home.scratch.add(name)
     for name in _targets(op["words"]):
         target = labels.get(name)
         if fragment is target:
@@ -271,7 +292,7 @@ def rewrite(files, sdk=()):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name)
 
-    facts = _owners(files, owner, words)
+    facts = _owners(files, owner, words, rows)
     declarations = {key: (name, owner.get(key[1]), formals)
                     for key, name, formals in worker_sites(files)}
     origins = {src: dict(src.bindings["origins"]) for src in files.values()}
@@ -337,5 +358,5 @@ def rewrite(files, sdk=()):
                 else:
                     f.scratch.add(name)
     for site, fragment in fragments.items():
-        if fragment.inputs or fragment.conflicts or fragment.scratch:
+        if fragment.inputs or fragment.conflicts or fragment.scratch or fragment.literal_reads:
             _expose(fragment, *rows[site], rows, gaps)

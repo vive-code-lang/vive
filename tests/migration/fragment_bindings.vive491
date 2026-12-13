@@ -37,7 +37,16 @@ fragment Adjust(rows)
     n += 2
     delta = 17
 
+fragment Cells out
+  static expand i in [a b]
+    cell_{i}:word := 123
+    scratch_{i}:word := 17
+  out = scratch_a +% scratch_b
+
 fn main():word
+  let joined:word
+  expand Cells joined
+  guard joined == 34, cell_a +% cell_b == 246
   rows:array<word,2> := [3,4]
   expand Adjust(rows)
   guard delta == 17, rows[0] == 5

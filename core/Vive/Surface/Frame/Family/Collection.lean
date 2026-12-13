@@ -36,12 +36,8 @@ private def letGroup : Parse (List String) := do
 
 private def letNames (c : Cursor) : Array String := Id.run do
   if c.tokens[c.pos]?.any (·.text == "..") then return #[]
-  -- A composed name can stand for a type argument. It cannot name an
-  -- inferred local. The discard symbol has both properties.
-  let tokens := c.tokens.map fun t =>
-    if t.text.contains '{' && t.text.contains '}' then {t with text := "_"} else t
   let parser := Family.series letGroup (Surface.accept ",")
-  let .ok (groups,_) := Pass.finish parser {c with tokens} | return #[]
+  let .ok (groups,_) := Pass.finish parser c | return #[]
   return groups.flatMap List.toArray
 
 /-- Parentheses keep an initializer open across physical rows. -/
@@ -64,13 +60,19 @@ def logicalRows (body : Array String) : Array (Array Token) := Id.run do
     selected statements after argument substitution. -/
 def targets (tokens : Array Token) : Array String := Id.run do
   let ts := rowTemplate tokens
+  -- A literal prefix belongs to the fragment. A leading hole has no
+  -- literal name and can still stand for a type or a supplied role.
+  let ts := if ts.size == tokens.size then ts else ts.map fun t =>
+    if !t.text.contains '{' then t else
+      let root := t.text.takeWhile (· != '{')
+      {t with text := if root.isEmpty then "_" else root}
   let start := Logical.Calls.inlineStart ts 0 (ts.size-1)
   let word := fun i => (ts[i]?.map Token.text).getD ""
   let head := word start
   let second := word (start+1)
   let c : Cursor := { path := "", tokens := ts, pos := start+1 }
   if second == ":" && word (start+2) == "<eof>" then
-    return #[head.takeWhile (· != '{')]
+    return #[head]
   if head == "for" then
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
   if head == "static" then
@@ -92,7 +94,7 @@ def targets (tokens : Array Token) : Array String := Id.run do
     return letNames {c with pos := arrow+1}
   if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
-    Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") start
+    Identifier.valid (word i) || word i == ",") start
   unless word stop == ":=" || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
   return (ts.extract start stop).map Token.text
 
@@ -103,8 +105,8 @@ def infer (reserved : Std.HashSet String) : List String → List String
       k :: infer (reserved.insert k) ks
     else infer reserved ks
 
-/-- A formal can supply a name to the caller. All other plain
-    declarations in a statement fragment belong to this invocation. -/
+/-- A formal can supply a name to the caller. Other literal
+    roots of declarations in a statement fragment belong to this invocation. -/
 def resolve (runtime : Bool) (params : Array TemplateFormal) (rows : Array String)
     (written : Option (Array String)) : Array String :=
   let keys := written.getD #[]
