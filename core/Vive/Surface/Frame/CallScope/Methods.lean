@@ -49,7 +49,7 @@ private def inherentTarget? (s : Callables) (scope : Option Source.FileExports)
     let owner? := do
       let members ← (← scope).inherent[name]?
       return Source.Targets.bound (← members[method]?)
-    let target ← owner? <|> s.inherent? name method
+    let target ← owner? <|> s.inherent?.bind (· name method)
     guard ((s.find? target).any (·.frame.member.isNone))
     return target
   let target := name ++ "_" ++ method

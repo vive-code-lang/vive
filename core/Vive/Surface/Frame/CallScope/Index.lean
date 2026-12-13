@@ -61,7 +61,7 @@ structure Callables where
   bodySites : Array RowOrigin := #[]
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
-  inherent? : String → String → Option String := fun _ _ => none
+  inherent? : Option (String → String → Option String) := none
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   methods : Source.Targets.Methods := {}

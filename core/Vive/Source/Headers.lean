@@ -220,6 +220,10 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String
   if (coreBody? tokens).isSome || (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
   return some tokens[1]!.text
 
+private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable)
+    (exportedOnly : Bool) (h : Frame.Logical.Header) : Scope :=
+  {s with calls := s.calls.declare name callable exportedOnly h.declaration.peer?,physicalBody := h.instructions}
+
 def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) := do
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
@@ -229,8 +233,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
     codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
   let labels := h.declaration.publicLabels
   let (name,callable) ← Frame.Callable.ofProcedure labels.header labels.procedure.get!
-  let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
-  return ({s with calls,physicalBody := h.instructions},if ctx.exportedOnly then .skip else .logical h)
+  return (s.publish name callable ctx.exportedOnly h,if ctx.exportedOnly then .skip else .logical h)
 
 def addTable (tables : Frame.Tables) : List String → Frame.Tables
   | ["table",n,ty] => tables.insert n (NumericTables.kind ty)

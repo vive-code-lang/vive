@@ -47,13 +47,13 @@ def interface? (ns : FileNames) (s : Surface.Frame.Callables) (name : String) : 
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
   let localTypes := Std.HashMap.ofList (names.own.nominals.toList.map Prod.swap)
-  let inherent? := fun receiver method => do
+  let lookup := fun receiver method => do
     if let some name := localTypes[receiver]? then
       let key := name ++ "_" ++ method
       if names.own.procedures.contains key then return key
     let methods ← names.inherent[receiver]?
     return Targets.bound (← methods[method]?)
-  {s with protocols := names.protocols, inherent?, nominals := names.types}
+  {s with protocols := names.protocols, inherent? := some lookup, nominals := names.types}
 
 /-- Physical frames refer to the grant by type. The worker belongs to the
     defining file, so its symbol can change when this file is imported. -/
