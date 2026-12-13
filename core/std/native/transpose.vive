@@ -317,15 +317,21 @@ pub asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
     static for mask in ..masks
       static for plane in ..planes
         static column := part * planes + plane
-        static for i in ..length
-          static source := (i / width * parts + column) * width + i % width
-          static if masks == 3
-            static shuffle := if source / stripe == mask then source % stripe else 128
-            .byte {shuffle}
-          static else
-            static third := if source >= 2 * stripe then source - stripe else plane * span + i
-            static pair := if mask != 0 then third else source
-            .{entry} {pair}
+        # The first whole-cell permute selects a field from each record.
+        static if width == 1 && masks != 3 && mask == 0
+          static for i in ..length
+            static source := i * parts + column
+            .{entry} {source}
+        static else
+          static for i in ..length
+            static source := (i / width * parts + column) * width + i % width
+            static if masks == 3
+              static shuffle := if source / stripe == mask then source % stripe else 128
+              .byte {shuffle}
+            static else
+              static third := if source >= 2 * stripe then source - stripe else plane * span + i
+              static pair := if mask != 0 then third else source
+              .{entry} {pair}
 
 # The two-source permute gathers pairs or quads in 128-byte groups.
 # Triples split into three groups. A short final tile overlaps its predecessor.
@@ -340,7 +346,7 @@ pub asm fragment X86PlaneTarget parts item active permute feature entry
   static packs := (active + planes - 1) / planes
   static wide := groups - 1
   static for stripe vec load first masks end isa in [64 zmm vmovdqu64 4 wide 10 feature, 16 ymm vbroadcasti128 6 3 15 avx2]
-    static if (stripe == 64 && (groups == 2 || parts == 12)) || (stripe == 16 && parts % 3 == 0)
+    static if parts == 12 || stripe == (if groups == 2 then 64 else 16)
       target x86_64 cpu.{isa}
       operand scratch src dst total
       clobber r9 r11 {vec}[0..{end}]
@@ -418,11 +424,11 @@ pub asm fragment ArmPlanes parts item cell active
       str q19, [%[dst], x14]
   static else
     1: mov x13, %[src]
-    static for i in ..groups
-      static first := 16 + 3*i
-      static last := first + 2
-      static for width field _ _ _ in PlaneWidths
-        static if width == item * groups
+    static for width field _ _ _ in PlaneWidths
+      static if width == item * groups
+        static for i in ..groups
+          static first := 16 + 3*i
+          static last := first + 2
           ld3 {v{first}.{lanes}{field}-v{last}.{lanes}{field}}, [x13], #48
     mov x13, %[dst]
     static for first second third fourth in [16 19 22 25, 17 20 23 26, 18 21 24 27]
