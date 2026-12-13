@@ -8,16 +8,11 @@ pub fragment WordSplat syntax name syntax T static value
 
 # Each low seven-bit sum stays within its own byte. The remaining high bits
 # mark exactly the matching lanes in either scan direction.
-pub fn word_byte_equal_lanes val value repeated -> mask
+pub fn word_byte_equal_lanes value repeated -> mask
   expand WordSplat low u8 i8.max
   bits := value ^ repeated
   mask = ~((bits & low) +% low | bits | low)
 
-pub fn word_byte_matching_lane val mask reverse -> lane
-  if reverse == 0
-    clz bit mask
-    return bit >> 3
-  ctz bit mask
-  lane = bit >> 3
-  lane = 7 -% lane
-
+pub fn word_byte_matching_lane mask reverse -> lane
+  if reverse == 0 return clz(mask) >> 3
+  return 7 -% (ctz(mask) >> 3)

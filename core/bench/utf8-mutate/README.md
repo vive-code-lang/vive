@@ -36,8 +36,11 @@ reaches a non-ASCII byte.
 The [ASCII](check_ascii_words.py) and [Unicode](check_unicode_space.py)
 replays compare whole traversals on borrowed substrings with Rust.
 
-Packed byte search first tests whole groups for a matching byte. Subtraction
-can mark extra lanes, so a second pass locates the byte with an exact mask.
+Packed byte search tests the byte at the selected end first. It uses an
+exact mask for a short window or a partial word, clearing the padded
+lanes so a search for zero sees only the window. It tests whole groups
+for a match by subtraction. That can mark extra lanes, so a second pass
+locates the byte with an exact mask.
 `window_group_empty` proves that a word has no marks exactly when it has
 no matching byte. `window_equal_pair_lane` proves the adjacent-byte test
 for each of the seven possible starts in one word. The

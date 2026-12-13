@@ -6,7 +6,7 @@ places: word
 namespace word
   # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 
-  pub fn ascii_space_lanes val value -> mask
+  pub fn ascii_space_lanes value -> mask
     # A seven-bit lane plus either bias stays inside its byte. The high
     # bits differ for 9 through 13. Remove VT and include space.
     expand WordSplat low u8 i8.max
@@ -23,13 +23,17 @@ places view:WordByteWindow@words words:word[]
 namespace word_byte
   arithmetic wrapping
 
-  fn scan_edge words view val first count wanted reverse -> at
-    for i in 0..count
-      index := first + (if reverse == 0 then i else count - 1 - i)
-      if window_get(..)? == wanted return index
-    fail
+  # Ignore padded lanes even when the requested octet is zero.
+  fn scan_edge words view first count wanted reverse -> at
+    guard count > 0
+    expand WordSplat ones u8 1
+    value := window_prefix(words view first count)?
+    pad := (8 - count) << 3
+    mask := equal_lanes(value, wanted * ones)? >> pad << pad
+    guard mask != 0
+    return first + matching_lane(..)?
 
-  fn find_words words val wanted reverse -> at
+  fn find_words words wanted reverse -> at
     expand WordSplat ones u8 1
     repeated := wanted * ones
     static block := 32
@@ -55,8 +59,16 @@ namespace word_byte
     fail
 
   # Return the index relative to the window or refuse when the byte is absent.
-  pub fn window_find words view val wanted reverse -> at
+  pub fn window_find words view wanted reverse -> at
     guard wanted < 256
+    size := window_len(..)?
+    index := if reverse == 0 then 0 else size - 1
+    if window_get(..)? == wanted return index
+    if size <= 8 return scan_edge(words view 0 size wanted reverse)?
+    return search(..)?
+
+  # Both callers checked the octet and tried their first candidate.
+  fn search words view wanted reverse -> at
     head middle tail := window_words(..)?
     using middle
     back := head + (middle.len << 3)
@@ -71,7 +83,7 @@ namespace word_byte
 
   # Search from the selected end. The first occurrence of each byte
   # bounds where the first pair can start.
-  pub fn window_find_pair words view val first second reverse -> at
+  pub fn window_find_pair words view first second reverse -> at
     guard first < 256, second < 256
     size := window_len(..)?
     guard size >= 2
@@ -85,7 +97,7 @@ namespace word_byte
     if size > 16
       select.nz lead reverse second first
       select.nz other reverse first second
-      found := window_find(.., lead, reverse)?
+      found := search(.., lead, reverse)?
       rank := if reverse == 0 then found else positions - found
       guard rank < positions
       next := if reverse == 0 then found + 1 else found - 1
@@ -94,7 +106,7 @@ namespace word_byte
 
       used = rank + 1
       if lead != other
-        found = window_find(.., other, reverse)?
+        found = search(.., other, reverse)?
         rank = if reverse == 0 then found else positions - found
         if rank > used
           used = rank - 1
@@ -118,7 +130,7 @@ namespace word_byte
 
   # Unsigned per-octet comparison. Setting each minuend's high bit prevents
   # borrow between lanes when comparing the low seven bits.
-  pub fn at_least_lanes val left right -> mask
+  pub fn at_least_lanes left right -> mask
     expand WordSplat high u8 u8.msb_mask
     expand WordSplat low u8 i8.max
     order := (left | high) - (right & low)
