@@ -50,15 +50,15 @@ import ViveProofs.CoreSyntax.Physical
 /-!
 # Physical Core syntax
 
-`Import.list_iff` and `Import.member_iff` derive the full dependency
-list or one import from its authored physical row, with path syntax,
-alias and visibility. `Import.ordered_batches` proves strictly increasing
-line numbers between rows. `Import.group_iff` preserves stem order within
-a row, and `Import.module_iff` covers pre-parsed declarations.
-`Import.Decoded` uses the same JSON string reader as brace imports.
-`Import.read_plain` proves that unquoted tokens are unchanged.
-`Import.quoted_file` connects a successful string read to the path and
-line number reported by file discovery.
+`Import.group_iff` and `Import.moduleRow_iff` recognize a whole
+declaration, including its continuation lines. `Import.list_iff`
+characterizes file discovery as an ordered walk over these declarations.
+`Import.Collected.origin` locates each dependency in a visible group,
+and `Import.Collected.ordered` proves nondecreasing source line numbers.
+`Import.Provider.output` ties each provider to its own token and requires
+explicit selections for a re-export. `Ebnf.Imports.discovered` derives
+its lowered Core words. `Grammar.Lexical.path_iff` specifies quoted
+file names by the Unicode scalars of the authored text literal.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`

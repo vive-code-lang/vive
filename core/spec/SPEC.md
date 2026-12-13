@@ -198,6 +198,12 @@ instructions in the declaring file. It grants no initial protocol state
 to a caller. Protocol imports precede declarations.
 [Import reader](../Vive/Source/Imports.lean) · [Export table](../Vive/Source/Exports.lean)
 
+The [source import proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Group.lean)
+describes each qualifier, selection and re-export across continuation lines.
+The [discovery proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Discover.lean)
+locates every file dependency in a visible declaration and proves that
+their line numbers are nondecreasing.
+
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
 To supply a procedure at composition

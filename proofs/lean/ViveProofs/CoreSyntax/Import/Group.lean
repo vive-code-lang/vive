@@ -1,100 +1,149 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Import.Grammar
-import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Import.Row
+import ViveProofs.Grammar.Literals.Strings
+import ViveProofs.Parser.Lists
+import ViveProofs.Parser.Path
 
-/-! Each directive contributes the indicated files in order, preserving
-    the line and public visibility of every dependency. -/
+/-! A file import binds a qualifier and an ordered list of explicit
+    selections. The token sites locate each provider independently. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (FileImport fileGroup? lineTokens)
-open Vive.Source.Rows (Row)
+open Vive.Source (FileImport ImportKind)
+open Vive.Surface (Token Cursor)
+open ViveProofs.Parser
+open Grammar.Lexical (TextLiteral)
 
-def GroupNames (names : List String) := names ≠ [] ∧ ∀ n ∈ names, Header.Name n ∨ Path n
+def Alias (s : Cursor) (initial name : String) (t : Cursor) : Prop :=
+  if (token s).text = "as" then
+    Named (advance s) name ∧ (token (advance s)).text = name ∧ advance (advance s) = t
+  else initial = name ∧ s = t
 
-def groupFile (line : Nat) (kind : Vive.Source.ImportKind) (name : String) : FileImport :=
-  ⟨if name.endsWith ".vive" then name else name ++ ".vive",none,line,kind⟩
+def Selection (s : Cursor) (key : String × String) (t : Cursor) :=
+  (token s).text = key.1 ∧ Named s key.1 ∧ Alias (advance s) key.1 key.2 t ∧
+  ¬Vive.Surface.Frame.Callable.primitiveConversion key.2
 
-inductive Group (line : Nat) : List String → List FileImport → Prop where
-  | plain (valid : GroupNames names) : Group line ("imports" :: names) (names.map (groupFile line .plain))
-  | provider (valid : GroupNames names) : Group line ("providers" :: names) (names.map (groupFile line .provider))
-  | public_ (valid : GroupNames names) : Group line ("pub" :: "imports" :: names) (names.map (groupFile line .publish))
-  | file (valid : Path path) : Group line ["pub","import",path] [⟨path,none,line,.publish⟩]
+theorem selection_iff : Reads FileImport.selection s key t ↔ Selection s key t := by
+  obtain ⟨name,local_⟩ := key
+  by_cases alias : (token (advance s)).text = "as" <;>
+    simp [FileImport.selection,accept_bind,Selection,Alias,alias,reads_ite,and_assoc,exists_and_left]
+  · constructor <;> rintro ⟨_,_,_,_,_,_⟩ <;> subst_vars <;> simp_all
+  · constructor <;> rintro ⟨_,_,_,_,_⟩ <;> subst_vars <;> simp_all
 
-private theorem groupNames_iff : (FileImport.group? n vis names).map Array.toList = some deps ↔
-    GroupNames names ∧ deps = names.map (groupFile n vis) := by
-  have valid : (!names.isEmpty && names.all (fun n => Vive.Identifier.valid n true || FileImport.isPath n)) ↔ GroupNames names := by
-    simp [GroupNames,Header.Name,Grammar.Lexical.name_iff,FileImport.isPath,←path_iff]
-  unfold FileImport.group?
-  split
-  · rename_i h
-    change some (names.toArray.map (groupFile n vis)).toList = some deps ↔ _
-    simp only [valid.mp h,true_and,Option.some.injEq,Array.toList_map,List.toList_toArray]
-    exact eq_comm
-  · rename_i h
-    simp [←valid,h]
+def ModuleName (s : Cursor) (name : String) (t : Cursor) :=
+  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧ spelling (token s).text xs = name
 
-def WrittenGroup (line : Nat) (raw : List String) (deps : List FileImport) :=
-  Decoded raw (fun words => Group line words deps)
+theorem moduleName_iff : Reads FileImport.moduleName s name t ↔ ModuleName s name t := by
+  simp [FileImport.moduleName,referenceFields_iff,ModuleName,and_assoc,exists_and_left]
 
-theorem group_iff (r : Row) : (fileGroup? r).map Array.toList = some deps ↔
-    WrittenGroup r.number (lineTokens r.slice) deps := by
-  unfold fileGroup? WrittenGroup Decoded
-  cases Vive.Source.PathLiteral.read (lineTokens r.slice)
-  case error => simp [Except.toOption]
-  rename_i ws
-  simp only [Except.toOption,bind,Option.bind,Except.ok.injEq,exists_eq_left']
-  constructor
-  · intro h
-    split at h
-    · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
-      exact .plain ok
-    · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
-      exact .provider ok
-    · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
-      exact .public_ ok
-    · simp [FileImport.parse?,FileImport.isPath] at h
-      obtain ⟨path,rfl⟩ := h
-      exact .file ((path_iff _).mp (Bool.or_eq_true_iff.mpr path))
-    · cases h
-  · intro h
-    cases h with
-    | plain ok | provider ok => exact groupNames_iff.mpr ⟨ok,rfl⟩
-    | public_ ok => exact groupNames_iff.mpr ⟨ok,rfl⟩
-    | file ok => simp [FileImport.parse?,FileImport.isPath,(path_iff _).mpr ok]
+def FilePath (s : Cursor) (path : String) (t : Cursor) :=
+  TextLiteral (token s).text path ∧ (System.FilePath.mk path).isRelative ∧
+  path.endsWith ".vive" ∧ advance s = t
 
-theorem Group.number (h : Group line ws deps) (mem : d ∈ deps) : d.line = line := by
-  cases h with
-  | file _ => rw [List.mem_singleton.mp mem]
-  | plain _ | public_ _ | provider _ =>
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-    rfl
+theorem filePath_iff : Reads FileImport.filePath s path t ↔ FilePath s path t := by
+  simp only [FileImport.filePath,reads_bind,reads_take,and_assoc,exists_and_left,exists_eq_left']
+  unfold FilePath
+  rw [←Grammar.Lexical.path_iff]
+  cases Vive.Source.PathLiteral.quoted (token s).text with
+  | error e => simp
+  | ok name =>
+    simp [reads_ite,and_assoc]
+    constructor
+    · rintro ⟨a,b,rfl,c⟩; exact ⟨rfl,a,b,c⟩
+    · rintro ⟨rfl,a,b,c⟩; exact ⟨a,b,rfl,c⟩
 
-theorem Group.direct (h : Group line ws deps) (mem : d ∈ deps) :
-    Form line ["import",d.name] {d with kind := .plain} := by
-  cases h with
-  | file valid => rw [List.mem_singleton.mp mem]; exact .direct valid
-  | plain _ | public_ _ | provider _ =>
-    obtain ⟨name,_,rfl⟩ := List.mem_map.mp mem
-    apply Form.direct
-    unfold groupFile
-    split
-    · rename_i suffix
-      exact .inl ((Text.endsWith_iff _ _).mp suffix)
-    · exact .inl ⟨name.toList,by simp⟩
+def Members (s : Cursor) (names : Array (String × String)) (t : Cursor) : Prop :=
+  if (token s).text = "(" then
+    ∃ u, Separated Selection (advance s) names.toList u ∧ (token u).text = ")" ∧ advance u = t
+  else names = #[] ∧ s = t
 
-theorem Group.public_iff (h : Group line ws deps) (mem : d ∈ deps) :
-    d.public_ = true ↔ ws.head? = some "pub" := by
-  cases h with
-  | file _ => rw [List.mem_singleton.mp mem]; simp [FileImport.public_] <;> rfl
-  | plain _ | public_ _ | provider _ =>
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-    simp [groupFile,FileImport.public_] <;> rfl
+def Bind (s : Cursor) (dep d : FileImport) (t : Cursor) : Prop :=
+  if dep.protocol?.isSome then ¬dep.public_ ∧ dep = d ∧ s = t else
+  ∃ alias u names, Alias s dep.defaultAlias alias u ∧ Header.Name alias ∧
+    Members u names t ∧ (dep.public_ → names ≠ #[]) ∧ {dep with alias := some alias, selected := names} = d
 
-theorem Group.provider_iff (h : Group line ws deps) (mem : d ∈ deps) :
-    d.kind = .provider ↔ ws.head? = some "providers" := by
-  cases h with
-  | file _ => rw [List.mem_singleton.mp mem]; simp
-  | plain _ | public_ _ | provider _ =>
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-    simp [groupFile]
+private theorem selections_eq : Reads FileImport.selection = Selection := by
+  funext _ _ _
+  exact propext selection_iff
+
+theorem members_iff : Reads FileImport.members s names t ↔ Members s names t := by
+  by_cases op : (token s).text = "(" <;>
+    simp [FileImport.members,Members,op,accept_bind,commaList_iff,selections_eq,and_assoc,exists_and_left]
+  simp [←and_assoc,exists_and_right]
+
+theorem qualifier_reads : Reads (FileImport.qualifier head dep) s n t ↔
+    Alias s dep.defaultAlias n t ∧ Header.Name n := by
+  rw [←qualifier_iff]
+  by_cases kw : (token s).text = "as" <;>
+    simp [FileImport.qualifier,Alias,kw,accept_bind,and_assoc,exists_and_left]
+  · by_cases eq : (token (advance s)).text = n
+    · subst n; cases Vive.Source.qualifierError? (token (advance s)).text <;> simp
+    · cases Vive.Source.qualifierError? (token (advance s)).text <;> simp [eq]
+  · by_cases eq : dep.defaultAlias = n
+    · subst n; cases Vive.Source.qualifierError? dep.defaultAlias <;> simp
+    · cases Vive.Source.qualifierError? dep.defaultAlias <;> simp [eq]
+
+theorem binding_iff : Reads (FileImport.binding head dep) s d t ↔ Bind s dep d t := by
+  unfold FileImport.binding Bind
+  by_cases lib : dep.protocol?.isSome
+  · simp [lib,reads_ite]
+  simp [lib,reads_ite,qualifier_reads,members_iff,and_assoc,exists_and_left]
+  simp [←and_assoc,exists_and_right]
+
+def Provider (kind : ImportKind) (s : Cursor) (d : FileImport) (t : Cursor) :=
+  let relative := (token s).text.startsWith "\""
+  ∃ name u, (if relative then FilePath s name u else ModuleName s name u) ∧
+    Bind u {name,kind,line := (token s).line,relative,alias := none} d t
+
+theorem provider_iff : Reads (FileImport.item kind) s d t ↔ Provider kind s d t := by
+  unfold FileImport.item Provider
+  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  split <;> simp_all [filePath_iff,moduleName_iff,binding_iff]
+
+private theorem providers_eq : Reads (FileImport.item kind) = Provider kind := by
+  funext _ _ _
+  exact propext provider_iff
+
+def Group (s : Cursor) (deps : Array FileImport) (t : Cursor) : Prop :=
+  let public_ := (token s).text == "pub"
+  let start := if public_ then advance s else s
+  (token start).text = "import" ∧ ∃ stop,
+    Separated (Provider (if public_ then .publish else .plain)) (advance start) deps.toList stop ∧
+      (token stop).text = "<eof>" ∧ advance stop = t
+
+theorem declaration_iff : Reads FileImport.declaration s deps t ↔ Group s deps t := by
+  by_cases pub : (token s).text = "pub" <;>
+    simp [FileImport.declaration,Group,pub,accept_bind,commaList_iff,providers_eq,and_assoc,exists_and_left] <;>
+    simp [←and_assoc,exists_and_right]
+
+def Module (s : Cursor) (name : String) (t : Cursor) :=
+  (token s).text = "module" ∧ ∃ stop, ModuleName (advance s) name stop ∧
+    (token stop).text = "<eof>" ∧ advance stop = t
+
+theorem moduleDeclaration_iff : Reads FileImport.moduleDeclaration s name t ↔ Module s name t := by
+  simp [FileImport.moduleDeclaration,Module,moduleName_iff,and_assoc,exists_and_left]
+  simp [←and_assoc,exists_and_right]
+
+open Vive.Source.Rows (Row Extent)
+
+def Written (shape : Cursor → α → Cursor → Prop) (path text : String) (r : Row) (value : α) (skip : Extent) :=
+  ∃ chars tokens stop rest, Text.Suffix text r.slice.startPos.byteIdx chars ∧
+    Scanned r.slice.startPos.byteIdx (.atPosition r.number 1) 0 chars #[] tokens stop ∧
+    shape {path,tokens,logicalFrame := true} value rest ∧ skip = r.after.extent stop
+
+abbrev WrittenGroup := Written Group
+
+theorem moduleRow_iff (pos : File.Authored text r) :
+    FileImport.moduleRow path r = .ok (name,skip) ↔ Written Module path text r name skip := by
+  simp only [FileImport.moduleRow,read_iff pos,Read,finish_iff,moduleDeclaration_iff,Written]
+
+theorem group_iff (pos : File.Authored text r) :
+    FileImport.readRow path r = .ok (deps,skip) ↔ WrittenGroup path text r deps skip := by
+  simp only [FileImport.readRow,read_iff pos,Read,finish_iff,declaration_iff,WrittenGroup,Written]
+
+theorem Written.resume (h : Written shape path text r value skip)
+    (pos : File.Authored text r) (src : File.CursorAt text r.after) :
+    File.CursorAt text (r.after.advance skip) := by
+  obtain ⟨_,_,_,_,suffix,scan,_,rfl⟩ := h
+  exact scan.resume suffix pos src
 
 end ViveProofs.CoreSyntax.Import
