@@ -111,6 +111,15 @@ def rounding(work, draft, vive):
     assert list(map(int, values)) == [0, 0x3ff0000000000000, 0x8000000000000000, 0x7ff8000000000000]
 
 
+def record_fields(work, draft, vive):
+    root = work / "records"
+    archived("surface/tests/records/bindings", root, ("public.vive", "shapes.vive", "discards.vive"))
+    for name in ("public.vive", "discards.vive"):
+        source = root / name
+        assert main(["--write", str(source)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", source, "--entry", "run", "--inputs", "7", "true")["result"] == 8
+
+
 def imported_frames(work, draft, vive):
     root = work / "frames"
     caller = root / "tests/integration/callable"
@@ -269,6 +278,7 @@ def check(draft, vive):
         scopes.replay(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)
+        record_fields(Path(tmp), draft, vive)
         imported_frames(Path(tmp), draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"

@@ -48,7 +48,7 @@ class Module:
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
         self.frames = {s["name"]: s for s in signatures if s["kind"] == "logical"}
         self.domains = {self.lexical(n): (int(lo), int(hi)) for n, (lo, hi) in checked.get("domains", {}).items()}
-        self.products = {self.lexical(n) for n in checked.get("records", {})}
+        self.products = {self.lexical(n): fields for n, fields in checked.get("records", {}).items()}
         self.tags = {self.lexical(n): dict(arms) for n, arms in checked.get("sums", {}).items()}
         self.projections = report.get("projections", set())
         self.value_bodies.update(self.projections)
@@ -447,8 +447,12 @@ class Function:
                     if self.pattern_bind(depth, s, body[position + 1:]):
                         break
                 case "unpack":
-                    names = ", ".join(n["text"] for n in s["names"])
-                    self.emit(depth, f"unpack({self.expr(value)}, {names})")
+                    subject = self.fresh("parts")
+                    fields = self.module.products[self.expr_type(value)]
+                    self.value(depth, subject + " := ", value)
+                    for entry, (field, _) in zip(s["names"], fields, strict=True):
+                        if entry["text"] != "_":
+                            self.emit(depth, f"{entry['text']} := {subject}.{field}")
                 case _:
                     raise Review(f"translate {s['kind']} at {site(s)}")
         self.duties.live = incoming
