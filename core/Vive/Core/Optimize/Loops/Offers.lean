@@ -53,7 +53,15 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
       -- Keep one call site by sharing the body and testing the fit flag at each access.
       let checks := span.spans.size
       {scalar := {branches := checks}, entry := preflightWork span, trips, addedInstructions := 1 + (checks : Int)}
-    | .elements _ m => elementsCost m.input.bytes (m.identity || m.zeroIdentity) (m.identity && m.input == m.output)
+    | .elements _ m =>
+      let copy := m.identity && m.input == m.output
+      let cost := elementsCost m.input.bytes (m.identity || m.zeroIdentity) copy
+      if copy then
+        -- The complete identity arm checks the spans, copies at most once and
+        -- publishes the extent. Its size is independent of the scalar lap.
+        let entry := {cost.entry with arithmetic := if m.input.bytes == 1 then 0 else 2}
+        {cost with entry, addedInstructions := entry.branches + entry.arithmetic + (m.source != m.destination).toNat + 1}
+      else cost
     | .objects _ c _ =>
       let copy := c.input matches .copy _
       let priced := elementsCost c.shape.layout.size true copy

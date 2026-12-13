@@ -1,15 +1,14 @@
 # Checked maps over packed bytes
 
+<!-- vive:check -->
 ```vive
-proc invert in sample:word ok = err =
-  xor sample sample 255
-  return ok
-end
+fn invert(edit sample:word)
+  sample = sample ^ 255
 
 pub map invert_samples u8 u16le invert
 ```
 
-`invert_samples` is an ordinary public procedure with `src:bytes`, `dst:mutbytes`, and a vacant word result. It reads each unsigned source element, calls `invert`, and writes the transformed value in the destination layout. Use `u8` or a 16-, 24-, 32- or 64-bit width with an `le` or `be` suffix. `u24be` and `u24le` access exactly three bytes even when an element ends at the end of a page.
+`invert_samples` is an ordinary public procedure with `src:bytes`, `dst:mutbytes`, and a vacant word result. It reads each unsigned source element, calls `invert`, and writes the transformed value in the destination layout. Use `u8` or a 16-, 24-, 32-, 48- or 64-bit width with an `le` or `be` suffix. `u24be` and `u24le` access exactly three bytes even when an element ends at the end of a page.
 
 Name the mapper as you would at a call site. After `import lookup as cache`, `cache.invert` selects the imported procedure even when this file defines its own `invert`. Use `./vive signature FILE --entry invert_samples` to inspect the generated procedure. For several layout combinations, [select the layouts from a static table](../../spec/SPEC.md#expanding-a-family-of-layouts).
 
@@ -29,7 +28,7 @@ window to reverse only the active part of a larger buffer.
 
 An incomplete source element or insufficient destination space refuses before any write. A mapper refusal, fault or out-of-range destination value leaves the current element untouched and retains the successfully written prefix. A successful call returns the number of destination bytes written. Both byte views remain with the caller on either normal exit. The C ABI checks mutable aliasing when the program enters the host boundary.
 
-Core elaborates the declaration into an ordinary checked source loop. Both reference execution and native emission use that body. Forward byte copies and two-byte endian maps can specialize a checked loop header. The latter retain the final source iteration and the caller’s continuation. [Forward two-byte maps](FORWARD16.md)
+Core elaborates the declaration into an ordinary checked source loop. Both reference execution and native emission use that body. The loop uses one checked layout read and one checked layout write per element. Forward copies and byte-order conversions can specialize the checked loop header. [Forward endian maps](FORWARD16.md)
 
 Run the reference and native comparisons from `core/`.
 

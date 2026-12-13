@@ -8,7 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
-LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 8)
+LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 6, 8)
            for suffix, order in ([("", "little")] if n == 1 else [("le", "little"), ("be", "big")])]
 MAPPER = """import lookup as cache
 proc transform in x:word ok = err =

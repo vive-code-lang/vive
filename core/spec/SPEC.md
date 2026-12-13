@@ -4802,12 +4802,11 @@ for six-byte input and two-byte output.
 | One element | A mapper refusal, fault or result too wide for the output layout leaves that element untouched. The completed destination prefix remains visible. A fault follows the enclosing cleanup rules. |
 | Success | The result word counts bytes written. The unused destination suffix stays intact. Borrowed views remain live on either ordinary return. |
 
-Core elaborates each declaration to a scalar loop with preflight, checked
-byte accesses and mapper calls. Reference executes those instructions
-and native emission compiles the same body. The byte-capture form uses
-checked reads and writes in the declared element layouts. Maps without
-captures and maps with a word capture retain their existing instruction
-sequences. [Read-only lookup example](examples/storage-byte-map-context.vive)
+The checked loop reads each element with `bytes.read`, calls the
+mapper, and writes it with `bytes.write`. Reference charges one step
+for each layout access, regardless of width. The preflight, loop
+control, calls and mapper bodies also consume steps. Native emission
+compiles the same loop. [Read-only lookup example](examples/storage-byte-map-context.vive)
 · [Reference and native cases](../bench/byte-map/README.md)
 
 Without `reverse`, source elements are visited in increasing order. With `reverse`, element `i` of the destination is mapped from source element `count - 1 - i`; the destination cursor still increases. Reversal changes element visitation, not byte order within an element. Captured words, mapper effects, refusal and fault follow this visitation order. Reverse in-place declarations and repeated mutable actuals are rejected, including two windows of the same mutable view; the existing host-entry overlap checks remain in force. `reverseElementBounds` proves the mirrored index identity and that its element lies within the input, assuming `i < count` and `count * width ≤ length`. This arithmetic result does not establish interpreter/native correspondence or C-renderer correctness. The [reverse-map replay](../bench/byte-map/README.md) separately exercises reference and native behavior.

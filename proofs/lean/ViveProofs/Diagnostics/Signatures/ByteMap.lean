@@ -7,16 +7,10 @@ open Vive.Core Check
 
 open MapSpec
 
-def mapOpcodes := ["set","bytes.load","shl","xor","add","le","shr","and","bytes.store","bytes.len","divmod",
+def mapOpcodes := ["set","add","le","bytes.len","divmod",
   "call","sub","lt","eq","mul","bytes.read","bytes.write","jump","return"]
 
 private def mapOp (ws : List String) := mapOpcodes.contains (ws.headD "")
-
-private theorem load (a : ByteLayout) (v : String) : (loadElement a v).all mapOp := by
-  cases a <;> rfl
-
-private theorem store (a : ByteLayout) (v : String) : (storeElement a v).all mapOp := by
-  cases a <;> rfl
 
 private abbrev Block := String × List (List String)
 
@@ -70,7 +64,7 @@ private theorem safe (spec : MapSpec) (name origin loc private_) :
   · cases spec.capture
     case' some c => cases c
     all_goals
-      cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid,load,store]
+      cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid]
     all_goals repeat' first | rfl | constructor
 
 theorem map_opcodes (spec : MapSpec) (name origin loc private_) {row : Line} (mem : row ∈ (spec.elaborate name origin loc private_).body) :

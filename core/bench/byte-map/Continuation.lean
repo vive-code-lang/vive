@@ -14,18 +14,18 @@ private def selected (g : Checked) (p : CheckedProc) :=
 private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
   let some (head,_) := selected p proc | throw (IO.userError "missing canonical pair")
   let .step _ body finish := proc.code[head]! | throw (IO.userError "missing map header")
-  let .step (.byteLoad dst src _ layout) yes no := proc.code[body+1]! | throw (IO.userError "missing read")
-  let .step (.bin .shl byte arg _) more bad := proc.code[body+2]! | throw (IO.userError "missing shift")
+  let .step (.byteLoad dst src _ layout) yes no := proc.code[body]! | throw (IO.userError "missing read")
+  let .step (.bin .add cursor arg _) more bad := proc.code[body+1]! | throw (IO.userError "missing cursor advance")
   let isBack (pc : Nat) : Bool :=
     match (proc.code[pc]? : Option Instr) with
     | some (Instr.jump target) => pc ≥ body && target == head
     | _ => false
   let some back := (List.range proc.code.size).find? isBack | throw (IO.userError "missing backedge")
-  for code in [proc.code.set! (body+1) (.step (.byteLoad dst src (.lit 0) layout) yes no),
-               proc.code.set! (body+2) (.step (.bin .shl byte arg (.lit 7)) more bad),
+  for code in [proc.code.set! body (.step (.byteLoad dst src (.lit 0) layout) yes no),
+               proc.code.set! (body+1) (.step (.bin .add cursor arg (.lit 1)) more bad),
                proc.code.set! back (.jump finish)] do
     if (selected p (proc.withCode code)).isSome then
-      throw (IO.userError "changed input offset, lane shift or exit was optimized")
+      throw (IO.userError "changed input offset, cursor stride or exit was optimized")
 
 /-- Exercise an internal entry without the public disjoint-loan preflight.
     Its worker still uses the scalar and descriptor ABI selected by lowering. -/

@@ -22,21 +22,6 @@ def MapSpec.row (spec : MapSpec) (location : String) (words : List String) : Lin
   let issuers := if words.head? == some "call" then (spec.issuer?.map some).toArray else #[]
   {location,content := .text words,issuers}
 
-/-- Read one scalar using the byte order of its source layout. -/
-def MapSpec.loadElement (layout : ByteLayout) (view : String) : List (List String) :=
-  ["set", "sample", "0"] :: (List.range layout.bytes).flatMap fun i =>
-    [["bytes.load", "byte", view, "read", "else", "refused"],
-     ["shl", "byte", "byte", toString (layout.shiftAt i)],
-     ["xor", "sample", "sample", "byte"], ["add", "read", "read", "1"]]
-
-/-- Emit one checked scalar store in the output layout. -/
-def MapSpec.storeElement (layout : ByteLayout) (view : String) : List (List String) :=
-  let fits := if layout.bytes == 8 then [] else
-    [["le", "sample", toString (2 ^ (8 * layout.bytes) - 1 : Nat), "else", "refused"]]
-  fits ++ (List.range layout.bytes).flatMap fun i =>
-    [["shr", "byte", "sample", toString (layout.shiftAt i)], ["and", "byte", "byte", "255"],
-     ["bytes.store", view, "written", "byte", "else", "refused"], ["add", "written", "written", "1"]]
-
 /-- The signature and optional canonical loop for a byte map. -/
 def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     (isPrivate emitBody : Bool) : Proc := Id.run do
@@ -64,10 +49,9 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     | some .word => [["set", "arg", "context"], call ++ ["arg", "else", "refused"]]
     | some .bytes => [call ++ ["context", "else", "refused"]]
     | none => [call ++ ["else", "refused"]]
-  -- Existing maps retain their scalar reference steps. In-place borrowed maps
-  -- share a cursor, so the remaining-byte test proves both accesses fit.
-  let borrowed := spec.capture == some .bytes
-  let sharedCursor := borrowed && spec.inPlace
+  -- In-place maps with a byte capture share a cursor. Their
+  -- remaining-byte test proves both accesses fit.
+  let sharedCursor := spec.capture == some .bytes && spec.inPlace
   let written := if sharedCursor then "read" else "written"
   let (loop, index) := if sharedCursor then
     ([["sub", "left", "length", "read"], ["lt", "left", inputBytes, "->", "done", "element"]], [])
@@ -75,12 +59,10 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     ([["eq", "count", "0", "->", "done", "element"]],
      [["sub", "count", "count", "1"], ["mul", "read", "count", inputBytes]])
   else ([["lt", "read", "length", "->", "element", "done"]], [])
-  let (load, store) := if borrowed then
-    let advance := if sharedCursor then [] else [["add", "read", "read", inputBytes]]
-    ([["bytes.read", "sample", src, "read", spec.input.spelling, "else", "refused"]] ++ advance,
-     [["bytes.write", dst, written, spec.output.spelling, "sample", "else", "refused"],
-      ["add", written, written, outputBytes]])
-  else (MapSpec.loadElement spec.input src, MapSpec.storeElement spec.output dst)
+  let advance := if sharedCursor || spec.reverseInput then [] else [["add", "read", "read", inputBytes]]
+  let load := [["bytes.read", "sample", src, "read", spec.input.spelling, "else", "refused"]] ++ advance
+  let store := [["bytes.write", dst, written, spec.output.spelling, "sample", "else", "refused"],
+    ["add", written, written, outputBytes]]
   let blocks := [
     ("", [["bytes.len", "length", src], ["divmod", "count", "residue", "length", inputBytes, "else", "refused"],
       ["eq", "residue", "0", "else", "refused"]] ++
@@ -97,7 +79,6 @@ def MapSpec.procedure (spec : MapSpec) (name origin location : String)
     for words in lines do
       body := body.push (spec.row location words)
   let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
-    (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])
   return { declaration with labels := labels.reverse, body, locals := locals.map (fun n => slot n .word false) }
 
