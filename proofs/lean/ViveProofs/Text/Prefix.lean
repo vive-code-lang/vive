@@ -101,20 +101,36 @@ theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toLis
     rw [h]
     exact List.take_left
 
-/-- Comparing exactly the prefix bytes agrees with taking its characters. -/
-theorem isPrefixOf_iff (p s : String) : p.isPrefixOf s ↔ s.startsWith p := by
-  rw [startsWith_iff]
-  change (decide (0 + width p.toList ≤ width p.toList) &&
-          decide (0 + width p.toList ≤ width s.toList) &&
-          String.substrEq.loop p s ⟨0⟩ ⟨0⟩ ⟨0 + width p.toList⟩) ↔ _
-  have pre : Suffix p 0 (p.toList ++ []) := by simpa using Suffix.start p
-  by_cases fit : width p.toList ≤ width s.toList
-  · simpa only [Bool.and_eq_true,decide_eq_true_eq,Nat.zero_add,Nat.le_refl,fit,true_and] using
-      prefix_loop pre (Suffix.start s) fit
-  · simp only [Bool.and_eq_true, decide_eq_true_eq,Nat.zero_add,fit,and_false,false_and,false_iff]
-    rintro ⟨rest,found⟩
-    rw [found,width_append] at fit
-    omega
+private theorem leading (xs : List Char) (i e : String.Pos) :
+    ∃ rest, xs = String.extract.go₂ xs i e ++ rest := by
+  induction xs generalizing i with
+  | nil => exact ⟨[],rfl⟩
+  | cons c xs ih =>
+    rw [String.extract.go₂]
+    split
+    · exact ⟨_,rfl⟩
+    · obtain ⟨rest,h⟩ := ih (i+c)
+      exact ⟨rest,congrArg (c :: ·) h⟩
+
+/-- Comparing the extracted byte range recognizes exactly the character prefix. -/
+theorem extractPrefix_iff (s p : String) :
+    (s.extract 0 p.endPos == p) ↔ s.startsWith p := by
+  rw [beq_iff_eq,startsWith_iff]
+  constructor
+  · intro eq
+    rw [←eq]
+    cases s with | mk xs =>
+    unfold String.extract
+    dsimp only
+    split
+    · exact ⟨_,rfl⟩
+    · cases xs with
+      | nil => exact ⟨[],rfl⟩
+      | cons c xs => rw [String.extract.go₁]; exact leading _ _ _
+  · rintro ⟨rest,eq⟩
+    have h : Suffix s 0 (p.toList ++ rest) := eq ▸ Suffix.start s
+    change s.extract ⟨0⟩ ⟨width p.toList⟩ = String.mk p.toList
+    simpa only [Nat.zero_add] using h.extract
 
 theorem front_iff (s : String) (c : Char) (ne : c ≠ default) :
     (s.front == c) ↔ s.toList.head? = some c := by

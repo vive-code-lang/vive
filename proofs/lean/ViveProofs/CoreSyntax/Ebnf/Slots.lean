@@ -39,12 +39,12 @@ private theorem compact_lender (h : Resolved.Lender s) : Resolved.Lender (compac
   rcases h with id_ | marked | ⟨dot,parts⟩
   · rw [Types.packed_name id_]; exact .inl id_
   · open Vive.Identifier in
-    simp only [privateName,Bool.and_eq_true,Text.isPrefixOf_iff] at marked
+    simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff] at marked
     obtain ⟨tail,e⟩ := (Text.startsWith_iff s privatePrefix).mp marked.2
     have spelling : s = privatePrefix ++ String.mk tail := congrArg String.mk e
     rw [spelling,Text.compact_append,show compact privatePrefix = privatePrefix from rfl]
     right; left
-    simp only [privateName,Bool.and_eq_true,Text.isPrefixOf_iff]
+    simp only [privateName,Bool.and_eq_true,Text.extractPrefix_iff]
     constructor
     · exact (Text.front_iff _ '#' (by decide)).mpr rfl
     · exact (Text.startsWith_iff ..).mpr ⟨_,rfl⟩

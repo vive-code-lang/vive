@@ -10,21 +10,22 @@ def Symbol (text : String) :=
   Name text ∨ ∃ name, text = "#`" ++ name ∧ Name name
 
 theorem mark (name : String) : Vive.SourceSlots.marked ("#`" ++ name) ∧ ("#`" ++ name).drop 2 = name := by
-  constructor
-  · rw [Vive.SourceSlots.marked,Bool.and_eq_true,Text.front_iff _ '#' (by decide),Text.startsWith_iff]
-    exact ⟨by simp [String.toList,String.data_append],name.toList,by simp [String.toList,String.data_append]⟩
-  · apply String.ext
-    simp [Text.drop_eq,String.data_append]
+  refine ⟨rfl,?_⟩
+  apply String.ext
+  simp [Text.drop_eq,String.data_append]
 
 theorem marked (s : String) : Vive.SourceSlots.marked s ↔ s = "#`" ++ s.drop 2 := by
   constructor
-  · intro h
-    obtain ⟨rest,head⟩ := (Text.startsWith_iff s _).mp (Bool.and_eq_true_iff.mp h).2
-    apply String.ext
-    rw [String.data_append,Text.drop_eq]
-    change s.toList = "#`".toList ++ s.toList.drop 2
-    rw [head]
-    rfl
+  · intro flag
+    rcases s with ⟨_ | ⟨head,tail⟩⟩
+    · contradiction
+    have first : head = '#' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp flag).1
+    subst head
+    rcases tail with _ | ⟨second,rest⟩
+    · contradiction
+    have next : second = '`' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp flag).2
+    subst second
+    exact congrArg ("#`" ++ ·) (mark (String.mk rest)).2.symm
   · intro eq
     exact (congrArg Vive.SourceSlots.marked eq).trans (mark (s.drop 2)).1
 

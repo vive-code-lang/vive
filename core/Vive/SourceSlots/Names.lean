@@ -22,7 +22,7 @@ def identifier (name : String) : Result String :=
 
 /-- File and package identities cannot be written as ordinary or
     backtick-quoted identifiers. -/
-@[inline] def marked (s : String) := s.front == '#' && s.startsWith "#`"
+@[inline] def marked (s : String) := s.front == '#' && s.get ⟨1⟩ == '`'
 
 @[inline] def spelling (name : String) :=
   if marked name then name.drop 2 else name

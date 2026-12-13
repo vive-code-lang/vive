@@ -33,7 +33,7 @@ namespace Vive.Identifier
 def privatePrefix := "#`local_"
 
 def privateName (text : String) :=
-  text.front == privatePrefix.front && privatePrefix.isPrefixOf text
+  text.front == privatePrefix.front && text.extract 0 privatePrefix.endPos == privatePrefix
 
 /-- Byte offset after the identifier starting at a UTF-8 boundary.
     File-qualified identities start after their private marker. -/
