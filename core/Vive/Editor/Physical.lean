@@ -334,16 +334,23 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : So
     idx := idx.add target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
   return idx
 
-/-- Retain only changes of procedure namespace. A bare directive closes the
-    preceding one, while a type namespace leaves procedure names alone. -/
-private def Document.namespaces (doc : Document) : Array (Nat × String) :=
-  let source := doc.map.source
-  let collect (changes : Array (Nat × String)) (row : Source.Rows.Row) :=
-    if !Source.Bodies.isNamespace row.slice then changes else
-    match Source.Bodies.namespacePrefix doc.path row.number row.slice with
-    | .ok qualifier => changes.push (row.number,qualifier)
-    | .error _ => changes
-  Source.Rows.foldHeaders source (Source.Comments.hidden source) collect #[]
+/-- Use the exact prefix bound to each header. Several generated workers
+    can share a single authored declaration. -/
+def headerNamespaces (file : String) (headers : Source.Bodies.Headers)
+    (expansion : Option Surface.Frame.Expansion) : Array (Nat × String) := Id.run do
+  let some e := expansion | return #[]
+  let mut names := #[]
+  for (n,h) in headers do
+    let some site := e.site? n | continue
+    if site.file.any (· != file) then continue
+    names := names.push (site.number,h.qualifier)
+  let mut changes := #[]
+  let mut prior := ""
+  for (n,qualifier) in names.qsort (fun a b => a.1 < b.1) do
+    if qualifier != prior then
+      changes := changes.push (n,qualifier)
+      prior := qualifier
+  return changes
 
 /-- Index a family's possible short spellings. The caller's compiler
     scope decides which of them an ordinary body can use. -/
@@ -354,12 +361,12 @@ private def Index.family (idx : Index) (qualifier : String) : Array (String × S
       names.push (key,{s with name := suffix.toString})
     else names
 
-private def Index.callBindings (idx : Index) : Array Binding := Id.run do
+private def Index.callBindings (idx : Index) (prefixes : Array (Nat × String)) : Array Binding := Id.run do
   let mut aliases := #[]
   let file := idx.doc.fileScope
   let calls := idx.calls
   let mut stop := file.end
-  for (line,qualifier) in idx.doc.namespaces.reverse do
+  for (line,qualifier) in prefixes.reverse do
     let start : Position := ⟨line-1,0⟩
     unless qualifier.isEmpty do
       for (key,s) in idx.family qualifier do
@@ -371,13 +378,13 @@ private def Index.callBindings (idx : Index) : Array Binding := Id.run do
     if let some s := idx.globals[key]? then aliases := aliases.push ⟨{s with name},file⟩
   return aliases
 
-def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
+def Index.frames (index : Index) (procs : List Core.Proc) (prefixes : Array (Nat × String)) : Index := Id.run do
   let doc := index.doc
   let own := procs.filterMap fun p => do
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let headers := {index with locals := index.callBindings ++ index.locals}
+  let headers := {index with locals := index.callBindings prefixes ++ index.locals}
   let mut idx := headers
   let eof := doc.map.position doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩
@@ -454,8 +461,10 @@ def physical (doc : Document) (files : Std.HashMap String String)
   | .error e => return {idx with error := some e}
   | .ok decls =>
     let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
+    let raw := input.preparedFrames.getD doc.path {}
+    let prefixes := headerNamespaces doc.path raw.headers raw.expansion
     match Core.check decls.program with
-    | .error e => return {idx.frames decls.program.procs with error := some e}
-    | .ok checked => return idx.frames (checked.procs.map (·.decl))
+    | .error e => return {idx.frames decls.program.procs prefixes with error := some e}
+    | .ok checked => return idx.frames (checked.procs.map (·.decl)) prefixes
 
 end Vive.Editor

@@ -364,7 +364,9 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
     let p := body.decl
     guard (ownsProcedure doc img p && (p.sourceSlots.isEmpty || !p.childWindows.isEmpty))
     return {p with sourceName := short p.sourceName}
-  return idx.frames procs
+  let prefixes := (a.sources.direct[file]?).elim #[] fun source =>
+    headerNamespaces file source.headers source.expansion
+  return idx.frames procs prefixes
 
 def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) : Index := Id.run do
