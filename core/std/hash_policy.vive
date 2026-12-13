@@ -5,11 +5,11 @@ namespace policy
   # Directory heads and links use slot + 1. A free cell lends its link to the
   # free list. Rehash reads cached digests without calling the stored policy.
 
-  pub policy fn hash<P,K>(policy:&P, edit key:&K) -> digest
+  pub policy fn hash<P,K>(policy:&P, key:&K) -> digest
     ref.hash digest key
   # Equal keys must have the same digest. The policy owner can specialize both
   # operations together. Ordinary structural keys use this default.
-  pub policy fn equal<P,K>(policy:&P, edit left right:&K)
+  pub policy fn equal<P,K>(policy:&P, left right:&K)
     let equal
     ref.eq equal left right
     guard equal == 1
@@ -21,8 +21,8 @@ pub opaque record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
 places key:K value:V builder:P
 places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:&K
-signature ReadMap edit map:&PolicyMap<K,V,P>
-signature ReadSet edit set:&PolicySet<K,P>
+signature ReadMap map:&PolicyMap<K,V,P>
+signature ReadSet set:&PolicySet<K,P>
 
 namespace policy
   pub fn map_with_capacity_and_hasher<K,V,P> cap take builder -> map ! builder
@@ -84,7 +84,7 @@ namespace policy
   pub fn map_capacity<K,V,P>(..ReadMap) -> cap => map.cells.capacity
 
   # pred names the word linking to the matched cell, or to zero at the chain end.
-  fn find<K,V,P> ..ReadMap edit query, hash -> pred i, cell:&PolicyCell<K,V>@map ! pred
+  fn find<K,V,P> ..ReadMap query hash -> pred i, cell:&PolicyCell<K,V>@map ! pred
     mask := map.mask
     pred = hash & mask
     guard mask != 0
@@ -98,7 +98,7 @@ namespace policy
       i = link -% 1
       slots.borrow cell cells i ?
       if cell.hash == hash
-        if try invoke equal(map.policy, cell.key, query) return
+        if try equal(&map.policy, &cell.key, query) return
       pred = dirs +% i
       drop cell, i
 
@@ -132,12 +132,12 @@ namespace policy
       cell := PolicyCell(hash, move key value)
       if !try slots.put(cells, i, cell) then fault()
 
-  pub fn map_get_key_value<K,V,P> ..ReadMap edit query -> key:&K@map, value:&V@map
+  pub fn map_get_key_value<K,V,P> ..ReadMap query -> key:&K@map, value:&V@map
     invoke hash(&map.policy, query, hash)?
     invoke find .. ?
     return &cell.key, &cell.value
 
-  pub fn map_take_entry<K,V,P> edit map query -> key value
+  pub fn map_take_entry<K,V,P> edit map, query -> key value
     invoke hash(&map.policy, query, hash)?
     invoke find(&map, .., resident)?
     with edit map as ..
@@ -171,10 +171,10 @@ namespace policy
       drop key
       return 0
 
-  pub fn set_get<K,P> ..ReadSet edit query -> key:&K@set
+  pub fn set_get<K,P> ..ReadSet query -> key:&K@set
     invoke map_get_key_value(&set.map, query, key, marker)?
 
-  pub fn set_take<K,P> edit set query -> key
+  pub fn set_take<K,P> edit set, query -> key
     with edit set as ..
       invoke map_take_entry .. member ?
       drop(member)

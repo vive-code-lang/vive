@@ -270,13 +270,17 @@ keys and packed byte queries share the [FNV-1a word fold and SplitMix64 finalize
 `std.structural_keys` exports the `Fnv64` constants and `FoldWord` fragment.
 `std.splitmix64` exports the `SplitMix64` fragment.
 
-For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap<K,V,P>` or `PolicySet<K,P>` owns its builder `P`. In the builder's module, bind `policy_hash<P,K>` to a procedure that borrows the builder and key and returns a word digest. The [word-key example](../bench/hash-bound/policies.vive) installs its rotating hash with this binding.
+For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap<K,V,P>` or `PolicySet<K,P>` owns its builder `P`. In the builder's module, bind `policy_hash<P,K>` to a procedure taking shared `policy:&P` and `key:&K` inputs and returning a word digest. The [word-key example](../bench/hash-bound/policies.vive) installs its rotating hash with this binding.
 
 ```vive
 bind policy_hash<RotateBuilder,word> rotating
 ```
 
-Bind `policy_equal<P,K>` as well when the equivalence relation changes. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests. On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert_if_absent` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
+Bind `policy_equal<P,K>` as well when the equivalence relation changes. It takes `policy:&P, left right:&K` and succeeds for equal keys. Equal keys must produce the same digest under the installed builder. Rehash uses cached digests.
+
+Lookup, capacity and hasher access borrow the collection. In `k v := policy_map_get_key_value(table, &query)?`, both results borrow `table`. End these loans before removing the pair with `removed old := policy_map_take_entry(edit table, &query)?`. Removal also borrows the query. A set uses `policy_set_get` and `policy_set_take` with the same input modes.
+
+On refusal, `policy_map_try_insert` returns its offered pair and a `duplicate` flag. The flag is 1 for an existing key and 0 for a hash or insertion refusal. A duplicate `policy_set_insert_if_absent` disposes of its candidate and succeeds with `inserted = 0`. A refused insertion returns the candidate. [Custom equality and hash](../tests/integration/place_values/policy.vive) · [Policy callers](../bench/hash-bound/words.vive)
 
 ## Storage, costs and evidence
 
