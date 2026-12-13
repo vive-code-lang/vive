@@ -2230,7 +2230,9 @@ A template name can be a dotted path in the visible scope, as in
 identifies the template. Literal template calls, procedure calls and
 constructors use the defining file's bindings, including private helpers.
 In a procedure body, code members and static row selectors follow
-the same rule. In a generated
+the same rule. A sibling code family or table from the same
+`instantiate` takes precedence over the defining file's binding.
+Other template invocations keep their own bindings. In a generated
 namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding a name or selecting it from an inline list preserves its origin

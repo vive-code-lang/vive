@@ -6,6 +6,36 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_generated_catalog_scope(self):
+        (self.work / "book.vive").write_text("""codes Flag = Active=30
+static table Weights
+  20
+fragment Add syntax weights syntax total
+  static for n in weights
+    total += n
+pub family Build(name)
+  codes Flag = Active=5
+  static table Weights
+    1, 2, 3
+  fn name():word
+    total := Flag::Active
+    expand Add(Weights, total)
+    return total
+pub fragment Other syntax total
+  total += Flag::Active
+  expand Add(Weights, total)
+""")
+        fn = self.export("""import book (Build, Other)
+instantiate Build(inside)
+pub fn caller() -> first second both:word
+  a := inside()?
+  b := 0
+  expand Other(b)
+  return a, b, a + b
+""", [])
+        assert observe(fn) == (11, 50, 61)
+        self.check_framed("sourceProgram")
+
     def test_defaulted_physical_template(self):
         fn = self.export("""family Pair(name, step=7)
   pub proc name(n a? b? sum?:word) ok = a b sum err =

@@ -63,10 +63,10 @@ def introducer : TemplateBinding → String
   | .constant => "static "
   | .value _ => ""
 
-def Inputs.annotation (env : Inputs) (ty : String) : String × List (Nat × String) :=
+def Inputs.annotation (env : Inputs) (ty : String) : String × List (Nat × ModuleSite) :=
   if env.textual.get.contains ty then
     (env.bindings.getD ty ty,(env.keys.getD ty {}).modules)
-  else (ty,[(0,env.file)])
+  else (ty,[(0,{file := env.file})])
 
 def bindingHead (name : String) (env : Inputs) (v : DeclarationFamily.Capture) : String :=
   let name := introducer v.binding ++ name

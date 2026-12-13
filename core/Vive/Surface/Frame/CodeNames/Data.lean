@@ -65,7 +65,7 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
     let some kind ← codes.column? root.text | return none
     return some {target := root, kind, cache? := some root.text}
   let bound := if root.isColumn then codes.provider? root.text else none
-  let some group := bound <|> codes.group? root.text | do
+  let some group := bound <|> codes.groupAt? root | do
     let target := {root with text := (ColumnName.mk root.text field).qualified}
     let some kind := known target.text | return none
     if kind matches .bytes _ then return none
@@ -82,18 +82,15 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
   if !root.isColumn then
-    if let some file := s.module? root.toSite then
-      if let some line := s.tables.sites[root.text]? then
-        if s.module? (.atPosition line 1) == some file then return ← codes.indexedTable? known root field?
-      if let some scope := s.definitions[file]? then
-        if field?.isSome && scope.codes.contains root.text then
-          return ← (codes.inOwner scope.codes).indexedTable? known root field?
-        let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
-        if let some id := scope.tables[name]? then
-          if let some kind := s.tables.workers[id]? then
-            return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
-        if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
-        return none
+    if let some scope := s.scopeAt? root.toSite then
+      if field?.isSome && scope.codes.contains root.text then
+        return ← codes.indexedTable? known root field?
+      let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
+      if let some id := scope.tables[name]? then
+        if let some kind := s.tables.workers[id]? then
+          return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
+      if !place && (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
+      return none
     if place then return none
   codes.indexedTable? known root field?
 

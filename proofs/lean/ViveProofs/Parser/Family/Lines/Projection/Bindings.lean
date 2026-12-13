@@ -131,7 +131,7 @@ theorem byName (h : ByName { codes, bindings? } pair n s rows t)
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
   · cases absurd
-  have ok := books _ g found
+  have ok := books.1 _ g found
   split at read
   · exact tuple read ok
   rw [read,Array.toList_map]

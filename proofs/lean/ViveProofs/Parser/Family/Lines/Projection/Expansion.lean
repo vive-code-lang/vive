@@ -112,14 +112,14 @@ private theorem part (known : Books codes) (raw : Single x)
   unfold Parser.Family.Projection.Part at h
   split at h
   · obtain ⟨_,_,_,_,_,_,ref,attrs,_,body⟩ := h
-    exact rendered (known _ _ ref) attrs body
+    exact rendered (known.1 _ _ ref) attrs body
   · split at h
     · exact h ▸ raw
     · split at h
       · exact h ▸ raw
       · split at h
         · obtain ⟨_,_,_,_,ref,_,attrs,_,body⟩ := h
-          exact rendered (known _ _ ref) attrs body
+          exact rendered (known.1 _ _ ref) attrs body
         · exact h ▸ raw
 
 private theorem pieces (known : Books codes) (src : Written xs)

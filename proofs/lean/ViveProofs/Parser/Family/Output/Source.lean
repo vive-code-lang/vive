@@ -16,7 +16,7 @@ def Located (source authored : String) (origin : RowOrigin) (row : ExpandedRow) 
   ∃ raw ps, (source.splitOn "\n")[origin.number-1]? = some raw ∧ raw.length = authored.length ∧
     row.origin.number = origin.number ∧ row.origin.file = origin.file ∧ Assembly.Mapping authored origin row ps
 
-theorem NamedRow.located (h : NamedRow use pad i out) (source : Origin path text key use.family) (live : i < use.family.body.size) :
+theorem NamedRow.located (h : NamedRow use pad which i out) (source : Origin path text key use.family) (live : i < use.family.body.size) :
     Located text use.family.body[i] (site use.family i use.keys) out := by
   obtain ⟨raw,hit,width,_⟩ := source.member live
   obtain ⟨ps,_,mapped⟩ := (h.plan source live).mapping
@@ -34,7 +34,7 @@ theorem Named.provider (h : Named u line prior rows) (loaded : Scope.Resolved fi
     (stored : (caller,text) ∈ files.texts) :
     ∃ src, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
       ∀ j, (live : j < u.family.body.size) → ∃ r, rows[(marks line prior u.family.arithmetic).length+j]? = some r ∧
-        NamedRow u "" j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
+        NamedRow u "" (some line) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨src,member,key,origin⟩ := loaded.authored stored
   refine ⟨src,member,⟨key,origin⟩,?_⟩
   intro j live

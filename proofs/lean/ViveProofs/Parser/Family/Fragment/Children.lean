@@ -16,11 +16,11 @@ open Output (Each Instance NamedRow named_row)
 
 def under (active : Active) (rows : List ExpandedRow) : List FamilyFragment.Pending := rows.map (·,active)
 
-private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .ok row ↔ NamedRow u pad i row := named_row _ _
+private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .ok row ↔ NamedRow u pad none i row := named_row _ _
 
 theorem prepend_iff :
     prepend u pad active n stack = .ok pending ↔
-      ∃ rows, Each (NamedRow u pad) 0 n rows ∧ pending = under active rows ++ stack := by
+      ∃ rows, Each (NamedRow u pad none) 0 n rows ∧ pending = under active rows ++ stack := by
   induction n generalizing stack with
   | zero =>
     constructor
@@ -47,7 +47,7 @@ theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad u.keys u.priva
   Assembly.expandLine_iff
 
 def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
-  ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, NamedRow u pad k x
+  ∃ j, j < n ∧ Issue u pad j msg ∧ ∀ k, j < k → k < n → ∃ x, NamedRow u pad none k x
 
 theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad n msg := by
   induction n generalizing stack with
@@ -77,7 +77,7 @@ theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad 
 
 
 def Provided (u : Use) (pad : String) (rows : List ExpandedRow) :=
-  if u.family.assembly then Staged.Output u pad rows else Output.Instance u pad rows
+  if u.family.assembly then Staged.Output u pad rows else Output.Instance u pad none rows
 
 def ProvisionFailed (u : Use) (pad msg : String) :=
   if u.family.assembly then Staged.Rejection u pad msg else Failed u pad u.family.body.size msg
@@ -91,7 +91,7 @@ theorem Provided.unique (a : Provided u pad rs) (b : Provided u pad ss) : rs = s
 /-- The output index locates its row in the expansion, and the slot
     locates the authored row inside the provider. -/
 inductive Assigned (u : Use) (pad : String) (index : Nat) : Nat → ExpandedRow → Prop
-  | direct (plain : ¬u.family.assembly) (row : NamedRow u pad index r) : Assigned u pad index index r
+  | direct (plain : ¬u.family.assembly) (row : NamedRow u pad none index r) : Assigned u pad index index r
   | chosen {pick : FamilyAssembly.Pick u} (asm_ : u.family.assembly) (schedule : Staged.selection u = .ok picks)
       (chosen : picks[index]? = some pick) (row : Staged.Emits pick pad (.ok r)) :
       Assigned u pad index pick.slot.val r

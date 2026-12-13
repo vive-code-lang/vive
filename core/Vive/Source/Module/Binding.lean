@@ -208,6 +208,19 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
   let workers := if defs.isEmpty then {} else p.tables.insertMany seed.tables.workers
   return {calls with associated,privateCalls,definitions := defs,tables := {workers,privateOrigins}}
 
+/-- An instantiated family can name a sibling catalog. Other templates
+    from the same file continue to see the original declarations. -/
+def FrameSource.generatedCatalogs (input : FrameSource) (own : FileExports) (defs : ExportIndex) :
+    Std.HashMap Nat FileExports := Id.run do
+  let some e := input.expansion | return {}
+  let catalogs : FileExports := {codes := own.codes, tables := own.tables}
+  let mut result : Std.HashMap Nat FileExports := {}
+  for (name,line) in input.scope.calls.tables.sites do
+    let some ⟨file,some at_⟩ := e.sites[line-1]?.bind (·.owner? 1) | continue
+    let some owner := result[at_]? <|> defs[file]? | continue
+    result := result.insert at_ (owner.select catalogs name name)
+  return result
+
 /-- Project each file's lexical calls and rows onto shared declaration indexes. -/
 def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan : HeaderPlan)
     (seed : Surface.Frame.Callables) (symbol : String → String → String) : Std.HashMap String FrameInterface :=
@@ -227,7 +240,8 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
        qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
        names := ns.procedures}
     let calls := ns.calls (providers.calls.forFile file scope)
-    let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
+    let instances := providers.preparedFrames[file]?.elim {} (·.generatedCatalogs ns.own calls.definitions)
+    let calls := {calls with instances,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts : Surface.Frame.RecordShapes := {indirect := some (fun id => shapes[id]?), selectedNames}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
     imported.insert file {calls,shapes := layouts,templates := plan.templates file,

@@ -44,19 +44,19 @@ def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
 structure InstanceScope where
   values : Substitution.Bindings := {}
   keys : LocalKeys := {}
-  source? : Option (String × Array String) := none
+  source? : Option (ModuleSite × Array String) := none
 
-def InstanceScope.ofUse (u : DeclarationFamily.Use) : InstanceScope :=
-  ⟨u.bindings,u.keys,some (u.family.file,u.family.body)⟩
+def InstanceScope.ofUse (u : DeclarationFamily.Use) (line : Nat) : InstanceScope :=
+  ⟨u.bindings,u.keys,some (⟨u.family.file,some line⟩,u.family.body)⟩
 
 def InstanceScope.insert (s : InstanceScope) (key value : String) : InstanceScope :=
   {s with values := s.values.insert key value, keys := s.keys.erase key}
 
-def InstanceScope.input? (s : InstanceScope) (file : String) (lines : Array String) (site : Site) : Option LocalKey :=
+def InstanceScope.input? (s : InstanceScope) (owner : ModuleSite) (lines : Array String) (site : Site) : Option LocalKey :=
   let src := lines[site.sourceLine-1]!.drop (site.sourceColumn-1)
   match (Substitution.step src s.values 0 .bare).value? with
   | some (width,_) => s.keys.find? (src.take width)
-  | none => some {modules := [(0,file)]}
+  | none => some {modules := [(0,owner)]}
 
 def InstanceScope.select (s : InstanceScope) (b : StaticBlock) (row : Array String × Nat) : InstanceScope :=
   let terms := Substitution.columns b.family.names row.1
@@ -72,7 +72,7 @@ def InstanceScope.select (s : InstanceScope) (b : StaticBlock) (row : Array Stri
 
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
   let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
-  {r with origin := {r.origin with file := some path, fragment}}
+  {r with origin := {r.origin with file := some path, fragment, instance? := s.source?.bind (·.1.instance?)}}
 
 /-- Declaration loops share collection lookup and binder shadowing. At module
     scope a row may instantiate a named family. Inside the family each rendered
@@ -176,7 +176,7 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
     put := fun _ body env i s => do
       let row ← body.expandRow f.file i env.values
       return s.add (env.record f.file body.rows[i]! row)}
-  let result ← copyRows writer body (relativeRows body) (InstanceScope.ofUse u) (writer.groupSite? body true)
+  let result ← copyRows writer body (relativeRows body) (InstanceScope.ofUse u line) (writer.groupSite? body true)
     (out.selectMode line u.family.arithmetic)
   return result.selectMode line out.arithmetic
 

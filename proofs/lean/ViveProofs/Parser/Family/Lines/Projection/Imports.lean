@@ -12,15 +12,16 @@ open Vive.Core.Result (forIn_inv bind_ok)
 open Std
 
 private theorem overlay (old : Books base) (more : Books added) : Books (base.includeDirect added) := by
+  refine ⟨?_,old.2⟩
   intro k g hit
   rw [Library.group?,Imports.overlay] at hit
   cases first : added.direct[k]? with
   | some row =>
     simp [first] at hit
     subst row
-    exact more k g (by simp [Library.group?,first])
+    exact more.1 k g (by simp [Library.group?,first])
   | none =>
-    apply old k g
+    apply old.1 k g
     simpa [first,Library.group?,Library.includeDirect,Library.includeTables] using hit
 
 private theorem replaced (old : Books base) (more : Books added) :
@@ -42,9 +43,10 @@ private theorem literal : Books (readCatalog f src ns e) := by
 
 theorem Books.project {index : Thunk Library} (ok : Books index.get) :
     Books (FileNames.catalog names index only) := by
+  refine ⟨?_,ok.1⟩
   intro k g hit
   obtain ⟨_,id,_,row⟩ := (Imports.visible_iff names index only).mp hit
-  exact ok id g row
+  exact ok.1 id g row
 
 private theorem listed {m : HashMap String α} {xs : List (String × α)}
     (hit : (m.insertMany xs)[k]? = some v) : (k,v) ∈ xs ∨ m[k]? = some v := by

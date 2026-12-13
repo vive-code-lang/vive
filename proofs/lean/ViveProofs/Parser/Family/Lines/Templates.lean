@@ -18,7 +18,7 @@ theorem Environment.scoped_ (h : Environment env) : Environment (Vive.Surface.Fr
   · intro k v eq; simp at eq
   · exact h
 
-theorem instance_ (copy : Output.Instance u pad out) (template_ : Written u.family.body.toList)
+theorem instance_ (copy : Output.Instance u pad which out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (padding_ : Single pad) : OutputRows out := by
   intro r mem
   obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem

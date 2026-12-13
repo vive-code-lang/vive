@@ -90,7 +90,11 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
     return shapes
   return shapes.declare d
 
+private def Scope.catalogSite (s : Scope) (name : String) (line : Nat) :=
+  {s with calls.tables.sites := s.calls.tables.sites.insert name line}
+
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
+  let s := s.catalogSite d.header.words[1]! d.header.number
   let d ← Frame.CodeColumns.qualify d ctx.locate
   let resolve := fun n => ctx.types.getD n n
   let d := {d with header := LocalNames.nameCodes resolve d.header,
@@ -126,6 +130,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   if staticTable row then
     let d ← Frame.LiteralTable.read ctx.file text first
     let source := d.header.words[2]!
+    let s := s.catalogSite source first
     let name := ctx.types.getD source source
     let d := {d with header := {d.header with content := .text ["static","table",name]}}
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then

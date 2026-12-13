@@ -87,13 +87,9 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
   obtain ⟨rfl,dense⟩ := (header_iff g (bound_schema ctx schema)).mp head_
   cases Except.ok.inj finish
   refine ⟨raw,g,normalized,?_,dense,rfl⟩
-  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.types.bindings =
-    .ok (visible (if (bound ctx raw).exported then {s with codes,tables} else
-      {s with privateCases := codes, privateTables := tables}) (bound ctx raw),g)
   change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.types.bindings = .ok (codes,g) at seen
   rw [seen]
-  unfold visible
-  cases (bound ctx raw).exported <;> rfl
+  cases exported : raw.exported <;> simp [visible,bound,exported]
 
 /-- The emitted worker uses the resolved family name and the original source sites. -/
 theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.Context) {item : Vive.Source.Declaration}

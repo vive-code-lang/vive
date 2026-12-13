@@ -23,12 +23,24 @@ structure Book (g : CodeGroup) : Prop where
   names : ∀ item ∈ g.members.toList, Single item.1
   cells : ∀ a, g.attributes = some a → ∃ d names, a = .source d names ∧ Raw d.get.body
 
-def Books (codes : Library) := ∀ key g, codes.group? key = some g → Book g
+def Books (codes : Library) :=
+  (∀ key g, codes.group? key = some g → Book g) ∧
+  (∀ id g, codes.provider? id = some g → Book g)
+
+theorem Books.atSite (h : Books codes) (s : Vive.Surface.Site) : Books (codes.atSite s) := by
+  unfold Library.atSite
+  cases codes.definition? s with
+  | none => exact h
+  | some scope =>
+    refine ⟨?_,h.2⟩
+    intro name g hit
+    cases sel : scope.codes[name]? <;> simp [Library.group?,Library.inDefinition,sel] at hit
+    exact h.2 _ _ hit
 
 def Available (src : DeclarationFamily.BookSource) :=
   ∀ codes, src.get = .ok codes → Books codes
 
-theorem init : Books {} := by intro k g hit; simp [Library.group?] at hit
+theorem init : Books {} := by constructor <;> intro k g hit <;> simp [Library.group?] at hit
 
 private theorem group (h : CodeGroup.read title_ data = .ok g) : Book g := by
   have legal := (Codes.read_sound h).index.legal
@@ -41,12 +53,13 @@ private theorem group (h : CodeGroup.read title_ data = .ok g) : Book g := by
 
 private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : String) :
     Books {env with direct:=env.direct.insert k g} := by
+  refine ⟨?_,old.2⟩
   intro n b hit
   unfold Library.group? at hit
   simp only [Std.HashMap.getElem?_insert] at hit
   split at hit
   · cases hit; exact valid
-  · exact old _ _ hit
+  · exact old.1 _ _ hit
 
 theorem declared (old : Books env) (input : Raw d.body) (h : declare env d names = .ok (out,g)) : Books out := by
   unfold declare Library.declare at h

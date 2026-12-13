@@ -28,7 +28,7 @@ def Buffer.selectMode (s : Buffer) (line : Nat) (mode : ArithmeticMode) : Buffer
 
 def named (u : DeclarationFamily.Use) (line : Nat) (s : Buffer) : Except String Buffer := do
   let initial := s.selectMode line u.family.arithmetic
-  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots) 0 u.family.body.size initial
+  let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys u.privateRoots (some line)) 0 u.family.body.size initial
   return rows.selectMode line s.arithmetic
 
 def selected (path : String) (b : StaticBlock) (s : Buffer) :=

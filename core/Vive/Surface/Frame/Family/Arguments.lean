@@ -16,8 +16,8 @@ def moreParameters : Parse Bool := do
 def tokenOrigin (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let marks := row.privateMarks token.column token.text
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
-  if let some file := row.module? token.column then
-    return {key with modules := (offset,file) :: key.modules}
+  if let some site := row.owner? token.column then
+    return {key with modules := (offset,site) :: key.modules}
   return key
 
 /-- Spaces between tokens contract to one character in tokenText. -/
@@ -220,7 +220,7 @@ def binding (origin : Option RowOrigin) (formal : String) : String × LocalKey :
   let text := env.getD key formal
   let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
   let authored := if env.contains key then [] else
-    ((origin.bind (·.file)).map (0,·)).toList
+    ((origin.bind (·.literal?)).map (0,·)).toList
   (text,entry.getD {modules:=authored})
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos

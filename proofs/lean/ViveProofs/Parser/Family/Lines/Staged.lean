@@ -49,7 +49,7 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
     cases assigned with
     | word => exact constant _
     | name _ tag loaded scope lookup =>
-      exact (available _ loaded _ _ scope).names _ (Layout.Static.namedMember _ _ lookup)
+      exact (((available _ loaded).atSite _).1 _ _ scope).names _ (Layout.Static.namedMember _ _ lookup)
   · obtain ⟨v,_,_,rfl⟩ := start
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start

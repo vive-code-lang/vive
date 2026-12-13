@@ -30,6 +30,12 @@ structure LocalMark where
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
+/-- An instantiation can introduce declarations under an existing
+    provider name. Only operands from that instantiation see them. -/
+structure ModuleSite where
+  file : String
+  instance? : Option Nat := none
+
 /-- A forwarded expression carries its marks. Only a fresh local can
     introduce a literal member with its own name. -/
 structure LocalKey where
@@ -37,7 +43,7 @@ structure LocalKey where
   declared : Bool := false
   /-- Supplied tokens written in an intermediate provider. Unlisted
       token starts refer to the instantiating module. -/
-  modules : List (Nat × String) := []
+  modules : List (Nat × ModuleSite) := []
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
@@ -60,6 +66,7 @@ structure RowOrigin where
   /-- Expansion inserted a policy or a declaration-group boundary. -/
   scopeMarker : Bool := false
   file : Option String := none
+  instance? : Option Nat := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
   caller : Substitution.Bindings := {}
@@ -126,14 +133,18 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
     (scope.keys.find? key).bind fun entry =>
       (entry.marks.lookup offset).map (scope.annotate suffix key entry.declared)
 
+def RowOrigin.literal? (o : RowOrigin) := o.file.map (ModuleSite.mk · o.instance?)
+
 /-- The lexical module of a token at its first column. A literal
     uses its provider. An argument retains the module that supplied
     it, with none denoting the instantiating file. -/
-def RowOrigin.module? (o : RowOrigin) (column : Nat) : Option String :=
-  Replacement.lookup o.changes (column-1) o.file fun first width offset => do
+def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
+  Replacement.lookup o.changes (column-1) o.literal? fun first width offset => do
     let row ← o.fragment
     let entry ← row.keys.find? ((row.source.drop first).take width)
     entry.modules.lookup offset
+
+def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (·.file)
 
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do
   let row ← o.fragment

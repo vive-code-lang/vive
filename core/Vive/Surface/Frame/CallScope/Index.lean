@@ -6,6 +6,7 @@ import Vive.Source.Visibility
 import Vive.Source.Word
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Frame.Origins
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
@@ -49,7 +50,8 @@ structure Callables where
   privateCalls : Std.HashMap String Callable := {}
   tables : TableScope := {}
   definitions : Source.ExportIndex := {}
-  module? : Site → Option String := fun _ => none
+  instances : Std.HashMap Nat Source.FileExports := {}
+  owner? : Site → Option ModuleSite := fun _ => none
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
   inherent? : String → String → Option String := fun _ _ => none
@@ -138,10 +140,13 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
-/-- Each token in an expansion belongs to the file that supplied it.
+def module? (s : Callables) (site : Site) := (s.owner? site).map (·.file)
+
+/-- Each token belongs to the template or caller that supplied it.
     A receiver and its method can therefore use different scopes. -/
-def scopeAt? (s : Callables) (site : Site) : Option Source.FileExports :=
-  (s.module? site).bind fun file => s.definitions[file]?
+def scopeAt? (s : Callables) (site : Site) : Option Source.FileExports := do
+  let owner ← s.owner? site
+  owner.instance?.bind (s.instances[·]?) <|> s.definitions[owner.file]?
 
 def nominalsAt (s : Callables) (site : Site) : TypeNames :=
   (s.scopeAt? site).elim s.nominals (fun ns => ns.nominals)

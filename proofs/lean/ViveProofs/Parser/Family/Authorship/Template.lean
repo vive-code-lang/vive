@@ -21,7 +21,7 @@ theorem provider (input : Origin d.file src key d) (member : (d.file,src) ∈ te
   have hi : 0 < (site d j keys).number := by simp [site]; omega
   exact located made hi rfl member
 
-theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : Declared.Present fs u.name u.family) (row : NamedRow u pad i r)
+theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : Declared.Present fs u.name u.family) (row : NamedRow u pad which i r)
     (live : i < u.family.body.size) : Original texts path r := by
   obtain ⟨src,at_,_,origin⟩ := defs _ _ found
   exact provider origin at_ live (row.located origin live)

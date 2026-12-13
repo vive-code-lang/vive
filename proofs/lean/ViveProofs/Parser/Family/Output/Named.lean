@@ -30,11 +30,11 @@ def enclosed (line : Nat) (prior from_ final after_ : ArithmeticMode) (body : Li
   (marks line prior from_ ++ body) ++ marks line final after_
 
 def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
-  ∃ body final, Instance u "" body ∧ current u.family.arithmetic body final ∧
+  ∃ body final, Instance u "" (some line) body ∧ current u.family.arithmetic body final ∧
     rows = enclosed line prior u.family.arithmetic final prior body
 
 private theorem instance_iff {u : Use} :
-    copy (fun i => u.family.expandRow i u.bindings "" u.keys u.privateRoots) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
+    copy (fun i => u.family.expandRow i u.bindings "" u.keys u.privateRoots (some line)) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" (some line) body ∧ Flow s body t :=
   copy_iff named_row
 
 /-- Both flat copies and loop expansion run in the definition's mode,

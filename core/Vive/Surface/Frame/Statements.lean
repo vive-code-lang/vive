@@ -331,7 +331,7 @@ def Header.collections (h : Header) (codes : Codes) (shapes : RecordShapes) (typ
 
 def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
   if sites.isEmpty then calls else
-    {calls with module? := fun t => sites[t.sourceLine-1]?.bind (·.module? t.sourceColumn)}
+    {calls with owner? := fun t => sites[t.sourceLine-1]?.bind (·.owner? t.sourceColumn)}
 
 def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) (h : Header) :=
   let codes := CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)

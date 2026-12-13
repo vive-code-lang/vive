@@ -63,7 +63,7 @@ theorem Document.provider {files : Vive.Source.Files}
     ∃ src mode, (u.family.file,src) ∈ files.texts ∧ (∃ key, Origin u.family.file src key u.family) ∧
       Output.Named u (e.first+1) mode e.rows ∧
       ∀ j, (live : j < u.family.body.size) → ∃ r, e.rows[(Output.marks (e.first+1) mode u.family.arithmetic).length+j]? = some r ∧
-        NamedRow u "" j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
+        NamedRow u "" (some (e.first+1)) j r ∧ Located src u.family.body[j] (site u.family j u.keys) r := by
   obtain ⟨_,chosen,m,rows⟩ := h.named loaded at_ pick
   obtain ⟨src,mem,origin,all⟩ := rows.provider chosen stored
   exact ⟨src,m,mem,origin,rows,all⟩
