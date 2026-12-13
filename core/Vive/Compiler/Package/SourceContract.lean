@@ -15,9 +15,13 @@ private structure View where
   declarations : Declarations.RequirementView
   members : Std.HashMap String Member
 
+/-- Equal source names in distinct files can carry separate obligations. -/
+private def reference (d : Proc) :=
+  d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
+
 private def View.requirements (v : View) (m : Member) (name : String) : Json :=
   let rename := fun n => if n == m.signature.name then name else
-    (v.declarations.procedures[n]?).elim n Proc.sourceName
+    (v.declarations.procedures[n]?).elim n reference
   let duties := (v.declarations.forProcedure m.signature).map fun u =>
     let u := u.rename rename
     if u.selectedBody.isSome then toJson (Declarations.requirement false u) else Promises.requirement u
@@ -27,7 +31,7 @@ private def View.requirements (v : View) (m : Member) (name : String) : Json :=
     its private implementation name. -/
 private def View.target (v : View) (caller n : String) : Json :=
   let m := v.members[n]!
-  if !m.signature.isPrivate then toJson m.signature.sourceName else
+  if !m.signature.isPrivate then toJson (reference m.signature) else
     Json.mkObj [
       ("requires",v.requirements m caller),("ensures",toJson (Promises.guarantees m)),
       ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
@@ -48,7 +52,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let d := m.signature
   let frame := h.bind (·.procedure) |>.map (·.frame)
   let shape := frame.map Promises.sourceShape
-  let name := d.sourceName
+  let name := reference d
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
   let facts := (Promises.offer {m with requirements := []} shape).setObjVal! "requires" (v.requirements worker name)
   let provider := if !d.needsHost then none else some <| Json.mkObj [

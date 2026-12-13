@@ -405,8 +405,18 @@ pub fragment Copy(v, place dest)
 pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp via Action.apply<W>
 """)["procedures"]
     duty, = callbacks["enter"]["requires"]
-    assert duty["binding"]["method"] == callbacks["Action_apply"]["definition"][1]
+    assert duty["binding"]["method"] == "::".join(callbacks["Action_apply"]["definition"])
     assert duty["binding"]["types"] == [{"var": {"name": "W"}}]
+
+    (work / "other.vive").write_text((work / "policy.vive").read_text())
+    pair = capture("""import "policy.vive" (Worker as First)
+import "other.vive" (Worker as Second)
+pub fn visit<W>(edit worker:W)
+  First.apply(edit worker)?
+  Second.apply(edit worker)?
+""")
+    bindings = {d["binding"]["method"] for d in pair["procedures"]["visit"]["requires"]}
+    assert bindings == {"review@1/policy.vive::Worker_apply", "review@1/other.vive::Worker_apply"}
 
     (work / "maker.vive").write_text("""pub family Maker(name)
   interface Fetch
