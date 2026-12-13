@@ -1,0 +1,3 @@
+module numeric_library
+
+pub domain Offset = 0..=2

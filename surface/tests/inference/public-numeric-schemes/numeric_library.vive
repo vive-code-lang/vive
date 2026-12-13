@@ -1,0 +1,9 @@
+module numeric_library
+
+pub domain Offset = 0..=2
+domain T = 0..=u8.max
+
+pub fn maximum<T:integer>(a b:T):T => max(a, b)
+pub fn choose<T:integer>(flag:bool a b:T):T => if flag then a else b
+pub fn adjust<T:integer> [trap](value:T extra:Offset):T => value + T(extra)
+pub fn deferred<T:integer>(n:T):T => 1

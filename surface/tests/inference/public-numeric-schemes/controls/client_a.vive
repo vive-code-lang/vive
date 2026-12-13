@@ -1,0 +1,25 @@
+module client_a
+import numeric_library as lib
+
+pub domain Count = 0..=2
+pub domain Byte = 0..=u8.max
+
+fn larger(a b:Count):Count
+  if a > b
+    return a
+  return b
+
+pub fn run_count(a b:Count):Count => larger(a, b)?
+pub fn run_repeat(a b:Count):Count => larger(larger(a, b)?, b)?
+
+pub fn run_byte(a b:Byte):Byte
+  if a > b
+    return a
+  return b
+
+pub fn run_choose(flag:bool):Count
+  if flag
+    return 1
+  return 2
+
+pub fn run_adjust [trap](value:Byte extra:lib.Offset):Byte => value + Byte(extra)

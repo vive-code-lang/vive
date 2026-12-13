@@ -89,6 +89,8 @@ and moves the provider directory offline. A separate package forwards
 read-only `Count` and `Byte` inputs to the archived workers. Its native
 exports match the [two original results](package/NATIVE-ARCHIVE.json).
 
+To reuse the body from another file, [export an integer function](../public-numeric-schemes/README.md).
+
 The [earlier qualification](QUALIFIED.md) used a separate specialization
 mechanism and different syntax. Its measurements belong to the cited
 revisions.

@@ -1,6 +1,11 @@
-module provider_closure;
-pub domain N=0..2;
-domain Code=0..0;
-raw(x:N)->Result[N,Code] = raw_identity;
-native(x:N)->N { match raw(x) { Ok(value) => {return value;} Err(_) => {return 0;} } }
-pub run(x:N)->N { return native(x); }
+module provider_closure
+import "provider-adopted.vive" (raw_identity)
+
+pub domain N = 0..=2
+
+fn native(x:N):N => N(raw_identity(word(x))?)
+pub fn run(x:N):N => native(x)?
+
+pub fn deferred<T:integer>(n:T):T
+  ignored := native(0)?
+  return n
