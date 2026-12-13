@@ -1,57 +1,42 @@
-"""Closed tagged vectors preserve exact ordinary-owner match-site authority."""
-import hashlib
-import json
-from pathlib import Path
-import tempfile
+"""A selected pattern may shadow a live owner without taking its authority."""
+from importlib import import_module
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.compound_scopes import compare, native_observer
+from surface.tests.fixtures.packages import workspace
 
-ROOT = Path(__file__).resolve().parents[3]
-PACKET = ROOT / 'surface/tests/resources/outcome-match-sites'
+packet = import_module('surface.tests.resources.outcome-match-sites.runtime')
 
 
-class ResourceOutcomeSites(CoreTestCase):
-    def test_both_exact_actors_keep_API_and_checked_Core_in_both_modes(self):
-        cases = json.loads((PACKET / 'CASES.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / cases['provider'], directory)
-            for actor in ('result', 'named'):
-                literal = cases['api_literals'][actor]
-                expected = dict(literal, fingerprint=hashlib.sha256(json.dumps(
-                    literal, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                for treatment in ('control', 'candidate'):
-                    with self.subTest(actor=actor, treatment=treatment):
-                        checked = load(PACKET / (actor + '-' + treatment + '.vive'), library)
-                        self.assertEqual(checked.api('run'), expected)
-                        for mode in ('inline', 'shared'):
-                            core, mapping = export(checked, 'run', calls=mode)
-                            self.assertTrue(mapping)
-                            path = directory / (actor + '-' + treatment + '-' + mode + '.vive')
-                            path.write_text(core)
-                            self.core_admits(path)
+class ResourceOutcomeSites(unittest.TestCase):
+    def test_only_the_selected_arm_checks_its_payload(self):
+        packet.replay(self)
 
-    def test_two_owner_outcome_site_adopts_its_exact_historical_control(self):
-        spec = json.loads((PACKET / 'TWO-OWNER.json').read_text())
-        rows = json.loads((ROOT / spec['base_fixture']).read_text())['rows']
-        text = next(row[spec['control_field']] for row in rows if row['id'] == spec['base_row'])
-        self.assertEqual(text.count(spec['insert_before']), 1)
-        text = text.replace(spec['insert_before'], spec['declaration'] + spec['insert_before'], 1)
-        self.assertGreaterEqual(text.count(spec['original_site']), spec['replace_count'])
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            path = directory / 'two-owner.vive'
-            load(path, library, source=text)
-            candidate = text.replace(spec['original_site'], spec['replacement_site'], spec['replace_count'])
-            checked = load(path, library, source=candidate)
-            for mode in ('inline', 'shared'):
-                core, _ = export(checked, 'run2', calls=mode)
-                target = directory / ('adopted-outcome-' + mode + '.vive')
-                target.write_text(core)
-                self.core_admits(target)
+    def test_older_owner_survives_shadowing_and_settles_on_failure(self):
+        with workspace() as work:
+            path, provider = packet.stage(work, 'result-candidate.vive')
+            module, _, body = path.read_text().partition('\n')
+            body = body.replace('reply := run(flow,gate)?', 'reply := nested(flow,gate)?')
+            path.write_text(module + '\nimport provider as p\n' + body + """
+fn nested(gate fail:Gate):Reply
+  if try invoke p.open_b(older, denied)
+    on fail invoke p.finish(older, unused) either
+    reply := run(..)?
+    on fail fail
+    invoke p.finish(older, ignored) either
+    return reply
+  return Err(Code(denied))
+""")
+            binary = native_observer(work, path, provider)
+            for row in packet.DATA['rows']:
+                if row['actor'] != 'result':
+                    continue
+                expected = row['native']
+                events = ['open:B:ok:2', *expected['events'], 'close:B:ok:0']
+                with self.subTest(row=row['id']):
+                    compare(self, path, binary, row, 'keep',
+                            {**expected, 'events': events, 'finalizations': [1, 1, 0, 0]})
+
 
 if __name__ == '__main__':
     unittest.main()

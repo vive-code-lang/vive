@@ -1,4 +1,25 @@
-# Copyable outcome joins beside one ordinary owner
+# Select an outcome while a file remains open
+
+The [worker](site.vive) selects a record inside a `Result` or a named
+variant. A pattern called `owner` temporarily shadows the open file.
+After the match, the same name refers to the file again. Replacing the
+source record leaves the selected copy unchanged.
+
+```sh
+./vive check surface/tests/resources/outcome-match-sites/named-candidate.vive
+python3 -m unittest surface.tests.component.test_resource_outcome_sites
+python3 surface/tests/resources/outcome-match-sites/runtime.py --migrated
+```
+
+The [eight cases](CASES.json) compare a match expression with a helper
+using a statement match. Only the selected arm checks its payload.
+Both forms run in Reference and under the original four-file C observer.
+The component suite also keeps another file open across the call and
+checks the order of both releases. The last command
+[migrates](../../../../docs/migration.md) the original workers and
+provider before replaying the cases.
+
+## Historical qualification
 
 These8 manual Result/named cases and statement controls predate permission.
 Every case acquires and finalizes the same real A/Lease once. Success values

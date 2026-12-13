@@ -1,0 +1,65 @@
+import std.result (Result)
+import "../compound-failure-scopes/provider.vive" as p
+
+pub family Site named outlined
+  pub domain Gate = 0..=1
+  pub domain Positive = 2..=9
+  pub domain Score = 0..=99
+  pub domain Code = 0..=63
+  domain Tiny = 0
+  pub record Pair left right:Positive derive copy forget
+  pub variant Choice = Empty | Have pair:Pair derive copy forget
+  type Pick = Result<Pair,Code>
+  pub type Reply = Result<Score,Code>
+
+  fn probe(gate:Gate):Result<Positive,Code>
+    if gate == 0 return Ok(2)
+    return Err(0)
+
+  fn safe<T>(val value:T, stop:Gate):T
+    checked := Tiny(stop)
+    return value
+
+  fn select_choice(right:Positive, gate stop:Gate):Choice
+    match probe(gate)?
+      Ok(left) => return Have(Pair(left, safe(right, stop)?))
+      Err(_) => return Empty()
+
+  fn select_result(right:Positive, gate stop:Gate):Pick
+    match probe(gate)?
+      Ok(left) => return Ok(Pair(left, right))
+      Err(code) => return Err(safe(code, stop)?)
+
+  pub fn run(gate fail:Gate):Reply
+    if try invoke p.open_a(owner, refusal)
+      on fail invoke p.finish(owner, ignored) either
+      original := Pair(2, 9)
+      let score:Score
+      static if named
+        static if outlined
+          picked := select_choice(original.right, gate, fail)?
+        static else
+          picked:Choice := match probe(gate)?
+            Ok(owner) => Have(Pair(owner, safe(original.right, fail)?))
+            Err(_) => Empty()
+        original = Pair(9, 2)
+        match picked
+          Have(pair) => score = Score(pair.left) * 10 + Score(pair.right)
+          Empty => score = 17
+      static else
+        static if outlined
+          picked := select_result(original.right, gate, fail)?
+        static else
+          picked:Pick := match probe(gate)?
+            Ok(owner) => Ok(Pair(owner, original.right))
+            Err(code) => Err(safe(code, fail)?)
+        original = Pair(9, 2)
+        match picked
+          Ok(pair) => score = Score(pair.left) * 10 + Score(pair.right)
+          Err(error) => score = Score(error) + 17
+      on fail fail
+      if try invoke p.finish(owner, code)
+        done := Tiny(code)
+        return Ok(score)
+      return Err(Code(code))
+    return Err(Code(refusal))
