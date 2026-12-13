@@ -1,6 +1,6 @@
-import ../../../../core/std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_push_back, deque_pop_back, deque_drop)
 
-proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
+pub proc roundtrip in cap:word n:word out?:word ok cap n out err cap n
   locals values:Deque<word> item:word
   call deque_init<word> values cap -> ready refused
 ready:

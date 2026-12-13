@@ -96,12 +96,12 @@ def main():
                                       '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])):
                     label = collection + '-' + cc + '-' + profile
                     binary = out / (label + '.bin')
-                    run(label + '-compile', [cc, '-std=c11', *flags, '-I', CORE / 'runtime', c, host, '-o', binary])
+                    run(label + '-compile', [shutil.which(cc), '-std=c11', *flags, '-I', CORE / 'runtime', c, host, '-o', binary])
                     result = run(label, [binary, *values]); assert not result.stderr
                     actual = observations(result); assert actual == expected
                     group['native'][cc + '-' + profile] = actual
 
-            text = source.read_text().replace(f'../../../../core/std/owned_{collection}.vive', os.path.relpath(library, out))
+            text = source.read_text()
             for kind, changed, diagnostic in (
                 ('wrong-owner', text.replace('values:buffer<word>' if collection == 'vector' else 'values:Deque<word>',
                                             'values:slots<word>' if collection == 'vector' else 'values:buffer<word>'),
