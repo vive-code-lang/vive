@@ -74,6 +74,8 @@ def observe_project(path: Path, draft: Path, features=()):
         if name == "package":
             home = Path(site)
             continue
+        if home.is_relative_to(draft):
+            continue
         site = locate_site(site, lambda label: locate(label, home))
         traces.append((name, site, payload))
     collect(sources, traces)
