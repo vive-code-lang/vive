@@ -2,20 +2,21 @@
 from itertools import groupby
 
 
-def _literals(tokens, index):
-    """Find a single-name default or static list supplying this binder."""
+def _literals(src, index):
+    """Find the template default or positional cells supplying this binder."""
+    tokens = src.tokens
     name = tokens[index].text
     lines = groupby((tokens[i] for i in range(index, -1, -1)), key=lambda t: t.line)
     _, line = next(lines)
     indent = list(line)[-1].column
-    for _, line in lines:
+    for number, line in lines:
         row = list(line)[::-1]
-        if row[0].column >= indent:
+        if row[0].column >= indent or row[0].text == "]":
             continue
         indent = row[0].column
+        if (number, name) in src.literal_columns:
+            return [tokens[i] for i in src.literal_columns[number, name]]
         words = [t.text for t in row]
-        if words[:2] in (["static", "for"], ["static", "expand"]) and words[2:5] == [name, "in", "["]:
-            return row[5:-1]
         if "fragment" in words[:2] or "family" in words[:2]:
             return [row[j+2] for j in range(len(row)-2) if words[j:j+2] == [name, "="]]
         if indent == 1:
@@ -55,9 +56,11 @@ def rewrite(src):
         elif after == "{" and head.startswith(group + "_"):
             dot = start + len(group)
             src.replace(dot, dot + 1, ".")
-        elif after == "[":
+        elif after == "[" or (head == "{" and tokens[2].text == "}"):
+            if head == "{":
+                i += 1
             if i not in choices:
-                choices[i] = _literals(src.tokens, i)
+                choices[i] = _literals(src, i)
             for token in choices[i]:
                 if token.text == worker:
                     src.replace(token.start, token.end, selector)

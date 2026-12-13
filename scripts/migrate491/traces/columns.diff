@@ -12,3 +12,31 @@
      if let some key := item.cache? then
        modify fun s => {s with tables := s.tables.insert key item.kind}
      return some item
+--- a/core/Vive/Surface/Frame/Family/Cells.lean
++++ b/core/Vive/Surface/Frame/Family/Cells.lean
+@@ -161,7 +161,7 @@
+     cells read n (out.push (← read)) comma
+ 
+-def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
++def row (tuple : Bool) (arity : Nat) (read : Parse α) : Parse (Array α) := do
+   if tuple then expect "("
+-  let out ← cells rowValue arity #[] tuple
++  let out ← cells read arity #[] tuple
+   if tuple then expect ")"
+   return out
+@@ -176,5 +176,5 @@
+   return true
+ 
+-def literal (arity : Nat) : Parse (Array (Array String)) := do
++def literalWith (arity : Nat) (read : Parse α) : Parse (Array (Array α)) := do
+   let opening ← peek
+   expect "["
+@@ -182,5 +182,7 @@
+   let first ← peek
+   let tuple := first.text == "("
+-  series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
++  series (row tuple arity read) (separator (first.line > opening.line) (!tuple && arity == 1))
++
++def literal (arity : Nat) := literalWith arity rowValue
+ 
+ end Family

@@ -34,7 +34,10 @@ File imports list the declarations the caller uses, including interfaces and the
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags.val`. A local byte view
-named `Tags_val` keeps its original subscript.
+named `Tags_val` keeps its original subscript. In a static loop's
+literal list, migration updates the cells supplying the indexed name. The example's
+tuple becomes `(Tags.txt, Tags_txt)` because the second name selects
+a code member.
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. An imported draft value module inherits the provider selection of its entry file. The patch names the providers in source imports and includes changes to their local files. Package manifests already select their providers.
 

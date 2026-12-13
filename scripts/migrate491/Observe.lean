@@ -56,7 +56,24 @@ private def signatures (files : Source.Files) (path : String) (frontend? : Optio
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p}).getD #[]
   return .arr ((physical ++ values).map SignatureInfo.report)
 
-private def tokens (path source : String) : Except String Json := do
+open Surface Surface.Frame in
+private def literalColumns (path : String) (tokens : Array Surface.Token) := Id.run do
+  let cell : Parse Nat := do
+    let pos := (← get).pos
+    discard Family.rowValue
+    return pos
+  let mut columns := #[]
+  for t in tokens, i in [:tokens.size] do
+    unless t.text == "static" do continue
+    let splice := tokens[i+1]?.any (·.text == "expand")
+    let .ok (b,c) := Pass.finish (Family.loopHead true splice) {path,tokens,pos:=i} | continue
+    let .ok (rows,_) := Pass.finish (Family.literalWith b.fields.size cell) c | continue
+    for (key,j) in b.fields.zipIdx do
+      let cells := (rows.map (·[j]!)).filter fun pos => tokens[pos]!.text.contains '_'
+      columns := columns.push (t.line,Family.unbraced key,cells)
+  return columns
+
+private def tokens (path source : String) : Except String (Array Surface.Token) := do
   let rows := (source.splitOn "\n").toArray
   let literal := Source.AssemblyText.literalRows rows
   let mut asm := false
@@ -70,8 +87,7 @@ private def tokens (path source : String) : Except String Json := do
     let payload := literal.contains i || (asm && !Source.Rows.topLevel r) ||
       (r.trimLeft.front == '|' && !(r.trimLeft.toString.startsWith "||"))
     visible := visible.push (if payload && !directive then "" else row)
-  let ts ← Surface.lexFrame path (String.intercalate "\n" visible.toList) 1
-  return .arr <| ts.pop.map fun t => toJson [t.line,t.column,t.width]
+  Surface.lexFrame path (String.intercalate "\n" visible.toList) 1
 
 private def shared (files : Source.Files) (checked : Core.Checked) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
@@ -90,7 +106,9 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
   let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
   return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
     ("bindings", bindings files path checked source label exports),
-    ("braced",toJson (Surface.Preamble.present source)), ("tokens",ts), ("signatures",views),
+    ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
+    ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
+    ("literalColumns",toJson (literalColumns path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
 def report (root : String) (libraries : List String) : IO Json := do
