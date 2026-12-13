@@ -188,10 +188,13 @@ def session(work):
     ask(33, "hover", "cells", 3, len("  guard raw."))
     ask(34, "definition", "cells", 4, len("  return octets."))
     ask(35, "completion", "cells", 4, len("  return octets.LE"))
-    props = ("record Box<T> data:T\nvariant Flag = Idle | Active\n"
+    open_file("boxes", "pub record `my-box`<T> data:T\n")
+    props = ("import boxes (`my-box` as Box)\nvariant Flag = Idle | Active\n"
              "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
     body = "  return box.data.capacity + input.len + state.tag"
     open_file("props", props + body)
+    ask(106, "definition", "props", 2, props.splitlines()[2].index("Box"))
+    ask(107, "definition", "props", 3, body.index("data"))
     ask(42, "completion", "props", 3, body.index("len"))
     ask(43, "completion", "props", 3, body.index("tag"))
     change("props", 2, props + "  return box.data.")
@@ -303,6 +306,8 @@ def session(work):
     assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
     assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
     assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
+    assert values[106] == {**doc("boxes"), "range": {"start": at(0, 11), "end": at(0, 19)}}
+    assert values[107] == {**doc("boxes"), "range": {"start": at(0, 23), "end": at(0, 27)}}
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]

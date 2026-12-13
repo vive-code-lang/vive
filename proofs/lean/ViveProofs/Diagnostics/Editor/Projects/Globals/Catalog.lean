@@ -36,7 +36,7 @@ theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (
       · exact good
       rename_i n
       dsimp only
-      cases read : doc.findName n (types.declaration d).header.number (types.declaration d).header.column
+      cases read : doc.typeSite? (types.declaration d) n
       · exact good
       exact good.inserted (.physical_ unit_ decl owner (.nominal kind read))
     rename_i p

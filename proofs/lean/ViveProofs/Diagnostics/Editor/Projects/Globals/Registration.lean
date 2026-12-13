@@ -22,7 +22,7 @@ inductive Header (a : Admitted) (types : TypeNames) (d : Declaration) (doc : Doc
   | procedure (callable : (types.declaration d).procedure = some p) (entry : Entry (ids a) doc (types.declaration d) p k s) :
       Header a types d doc k s
   | nominal (known : TypeNames.declared? (types.declaration d) = some n)
-      (read : doc.findName n (types.declaration d).header.number (types.declaration d).header.column = some t) :
+      (read : doc.typeSite? (types.declaration d) n = some t) :
       Header a types d doc ((TypeNames.declared? d).getD n) (doc.symbol t .struct (String.intercalate " " (types.declaration d).nominalWords))
 
 inductive Registration (r : SourceRequest) (a : Admitted) (docs : Map) : String → Symbol → Prop

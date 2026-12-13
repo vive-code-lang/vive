@@ -233,6 +233,19 @@ private def Index.declaredFields (i : Index) (doc : Document) (name : String) (m
       if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
   {i with fields := i.fields.insert name members,locals}
 
+/-- A caller's alias names the type in signatures. Its declaration site
+    belongs to the original spelling, after the provider's modifiers. -/
+def Document.typeSite? (doc : Document) (d : Source.Declaration) (visible : String) : Option Token := do
+  let key := Identifier.short (d.sourceName?.getD visible)
+  let row := doc.row d.header.number
+  let start ← row.findIdx? (·.column ≥ d.header.column)
+  -- The longest declaration head is `pub opaque mobile record Name`.
+  let head := row.extract start (start+5)
+  let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
+  if let some t := head[head.size - words.length + 1]? then
+    if t.unquoted.text == key then return t
+  doc.findName key d.header.number d.header.column
+
 /-- Field visibility belongs to the checked record. The provider supplies
     source locations only when it ships the declaration. -/
 private def Index.recordFields (idx : Index) (r : Core.Record) (origin : String)
@@ -274,7 +287,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         if inScope then idx := {idx with globals := presentType idx.globals visible s}
         idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
-      let some t := doc.findName sourceName d.header.number d.header.column | continue
+      let some t := doc.typeSite? d visible | continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let label := String.intercalate " " (Surface.Frame.TypeNames.declaration idx.typeNames d).nominalWords
