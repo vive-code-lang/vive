@@ -31,15 +31,10 @@ theorem Preparation.first (h : Preparation path ts prep) (start : (spelling ts)[
 theorem Tokens.site (h : Tokens path file ts table defaults qualifier out #[] types?) (start : (spelling ts)[0]? = some x) :
     out.declaration.header.file = file ∧ out.declaration.header.number = x.line ∧ out.declaration.header.column = x.column := by
   obtain ⟨_,prep,norm,selected,subst,_,_,read,posted⟩ := h
-  let cursor : Vive.Surface.Cursor :=
-    {path,tokens := norm,typeName? := types?,
-     signatureTypes? := Vive.Surface.Frame.Logical.borrowedTypes? norm 0 selected}
-  change Procedure (exported ts) file _ _ cursor _ _ at read
   obtain ⟨y,initial,site⟩ := prep.first start
   have some_ : norm[0]? = some y := subst.first initial
-  have head : token cursor = y := by simp [token,cursor,some_]
   obtain ⟨_,_,where_,row,col⟩ := read.procedure
-  rw [head] at row col
+  simp [token,Vive.Surface.Frame.Logical.InputGroup.prepend,Id.run,some_] at row col
   exact ⟨posted.site.1.trans where_, (posted.site.2.1.trans row).trans (congrArg Site.line site),
     (posted.site.2.2.trans col).trans (congrArg Site.column site)⟩
 
