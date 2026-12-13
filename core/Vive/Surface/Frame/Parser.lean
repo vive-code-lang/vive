@@ -24,9 +24,10 @@ def declarationSite (d : Source.Line) : Compile String := do
 
 def readOnlyReason? (name : String) (consume := false) : Compile (Option String) := do
   let l := (← get).logical
+  let name := name.takeWhile (· != '.')
   unless l.readOnly.contains name do return none
   let change := if consume then s!"'take {name}' to consume it" else s!"'edit {name}' to update it"
-  return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change} or 'val {name}' to work on a copy."
+  return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolve n.text

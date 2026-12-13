@@ -12,6 +12,32 @@ CORE = ROOT / 'core'
 
 
 class StandardDequeGet(unittest.TestCase):
+    def test_only_an_edit_can_change_the_callers_deque(self):
+        source = """import std.owned_deque as d
+type Ring = d.Deque<word>
+pub fn push(edit q:Ring)
+  d.deque_push_back(edit q,7)?
+pub fn run():word
+  using q := d.deque_init<word>(1)?
+  push(edit q)?
+  return d.deque_len(&q)?
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / 'push.vive'
+            file.write_text(source)
+            row = json.loads(subprocess.check_output([ROOT / 'vive', 'run', file, 'run']))
+            self.assertEqual(row, {'status':'ok', 'result':1})
+            readonly = source.replace('push(edit q', 'push(q')
+            for body, reason in [
+                (readonly, "'q' is read-only"),
+                (readonly.replace('d.deque_push_back(edit q,7)?', 'k := 7\n  invoke d.deque_push_back q k ?'),
+                 "input 'q' requires edit"),
+            ]:
+                file.write_text(body)
+                run = subprocess.run([ROOT / 'vive', 'check', file], text=True, capture_output=True)
+                self.assertEqual(run.returncode, 1, run)
+                self.assertIn(reason, run.stderr)
+
     def test_native_lookup_matches_the_original_allocation_and_free_events(self):
         data = json.loads((STDLIB / 'deque-get/CASES.json').read_text())
         cases = data['cases']

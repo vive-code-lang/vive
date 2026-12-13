@@ -71,7 +71,7 @@ A **place** is typed storage, live or vacant. Logical results follow `->` in ord
 
 | Declaration | Caller | Effect |
 | --- | --- | --- |
-| `x:T` | `x` | Retained. Scalars are read-only. `view x` overrides inherited edits. Check descriptor and referent separately. |
+| `x:T` | `x` | Retained. Scalars and owned storage are read-only. `view x` overrides inherited edits. Mutable views still allow writes through them. |
 | `val x:word` | `x` | Callee edits its own copy. |
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |

@@ -128,13 +128,16 @@ private def procedureStatement? : Compile Bool := do
   discard <| Expressions.evaluator.callResults call none
   return true
 
-/-- Resolve implicit scalar modes after imported aliases and local formals
-    are available, for both top-level functions and closure bodies. -/
-private def scalarModes (s : State) (l : LogicalExits) : LogicalExits :=
+/-- Borrowed inputs have separate permissions for descriptor and contents.
+    Other unmarked inputs preserve the caller's slot. -/
+private def inputModes (s : State) (l : LogicalExits) : LogicalExits :=
   let scalar := fun n =>
     let ty := s.types.getD n ""
     ["word","bool"].contains ty || s.shapes.fixedInteger ty
-  {l with readOnly := l.readOnly.filter scalar
+  let retained := fun n =>
+    let ty := s.types.getD n ""
+    ty == "word" || ty == "bool" || !(s.calls.storageType? ty).any (·.isBorrowed)
+  {l with readOnly := l.readOnly.filter retained
           clearSuccess := l.clearSuccess.filter scalar
           clearFailure := l.clearFailure.filter scalar}
 
@@ -150,7 +153,7 @@ private def checkResultDefaults (s : State) (l : LogicalExits) : Compile Unit :=
 
 private def compileBody (contents : Compile Unit) : Compile Unit := do
   let s ← get
-  let l := scalarModes s s.logical
+  let l := inputModes s s.logical
   modify fun st => {st with logical := l}
   let start := (← peek).toSite
   if !l.clearFailure.isEmpty then

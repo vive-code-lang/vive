@@ -4,6 +4,7 @@ import Vive.Core.DeferredIndex
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
+import Vive.Core.StorageInputs
 import Vive.Core.ValueInputs
 
 namespace Vive.Core.ScalarInputs
@@ -170,20 +171,21 @@ private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (
   funext i
   exact (requestedInput_eq _ _ _ _).symm
 
-/-- Ordinary logical inputs and explicit physical reads request the same
-    scalar effect check. Non-scalars retain their resource and view rules.
-    Abstract parameters are checked again in concrete views. -/
+/-- Ordinary logical inputs and explicit physical reads preserve scalar
+    values and owned storage. A borrowed input has its own loan permissions. -/
 def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
   for proc in program.procs do
     let args := proc.decl.args.toArray
     let writes := localWrites ctx proc args.size
     let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
+    let storage := StorageInputs.candidates ctx proc
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid readonly input position {i}"
       unless input.live do
         throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
+      StorageInputs.check ctx proc input i storage
       if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
         throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 

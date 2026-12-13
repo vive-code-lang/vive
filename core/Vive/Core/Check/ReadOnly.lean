@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Provenance
 import Vive.Core.Typing.Records
-import Vive.Core.Result.Lists
+import Vive.Core.ScalarInputs.Requests
 
 /-! Readonly positions identify live inputs. When validation specializes
     the call graph for safety analysis, the original declaration inventory
@@ -14,24 +14,9 @@ def LiveRequests (d : Proc) := ∀ i ∈ d.requiredReadOnly, Found d.args[i]? fu
 def Declared (g : Checked) := ∀ q ∈ g.procs, LiveRequests q.decl
 
 theorem checked_positions (ok : checkRequiredReadOnly g = .ok ()) : Declared g := by
-  unfold checkRequiredReadOnly at ok
-  simp only [bind_pure] at ok
-  obtain ⟨_,scan,_⟩ := bind_ok ok
-  apply each (p := fun q => LiveRequests q.decl) scan
-  intro proc _ _ h
-  obtain ⟨_,run,h⟩ := bind_ok h
-  cases h
-  refine ⟨⟨_,rfl⟩,?_⟩
-  apply each (p := fun i => Found proc.decl.args[i]? fun s => s.live) run
-  intro index _ _ h
-  split at h <;> try contradiction
-  rename_i arg found
-  rw [List.getElem?_toArray] at found
-  split at h <;> try contradiction
-  rename_i live
-  split at h <;> try contradiction
-  cases h
-  exact ⟨⟨_,rfl⟩,arg,found,live⟩
+  intro q member i requested
+  obtain ⟨s,slot,read⟩ := admittedReads ok q member i requested
+  exact ⟨s,slot,read.live⟩
 
 private theorem original (prepared : AdmissionInstances.prepare p inst src = .ok (q,refs,names)) :
     Declared q → Declared p := by

@@ -167,5 +167,40 @@ pub fn receive(..Params):word
     invoke(app, cache, "check", error="no method 'secret'")
 
 
+def retained_storage(tmp):
+    rows = package(tmp, 'rows', """pub record Row value:word derive copy forget
+pub fn read(row:Row):word => row.value
+pub fn bump(edit row:Row)
+  row.value += 1
+""")
+    source = """import rows as p
+proc relay in row:p.Row ok = err =
+  call p.bump row ?
+  return ok
+end
+pub fn inspect(row:p.Row):word
+  return p.read(row)?
+"""
+    app = package(tmp, 'inspect', source, 'rows')
+    cache, body = tmp/'rows-cache', app/'lib.vive'
+    invoke(rows, cache, 'pack', '--no-summaries', '-o', tmp/'rows.vpkg')
+    config = app/'vive.toml'
+    for dep in ('"../rows"', '{artifact="../rows.vpkg"}'):
+        config.write_text(config.read_text().replace('"../rows"', dep))
+        body.write_text(source)
+        invoke(app, cache, 'check')
+        body.write_text(source.replace('  return p.read', '  invoke relay row ?\n  return p.read'))
+        invoke(app, cache, 'check', error="input 'row' requires edit")
+    body.write_text(source.replace('  return p.read', '  row.value = 3\n  return p.read'))
+    invoke(app, cache, 'check', error="'row' is read-only")
+    body.write_text("""pub fn change(data:word[2])
+  let v:mutview<word>
+  view.open v data 0 2 ?
+  using v
+  v[0] = 7
+""")
+    invoke(app, cache, 'check', error="input 'data' requires edit")
+
+
 if __name__ == "__main__":
-    run(policies, two_versions, reexported_type)
+    run(policies, two_versions, reexported_type, retained_storage)

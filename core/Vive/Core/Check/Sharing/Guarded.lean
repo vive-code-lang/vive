@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Sharing.Scalar
-import Vive.Core.Result.Lists
+import Vive.Core.ScalarInputs.Requests
 
 /-! Finite read-only plans compose. The resulting input inventory
     retains all forwarded positions demanded by the public header. -/
@@ -46,33 +46,6 @@ open Result
 theorem indexed_lookup (p : Checked) : (Forwarding.indexed p).find? = p.findProc? :=
   funext (Contracts.indexed p)
 
-private def Requested (p : Checked) (q : CheckedProc) (i : Nat) :=
-  ∀ a, q.decl.args[i]? = some a → a.ty.isScalar → acceptsReadOnly p q i (Forwarding.indexed p)
-
-private theorem requests (run : checkRequiredReadOnly p = .ok ()) :
-    ∀ q ∈ p.procs, ∀ i ∈ q.decl.requiredReadOnly, Requested p q i := by
-  unfold checkRequiredReadOnly at run
-  simp only [bind_pure] at run
-  obtain ⟨_,scan,_⟩ := bind_ok run
-  apply each (p := fun q => ∀ i ∈ q.decl.requiredReadOnly, Requested p q i) scan
-  intro q _ _ h
-  obtain ⟨_,pass,h⟩ := bind_ok h
-  cases h
-  refine ⟨⟨_,rfl⟩,?_⟩
-  apply each (p := Requested p q) pass
-  intro index _ _ h
-  split at h <;> try contradiction
-  rename_i arg found
-  rw [List.getElem?_toArray] at found
-  split at h <;> try contradiction
-  split at h <;> try contradiction
-  rename_i ok
-  cases h
-  refine ⟨⟨_,rfl⟩,fun a hit scalar => ?_⟩
-  rw [hit] at found
-  cases found
-  simpa [scalar] using ok
-
 theorem guarded_lookup (run : checkRequiredReadOnly p = .ok ()) (found : p.findProc? q.decl.name = some q)
     (member : q ∈ p.procs) (guard_ : key ∈ Contracts.guarded (env p q.decl plan)) : ReadPlan p key := by
   obtain ⟨idx,asked,hit⟩ := List.mem_flatMap.mp guard_
@@ -80,8 +53,9 @@ theorem guarded_lookup (run : checkRequiredReadOnly p = .ok ()) (found : p.findP
   split at hit <;> try contradiction
   rename_i scalar
   cases List.mem_singleton.mp hit
-  cases at_ : q.decl.args[idx]? <;> simp [at_] at scalar
-  exact accepts_plan found (indexed_lookup _) (requests run _ member _ asked _ at_ scalar)
+  obtain ⟨s,slot,read⟩ := admittedReads run q member idx asked
+  simp [slot] at scalar
+  exact accepts_plan found (indexed_lookup _) (read.scalar scalar)
 
 theorem guarded_plan (run : checkRequiredReadOnly p = .ok ()) (names : (p.procs.map (·.decl.name)).Nodup)
     (member : q ∈ p.procs) (guard_ : key ∈ Contracts.guarded (env p q.decl plan)) : ReadPlan p key :=

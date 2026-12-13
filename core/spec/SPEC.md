@@ -1287,8 +1287,11 @@ argument.
   the same readonly check as ordinary logical inputs. Core verifies
   scalar effects on both exits, including calls. A method's installed
   implementations must declare each promised read position. Core checks
-  their bodies after substitution. Non-scalar places retain their
-  resource and view rules.
+  their bodies after substitution. A retained read of an owner, record
+  or inline array forbids changing or taking its storage and lending a
+  writable view of it. Core checks forwarded positions in available
+  bodies. An opaque callee must declare a read or a private value copy.
+  Borrowed inputs keep the access permissions of their view types.
 - `(edit state:State)` binds a live input for updates to the
   caller's place. Native exports pass an edited scalar or inline object by
   address and require it to stay live on both exits. Unmarked
