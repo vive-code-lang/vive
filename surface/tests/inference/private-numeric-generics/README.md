@@ -36,6 +36,20 @@ The editor test changes the single private comparison to select the minimum.
 It replays the [edited results](normal-tools/CASES.json) for all three
 domains, rejects a stale edit and restores the original body.
 
+## Observe argument evaluation
+
+The [generic caller](effectful-actuals/candidate.vive) and
+[concrete caller](effectful-actuals/concrete-control.vive) use the same
+[operands](effectful-actuals/operands.vive). The left operand stamps 10.
+The right stamps 20 and checks a conversion, in either order. For a failed
+conversion, the trace contains only 10 if the check came first. Successful
+repeated calls produce 10, 20, 10, 20.
+
+Reference uses a [pure marker](effectful-actuals/reference.vive) to check
+the result. The native test substitutes the [foreign marker](effectful-actuals/native.vive),
+grants that file host trust and links the [C observer](effectful-actuals/host.c).
+Only the native observer records the [four traces](effectful-actuals/CASES.json).
+
 The [earlier qualification](QUALIFIED.md) used a separate specialization
 mechanism and different syntax. Its measurements belong to the cited
 revisions.

@@ -1,11 +1,13 @@
 """Exercise generic and independently typed functions at their public boundaries."""
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.numeric.exports import NUMERIC, check_exports, workers
+from surface.tests.numeric.exports import CORE, NUMERIC, check_exports, workers
 from surface.tools import context, edit
 from surface.tools.native_frontend import Diagnostic, request
 
@@ -88,3 +90,35 @@ class PrivateIntegers(unittest.TestCase):
             edit.apply(path, "max", revised["revision"], body)
             result = request("run", path=path, entry="run_count", inputs=[0, 2])["observation"]
             self.assertEqual(result, {"status": "ok", "result": 2})
+
+    def test_argument_effects_precede_the_call_once(self):
+        folder = GENERIC / "effectful-actuals"
+        trace = NUMERIC.parent / "modules/owning-call-arguments/trace"
+        rows = cases(folder)["rows"]
+        native = folder / "native.vive"
+        replacement = ["--use-module", folder / "reference.vive", native]
+        with tempfile.TemporaryDirectory() as tmp:
+            worker, exe = Path(tmp) / "worker.c", Path(tmp) / "calls"
+            for treatment in ("candidate", "concrete-control"):
+                path = folder / (treatment + ".vive")
+                for entry in sorted({row["entry"] for row in rows}):
+                    command = [CORE / ".lake/build/bin/nativeC", "export", path, entry, "vive_actual_run", *replacement]
+                    if treatment == "candidate" and entry == "run_single":
+                        untrusted = subprocess.run(command, capture_output=True, text=True)
+                        self.assertNotEqual(untrusted.returncode, 0)
+                        self.assertIn("requires host trust", untrusted.stderr)
+                    worker.write_bytes(subprocess.check_output([*command, "--trust-foreign-module", native]))
+                    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-I", CORE / "runtime",
+                                    "-I", trace, worker, trace / "trace.c", folder / "host.c", "-o", exe], check=True)
+                    for row in rows:
+                        if row["entry"] != entry:
+                            continue
+                        with self.subTest(treatment=treatment, case=row["id"]):
+                            words = row["expected"]["words"]
+                            result = {"status": "ok", "result": words[0]} if words else {"status": "trap"}
+                            actual = request("run", path=path, entry=entry, inputs=row["inputs"])["observation"]
+                            self.assertEqual(actual, result)
+                            recorded = row["native"]
+                            expected = dict(recorded, raw_words=list(map(int, recorded["raw_words"])))
+                            observed = json.loads(subprocess.check_output([exe, str(row["inputs"][0])]))
+                            self.assertEqual(observed, expected)
