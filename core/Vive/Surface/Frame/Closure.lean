@@ -89,11 +89,11 @@ private def wrap (r : EditResult) (compiled : State) : State :=
     | _ => l
   {compiled with lines, locals := compiled.locals ++ locals.toArray}
 
-private def dispatch (site : Site) (place : String) (result : EditResult) : Compile Unit := do
+private def dispatch (site : Site) (place : String) (result : EditResult) (actual : Source.Formal → String) : Compile Unit := do
   let arms ← result.arms.mapM fun arm => do
     let s ← get
     let places ← match arm.exit with
-      | .resume => result.outputs.mapM (fun f => resolveArgument f.name)
+      | .resume => result.outputs.mapM (fun f => resolveArgument (actual f))
       | .leave ok true =>
         if s.editor?.isNone then pure (if ok then s.logical.success else s.logical.failure)
         else arm.types.mapM fun ty => freshSlot (s.calls.resultPlace ty).ty
@@ -161,13 +161,14 @@ def read (run : Compile Unit) : Compile Token := do
       emit sel.index.site ["set",saved,index]
       index := saved
     let fs := original.frame.formals.drop 1
-    let names := fs.map (·.name)
+    let actual := editorPlace aliases
+    let names := fs.map actual
     declareCallOutputs t original fs names
     let names ← match result? with
       | none => pure names
       | some r => do
         let slot ← freshSlot (parent.calls.resultPlace r.destination.type.get! parent.path).ty
-        pure ((c.frame.formals.drop 1).dropLast.map (·.name) ++ [slot])
+        pure ((c.frame.formals.drop 1).dropLast.map actual ++ [slot])
     let args ← if sel.regionType?.isSome then do
         let ⟨_,driver,call⟩ := parent.workerName .closure (toString parent.helpers.size ++ "_at")
         let adapter := atAddress decl.header driver target lifted.procedure.get!.frame
@@ -182,7 +183,7 @@ def read (run : Compile Unit) : Compile Token := do
     let exit := (← sel.fallback?.mapM controlLabel).elim ["?"] (fun key => ["else",key.text])
     let words := words ++ captures.map (·.actual)
     emit t.toSite (words ++ exit)
-    if let some r := result? then dispatch t.toSite names.getLast! r
+    if let some r := result? then dispatch t.toSite names.getLast! r actual
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll

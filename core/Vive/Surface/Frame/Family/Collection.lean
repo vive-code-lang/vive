@@ -87,6 +87,9 @@ def targets (tokens : Array Token) : Array String := Id.run do
   if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return if word (start+2) == "=" then #[second] else #[]
   if head == "let" then return letNames c
+  if head == "edit" then
+    let some arrow := ts.findIdx? (·.text == "->") | return #[]
+    return letNames {c with pos := arrow+1}
   if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
     Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") start

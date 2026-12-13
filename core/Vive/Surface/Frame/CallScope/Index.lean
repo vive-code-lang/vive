@@ -234,6 +234,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   let some owner := s.owner? t.toSite | return none
   let some scope := s.scopeOf? owner | return none
   if Core.primitiveConversion t.text then return some t.text
+  if localWorker && privateName t.text then return some t.text
   let name := Source.Targets.name t.text
   let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key

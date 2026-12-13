@@ -86,7 +86,8 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
-      let entry := { marks := [(0,{width:=value.length})], declared := active.statements : LocalKey }
+      let spelling? := if active.statements then some (Family.unbraced key) else none
+      let entry := {marks := [(0,{width := value.length,spelling?})],declared := active.statements : LocalKey}
       (bindings.insert key value, keys.insert key entry)
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>

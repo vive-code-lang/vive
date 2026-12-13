@@ -17,7 +17,8 @@ def localValue (first : Nat) (active : Active) (i : Nat) :=
 
 def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) (keys : LocalKeys) :=
   ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i ∧
-    keys[key]? = some { marks := [(0,{width:=value.length})], declared := active.statements }
+    let spelling? := if active.statements then some (Family.unbraced key) else none
+    keys[key]? = some {marks := [(0,{width := value.length,spelling?})],declared := active.statements}
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
@@ -167,22 +168,18 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       let j := after_.foldl (fun n edit => edit.original n) e.start
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
-      ∃ name entry issued, source.keys[name]? = some entry ∧
-        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,issued) ∈ entry.marks ∧
-        issued.width = mark.width ∧ LocalMark.annotate (source.source.drop j) key entry.declared issued = mark := by
+      ∃ name entry, source.keys[name]? = some entry ∧
+        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,mark) ∈ entry.marks := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
     rw [LocalRow.mark?,Replacement.lookup] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,
-        Option.bind_eq_some,Option.map_eq_some'] at hit
-      obtain ⟨entry,at_,issued,found,rfl⟩ := hit
+    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,Option.bind_eq_some] at hit
+      obtain ⟨entry,at_,found⟩ := hit
       obtain ⟨name,registered,key⟩ := lookup at_
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
-      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,issued,registered,key,by simp [eq],?_,rfl⟩
-      unfold LocalMark.annotate
-      repeat' first | split | rfl
+      exact ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,registered,key,by simp [eq]⟩
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original,LocalRow.mark?] using hit
@@ -194,7 +191,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
 /-- A colon after a private root can introduce its type or label an
     operand. The label keeps the authored spelling and the place stays private. -/
 theorem private_label (t : Vive.Surface.Token) (name : String) :
-    let decl := Logical.markedName t [(0,{width := t.text.length, label? := some name})]
+    let decl := Logical.markedName t [(0,{width := t.text.length, spelling? := some name})]
     decl.text = privateSymbol t.text ∧ decl.operandName.text = name := by
   have hidden : Vive.Identifier.privateName (privateSymbol t.text) := by
     apply (privateName_iff _).mpr

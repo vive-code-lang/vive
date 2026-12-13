@@ -31,11 +31,11 @@ private def carried (r : Surface.Frame.EditResult) (p : Program) : Program :=
     | _ => c)
   {p with locals := p.locals ++ locals.toArray, commands}
 
-private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditResult) : Read Unit := do
+private def routeResult (site : Site) (place : String) (r : Surface.Frame.EditResult) (actual : Source.Formal → String) : Read Unit := do
   let routes ← r.arms.mapM fun arm => do
     let ctx ← read
     let places ← match arm.exit with
-      | .resume => r.outputs.mapM (fun f => name f.name)
+      | .resume => r.outputs.mapM (fun f => name (actual f))
       | .leave ok true =>
         if (← get).editor?.isNone then
           let exits := ctx.source.body.logical
@@ -101,13 +101,14 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
       let saved ← temporary "word"
       effect sel.index.site "set" [saved,index]
       index := saved
-    let names := (original.frame.formals.drop 1).map (·.name)
+    let actual := Surface.Frame.Closure.editorPlace aliases
+    let names := (original.frame.formals.drop 1).map actual
     freshResults b.key.toSite original names (some sel.store)
     let names ← match result? with
       | none => pure names
       | some r => do
         let carrier ← temporary (ctx.calls.resultPlace r.destination.type.get! scope.names.place).ty
-        pure ((sig.frame.formals.drop 1).dropLast.map (·.name) ++ [carrier])
+        pure ((sig.frame.formals.drop 1).dropLast.map actual ++ [carrier])
     let (op,args) ← if sel.regionType?.isSome then do
         let ⟨_,driver,call⟩ := ctx.workerName .closure (toString parent.helperCount ++ "_at")
         let lifted := Surface.Frame.Closure.signature frame captures recv
@@ -124,7 +125,7 @@ def defineLocal (header : Phrase) (expressionType : Read String) (body : Read Un
     let args := args ++ captures.map (·.actual)
     let edge := sel.failure?.elim Continuation.propagate .otherwise
     perform b.key.toSite ⟨.primitive,{b.key with text := op},args,none,none,none⟩ edge
-    if let some r := result? then routeResult b.key.toSite names.getLast! r
+    if let some r := result? then routeResult b.key.toSite names.getLast! r actual
     return ctx
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll

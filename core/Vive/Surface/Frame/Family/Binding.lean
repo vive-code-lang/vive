@@ -39,7 +39,7 @@ def memberSite (ts : Array Token) (i : Nat) :=
   after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":"))
 
 def LocalMark.token (m : LocalMark) (t : Token) :=
-  {t with text := privateSymbol t.text, role := m.label?.elim t.role .spelling}
+  {t with text := privateSymbol t.text, role := m.spelling?.elim t.role .spelling}
 
 namespace RowBinding
 
@@ -138,7 +138,9 @@ def firstKey (t : Token) :=
     the later statement expansion, even when the two names agree. -/
 def literal (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (t : Token) :=
   memberSite ts i && !t.text.contains '{' && match t.role with
-  | .spelling _ => true
+  | .spelling _ => !sources[t.sourceLine-1]?.any fun row =>
+      Replacement.lookup row.changes (t.sourceColumn-1) false fun first _ _ =>
+        row.fragment.any fun origin => (origin.source.drop first).front == '{'
   | .composed _ => false
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
     Replacement.supplied row.changes (t.sourceColumn-1)

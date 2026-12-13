@@ -103,39 +103,25 @@ def binding : Parse Binding := do
   Surface.expect "fn"
   return ⟨t, spec, moveAll, fn, ← parameters [], none⟩
 
-/-- Earlier names in a typed group have no colon of their own. -/
-private def groupName? (calls : Callables) (t : Token) : Option String := do
-  let row ← calls.bodySites[t.sourceLine-1]?
-  let local_ ← row.fragment
-  Replacement.lookup row.changes (t.sourceColumn-1) none fun first width offset => do
-    let key := (local_.source.drop first).take width
-    guard (offset == 0 && Identifier.valid key && (local_.keys[key]?).any (·.declared))
-    return key
-
-/-- The worker signature keeps its authored names, including when a
-    grouped formal shadows a private binding with the same spelling. -/
-private def workerRoles (b : Binding) (calls : Callables) : Binding × List (String × String) := Id.run do
-  if b.selection?.isSome || calls.bodySites.isEmpty then return (b,[])
+/-- Only binders shadow private places. An annotation or lender can
+    use the same spelling as an unrelated, caller-supplied role. -/
+private def workerRoles (b : Binding) (calls : Callables) : List (String × String) := Id.run do
+  if calls.bodySites.isEmpty then return []
   let first := b.params.find? fun t => t.text == "=>" || privateName t.text
-  unless first.any (·.text != "=>") do return (b,[])
-  let mut params := b.params
-  let mut roles := []
+  unless first.any (·.text != "=>") do return []
   let tokens := b.params.push (b.fn.toSite.token "<eof>")
+  let mut roles := []
   let mut annotationEnd := 0
-  for i in [:params.size] do
-    let t := params[i]!
+  for i in [:b.params.size] do
+    if i < annotationEnd then continue
+    let t := b.params[i]!
     if t.text == "=>" then break
-    if t.text == ":" && i >= annotationEnd then
+    if t.text == ":" then
       if let .ok _ end_ := Logical.annotation (")" :: "!" :: Logical.headerEnd) {path := "",tokens,pos := i} then
         annotationEnd := end_.pos
-    unless privateName t.text do continue
-    let role? := if let .spelling name := t.role then some name else groupName? calls t
-    let some role := role? | continue
-    params := params.set! i {t with role := .spelling role}
-    -- An anchor using the same spelling as a generated name still
-    -- refers to the enclosing place. Only binders introduce aliases.
-    if i >= annotationEnd then roles := (t.text,role) :: roles
-  return ({b with params},roles)
+    else if privateName t.text then
+      if let .spelling role := t.role then roles := (t.text,role) :: roles
+  return roles
 
 /-- References inside the worker still have the private spelling.
     Only a formal can shadow the enclosing place. -/
@@ -143,6 +129,10 @@ private def shadows (h : Logical.Header) (roles : List (String × String)) : Lis
   roles.filterMap fun (key,role) => do
     let f ← h.declaration.procedure.get!.frame.formals.find? (·.name == role)
     return (key,⟨f.type.getD "word",role,[],[]⟩)
+
+/-- The editor yields a named role into the enclosing lexical place. -/
+def editorPlace (aliases : List (String × NamedPlace)) (f : Source.Formal) : String :=
+  ((aliases.find? (·.2.root == f.name)).map (·.1)).getD f.name
 
 /-- Lenders use the worker's own formal names. Resolve the remaining
     qualified lenders against the places still visible for capture. -/
@@ -180,7 +170,7 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result (Logical.Header × List (String × NamedPlace)) := do
-  let (b,roles) := workerRoles b calls
+  let roles := workerRoles b calls
   let enclose := fun h : Logical.Header =>
     let inputGroups := h.visibleInputs parent.inputGroups
     ({h with headers := parent.headers,inputGroups},shadows h roles)
@@ -196,7 +186,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
       let parse := residentHeader b.fn site.file defaults worker
-      pure (← Pass.finish parse {path := origin,tokens := b.params}).1
+      pure (← Pass.finish parse {path := origin,tokens := b.params,typeName? := calls.typeName?}).1
     else Logical.localHeader origin site.file scope b.fn worker b.params calls.typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 

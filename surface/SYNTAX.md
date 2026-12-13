@@ -3301,6 +3301,12 @@ the lender is the function's input. If the function has no input
 named `x`, it can borrow from a captured `x`.
 To generate a role name from `syntax name`,
 write `fn({name}:word)` and refer to that input as `{name}`.
+Literal type names in a local declaration, function or indexed edit
+belong to the fragment's module. A private place with the same name
+does not change the type. To choose a type at the call, pass it as
+a `syntax` input. A name introduced by `edit rows[i] as n -> score:word?`
+is private. To name that destination at the call, pass `syntax out`
+and write `-> {out}:word?`.
 If the body calls a local function from the caller, pass its name
 as a `syntax` input. In this example the
 `..` in `next(..)` selects the fragment input named `n`.

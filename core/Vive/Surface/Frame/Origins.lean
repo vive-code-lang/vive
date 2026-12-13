@@ -20,7 +20,8 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
 /-- At a colon the parser distinguishes a private declaration from a label. -/
 structure LocalMark where
   width : Nat
-  label? : Option String := none
+  /-- A private place keeps its authored spelling for roles and types. -/
+  spelling? : Option String := none
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
@@ -120,11 +121,6 @@ def Substitution.labelAt (s : String) (i : String.Pos) : Bool :=
 termination_by s.utf8ByteSize-i.byteIdx
 decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
-def LocalMark.annotate (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
-  if declared && key.front != '{' && Substitution.labelAt suffix ⟨key.utf8ByteSize⟩ then
-    {mark with label? := some key}
-  else mark
-
 /-- Replay edits until the token starts inside a replacement. Return
     the authored range and the offset within the inserted text. -/
 @[specialize] def Replacement.lookup (changes : List Replacement) (off : Nat)
@@ -150,10 +146,8 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
 /-- A private root can continue into an adjacent literal suffix. -/
 def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
   Replacement.lookup changes off none fun first width offset =>
-    let suffix := scope.source.drop first
-    let key := suffix.take width
-    (scope.keys.find? key).bind fun entry =>
-      (entry.marks.lookup offset).map (LocalMark.annotate suffix key entry.declared)
+    let key := (scope.source.drop first).take width
+    (scope.keys.find? key).bind (·.marks.lookup offset)
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMarks) := do
   let text ← o.caller[key]?
@@ -164,14 +158,17 @@ def RowOrigin.input? (o : RowOrigin) (key : String) : Option (String × LocalMar
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file => {file,instance? := o.instance?,inputs? := o.statement?.map (⟨·,o.input?⟩) : ModuleSite}
 
-/-- The lexical module of a token at its first column. A literal
-    uses its provider. An argument retains the module that supplied
+/-- The lexical module of a token at its first column. A literal or
+    private declaration uses its provider. An argument retains the module that supplied
     it, with none denoting the instantiating file. -/
 def RowOrigin.owner? (o : RowOrigin) (column : Nat) : Option ModuleSite :=
   Replacement.lookup o.changes (column-1) o.literal? fun first width offset => do
     let row ← o.fragment
     let entry ← row.keys.find? ((row.source.drop first).take width)
-    entry.modules.lookup offset
+    -- An already bound place keeps its provider but can also be
+    -- supplied and forwarded through a nested statement fragment.
+    if entry.declared then o.file.map fun file => {file,instance? := o.instance?}
+    else entry.modules.lookup offset
 
 def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (·.file)
 

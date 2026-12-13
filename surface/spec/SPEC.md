@@ -2765,7 +2765,8 @@ All parameters and locals must be distinct after removing braces.
 A statement fragment makes bare names it declares private on each
 invocation. These include plain or typed groups before `:=`, groups
 in `let`, initialized `using` names, `place name = path` aliases,
-`static name := value`, loop binders and control labels. Parentheses
+`static name := value`, loop binders, control labels and the names
+after `->` in an indexed edit. Parentheses
 can continue a declaration on another physical line. Both branches of an inline
 conditional contribute their declarations. The rule excludes `_`,
 parameters and explicit locals in either spelling.
@@ -2783,6 +2784,9 @@ in its result types refer to the same formals or captured places as
 in its body. A generated role `fn({name}:word)` binds `{name}`
 without capturing unrelated private names. A call through a shared
 function name forwards roles using the scope of the call.
+Type annotations in a local declaration, function or indexed edit
+have the same lexical scope as those on fragment inputs. In `x:Id<{T}>`,
+the fragment supplies `Id` and a `syntax {T}` input supplies its argument.
 Local functions, including those with private names, resolve in their
 lexical scope. This applies to expression calls, `try` conditions,
 and calls restricted by `isolated` or `permit`. Captured places

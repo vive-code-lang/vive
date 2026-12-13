@@ -60,6 +60,7 @@ def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
 def declaredWord (stops : List String) := typeOperand <| collectWord stops fun parts t =>
   match t.role with
   | .groupInput path => if parts.contains "@" then t.text else path
+  | .spelling _ => symbolText (if parts.contains "@" then t else t.operandName)
   | _ => symbolText t
 
 /-- Bind types before joining tokens can erase the provider of an argument. -/

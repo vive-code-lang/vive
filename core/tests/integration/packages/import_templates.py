@@ -102,6 +102,16 @@ type Lane = u8
 type Id<P> = P
 pub fragment PairSum(place dst, syntax {T}, left:Lane[], right:Id<{T}>[])
   dst = word(left[0]) + word(right[0])
+pub fragment Bind(place Lane, syntax {T}, syntax f)
+  f := fn(Lane:Id<Lane>, y:Id<{T}>) -> score:word
+    score = word(Lane +% 1) +% word(y)
+pub fragment UpdateRow(place rows, place dst)
+  Lane:Lane := 255
+  edit rows[0] as n -> val:Lane?
+    if n == 2 return 9
+    n +%= 2
+    yield 255 +% 1
+  dst = word(Lane +% 1) +% word(val)
 pub family Steps(callback, fallback=Increment, jobs=[literal Increment, supplied callback, omitted fallback])
   static for label operation in jobs
     static for kind apply in [selected operation, own Increment]
@@ -135,6 +145,12 @@ pub fn main() -> result:word
   right[0] = 258
   expand counter.PairSum(sum, Lane, left[..], right[..])
   guard sum == 265
+  expand counter.Bind(total, Lane, calculate)
+  guard calculate(255,258)? == 258
+  rows:word[2] := [3,4]
+  val := 42
+  expand counter.UpdateRow(rows, sum)
+  guard sum == 0, rows[0] == 5, val == 42
   return total
 """, lib.name)
     assert invoke(app, "run", "--entry", "main")["result"] == 11
