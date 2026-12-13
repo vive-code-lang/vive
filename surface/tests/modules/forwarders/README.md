@@ -1,4 +1,31 @@
-# Forwarding declaration holdouts
+# Forward arguments by name
+
+In the [current client](bindings.vive), `c.mix(.., delta:0)?` passes
+the caller's `left` and `right` to the same names in
+[mix](contracts.vive). Write explicit arguments in the target's
+declaration order. The [positional client](explicit.vive) makes the
+same calls without `..`. The [asymmetric client](asymmetric.vive)
+weights each position differently so that swapping two inputs changes
+the result.
+
+Run the [component test](../../component/test_forwarders.py) with a
+built compiler.
+
+```sh
+python3 -m unittest surface.tests.component.test_forwarders
+```
+
+Both clients run the [original](cases.json) and
+[asymmetric](asymmetric.json) histories. The public wrappers declare
+their own input and result types. If a parameter changes name at the
+target, update the call. Inputs outside a declared domain produce
+`S_INPUT` before the call. A result outside the domain takes the
+refusal exit.
+
+## Historical forwarding declarations
+
+The following qualification covers the earlier declaration syntax and
+tools at the cited revisions.
 
 These declarations are **qualified through Core, Reference and native outputs**
 at `0454add4`. The literal behavior and refusals were frozen before compiler work

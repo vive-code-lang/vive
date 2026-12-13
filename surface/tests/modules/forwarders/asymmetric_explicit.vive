@@ -1,5 +1,6 @@
-module asymmetric;
-import asymmetric_contracts as c;
-pub order(left:c.N,right:c.N)->c.N{return c.encode(left,0,right);}
-pub reverse(middle:c.N)->c.N{return c.encode(1,middle,0);}
-pub constant()->c.N{return c.encode(0,1,1);}
+module asymmetric
+import asymmetric_contracts as c
+
+pub fn order(left right:c.N):c.N => c.encode(left, 0, right)?
+pub fn reverse(middle:c.N):c.N => c.encode(1, middle, 0)?
+pub fn constant():c.N => c.encode(0, 1, 1)?

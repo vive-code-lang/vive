@@ -1,15 +1,17 @@
-module bindings;
-import contracts as c;
-import bridge as b;
-pub identity = c.identity();
-pub plus = c.add(delta:1);
-pub middle = c.mix(delta:0);
-pub reverse = c.mix(right:2,left:1);
-pub zero = c.identity(n:3);
-pub refuse = c.choose(enabled:false);
-pub accept = c.choose(enabled:true);
-pub report = c.report(n:2);
-pub chained = b.plus();
-pub all_bool = c.choose(enabled:true,n:0);
-step = c.add(delta:2);
-pub hidden_route(n:c.Value)->c.Value{return step(n);}
+module bindings
+import std.result (Result)
+import contracts as c
+import bridge as b
+
+pub fn identity(n:c.Value):c.Value => c.identity(..)?
+pub fn plus(n:c.Value):c.Value => c.add(.., delta:1)?
+pub fn middle(left right:c.Value):c.Value => c.mix(.., delta:0)?
+pub fn reverse(delta:c.Value):c.Value => c.mix(.., left:1, right:2)?
+pub fn zero():c.Value => c.identity(n:3)?
+pub fn refuse(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:false)?
+pub fn accept(n:c.Value):Result<c.Value,c.Code> => c.choose(.., enabled:true)?
+pub fn report():c.Report => c.report(n:2)?
+pub fn chained(n:c.Value):c.Value => b.plus(..)?
+pub fn all_bool():Result<c.Value,c.Code> => c.choose(enabled:true, n:0)?
+fn step(n:c.Value) => c.add(.., delta:2)?
+pub fn hidden_route(n:c.Value):c.Value => step(..)?

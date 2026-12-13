@@ -1,4 +1,4 @@
-"""Frozen forwarding contracts and tool boundaries; native replay is separate."""
+"""Name forwarding and positional wrappers share the frozen call histories."""
 import json
 from pathlib import Path
 import shutil
@@ -6,154 +6,135 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, request
 from surface.tools import context, edit
-from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'modules/forwarders'
-CORPUS = json.loads((HERE/'cases.json').read_text())
+BINDINGS = HERE / 'bindings.vive'
+BAD = 'pub fn wrong(n:c.Value):c.Value => c.add(n, unknown:1)?\n'
 
 
-def fixture(root):
-    for path in HERE.glob('*.vive'):
-        shutil.copy(path, root/path.name)
-    return root/'bindings.vive'
+def contracts(path, module, alias='c'):
+    def ty(item):
+        return item['type'].replace(alias + '.', module + '.')
+
+    public = {}
+    for fn in request('signature', path=path)['signatures']:
+        if fn['scope'] != 'local' or not fn['public']:
+            continue
+        result, = fn['success']
+        result = ty(result)
+        if result.startswith('Result<'):
+            result = {'Result': result[7:-1].split(',')}
+        public[fn['name']] = dict(parameters=[[p['name'], ty(p)] for p in fn['parameters']], result=result)
+    return public
 
 
 class Forwarders(unittest.TestCase):
-    def test_paired_grammar_admits_only_literal_binding_forms(self):
-        from scripts.spec_grammar import Grammar
-        grammar = Grammar((HERE.parents[2]/'spec/grammar.ebnf').read_text())
-        for name in ('bindings.vive', 'asymmetric.vive', 'bridge.vive'):
-            with self.subTest(source=name):
-                self.assertTrue(grammar.accepts((HERE/name).read_text()))
-        self.assertTrue(grammar.accepts('module m; import c; pub f=c.g(n:(1));'))
-        for binding in ('1+1', 'value'):
-            with self.assertRaises(ValueError):
-                grammar.accepts(f'module m; import c; pub f=c.g(n:{binding});')
+    def copy(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        for path in HERE.glob('*.vive'):
+            shutil.copy(path, scratch.name)
+        return Path(scratch.name) / 'bindings.vive'
 
-    def test_refusal_cli_contract_is_status_two_and_json_on_stderr(self):
-        case = json.loads((HERE/'rejections.json').read_text())['cases'][0]
-        with tempfile.TemporaryDirectory() as directory:
-            entry = fixture(Path(directory))
-            entry.write_text(entry.read_text()+'\n'+case['append'])
-            result = subprocess.run([str(HERE.parents[2]/'vive'), 'check', str(entry)],
-                                    text=True, capture_output=True)
-            self.assertEqual(result.returncode, 2)
-            self.assertEqual(result.stdout, '')
-            self.assertEqual(json.loads(result.stderr)['diagnostic']['code'], case['diagnostic'])
+    def test_named_and_positional_calls_match_independent_contracts_and_results(self):
+        for packet, module in (('cases', 'contracts'), ('asymmetric', 'asymmetric_contracts')):
+            corpus = json.loads((HERE / (packet + '.json')).read_text())
+            named, positional = HERE / corpus['source'], HERE / corpus['explicit_control']
+            self.assertEqual(contracts(named, module), corpus['api_contracts'])
+            self.assertEqual(request('api', path=named), request('api', path=positional))
+            for case in corpus['cases']:
+                for path in (named, positional):
+                    with self.subTest(case=case['id'], path=path.name):
+                        fields = dict(path=path, entry=case['entry'], inputs=case['inputs'])
+                        expected = case['expected']
+                        if any(n > 7 for n in case['inputs']):
+                            self.assertEqual(expected['status'], 'trap')
+                            with self.assertRaises(Diagnostic) as caught:
+                                request('run', **fields)
+                            self.assertEqual(caught.exception.code, 'S_INPUT')
+                            continue
+                        run = request('run', **fields)['observation']
+                        if expected['status'] == 'trap':
+                            self.assertEqual(run, {'status': 'err', 'result': None})
+                            continue
+                        result = run['result']
+                        if isinstance(result, dict):
+                            tag = {'Ok': 0, 'Err': 1, 'Good': 0, 'Bad': 1}[result['tag']]
+                            words = [tag, *result['payload']]
+                        else:
+                            words = [result]
+                        self.assertEqual(words, expected['words'])
 
-    def test_reference_transport_distinguishes_zero_arguments_from_bad_decimal(self):
-        from surface.tests.modules.forwarders.replay import reference_inputs
-        self.assertEqual(reference_inputs([{'inputs':[]}, {'inputs':[0]}, {'inputs':[1,0]}]),
-                         ['-', '0', '1,0'])
+    def test_unknown_binding_is_a_located_cli_refusal(self):
+        path = self.copy()
+        path.write_text(path.read_text() + BAD)
+        result = subprocess.run([HERE.parents[2]/'vive', 'check', path], text=True, capture_output=True)
+        self.assertEqual((result.returncode, result.stdout), (2, ''))
+        diagnostic = json.loads(result.stderr)['diagnostic']
+        self.assertEqual(Path(diagnostic['source']), path)
+        self.assertEqual(diagnostic['line'], len(path.read_text().splitlines()))
 
-    def test_asymmetric_holdouts_have_the_independent_closed_contract(self):
-        corpus = json.loads((HERE/'asymmetric.json').read_text())
-        actual = load(HERE/'asymmetric.vive').api()
-        self.assertEqual(actual['functions'], corpus['api_contracts'])
-        self.assertEqual(actual, load(HERE/'asymmetric_explicit.vive').api())
+    def test_forwarded_names_follow_the_declared_order_and_types(self):
+        for expr, reason in [
+                ('c.add(.., delta:2, delta:1)?', 'unique names'),
+                ('c.mix(n, right:2, delta:1)?', 'declaration order'),
+                ('c.add(.., delta:missing)?', 'missing'),
+                ('c.add(.., delta:8)?', 'outside'),
+                ('c.add(.., delta:true)?', 'bool'),
+                ('c.hidden(n)?', 'c.hidden'), ('add(n, 0)?', 'add'),
+                ('absent.identity(n)?', 'absent.identity')]:
+            text = BINDINGS.read_text() + f'pub fn wrong(n:c.Value):c.Value => {expr}\n'
+            with self.subTest(expr=expr), self.assertRaises(Diagnostic) as caught:
+                request('check', path=BINDINGS, source=text)
+            self.assertIn(reason, caught.exception.message)
 
-    def test_derived_api_matches_frozen_contracts_and_explicit_wrappers(self):
-        checked = load(HERE/'bindings.vive')
-        self.assertEqual(checked.api()['functions'], CORPUS['api_contracts'])
-        self.assertEqual(checked.api(), load(HERE/'explicit.vive').api())
-        for entry in CORPUS['api_contracts']:
-            for emit in (lambda: export(checked, entry),
-                         lambda: export(checked, entry, calls="shared")):
-                source, mapping = emit()
-                self.assertTrue(source)
-                self.assertIn('bindings.vive', {row['source'] for row in mapping})
-                self.assertIn('contracts.vive', {row['source'] for row in mapping})
+    def test_explicit_argument_keeps_the_ninth_target_input_in_place(self):
+        names = ' '.join(f'p{i}' for i in range(1, 10))
+        source = f'fn g(a {names}:word) => p8\npub fn f({names}:word):word => g(.., a:1)?\n'
+        run = request('run', path='many.vive', source=source, entry='f', inputs=list(range(9)))
+        self.assertEqual(run['observation']['result'], 7)
 
-    def test_frozen_rejections_are_located_in_the_authored_declaration(self):
-        for case in json.loads((HERE/'rejections.json').read_text())['cases']:
-            with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory); entry = fixture(root)
-                target = root/case['target']
-                target.write_text(target.read_text()+'\n'+case['append'])
-                with self.assertRaises(Diagnostic) as caught:
-                    load(entry)
-                self.assertEqual(caught.exception.code, case['diagnostic'])
-                self.assertEqual(caught.exception.token.source, case['target'])
+    def test_dependency_edits_invalidate_the_context_and_editor_revision(self):
+        path = self.copy()
+        original = path.read_bytes()
+        revision = edit.inspect(path, 'plus')['revision']
+        before = context.inspect(path, 'chained', dependencies=True)
+        functions = before['functions']
+        self.assertEqual(functions['chained']['body'], '=> b.plus(..)?')
+        self.assertEqual(functions['bridge.vive::plus']['body'], '=> c.add(.., delta:1)?')
+        target = path.with_name('contracts.vive')
+        api = request('api', path=path)
+        target.write_text(target.read_text().replace('n + delta', 'delta + n'))
+        after = context.inspect(path, 'chained', dependencies=True)
+        self.assertNotEqual(before['revision'], after['revision'])
+        self.assertEqual(after['functions']['contracts.vive::add']['body'], '=> delta + n')
+        self.assertEqual(request('api', path=path), api)
+        with self.assertRaises(edit.EditError) as stale:
+            edit.apply(path, 'plus', revision, '=> n')
+        self.assertEqual(stale.exception.code, 'E_STALE')
+        with self.assertRaises(edit.EditError) as missing:
+            edit.inspect(path, 'b.plus')
+        self.assertEqual(missing.exception.code, 'E_ENTRY')
+        self.assertEqual(path.read_bytes(), original)
 
-    def test_bound_literal_does_not_replace_an_implicitly_forwarded_input(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            formals = ','.join(['a:N', *(f'p{i}:N' for i in range(1, 10))])
-            (root / 't.vive').write_text(
-                f'module t; pub domain N=0..7; pub g({formals})->N{{return p8;}}')
-            source = root / 'e.vive'
-            source.write_text('module e; import t;\npub f=t.g(a:1);\n')
-            observed = request('run', path=str(source), entry='f',
-                               inputs=[0, 0, 0, 0, 0, 0, 0, 7, 0])['observation']
-            self.assertEqual(observed, {'status': 'ok', 'value': 7})
-
-    def test_declaration_context_keeps_actual_source_and_transitive_bodies(self):
-        result = context.inspect(HERE/'bindings.vive', 'chained', dependencies=True)
-        functions = result['functions']
-        self.assertEqual(set(functions), {'chained', 'bridge.plus', 'contracts.add'})
-        self.assertEqual(functions['chained']['declaration'], 'pub chained = b.plus();')
-        self.assertEqual(functions['bridge.plus']['declaration'], 'pub plus = c.add(delta:1);')
-        self.assertEqual(functions['bridge.plus']['bound_literals'], [['delta', 1]])
-        self.assertEqual(functions['contracts.add']['body'], '{return n+delta;}')
-        self.assertEqual(functions['bridge.plus']['source'], 'bridge.vive')
-        self.assertEqual(functions['contracts.add']['source'], 'contracts.vive')
-        self.assertEqual(functions['chained']['parameters'], [['n', 'contracts.Value']])
-
-    def test_body_editor_refuses_declarations_without_mutating_any_source(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); entry = fixture(root)
-            original = {p.name:p.read_bytes() for p in root.glob('*.vive')}
-            revision = context.inspect(entry, 'plus')['revision']
-            for operation in (lambda: edit.inspect(entry, 'plus'),
-                    lambda: edit.apply(entry, 'plus', revision, '{return 0;}')):
-                with self.assertRaises(edit.EditError) as caught:
-                    operation()
-                self.assertEqual(caught.exception.code, 'E_ENTRY')
-            self.assertEqual(original, {p.name:p.read_bytes() for p in root.glob('*.vive')})
-
-    def test_dependency_body_edit_preserves_api_but_invalidates_revision(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); entry = fixture(root)
-            before = context.inspect(entry, 'chained', dependencies=True)
-            api = load(entry).api()
-            target = root/'contracts.vive'
-            target.write_text(target.read_text().replace('return n+delta;', 'return delta+n;'))
-            after = context.inspect(entry, 'chained', dependencies=True)
-            self.assertNotEqual(before['revision'], after['revision'])
-            self.assertEqual(load(entry).api(), api)
-            self.assertEqual(after['functions']['contracts.add']['body'], '{return delta+n;}')
-
-    def test_target_formal_changes_propagate_or_reject_bound_name(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); entry = fixture(root)
-            target = root/'contracts.vive'; original = target.read_text()
-            target.write_text(original.replace('pub add(n:Value,delta:Value)->Value{return n+delta;}',
-                'pub add(value:Value,delta:Value)->Value{return value+delta;}'))
-            self.assertEqual(load(entry).api('chained')['functions']['chained']['parameters'],
-                             [['value', 'contracts.Value']])
-            target.write_text(original.replace('delta', 'increment'))
+    def test_target_edits_preserve_error_origin_and_require_current_input_names(self):
+        path = self.copy()
+        target = path.with_name('contracts.vive')
+        original = target.read_text()
+        target.write_text(original.replace('n + delta', 'absent'))
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path=path)
+        self.assertEqual(Path(caught.exception.token.source), target)
+        for formal in ('n', 'delta'):
+            text = 'add(n delta:Value):Value => n + delta'
+            target.write_text(original.replace(text, text.replace(formal, 'renamed')))
             with self.assertRaises(Diagnostic) as caught:
-                load(entry)
-            self.assertEqual(caught.exception.code, 'S_FORWARD')
+                request('check', path=path)
+            self.assertIn('renamed', caught.exception.message)
 
-    def test_import_alias_and_location_do_not_change_nominal_contract(self):
-        with tempfile.TemporaryDirectory() as directory:
-            entry = fixture(Path(directory))
-            entry.write_text(entry.read_text().replace('as c;', 'as fresh;').replace('c.', 'fresh.'))
-            self.assertEqual(load(entry).api(), load(HERE/'bindings.vive').api())
-
-    def test_target_errors_keep_dependency_origin(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); entry = fixture(root)
-            target = root/'contracts.vive'
-            target.write_text(target.read_text().replace('return n+delta;', 'return absent;'))
-            with self.assertRaises(Diagnostic) as caught:
-                load(entry)
-            self.assertEqual(caught.exception.code, 'S_NAME')
-            self.assertEqual(caught.exception.token.source, 'contracts.vive')
-
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_alias_and_location_changes_preserve_nominal_roles(self):
+        path = self.copy()
+        path.write_text(path.read_text().replace('as c\n', 'as other\n').replace('c.', 'other.'))
+        self.assertEqual(contracts(path, 'contracts', 'other'), contracts(BINDINGS, 'contracts'))
