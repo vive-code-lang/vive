@@ -10,7 +10,7 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 
 | Task | Source |
 | --- | --- |
-| Bytes, typed rows, owners or several results | Indented `fn` (public) or `private fn` |
+| Bytes, typed rows, owners or several results | `fn` in this file, `pub fn` for importers |
 | Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
 | Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
 | Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
@@ -23,12 +23,11 @@ Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive che
 ```vive
 places: word
 
-fn score(n) => n * 3 + 1
+pub fn score(n) => n * 3 + 1
 
-fn main() =>
-  score(5)?
+pub fn main() => score(5)?
 
-fn test_score()
+pub fn test_score()
   guard score(0)? == 1
   guard score(5)? == 16
   if try score(word.max, unexpected) fail

@@ -600,16 +600,16 @@ fn caller(x:word) -> a b c:word
 
     def test_private_calls(self):
         (self.work / "provider.vive").write_text("""places: word
-private fn pair(x) -> a b = x, x
+fn pair(x) -> a b => x, x
 extern c field x -> value = test_field
-private fn update(edit x)
+fn update(edit x)
   x +%= 1
-private fn clear(x) -> y = x
+fn clear(x) -> y => x
 namespace scope
-fn read(x) -> y = clear(x)?
+pub fn read(x) -> y => clear(x)?
 """)
         src = self.work / "client.vive"
-        header = "import provider.vive\nplaces: word\nfn client(val x) -> a b\n"
+        header = "import provider.vive\nplaces: word\npub fn client(val x) -> a b\n"
         cmd = [VIVE, "check", src]
         for name, statement, line, remedy in [
             ("pair", "a, b = pair(x)?", 2, "public wrapper"),
@@ -621,7 +621,7 @@ fn read(x) -> y = clear(x)?
             self.assert_rejected(cmd, *expected)
         # The imported private `clear` cannot shadow the Core instruction.
         # The importer’s new public name cannot change what clear(x) means inside the provider.
-        src.write_text(header + "  clear(x)\n  return 0, 0\nfn scope_clear(x, y) -> z = x\n")
+        src.write_text(header + "  clear(x)\n  return 0, 0\npub fn scope_clear(x, y) -> z => x\n")
         subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
 
     def test_extraction(self):

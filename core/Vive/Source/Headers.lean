@@ -280,9 +280,9 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
   unless ctx.exportedOnly && Bodies.privateHead r.slice do return none
-  let tokens := Frame.Logical.explicitHeader (← Surface.lexFrame ctx.path r.slice.toString r.number)
+  let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
   if (Frame.Logical.siblingAt? tokens (Frame.Logical.argumentStart tokens)).isSome then return none
-  return some tokens[2]!.text
+  return some tokens[1]!.text
 
 /-- A binding covers the operations whose first input names the provider's
     receiver type. The declared procedure name keeps its namespace prefix. -/

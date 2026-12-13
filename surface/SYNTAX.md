@@ -287,8 +287,8 @@ See [private value inference](spec/SPEC.md#s-infer-004).
 
 In a logical procedure, a named signature can supply word types
 to a private helper. For example, after `signature Bounds(x high:word)`,
-`private fn relay: Bounds` can call `within(x high)?` to supply both
-types for `private fn within(n limit)`. With `..cfg:Bounds` as the
+`fn relay:Bounds` can call `within(x high)?` to supply both
+types for `fn within(n limit)`. With `..cfg:Bounds` as the
 input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
 You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
 The supplied place determines the type of `limit` even when you skip
@@ -391,10 +391,10 @@ fields become the two inputs of the tested call.
 
 ```vive
 places: word
-struct Point x y:word
-private ordered x y
+record Point x y:word derive copy forget
+fn ordered x y
   guard x < y
-fn width low high -> size
+pub fn width low high -> size
   p := Point(low high)
   if try ordered(p.x p.y)
     return p.y - p.x
@@ -417,15 +417,8 @@ In an indented call statement, `advance edit dst count ?` means
 Repeat it for another owner, as in `if try choose move left move right key`.
 Keep a borrow together as `&src`. [Examples with both exits](../core/tests/integration/source_forms/frame_places.py)
 
-In this indented file, the newline ends each statement. Omit the trailing
-semicolon. `fn width` exports the procedure. You can also
-write `pub fn width`. To use braces and semicolons, start the file
-with a module declaration such as `module dimensions;`. In that
-module, write `pub fn` to export a procedure.
-
-`private ordered` declares a helper visible in this module.
-`private fn ordered` means the same thing. Keep `fn` when generating
-a name that might itself be a declaration keyword such as `table`.
+A newline ends each statement. The header `pub fn width` exports
+the procedure. `fn ordered` declares a helper local to this file.
 If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
@@ -3363,7 +3356,7 @@ initialized rows. The worker edits them in place. If a
 `count_rows(edit pool[index], size)?`. A vacant slot refuses before
 the loop starts.
 
-If only this module calls the worker, declare it `private fn`.
+If only this module calls the worker, use `fn`.
 The [package compiler](../core/design/packages.md#compile-a-host-export-with-its-callees)
 can then specialize a single call site for a known array length.
 

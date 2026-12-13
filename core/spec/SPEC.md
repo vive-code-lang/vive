@@ -435,7 +435,8 @@ In the example, `src` and `pos` are live at entry. The Surface body reads a big-
 
 A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls).
 
-Logical signatures retain the input modes and ordered results for both
+Each `fn` is local to its defining file. Use `pub fn` for a function that an
+importer can call. Logical signatures retain the input modes and ordered results for both
 exits alongside the physical frame. `fn f(x:T):U` allocates one
 anonymous slot of type `U`, vacant on entry and live only on success.
 `fn f(x:T) -> U` names a place `U` whose type comes from the
