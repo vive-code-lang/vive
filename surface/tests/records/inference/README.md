@@ -1,4 +1,23 @@
-# Exact private record input inference
+# Typed record snapshots
+
+The [checked client](checked.vive) supplies the private parameter types.
+It varies the result annotations and checks seven [frozen numeric
+outcomes](CASES.json) in Reference and native C. The caller can keep
+a copy of a nested record after replacing its original or passing it
+to a helper with a `val` parameter. Field names alone cannot choose
+between two distinct record declarations.
+
+After building the Core test tools, run the typed client from the repository root.
+
+```sh
+python3 -m unittest surface.tests.component.test_record_input_inference
+```
+
+## Draft input inference
+
+The following measurements and commands concern the older draft. Its
+[original clients](https://github.com/vive-code-lang/vive/tree/b3bdbee799ee4c6558ad626763c4d8894220775e/surface/tests/records/inference)
+varied the input annotations.
 
 The [contract](CONTRACT.md), paired [Sources and expectations](CASES.json) are
 frozen before implementation. Root adopts exact private nominal input inference

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+pub domain Wide = 0..=63
+domain Count = 0..=17
+record Pair left:Count ready:bool derive copy forget
+record Bundle item:Pair bonus:Count derive copy forget
+
+fn capture<T>(val original:T, reset:T):T
+  saved := original
+  original = reset
+  return saved
+fn echo(value:Pair) => capture(value, Pair(0, false))?
+fn snapshot(value:Bundle) => capture(value, Bundle(Pair(0, false), 0))?
+fn extract(value:Bundle) => value.item
+
+pub fn scalar(n:Wide, flag:bool):Wide
+  original := Pair(Count(n), flag)
+  copied := original
+  original = Pair(0,false)
+  returned := echo(copied)?
+  if returned.ready
+    return Wide(returned.left) + 1
+  return Wide(returned.left)
+
+pub fn nested(n:Wide, flag:bool):Wide
+  leaf := Pair(Count(n), flag)
+  original := Bundle(leaf,1)
+  projected := original.item
+  leaf = Pair(0,false)
+  copied := original
+  original = Bundle(leaf,0)
+  returned := snapshot(copied)?
+  copied = original
+  child := extract(returned)?
+  total:Wide := Wide(projected.left) + Wide(child.left) + Wide(returned.bonus)
+  if returned.item.ready
+    return total + 1
+  return total
+
+pub fn anchors(n:Wide, flag:bool):Wide
+  returned := echo(Pair(Count(n), flag))?
+  exact:Pair := identity(returned)?
+  if returned.ready
+    return Wide(field(exact)?) + 1
+  return Wide(field(exact)?)
+fn identity(value:Pair) => value
+fn field(value:Pair) => value.left
