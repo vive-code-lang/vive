@@ -12,6 +12,8 @@ fn probe(n:word):word
   count = ..row
   wide++
   count += wide - 255
+  if n == 0 then let extra = 15 / n, flag:word = 0 or return count + extra
+  extra := 20 / n or return count
   return count + extra
 
 fn choose<A,T>(rows:A, p:T, q:bool) -> value:T

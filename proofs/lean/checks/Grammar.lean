@@ -103,6 +103,10 @@ run_cmd
   for source in ["a, b := ..7", "a, b, c = 1, ..-2", "return ..true, x", "if ok fail x, ..0"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "tuple" source .logical)
 
+  for (rule, source) in [("logical-line", "using item := issue(n)? or return 80"),
+      ("logical-line", "x := step(n)? or return 70"), ("value-arm", "0 => 6 / n or return 9")] do
+    discard <| IO.ofExcept (Grammar.recognize grammar rule "inline refusal" source .logical)
+
   unless decide (Parser.Layout.Emission.Inline.Declared grammar) do
     throwError "the inline branch must contain an ordinary condition and a complete line"
   unless decide (Parser.Layout.Emission.Alternate.Declared grammar) do

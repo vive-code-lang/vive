@@ -2,6 +2,8 @@
 from collections import defaultdict
 from textwrap import indent
 
+from .returns import expand_arm
+
 
 def _private_key(name, caller):
     for key, value in caller.items():
@@ -155,8 +157,10 @@ def initializers(src, rows):
         if head and (src.tokens[head-1].start in labels or src.tokens[head-1].text == ";"):
             pad = pad[:len(pad) - len(pad.lstrip())]
         if len(groups) > 1 and pad.strip():
-            src.review(offset, "split the local initializers inside this statement")
-            continue
+            pad = expand_arm(src, src.tokens, head, pad)
+            if pad.strip():
+                src.review(offset, "split the local initializers inside this statement")
+                continue
         previous = False
         for i, ((file, (line, col)), initialized, types, last) in enumerate(groups):
             _, row, column = src.authored(file, line, col)

@@ -73,6 +73,9 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       return ⟨none, .repeatBody site (.post test) body :: rest⟩
     | "repeat", count => after.insert (.repeatBody site (.times count) body)
     | "retry", [] => after.insert (.retry site body)
+    | "or", [] =>
+      let [.atom miss,.atom evaluation] := body | throw "expected one evaluation with a fallback"
+      after.insert (.fallback site miss evaluation)
     | "on", [word] =>
       unless word.val.text == "fail" do throw "expected a refusal handler"
       after.insert (.handler site body)
@@ -164,6 +167,13 @@ private def expressionType (body : List Flow) : Read String := do
     let bound ← liftM (callee.arguments args)
     return some (callee.target.text,bound.actuals.map Input.term)
 
+private def interpretAtom (words : Phrase) (resume : Read Unit := pure ()) : Read Unit := do
+  let token :: tail := words | return ← resume
+  if token.val.text == "yield" && !tail.any (fun t => t.val.text == "=" || t.val.text == ":=") then
+    yieldValue token.val.toSite tail
+    resume
+  else atom words resume
+
 def interpret (flow : List Flow) : Read Unit :=
   match flow with
   | [] => pure ()
@@ -177,11 +187,7 @@ def interpret (flow : List Flow) : Read Unit :=
       return ← withReader (fun _ => ctx) do
         if owned then atom (header.take (key+1))
         interpret rest
-    | .atom [] => pure ()
-    | .atom words@(token :: tail) =>
-      if token.val.text == "yield" && !tail.any (fun t => t.val.text == "=" || t.val.text == ":=") then
-        yieldValue token.val.toSite tail
-      else atom words
+    | .atom words => interpretAtom words
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
@@ -219,6 +225,10 @@ def interpret (flow : List Flow) : Read Unit :=
     | .repeatBody site ending body => repeatBody site ending (interpret body)
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (scopedBody (interpret body))
+    | .fallback site miss evaluation =>
+      let rescue := (← get).scope.rescue
+      handler site (scopedBody (atom miss))
+      interpretAtom evaluation (modify fun s => {s with scope.rescue := rescue})
     | .recover target => install target
     interpret rest
 

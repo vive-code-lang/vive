@@ -85,11 +85,12 @@ private def bindStaticBytes (t : Token) : Compile Unit := do
   expect ";"
   discard <| declare binding "bytes" (some symbol.text)
 
-private def usingPlace (t : Token) (closure : Compile Token) : Compile Unit := do
+private def usingPlace (t : Token) (closure : Compile Token) (resume : Compile Unit := pure ()) : Compile Unit := do
   discard take
   let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
   if failureOnly then discard take; discard take
   let place ← if Closure.stored (← get).cursor then closure else scopedPlace
+  resume
   let action := ["drop",← resolveOperand place]
   if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
   else closeOnExit place.toSite action
@@ -101,6 +102,18 @@ private def readHandler (t : Token) (statement : Compile Unit) : Compile Unit :=
     expect ";"
     installRecovery label.text
   else recoveryHandler t.toSite (scopedBody statement)
+
+/-- An inline refusal handler covers one evaluation. Resume the parent before
+    installing refusal cleanup so a later refusal reaches the parent. -/
+private def fallback (t : Token) (statement : Compile Unit) (closure : Compile Token) : Compile Unit := do
+  let recoveryLabel := (← get).recoveryLabel
+  readHandler t statement
+  let resume : Compile Unit := modify fun s => {s with recoveryLabel}
+  let first ← peek
+  if first.text == "using" && (← peekAt 1).text == "on" && (← peekAt 2).text == "fail" then
+    usingPlace first closure resume
+  else statement *> resume
+  expect "<dedent>"
 
 private def retryBlock (t : Token) (block : Compile Unit) : Compile Unit := do
   discard take
@@ -223,6 +236,7 @@ mutual
     else if t.text == "let" && next != "(" then localPlaces
     else if t.text == "using" && next != "(" then usingPlace t closure
     else if t.text == "on" && next == "fail" then readHandler t statement
+    else if t.text == "or" && next == "<indent>" then fallback t statement closure
     else if t.text == "match" && !(next == "(" && t.endColumn == (← peekAt 1).column) then
       readMatch t block
     else if t.text == "case" && next != "(" then

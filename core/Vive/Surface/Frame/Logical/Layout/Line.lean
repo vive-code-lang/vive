@@ -136,7 +136,7 @@ def classify (line : Array Token) (indented : Bool) : Form := Id.run do
 
 def handler (line : Array Token) (i : Nat) :=
   let site := line[i]!.toSite
-  #[site.token "<indent>",site.token "on",site.token "fail"] ++ line.extract (i+1) line.size ++
+  #[site.token "or",site.token "<indent>"] ++ line.extract (i+1) line.size ++
     #[site.token ";"] ++ line.extract 0 i ++ #[site.token ";",site.token "<dedent>"]
 
 def exit (line : Array Token) (i : Nat) :=

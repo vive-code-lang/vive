@@ -139,3 +139,23 @@
        let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
        let labels := (n.text,aliases) :: s.labelPlaces
        let cleanup := if s.closing.isEmpty then s.labelCleanup
+--- a/core/Vive/Surface/Frame/Logical/Layout/Line.lean
++++ b/core/Vive/Surface/Frame/Logical/Layout/Line.lean
+@@ -192,7 +192,16 @@
+   else if line.back!.text == ":" then .complete else .semi first.toSite
+ 
+ def spell (path : String) (line : Array Token) : Form → Except String Emission
+-  | .handler i => .ok ⟨handler line i,.complete⟩
++  | .handler i => do
++    let first := line[0]!
++    let binds := (line.extract 0 i).any fun t => ["using","let",":="].contains t.text
++    let head := (first.line,first.column)
++    let exit := line[i+1]!
++    let site := Lean.toJson (path,exit.line,exit.column)
++    let marker := line[i]!
++    let span := Lean.toJson (path,head,(marker.line,marker.column),line.back!.line,binds)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "fallback",site,span]).compress)
++    return ⟨handler line i,.complete⟩
+   | .assignment i => do
+     let arms ← Conditional.arms path (line.extract (i+1) line.size) (line.extract 0 (i+1))
+     return ⟨arms,.complete⟩

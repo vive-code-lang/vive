@@ -32,10 +32,10 @@ fn low(x:word):word
 fragment Sum
   total:word := count(37)? + low(26)?
 
-fragment Adjust(rows)
+fragment Adjust(rows, recover, leave)
   edit rows[0] as n -> delta:word?
     n += 2
-    delta = 17
+    delta = 13 / (n -% 5) {recover} {leave} 17
 
 fragment Cells out
   static expand i in [a b]
@@ -48,7 +48,7 @@ fn main():word
   expand Cells joined
   guard joined == 34, cell_a +% cell_b == 246
   rows:array<word,2> := [3,4]
-  expand Adjust(rows)
+  expand Adjust(rows, or, return)
   guard delta == 17, rows[0] == 5
   a := advance(0)?
   b := advance(1)?

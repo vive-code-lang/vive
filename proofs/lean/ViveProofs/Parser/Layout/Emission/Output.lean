@@ -14,7 +14,7 @@ open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
   let site := ts[i]!.toSite
-  [site.token "<indent>",site.token "on",site.token "fail"] ++ (ts.extract (i+1) ts.size).toList ++
+  [site.token "or",site.token "<indent>"] ++ (ts.extract (i+1) ts.size).toList ++
     [site.token ";"] ++ (ts.extract 0 i).toList ++ [site.token ";",site.token "<dedent>"]
 
 def transferTokens (ts : Array Token) (i : Nat) :=

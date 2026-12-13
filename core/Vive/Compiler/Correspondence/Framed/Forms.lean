@@ -27,6 +27,7 @@ inductive Flow where
   | repeatBody (site : Site) (ending : Repetition) (body : List Flow)
   | retry (site : Site) (body : List Flow)
   | handler (site : Site) (body : List Flow)
+  | fallback (site : Site) (miss evaluation : Phrase)
   | recover (name : String)
 
 structure Sites where
@@ -45,6 +46,7 @@ private def walk : List Flow → Sites → Sites
   | f :: fs, seen =>
     let next := match f with
       | .atom words => {seen with statements := seen.statements.push words}
+      | .fallback _ miss evaluation => {seen with statements := (seen.statements.push miss).push evaluation}
       | .letFn _ body => {seen with children := seen.children.push body}
       | .each _ header body => walk body {seen with headers := seen.headers.push header}
       | .tasks head jobs yes no =>

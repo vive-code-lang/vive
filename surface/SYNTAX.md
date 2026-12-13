@@ -2665,6 +2665,10 @@ Vive releases it on the way out, including on early return and loop
 exit. On refusal, an earlier handler sees the owners it held when
 installed. See [the scope rules](spec/SPEC.md#scoped-disposal).
 
+In a function returning one word, `using pin := claim(page)? or return 0`
+returns zero if the claim refuses. On success, later lines can use the pin
+until the block ends. A later refusal goes to the enclosing handler.
+
 To transfer a pin on success, write `using on fail pin := claim(page)?`.
 This installs `on fail drop(pin)` after the claim succeeds. A later `?`
 that reaches this handler releases the pin. On success, move it into

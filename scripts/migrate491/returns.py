@@ -1,6 +1,7 @@
 """Make the transfers selected by draft lowering explicit."""
 from collections import defaultdict
 from itertools import groupby
+from textwrap import indent
 
 
 def _offset(src, site):
@@ -119,7 +120,48 @@ def _forwarded_editors(src, rows, tokens):
     return editors
 
 
+def expand_arm(src, tokens, head, pad):
+    """Make room when an inline conditional arm becomes several statements."""
+    if head and tokens[head - 1].text in ("then", "else"):
+        last = head - 2 if tokens[head - 1].text == "then" else head - 1
+        pad = pad[:len(pad) - len(pad.lstrip())] + "  "
+        src.replace(tokens[last].end, tokens[head].start, "\n" + pad)
+    return pad
+
+
+def _fallback(src, rows, token, op, span):
+    file, (first, (marker, (last, binds))) = span
+    if not binds and op == "return":
+        return
+    at = _offset(src, (file, first))
+    start = _offset(src, (file, marker))
+    end = src.text.find("\n", _offset(src, (file, (last, 1))))
+    if end < 0:
+        end = len(src.text)
+    line = src.position(at)[0]
+    pad = src.text[src.offset(line):at]
+    arm = bool(pad.strip())
+    if arm:
+        row = rows[line]
+        head = next(i for i, t in enumerate(row) if t.start == at)
+        pad = expand_arm(src, row, head, pad)
+    if op != "return":
+        row = rows[token.line]
+        word = row[row.index(token) + 2] if token.text == "{" else token
+        src.replace(token.start, word.end, op)
+
+    # The old handler covered every initializer and ended with the binding.
+    def fallback(render):
+        declaration = render(at, start).rstrip()
+        handler = render(token.start, end)
+        body = "on fail " + handler + "\n" + pad + declaration
+        return body if arm else "scope\n" + indent(pad + body, "  ")
+
+    src.replace(at, end, fallback)
+
+
 def _exits(src, rows, tokens):
+    fallback = dict(src.trace("fallback"))
     forwarded = _forwarded_editors(src, rows, tokens)
     predicates = {offset: _offset(src, start) for offset, start in src.trace("predicates")}
     actions = defaultdict(set)
@@ -167,6 +209,8 @@ def _exits(src, rows, tokens):
             before = "" if src.text[offset - 1].isspace() else " "
             after = "" if src.text[token.end].isspace() else " "
             src.replace(offset, token.end, before + op + after)
+        elif offset in fallback:
+            _fallback(src, rows, token, op, fallback[offset])
         elif token.text == op:
             continue
         elif token.text == "return" or (token.text == "fail" and op == "yield fail"):

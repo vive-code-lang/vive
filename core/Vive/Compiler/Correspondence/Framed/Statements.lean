@@ -260,7 +260,7 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
   else discard <| valueInto (← resultOperand e) (← writablePlace token.text)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
-    (h : Statement.parse parser words = .ok stmt) : Read Unit := do
+    (h : Statement.parse parser words = .ok stmt) (resume : Read Unit) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
   | .aliases spans =>
@@ -288,8 +288,10 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
         if fresh then bindInitial token (item.ty?.map (← read).calls.nominals.annotation) e
         else Framed.assign token false e *> name token.text
       | none => name token.text
+    resume
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]
+    return
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .leave ok es => authoredExit site ok es
@@ -307,7 +309,9 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     closeTo keep
     Framed.goto site (if quit then stop else next)
 
-def atom (words : Phrase) : Read Unit := do
+  resume
+
+def atom (words : Phrase) (resume : Read Unit := pure ()) : Read Unit := do
   let ctx ← if writtenExit words then authoredContext else syntaxContext
   let some first := words.head? | throw "empty statement"
   if let [op,key] := words then
@@ -315,15 +319,15 @@ def atom (words : Phrase) : Read Unit := do
       let task ← observation (.name key.val)
       effect op.val.toSite "unpack" [task.ticket]
       for src in task.results do effect op.val.toSite "drop" [src]
-      return
+      return ← resume
   match h : Statement.parse ctx words with
   | .error e => throw e
   | .ok stmt =>
-    if ← handleReturn ctx words first.val.toSite stmt h then return
+    if ← handleReturn ctx words first.val.toSite stmt h then return ← resume
     if let .operation op _ := stmt then
       if !op.invokes && words.callOpening then
         if let .ok e := words.read ctx Surface.Frame.valueExpression then
-          if ← applyCall? e none then return
-    stmt.act first.val.toSite ctx words h
+          if ← applyCall? e none then return ← resume
+    stmt.act first.val.toSite ctx words h resume
 
 end Vive.Compiler.Correspondence.Framed

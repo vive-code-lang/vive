@@ -145,6 +145,34 @@ pub fn caller(seed:word):word
         assert observe(fn, 2)[0] == 3
         self.check_framed()
 
+    def test_inline_handler_preserves_successful_bindings(self):
+        issue = """fn issue(n:word) -> item:owner
+  guard n > 0
+  owner.from item n ?
+"""
+        fn = self.export(issue + """fn step(n:word):word => 6 / n
+pub fn caller(n:word):word
+  on fail return 90
+  using item := issue(n)? or return 80
+  x := step(n -% 1)? or return 70
+  guard n > 2
+  let value:word
+  owner.load value item 0 ?
+  return value +% x
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(4)] == [80, 70, 90, 6]
+        self.check_framed()
+
+        fn = self.export(issue + """pub fn caller(n:word):word
+  on fail return 90
+  using on fail item := issue(n)? or return 80
+  guard n > 1
+  drop(item)
+  return n
+""", [WORD])
+        assert [observe(fn, n)[0] for n in range(3)] == [80, 90, 2]
+        self.check_framed()
+
     def test_lexical_scope_without_a_worker(self):
         fn = self.export("""fn issue(n:word) -> item:owner
   owner.from item n ?

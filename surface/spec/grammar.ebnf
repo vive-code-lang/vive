@@ -374,6 +374,7 @@ logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call 
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
                 | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
+logical-fallback = "or", "return", [ logical-body-results ] ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
@@ -385,24 +386,23 @@ logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
 logical-line = "on", "fail", logical-line
+             | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME ), NEWLINE
              | ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
-                 | frame-assignment, [ "or", "return", [ logical-results ] ]
-                 | logical-chain
+                 | frame-assignment | logical-chain
                  | logical-binding | selected-place, ":=", logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-call | frame-call ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
-                 | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME )
                  | ( "return" | "fail" | "yield", [ "fail" ] ), [ logical-body-results ]
                  | "await", CORE-NAME
                  | "break" | "continue"
                  | logical-cleanup
                  | static-binding
                  | static-bytes
-                 | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" ), NEWLINE ;
+                 | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" ), [ logical-fallback ], NEWLINE ;
 logical-control = scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
@@ -449,7 +449,7 @@ arm-pattern = CORE-NAME, place-bindings | logical-label, { "|", logical-label } 
             | outcome, [ ",", outcome ] | "unstarted" | "_" ;
 logical-arm = arm-pattern, "=>", ( logical-line | logical-inline | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 value-match-head = CORE-NAME, [ ":", role-type ], ":=" | frame-place, "=" | "return" | "fail" | "yield" ;
-value-arm = arm-pattern, "=>", ( logical-body-results, NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+value-arm = arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ] ;
 frame-output = [ CORE-NAME, "=" ], logical-value ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
