@@ -187,6 +187,11 @@ methods. Explicit receiver selections still apply in the caller.
 For the import scope, [`stable_type` and `exact_type`](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
 show that a unique short selection binds the provider's nominal identity
 and that changes to unrelated exports leave its lookup unchanged.
+The entry file follows the same rules. A dependency must import an
+entry type to use it. For an ordinary name, [`entryBinding` and
+`shadowedNominal`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
+show how lexical bindings take precedence and how a type parameter
+can shadow the entry type.
 For template literals, [`builtinType` and `literalConversion`](../../proofs/lean/ViveProofs/CoreSyntax/Headers/Frame.lean)
 show that built-in type and numeric conversion names retain their spelling.
 

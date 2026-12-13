@@ -142,7 +142,7 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
   if let some records := scope.records then
     let some count := records[n]? |
       if let some p := n.dropPrefix? TypeExpr.parameterPrefix then
-        throw s!"'{p}' is not in the template's defining scope. Declare '{p}' as a type parameter on this procedure."
+        throw s!"No type named '{p}' in the defining scope. Import it where it is used. Declare '{p}' as a type parameter if the procedure is generic."
       if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
     arity n count ts.length
   return .named n ts

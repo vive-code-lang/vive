@@ -103,6 +103,10 @@ pub fn payload<T>(row:&Row<T>) -> item:&T@row
 
 A published contract retains its producer's nominal types, labels, origins and required authority in a source file or compiled package. Two nominal declarations with the same spelling and representation remain distinct. A type alias preserves the type it names. An identifier resembling a generated worker or type name cannot capture an import or select a private declaration. For name resolution, see [module scope](#vc-012) and [file imports](../../core/spec/SPEC.md#importing-files-modules-and-procedures).
 
+To use a type from the entry file, a dependency MUST import it.
+If `entry.vive` imports `worker` and declares `pub type Count = u16`,
+write `import entry (Count)` in `worker.vive` to use `Count` there.
+
 In an imported family, `invoke parallel right(x,a) | callback(x,b)?`
 can start two different workers named `right`. The first comes from
 the definition. If the caller supplied `right` for `callback`, the

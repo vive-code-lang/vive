@@ -149,6 +149,10 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   let mut names := {}
   let mut exports := {}
   let mut moduleExports := files.moduleExports
+  -- A standalone entry keeps its external names. Share its nominal
+  -- index so other files can distinguish those names from their own.
+  let entry := if files.owners.isEmpty then files.texts.head?.map Prod.fst else none
+  let entryTypes := entry.elim {} fun path => (declarations.getD path {}).nominals
   for (file,src) in files.texts do
     let owner := files.owner file
     let public_ := units.getD owner {}
@@ -162,7 +166,8 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
       let label := if files.moduleExports.contains dep then row.label
         else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
       row.alias.elim paths (fun alias => paths.insert alias label)) {}
-    let types := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
+    let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
+    let types : Surface.Frame.TypeNames := {bindings, entryTypes := if entry == some file then {} else entryTypes}
     names := names.insert file ({toFileExports := {lexical with imports},types,own,published := published.getD file {}} : FileNames)
     exports := exports.insert file public_
     if files.owners.contains file then moduleExports := moduleExports.insert owner public_

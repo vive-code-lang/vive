@@ -19,9 +19,14 @@ def intrinsic (name : String) : Bool :=
 
 def lookup? (s : TypeNames) (name : String) := s.bindings[name]?
 
+/-- A free type cannot name an entry file's unrelated nominal. -/
+def variable? (name : String) : Option String :=
+  if Identifier.valid name true then some (Core.TypeExpr.parameterPrefix ++ name) else none
+
 /-- A descriptor or code family can share the spelling of a built-in type. -/
 def nominal? (s : TypeNames) (name : String) :=
-  (s.lookup? name).filter fun _ => !Core.reservedTypeName name
+  let key := s.lookup? name <|> if !s.entryTypes.isEmpty && s.entryTypes.contains name then variable? name else none
+  key.filter fun _ => !Core.reservedTypeName name
 
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
@@ -81,7 +86,7 @@ def declared? (d : Source.Declaration) : Option String := do
   return if kind == "domain" then name.takeWhile (· != '=') else Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
-  {s with bindings := s.bindings.erase name}
+  {s with bindings := s.bindings.erase name, entryTypes := s.entryTypes.erase name}
 
 def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   if env.isEmpty || !name.contains '<' then return env
@@ -139,10 +144,6 @@ private def atom (env : TypeNames) (name raw : String) : String := Id.run do
 /-- Substitute constructors, leaving place names after @ untouched. -/
 def resolve (env : TypeNames) (ty : String) : String :=
   if env.isEmpty then ty else mapAtoms env env.atom ty
-
-/-- A free variable in a reusable header cannot name a client's nominal type. -/
-def variable? (name : String) : Option String :=
-  if Identifier.valid name true then some (Core.TypeExpr.parameterPrefix ++ name) else none
 
 def captureName (env : TypeNames) (name raw : String) : String :=
   if Core.reservedTypeName name then raw else

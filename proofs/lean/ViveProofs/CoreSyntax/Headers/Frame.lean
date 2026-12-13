@@ -16,6 +16,20 @@ theorem shadowedType (s : TypeNames) (name : String) :
     (s.erase name).lookup? name = none := by
   simp [TypeNames.erase, TypeNames.lookup?]
 
+/-- A bare entry type is accessible through its lexical binding. A
+    missing binding leaves a private variable, even when the names match. -/
+theorem entryBinding (s : TypeNames) (outside : s.entryTypes.contains name)
+    (ordinary : Vive.Core.reservedTypeName name = false) (valid : Vive.Identifier.valid name true) :
+    s.nominal? name = some ((s.lookup? name).getD (Vive.Core.TypeExpr.parameterPrefix ++ name)) := by
+  have active : s.entryTypes.isEmpty = false :=
+    Std.HashMap.isEmpty_eq_false_iff_exists_contains_eq_true.mpr ⟨name,outside⟩
+  cases key : s.lookup? name <;>
+    simp [TypeNames.nominal?,TypeNames.variable?,key,outside,ordinary,valid,active]
+
+theorem shadowedNominal (s : TypeNames) (name : String) :
+    (s.erase name).nominal? name = none := by
+  simp [TypeNames.nominal?,TypeNames.erase,TypeNames.lookup?]
+
 theorem literalConversion {s : Callables} {t : Vive.Surface.Token}
     (owned : s.owner? t.toSite = some owner) (known : s.scopeOf? owner = some scope)
     (numeric : Vive.Core.primitiveConversion t.text) :

@@ -192,6 +192,17 @@ pub fn measured(x:word):word
         error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
         assert error.returncode == 1, error
 
+    provider = work / "firm.vive"
+    provider.write_text("pub fn read(n:Count):word => word(n)\n")
+    client.write_text("""import firm
+pub type Count = u16
+pub fn counted(n:word):word => firm.read(Count(n))?
+""")
+    missing = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert missing.returncode == 1 and "'Count'" in missing.stderr, missing
+    provider.write_text("import linked (Count)\n" + provider.read_text())
+    roundtrip("counted", 257)
+
 
 def typed_path_scopes(work):
     for name, delta, field in [("low", 2, "a"), ("high", 7, "b")]:
@@ -369,7 +380,7 @@ pub fn mix(x:word):word
     for site in ("cell:Mark<Arg>", "step<Arg>", "x:Mark<Arg>"):
         provider.write_text(source.replace(site, site.replace("Arg", "ClientWord")))
         error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
-        assert error.returncode == 1 and "'ClientWord' is not in the template" in error.stderr, error
+        assert error.returncode == 1 and "'ClientWord'" in error.stderr and "defining scope" in error.stderr, error
 
 
 def typed_generated_fields(work):
