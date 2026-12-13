@@ -7,6 +7,7 @@ import Vive.Source.NumericTables
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.LiteralTable
+import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Frame.Interface
 import Vive.Surface.Frame.Nominal
 import Vive.Surface.Frame.VariantCodes
@@ -24,7 +25,9 @@ abbrev Overlays := Std.HashMap Nat Frame.PlaceTypes
 def privateDefaults (defaults : Frame.PlaceTypes) (overlays : Overlays) (line : Nat) : Frame.PlaceTypes :=
   match overlays[line]? with
   | none => defaults
-  | some inferred => {defaults with named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named}
+  | some inferred => {defaults with
+      named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named
+      locals? := some (defaults.locals?.getD defaults.named)}
 
 structure Context extends HeaderBindings where
   file : Option String
@@ -51,6 +54,7 @@ structure Scope where
   codeNames : List Frame.CodeSelection := []
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
+  arithmetic : ArithmeticMode := .checked
   qualifier : String := ""
   receiver? : Option String := none
 
@@ -300,7 +304,9 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
-  let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
+  let h := {h with
+    declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved)
+    codeNames := s.codeNames, arithmetic := s.arithmetic, qualifier := s.qualifier}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
@@ -320,6 +326,10 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if isNamespace slice then
     let (qualifier,receiver?) ← Bodies.namespaceHeader ctx.path r.number slice
     return {s with qualifier, receiver? := receiver?.map ctx.types.resolve}
+  if starts ["arithmetic"] then
+    let some arithmetic := Frame.arithmeticMode? slice
+      | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
+    return {s with arithmetic}
   if LocalNames.starts slice then return s
   if Frame.variantHead slice then return ctx.variant s {header := ctx.line r}
   let product := (RowHead.after? slice "private").getD slice

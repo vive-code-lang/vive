@@ -282,6 +282,18 @@ fn caller(seed) -> low next changed
         assert observe(fn, 3) == (3, 4, 1)
         self.check_framed()
 
+    def test_signature_types_do_not_narrow_locals(self):
+        fn = self.export("""places: word
+signature: tag:u8
+places item:u16
+pub fn caller(n:word) -> value width narrow:word
+  let tag = n
+  let item = 65535
+  return tag, tag + 1, word(item +% 1)
+""", [WORD])
+        assert observe(fn, 65535) == (65535, 65536, 0)
+        self.check_framed()
+
     def test_type_policy(self):
         fn = self.export("""type Count = word
 signature: tag:u8
