@@ -281,6 +281,36 @@ pub fn sum_pair(x:word):word
     assert error.returncode == 1 and "'Unit' is not in the template" in error.stderr, error
 
 
+def typed_closure_scopes(work):
+    provider = work / "firm.vive"
+    provider.write_text("""pub interface Read
+  fn get(self:&Self) -> value:u8
+pub family Declare
+  pub interface Read
+    fn get(self:&Self) -> value:word
+  pub fn own(x:word):word
+    using task:Read := fn
+      return x
+    return task.get()?
+pub fragment Observe(place dst) local task
+  using task:Read := fn
+    return u8.from_bits(dst)
+  dst = word(task.get()?)
+""")
+    client = work / "read.vive"
+    client.write_text("""import firm (Declare, Observe)
+instantiate Declare
+pub fn exercise(x:word):word
+  value := x
+  expand Observe(value)
+  return value +% own(x)?
+""")
+    run_native_and_reference(work, client, "exercise", [(257, 258)])
+    provider.write_text(provider.read_text().replace("interface Read", "interface Other", 1))
+    error = subprocess.run([BIN / "vive", "check", client], capture_output=True, text=True)
+    assert error.returncode == 1 and "unknown interface 'Read'" in error.stderr, error
+
+
 def typed_instance_scopes(work):
     (work / "firm.vive").write_text("""pub record Mark old:word derive copy forget
 fn bump(n:word):word => n +% 1
@@ -659,6 +689,7 @@ if __name__ == '__main__':
         typed_helper_paths(work)
         typed_argument_origins(work)
         typed_generated_fields(work)
+        typed_closure_scopes(work)
         typed_instance_scopes(work)
         typed_interface_paths(work)
         typed_receivers(work)

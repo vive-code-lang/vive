@@ -92,7 +92,7 @@ def Callables.definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   -- declaration in the caller cannot supply a missing literal helper.
   let member := if name.startsWith qualifier then name else qualifier ++ name
   let member := (s.memberTarget? member).getD member
-  if (s.own[member]?).any (fun c => c.origin.file == some owner.file && c.instance? == owner.instance?) then
+  if s.issued member owner then
     return some (s.nominals.call (member ++ t.text.drop name.length))
   let member? := (interfaceTarget? scope.protocols name).bind fun key => scope.procedures[key]?
   let target ← match scope.procedures[name]? <|> member? with

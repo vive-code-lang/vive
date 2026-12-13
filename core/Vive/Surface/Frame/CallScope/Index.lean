@@ -140,7 +140,8 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).join
 
-def module? (s : Callables) (site : Site) := (s.owner? site).map (·.file)
+def issued (s : Callables) (name : String) (owner : ModuleSite) :=
+  (s.own[name]?).any fun c => c.origin.file == some owner.file && c.instance? == owner.instance?
 
 /-- Each token belongs to the template or caller that supplied it.
     A receiver and its method can therefore use different scopes. -/
