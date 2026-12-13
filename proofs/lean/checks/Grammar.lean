@@ -172,6 +172,9 @@ family Probe()
     expand Select(dark, Palette, Dark)
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
+  for name in ["scratch","indexed_sort","view_fold","set"] do
+    let path := s!"../../core/std/{name}.vive"
+    discard <| IO.ofExcept (Grammar.recognize grammar "program" path (← IO.FS.readFile path))
 
   let columns := "codes Event = First Last
 codes Action c lookup action_id by label columns value:u16 label:bytes=.. flags:u8<Event.mask>=0

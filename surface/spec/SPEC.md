@@ -3136,6 +3136,12 @@ A static declaration template can bind the precision in `ambient fn scale_{p} = 
 
 `static for shift in [4,2,1]` instantiates a scoped body for each listed literal or named place. A statement such as `drop key, pair, needle` releases its places in the written order.
 
+A template can use `{name}` for a parameter, result, loan origin, local, loop
+index or branch label. It can also form a name such as `byte_{root}` or
+`{head}{i}`. A name in a fixed array length must resolve to a static value.
+For example, [WithScratch](../../core/std/scratch.vive) declares
+`fixed:Item[capacity] := ..0` and lends the caller a view named `{rows}`.
+
 A static family can use a qualified operation name, such as `buffer.put`, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as `family AnnexB(codec)`, has an indented body of declarations. `instantiate AnnexB(hevc)` emits those declarations in the instantiating module using the same symbol and `{parameter}` substitutions as a static row. Imports expose the families of the named file and those it re-exports. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.
 
 A named family can contain declaration-level `static for` loops. At instantiation, each loop reads its collection from the visible imports and earlier declarations at the use site. A parameter can supply a collection name or a literal list of rows. Range bounds and row values resolve in the enclosing scope before the loop's binders shadow those names. The enclosing bindings resume after the loop. Generated declarations retain their defining file and row, including across imports.

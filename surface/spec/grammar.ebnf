@@ -19,7 +19,8 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-import-member = IDENT, [ "as", IDENT ] ;
+(* Imported aliases and namespace names can be contextual words such as take and view. *)
+import-member = code-name, [ "as", code-name ] ;
 import-source = ( path | STRING ), [ "as", IDENT ] ;
 (* A selection can continue across lines inside its parentheses. *)
 import-members = "(", import-member, { ",", import-member }, ")" ;
@@ -27,7 +28,7 @@ import-item = import-source, [ import-members ] ;
 import-declaration = "import", ( "proc", CORE-NAME | import-item, { ",", import-item } ), NEWLINE
                    | "pub", "import", import-source, import-members, { ",", import-source, import-members }, NEWLINE ;
 method = place-path, [ "as", CORE-NAME ] ;
-namespace-header = "namespace", [ IDENT ] ;
+namespace-header = "namespace", [ code-name | family-name ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
                     | static-code-declaration
@@ -127,7 +128,7 @@ signature-declaration = "signature", [ "edit" ], ":", typed-role, { [ "," ], typ
                       | [ "pub" ], "signature", place-name, [ "cold" ], ( logical-signature | frame-signature ), [ authority ] ;
 typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
-typed-names = CORE-NAME, { CORE-NAME }, ":", role-type ;
+typed-names = name-part, { name-part }, ":", role-type ;
 family-header = [ "pub" ], "family", template-head ;
 literal-table = [ "pub" ], "static", "table", ( IDENT | family-name ),
                 ( NEWLINE, INDENT, literal-table-line, { literal-table-line }, DEDENT
@@ -214,7 +215,7 @@ frame-signature = "(", [ frame-formal, { ",", frame-formal } ], ")", frame-exits
 frame-exits = "ok", frame-arguments, "err", frame-arguments | [ ":", role-type | "->", frame-roles ], [ "!", frame-roles ] ;
 frame-roles = frame-state, { ",", frame-state } | named-outputs ;
 frame-formal = frame-state | [ "take" | "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", role-type ) ;
-frame-slot = CORE-NAME, [ "?" ] ;
+frame-slot = name-part, [ "?" ] ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
@@ -255,7 +256,7 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], callable-header,
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
 input-defaults = default-group, { [ "," ], default-group } ;
-default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", role-type ], "=", declaration-integer ;
+default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", declaration-integer ;
 input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] | input-defaults ;
 parenthesized-inputs = "(", [ input-list ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -264,22 +265,22 @@ logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
 anonymous-exits = ":", role-type, [ logical-refusal ] ;
 (* An arrow always names output places. An anonymous result follows the closing parenthesis. *)
 logical-exits = "->", named-outputs, [ logical-refusal ] | logical-refusal ;
-role-type = place-type, [ "@", place-path, ( "&", place-path | { "|", place-path } ) ] ;
+role-type = place-type, [ "@", role-path, ( "&", role-path | { "|", role-path } ) ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, result-default, { [ "," ], result-default } ;
 result-default = logical-output, "=", declaration-integer ;
 required-output = logical-output, "," | output-names, ":", role-type ;
 logical-output = output-names, [ ":", role-type ] ;
-output-names = place-path, { place-path } ;
+output-names = role-path, { role-path } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-mode = "view" | "edit" | "take" | "val" ;
-logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input ;
+logical-input = logical-group | "&", name-part | [ logical-mode ], opened-input ;
 opened-input = place-selection, [ ":", role-type ] ;
-selected-place = CORE-NAME, place-selector ;
+selected-place = name-part, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 named-input = logical-input | "..", [ CORE-NAME, ":" ], place-path ;
-logical-error = place-path, { place-path }, [ ":", role-type ] ;
-logical-group = [ logical-mode ], CORE-NAME, { CORE-NAME }, [ ":", role-type ] ;
+logical-error = role-path, { role-path }, [ ":", role-type ] ;
+logical-group = [ logical-mode ], name-part, { name-part }, [ ":", role-type ] ;
 logical-statements = ( logical-line | logical-control ), { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
@@ -291,7 +292,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values | destin
                  | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
-destination-names = CORE-NAME, { CORE-NAME } ;
+destination-names = name-part, { name-part } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name | computed-word ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -373,20 +374,20 @@ logical-call = logical-operation, "(", [ frame-value-arguments ], ")" ;
 logical-condition = logical-value | [ "!" ], "try", ( logical-call | frame-call | logical-place-call | "invoke", parallel-call ) ;
 (* A typed group shares one initializer. *)
 logical-binding = destination-names, ":", role-type, ":=", logical-value
-                | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
+                | ( destination-names | name-part, ",", name-part, { ",", name-part } ), ":=", logical-results ;
 logical-fallback = "or", "return", [ logical-body-results ] ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( [ ":", role-type ], ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
-logical-local = ( CORE-NAME | family-name ), { CORE-NAME }, [ ":", role-type ] ;
+logical-local = name-part, { name-part }, [ ":", role-type ] ;
 logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } )
                | "view", CORE-NAME, [ ":", role-type ], ":=", logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
 logical-line = "on", "fail", logical-line
-             | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME ), NEWLINE
+             | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", name-part ), NEWLINE
              | ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | lexical-expression
@@ -402,7 +403,7 @@ logical-line = "on", "fail", logical-line
                  | logical-cleanup
                  | static-binding
                  | static-bytes
-                 | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" ), [ logical-fallback ], NEWLINE ;
+                 | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
 logical-control = scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
@@ -420,19 +421,20 @@ scope = "scope", NEWLINE, INDENT,
 launch = CORE-NAME, ":=", "spawn", logical-call, "?", NEWLINE ;
 foreground = [ destination-names, ":=" ], "foreground", logical-call, "?", NEWLINE ;
 logical-iteration = logical-traversal, [ "where", logical-condition ] ;
-logical-traversal = "for", CORE-NAME, "in", logical-interval
-                  | "for", [ CORE-NAME, "," ], logical-item, "in", ( logical-value | collection-path ), [ "over", logical-interval ]
-                  | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
+logical-traversal = "for", name-part, "in", logical-interval
+                  | "for", [ name-part, "," ], logical-item, "in", ( logical-value | collection-path ), [ "over", logical-interval ]
+                  | "for", [ name-part, "," ], logical-item, logical-item, { logical-item }, "in",
                     collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;
-logical-item = [ "set" | "place" ], ( CORE-NAME | selected-place ) ;
+logical-item = [ "set" | "place" ], ( name-part | selected-place ) ;
 collection-path = [ "&" | "edit" ], frame-place ;
 logical-interval = [ logical-value ], ( ".." | "..=" ), logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
-place-alias = alias-part, "=", alias-path | place-selection ;
-place-selection = alias-path, ( place-selector | ".", alias-part ) ;
-(* In a procedure header the coordinate after any @ is an INT or alias-part. *)
-alias-path = alias-part, { ".", alias-part | "[", frame-index, "]" } ;
-alias-part = CORE-NAME | family-name ;
+place-alias = name-part, "=", alias-path | place-selection ;
+place-selection = alias-path, ( place-selector | ".", name-part ) ;
+(* In a procedure header the coordinate after any @ is an INT or name-part. *)
+alias-path = name-part, { ".", name-part | "[", frame-index, "]" } ;
+(* In an authored template, a parameter can supply all or part of a name. *)
+name-part = CORE-NAME | family-name ;
 indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | selected-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, "]", "as",
@@ -452,19 +454,21 @@ value-match-head = CORE-NAME, [ ":", role-type ], ":=" | frame-place, "=" | "ret
 value-arm = arm-pattern, "=>", ( logical-body-results, [ logical-fallback ], NEWLINE | logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ] ;
 frame-output = [ CORE-NAME, "=" ], logical-value ;
-frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
+frame-successors = "?" | "else", name-part | "->", name-part, { ",", name-part } ;
 
 (* S-FRAME-002. A declaration can name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
 dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
-dimension-atom = INT | code-value | catalog-name, ".", "len" | "(", dimension, ")" ;
+(* A name in a fixed dimension must resolve to a static value. *)
+dimension-atom = INT | name-part | code-value | catalog-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
 place-type-base = integer-type | range-type | object-view
-                | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
+                | role-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
+role-path = name-part, { ".", name-part } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
@@ -474,7 +478,7 @@ anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", permission, { permission } ;
 permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
 empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
-place-field = CORE-NAME, ":", place-type ;
+place-field = name-part, ":", place-type ;
 record-header = [ "opaque" ], [ "mobile" ], "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | [ "mobile" ], "resource", place-name, record-layout, [ anchor ]
               | "host", CORE-NAME ;
