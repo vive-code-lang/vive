@@ -30,6 +30,7 @@ structure Procedure where
   defaultOverrides : List (List Ty) := []
   explainRequirements : Bool := false
   deadlockFree : Bool := false
+  spawn : Bool := false
   deriving Repr
 
 structure ReadableField where

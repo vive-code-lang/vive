@@ -6067,21 +6067,20 @@ An optional optimizer summary can say that an index fits a particular view and w
 #### Declaring spawn authority
 
 <a id="s-effect-001"></a>
-**S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Surface value function MAY put `!{spawn}` or `!{}` between its result contract and body. An explicit annotation contributes an `effects` array to the public API and its canonical fingerprint, including an empty array for `!{}`. Omission leaves the field absent. Unknown or duplicate effects, an annotation on a Core binding, or an annotation on an ordinary bodyless function outside a shared package declaration raise `S_EFFECT`. Malformed punctuation is a syntax error.
-
-A shared callable header supplies its advertised grant to a private forwarding implementation. For `leaf = q.id()`, the header must cover the target’s effects, and callers must cover the header’s effects. Further aliases of `leaf` inherit this public bound. A chain of ordinary forwards uses its target’s advertised grant. [Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean)
+**S-EFFECT-001 — Spawn authority.** A public `fn`, `proc` or method that can launch Vive workers MUST declare `!{spawn}`. Write the bound after the result and refusal clauses, before an expression body or provider binding. For example, in `pub fn pair(take a b:Job) -> x y:Value ! a b !{spawn}`, `! a b` returns the jobs on refusal. The separate `!{spawn}` authorizes launch.
 
 | Declaration | Spawn requirement |
 | --- | --- |
-| Public, no annotation or `!{}` | The body and all transitive calls must be free of spawn requirements. |
-| Public or private, `!{spawn}` | Callers must account for spawn authority even if the current body launches no child. |
-| Private, no annotation | Infer the requirement from the checked call graph. An explicit private annotation sets an upper bound. |
+| Public, no annotation | The declaration grants no spawn authority. |
+| Private, no annotation | Infer authority from the body and the checked call graph. |
+| `!{}` | The body and its callees must require no spawn authority. |
+| `!{spawn}` | Every caller needs spawn authority, even when this implementation never launches. |
 
-A public function MUST declare any spawn authority required transitively. Every originally public declaration MUST retain its explicit or omitted bound across imports and forwarding, including when linking makes its native representation private. Only genuinely private unannotated helpers use private inference. Changing an unrelated private body preserves the selected public API. A body edit uses the parsed body span after the effect annotation.
+A launch in `scope`, `parallel` or a total Core `fork` requires authority. The requirement follows recursive calls, providers with Vive callbacks and method bindings. Selecting a concrete implementation that needs less authority preserves the bound on calls through the method. Calling that implementation directly uses its own contract. A public method that grants no authority cannot bind an implementation that needs it. A missing grant reports `S_EFFECT` at the declaration.
 
-A shared package declaration supplies the callable effect bound, including when the separate implementation is an ordinary function of the same name. For `pub leaf(x:N)->N !{spawn};`, both `implements leaf(x) { return x; }` and `leaf(x:N)->N { return x; }` give callers the declared `!{spawn}` requirement. The ordinary implementation can additionally promise `!{}` for its own body. The checker then rules out task scopes and calls requiring spawn within that body. An implementation that declares `!{spawn}` needs a shared signature that permits it. [Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+Imported and forwarded declarations retain their public bounds. A fixed package promise can shed a spawn requirement. Adding it changes what existing clients are allowed to call. [Core authority rule and proof](../../core/spec/SPEC.md#worker-launch-authority)
 
-The annotation authorizes the source-level interaction. [S-TASK-001](#s-task-001) defines which child executions the value connector admits. Host operations require their own Core grants. The **candidate** general effect system also names finite capabilities such as `alloc`, `io`, `net`, `clock`, `random` and `unsafe`. Its public signatures would declare the full bound, with omission denoting purity. Private effects could be inferred within the bound. Implementations must satisfy the published bound. Progress and external responses require separate guarantees. The proposal leaves dynamic dispatch optional.
+[Worker admission](#vc-008) still checks capture permissions, separation, provider thread safety and joining. Spawn authority says nothing about wait behavior, freedom from deadlock or effects internal to a native provider. Additional source effect names are experimental.
 
 #### Methods and associated types
 
@@ -8242,7 +8241,7 @@ lookup uses the stored declaration and its original source location.
 
 Rows in `signatures` are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. For a value function with a stored implementation header, `declaration` locates the implementation in source and archive queries. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
 
-A nonempty checked effect bound appears as `effects`. A package row reports the admitted contract, including a declared spawn bound even if its implementation never spawns. A monomorphic source query includes the checked requirements of private callees. An empty bound, including that of a pure numeric template, omits `effects` in the compact report. The canonical API distinguishes an absent annotation from an explicitly empty one. Callers must satisfy S-EFFECT-001.
+A declared `!{spawn}` appears as `"effects":["spawn"]` even if the implementation never launches. The compact signature report omits `effects` for other declarations. For a private unannotated function, admission infers any requirement from its body. [S-EFFECT-001](#s-effect-001)
 
 | Selection | Result |
 | --- | --- |

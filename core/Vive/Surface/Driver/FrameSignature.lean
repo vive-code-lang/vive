@@ -117,6 +117,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     file := orig.file.getD "<source>"
     line := orig.number, column := orig.column
     typeParams := c.typeParams
+    effects := if c.frame.spawn? == some true then ["spawn"] else []
     parameters := c.inputs.map fun f =>
       let (name,ty) := slot paths f
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩

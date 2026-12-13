@@ -85,7 +85,12 @@ structure Signature where
   openReceiver? : Option String := none
   /-- Local method name in an explicitly bound provider namespace. -/
   providerMethod? : Option String := none
+  /-- An omitted spawn bound permits inference only in a private declaration. -/
+  spawn? : Option Bool := none
   deriving Repr, Inhabited
+
+def Signature.spawnBound (s : Signature) (isPrivate : Bool) : Option Bool :=
+  if isPrivate then s.spawn? else some (s.spawn?.getD false)
 
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f
