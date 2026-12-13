@@ -28,7 +28,7 @@ theorem remap_ports (spec : MapSpec) (target : String) : mapPorts {spec with map
   have same : ({spec with mapper := target} : MapSpec).inPlace = spec.inPlace := rfl
   cases ip : spec.inPlace <;> simp [MapSpec.procedure,ip,Id.run,same]
 
-def declaredPorts (d : Proc) := if d.floatFamily then ports d else d.byteMap.elim (ports d) mapPorts
+def declaredPorts (d : Proc) := d.byteMap.elim (ports d) mapPorts
 
 def DistinctPorts (d : Proc) := (d.args.map (·.name)).Nodup
 

@@ -2,9 +2,7 @@
 import ViveProofs.CoreSyntax.Policy.Binding.Authority
 
 /-! Closed compiler admission from source text or captured files
-    yields the physical source and the published callable worker.
-    Open floating families have several specialized implementations.
-    The single-worker result applies to other ordinary declarations. -/
+    yields the physical source and the published callable worker. -/
 namespace ViveProofs.CoreSyntax.Policy.Binding
 open Vive.Source (Module Declaration Files)
 open Vive.Core (Proc Checked)
@@ -17,10 +15,7 @@ structure Worker (ms : List Module) (ds : SourceDeclarations) (g : Checked) (m :
   source : Proc
   member : source ∈ ds.program.procs
   authored : AuthoredWorker ms vocabulary m d source
-  selected : Single source → Nonempty (Published ds.program g source)
-
-theorem Worker.concrete (w : Worker ms ds g m d) (mono : w.source.params = []) : Nonempty (Published ds.program g w.source) :=
-  w.selected (.inr mono)
+  selected : Nonempty (Published ds.program g source)
 
 def LinkedFiles (files : Files) (ms : List Module) (ds : SourceDeclarations) (g : Checked) :=
   ∀ path text, (path,text) ∈ files.texts → Textual files path text →
@@ -37,7 +32,7 @@ theorem fromFiles (ok : Vive.Compiler.fromFiles files = .ok g) :
   obtain ⟨m,present,unit,every⟩ := all path text captured format
   refine ⟨m,present,unit,fun d here kind => ?_⟩
   obtain ⟨p,member,origin,w,proof⟩ := every d here kind
-  exact ⟨⟨v,p,member,w,fun s => publish ok_ member (eligible (w:=w) s)⟩,origin,proof⟩
+  exact ⟨⟨v,p,member,w,publish ok_ member (ordinary w)⟩,origin,proof⟩
 
 theorem fromSource (ok : Vive.Compiler.fromSource text = .ok g) (format : File.standalone text) :
     ∃ m ds, Vive.Source.parse text = .ok m ∧ declarations [m] = .ok ds ∧ Vive.Core.check ds.program = .ok g ∧
@@ -51,6 +46,6 @@ theorem fromSource (ok : Vive.Compiler.fromSource text = .ok g) (format : File.s
   rw [File.standalone_parse format] at read
   have fields := CoreSyntax.Linked.procedure_fields direct_ File.Original.none read member kind
   obtain ⟨p,mem,⟨w⟩⟩ := workers m List.mem_cons_self d member kind fields
-  exact ⟨⟨v,p,mem,w,fun s => publish checked mem (eligible (w:=w) s)⟩⟩
+  exact ⟨⟨v,p,mem,w,publish checked mem (ordinary w)⟩⟩
 
 end ViveProofs.CoreSyntax.Policy.Binding

@@ -32,6 +32,12 @@ pub fn exponent64(bits:word):word => exponent(f64.from_bits(bits))?
 pub fn stored_byte(x:i8, start:word):word => stored(x, start)?
 pub fn stored_word(x start:word):word => stored(x, start)?
 
+pub fn rescale<F:float,G:float,T:integer>(raw:word, flag:T):G
+  x := F.from_bits(raw)?
+  if flag == T.min
+    x *= 0.1
+  return G(x)
+
 proc read_encoded<A,B> in small:word large:word bits?:word ok = bits err =
   locals raw:A value:B
   fp.from_bits raw small large ?

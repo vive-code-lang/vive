@@ -12,7 +12,7 @@ private theorem stages (h : Ready d) (run : StagedResults.expand d = .ok q) : Re
   | unchanged => exact h
   | staged =>
     let src := h.context
-    refine ⟨⟨?_,?_,Addresses.move src.labels _⟩,h.regular,h.flat,h.scalar⟩
+    refine ⟨⟨?_,?_,Addresses.move src.labels _⟩,h.regular,h.flat⟩
     · apply src.slots.args.append
       apply src.slots.locals.append
       intro x mem
@@ -31,7 +31,7 @@ private theorem copies (h : Ready d) (run : ValueInputs.copyInputs d ns = .ok q)
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
     right; reserved_word "(value"
   exact ⟨⟨h.context.slots.args.append (h.context.slots.locals.append fresh),h.context.bindings,
-    Addresses.move h.context.labels (fun i => i + ns.length)⟩,h.regular,h.flat,h.scalar⟩
+    Addresses.move h.context.labels (fun i => i + ns.length)⟩,h.regular,h.flat⟩
 
 theorem values (h : Ready d) (run : ValueInputs.expand d = .ok q) : Ready q := by
   obtain ⟨_,stage,more⟩ := ValueInputs.expansion run

@@ -24,7 +24,7 @@ structure Fits (records : List Record) (b : MethodBinding) (m dest : Proc) : Pro
   arity : dest.params.length = b.openArity + b.params.length
   ordinary : dest.isMethod = false
   callable : Callable m dest
-  open_ : b.openArity ≠ 0 → dest.floatFamily = false ∧ dest.byteMap = none ∧ dest.tabulate = none
+  open_ : b.openArity ≠ 0 → dest.byteMap = none ∧ dest.tabulate = none
   formed : ValidTypes records b
   bounds : Satisfies records m (assignments b m dest)
   formals : formals m (assignments b m dest) = formals dest []

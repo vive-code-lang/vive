@@ -21,8 +21,7 @@ def expandInput (rechecking : Bool) (source : Proc) : Result Proc :=
   let d := initialFrame rechecking source
   match d.byteMap with
   | some spec =>
-    if d.floatFamily then pure d
-    else pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
+    pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
   | none => Check.atSource d.location (if rechecking then ValueInputs.recheck d else ValueInputs.expand d)
 
 end Vive.Core.Admission

@@ -29,27 +29,17 @@ private theorem installed (input : All ds) (h : ProcedureScope.bind ds stable = 
   rw [ProcedureScope.installed_shape h member]
   exact input d member
 
-private theorem published (h : Publication scope d q) (data : Coherent d) : Canonical q := by
-  cases h with
-  | ordinary kind eq _ mapping =>
-    have same := public_ports eq
-    unfold Canonical declaredPorts
-    split <;> try rfl
-    cases spec_ : q.byteMap
-    · rfl
-    rename_i spec
-    obtain ⟨v,found,renamed⟩ := mapping _ spec_
-    have layout := (data _ found (Bool.eq_false_iff.mpr kind)).1
-    change mapPorts spec = ports q
-    rw [renamed,remap_ports,←layout]
-    exact same.symm
-  | family kind _ run mem =>
-    have no := Option.not_isSome_iff_eq_none.mp (Working.no_map run)
-    obtain ⟨_,_,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
-    cases run
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-    simp [Canonical,declaredPorts,no]
+private theorem published (h : Publication d q) (data : Coherent d) : Canonical q := by
+  have same := public_ports h.decl
+  unfold Canonical declaredPorts
+  cases spec_ : q.byteMap
+  · rfl
+  rename_i spec
+  obtain ⟨v,found,renamed⟩ := h.mapper _ spec_
+  have layout := (data _ found).1
+  change mapPorts spec = ports q
+  rw [renamed,remap_ports,←layout]
+  exact same.symm
 
 private theorem bound (done : bindBodies p false {} none = .ok unit) (mem : d ∈ unit.source.procs) : Canonical d := by
   obtain ⟨t⟩ := scope_trace done
@@ -64,8 +54,7 @@ private theorem bound (done : bindBodies p false {} none = .ok unit) (mem : d �
 
 private theorem declared (h : Canonical d) : Canonical (declaredContract rs d) := by
   have map_ : (declaredContract rs d).byteMap = d.byteMap := by unfold declaredContract; split <;> rfl
-  have family : (declaredContract rs d).floatFamily = d.floatFamily := by unfold declaredContract; split <;> rfl
-  simpa only [Canonical,declaredPorts,map_,family,declared_ports] using h
+  simpa only [Canonical,declaredPorts,map_,declared_ports] using h
 
 theorem accepted (done : Vive.Core.check src = .ok p) (mem : q ∈ p.procs) : Canonical q.decl := by
   obtain ⟨o,ok⟩ := check_bodies done

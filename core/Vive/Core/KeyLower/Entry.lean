@@ -54,7 +54,6 @@ private theorem clone_shape (run : clone (.build p names key) fallback ⟨root,[
     cases run
     refine ⟨rfl,empty,rfl,rfl,?_⟩
     simp only [declaredPorts,repr,Option.elim_some,remap_ports]
-    rfl
   rename_i absent
   obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run

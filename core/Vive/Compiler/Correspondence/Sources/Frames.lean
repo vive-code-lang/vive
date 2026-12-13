@@ -20,7 +20,6 @@ structure Layouts where
   types : Option (Thunk (Result TypeScope))
   privateVariants : Std.HashMap String (List (List String))
   providers : Thunk (Result (Std.HashMap String Proc))
-  families : List Proc := []
 
 def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
@@ -28,7 +27,7 @@ def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
   let fields := if layouts.fields.isEmpty then [] else ByteFields.visible layouts.fields s.types.bindings.toList
   let s := {s with layouts := layouts.schemas,literals := layouts.literals,byteFields := fields,
-                   families := layouts.families,environment := {s.environment with calls}}
+                   environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let decl ← s.expand file #[]
@@ -65,10 +64,6 @@ where
     let child := {s with enclosing := some (s.declaration,s.signature)
                          declaration := helper, signature := callee.frame, params := sig.params}
     return some child
-
-def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
-  if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
-  else []
 
 namespace LogicalSource
 
@@ -168,7 +163,6 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let logical := h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
-    inst := familyTypes sig target
     expansion := doc.snapshot.expansion
     declaration := h.declaration,environment
     defaults := scope.defaults,imports := scope.imports}

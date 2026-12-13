@@ -42,19 +42,19 @@ def concrete (bs : Bindings) (s : Slot) := {s with ty := s.ty.subst bs}
 
 private theorem mapped (rec : Records p.records) (source : Materialized p proc) (bs : Bindings)
     (args : new.args = proc.decl.args.map (concrete bs)) (locals : Fresh (proc.decl.locals.map (concrete bs)) new.locals)
-    (origin : new.layoutSite = proc.decl.layoutSite) (plain : new.floatFamily = proc.decl.floatFamily) : Ready p.records new := by
-  refine ⟨⟨?_,?_⟩,plain.trans source.ready.2⟩
-  · rw [args,free_map]; exact source.ready.1.1
+    (origin : new.layoutSite = proc.decl.layoutSite) : Located p.records new := by
+  refine ⟨?_,?_⟩
+  · rw [args,free_map]; exact source.ready.1
   obtain ⟨tail,e,ready⟩ := locals
   have same : cells new = (cells proc.decl).map (Cell.subst bs) ++ tail.map cell := by
     simp only [cells,Proc.slots,args,e,List.map_append,List.map_map,Function.comp_def,←List.append_assoc]
     rfl
   rw [origin,same]
-  exact (source.ready.1.2.substitution rec source.types bs).append ready
+  exact (source.ready.2.substitution rec source.types bs).append ready
 
 abbrev Sources (p : Checked) := Records p.records ∧ ∀ q ∈ p.procs, Materialized p q
 
-theorem cloned (run : clone (.build p named key) fallback inst symbol = .ok v) (source : Sources p) : Ready p.records v := by
+theorem cloned (run : clone (.build p named key) fallback inst symbol = .ok v) (source : Sources p) : Located p.records v := by
   unfold clone at run
   obtain ⟨q,hit,run⟩ := bind_ok run
   let d := q.decl
@@ -64,9 +64,9 @@ theorem cloned (run : clone (.build p named key) fallback inst symbol = .ok v) (
   · rename_i native
     obtain ⟨_,_,run⟩ := bind_ok run
     cases run
-    refine ⟨Clean.located ⟨?_,head.native native⟩,head.ready.2⟩
+    refine Clean.located ⟨?_,head.native native⟩
     simp only [free_map]
-    exact head.ready.1.1
+    exact head.ready.1
   simp only [pure_bind] at run
   split at run
   · cases run; exact head.ready
@@ -75,6 +75,6 @@ theorem cloned (run : clone (.build p named key) fallback inst symbol = .ok v) (
   obtain ⟨_,_,_,_,moves⟩ := ViveProofs.Diagnostics.Clone.expand visit_
   have fresh := blocks moves
   cases run
-  exact mapped source.1 head (d.params.zip inst.types) rfl fresh rfl rfl
+  exact mapped source.1 head (d.params.zip inst.types) rfl fresh rfl
 
 end ViveProofs.Typing.Producer.Clones

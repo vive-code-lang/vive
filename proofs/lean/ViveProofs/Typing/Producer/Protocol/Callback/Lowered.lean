@@ -72,9 +72,8 @@ theorem expand (done : Admission.expandInput again d = .ok r) (ok : claim.Holds 
   cases again <;> simp only [Admission.expandInput,Bool.false_eq_true,↓reduceIte] at done
   all_goals
     split at done
-    · split at done
-      · cases done; first | exact ok | exact fresh
-      · rename_i spec _ _; cases done; exact map_spec spec d.name d.origin d.location d.isPrivate true
+    · cases done
+      exact map_spec _ d.name d.origin d.location d.isPrivate true
     first | exact value (of_mapError done) fresh | exact reused (of_mapError done) ok
 
 theorem parallel (ok : claim.Inputs p.procs) (done : parallelProviders p [] = .ok q) : claim.Inputs q.procs := by
@@ -82,7 +81,7 @@ theorem parallel (ok : claim.Inputs p.procs) (done : parallelProviders p [] = .o
   obtain ⟨d,mem,shape⟩ := parallel_origin done _ hit
   cases shape with
   | body eq => rw [eq]; exact ok d mem
-  | forward _ _ _ _ _ _ no _ _ leaf body mode => exact ordinary leaf body no (by rw [mode]; rfl)
+  | forward _ _ _ _ _ no _ _ leaf body mode => exact ordinary leaf body no (by rw [mode]; rfl)
 
 theorem installed (input : claim.Inputs ds) (h : ProcedureScope.bind ds stable = .ok scope) : claim.Inputs scope.procs := by
   rw [(ProcedureScope.bind_lexical h).ordered]

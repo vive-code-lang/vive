@@ -4,15 +4,15 @@ import ViveProofs.Text.Split
 import Vive.Identifier.Distinct
 
 /-! Declaration names introduce distinct parameters. A bound may
-    request a derived key, ordering, an integer or a single float
-    parameter. Ordinary bounds retain the source order. -/
+    request a derived key, ordering, an integer or a floating
+    precision. Bounds retain the source order. -/
 namespace ViveProofs.CoreSyntax.Types
 open Vive.Core
 open Header (bind_iff)
 
 def Bound (b : String) := b = "key" ∨ b = "ord" ∨ b = "integer" ∨ b = "float"
 
-private theorem bound_iff : (b == "float" || (TypeBound.ofName? b).isSome) ↔ Bound b := by
+private theorem bound_iff : (TypeBound.ofName? b).isSome ↔ Bound b := by
   unfold TypeBound.ofName?
   split <;> simp_all [Bound]
 
@@ -65,44 +65,27 @@ def select (pairs : List (String × String)) :=
   pairs.filterMap fun (n,b) => (TypeBound.ofName? b).map (·,n)
 
 def Roles (ps : List (String × String)) (d : ProcedureName) :=
-  d.params = ps.map Prod.fst ∧ d.bounds = select ps ∧
-    d.floatFamily = ps.any (·.2 == "float")
+  d.params = ps.map Prod.fst ∧ d.bounds = select ps
 
 def Declaration (source : String) (d : ProcedureName) :=
-  d.params.Nodup ∧ (d.floatFamily = true → d.params.length = 1) ∧
+  d.params.Nodup ∧
   ∃ args ps, Application source d.name args ∧ Each Parameter args ps ∧ Roles ps d
 
 private theorem params_iff : args.mapM ProcedureName.parameter = .ok ps ↔ Each Parameter args ps := by
   rw [each_iff]
   exact ⟨fun h => h.imp fun _ _ _ e => parameter_iff.mp e,fun h => h.imp fun _ _ _ e => parameter_iff.mpr e⟩
 
-theorem floating (ps : List (String × String)) : ps.any (·.2 == "float") ↔ ∃ n, (n,"float") ∈ ps := by
-  rw [List.any_eq_true]
-  constructor
-  · rintro ⟨⟨n,b⟩,mem,h⟩
-    rw [beq_iff_eq] at h
-    change b = "float" at h
-    exact ⟨n,h ▸ mem⟩
-  · rintro ⟨n,mem⟩; exact ⟨_,mem,rfl⟩
-
 private theorem declared (a : Application src name args) (ps : Each Parameter args binds) :
-    declaredProc src = .ok d ↔ d.name = name ∧ Roles binds d ∧ d.params.Nodup ∧
-      (d.floatFamily = true → d.params.length = 1) := by
+    declaredProc src = .ok d ↔ d.name = name ∧ Roles binds d ∧ d.params.Nodup := by
   simp only [declaredProc,bind_iff,typeApplication_iff.mpr a,Except.ok.injEq,exists_eq_left',
     params_iff.mpr ps,Vive.Identifier.distinct_iff,exists_const]
-  simp only [Bool.and_eq_true,bne_iff_ne,decide_eq_true_eq]
   constructor
   · rintro ⟨uniq,h⟩
-    split at h
-    · cases h
-    · rename_i size
-      cases h
-      exact ⟨rfl,⟨rfl,rfl,rfl⟩,uniq,fun f => Classical.byContradiction fun ne => size ⟨f,ne⟩⟩
+    cases h
+    exact ⟨rfl,⟨rfl,rfl⟩,uniq⟩
   · cases d
-    rintro ⟨rfl,⟨rfl,rfl,rfl⟩,uniq,size⟩
-    have fits : ¬ (binds.any (·.2 == "float") ∧ (binds.map Prod.fst).length ≠ 1) := fun h => h.2 (size h.1)
-    simp only [uniq,fits,if_false,true_and]
-    rfl
+    rintro ⟨rfl,⟨rfl,rfl⟩,uniq⟩
+    exact ⟨uniq,rfl⟩
 
 theorem declaredProc_iff : declaredProc src = .ok d ↔ Declaration src d := by
   constructor
@@ -113,16 +96,16 @@ theorem declaredProc_iff : declaredProc src = .ok d ↔ Declaration src d := by
     obtain ⟨ps,parsed,_⟩ := Result.bind_ok rest
     have a := typeApplication_iff.mp hit
     have params := params_iff.mp parsed
-    obtain ⟨rfl,roles,distinct,float⟩ := (declared a params).mp h
-    exact ⟨distinct,float,args,ps,a,params,roles⟩
-  · rintro ⟨distinct,float,_,_,a,ps,roles⟩
-    exact (declared a ps).mpr ⟨rfl,roles,distinct,float⟩
+    obtain ⟨rfl,roles,distinct⟩ := (declared a params).mp h
+    exact ⟨distinct,args,ps,a,params,roles⟩
+  · rintro ⟨distinct,_,_,a,ps,roles⟩
+    exact (declared a ps).mpr ⟨rfl,roles,distinct⟩
 
-theorem declaredName_iff : declaredName src = .ok (n,params) ↔ Declaration src ⟨n,params,[],false⟩ := by
+theorem declaredName_iff : declaredName src = .ok (n,params) ↔ Declaration src ⟨n,params,[]⟩ := by
   rw [declaredName,bind_iff]
   constructor
-  · rintro ⟨⟨_,_,k,f⟩,ok,end_⟩
-    cases k <;> cases f <;> simp [pure,Except.pure,bind,Except.bind,throw,throwThe] at end_
+  · rintro ⟨⟨_,_,k⟩,ok,end_⟩
+    cases k <;> simp [pure,Except.pure,bind,Except.bind,throw,throwThe] at end_
     obtain ⟨rfl,rfl⟩ := end_
     exact declaredProc_iff.mp ok
   · intro h

@@ -9,38 +9,18 @@ open Vive.Core
 
 open Admission Result
 
-structure Form (d : Proc) : Prop where
-  foreign : Bare d
-  resolved : d.floatFamily = false
+theorem Bare.read (ok : Bare d) : Select.HeaderForm d := by
+  intro leaf
+  rcases ok with h|empty
+  · simp [h] at leaf
+  · simp [Select.Printed,empty.1]
 
-theorem Form.read (ok : Form d) : Select.HeaderForm d := by
-  intro keeps
-  rcases keeps with leaf | ⟨_,floating⟩
-  · rcases ok.foreign with h|empty
-    · simp [h] at leaf
-    · simp [Select.Printed,empty.1]
-  · rw [ok.resolved] at floating
-    contradiction
-
-private theorem floating (raw : Bare d) (ok : Check.floatImplementations scope d = .ok vs) (hit : v ∈ vs) : Form v := by
-  unfold Check.floatImplementations at ok
-  obtain ⟨_,_,more⟩ := bind_ok ok
-  obtain ⟨_,rows,done⟩ := bind_ok more
-  cases done
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp hit
-  refine ⟨?_,rfl⟩
-  rcases raw with leaf|empty
-  · exact .inl leaf
-  rw [empty.1] at rows
-  cases rows; exact .inr ⟨rfl,empty.2⟩
-
-private theorem published (raw : Bare src) (sent : Admission.Publication scope src dst) : Form dst := by
-  cases sent with
-  | ordinary kind decl => rw [decl]; exact ⟨raw,Bool.eq_false_iff.mpr kind⟩
-  | family _ _ ran found => exact floating raw ran found
+private theorem published (raw : Bare src) (sent : Admission.Publication src dst) : Bare dst := by
+  rw [sent.decl]
+  exact raw
 
 theorem original (h : bindBodies p false deps memo = .ok b) (t : ScopeTrace p false deps memo b) (m : d ∈ b.locals) :
-    ∃ src ∈ t.localScope.procs, Admission.Publication b.scope src d := by
+    ∃ src ∈ t.localScope.procs, Admission.Publication src d := by
   have ids := (bound_records h).2.1
   have inside : d ∈ b.source.procs := by rw [ids]; exact List.mem_append_left _ m
   rcases t.declarations _ inside with local_ | imported
@@ -50,7 +30,7 @@ theorem original (h : bindBodies p false deps memo = .ok b) (t : ScopeTrace p fa
     have apart := (List.pairwise_append.mp no).2.2
     exact (apart d.name (List.mem_map.mpr ⟨_,m,rfl⟩) d.name (List.mem_map.mpr ⟨_,imported,rfl⟩) rfl).elim
 
-theorem locals (given : Parsed p) (ok : bindBodies p false deps memo = .ok b) (mem : d ∈ b.locals) : Form d := by
+theorem locals (given : Parsed p) (ok : bindBodies p false deps memo = .ok b) (mem : d ∈ b.locals) : Bare d := by
   obtain ⟨trace⟩ := scope_trace ok
   have start : Parsed {p with procs := trace.expanded} := by
     intro q m

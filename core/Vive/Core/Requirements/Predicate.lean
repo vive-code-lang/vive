@@ -67,6 +67,7 @@ def propertyOf : TypeBound → Property
   | .key => .key
   | .order => .order
   | .integer => .integer
+  | .floating => .floating
 
 def bounds (d : Proc) := d.bounds.map fun (k,n) => (propertyOf k,n)
 

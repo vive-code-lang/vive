@@ -129,14 +129,14 @@ def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option 
 def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
   match shapes.scalar? ty with
   | some (.fp p) => some p.spelling
-  | some (.var n) => shapes.floatParam?.filter (· == n)
+  | some (.var n) => if shapes.floatParam n then some n else none
   | _ => none
 
 /-- Evaluate closed expressions in each precision of the receiving type. -/
 def RecordShapes.floatPrecisions? (shapes : RecordShapes) (ty : String) : Option (List IEEE.Precision) :=
   match shapes.scalar? ty with
   | some (.fp p) => some [p]
-  | some (.var n) => if shapes.floatParam? == some n then some Core.floatFamilyDomain else none
+  | some (.var n) => if shapes.floatParam n then some Core.floatPrecisions else none
   | _ => none
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/

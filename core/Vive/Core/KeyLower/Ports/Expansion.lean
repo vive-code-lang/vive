@@ -11,7 +11,7 @@ open Result
 
 open Check ExclusiveSlices
 
-def Coherent (d : Proc) := ∀ spec, d.byteMap = some spec → d.floatFamily = false →
+def Coherent (d : Proc) := ∀ spec, d.byteMap = some spec →
   ports d = mapPorts spec ∧ (children d).isEmpty
 
 abbrev All (ds : List Proc) := ∀ d ∈ ds, Coherent d
@@ -19,7 +19,7 @@ abbrev All (ds : List Proc) := ∀ d ∈ ds, Coherent d
 theorem Coherent.plain (h : d.byteMap = none) : Coherent d := by simp [Coherent,h]
 
 private theorem mapped (spec : MapSpec) (n o loc : String) (v : Bool) : Coherent (spec.elaborate n o loc v) := by
-  intro other found _
+  intro other found
   have map_ : (spec.elaborate n o loc v).byteMap = some spec := by
     cases ip : spec.inPlace <;> simp [MapSpec.elaborate,MapSpec.procedure,ip,Id.run]
   cases Option.some.inj (map_.symm.trans found)
@@ -30,10 +30,6 @@ theorem expand (done : Admission.expandInput false d = .ok q) : Coherent q := by
   simp only [Admission.expandInput,Bool.false_eq_true,↓reduceIte] at done
   split at done
   · rename_i spec repr
-    split at done
-    · rename_i family
-      cases done
-      simp [Coherent,family]
     cases done
     exact mapped spec d.name d.origin d.location d.isPrivate
   apply Coherent.plain
@@ -45,7 +41,7 @@ theorem parallel (input : All p.procs) (done : parallelProviders p [] = .ok q) :
   obtain ⟨d,mem,shape⟩ := parallel_origin done _ hit
   cases shape with
   | body eq => rw [eq]; exact input d mem
-  | forward _ _ _ _ _ _ _ made =>
+  | forward _ _ _ _ _ _ made =>
     obtain ⟨_,_,_,_,_,rfl⟩ := made
     exact Coherent.plain rfl
 
@@ -61,8 +57,8 @@ private theorem group_ports (run : lowerProc records scope ids edits n pairs bou
     simp only [All,Group.members,List.forall_mem_cons,List.forall_mem_map]
     refine ⟨?_,fun _ _ => Coherent.plain rfl⟩
     rw [inputs.shape]
-    intro s mapped family
-    have empty := List.isEmpty_iff.mp (plain s mapped family).2
+    intro s mapped
+    have empty := List.isEmpty_iff.mp (plain s mapped).2
     have count := layout.count
     simp [empty] at count
 

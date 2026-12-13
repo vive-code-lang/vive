@@ -40,7 +40,6 @@ private theorem body (r : Reference md) (site : File.Interval file hd rows d) (w
 structure Parameters (d : Proc) : Prop where
   values : d.valueInputs = []
   flat : ExclusiveSlices.NoChildren d
-  scalar : d.floatFamily = false
 
 def Complete (g : Grammar.Rules) (hd : Row) (rows : List Row) :=
   Represented g (.ref "storage-proc") (Ebnf.StorageProc.words (written hd) (rows.map written))
@@ -48,7 +47,7 @@ def Complete (g : Grammar.Rules) (hd : Row) (rows : List Row) :=
 theorem complete (r : Reference md) (prefix_ : Ebnf.Ordinary.Prefix d) (site : File.Interval file hd rows d)
     (worker : Linked.AuthoredWorker ms v m d p) (run : Bound.Observed r.rules o p)
     (all : Rows rows) (src : Parameters p) : Complete r.rules hd rows := by
-  have every := admitted run worker site (profile site worker all src.values) src.flat src.scalar
+  have every := admitted run worker site (profile site worker all src.values) src.flat
   have rest := body r site worker all every
   obtain ⟨_,_,start⟩ := head prefix_ site worker
   have begin_ := r.procedureRules.head start

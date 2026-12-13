@@ -15,10 +15,9 @@ structure Profile where
   location : String
   params : List String
   external : Bool
-  family : Bool
 
 def profile (d : Proc) : Profile :=
-  ⟨d.sourceName,d.origin,d.location,d.params,d.nativeLeaf.isSome || d.isMethod,d.floatFamily⟩
+  ⟨d.sourceName,d.origin,d.location,d.params,d.nativeLeaf.isSome || d.isMethod⟩
 
 structure Stage (write : Line → Line → Prop) (src dst : Proc) : Prop where
   header : profile dst = profile src

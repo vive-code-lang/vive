@@ -207,13 +207,11 @@ decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 def RecordShapes.integerParam (shapes : RecordShapes) (name : String) :=
   shapes.procedure?.any (·.bounds.contains (.integer,name))
 
-def RecordShapes.floatParam? (shapes : RecordShapes) : Option String := do
-  let proc ← shapes.procedure?
-  guard proc.floatFamily
-  proc.params.head?
+def RecordShapes.floatParam (shapes : RecordShapes) (name : String) :=
+  shapes.procedure?.any (·.bounds.contains (.floating,name))
 
 private def RecordShapes.scalarParam (shapes : RecordShapes) (name : String) :=
-  shapes.integerParam name || shapes.floatParam? == some name
+  shapes.integerParam name || shapes.floatParam name
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)

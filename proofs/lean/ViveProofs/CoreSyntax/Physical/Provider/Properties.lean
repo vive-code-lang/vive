@@ -32,7 +32,7 @@ namespace Typed
 variable (typed : Typed v f d b p)
 include typed
 
-theorem name : Types.Declaration b.procedure.name ⟨p.name,p.params,p.bounds,p.floatFamily⟩ := by
+theorem name : Types.Declaration b.procedure.name ⟨p.name,p.params,p.bounds⟩ := by
   obtain ⟨_,_,c,_,_,_,_,_,_,rfl⟩ := typed
   exact c.parameters
 

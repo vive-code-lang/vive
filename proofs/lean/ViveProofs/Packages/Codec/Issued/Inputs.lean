@@ -26,9 +26,8 @@ theorem expanded (good : Bare d) (made : Admission.expandInput false d = .ok r) 
     apply value _ (Check.atSource_ok made)
     exact good
   · rename_i spec
-    split at made
-    · cases made; exact good
-    · cases made; exact .inl (mapped spec (name:=d.name) (origin:=d.origin) (loc:=d.location) (priv:=d.isPrivate))
+    cases made
+    exact .inl (mapped spec (name:=d.name) (origin:=d.origin) (loc:=d.location) (priv:=d.isPrivate))
 
 theorem bare (ok : ∀ d ∈ xs, Bare d) (origin : Check.WorkerOrigin xs q) : Bare q := by
   cases origin with

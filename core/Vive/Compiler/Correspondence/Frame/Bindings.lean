@@ -28,17 +28,6 @@ def archivedScope (procs : List Proc) : ProcedureScope :=
 abbrev LinkedScope (input : Checked) :=
   {scope : ProcedureScope // scope = archivedScope input.declarations.procs}
 
-/-- A family header precedes the concrete declarations. Extend the
-    existing indexes with only those headers, in the same order. -/
-def LinkedScope.withFamilies (s : LinkedScope input) (families : List Proc) :
-    {scope // scope = archivedScope (families ++ input.declarations.procs)} :=
-  match families with
-  | [] => s
-  | fs =>
-    let names := fs.foldr prepend ⟨s.val.locals,s.val.publics⟩
-    ⟨{procs := fs ++ s.val.procs,locals := names.locals,publics := names.publics},by
-      simp [names,s.property,archivedScope,List.foldr_append]⟩
-
 /-- Lexical lookup and fixed exits belong to the linked source. SSA calls
     must use the signatures of the selected graph. -/
 structure Bindings (linked graph : Checked) where

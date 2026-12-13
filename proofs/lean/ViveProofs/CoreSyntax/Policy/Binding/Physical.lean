@@ -19,9 +19,6 @@ theorem ordinary (w : AuthoredWorker ms v m d p) : p.byteMap = none ∧ Transpor
     exact ⟨rfl,rfl⟩
   exact flags
 
-theorem eligible {w : AuthoredWorker ms v m d p} (shape : Single p) : Eligible p :=
-  ⟨(ordinary w).1,(ordinary w).2,shape⟩
-
 theorem direct {w : AuthoredWorker ms v m d p} (site : PolicySite w i ln op target args) :
     Transport.Direct site.emitted := by
   obtain ⟨ws,⟨_,eq,_⟩ | ⟨_,eq⟩,_⟩ := site.operands

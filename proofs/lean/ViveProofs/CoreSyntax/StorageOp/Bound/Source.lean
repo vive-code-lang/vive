@@ -13,7 +13,6 @@ structure Ready (d : Proc) : Prop where
   context : Context d
   regular : Regular d
   flat : NoChildren d
-  scalar : d.floatFamily = false
 
 private def profile (q : Proc) := (q.nativeLeaf.isSome || q.isMethod,q.byteMap)
 
@@ -24,7 +23,7 @@ theorem ordinary (w : Linked.Worker v m d p) : Regular p ∧ p.byteMap = none :=
   have e : profile p = (false,none) := same.trans orig
   exact Prod.mk.inj e
 
-theorem worker (w : Linked.AuthoredWorker ms v m d p) (h : NoChildren p) (scalar : p.floatFamily = false) : Ready p :=
-  ⟨Prepared.worker w,(ordinary w.toWorker).1,h,scalar⟩
+theorem worker (w : Linked.AuthoredWorker ms v m d p) (h : NoChildren p) : Ready p :=
+  ⟨Prepared.worker w,(ordinary w.toWorker).1,h⟩
 
 end ViveProofs.CoreSyntax.StorageOp.Bound

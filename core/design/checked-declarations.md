@@ -684,7 +684,8 @@ The checked operation may read the original input until the copy changes.
 If `a` changes before `a < b`, the comparison can use the copy of `a`
 and the incoming value of `b`.
 
-A private `product<T:float>` can appear twice in the selected graph.
+The graph has one worker for each selected tuple of type arguments.
+A `product<T:float>` can appear twice.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision
 from the operands. The `workers.framed` count includes both bodies

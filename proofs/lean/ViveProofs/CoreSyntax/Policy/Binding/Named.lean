@@ -12,15 +12,7 @@ namespace ViveProofs.CoreSyntax.Policy.Binding
 open Vive.Core
 open Transport (Direct Ordinary)
 
-def Single (d : Proc) := d.floatFamily = false ∨ d.params = []
-def Eligible (d : Proc) := d.byteMap = none ∧ Ordinary d ∧ Single d
-
-private theorem single (h : profile dst = profile src) (s : Single src) : Single dst := by
-  have shape := congrArg Profile.family h
-  have args := congrArg Profile.params h
-  change dst.floatFamily = src.floatFamily at shape
-  change dst.params = src.params at args
-  simpa [Single,shape,args] using s
+def Eligible (d : Proc) := d.byteMap = none ∧ Ordinary d
 
 structure Linked (src dst : Proc) where
   caller : Proc
@@ -97,7 +89,7 @@ theorem installed (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ sr
 theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.procs)
     (proc : Eligible d) : ∃ dst ∈ b.source.procs, Nonempty (Linked d dst) := by
   obtain ⟨placed,add,⟨l⟩⟩ := installed t mem proc.1
-  obtain ⟨dst,pub,eq⟩ := t.published placed add (single l.profile proc.2.2)
+  obtain ⟨dst,pub,eq⟩ := t.published placed add
   have final : Kept placed dst := by
     unfold Admission.Preserved at eq
     rw [eq]
@@ -122,7 +114,7 @@ theorem publish (run : Vive.Core.check src = .ok g) (mem : d ∈ src.procs) (eli
   obtain ⟨b,at_,out,_⟩ := compiled.bound
   obtain ⟨trace⟩ := Admission.scope_trace at_
   obtain ⟨dst,present,⟨h⟩⟩ := bound trace mem eligible
-  obtain ⟨target⟩ := workers dst (out ▸ present) (h.ordinary eligible.2.1)
+  obtain ⟨target⟩ := workers dst (out ▸ present) (h.ordinary eligible.2)
   exact ⟨⟨mem,o,compiled,dst,h,target⟩⟩
 
 theorem Published.identity (h : Published raw g d) :

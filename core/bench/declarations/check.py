@@ -41,6 +41,9 @@ def main():
     assert family["params"] == ["T"] and family["finiteDomains"] == {"T": ["f32", "f64"]}
     assert all(s["ty"] == {"kind": "parameter", "name": "T"} for s in family["formals"])
 
+    numeric = by_name(query(CORE / "tests/integration/integers/generic.vive")["procedures"])["rescale"]
+    assert numeric["finiteDomains"] == {"F": ["f32", "f64"], "G": ["f32", "f64"]}
+
     octet = {"kind": "u8"}
     keys = by_name(query(CORE / "std/structural_keys.vive")["procedures"])
     assert by_name(keys["fold_u8"]["formals"])["key"]["ty"] == octet

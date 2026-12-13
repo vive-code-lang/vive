@@ -59,7 +59,6 @@ import Vive.Core.ResultRanges
 import Vive.Core.ByteRanges.NativeWordBounds
 import Vive.Core.ByteRanges.Sorted
 
-import Vive.Core.FloatFamilyProof
 import Vive.Core.Optimize.MaskedRotateProof
 import Vive.Core.StridePhaseBounds
 import Vive.Core.Optimize.ByteScanProof

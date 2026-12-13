@@ -17,26 +17,14 @@ namespace Claim
 
 variable {claim : Claim}
 
-private theorem family (h : Check.floatImplementations s d = .ok ps) (ok : claim.Holds d) : claim.Inputs ps := by
-  obtain ⟨_,_,h⟩ := bind_ok h
-  obtain ⟨_,_,h⟩ := bind_ok h
-  cases h
-  intro q mem
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-  exact mapped ok _ _ (fun _=>rfl) (fun _=>rfl)
-
-private theorem published (p : Publication scope u v) (ok : claim.Holds u) : claim.Holds v := by
-  cases p with
-  | ordinary _ decl absent =>
-    refine move ok ?_ ?_
-    · intro p leaf
-      have same := congrArg Proc.nativeLeaf decl
-      change v.nativeLeaf = u.nativeLeaf at same
-      exact absent (p (Claim.same same.symm leaf))
-    intro h
-    rw [decl]
-    exact h
-  | family _ _ emit mem => exact family emit ok _ mem
+private theorem published (sent : Publication u v) (ok : claim.Holds u) : claim.Holds v := by
+  refine move ok ?_ ?_
+  · intro p leaf
+    have same : v.nativeLeaf = u.nativeLeaf := by rw [sent.decl]
+    exact sent.callback (p (Claim.same same.symm leaf))
+  intro h
+  rw [sent.decl]
+  exact h
 
 private theorem lowered (done : Admission.lowerSlices again p [] {} none = .ok (l,w,a,r)) (valid : claim.Inputs p.procs) :
     claim.Inputs l.procs := by

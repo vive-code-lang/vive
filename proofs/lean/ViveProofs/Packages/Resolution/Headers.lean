@@ -54,25 +54,12 @@ theorem retained_parameters {o : Origin} (ok : o.Produces raw mode excludes p)
   have eq : decl.name = u.name := same.1.trans (key.trans name.symm)
   have well := ProcedureScope.bind_wellNamed scope.bind
   obtain ⟨parent,mparent,issued⟩ := scope.owned md
-  cases issued with
-  | ordinary _ shape =>
-    have atName : parent.name = u.name := by rw [shape] at eq; exact eq
-    have first := findDecl?_named well.unique mparent
-    rw [atName,findDecl?_named well.unique member] at first
-    rw [shape] at same
-    change _ ∧ parent.params = q.decl.params at same
-    rw [←same.2,←Option.some.inj first,ps]
-  | family _ _ made chosen =>
-    obtain ⟨_,_,_,_,rfl,a,c⟩ := FloatFamilies.materialized _ _ _ made
-    have m := well.reserved _ (List.mem_map_of_mem (f := Proc.name) member)
-    have fresh := fresh_widths made
-    have s : scope.localScope = b.scope := Except.ok.inj scope.attach
-    rw [←s] at fresh
-    rw [←eq] at m
-    simp only [List.mem_cons,List.not_mem_nil,or_false] at chosen
-    rcases chosen with rfl|rfl
-    · exact (fresh .binary32 (a.instanceName ▸ m)).elim
-    · exact (fresh .binary64 (c.instanceName ▸ m)).elim
+  have atName : parent.name = u.name := by rw [issued.decl] at eq; exact eq
+  have first := findDecl?_named well.unique mparent
+  rw [atName,findDecl?_named well.unique member] at first
+  rw [issued.decl] at same
+  change _ ∧ parent.params = q.decl.params at same
+  rw [←same.2,←Option.some.inj first,ps]
 
 private theorem tuple (hit : methods.target? n ts = some dest) : Published methods n (.tuple ts dest) := by
   unfold MethodTable.target? at hit

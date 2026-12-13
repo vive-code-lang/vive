@@ -55,7 +55,6 @@ def core (d : Proc) : Wire.Object.Fields :=
 
 def options (d : Proc) (logical : Option Json) : Rows := [
   ("protocol",if d.capabilities.used then some (toJson d.capabilities) else none),
-  ("floatFamily",if d.floatFamily then some (toJson true) else none),
   ("method",if d.isMethod then some (toJson true) else none),
   ("interface",d.interfaceMember.map toJson),
   ("windows",if !d.childWindows.isEmpty then some (toJson d.childWindows) else none),

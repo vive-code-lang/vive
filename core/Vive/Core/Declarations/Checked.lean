@@ -28,7 +28,7 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
     deadlockFree := d.deadlockFree
     spawn := d.spawn? == some true
     defaultOverrides := (binding.filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
-    floatParam? := if d.floatFamily then d.params.head? else none
+    floatParams := d.params.filter fun n => d.bounds.contains (.floating,n) || unconditional .floating n
     methodBindings? := if d.isMethod then binding.map fun b => b.targets.reverse.map (·.1) else none
     interfaceMember? := d.interfaceMember
     methodFamilies? := do

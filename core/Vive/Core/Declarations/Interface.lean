@@ -20,7 +20,7 @@ structure Procedure where
   keyParams : List String
   orderParams : List String
   formals : List Formal
-  floatParam? : Option String := none
+  floatParams : List String := []
   /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
   methodBindings? : Option (List (List Ty)) := none
   interfaceMember? : Option IR.InterfaceMember := none

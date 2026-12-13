@@ -89,7 +89,7 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
   if d.callback.isSome && !d.foreignMode.borrowsBytes then
     throw "a scoped callback requires a noescape provider"
   if d.foreignMode == .transport then
-    unless declaration && !d.floatFamily && transportShape d do
+    unless declaration && transportShape d do
       throw "descriptor transfer requires words and whole buffers with one common element type"
   else if d.foreignMode.borrowsBytes then
     unless declaration && (d.params.isEmpty || d.callback.isSome) do

@@ -54,7 +54,7 @@ def checkOwner (names : Thunk (RecordIndex records)) (b : MethodBinding) (m : Pr
     else unless m.origin == b.origin do
       throw s!"only the defining module of '{m.name}' may bind a primitive receiver"
   else
-    unless !m.params.isEmpty && !m.floatFamily && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
+    unless !m.params.isEmpty && m.nativeLeaf.isNone && m.byteMap.isNone && m.tabulate.isNone do
       throw s!"'{b.method}' is not an ordinary generic procedure"
     unless m.origin == b.origin do throw s!"only the defining module of '{b.method}' may specialize it"
 
@@ -77,7 +77,7 @@ def checkTarget (names : Thunk (RecordIndex records)) (b : MethodBinding) (m des
     if family then throw "implementation parameters must match those of its target"
     if b.openArity == 0 then throw "a binding must select an ordinary concrete procedure"
     throw "a receiver binding needs one implementation parameter per open argument"
-  if b.openArity != 0 && (dest.floatFamily || dest.byteMap.isSome || dest.tabulate.isSome) then
+  if b.openArity != 0 && (dest.byteMap.isSome || dest.tabulate.isSome) then
     throw "a receiver binding must select an ordinary generic procedure"
   let bindings := assignments b m dest
   b.types.forM (Check.validType (fun n => names.get.val n) b.params false)

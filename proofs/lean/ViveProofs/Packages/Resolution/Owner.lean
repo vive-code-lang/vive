@@ -14,7 +14,7 @@ def CanBind (records : List Record) (b : MethodBinding) (m : Proc) :=
     | some _ => m.origin = b.origin
     | none => False
   else
-    m.params ≠ [] ∧ m.floatFamily = false ∧ m.nativeLeaf = none ∧ m.byteMap = none ∧
+    m.params ≠ [] ∧ m.nativeLeaf = none ∧ m.byteMap = none ∧
     m.tabulate = none ∧ m.origin = b.origin
 
 private theorem test (g : Bool) (f : Result α) (err : String) :

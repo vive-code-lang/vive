@@ -10,14 +10,14 @@ open Vive.Core Check Result
 open Diagnostics.Signatures (map_opcodes mapOpcodes)
 open ValueInputs
 
-def Issuable (d : Proc) := d.floatFamily = false ∧ (d.nativeLeaf.isSome ∨ Grounded d)
+def Issuable (d : Proc) := d.nativeLeaf.isSome ∨ Grounded d
 def Batch (ds : List Proc) := ∀ d ∈ ds, Issuable d
 
 private theorem unstaged (ok : Issuable d) (run : StagedResults.expand d = .ok out) : out = d := by
   cases StagedResults.origin run with
   | unchanged => rfl
   | staged checked _ first =>
-    rcases ok.2 with native|ordinary
+    rcases ok with native|ordinary
     · simp [checked] at native
     obtain ⟨row,hit,words⟩ := Option.map_eq_some'.mp first
     change row.words = ["stage","results"] at words
@@ -27,8 +27,7 @@ private theorem unstaged (ok : Issuable d) (run : StagedResults.expand d = .ok o
 
 theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable out := by
   obtain ⟨_,_,_,rfl⟩ := copy_origin run
-  refine ⟨ok.1,?_⟩
-  rcases ok.2 with native|ordinary
+  rcases ok with native|ordinary
   · exact .inl native
   right
   apply ordinary.lift
@@ -52,20 +51,17 @@ theorem recheckInputs (ok : Issuable d) (run : ValueInputs.recheck d = .ok out) 
 
 private theorem ordinary_map (spec : MapSpec) (d : Proc) :
     Issuable {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} := by
-  refine ⟨?_,.inr ?_⟩
-  · unfold MapSpec.elaborate MapSpec.procedure
-    simp only [Id.run,pure,bind,Id.instMonad]
-    rfl
+  right
   intro row mem
   apply Ground.plain
   have disjoint : ∀ s ∈ mapOpcodes, s ∉ heads := by decide
   exact disjoint _ (map_opcodes spec d.name d.origin d.location d.isPrivate mem)
 
-theorem expanded (flags : d.floatFamily = false ∧ Draft d) (run : Admission.expandInput true d = .ok e) : Issuable e := by
-  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte,flags.1,Bool.false_eq_true] at run
+theorem expanded (flags : Draft d) (run : Admission.expandInput true d = .ok e) : Issuable e := by
+  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte] at run
   cases h : d.byteMap <;> rw [h] at run
   · apply recheckInputs _ (of_mapError run)
-    exact ⟨flags.1,flags.2.imp_right (fun v => v.resolve_left (by simp [h]))⟩
+    exact flags.imp_right (fun v => v.resolve_left (by simp [h]))
   cases run
   exact ordinary_map _ _
 
@@ -95,19 +91,19 @@ private theorem retargeted (written : Check.Retargeted row) : Fresh row := by
 private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .ok q) : Batch q.procs := by
   intro dst mem
   obtain ⟨d,base,role⟩ := parallel_origin run dst mem
-  obtain ⟨fixed,ok⟩ := src _ base
+  have ok := src _ base
   cases role with
   | body eq rows =>
     rw [eq]
-    refine ⟨fixed,ok.imp_right ?_⟩
+    refine ok.imp_right ?_
     intro live
     refine live.lift (fun _ m => m) ?_
     intro x at_
     obtain same|fresh := rows _ at_
     · exact .inl same
     exact .inr (retargeted fresh)
-  | forward _ _ _ _ kind _ _ made =>
-    refine ⟨kind,.inr ?_⟩
+  | forward _ _ _ _ _ _ made =>
+    right
     intro x where_
     apply Ground.plain
     have found := List.contains_iff_mem.mp (List.all_eq_true.mp made.commands _ (Array.mem_toList.mpr where_))
@@ -115,21 +111,18 @@ private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .
     exact not_ _ found
 
 private theorem named (clear : Issuable d) : Issuable {d with name := n} :=
-  ⟨clear.1,clear.2.imp_right (fun ready => ready.same rfl rfl)⟩
+  clear.imp_right (fun ready => ready.same rfl rfl)
 
-private theorem published (clear : Issuable src) (change : Admission.Publication s src dst) : Issuable dst := by
-  cases change with
-  | ordinary _ eq =>
-    rw [eq]
-    exact ⟨clear.1,clear.2.imp_right (fun ready => ready.same rfl rfl)⟩
-  | family kind _ _ _ => rw [clear.1] at kind; contradiction
+private theorem published (clear : Issuable src) (change : Admission.Publication src dst) : Issuable dst := by
+  rw [change.decl]
+  exact clear.imp_right (fun ready => ready.same rfl rfl)
 
 theorem bound (done : Admission.bindBodies p true {} none = .ok unit) (initial : Seeds p) : Batch unit.source.procs := by
   obtain ⟨t⟩ := Admission.scope_trace done
   have ok : Batch t.expanded := by
     intro q hit
     obtain ⟨d,mem,read⟩ := mapM_produced t.expand hit
-    exact expanded ⟨(initial d mem).1,(initial d mem).2.1⟩ read
+    exact expanded (initial d mem).1 read
   have bind_ := t.bind
   rw [t.rechecked.1] at bind_
   have ready := parallel ok t.providers

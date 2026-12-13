@@ -60,27 +60,11 @@ theorem bound (tr : ScopeTrace p false deps (some memo) b) (mem : d ∈ tr.local
   simp [Private,ProcedureScope.assignName,h]
   exact .inr (.inr (.inl (.head _)))
 
-private theorem floating (ok : Check.floatImplementations scope d = .ok xs) (mem : v ∈ xs) : Private v := by
-  obtain ⟨_,first,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  cases ok
-  obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
-  have input := of_mapError (show Except.mapError _ _ = .ok _ from first)
-  obtain ⟨_,_,input⟩ := bind_ok input
-  have priv : d.isPrivate := by
-    cases h : d.isPrivate
-    · simp [h,throw] at input;cases input
-    · rfl
-  simp [Private,priv,Proc.floatInstanceName]
-
 theorem local_names (ok : bindBodies p false deps (some memo) = .ok b) (mem : d ∈ b.locals) :
     Assigned p.procs d := by
   obtain ⟨tr⟩ := scope_trace ok
   obtain ⟨src,member,issued⟩ := Codec.Issued.original ok tr mem
-  cases issued with
-  | ordinary _ h =>
-    have old := bound tr member
-    rw [h]; exact old
-  | family _ _ pass got => exact .inl (floating pass got)
+  rw [issued.decl]
+  exact bound tr member
 
 end ViveProofs.Packages.Publication.Naming

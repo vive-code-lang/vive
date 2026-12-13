@@ -25,7 +25,6 @@ def frame (d : Core.Proc) (logical : Option Json) : Json :=
   let row := Json.mkObj [("parameters",toJson d.params),("slots",toJson (d.args.map slot)),
     ("entry",toJson ((d.args.filter (·.live)).map (·.name))),("success",toJson d.yes),("refusal",toJson d.no)]
   let row := if d.capabilities.used then row.setObjVal! "protocol" (toJson d.capabilities) else row
-  let row := if d.floatFamily then row.setObjVal! "floatFamily" (toJson true) else row
   let row := if d.isMethod then row.setObjVal! "method" (toJson true) else row
   let row := if let some m := d.interfaceMember then row.setObjVal! "interface" (toJson m) else row
   let row := if !d.childWindows.isEmpty then row.setObjVal! "windows" (toJson d.childWindows) else row

@@ -21,13 +21,11 @@ theorem Source.of_check (ok : Vive.Core.check src = .ok p) : Source p := by
   obtain ⟨_,made⟩ := check_bodies ok
   exact ⟨Check.Homes.accepted ok,fun _ mem => ⟨reifiable made mem,Working.accepted ok mem⟩⟩
 
-def Seeds (p : Program) := ∀ d ∈ p.procs, d.floatFamily = false ∧ Draft d ∧ Working.Registered d
+def Seeds (p : Program) := ∀ d ∈ p.procs, Draft d ∧ Working.Registered d
 
 theorem built (ok : Source p) (lib : req = [] ∨ Library)
     (made : ConcreteImage.build p name all req = .ok image) : Seeds image.program := by
-  have ready := Images.built made ok.1 (lib.imp_right Library.headers)
   intro d mem
-  refine ⟨(ready _ mem).2,?_⟩
   obtain ⟨_,body,run⟩ := bind_ok made
   obtain ⟨_,helpers,run⟩ := bind_ok run
   cases run

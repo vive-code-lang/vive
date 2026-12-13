@@ -107,12 +107,8 @@ def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option 
             return receiver :: family.types args
   inferredCallTypes callee.sourceName callee.params bindings
 
-/-- Find the concrete declaration selected by a fixed binding or a
-    float-family application. Other calls keep their lexical header. -/
+/-- A fixed binding selects a body. Other calls keep their lexical header. -/
 def Check.specialization (methods : MethodLookup) (d : Proc) (types : List Ty) : Result (Option String) := do
-  if d.floatFamily then
-    let [Ty.fp precision] := types | throw s!"'{d.name}' requires one concrete f32 or f64 argument"
-    return some (d.floatInstanceName precision)
   if d.isMethod || !d.params.isEmpty then return methods.target? d.name types
   return none
 

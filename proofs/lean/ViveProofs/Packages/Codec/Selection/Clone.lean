@@ -36,14 +36,12 @@ theorem visit (same : ∀ xs line i rest, g xs (text line) i rest = f xs line i 
     existing non-native body. Its canonical loop is regenerated there. -/
 def template (d : Proc) : Proc :=
   if d.nativeLeaf.isSome then d
-  else if d.byteMap.isSome && !d.floatFamily then procedure d else d
+  else if d.byteMap.isSome then procedure d else d
 
 def Printed (d : Proc) := d.body.map text = d.body
 
-/-- A native declaration or a deferred floating family with a map
-    keeps its source body through both cloning and template expansion. -/
-def KeepsBody (d : Proc) := d.nativeLeaf.isSome ∨ d.byteMap.isSome ∧ d.floatFamily
-def HeaderForm (d : Proc) := KeepsBody d → Printed d
+/-- Native providers keep their original bodies in a cloned image. -/
+def HeaderForm (d : Proc) := d.nativeLeaf.isSome → Printed d
 
 def Headers (p : Checked) := ∀ name q, p.procedure name = .ok q → HeaderForm q.decl
 
@@ -66,15 +64,12 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
     have shape : (worker q).decl.byteMap = q.decl.byteMap := rfl
     simp only [ok_bind,visible,shape]
     by_cases ext : q.decl.nativeLeaf.isSome
-    · simp only [ext,↓reduceIte,ident,(tokens _ _ hit (.inl ext)).exact,map_then,pure_map,template]
+    · simp only [ext,↓reduceIte,ident,(tokens _ _ hit ext).exact,map_then,pure_map,template]
       rfl
     · simp only [if_neg ext,pure_bind]
       cases at_ : q.decl.byteMap with
       | some spec =>
-        have has : q.decl.byteMap.isSome := by rw [at_];rfl
-        by_cases family : q.decl.floatFamily
-        · simp [ident,(tokens _ _ hit (.inr ⟨has,family⟩)).exact,template,family,ext,pure_map,at_] <;> rfl
-        · simp [ident,template,ext,family,procedure,pure_map,at_] <;> rfl
+        simp [ident,template,ext,procedure,pure_map,at_] <;> rfl
       | none =>
         have loop (bindings) := visit (d:=q.decl) (bs:=bindings)
           (f:=reifyInstruction (.build p named key) (ValueInputs.bodyScope q.decl) bindings)

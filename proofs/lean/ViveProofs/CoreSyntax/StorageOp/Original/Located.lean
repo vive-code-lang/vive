@@ -48,7 +48,7 @@ theorem interval (site : File.Interval file hd rows d) (w : Linked.AuthoredWorke
 
 theorem admitted (proof : Bound.Observed g o p) (w : Linked.AuthoredWorker ms v m d p)
     (site : File.Interval file hd rows d) (profile : Profile p)
-    (flat : Vive.Core.ExclusiveSlices.NoChildren p) (scalar : p.floatFamily = false) : Commands g rows :=
-  interval site w (observed proof profile (Bound.ordinary w.toWorker).2 flat scalar)
+    (flat : Vive.Core.ExclusiveSlices.NoChildren p) : Commands g rows :=
+  interval site w (observed proof profile (Bound.ordinary w.toWorker).2 flat)
 
 end ViveProofs.CoreSyntax.StorageOp.Original

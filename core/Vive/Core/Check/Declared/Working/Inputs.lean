@@ -78,11 +78,10 @@ theorem generated (done : addGenerated d names = .ok q) (ok : Registered d) : Re
     exact (more _ (.inr new)).name
   rw [args]; exact ok (List.mem_append_right _ old)
 
-/-- Byte maps on a float family are rejected during publication. -/
 def Initial (recheck : Bool) (d : Proc) :=
-  (if recheck then Registered d else Twins d) ∨ (d.floatFamily ∧ d.byteMap.isSome)
+  if recheck then Registered d else Twins d
 
-theorem Initial.promote (h : Initial false d) : Initial true d := h.imp_left Twins.registered
+theorem Initial.promote (h : Initial false d) : Initial true d := Twins.registered h
 
 theorem Initial.plain (values : d.valueInputs = []) (staged : d.stagedResults = []) : Initial mode d := by
   cases mode <;> simp [Initial,Twins,Registered,values,staged]
@@ -90,20 +89,15 @@ theorem Initial.plain (values : d.valueInputs = []) (staged : d.stagedResults = 
 theorem expand {recheck : Bool} (done : Admission.expandInput recheck d = .ok r) (ok : recheck → Registered d) : Initial recheck r := by
   let q := Admission.initialFrame recheck d
   change (match q.byteMap with
-    | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
+    | some spec => pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
     | none => atSource q.location (if recheck then ValueInputs.recheck q else ValueInputs.expand q)) = Except.ok r at done
   split at done
-  · rename_i spec map_
-    split at done
-    · rename_i family
-      rw [←Except.ok.inj done]
-      exact .inr ⟨family,by simp [map_]⟩
-    rw [←Except.ok.inj done]
+  · rw [←Except.ok.inj done]
     exact Initial.plain rfl rfl
   have read := of_mapError done
   cases recheck
-  · exact .inl (fresh rfl read)
-  exact .inl (checked read (ok rfl))
+  · exact fresh rfl read
+  exact checked read (ok rfl)
 
 abbrev All (mode : Bool) (ds : List Proc) := ∀ d ∈ ds, Initial mode d
 
@@ -112,7 +106,7 @@ theorem parallel (input : All mode p.procs) (done : parallelProviders p [] = .ok
   obtain ⟨d,mem,shape⟩ := parallel_origin done _ hit
   cases shape with
   | body eq => rw [eq]; exact input d mem
-  | forward _ _ _ _ _ _ _ _ empty => exact Initial.plain empty.1 empty.2
+  | forward _ _ _ _ _ _ _ empty => exact Initial.plain empty.1 empty.2
 
 theorem installed (input : All true ds) (h : ProcedureScope.bind ds stable = .ok scope) : All true scope.procs := by
   rw [(ProcedureScope.bind_lexical h).ordered]

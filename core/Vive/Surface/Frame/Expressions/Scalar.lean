@@ -287,11 +287,11 @@ def cellOffset (site : Site) (width : Nat) (ordinal : String) : Compile String :
 
 def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
     (bits : String) (dest : Option String) (expected : Option String := none) : Compile String :=
-  scalarResult site ty dest expected fun dst =>
-    match repr with
-    | .fp p => emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
-    | .word => emit site ["set",dst,bits]
-    | _ => do
+  scalarResult site ty dest expected fun dst => do
+    if ← isFloatType ty then
+      emit site (["fp.from_bits",dst,bits] ++ if repr == .fp .binary64 then [] else ["?"])
+    else if repr == .word then emit site ["set",dst,bits]
+    else
       let value ← if bits.isNat then assignSlot site (some (← freshWord)) bits else pure bits
       emit site ["int.bits",dst,value]
 

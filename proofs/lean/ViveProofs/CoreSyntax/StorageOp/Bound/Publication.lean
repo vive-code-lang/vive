@@ -14,7 +14,7 @@ structure Published (d q : Proc) : Prop where
 
 theorem Published.ready (p : Published d q) (h : Ready d) : Ready q := by
   rw [p.shape]
-  exact ⟨⟨h.context.slots,h.context.bindings,h.context.labels⟩,h.regular,h.flat,h.scalar⟩
+  exact ⟨⟨h.context.slots,h.context.bindings,h.context.labels⟩,h.regular,h.flat⟩
 
 private theorem Same.published (same : Same d q) : Published d q :=
   ⟨by rw [same.shape],same.fixed⟩
@@ -42,7 +42,7 @@ theorem published (t : ScopeTrace p false {} none b) (mem : d ∈ p.procs) (src 
     rw [(ProcedureScope.bind_lexical t.bind).ordered]
     exact List.mem_map_of_mem k
   have renamed := (a.trans z).published.renamed (ProcedureScope.installed_shape t.bind k)
-  obtain ⟨q,hit,concrete⟩ := t.published worker inScope (.inl (renamed.ready ready).scalar)
+  obtain ⟨q,hit,concrete⟩ := t.published worker inScope
   have chosen := renamed.retained concrete
   exact ⟨q,hit,⟨e,run,chosen⟩,chosen.ready ready⟩
 

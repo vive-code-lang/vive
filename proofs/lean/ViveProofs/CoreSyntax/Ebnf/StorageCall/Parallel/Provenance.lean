@@ -10,7 +10,7 @@ open Vive.Frontend (parallelInputs)
 open Vive.Source (statement)
 open Vive.Frontend (locatedLine)
 open CoreSyntax.Linked (AuthoredWorker)
-open Policy.Binding (Published Selector Single)
+open Policy.Binding (Published Selector)
 open Vive.Core.Parallel.Grant (requested)
 
 structure Origin (src : Policy.Binding.Worker ms ds g m d) (p : Published ds.program g src.source)
@@ -39,12 +39,12 @@ theorem original {i : Nat} (src : Policy.Binding.Worker ms ds g m d)
   obtain ⟨issue⟩ := (rev.given pos given).issued p sent
   exact ⟨⟨line,hit,addr,sent,issue⟩⟩
 
-theorem selected (src : Policy.Binding.Worker ms ds g m d) (single : Single src.source) :
+theorem selected (src : Policy.Binding.Worker ms ds g m d) :
     ∃ p : Published ds.program g src.source, ∀ (i : Nat) (ln : Vive.Source.Line) (w : Pair),
       d.body[i]? = some ln → (statement ln.words).2 = "parallel" :: w.words → Layout w.words w →
       Unchanged (src.vocabulary.byteFields src.authored.input) w →
       ∃ gate, ∀ pos : Position, Nonempty (Origin src p ln i (gate+pos.index) (pos.input w)) := by
-  obtain ⟨p⟩ := src.selected single
+  obtain ⟨p⟩ := src.selected
   exact ⟨p,fun _ _ _ => original src p⟩
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel

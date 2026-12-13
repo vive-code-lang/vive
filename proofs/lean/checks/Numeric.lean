@@ -30,7 +30,6 @@ run_cmd
   let mut count := 0
   let mut actions := 0
   for (path, roots) in [
-      ("core/bench/declarations/finite-float.vive", ["biquad_mix@f32", "biquad_mix@f64"]),
       ("core/bench/ieee/sqrt.vive", ["root32", "root64"]),
       ("core/bench/scalar-inputs/inputs.vive", ["twice", "read_bits"]),
       ("core/design/ieee/consumers/number.vive", ["number_positive", "number_float"]),
@@ -44,6 +43,18 @@ run_cmd
         let some _ := cert.issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
       count := count + 1
       actions := actions + cert.issued.image.source.actions.length
+  let mix ← Vive.Source.load "../../core/bench/declarations/finite-float.vive"
+  for width in Vive.Core.floatPrecisions do
+    let name := "biquad_" ++ width.spelling ++ "_mix"
+    let group ← IO.ofExcept (ViveProofs.Renderer.Floating.Group.certifyFile mix name)
+    let graph := group.translation.selected.graph
+    let some worker := graph.procs.find? (·.decl.sourceName == "biquad_mix")
+      | throwError "missing selected biquad_mix worker for {name}"
+    let issued ← IO.ofExcept (Vive.Core.Native.FloatingC.inspect graph group.lowering worker.decl.name)
+    for ⟨_, header⟩ in headers do
+      let some _ := issued.withHeader? header | throwError "cannot link IEEE helpers for {name}"
+    count := count + 1
+    actions := actions + issued.image.source.actions.length
   IO.println s!"Certified Reference and rendered C for {count} workers containing {actions} floating-point instructions with {headers.size} runtime profiles."
 
   let mut blocks := 0
@@ -195,7 +206,6 @@ run_cmd do
   let mix ← Vive.Source.load "../../core/bench/declarations/finite-float.vive"
   for p in [Vive.IEEE.Precision.binary32, .binary64] do
     let name := "biquad_" ++ p.spelling ++ "_mix"
-    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Group.certifyFile mix name)
     checkPublicFloating mix name headers (some ⟨4, Floating.mix p⟩)
   let ops := [("add", Vive.IEEE.Binary.add), ("sub", .sub), ("mul", .mul), ("div", .div)]
   for p in [Vive.IEEE.Precision.binary32, .binary64] do

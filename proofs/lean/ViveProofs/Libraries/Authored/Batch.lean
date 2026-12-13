@@ -11,18 +11,25 @@ open Vive.Core
 
 variable {lib : Inventory files}
 
+/-- Concrete bindings take precedence. Otherwise sample both precisions
+    of floating parameters with the default word for other parameters. -/
 def examples (e : Entry lib) : List (List Ty) :=
-  if e.val.proc.floatFamily then [[.fp .binary32],[.fp .binary64]]
-  else match e.val.signature.methodBindings? with
-    | some (fst::rest) => fst::rest
-    | _ => [List.replicate e.val.proc.params.length .word]
+  match e.val.signature.methodBindings? with
+  | some (fst::rest) => fst::rest
+  | _ =>
+    let ps := e.val.signature.floatParams
+    if ps.isEmpty then [List.replicate e.val.proc.params.length .word]
+    else floatPrecisions.map fun width => e.val.proc.params.map fun n =>
+      if ps.contains n then Ty.fp width else Ty.word
+
 def requests (lib : Inventory files) :=
   lib.exports.attach.flatMap (fun e => (examples e).map (Query.mk e))
 theorem requested (d : Entry lib) : ∃ q∈requests lib, q.authored=d := by
   have pos : examples d≠[] := by
     unfold examples; split
     · simp
-    · split <;> simp
+    · dsimp only
+      split <;> simp [floatPrecisions]
   obtain ⟨t,ts,eq⟩ := List.exists_cons_of_ne_nil pos
   refine ⟨⟨d,t⟩,List.mem_flatMap.mpr ⟨d,List.mem_attach _ _,?_⟩,rfl⟩
   exact List.mem_map.mpr ⟨t,by simp [eq],rfl⟩

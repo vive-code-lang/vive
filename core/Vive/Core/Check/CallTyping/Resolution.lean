@@ -30,7 +30,7 @@ structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : 
   access : Access d f ts xs
 
 inductive Destination (p : Program) (methods : MethodLookup) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
-  | direct (ordinary : requested.floatFamily = false) (choice : specialization methods requested types = .ok none) :
+  | direct (choice : specialization methods requested types = .ok none) :
       Destination p methods requested types requested types
   | concrete (choice : specialization methods requested types = .ok (some f.name))
       (read : findProc p f.name = .ok f) (closed : f.params = []) : Destination p methods requested types f []
@@ -42,11 +42,7 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
   cases key with
   | none =>
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj got)
-    refine .direct ?_ selection
-    cases h : requested.floatFamily
-    · rfl
-    simp only [specialization,h,if_true] at selection
-    split at selection <;> cases selection
+    exact .direct selection
   | some name =>
     obtain ⟨target,read,got⟩ := bind_ok got
     split at got <;> try contradiction

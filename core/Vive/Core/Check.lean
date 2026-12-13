@@ -1,4 +1,3 @@
-import Vive.Core.Check.FloatFamily
 import Vive.Core.Check.Bodies
 import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities
@@ -66,6 +65,22 @@ def Admission.lowerSlices (rechecking : Bool) (p : Program) (headers : List Proc
   if rechecking then pure (p,[],none,[])
   else ExclusiveSlices.lower p headers imports.slices ((memo.map (·.package)).getD "")
 
+/-- Bind the names in a procedure header without changing its body or formals. -/
+def Admission.bindBody (scope : ProcedureScope) (d : Proc) : Result Proc := do
+  if let some (name,types) := d.callback then
+    let target ← atSource d.location (scope.resolve d.origin name "callback")
+    let types ← if !types.isEmpty || target.params.isEmpty then pure types else do
+      let some actual := d.args.head? | throw "missing callback context"
+      let some formal := target.args.head? | throw "missing callback receiver"
+      let bindings ← inferCallBinding name [] formal.ty actual.ty
+      inferredCallTypes name target.params bindings
+    return {d with callback := some (target.name,types)}
+  else if let some spec := d.byteMap then
+    let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
+    return { d with byteMap := some { spec with mapper := mapper.name } }
+  else
+    return d
+
 def Admission.bindBodies (p : Program) (rechecking : Bool)
     (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.BoundBodies := do
   let sources ← p.procs.mapM (Admission.expandInput rechecking)
@@ -79,24 +94,7 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
   let residentEdits ← residents.mapM fun (worker, edit) => do
     let target ← bodyCalls.resolve worker.origin edit.target
     pure ((scope.locals.getD (worker.origin,worker.name) worker).name, {edit with target := target.name})
-  let mut bodies := []
-  for d in localScope.procs do
-    if d.floatFamily then
-      for body in ← Check.floatImplementations scope d do bodies := body :: bodies
-    else if let some (name,types) := d.callback then
-      let target ← atSource d.location (scope.resolve d.origin name "callback")
-      let types ← if !types.isEmpty || target.params.isEmpty then pure types else do
-        let some actual := d.args.head? | throw "missing callback context"
-        let some formal := target.args.head? | throw "missing callback receiver"
-        let bindings ← inferCallBinding name [] formal.ty actual.ty
-        inferredCallTypes name target.params bindings
-      bodies := {d with callback := some (target.name,types)} :: bodies
-    else if let some spec := d.byteMap then
-      let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
-      bodies := { d with byteMap := some { spec with mapper := mapper.name } } :: bodies
-    else
-      bodies := d :: bodies
-  let localBodies := bodies.reverse
+  let localBodies ← localScope.procs.mapM (bindBody scope)
   let p : Program := { p with procs := localBodies ++ headers }
   let records ← Check.checkDeclarations p (some localBodies) rechecking
   let sourceScope := (authored.map (·.scope)).getD scope

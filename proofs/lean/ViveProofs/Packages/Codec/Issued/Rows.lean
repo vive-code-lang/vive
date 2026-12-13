@@ -8,33 +8,27 @@ open Vive.Core
 open Admission Result
 open Vive.Compiler.Package (packageMemo)
 
-private def flags (d : Proc) := (d.nativeLeaf,d.floatFamily)
-
-private theorem resolved (given : Form d) (made : resolveBody p scope methods d = .ok b) : Form b.decl := by
-  have both : flags b.decl = flags d := by
-    have eq := congrArg flags (resolveBody_contract made)
+private theorem resolved (given : Bare d) (made : resolveBody p scope methods d = .ok b) : Bare b.decl := by
+  have leaf : b.decl.nativeLeaf = d.nativeLeaf := by
+    have eq := congrArg Proc.nativeLeaf (resolveBody_contract made)
     unfold declaredContract at eq
     split at eq <;> exact eq
-  obtain ⟨leaf,fmt⟩ := Prod.mk.inj both
-  refine ⟨?_,fmt.trans given.resolved⟩
   cases at_ : d.nativeLeaf
   · exact .inl (leaf.trans at_)
-  have empty : d.body = #[] ∧ d.isMethod = false := by rcases given.foreign with no | empty; rw [no] at at_; contradiction; exact empty
+  have empty : d.body = #[] ∧ d.isMethod = false := by rcases given with no | empty; rw [no] at at_; contradiction; exact empty
   simp only [resolveBody,at_,Option.isSome_some,Bool.true_or,↓reduceIte] at made
   repeat' split at made
   all_goals cases Except.ok.inj made; exact .inr empty
 
-private theorem elaborated {b : Body} (good : Form b.decl) : Form (b.elaborate byName quiet).decl := by
-  have both := congrArg flags (b.elaborate_contract (callees := byName) (quiet := quiet))
-  obtain ⟨leaf,fmt⟩ := Prod.mk.inj both
-  refine ⟨?_,fmt.trans good.resolved⟩
+private theorem elaborated {b : Body} (good : Bare b.decl) : Bare (b.elaborate byName quiet).decl := by
+  have leaf := congrArg Proc.nativeLeaf (b.elaborate_contract (callees := byName) (quiet := quiet))
   cases at_ : b.decl.nativeLeaf
   · exact .inl (leaf.trans at_)
-  simpa [Body.elaborate,at_] using good.foreign
+  simpa [Body.elaborate,at_] using good
 
-theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (valid : ∀ d ∈ ds, Form d)
+theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (valid : ∀ d ∈ ds, Bare d)
     (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved)) except = .ok (procs,rows))
-    (inside : row ∈ rows) : Form row.member.checked.decl := by
+    (inside : row ∈ rows) : Bare row.member.checked.decl := by
   let batch := prepareBodies p ds scope methods inputs
   let calls := localCalls p ds scope methods inputs
   let read := fun d => (resolveBody p calls methods d).map (Body.elaborate batch.callees batch.withoutErr)
@@ -53,7 +47,7 @@ theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (valid : ∀ d �
   exact elaborated (resolved (valid d m) ok)
 
 theorem checked {row : Row} (given : Parsed p) (ok : checkPackage p supplied (packageMemo label saved) = .ok snap)
-    (hit : row ∈ snap.rows) : Form row.member.checked.decl := by
+    (hit : row ∈ snap.rows) : Bare row.member.checked.decl := by
   obtain ⟨unit,_,_,run,rfl⟩ := prepared_output ok
   obtain ⟨b,bound,run⟩ := bind_ok run
   obtain ⟨⟨_,_⟩,rows,done⟩ := bind_ok run

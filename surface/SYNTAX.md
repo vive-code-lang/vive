@@ -3444,6 +3444,11 @@ to round the product plus the addend once. For example,
 `y * y` first. Both calls follow the enclosing floating-point policy.
 A visible procedure or constructor of the same name takes precedence.
 
+Use `F:float` for either precision. To convert between two independently
+selected precisions, write `pub fn cast<F:float,G:float>(x:F):G => G(x)`.
+A conversion to the same precision preserves every bit. `F.from_bits(raw)?`
+reads an exact encoding and refuses nonzero upper bits when `F` is `f32`.
+
 A floating parameter can take a computed constant such as
 `static(7 / 2)`. A generic parameter can take its precision from
 another input or the declared result. Each whole or fractional decimal

@@ -7,8 +7,8 @@ import Vive.IEEE.Format
 /-! Types shared by the source reader, procedure signatures and checked instructions. -/
 namespace Vive.Core
 
-/-- Concrete floating-point precisions in family specialization order. -/
-def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
+/-- The available IEEE precisions in order of increasing width. -/
+def floatPrecisions : List IEEE.Precision := [.binary32, .binary64]
 
 /-- A named interval has word storage but no width for bit operations.
     A named integer inherits its declared representation. -/

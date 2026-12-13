@@ -23,7 +23,7 @@ theorem declared (h : NameForm raw n params) : Written g generic [raw] :=
   Written.generic (.inr ⟨_,h.1⟩)
 
 theorem concrete (h : NameForm raw n []) : Written g name [raw] := by
-  obtain ⟨⟨_,_,args,ps,app,all,roles⟩,valid,_⟩ := h
+  obtain ⟨⟨_,args,ps,app,all,roles⟩,valid,_⟩ := h
   have none : ps = [] := List.map_eq_nil_iff.mp roles.1.symm
   subst ps
   cases all

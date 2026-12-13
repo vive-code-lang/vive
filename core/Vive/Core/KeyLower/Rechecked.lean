@@ -4,7 +4,6 @@ import Vive.Core.KeyLower.Headers
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.ProviderOrigin
 import Vive.Core.Check.Visibility
-import Vive.Core.FloatFamilyProof
 
 /-! Parameters of a concretely reconstructed body through the ordinary
     declaration and lexical binding passes. -/
@@ -17,11 +16,10 @@ private theorem recheck (h : ValueInputs.recheck d = .ok r) : (r.name,r.params) 
 theorem rechecking_name (done : Admission.expandInput true d = .ok out) : out.name = d.name := by
   simp only [Admission.expandInput,↓reduceIte] at done
   split at done
-  · split at done <;> cases done <;> rfl
+  · cases done; rfl
   exact (Prod.mk.inj (recheck (Result.of_mapError done))).1
 
-private def Pending (d : Proc) := d.params = [] ∨ (d.floatFamily ∧ d.nativeLeaf = none)
-private def Forward (ds : List Proc) := ∀ d ∈ ds, Pending d
+private def Forward (ds : List Proc) := ∀ d ∈ ds, d.params = []
 
 private theorem installed (f : Forward ds) (h : ProcedureScope.bind ds stable = .ok scope) : Forward scope.procs := by
   rw [(ProcedureScope.bind_lexical h).ordered]
@@ -35,9 +33,7 @@ private theorem joined (input : Forward p.procs) (done : parallelProviders p [] 
   obtain ⟨d,hit,shape⟩ := parallel_origin done r mem
   cases shape with
   | body eq => rw [eq]; exact input d hit
-  | forward native ps _ _ =>
-    have mono := (input d hit).resolve_right (fun ⟨_, no⟩ => by rw [no] at native; contradiction)
-    exact .inl (ps.trans mono)
+  | forward _ ps _ _ => exact ps.trans (input d hit)
 
 theorem bound_params (initial : Headers p)
     (done : Admission.bindBodies p true {} none = .ok bound) :
@@ -48,32 +44,19 @@ theorem bound_params (initial : Headers p)
     obtain ⟨d, original, made⟩ := mapM_produced trace.expand hit
     simp only [Admission.expandInput, Admission.initialFrame, ↓reduceIte] at made
     split at made
-    · split at made
-      · rename_i family
-        cases made
-        exact (initial _ original).imp_right fun h => ⟨family, h.2⟩
-      · cases made
-        exact .inl rfl
+    · cases made; rfl
     · rename_i missing
       cases expanded : ValueInputs.recheck d <;> simp [atSource, Except.mapError, expanded] at made
       cases made
-      exact .inl ((Prod.mk.inj (recheck expanded)).2.trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
-        cases eq : d.byteMap <;> simp [eq] at *)))
+      exact (Prod.mk.inj (recheck expanded)).2.trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
+        cases eq : d.byteMap <;> simp [eq] at *))
   have start := trace.bind
   rw [trace.rechecked.1] at start
   have headers := installed (joined src trace.providers) start
   intro q member
   obtain ⟨d,hit,origin⟩ := trace.owned member
-  cases origin with
-  | ordinary plain shape =>
-    rw [shape]
-    exact (headers d hit).resolve_right (fun h => plain h.1)
-  | family _ _ made selected =>
-    obtain ⟨_,x,y,_,rfl,left,right⟩ := FloatFamilies.materialized _ _ _ made
-    simp only [List.mem_cons,List.mem_nil_iff,or_false] at selected
-    rcases selected with rfl|rfl
-    · exact left.noTypeArguments
-    · exact right.noTypeArguments
+  rw [origin.decl]
+  exact headers d hit
 
 private theorem declared (rs : List Record) (d : Proc) : (Admission.declaredContract rs d).params = d.params := by
   unfold Admission.declaredContract

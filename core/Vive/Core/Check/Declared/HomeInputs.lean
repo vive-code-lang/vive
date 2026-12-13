@@ -27,7 +27,6 @@ theorem Free.drop (h : Free xs) (n : Nat) : Free (xs.drop n) :=
 structure Extended (d r : Proc) : Prop where
   args : r.args = d.args
   origin : r.layoutSite = d.layoutSite
-  family : r.floatFamily = d.floatFamily
   locals : ∃ extra, r.locals = d.locals ++ extra ∧ Free extra
 
 theorem Extended.clean (h : Extended d r) (c : Clean d) : Clean r := by
@@ -35,18 +34,18 @@ theorem Extended.clean (h : Extended d r) (c : Clean d) : Clean r := by
   simp only [Clean,h.args,same,free_append]
   exact ⟨c.1,c.2,plain⟩
 
-private theorem unchanged : Extended d d := ⟨rfl,rfl,rfl,[],by simp,free_nil⟩
+private theorem unchanged : Extended d d := ⟨rfl,rfl,[],by simp,free_nil⟩
 
 private theorem staged (done : StagedResults.expand d = .ok r) (clean : Free d.args) : Extended d r := by
   cases StagedResults.origin done with
   | unchanged => exact unchanged
   | staged =>
-    refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
+    refine ⟨rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
     exact fun x h => clean x (StagedResults.selected_args h)
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (clean : Free d.args) : Extended d r := by
   obtain ⟨args,_,live,rfl⟩ := ValueInputs.copy_origin done
-  refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
+  refine ⟨rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
   exact fun s mem => clean s (live s mem).member
 
 theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) : Clean r :=
@@ -60,7 +59,7 @@ theorem value (done : ValueInputs.expand d = .ok r) (clean : Free d.args) : Exte
   have right := copied made (left.args.symm ▸ clean)
   obtain ⟨xs,sx,hx⟩ := left.locals
   obtain ⟨ys,sy,hy⟩ := right.locals
-  exact ⟨right.args.trans left.args,right.origin.trans left.origin,right.family.trans left.family,
+  exact ⟨right.args.trans left.args,right.origin.trans left.origin,
     xs++ys,by rw [sy,sx,List.append_assoc],free_append.mpr ⟨hx,hy⟩⟩
 
 theorem reused (done : ValueInputs.recheck d = .ok r) (ok : Free d.args) : Extended d r := by
@@ -76,12 +75,10 @@ theorem expand (done : Admission.expandInput recheck d = .ok r) (ok : recheck �
     dsimp only [q,Admission.initialFrame]
     split <;> first | exact ok (by assumption) | simp [Clean]
   change (match q.byteMap with
-    | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
+    | some spec => pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
     | none => atSource q.location (if recheck then ValueInputs.recheck q else ValueInputs.expand q)) = Except.ok r at done
   split at done
-  · split at done
-    · rw [←Except.ok.inj done]; exact clean
-    · rw [←Except.ok.inj done]; exact mapped _ q.name q.origin q.location q.isPrivate
+  · rw [←Except.ok.inj done]; exact mapped _ q.name q.origin q.location q.isPrivate
   have raw := of_mapError done
   split at raw <;> first | exact (value raw clean.1).clean clean | exact (reused raw clean.1).clean clean
 

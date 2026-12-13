@@ -73,7 +73,9 @@ def measure (records : List Record) (t : Ty) (query : Vive.Source.LayoutQuery) :
       let (l,_) ← geometry records t {}
       pure (if query == .size then l.size else l.alignment)
     else do
-      let representative := if t matches .var _ then .octet else t
+      let representative := if t matches .var _ then
+          if query matches .fractionBits | .exponentBits | .bias then .fp .binary32 else .octet
+        else t
       let some value := numeric? representative query
         | throw s!"{query.op} is undefined for '{t.spelling}'"
       pure value

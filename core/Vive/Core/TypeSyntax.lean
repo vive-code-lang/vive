@@ -103,13 +103,12 @@ structure ProcedureName where
   name : String
   params : List String
   bounds : List (TypeBound × String)
-  floatFamily : Bool
 
 def ProcedureName.parameter (arg : String) : Result (String × String) := do
   let (param, bound) ← match (arg.splitOn ":").map String.trim with
     | [n] => pure (n, "")
     | [n,b] => do
-      unless b == "float" || (TypeBound.ofName? b).isSome do
+      unless (TypeBound.ofName? b).isSome do
         throw s!"unknown bound '{b}'. Use key, ord, integer or float"
       pure (n,b)
     | _ => throw s!"expected a type parameter, got '{arg}'"
@@ -122,14 +121,12 @@ def declaredProc (source : String) : Result ProcedureName := do
   let binds ← args.mapM ProcedureName.parameter
   let params := binds.map Prod.fst
   Identifier.distinct "type parameter" params (fun n => s!"{name}.{n}")
-  let floatFamily := binds.any (·.2 == "float")
-  if floatFamily && params.length != 1 then throw "a float parameter must be the only type parameter"
   let bounds := binds.filterMap fun (n,b) => (TypeBound.ofName? b).map (·,n)
-  return ⟨name, params, bounds, floatFamily⟩
+  return ⟨name, params, bounds⟩
 
 def declaredName (source : String) : Result (String × List String) := do
   let d ← declaredProc source
-  unless d.bounds.isEmpty && !d.floatFamily do
+  unless d.bounds.isEmpty do
     throw "type constraints belong in procedure declarations"
   return (d.name, d.params)
 

@@ -12,7 +12,7 @@ private theorem slotList (h : Inventory xs) : Inventory (xs.map fun (s : Slot) =
 
 private theorem cleaned (h : Ready d) : Ready (Admission.initialFrame false d) := by
   let names := h.context.slots
-  refine ⟨⟨(slotList names.args).append (slotList names.locals),?_,h.context.labels⟩,h.regular,?_,h.scalar⟩
+  refine ⟨⟨(slotList names.args).append (slotList names.locals),?_,h.context.labels⟩,h.regular,?_⟩
   · intro n k
     exact h.context.bindings n (List.mem_append_left _ (by simpa [Admission.initialFrame] using k))
   · simpa [Admission.initialFrame,NoChildren,children,List.takeWhile_map,Function.comp_def] using h.flat

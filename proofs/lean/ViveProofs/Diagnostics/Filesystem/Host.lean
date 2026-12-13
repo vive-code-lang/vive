@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Comments.Effect
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.Diagnostics.Editor.Snapshot.Textual
 import ViveProofs.Diagnostics.Specialization.Restored
-import ViveProofs.CoreSyntax.Policy.Families.Compiler
+import ViveProofs.CoreSyntax.Policy.Binding.Compiler
 
 /-! VC-018. From the host’s public loader and reported fault to the actual source-file bytes. -/
 namespace ViveProofs.Diagnostics.Filesystem
@@ -86,7 +86,7 @@ theorem protocols :
 /-- Every ordinary physical procedure in a captured file has its
     checked implementation and its lexical body rows. A limited
     source row therefore obtains all reviews from
-    `Policy.Families.Implemented.physical`. -/
+    `Policy.Binding.Published.physical`. -/
 theorem policies :
     ∃ ms out, h.files.modules = .ok ms ∧ Vive.Frontend.declarations ms = .ok out ∧
       Vive.Core.check out.program = .ok g ∧
@@ -94,14 +94,13 @@ theorem policies :
         LexicalBytes h.files key text ∧ ∃ m ∈ ms, h.files.moduleAt key text = .ok m ∧
           ∀ d ∈ m.declarations.toList, CoreSyntax.Linked.Physical d.header.words →
             ∃ w : CoreSyntax.Policy.Binding.Worker ms out g m d, w.source.origin = key ∧
-              Nonempty (CoreSyntax.Linked.FileWorker text key w.authored) ∧
-              CoreSyntax.Policy.Families.Implemented out.program g w.source := by
+              Nonempty (CoreSyntax.Linked.FileWorker text key w.authored) := by
   obtain ⟨ms,ds,mods,decls,checked,workers⟩ := CoreSyntax.Policy.Binding.fromFiles h.checked
   refine ⟨ms,ds,mods,decls,checked,fun key text mem format => ?_⟩
   obtain ⟨m,member,here,every⟩ := workers key text mem (h.original mem format)
   refine ⟨h.lexical mem,m,member,here,fun d contains physical => ?_⟩
   obtain ⟨w,origin,site⟩ := every d contains physical
-  exact ⟨w,origin,site,CoreSyntax.Policy.Families.checked w checked⟩
+  exact ⟨w,origin,site⟩
 
 theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
     LexicalBytes h.files src.path src.text ∧ (CoreSyntax.File.direct src.text → Captured.Textual src.snapshot src.path src.text) := by

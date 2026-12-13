@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel
 open Vive.Core (Proc Line Slot)
 open Vive.Frontend (parallelInputs)
 open CoreSyntax.Linked (AuthoredWorker BodyRead locatedBody locatedRow)
-open Policy.Binding (Published Selector Single)
+open Policy.Binding (Published Selector)
 open Vive.Core.Parallel.Grant (requested)
 
 theorem generated (h : Schemas.Groups.Generated name_) : ¬Call.grant name_ := by
@@ -46,13 +46,13 @@ theorem Given.issued (given : Given line w) {pc : Nat} (p : Published raw g proc
   exact ⟨⟨inv,read_,name_,r,r.grants.trans grants⟩⟩
 
 theorem published {i : Nat} (src : Policy.Binding.Worker ms ds g m d)
-    (single : Single src.source) (hit : src.authored.declaration.body[i]? = some ln)
+    (hit : src.authored.declaration.body[i]? = some ln)
     (ws : (Vive.Source.statement ln.words).2 = "parallel" :: w.words) (lay : Layout w.words w)
     (same : Unchanged (src.vocabulary.byteFields src.authored.input) w) :
     ∃ p : Published ds.program g src.source, ∃ gate, ∀ pos : Position, ∃ row,
       src.authored.assigned i (gate+pos.index) row ∧ src.source.body[gate+pos.index]? = some row ∧
       Nonempty (Issued p row (pos.input w)) := by
-  obtain ⟨p⟩ := src.selected single
+  obtain ⟨p⟩ := src.selected
   obtain ⟨gate,all⟩ := read_pair src.authored hit ws lay same
   refine ⟨p,gate,fun pos => ?_⟩
   obtain ⟨row,addr,ix,call_⟩ := all pos

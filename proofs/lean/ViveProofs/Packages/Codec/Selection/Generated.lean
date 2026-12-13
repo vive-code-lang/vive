@@ -33,7 +33,7 @@ private theorem leaf (d : Proc) : (template d).nativeLeaf = d.nativeLeaf := by u
 private theorem private_ (d : Proc) : (template d).isPrivate = d.isPrivate := by unfold template; split <;> first | rfl | split <;> rfl
 private theorem again (d : Proc) : template (template d) = template d := by
   unfold template
-  by_cases h : d.nativeLeaf.isSome <;> by_cases m : d.byteMap.isSome && !d.floatFamily <;>
+  by_cases h : d.nativeLeaf.isSome <;> by_cases m : d.byteMap.isSome <;>
     simp [h,m,procedure,Array.map_map,Function.comp_def,text_stable]
 private theorem published (a : Proc) : template {a with isPrivate := false} = {template a with isPrivate := false} := by
   unfold template
@@ -52,11 +52,9 @@ theorem expanded (d : Proc) : Admission.expandInput true (template d) = Admissio
   · rfl
   split
   · rename_i yes
-    have flags := Bool.and_eq_true_iff.mp yes
     cases h : d.byteMap
-    · simp [h] at flags
-    · have no : d.floatFamily = false := by simpa using flags.2
-      simp [Admission.expandInput,Admission.initialFrame,procedure,h,no]
+    · simp [h] at yes
+    · simp [Admission.expandInput,Admission.initialFrame,procedure,h]
   · rfl
 
 private theorem inputs (ds : List Proc) :

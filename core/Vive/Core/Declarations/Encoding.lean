@@ -82,7 +82,8 @@ instance : Encode ReceiverBinding := ⟨fun b => object
 instance : Encode Procedure := ⟨fun p => object <|
   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
-  optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
+  (if p.floatParams.isEmpty then [] else
+    [("finiteDomains", object (p.floatParams.map fun n => (n,encode (floatPrecisions.map (·.spelling)))))]) ++
   (if p.deadlockFree then [("deadlockFree",encode true)] else []) ++
   (if p.spawn then [("effects",encode ["spawn"])] else []) ++
   optional "methodBindings" p.methodBindings? ++

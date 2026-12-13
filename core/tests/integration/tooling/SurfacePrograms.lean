@@ -199,6 +199,7 @@ private def specialized : IO Unit := do
     let (g,named) ← IO.ofExcept (numbers.prepareRoots entry)
     discard <| IO.ofExcept (Selection.certify (Selection.standalone numbers) numbers g named entry)
   for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),
+      ("integers/precisions","scaled32"),("integers/precisions","scaled64"),
       ("objects/packets","packet_page"),("object_views/access","replace")] do
     let file := System.FilePath.mk ("tests/integration/" ++ path ++ ".vive")
     let files ← Source.load file
@@ -206,8 +207,9 @@ private def specialized : IO Unit := do
     let (g,named) ← IO.ofExcept (p.prepareRoots entry)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named entry)
     let whole ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
-    if entry == "packet_page" then
+    if path == "integers/precisions" || entry == "packet_page" then
       discard <| IO.ofExcept (Framed.certify whole)
+    if entry == "packet_page" then
       let changed := files.texts.map fun (name,src) => (name,src.replace "sizeof<Page<T>>" "alignof<Page<T>>")
       let edited ← Source.load file changed
       if (Whole.certify (fileCatalog edited p) v).isOk then

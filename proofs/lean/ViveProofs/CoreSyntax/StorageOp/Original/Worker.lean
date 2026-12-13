@@ -27,8 +27,8 @@ def Statements (g : Rules) (body : Array Line) :=
     Accepts g Ebnf.StorageProc.op ln.words
 
 theorem observed (run : Bound.Observed g o d) (profile : Profile d) (plain : d.byteMap = none)
-    (flat : ExclusiveSlices.NoChildren d) (scalar : d.floatFamily = false) : Statements g d.body := by
-  obtain ⟨s,valid⟩ := run flat scalar
+    (flat : ExclusiveSlices.NoChildren d) : Statements g d.body := by
+  obtain ⟨s,valid⟩ := run flat
   obtain ⟨body,none_⟩ := initial s profile plain
   intro ln in_ text words raw
   obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp in_

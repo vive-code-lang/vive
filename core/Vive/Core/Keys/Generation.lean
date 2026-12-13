@@ -34,7 +34,7 @@ private def call (callee : String) (args : List String) (failure : String) : Lis
     before a recipe is selected and assigned its specialized symbol. -/
 def recipe (d : Proc) : Proc :=
   let fresh := fun (s : Slot) => {s with placeHome := none}
-  {d with params := [], floatFamily := false, args := d.args.map fresh, locals := d.locals.map fresh}
+  {d with params := [], args := d.args.map fresh, locals := d.locals.map fresh}
 
 def recipes (p : Program) := {p with procs := p.procs.map recipe}
 

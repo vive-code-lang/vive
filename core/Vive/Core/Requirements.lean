@@ -24,8 +24,10 @@ private def layoutUses (d : Proc) : List Use :=
     let goal ← match query with
       | .plain => some (.property .cObject t)
       | .signed => some (.property .integer t)
+      | .fractionBits | .exponentBits | .bias => some (.property .floating t)
       | .width | .bitMask | .msbMask =>
-        if t matches .var _ then some (.integerLimit t .width) else none
+        let .var name := t | none
+        if d.bounds.contains (.floating,name) then none else some (.integerLimit t .width)
       | _ => none
     return ⟨goal, row.location, .direct op, none⟩
 

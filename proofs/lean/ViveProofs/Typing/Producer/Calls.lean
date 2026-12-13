@@ -52,7 +52,7 @@ private theorem destination {o : Admission.Origin} (made : o.Produces input mode
     (choice : CallTyping.Destination o.source ms req rs f ts) :
     ∃ q, p.findProc? f.name = some q ∧ CallTyping.header f = CallTyping.header q.decl := by
   cases choice with
-  | direct ordinary _ => exact CallTyping.ordinary_target made found ordinary
+  | direct => exact CallTyping.ordinary_target made found
   | concrete _ read _ => exact CallTyping.emitted_target made read
 
 /-- Call operands, including both coordinates of every byte window,

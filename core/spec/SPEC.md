@@ -339,7 +339,15 @@ enclosing assignment. Edits to the call’s inputs remain visible.
 
 #### Floating point and BF16 conversion
 
-A declaration such as `fn biquad_mix<T:float>` defines a private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
+A parameter `F:float` ranges over `f32` and `f64`. A procedure can
+declare more than one precision and can combine floating parameters
+with other type parameters. `pub` exposes the generic procedure to
+importers. Core checks its body with the declared bounds and records
+any additional requirements on callers. A call supplies or infers a
+type for each parameter. Core specializes formals, locals and calls,
+including nested storage types, and checks the concrete body before
+execution. Native exports include the workers reachable from the
+concrete entry. [Example with two callers](../bench/declarations/finite-float.vive)
 
 Import [std.bfloat16](../std/bfloat16.vive) as `bf` to convert word encodings.
 `bf.widen_bits` places the low 16 bits in the high half of a binary32
@@ -1705,8 +1713,9 @@ independent parameters, as in [`read_encoded<A,B>`](../tests/integration/integer
 
 `fp.from_bits dst narrow wide` resolves both words and imports `narrow` for
 an `f32` destination or `wide` for `f64`. The selected word follows the
-same refusal rule. A floating family can use this form to supply the exact
-encodings of a closed expression at both precisions.
+same refusal rule. A generic procedure can supply both encodings of a
+closed expression. If the narrow encoding is a literal below 2³²,
+ordinary fallthrough suffices at either precision.
 
 The continuation checker permits ordinary fallthrough for a binary32 import of a literal word below 2³², a binary64 import, or an octet import of a literal word below 256. A binary32 import or octet import from a word register needs a refusal successor. The source can still write `?` for a primitive that admits propagation when a particular operand makes refusal impossible. Operand liveness and typing apply on both forms. [Continuation admission](../Vive/Core/Check/Continuation.lean) · [Feasible scalar refusal](../Vive/Core/Reference/Refusal.lean)
 
@@ -2751,7 +2760,12 @@ The typed-storage [checked declaration query](../design/checked-declarations.md)
 
 The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE...` and `--sources FILE...`. Core loads the selected files together. Their version-1 JSON replies include the canonical path of the first file as `entry` and an ordered list of canonical path and exact text pairs as `sources`. With several input files, `roots` lists their canonical paths in command order. Each dependency appears once, including lexical Surface imports linked into a single Core module. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. When an import resolves to a different path, both queries include `aliases`, an ordered list of requested and selected path pairs. Compare the roots, sources and aliases with the original snapshot before reusing its interface. For typed modules in namespace directories, `moduleRoots` gives the base paths needed to preserve dotted imports when moving the files.
 
-A lexical query of a finite float family’s defining file reports the authored name once. For `T:float`, the row retains `params: ["T"]` and its parameter-typed formals, and adds `finiteDomains: {"T": ["f32", "f64"]}`. The public view omits the private family. Generated bodies stay internal, and public host entries retain concrete signatures. The lexical result describes the defining file’s choices. A client must resolve the authored name in its own permitted scope and pass ordinary Core admission at the chosen width.
+A declaration query reports a generic procedure once, with formals in
+terms of its ordered `params`. For each parameter restricted to
+floating point, `finiteDomains` maps its name to `["f32", "f64"]`.
+The public query includes exported procedures. The lexical query also
+includes private declarations in the defining file. Native entries
+have concrete signatures.
 
 Each procedure reports its source name, type parameters and key/order bounds, and its formals in declaration order. A formal supplies its resolved type, `entry`, `ok` and `err` occupancy bits, and any single returned-loan or anchored-record view source in `loanFrom`. Type aliases resolve to their denoted types; private procedure freshening does not replace the reported source spelling.
 

@@ -78,29 +78,8 @@ private theorem args (o : Admission.Origin) (ok : o.Produces program false exclu
     rw [←free_normal,eq,free_normal]
     exact source.2
 
-private theorem emitted {o : Admission.Origin} (ok : o.Produces program mode excluded graph)
-    (mem : proc ∈ graph.procs) : proc.decl.floatFamily = false := by
-  obtain ⟨d,hit,shape⟩ := ok.contract mem
-  obtain ⟨b,done,eq,_⟩ := ok.bound
-  obtain ⟨trace⟩ := Admission.scope_trace done
-  obtain ⟨src,_,pub⟩ := trace.owned (eq.symm ▸ hit)
-  have family : d.floatFamily = false := by
-    cases pub with
-    | ordinary kind head => rw [head]; exact Bool.eq_false_iff.mpr kind
-    | family _ _ made chosen =>
-      obtain ⟨_,_,made⟩ := bind_ok made
-      obtain ⟨_,_,made⟩ := bind_ok made
-      cases made
-      obtain ⟨_,_,rfl⟩ := List.mem_map.mp chosen
-      rfl
-  have same := congrArg Proc.floatFamily shape
-  unfold Admission.declaredContract at same
-  split at same <;> exact same.trans family
-
-def Ready (rs : List Record) (d : Proc) := Located rs d ∧ d.floatFamily = false
-
 structure Materialized (g : Checked) (q : CheckedProc) : Prop where
-  ready : Ready g.records q.decl
+  ready : Located g.records q.decl
   native : q.decl.nativeLeaf.isSome → Free q.decl.locals
   types : ∀ c ∈ cells q.decl, SlotType g.records q.decl.params c.ty
 
@@ -112,7 +91,7 @@ theorem accepted (ok : check p = .ok g) : Records g.records ∧ ∀ q ∈ g.proc
   obtain ⟨clean,native⟩ := args o got mem
   have all := (check_signatures ok q mem {}).2.2.2.2.2.2.2
   have homes : Signature.Homes (env g q.decl {}) := fun slot h => (all slot h).2.2.1
-  refine ⟨⟨⟨clean,(valid_iff _).mpr homes⟩,emitted got mem⟩,native,?_⟩
+  refine ⟨⟨clean,(valid_iff _).mpr homes⟩,native,?_⟩
   intro c inside
   obtain ⟨s,slot,rfl⟩ := List.mem_map.mp inside
   obtain ⟨i,at_i⟩ := List.mem_iff_getElem?.mp slot
@@ -122,25 +101,24 @@ theorem Valid.append (h : Valid rs origin xs) (plain : Free ys) : Valid rs origi
   have expansion : Appends rs origin xs (xs ++ ys.map cell) := Appends.plain xs _ (List.forall_mem_map.mpr plain)
   exact expansion.keeps h
 
-theorem Ready.extended (h : Ready rs d) (more : Extended d q) : Ready rs q := by
+theorem Located.extended (h : Located rs d) (more : Extended d q) : Located rs q := by
   obtain ⟨xs,extra,free⟩ := more.locals
-  refine ⟨⟨more.args.symm ▸ h.1.1,?_⟩,more.family.trans h.2⟩
+  refine ⟨more.args.symm ▸ h.1,?_⟩
   rw [more.origin]
   simp only [cells,Proc.slots,more.args,extra,←List.append_assoc]
   rw [List.map_append]
-  exact h.1.2.append free
+  exact h.2.append free
 
-theorem ready_expand (done : Admission.expandInput true d = .ok r) (h : Ready rs d) : Ready rs r := by
-  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte,h.2,Bool.false_eq_true] at done
+theorem ready_expand (done : Admission.expandInput true d = .ok r) (h : Located rs d) : Located rs r := by
+  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte] at done
   split at done
   · rename_i spec _
     cases done
     have plain := mapped spec d.name d.origin d.location d.isPrivate
-    refine ⟨plain.located,?_⟩
-    cases x : spec.inPlace <;> simp [MapSpec.elaborate,MapSpec.procedure,Id.run,x]
-  exact h.extended (reused (of_mapError done) h.1.1)
+    exact plain.located
+  exact h.extended (reused (of_mapError done) h.1)
 
-abbrev Inventory (rs : List Record) (ds : List Proc) := ∀ d ∈ ds, Ready rs d
+abbrev Inventory (rs : List Record) (ds : List Proc) := ∀ d ∈ ds, Located rs d
 
 private theorem ready_parallel (input : Inventory rs p.procs) (done : parallelProviders p [] = .ok q) :
     Inventory rs q.procs := by
@@ -149,8 +127,8 @@ private theorem ready_parallel (input : Inventory rs p.procs) (done : parallelPr
   cases shape with
   | body eq => rw [eq]; exact input d mem
   | forward _ _ args locals =>
-    have clear : Clean v := by simp [Clean,args,locals,(input d mem).1.1]
-    exact ⟨clear.located,by assumption⟩
+    have clear : Clean v := by simp [Clean,args,locals,(input d mem).1]
+    exact clear.located
 
 theorem ready_bound (done : Admission.bindBodies p true {} none = .ok unit)
     (initial : Inventory p.records p.procs) : Inventory p.records unit.source.procs := by
@@ -164,14 +142,13 @@ theorem ready_bound (done : Admission.bindBodies p true {} none = .ok unit)
   have before := ready_parallel ok t.providers
   intro d hit
   obtain ⟨src,mem,shape⟩ := t.owned hit
-  have bound : Ready p.records src := by
+  have bound : Located p.records src := by
     rw [(ProcedureScope.bind_lexical bind_).ordered] at mem
     obtain ⟨v,h,rfl⟩ := List.mem_map.mp mem
     rw [ProcedureScope.installed_shape bind_ h]
     exact before v h
-  cases shape with
-  | ordinary _ eq => rw [eq]; exact bound
-  | family kind _ _ _ => rw [bound.2] at kind; contradiction
+  rw [shape.decl]
+  exact bound
 
 end Vive.Core.Check.Homes
 
@@ -186,6 +163,6 @@ theorem ConcreteImage.recheck_signatures {image : ConcreteImage} (done : image.r
   have inv := ready_bound match_ before
   have rs := (Admission.bound_records match_).1
   rw [←rs,shape] at inv
-  exact fun q mem _ => ok.signature mem (produced ok (fun d h => (inv d h).1.2) mem)
+  exact fun q mem _ => ok.signature mem (produced ok (fun d h => (inv d h).2) mem)
 
 end Vive.Core.KeyLower

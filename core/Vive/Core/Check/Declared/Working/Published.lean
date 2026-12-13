@@ -7,28 +7,9 @@ import Vive.Core.Check.Contract
 namespace Vive.Core.Check.Working
 open Result ValueInputs
 
-theorem no_map (ok : floatImplementations scope d = .ok vs) : ¬ d.byteMap.isSome := by
-  obtain ⟨_,get,_⟩ := bind_ok ok
-  have pass := of_mapError (show Except.mapError _ _ = .ok _ from get)
-  obtain ⟨_,_,pass⟩ := bind_ok pass
-  cases map_ : d.byteMap
-  · simp
-  simp [map_] at pass
-  contradiction
-
-private theorem published (h : Admission.Publication scope d q) (ok : Initial true d) : Registered q := by
-  cases h with
-  | ordinary kind shape =>
-    rw [shape]
-    exact ok.resolve_right (fun e => kind e.1)
-  | family _ _ made hit =>
-    have reg := ok.resolve_right (fun e => no_map made e.2)
-    obtain ⟨v,_,made⟩ := bind_ok made
-    obtain ⟨body,_,made⟩ := bind_ok made
-    cases made
-    obtain ⟨p,_,rfl⟩ := List.mem_map.mp hit
-    simp only [Registered,List.map_map,Function.comp_def]
-    exact reg
+private theorem published (h : Admission.Publication d q) (ok : Initial true d) : Registered q := by
+  rw [h.decl]
+  exact ok
 
 def RegisteredAll (ds : List Proc) := ∀ d ∈ ds, Registered d
 

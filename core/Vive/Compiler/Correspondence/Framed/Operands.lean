@@ -426,12 +426,12 @@ def receiveNumber (site : Site) (ty : String) (dst expected : Option String)
 
 def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
     (bits : String) (dst : Option String) (expected : Option String := none) : Read String :=
-  receiveNumber site ty dst expected fun out =>
-    match kind with
-    | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
-    | .fp .binary64 => effect site "fp.from_bits" [out,bits]
-    | .word => effect site "set" [out,bits]
-    | _ => do
+  receiveNumber site ty dst expected fun out => do
+    if ← floating ty then
+      if kind == .fp .binary64 then effect site "fp.from_bits" [out,bits]
+      else effect site "fp.from_bits" [out,bits] .propagate
+    else if kind == .word then effect site "set" [out,bits]
+    else
       let src ← if bits.isNat then put site (some (← temporary)) bits else pure bits
       effect site "int.bits" [out,src]
 

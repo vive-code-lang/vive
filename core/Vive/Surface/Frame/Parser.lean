@@ -108,7 +108,7 @@ def nameType (name : String) : Compile (Option String) := do
   let st ← get
   return ty <|> st.shapes.indexedAliasType? st.cursor.fieldNames name
 
-/-- A finite floating family is checked at both native precisions by Core. -/
+/-- Resolve either a concrete precision or a floating parameter. -/
 def floatName? (ty : String) : Compile (Option String) := do
   return (← get).shapes.floatName? ty
 

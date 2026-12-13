@@ -10,7 +10,7 @@ namespace ViveProofs.Typing.Producer.Templates
 open Vive.Core Check.Homes
 open ViveProofs.Diagnostics.KeySources
 
-def Header (d : Proc) := d.params = [] ∧ d.floatFamily = false ∧ Clean d
+def Header (d : Proc) := d.params = [] ∧ Clean d
 
 instance (d : Proc) : Decidable (Header d) := by unfold Header Clean Free; infer_instance
 
@@ -20,7 +20,7 @@ def Library := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → ∀ d 
 theorem supplied : Library := by
   intro parsed _ d member
   obtain ⟨src,_,rfl⟩ := List.mem_map.mp member
-  refine ⟨rfl,rfl,?_,?_⟩ <;> simp [Keys.recipe,Free]
+  refine ⟨rfl,?_,?_⟩ <;> simp [Keys.recipe,Free]
 
 private theorem fresh (slots : List Slot) (h : Free slots) :
     (slots.map fun s => {s with placeHome := none}) = slots := by
@@ -33,7 +33,7 @@ private theorem fresh (slots : List Slot) (h : Free slots) :
 theorem recipe_eq (h : Header d) : Keys.recipe d = d := by
   unfold Keys.recipe
   dsimp only
-  rw [fresh _ h.2.2.1,fresh _ h.2.2.2,←h.1,←h.2.1]
+  rw [fresh _ h.2.1,fresh _ h.2.2,←h.1]
 
 theorem recipes_eq (h : ∀ d ∈ p.procs, Header d) : Keys.recipes p = p := by
   have stages : p.procs.map Keys.recipe = p.procs :=
@@ -69,13 +69,13 @@ def original : Result (PLift Unmodified) :=
 def read : Result (PLift Library) := original.map (fun _ => ⟨supplied⟩)
 
 private theorem blocks (args : Free xs) (locals : Free ys) :
-    Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,rfl,args,locals⟩
+    Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,args,locals⟩
 
 private theorem updated (ok : Header d) : Header (worker name helpers kind t d) := by
-  refine ⟨ok.1,ok.2.1,?_,ok.2.2.2⟩
+  refine ⟨ok.1,?_,ok.2.2⟩
   simp only [worker]
-  split <;> try exact ok.2.2.1
-  have args := ok.2.2.1
+  split <;> try exact ok.2.1
+  have args := ok.2.1
   cases h : d.args with
   | nil => exact free_nil
   | cons x rest =>

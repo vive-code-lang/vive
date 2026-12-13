@@ -36,7 +36,7 @@ private theorem ProviderRows.update (old : ProviderRows d rows) (next : Retarget
 inductive ProviderOrigin (d q : Proc) : Prop
   | body (shape : q = {d with body := q.body}) (rows : ProviderRows d q.body)
   | forward (native : d.nativeLeaf.isSome) (params : q.params = d.params)
-      (args : q.args = d.args) (locals : q.locals = []) (kind : q.floatFamily = false)
+      (args : q.args = d.args) (locals : q.locals = [])
       (name : q.name.toList.head? = some '(') (callback : q.callback = none) (rows : ProviderAdapter q)
       (aliases : q.valueInputs = [] ∧ q.stagedResults = [])
       (leaf : q.nativeLeaf = none) (ordinary : q.isMethod = false) (mode : q.foreignMode = .localCall)
@@ -115,7 +115,7 @@ theorem parallel_origins (done : parallelProviders p headers = .ok q) :
     cases step
     refine ⟨inv.1.update (replace_ _),(size _).trans inv.2.1,pushed inv.2.2 ?_⟩
     refine ⟨?_,.adapter rfl rfl⟩
-    refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl ⟨_,_,_,_,_,rfl⟩ ⟨rfl,rfl⟩ rfl rfl rfl⟩
+    refine ⟨d,member,.forward ?_ ?_ ?_ rfl ?_ rfl ⟨_,_,_,_,_,rfl⟩ ⟨rfl,rfl⟩ rfl rfl rfl⟩
     · rw [shape] at native; exact native
     · have eq := congrArg Proc.params shape; exact eq
     · have eq := congrArg Proc.args shape; exact eq

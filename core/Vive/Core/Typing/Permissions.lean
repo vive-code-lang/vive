@@ -36,6 +36,7 @@ def dutyOf : TypeBound → Duty
   | .key => .key
   | .order => .order
   | .integer => .integer
+  | .floating => .floating
 
 def usedBy (g : Env) : Op → List Permit
   | .scalar a (.copy _) | .scalar a (.project ..) | .object (.fill _ a _) => [(.copy,g.ty a)]

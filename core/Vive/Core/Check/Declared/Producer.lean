@@ -8,16 +8,9 @@ import Vive.Core.Check.Visibility
 namespace Vive.Core.Check.Homes
 open Result
 
-private theorem published (h : Admission.Publication scope d q) (clean : Clean d) : Clean q := by
-  cases h with
-  | ordinary _ shape => rw [shape]; exact clean
-  | family _ _ made hit =>
-    obtain ⟨v,_,made⟩ := bind_ok made
-    obtain ⟨body,_,made⟩ := bind_ok made
-    cases made
-    obtain ⟨p,_,rfl⟩ := List.mem_map.mp hit
-    simp only [Clean,free_map]
-    exact clean
+private theorem published (h : Admission.Publication d q) (clean : Clean d) : Clean q := by
+  rw [h.decl]
+  exact clean
 
 theorem bound (done : Admission.bindBodies p mode {} none = .ok unit) (initial : mode → Clear p.procs) :
     Clear unit.source.procs := by

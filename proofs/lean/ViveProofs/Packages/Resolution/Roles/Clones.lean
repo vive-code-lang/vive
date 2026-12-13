@@ -8,32 +8,32 @@ open Vive.Core
 open Result KeyLower
 open Diagnostics.KeySources (Derived generated worker)
 
-def CheckedForms (p : Checked) := ∀ q ∈ p.procs, Concrete q.decl
+def CheckedForms (p : Checked) := ∀ q ∈ p.procs, Separate q.decl
 
-def Declared (p : Program) := ∀ d ∈ p.procs, Concrete d
+def Declared (p : Program) := ∀ d ∈ p.procs, Separate d
 
 /-- Both programmatic and lexical clones copy their provider and
     method roles from the selected procedure. -/
 theorem clone (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) :
     ∃ s ∈ p.procs, p.procedure inst.name = .ok s ∧
-      q.isMethod = s.decl.isMethod ∧ q.nativeLeaf = s.decl.nativeLeaf ∧ q.floatFamily = s.decl.floatFamily := by
+      q.isMethod = s.decl.isMethod ∧ q.nativeLeaf = s.decl.nativeLeaf := by
   unfold KeyLower.clone at run
   obtain ⟨d,read,run⟩ := bind_ok run
   refine ⟨d,procedure_member read,read,?_⟩
   dsimp only at run
   split at run
   · obtain ⟨_,_,run⟩ := bind_ok run
-    cases run;exact ⟨rfl,rfl,rfl⟩
+    cases run;exact ⟨rfl,rfl⟩
   simp only [pure_bind] at run
   split at run
-  · cases run;exact ⟨rfl,rfl,rfl⟩
+  · cases run;exact ⟨rfl,rfl⟩
   obtain ⟨_,_,run⟩ := bind_ok run
   obtain ⟨_,_,run⟩ := bind_ok run
-  cases run;exact ⟨rfl,rfl,rfl⟩
+  cases run;exact ⟨rfl,rfl⟩
 
-private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) : Concrete q := by
-  obtain ⟨d,m,_,kind,leaf,fam⟩ := clone run
-  unfold Concrete Separate;rw [kind,leaf,fam];exact src d m
+private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) : Separate q := by
+  obtain ⟨d,m,_,kind,leaf⟩ := clone run
+  unfold Separate;rw [kind,leaf];exact src d m
 
 private theorem block : Separate (Keys.fromBlocks name src args locals outs parts_) := fun _ => rfl
 
@@ -60,7 +60,7 @@ private theorem separate_helpers (h : Keys.generate rs wanted name helpers = .ok
   · have ok := inputs d src
     exact ok
 
-theorem built (src : CheckedForms p) (lib : wanted = [] ∨ ViveProofs.Typing.Producer.Templates.Library)
+theorem built (src : CheckedForms p)
     (made : KeyLower.ConcreteImage.build p name all wanted = .ok image) : Declared image.program := by
   obtain ⟨workers,each,rest⟩ := bind_ok made
   obtain ⟨helpers,produced,rest⟩ := bind_ok rest
@@ -71,6 +71,6 @@ theorem built (src : CheckedForms p) (lib : wanted = [] ∨ ViveProofs.Typing.Pr
     obtain ⟨⟨_,_⟩,_,cloned⟩ := mapM_produced each selected
     have ready := copied src cloned
     split <;> exact ready
-  exact ⟨separate_helpers produced _ helper,(ViveProofs.Typing.Producer.Templates.headers produced lib _ helper).2.1⟩
+  exact separate_helpers produced _ helper
 
 end ViveProofs.Packages.Resolution.Roles

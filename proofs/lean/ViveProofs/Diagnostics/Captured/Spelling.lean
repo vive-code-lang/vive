@@ -44,7 +44,7 @@ theorem Spelling.packed (h : Spelling token printed) (compact : Text.compact tok
   cases h with
   | renamed => rfl
   | typed sig spec =>
-    obtain ⟨args,_,app,_⟩ := spec.2.2
+    obtain ⟨args,_,app,_⟩ := spec.2
     rw [←compact,app.spell ordinary]
     exact (target (simple app)).symm
 

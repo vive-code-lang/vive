@@ -14,7 +14,7 @@ open Header (bind_iff)
 
 def Binding (scope : TypeScope) (path : String) (line : BindingHeader) (out : MethodBinding) :=
   ∃ source impl args concrete, line.toLine.words = ["bind",source,impl] ∧ NameArgs source out.method args ∧
-    Arguments args concrete out.openArity ∧ Types.Declaration impl ⟨out.target,out.params,[],false⟩ ∧
+    Arguments args concrete out.openArity ∧ Types.Declaration impl ⟨out.target,out.params,[]⟩ ∧
     Each (Denotes scope out.params) concrete out.types ∧ out.origin = path ∧ out.location = line.location ∧
     out.methodIssuer? = line.methodIssuer? ∧ out.targetIssuer? = line.targetIssuer?
 

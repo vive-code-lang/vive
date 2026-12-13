@@ -22,7 +22,6 @@ import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Binding.Compiler
 import ViveProofs.CoreSyntax.Policy.Binding.Operands
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Published
-import ViveProofs.CoreSyntax.Policy.Families.Compiler
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel.Provenance
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
@@ -518,8 +517,7 @@ complete selected arguments even when a slot is named `else` or
 `Policy.Binding.fromFiles` and `fromSource` start at successful
 ordinary compilation of captured files and standalone physical
 text, respectively. An authored procedure has its own published
-worker when it is a single implementation (any concrete caller,
-or a generic caller outside an open floating family).
+worker for both concrete and generic callers.
 `Published.physical` recovers a `Receipt` for each restricted
 row from the original file through import renaming, group
 expansion, scalar writebacks, declaration binding and actual
@@ -536,14 +534,6 @@ at a permitted position, including scalar forwarding.
 `Binding.Link.original` also preserves the ordered grants and
 continuation of an arbitrary direct invocation.
 
-`Policy.Families.checked` covers the complete physical-worker
-inventory of the same compiler result. For an open floating
-family, `pair` gives the checked binary32 and binary64 workers,
-their exact substituted headers and each specialized source row.
-`Pair.physical` obtains both issued receipts for one restricted
-input row. `Implemented.physical` gives the receipts for either
-form of procedure. `Families.Receipt.checked` discharges the projected
-lexical policy at each width, including calls to other families.
 `Diagnostics.Filesystem.Input.policies` connects the result to
 the captured bytes of each physical file in a successful
 `Vive.Compiler.load`.

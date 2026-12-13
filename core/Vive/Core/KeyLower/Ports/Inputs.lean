@@ -106,19 +106,14 @@ theorem Entry.publish (ok : Entry d) (mode : Bool) : WillPublish d.name (declare
   intro t made
   change PublicAt d.name (declaredPorts pub) t
   change (match pub.byteMap with
-    | some spec => if pub.floatFamily then pure pub else pure { (spec.elaborate pub.name pub.origin pub.location pub.isPrivate) with sourceName := pub.sourceName }
+    | some spec => pure { (spec.elaborate pub.name pub.origin pub.location pub.isPrivate) with sourceName := pub.sourceName }
     | none => Check.atSource pub.location (if mode then ValueInputs.recheck pub else ValueInputs.expand pub)) = Except.ok t at made
   cases repr : pub.byteMap <;> simp only [repr] at made
   · simp only [declaredPorts,repr,Option.elim_none,ite_self]
     split at made <;> first | exact recheck_inputs (of_mapError made) original | exact inputs (of_mapError made) original
   rename_i spec
-  split at made
-  · rename_i flag
-    cases made
-    simpa [declaredPorts,flag] using original
-  rename_i flag
   cases made
-  simp only [declaredPorts,repr,flag,Bool.false_eq_true,↓reduceIte,Option.elim_some]
+  simp only [declaredPorts,repr,Option.elim_some]
   rw [←original.eq,original.published]
   exact map_public spec _ _ _ _
 

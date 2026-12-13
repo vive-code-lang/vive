@@ -24,7 +24,7 @@ theorem rechecked {image : ConcreteImage} (done : image.recheck = .ok g) (clean 
   obtain ⟨o,ok⟩ := image.recheck_bodies done
   obtain ⟨raw,read,same,_⟩ := ok.bound
   have batch := bound read clean
-  have names_ := Working.bound read (fun _ d mem => (clean d mem).2.2)
+  have names_ := Working.bound read (fun _ d mem => (clean d mem).2)
   rw [same] at batch names_
   exact reissued ok batch names_
 

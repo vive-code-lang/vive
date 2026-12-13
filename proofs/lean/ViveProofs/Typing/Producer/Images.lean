@@ -31,8 +31,7 @@ theorem built (made : ConcreteImage.build p name all wanted = .ok image) (source
     obtain ⟨⟨_,_⟩,_,cloned⟩ := mapM_produced each selected
     have ready := Clones.cloned cloned source
     split <;> exact ready
-  obtain ⟨_,family,clear⟩ := original d helper
-  exact ⟨clear.located,family⟩
+  exact (original d helper).2.located
 
 def Signatures (graph : Checked) := ∀ q ∈ graph.procs, ∀ plan, Signature (env graph q.decl plan)
 

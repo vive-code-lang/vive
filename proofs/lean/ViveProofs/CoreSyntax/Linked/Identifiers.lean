@@ -113,7 +113,7 @@ private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨q,head,run⟩ := Result.bind_ok run
   obtain ⟨_,frame⟩ := Resolved.read_iff.mp (problem_iff.mp head)
-  obtain ⟨_,_,_,_,h,_⟩ := frame.parameters
+  obtain ⟨_,_,_,h,_⟩ := frame.parameters
   have valid : WorkerName d.isColumn q.name := .inl h.name
   have file := congrArg Proc.origin frame.result
   have line := (congrArg Proc.location frame.result).trans loc

@@ -29,7 +29,10 @@ As with decimal literals, the context selects `f32` or `f64`, with `f64` as the 
 
 The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
 
-A private `<T:float>` body is checked at both precisions. Pass a decimal
+A `T:float` parameter takes its precision from the caller. Each parameter
+can use a different precision. The [`rescale` function](../../tests/integration/integers/generic.vive)
+imports bits and converts the result to the precision chosen by its
+[caller](../../tests/integration/integers/precisions.vive). Pass a decimal
 or computed constant from a concrete caller. Here `x` fixes `T` to
 `f32`, so the compiler rounds the square root to binary32 before the call.
 

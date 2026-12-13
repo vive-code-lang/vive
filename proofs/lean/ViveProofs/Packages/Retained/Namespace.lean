@@ -91,17 +91,7 @@ private theorem source (run : Admission.bindBodies input true {} none = .ok b) (
     (ok : Possible q.name) : ∃ d ∈ input.procs, d.name = q.name := by
   obtain ⟨t⟩ := Admission.scope_trace run
   obtain ⟨e,hit,published⟩ := t.owned mem
-  have same : e.name = q.name := by
-    cases published with
-    | ordinary _ shape => rw [shape]
-    | family _ _ made chose =>
-      obtain ⟨_,_,_,_,rfl,l,r⟩ := FloatFamilies.materialized _ _ _ made
-      simp only [List.mem_cons,List.not_mem_nil,or_false] at chose
-      rcases chose with rfl|rfl
-      · rw [l.instanceName] at ok
-        exact (decorated _ _ ok).elim
-      · rw [r.instanceName] at ok
-        exact (decorated _ _ ok).elim
+  have same : e.name = q.name := by rw [published.decl]
   have bind_ := t.bind
   rw [t.rechecked.1] at bind_
   obtain ⟨c,mc,cs⟩ := installed bind_ hit (same.symm ▸ ok)
@@ -109,7 +99,7 @@ private theorem source (run : Admission.bindBodies input true {} none = .ok b) (
   have ac : a.name = c.name := by
     cases shape with
     | body h => rw [h]
-    | forward _ _ _ _ _ first =>
+    | forward _ _ _ _ first =>
       rw [cs,same,ok.1] at first
       contradiction
   obtain ⟨d,md,done⟩ := Result.mapM_produced t.expand ma

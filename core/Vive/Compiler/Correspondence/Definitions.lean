@@ -34,23 +34,18 @@ structure Definitions.Caller where
   origin : String
   issuedIn : Option String
   owner : Option String
-  self? : Option (String × String)
   deriving DecidableEq, Hashable
 
 def Definitions.Caller.of (d : Proc) : Definitions.Caller :=
-  let self? := (floatInstance? d.name).map fun (family,_) => (lexicalName family,d.name)
-  ⟨d.origin,d.issuedIn,d.linkageOrigin,self?⟩
+  ⟨d.origin,d.issuedIn,d.linkageOrigin⟩
 
 private def Definitions.granted? (names : Definitions) (caller : Definitions.Caller) (name : String) : Option String := do
   let target ← (names.peers[(caller.origin,name)]?).join
   guard (target.grants ⟨caller.origin,caller.issuedIn⟩)
   return target.name
 
-/-- A module can use its own linked members across files. A float
-    implementation resolves its own family to its concrete worker. -/
-def Definitions.member (names : Definitions) (caller : Definitions.Caller) (key : String) : Option String := do
-  if let some (self,worker) := caller.self? then
-    if key == self then return worker
+/-- A module can use its own linked members across files. -/
+def Definitions.member (names : Definitions) (caller : Definitions.Caller) (key : String) : Option String :=
   names.resolve caller.origin key <|> names.granted? caller key <|> do
     let owner ← caller.owner
     guard (names.members.contains (owner,key))

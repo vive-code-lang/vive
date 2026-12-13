@@ -232,7 +232,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     | _ => throw "expected a field or a code family and its value"
   if let some (ty,kind) ← bitsConstructor? token then
     let [arg] := args | throw "expected one bit payload"
-    let bits ← if kind matches .fp .. then arg.wordInput else arg.word
+    let bits ← if ← floating ty then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst expected
   if Surface.Frame.Callables.wordBuiltin target && intrinsicAvailable ctx resolved then
     return ← builtin token.toSite target (← inputValues args) dst

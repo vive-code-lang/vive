@@ -73,7 +73,7 @@ private theorem bound_name (done : Admission.bindBodies p mode {} none = .ok bou
     · exact ready.kept (slice_keeps trace.split hb ready.plain)
     rw [trace.rechecked.1]; exact ⟨b,hb,ready⟩
   obtain ⟨w,member,pub⟩ := workers
-  obtain ⟨t,member,same⟩ := trace.published _ (scope_keeps trace.bind member pub.published) (.inr pub.params)
+  obtain ⟨t,member,same⟩ := trace.published _ (scope_keeps trace.bind member pub.published)
   refine ⟨t,member,?_⟩
   rw [same]
   exact ⟨pub.eq,pub.params,pub.published,pub.leaf,pub.plain,pub.shape⟩

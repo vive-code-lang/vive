@@ -35,13 +35,7 @@ private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) : 
 private theorem add (inputs : BoundInputs d q) (ok : Initial true d) : Initial true q := by
   cases inputs with
   | same => exact ok
-  | copied run =>
-    cases ok with
-    | inl ok => exact .inl (generated run ok)
-    | inr exceptional =>
-      obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok run
-      cases done
-      exact .inr exceptional
+  | copied run => exact generated run ok
 
 private theorem group_registered (run : lowerProc records scope ids edits n pairs bound d = .ok group)
     (plain : Initial false d) : All true group.members := by
@@ -51,7 +45,7 @@ private theorem group_registered (run : lowerProc records scope ids edits n pair
     simp only [All,Group.members,List.forall_mem_cons,List.forall_mem_map]
     have extend := add inputs
     refine ⟨extend ?_,fun _ _ => Initial.plain rfl rfl⟩
-    exact plain.imp_left (fun h => retained h layout.locals (f.head n))
+    exact retained plain layout.locals (f.head n)
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : All false p.procs) : All true q.procs := by
   exact generation done (fun d hit => (input d hit).promote) (fun made => Initial.plain made.values made.staged)

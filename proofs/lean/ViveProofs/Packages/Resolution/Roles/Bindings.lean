@@ -9,22 +9,19 @@ open Vive.Core
 
 open Result Admission KeyLower
 
-def Role (d : Proc) := d.isMethod → d.nativeLeaf = none ∧ d.floatFamily = false
+def Role (d : Proc) := d.isMethod → d.nativeLeaf = none
 
-private theorem raw (input : Concrete d) : Role d := by
+private theorem raw (input : Separate d) : Role d := by
   intro h
-  refine ⟨?_,input.2⟩
   cases e : d.nativeLeaf <;> try rfl
-  rw [input.1 (by simp [e])] at h
+  rw [input (by simp [e])] at h
   contradiction
 
 private theorem expanded (input : Role d) (made : expandInput true d = .ok r) : Role r := by
   simp only [expandInput,initialFrame,↓reduceIte] at made
   split at made
-  · split at made
-    · cases made;exact input
-    · cases made
-      simp [Role,MapSpec.elaborate,MapSpec.procedure,Id.run]
+  · cases made
+    simp [Role,MapSpec.elaborate,MapSpec.procedure,Id.run]
   rw [ValueInputs.recheck_preserved (Check.atSource_ok made)]
   exact input
 
@@ -37,7 +34,7 @@ private theorem injected (src : Declared p) (trace : ScopeTrace p true {} none b
   rw [trace.rechecked.1] at hit
   obtain ⟨prior,seen,how⟩ := Check.parallel_origin trace.providers v hit
   cases how with
-  | forward _ _ _ _ fmt _ _ _ _ native => exact fun _ => ⟨native,fmt⟩
+  | forward _ _ _ _ _ _ _ _ native => exact fun _ => native
   | body eq =>
     rw [eq]
     obtain ⟨source,inside,ok⟩ := mapM_produced trace.expand seen
@@ -53,8 +50,8 @@ theorem methods_absent (src : Declared p) (types : KeyLower.Headers p)
   rw [exact_]
   intro d member
   by_cases method : d.isMethod
-  · obtain ⟨native,fmt⟩ := injected src tr member method
-    obtain ⟨v,m,agrees⟩ := tr.published d member (.inl fmt)
+  · have native := injected src tr member method
+    obtain ⟨v,m,agrees⟩ := tr.published d member
     have typ := KeyLower.bound_params types bound_ v m
     have decl := (bound_records bound_).2
     have mem : v ∈ b.locals := by simpa [decl.1] using m

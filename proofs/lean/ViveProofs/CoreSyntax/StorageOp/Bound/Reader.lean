@@ -17,13 +17,13 @@ open Ebnf.Ordinary (HeaderProof Located Prefix)
 open Grammar (Rules)
 
 def Observed (g : Rules) (o : Origin) (p : Proc) :=
-  NoChildren p → p.floatFamily = false → ∃ s : Selection o p, Prepared.Rows g s.stages.input
+  NoChildren p → ∃ s : Selection o p, Prepared.Rows g s.stages.input
 
 theorem observed {o : Origin} (r : Reference md) (typed : declarations ms = .ok defs)
     (run : o.Produces defs.program false {} checked) (mem : p ∈ defs.program.procs) (authored : Linked.AuthoredWorker ms v m d p) :
     Observed r.rules o p := by
-  intro flat scalar
-  obtain ⟨s⟩ := select run mem (worker authored flat scalar) (ordinary authored.toWorker).2
+  intro flat
+  obtain ⟨s⟩ := select run mem (worker authored flat) (ordinary authored.toWorker).2
   exact ⟨s,s.rows r (run.records.symm ▸ nominalNames typed)⟩
 
 def Headers (g : Rules) (text : String) (file : Option String) (ms : List Module) (m : Module)

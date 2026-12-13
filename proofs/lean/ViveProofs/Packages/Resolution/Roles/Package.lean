@@ -11,24 +11,24 @@ open Codec (Image image)
 
 def Supports (m : Member) : Prop :=
   match m.body with
-  | some b => Concrete b.decl
-  | none => m.signature.isMethod = false ∧ m.signature.floatFamily = false
+  | some b => Separate b.decl
+  | none => m.signature.isMethod = false
 
 def Offered (u : Image) := ∀ m ∈ u.members, Supports m
 
 def Supplies (us : List Image) := ∀ u ∈ us, Offered u
 
-private theorem marked (good : Concrete d) (private_ : Bool) : Concrete (Publication.mark private_ d) := by
+private theorem marked (good : Separate d) (private_ : Bool) : Separate (Publication.mark private_ d) := by
   cases private_ <;> exact good
 
 theorem issued (run : admit identity modules deps old origins hidden symbols = .ok p) : Offered p.image := by
   obtain ⟨_,_,_,_,_,_,_,read,_,_,ok,rows⟩ := Publication.admitted run
   intro m mem
   obtain ⟨r,declared,desc⟩ := rows.fromSource m mem
-  obtain ⟨bare,family⟩ := Codec.Issued.checked (Codec.Issued.authored read) ok declared
+  have bare := Codec.Issued.checked (Codec.Issued.authored read) ok declared
   unfold Supports
   rw [desc.body]
-  exact marked ⟨separate bare,family⟩ _
+  exact marked (separate bare) _
 
 theorem source (ok : Returned (admitSources r deps old overlay) u p v) : Offered p.product.image :=
   issued (Loader.admitted_product ok)
@@ -45,8 +45,8 @@ private theorem members (xs : List Member) (all : ∀ m ∈ xs, Supports m) (fou
   | cons m ms =>
     cases found
     change match (m::ms).findSome? (·.body) with
-      | some b => Concrete b.decl
-      | none => m.signature.isMethod = false ∧ m.signature.floatFamily = false
+      | some b => Separate b.decl
+      | none => m.signature.isMethod = false
     cases e : (m::ms).findSome? (·.body) with
     | none =>
       have vacant : m.body = none := by cases h : m.body <;> simp_all
@@ -70,7 +70,7 @@ theorem linked (supplied : Supplies us) (ok : link us = .ok p) : CheckedForms p 
   unfold Supports at keep
   unfold Loaded.restored Loaded.opened
   cases b : v.body <;> rw [b] at keep
-  · exact ⟨fun _ => keep.1,keep.2⟩
+  · exact fun _ => keep
   · exact keep
 
 theorem package (us : Supplies units) (ok : link units = .ok p)

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import "generic.vive" as numbers (rescale)
+type Narrow = f32
+
+pub fn scaled32(raw:word, flag:i8):word
+  y := numbers.rescale<Narrow,f64,i8>(raw, flag)?
+  return y.bits
+
+pub fn scaled64(raw flag:word):word
+  y := rescale<f64,f64,word>(raw, flag)?
+  return y.bits

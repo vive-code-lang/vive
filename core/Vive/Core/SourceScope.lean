@@ -74,7 +74,7 @@ def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result Pr
     -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
     if ids.contains d.name then throw "duplicate procedure name"
     ids := ids.insert d.name
-    -- Float family expansion reserves generated names against this index.
+    -- Keep the defining location for private-name diagnostics.
     names := names.insertIfNew d.name d.location
     linked := linked.push d
   return { scope with procs := linked.toList, locals, names }

@@ -58,7 +58,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records
   else if d.isMethod then
-    if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
+    if d.params.isEmpty then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
   checkCallbackHeader p d
 

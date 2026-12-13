@@ -103,7 +103,7 @@ theorem method_parameter (done : checkDecl p d concrete = .ok ()) (leaf : d.nati
   repeat' obtain ⟨_,_,done⟩ := bind_ok done
   split at done <;> try contradiction
   rename_i h
-  exact Bool.eq_false_iff.mpr (fun e => h (Bool.or_eq_true_iff.mpr (.inl e)))
+  exact Bool.eq_false_iff.mpr h
 
 theorem slot_type (hit : checkSlotType p params ty = .ok ()) : Typing.SlotType p.records params ty := by
   cases ty

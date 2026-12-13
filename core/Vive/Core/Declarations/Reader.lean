@@ -126,14 +126,11 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
   let requirements <- rawRequirements.mapM readRequirement
   let receivers : Option (List Json) ← opt j "methodReceiverBindings"
   let effects : List String := (← opt j "effects").getD []
-  let family : Option String ← match optionalField j "finiteDomains" with
-    | none => pure none
-    | some v => do
-      let o ← v.getObj?
-      pure (Lean.RBNode.fold (fun (_ : Option String) k _ => some k) none o)
+  let params : List String ← field j "params"
+  let domains ← (optionalField j "finiteDomains").mapM Json.getObj?
   return {
     name := ← field j "name"
-    params := ← field j "params"
+    params
     keyParams := ← field j "keyParams"
     orderParams := ← field j "orderParams"
     formals
@@ -147,7 +144,7 @@ def Procedure.ofJson (j : Json) : Except String Procedure := do
     defaultOverrides := (← typeTuples j "defaultOverrides").getD []
     deadlockFree := (← opt j "deadlockFree").getD false
     spawn := effects.contains "spawn"
-    floatParam? := family }
+    floatParams := params.filter fun n => domains.any fun d => ((Json.obj d).getObjVal? n).isOk }
 
 private def readAllocator (j : Json) : Except String StorageAllocator := do
   return ⟨← field j "allocate", ← field j "release"⟩

@@ -36,7 +36,7 @@ open ViveProofs.Typing.Producer.Templates (Library)
 theorem recheck (source : CheckedForms p) (lib : wanted = [] ∨ Library)
     (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
     graph.methods = [] :=
-  plain (ViveProofs.Typing.Producer.Images.built_headers made lib) (built source lib made) (ConcreteImage.no_bindings made) run
+  plain (ViveProofs.Typing.Producer.Images.built_headers made lib) (built source made) (ConcreteImage.no_bindings made) run
 
 theorem files (read_ : Vive.Compiler.fromFiles files_ = .ok p) (lib : wanted = [] ∨ Library)
     (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
