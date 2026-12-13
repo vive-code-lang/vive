@@ -1200,7 +1200,7 @@ gives the worker a fresh private name and emits its declaration.
 
 Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. An ordinary call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. A private call issued by an expanded template is bound to the defining file at that instruction. This grants no other call access to the helper. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
 
-A package identifies a public worker by package, module and member. A private worker also carries its declaring file as a separate component. Each component contributes its exact UTF-8 spelling. This keeps a file-local helper distinct from an imported public worker even when a package identity contains the same module path. [Physical names](../../proofs/lean/ViveProofs/Effects/Package/Names.lean)
+A manifest module identifies its public workers by package, module and member. Re-exporting a member preserves its identity. A public declaration from a file included only by relative path retains that file's component. Each component contributes its exact UTF-8 spelling. A file-private worker retains its defining file and name. [Public identities](../../proofs/lean/ViveProofs/Effects/Package/Names.lean) · [Private identities](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 
 ```vive
 
