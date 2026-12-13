@@ -3156,15 +3156,16 @@ out=$(mktemp -d)
 lake exe nativeC bind-rust spec/examples/host.vive "$out" read_point vive_read_point
 ```
 
-The binding follows the initially vacant formals in declaration order. It
-reads only the fields live on the selected exit. The generated Rust return
-type depends on the two lists of result slots.
+For a logical function, each payload follows its declared order and includes
+any taken scalar returned in the original input slot. For a physical frame,
+each payload selects the initially vacant formals live on that exit in
+declaration order. The Rust return type depends on the two ordered lists.
 
 | Result slots | Rust return |
 | --- | --- |
-| Refusal has no fresh result | `Option<Success>`, including `Option<()>` when both lists are empty |
+| Refusal has no result | `Option<Success>`, including `Option<()>` when both lists are empty |
 | Both exits have the same nonempty list of slots | A tuple beginning with the boolean status, followed by those values |
-| Refusal has fresh results and the lists differ | `Result<Success, Refusal>` |
+| Refusal has results and the lists differ | `Result<Success, Refusal>` |
 
 A nonzero error payload or a partially computed position reaches the caller
 when its slot is live on refusal. Internal calls, including checked recursion

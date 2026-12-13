@@ -170,6 +170,12 @@ whether to rebuild the caller. Equal files keep their timestamps.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. Add `--interface FILE` to get the [same manifest as C exports](#generate-the-c-interface-from-a-module). Use its `sources` for build dependencies, including the Rust member mapping.
 
+For a function, `evaluate` returns the named values in the order written on
+the selected exit. In [`exchange`](../tests/integration/checked_optimizer/hosts.vive),
+`-> right left ! left right` returns two taken words in different orders.
+`evaluate(1, 9, true)` gives `Ok((9, 2))`, and `evaluate(1, 9, false)`
+gives `Err((2, 9))`.
+
 <!-- vive:run -->
 ```sh
 cd core

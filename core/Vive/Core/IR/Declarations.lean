@@ -101,6 +101,9 @@ structure Proc where
   byteMap : Option MapSpec := none
   /-- Live words whose source bindings hold private copies. -/
   valueInputs : List String := []
+  /-- A logical exit can return a taken input in its original slot.
+      Physical frames have no source-level takes. -/
+  takenInputs? : Option (List String) := none
   /-- Logical ordinary-input positions to validate after concrete scalar resolution.
       These requests never certify readonly effects or alter the calling convention. -/
   requiredReadOnly : List Nat := []
