@@ -9,14 +9,21 @@ open scoped Pass.Recursion
 
 abbrev RowSites := Std.HashMap String Site
 
+inductive FamilySites where
+  | common (sites : RowSites)
+  | cells (sites : Array RowSites)
+
 structure Family where
   names : Array String
   rows : Array (Array String)
-  sites : Array RowSites := #[]
+  sites : FamilySites := .common {}
   /-- Sites refer to this bound list when a whole argument supplied the rows. -/
   argument? : Option String := none
 
-def Family.origins (f : Family) (i : Nat) := f.sites[i]?.getD {}
+def Family.origins (f : Family) (i : Nat) : RowSites :=
+  match f.sites with
+  | .common sites => sites
+  | .cells rows => rows[i]?.getD {}
 
 namespace Family
 
@@ -91,7 +98,7 @@ def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
 
 def Binders.located (b : Binders) (rows : Array (Array (String × Site))) : Family :=
   {b.family (rows.map (·.map Prod.fst)) with
-    sites := rows.map fun row => Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd))}
+    sites := .cells (rows.map fun row => Std.HashMap.ofList (b.fields.toList.zip (row.toList.map Prod.snd)))}
 
 def binders (joined : Bool) : Parse Binders := do
   let tuple ← accept "("
@@ -166,12 +173,11 @@ end Family
     There is no separate source token for each field. -/
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
-  let sites :=
+  let sites : RowSites :=
     if scope.any (·.tracksSites) && Identifier.valid first.text then
-      let origins := Std.HashMap.ofList (b.fields.toList.map fun key => (key,first.toSite))
-      Array.replicate rows.size origins
-    else #[]
-  {b.family rows with sites}
+      Std.HashMap.ofList (b.fields.toList.map fun key => (key,first.toSite))
+    else {}
+  {b.family rows with sites := .common sites}
 
 def Family.Binders.select (b : Family.Binders) (scope : Option Family.Scope) : Parse Family := do
   let first ← peek

@@ -74,17 +74,34 @@ def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
     let src ← role.modules.lookup 0
     codes.declaration? src.file}
 
-def InstanceScope.select (s : InstanceScope) (b : StaticBlock) (row : Array String × Nat) : InstanceScope :=
-  let terms := Substitution.columns b.family.names row.1
-  let values := s.values.insertMany terms
-  let keys := if let some (file,lines) := s.source? then
-    let sites := b.family.origins row.2
-    terms.foldl (fun keys (k,v) =>
-      match sites[k]?.bind (s.input? file lines b.family.argument? v) with
-      | some role => keys.insert k role
-      | none => keys.erase k) s.keys
-    else s.keys
-  ⟨values,keys,s.source?.map fun (file,_) => (file,b.body.rows)⟩
+def InstanceScope.rowKeys (s : InstanceScope) (file : ModuleSite) (lines : Array String)
+    (arg? : Option String) (sites : RowSites) (terms : List (String × String)) : LocalKeys :=
+  terms.foldl (fun keys (k,v) =>
+    match sites[k]?.bind (s.input? file lines arg? v) with
+    | some role => keys.insert k role
+    | none => keys.erase k) s.keys
+
+structure RowSelection where
+  scope : InstanceScope
+  family : Family
+  source? : Option (ModuleSite × Array String)
+
+/-- Catalog roles ignore the cell values. Bind their field names once,
+    skipping placeholders and shadowing inherited keys as for any row. -/
+def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) : RowSelection :=
+  let keys := match s.source?, b.family.sites with
+    | some (file,lines), .common sites =>
+      s.rowKeys file lines none sites (Substitution.columns b.family.names b.family.names)
+    | _, _ => s.keys
+  ⟨{s with keys},b.family,s.source?.map fun (file,_) => (file,b.body.rows)⟩
+
+def RowSelection.select (p : RowSelection) (row : Array String × Nat) : InstanceScope :=
+  let s := p.scope
+  let terms := Substitution.columns p.family.names row.1
+  let keys := match s.source?, p.family.sites with
+    | some (file,lines), .cells rows => s.rowKeys file lines p.family.argument? (rows[row.2]?.getD {}) terms
+    | _, _ => s.keys
+  ⟨s.values.insertMany terms,keys,p.source?⟩
 
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
   let fragment := if s.keys.isEmpty then none else some {source:=src, keys:=s.keys : LocalRow}
@@ -135,8 +152,9 @@ mutual
       (b : StaticBlock) (parent : InstanceScope) (out : Buffer) : Except String Buffer :=
     let lines := relativeRows b.body
     let site? := w.groupSite? b.body
+    let selection := parent.selection b
     b.family.rows.zipIdx.foldlM (init := out) fun s row =>
-      let env := parent.select b row
+      let env := selection.select row
       copyRows w b.body lines env site? s
   partial_fixpoint
 
