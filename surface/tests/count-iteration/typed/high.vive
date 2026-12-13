@@ -1,0 +1,65 @@
+pub domain Count = 0..=18446744073709551615
+domain Small = 0..=2
+pub domain Zero = 0..=0
+
+pub fn first(input:mutbytes, n:Count):Count
+  for i in ..word(n)
+    return Count(i)
+  return 7
+
+pub fn short(input:mutbytes, n:Count):Count
+  seen:Count := 0
+  for i in ..word(n)
+    seen += 1
+    if i == 2
+      break
+  return seen
+
+pub fn capture(input:mutbytes, n:Count):Count
+  limit := word(n)
+  seen:Count := 0
+  for i in ..limit
+    limit = 0
+    seen += 1
+    if seen == 3
+      break
+  return seen
+
+pub fn keep_going(input:mutbytes, n:Count):Count
+  total:Count := 0
+  for i in ..word(n)
+    if i == 0
+      continue
+    total += Count(i)
+    if i == 2
+      break
+  return total
+
+pub fn partial(input:mutbytes, n:Count):Count
+  seen:Count := 0
+  for i in ..word(n)
+    input[i] = word(u8(i))
+    seen += 1
+  return seen
+
+pub fn narrow(input:mutbytes, n:Count):Count
+  seen:Count := 0
+  for i in ..word(n)
+    input[i] = word(Small(i))
+    seen += 1
+  return seen
+
+pub fn endpoint(input:mutbytes, n:Count):Count
+  for i in ..word(n + 1)
+    return Count(i)
+  return 7
+
+pub fn literal(input:mutbytes):Count
+  for i in ..18446744073709551615
+    return Count(i)
+  return 7
+
+pub fn zero(input:mutbytes):Zero
+  for i in ..word(Zero(0))
+    input[0] = 7
+  return 0

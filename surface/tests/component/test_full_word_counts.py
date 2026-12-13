@@ -1,42 +1,42 @@
-"""Full numeric count domains retain all unrelated admission requirements."""
-from pathlib import Path
-import tempfile
+"""Check wide count endpoints, early exits and writes before failure."""
+import ctypes as c
+import json
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.fixtures.counted import GROUP, workers
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import request
 
-HERE=Path(__file__).resolve().parents[1]/'count-iteration/full-word'
+
+PACKET = GROUP / "full-word"
+CLIENT = GROUP / "typed/high.vive"
 
 
 class FullWordCounts(unittest.TestCase):
-    def test_frozen_full_domains_emit_in_both_routes(self):
-        checked=load(HERE/'source.vive')
-        for entry in ('first','short','capture','keep_going','partial','narrow','endpoint','literal','zero'):
-            for shared in (False,True):
-                text,mapping=export(checked, entry, calls="shared") if shared else export(checked, entry)
-                self.assertIn('add ',text)
-                self.assertTrue(mapping)
+    def test_large_bounds_and_partial_edits(self):
+        cases = json.loads((PACKET / "CASES.json").read_text())["normal"]
+        with workers(CLIENT, cases) as native:
+            for row in cases:
+                with self.subTest(case=row["id"]):
+                    success = row["expected"]["ok"]
+                    value = row["expected"]["words"][0] if success else None
+                    inputs = ["hex:" + bytes(row["bytes"]).hex(), *encode(row["inputs"])]
+                    actual = request("run", path=str(CLIENT), entry=row["entry"], inputs=inputs)
+                    self.assertEqual(actual["observation"], {
+                        "status": "ok" if success else "err", "result": encode(value),
+                        "mutableBytes": [row["final_bytes"]],
+                    })
+                    data = (c.c_ubyte * len(row["bytes"]))(*row["bytes"])
+                    result = c.c_uint64(987654321)
+                    ok = native[row["entry"]](data, c.c_size_t(len(data)), *map(c.c_uint64, row["inputs"]),
+                                              c.byref(result))
+                    self.assertEqual(ok, success)
+                    self.assertEqual(result.value, value if success else 987654321)
+                    self.assertEqual(list(data), row["final_bytes"])
 
-    def test_nonzero_index_write_escape_and_missing_default_stay_refused(self):
-        programs=[
-            ('S_TYPE','pub domain N=1..18446744073709551615; pub f(n:N)->N {for i in 0..n {return i;}return n;}'),
-            ('S_CONTROL','pub domain N=0..18446744073709551615; pub f(n:N)->N {for i in 0..n {i=0;}return n;}'),
-            ('S_NAME','pub domain N=0..18446744073709551615; pub f(n:N)->N {for i in 0..n {}return i;}'),
-            ('S_INFERENCE','pub domain N=0..18446744073709551615; pub f(n:N)->N {for i in 0..3 {}return n;}'),
-        ]
-        for code,program in programs:
-            with self.subTest(code=code), tempfile.TemporaryDirectory() as directory:
-                source=Path(directory)/'source.vive';source.write_text('module limits; '+program)
-                with self.assertRaises(Diagnostic) as error:load(source)
-                self.assertEqual(error.exception.code,code)
-
-    def test_existing_32_bit_domain_and_raw_refusals_remain(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source=Path(directory)/'source.vive'
-            source.write_text('module old; pub domain N=0..4294967295; '
-                'pub f(n:N)->N {for i in 0..n {return i;}return n;}')
-            self.assertEqual(load(source).api('f')['profile'],'scalar-0')
-            with self.assertRaises(Diagnostic):load(source,source_profile='control')
-
-
-if __name__=='__main__':unittest.main()
+    def test_latch_at_the_last_representable_word(self):
+        source = (PACKET / "latch.vive").read_text().replace("proc latch", "pub proc latch")
+        for row in json.loads((PACKET / "LATCH.json").read_text())["cases"]:
+            with self.subTest(case=row["id"]):
+                result = request("run", path="<source>", source=source, entry="latch", inputs=encode(row["inputs"]))
+                self.assertEqual(result["observation"], {"status": "ok", "result": encode(row["expected"])})

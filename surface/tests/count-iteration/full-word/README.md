@@ -1,15 +1,26 @@
 # Full-word count domains
 
-Normal `for i in 0..endpoint` now accepts a zero-based nominal domain through
-18446744073709551615, matching existing numeric transport. It keeps the captured
-endpoint, immutable index, nominal identity, dedicated continue latch and every
-unrelated entry/body/arithmetic guard. No implicit numeric default is added.
+Use `word(n)` for a nominal count that spans the full unsigned word.
+This loop returns at its first index for every positive endpoint,
+including 18446744073709551615.
 
+<!-- vive:check -->
 ```vive
-module counts;
-pub domain Count=0..18446744073709551615;
-pub first(n:Count)->Count {for i in 0..n {return i;}return 7;}
+pub domain Count = 0..=18446744073709551615
+pub fn first(n:Count):Count
+  for i in ..word(n)
+    return Count(i)
+  return 7
 ```
+
+Run `python3 -m unittest surface.tests.component.test_full_word_counts`
+after building the Surface compiler and native C issuer. The
+[typed clients](../typed/high.vive) check all 25 manual outcomes and
+byte edits through Reference and C, including partial writes before
+refusal. Seven independent latch cases check the arithmetic near
+the maximum. They do not traverse the entire range.
+
+## Original qualification
 
 The [contract](CONTRACT.md), [25 manual Source histories](CASES.json),
 [Source](source.vive) and [seven separate Core latch cases](LATCH.json) were
