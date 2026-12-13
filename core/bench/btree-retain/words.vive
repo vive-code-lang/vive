@@ -1,186 +1,88 @@
-import std.btree_set (BTreeSet, SetRetain, SetRetainVisit, btree_set_init, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
-import std.btree (BTreeMap, BTreeRetain, BTreeRetainVisit, btree_copy, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
+import std.btree_set (BTreeSet, SetRetain, btree_set_init, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
+import std.btree (BTreeMap, BTreeRetain, btree_copy, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
 import std.key_value (KeyValue)
 
-import "cases.vive" (insertion_key, note)
+import cases (insertion_key, note)
 
-proc build_map in n:word order:word tree?:BTreeMap<word,word> ok = tree err =
-  locals i:word k:word v:word cap:word
-  add cap n 2
-  call btree_init<word,word> tree cap ?
-  set i 0
-next:
-  lt i n else done
-  call insertion_key n order i k else failed
-  mul v k 3
-  call btree_try_insert<word,word> tree k v else failed
-  add i i 1
-  jump next
-done:
-  return ok
-failed:
-  drop tree
-  return err
-end
+type WordMap = BTreeMap<word,word>
+type WordSet = BTreeSet<word>
+type MapScan = BTreeRetain<word,word>
+type SetScan = SetRetain<word>
+type Pair = KeyValue<word,word>
 
-pub proc map_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
-  locals tree:BTreeMap<word,word> scan:BTreeRetain<word,word> visit:BTreeRetainVisit<word,word> view:ref<BTreeRetainVisit<word,word>> key_view:ref<word> pair:KeyValue<word,word> key:word value:word id:word pos:word ordinal:word bit:word query:word count:word
-  set pos 0
-  set ordinal 0
-  call build_map n order tree ?
-  call btree_retain<word,word> tree scan else bad_tree
-next:
-  call btree_retain_next<word,word> scan visit value else finish
-  ref.local view visit
-  call btree_retain_key<word,word> view key_view else bad_view
-  ref.word id key_view
-  drop key_view
-  drop view
-  add value value 100000
-  add value value ordinal
-  call note out pos 1 id value else bad_visit
-  eq ordinal halt -> early decide
-early:
-  call btree_retain_keep<word,word> visit value scan -> finish bad_visit
-decide:
-  add ordinal ordinal 1
-  and bit id 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_retain_keep<word,word> visit value scan -> next bad_visit
-remove:
-  call btree_retain_remove<word,word> visit key scan else bad_visit
-  call note out pos 2 key value else bad_scan
-  drop key
-  drop value
-  jump next
-finish:
-  call btree_retain_finish<word,word> scan tree else bad_scan
-  add key n 17
-  set value 71
-  call btree_try_insert<word,word> tree key value else bad_tree
-  add key n 18
-  set value 72
-  call btree_try_insert<word,word> tree key value else bad_tree
-  set query 1
-search:
-  le query n else drain
-  call btree_copy<word,word> tree query value -> found missing
-found:
-  call note out pos 3 query value else bad_tree
-  drop value
-  jump searched
-missing:
-  call note out pos 4 query 0 else bad_tree
-searched:
-  add query query 1
-  jump search
-drain:
-  set count 0
-pop:
-  and bit count 1
-  eq bit 0 -> front back
-front:
-  call btree_pop_first<word,word> tree pair -> entry done
-back:
-  call btree_pop_last<word,word> tree pair -> entry done
-entry:
-  unpack pair key value
-  call note out pos 5 key value else bad_tree
-  drop key
-  drop value
-  add count count 1
-  jump pop
-done:
-  call btree_release_empty<word,word> tree else bad_tree
-  set result pos
-  return ok
-bad_view:
-  drop view
-bad_visit:
-  drop visit
-  return err
-bad_scan:
-  drop scan
-  return err
-bad_tree:
-  drop tree
-  return err
-end
+static table Trees
+  map WordMap MapScan Pair btree true
+  set WordSet SetScan word btree_set false
 
-pub proc set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
-  locals set:BTreeSet<word> scan:SetRetain<word> visit:SetRetainVisit<word> view:ref<SetRetainVisit<word>> key_view:ref<word> key:word id:word pos:word ordinal:word bit:word cap:word i:word
-  set pos 0
-  set ordinal 0
-  set i 0
-  add cap n 2
-  call btree_set_init<word> set cap ?
-fill:
-  lt i n else begin
-  call insertion_key n order i key else bad_set
-  call btree_set_try_insert<word> set key else bad_set
-  add i i 1
-  jump fill
-begin:
-  call btree_set_retain<word> set scan else bad_set
-next:
-  call btree_set_retain_next<word> scan visit else finish
-  ref.local view visit
-  call btree_set_retain_key<word> view key_view else bad_view
-  ref.word id key_view
-  drop key_view
-  drop view
-  call note out pos 1 id 0 else bad_visit
-  eq ordinal halt -> early decide
-early:
-  call btree_set_retain_keep<word> visit scan -> finish bad_visit
-decide:
-  add ordinal ordinal 1
-  and bit id 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_set_retain_keep<word> visit scan -> next bad_visit
-remove:
-  call btree_set_retain_remove<word> visit key scan else bad_visit
-  call note out pos 2 key 0 else bad_scan
-  drop key
-  jump next
-finish:
-  call btree_set_retain_finish<word> scan set else bad_scan
-  add key n 17
-  call btree_set_try_insert<word> set key else bad_set
-  add key n 18
-  call btree_set_try_insert<word> set key else bad_set
-  set i 0
-drain:
-  and bit i 1
-  eq bit 0 -> front back
-front:
-  call btree_set_pop_first<word> set key -> entry done
-back:
-  call btree_set_pop_last<word> set key -> entry done
-entry:
-  call note out pos 5 key 0 else bad_set
-  drop key
-  add i i 1
-  jump drain
-done:
-  drop set
-  set result pos
-  return ok
-bad_view:
-  drop view
-bad_visit:
-  drop visit
-  return err
-bad_scan:
-  drop scan
-  return err
-bad_set:
-  drop set
-  return err
-end
+places: word
+arithmetic wrapping
+
+static for kind Tree Scan Item prefix pairs in Trees
+  fn {kind}_open n order -> scan:Scan
+    using on fail tree:Tree := {prefix}_init(n + 2)?
+    for i in ..n
+      key := insertion_key(n, order, i)?
+      static if pairs
+        value := key * 3
+        btree_try_insert(edit tree, move key, move value)?
+      static else
+        btree_set_try_insert(edit tree, move key)?
+    return {prefix}_retain(move tree)?
+
+  fn {kind}_pop edit tree:Tree, turn -> item:Item
+    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)?
+    return {prefix}_pop_last(edit tree)?
+
+  pub fn {kind}_case edit out:mutbytes, n order mask halt -> result
+    pos, ordinal := 0, 0
+    scan := {kind}_open(n, order)?
+    while try invoke {prefix}_retain_next(move scan, ..)
+      let key:word, id:word
+      changed := 0
+      scope
+        using on fail visit
+        scope
+          using resident := {prefix}_retain_key(&visit)?
+          ref.word id resident
+        static if pairs
+          value += 100000 + ordinal
+          changed = value
+        note(edit out, edit pos, 1, id, changed)?
+        if ordinal == halt || (mask & (1 << (id & 7))) != 0
+          invoke {prefix}_retain_keep .. ?
+          if ordinal == halt break
+          ordinal += 1
+          continue
+        key scan = {prefix}_retain_remove(move visit)?
+      using on fail scan
+      note(edit out, edit pos, 2, key, changed)?
+      ordinal += 1
+    if !try invoke {prefix}_retain_finish(move scan, tree)
+      drop(scan)
+      fail
+    using on fail tree
+    for j in ..2
+      key := n + 17 + j
+      static if pairs
+        btree_try_insert(edit tree, move key, 71 + j)?
+      static else
+        btree_set_try_insert(edit tree, move key)?
+    static if pairs
+      for q in 1..=n
+        if try invoke btree_copy(&tree, &q, found)
+          note(edit out, edit pos, 3, q, found)?
+        else
+          note(edit out, edit pos, 4, q, 0)?
+    turn := 0
+    while try invoke {kind}_pop(edit tree, turn, item)
+      static if pairs
+        unpack item key value
+        note(edit out, edit pos, 5, key, value)?
+      static else
+        note(edit out, edit pos, 5, item, 0)?
+      turn += 1
+    static if pairs
+      btree_release_empty(move tree)?
+    static else
+      drop(tree)
+    return pos

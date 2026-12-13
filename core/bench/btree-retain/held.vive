@@ -1,315 +1,152 @@
-import std.btree_set (BTreeSet, BTreeSetIntoIter, SetRetain, SetRetainVisit, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
-import std.btree (BTreeMap, BTreeRetain, BTreeRetainVisit, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
+import std.btree_set (BTreeSet, btree_set_init, btree_set_into_iter, btree_set_into_next, btree_set_into_release_empty, btree_set_pop_first, btree_set_pop_last, btree_set_retain, btree_set_retain_finish, btree_set_retain_keep, btree_set_retain_key, btree_set_retain_next, btree_set_retain_remove, btree_set_try_insert)
+import std.btree (BTreeMap, btree_init, btree_pop_first, btree_pop_last, btree_release_empty, btree_retain, btree_retain_finish, btree_retain_keep, btree_retain_key, btree_retain_next, btree_retain_remove, btree_try_insert)
 import std.key_value (KeyValue)
-import "cases.vive" (insertion_key, note)
+import cases (insertion_key, note)
 
-# Each key and each value carries a distinct duty. Comparisons use only rank.
+# Each key and value owns a distinct payload. Only rank determines order.
 pub resource RetainItem order rank:word payload:owner
+type HeldMap = BTreeMap<RetainItem,RetainItem>
+type HeldSet = BTreeSet<RetainItem>
+type Pair = KeyValue<RetainItem,RetainItem>
 
-proc make_item in rank:word tag:word item?:RetainItem ok = item err =
-  locals r:word check:word data:owner
-  xor check tag 90
-  owner.from data tag check ?
-  set r rank
-  pack item r data
-  return ok
-end
+places: word
+arithmetic wrapping
 
-proc settle in item:RetainItem ok - err -
-  locals rank:word data:owner
+fn make_item rank tag -> item:RetainItem
+  let data:owner
+  check := tag ^ 90
+  owner.from data tag check?
+  return RetainItem(rank, move data)
+
+fn settle take item:RetainItem
   unpack item rank data
-  drop data
-  return ok
-end
+  drop(data)
 
-proc read_rank in item:ref<RetainItem> rank:word ok = err =
-  locals field:ref<word>
-  ref.field field item rank
-  ref.word rank field
-  drop field
-  return ok
-end
+fn read_tag item:&RetainItem -> tag
+  using data := &item.payload
+  return data[0]
 
-proc read_tag in item:ref<RetainItem> tag:word ok = err =
-  locals data:ref<owner>
-  ref.field data item payload
-  ref.load tag data 0 else failed
-  drop data
-  return ok
-failed:
-  drop data
-  return err
-end
+fn mutate_value edit item:RetainItem, ordinal -> changed
+  with edit item as rank data
+    tag := data[0] + 256 + ordinal
+    data[0] = tag
+    data[1] = tag ^ 90
+    changed = tag
 
-proc mutate_value in item:RetainItem ordinal:word changed:word ok = err =
-  locals rank:word data:owner tag:word check:word
-  unpack item rank data
-  owner.load tag data 0 else failed
-  add tag tag 256
-  add tag tag ordinal
-  xor check tag 90
-  owner.store data 0 tag else failed
-  owner.store data 1 check else failed
-  set changed tag
-  pack item rank data
-  return ok
-failed:
-  pack item rank data
-  return err
-end
+fn settle_pair take key value:RetainItem
+  settle(move key)
+  settle(move value)
 
-proc dispose_pair in key:RetainItem value:RetainItem ok - err -
-  call settle key -> value_only value_only
-value_only:
-  call settle value -> done done
-done:
-  return ok
-end
-
-proc release_map in tree:BTreeMap<RetainItem,RetainItem> ok - err -
-  locals pair:KeyValue<RetainItem,RetainItem> key:RetainItem value:RetainItem
-next:
-  call btree_pop_first<RetainItem,RetainItem> tree pair else empty
+# Log the removed item before releasing it. The key is released first,
+# even when the output cannot hold another event.
+fn report_map edit out:mutbytes edit pos, event take pair:Pair
   unpack pair key value
-  call dispose_pair key value -> next next
-empty:
-  call btree_release_empty<RetainItem,RetainItem> tree -> done next
-done:
-  return ok
-end
+  unpack key rank key_data
+  unpack value value_rank value_data
+  using value_data
+  using key_data
+  note(edit out, edit pos, event, rank, value_data[0])?
 
-proc insert_pair in tree:BTreeMap<RetainItem,RetainItem> rank:word ok = err =
-  locals key:RetainItem value:RetainItem tag:word
-  add tag rank 1000
-  call make_item rank tag key ?
-  add tag rank 2000
-  call make_item rank tag value else discard_key
-  call btree_try_insert<RetainItem,RetainItem> tree key value else discard_pair
-  return ok
-discard_pair:
-  call dispose_pair key value -> failed failed
-discard_key:
-  call settle key -> failed failed
-failed:
-  return err
-end
+fn report_set edit out:mutbytes edit pos, event take key:RetainItem
+  unpack key rank data
+  using data
+  note(edit out, edit pos, event, rank, data[0])?
 
-pub proc held_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
-  locals tree:BTreeMap<RetainItem,RetainItem> scan:BTreeRetain<RetainItem,RetainItem> visit:BTreeRetainVisit<RetainItem,RetainItem> loan:ref<BTreeRetainVisit<RetainItem,RetainItem>> resident:ref<RetainItem> pair:KeyValue<RetainItem,RetainItem> key:RetainItem value:RetainItem pos:word i:word cap:word rank:word observed:word changed:word ordinal:word bit:word good:word
-  set pos 0
-  set i 0
-  set ordinal 0
-  set changed 0
-  set observed 0
-  set good 0
-  add cap n 1
-  call btree_init<RetainItem,RetainItem> tree cap ?
-fill:
-  lt i n else open
-  call insertion_key n order i rank else bad_tree
-  call insert_pair tree rank else bad_tree
-  drop rank
-  add i i 1
-  jump fill
-open:
-  call btree_retain<RetainItem,RetainItem> tree scan else open_refused
-next:
-  call btree_retain_next<RetainItem,RetainItem> scan visit value else finish
-  ref.local loan visit
-  call btree_retain_key<RetainItem,RetainItem> loan resident else bad_loan
-  call read_rank resident observed else bad_resident
-  drop resident
-  drop loan
-  call mutate_value value ordinal changed else bad_visit
-  call note out pos 1 observed changed else bad_visit
-  eq ordinal halt -> early decide
-early:
-  call btree_retain_keep<RetainItem,RetainItem> visit value scan -> finish bad_visit
-decide:
-  add ordinal ordinal 1
-  and bit observed 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_retain_keep<RetainItem,RetainItem> visit value scan -> next bad_visit
-remove:
-  call btree_retain_remove<RetainItem,RetainItem> visit key scan else bad_visit
-  call note out pos 2 observed changed else discard_removed
-  call dispose_pair key value -> next next
-finish:
-  call btree_retain_finish<RetainItem,RetainItem> scan tree else finish
-  call note out pos 3 0 0 else bad_tree
-  add rank n 1
-  call insert_pair tree rank else drain
-  set good 1
-  jump drain
-open_refused:
-  call note out pos 4 0 0 else bad_tree
-drain:
-  set i 0
-pop:
-  and bit i 1
-  eq bit 0 -> front back
-front:
-  call btree_pop_first<RetainItem,RetainItem> tree pair -> found close
-back:
-  call btree_pop_last<RetainItem,RetainItem> tree pair -> found close
-found:
-  unpack pair key value
-  ref.local resident key
-  call read_rank resident observed else bad_pair_loan
-  drop resident
-  ref.local resident value
-  call read_tag resident changed else bad_pair_loan
-  drop resident
-  call note out pos 5 observed changed else bad_pair
-  add i i 1
-  call dispose_pair key value -> pop pop
-close:
-  call btree_release_empty<RetainItem,RetainItem> tree -> closed pop
-closed:
-  eq good 0 -> refused done
-done:
-  set result pos
-  return ok
-bad_pair_loan:
-  drop resident
-bad_pair:
-  call dispose_pair key value -> bad_tree bad_tree
-discard_removed:
-  call dispose_pair key value -> bad_scan bad_scan
-bad_resident:
-  drop resident
-bad_loan:
-  drop loan
-bad_visit:
-  call btree_retain_keep<RetainItem,RetainItem> visit value scan -> bad_scan bad_visit
-bad_scan:
-  call btree_retain_finish<RetainItem,RetainItem> scan tree -> bad_tree bad_scan
-bad_tree:
-  call release_map tree -> refused refused
-refused:
-  return err
-end
+fn release_map take tree:HeldMap
+  drain:
+  while try invoke btree_pop_first(edit tree, pair)
+    unpack pair key value
+    settle_pair(move key, move value)
+  invoke btree_release_empty tree else drain
 
-proc release_set in tree:BTreeSet<RetainItem> ok - err -
-  locals iter:BTreeSetIntoIter<RetainItem> key:RetainItem
-open:
-  call btree_set_into_iter<RetainItem> tree iter else open
-next:
-  call btree_set_into_next<RetainItem> iter key else close
-  call settle key -> next next
-close:
-  call btree_set_into_release_empty<RetainItem> iter -> done next
-done:
-  return ok
-end
+fn release_set take tree:HeldSet
+  open:
+  invoke btree_set_into_iter tree iter else open
+  drain:
+  while try invoke btree_set_into_next(edit iter, key)
+    settle(move key)
+  invoke btree_set_into_release_empty iter else drain
 
-proc insert_key in tree:BTreeSet<RetainItem> rank:word ok = err =
-  locals key:RetainItem tag:word
-  add tag rank 1000
-  call make_item rank tag key ?
-  call btree_set_try_insert<RetainItem> tree key else bad_key
-  return ok
-bad_key:
-  call settle key -> refused refused
-refused:
-  return err
-end
+fn insert_map edit tree:HeldMap, rank
+  key := make_item(rank, rank + 1000)?
+  if !try invoke make_item(rank, rank + 2000, value)
+    settle(move key)
+    fail
+  on fail
+    settle_pair(move key, move value)
+  btree_try_insert(edit tree, move key, move value)?
 
-pub proc held_set_case in out:mutbytes n:word order:word mask:word halt:word result?:word ok = result err =
-  locals tree:BTreeSet<RetainItem> scan:SetRetain<RetainItem> visit:SetRetainVisit<RetainItem> loan:ref<SetRetainVisit<RetainItem>> resident:ref<RetainItem> key:RetainItem pos:word i:word cap:word rank:word tag:word ordinal:word bit:word good:word
-  set pos 0
-  set i 0
-  set ordinal 0
-  set rank 0
-  set tag 0
-  set good 0
-  add cap n 1
-  call btree_set_init<RetainItem> tree cap ?
-fill:
-  lt i n else open
-  drop rank
-  call insertion_key n order i rank else bad_tree
-  call insert_key tree rank else bad_tree
-  add i i 1
-  jump fill
-open:
-  call btree_set_retain<RetainItem> tree scan else open_refused
-next:
-  call btree_set_retain_next<RetainItem> scan visit else finish
-  ref.local loan visit
-  call btree_set_retain_key<RetainItem> loan resident else bad_loan
-  call read_rank resident rank else bad_resident
-  call read_tag resident tag else bad_resident
-  drop resident
-  drop loan
-  call note out pos 1 rank tag else bad_visit
-  eq ordinal halt -> early decide
-early:
-  call btree_set_retain_keep<RetainItem> visit scan -> finish bad_visit
-decide:
-  add ordinal ordinal 1
-  and bit rank 7
-  shr bit mask bit
-  and bit bit 1
-  eq bit 0 -> remove keep
-keep:
-  call btree_set_retain_keep<RetainItem> visit scan -> next bad_visit
-remove:
-  call btree_set_retain_remove<RetainItem> visit key scan else bad_visit
-  call note out pos 2 rank tag else bad_removed
-  call settle key -> next next
-finish:
-  call btree_set_retain_finish<RetainItem> scan tree else finish
-  call note out pos 3 0 0 else bad_tree
-  add rank n 1
-  call insert_key tree rank else drain
-  set good 1
-  jump drain
-open_refused:
-  call note out pos 4 0 0 else bad_tree
-drain:
-  set i 0
-pop:
-  and bit i 1
-  eq bit 0 -> front back
-front:
-  call btree_set_pop_first<RetainItem> tree key -> found close
-back:
-  call btree_set_pop_last<RetainItem> tree key -> found close
-found:
-  ref.local resident key
-  call read_rank resident rank else bad_key_loan
-  call read_tag resident tag else bad_key_loan
-  drop resident
-  call note out pos 5 rank tag else bad_key
-  add i i 1
-  call settle key -> pop pop
-close:
-  call release_set tree -> closed closed
-closed:
-  eq good 0 -> refused done
-done:
-  set result pos
-  return ok
-bad_key_loan:
-  drop resident
-bad_key:
-  call settle key -> bad_tree bad_tree
-bad_removed:
-  call settle key -> bad_scan bad_scan
-bad_resident:
-  drop resident
-bad_loan:
-  drop loan
-bad_visit:
-  call btree_set_retain_keep<RetainItem> visit scan -> bad_scan bad_visit
-bad_scan:
-  call btree_set_retain_finish<RetainItem> scan tree -> bad_tree bad_scan
-bad_tree:
-  call release_set tree -> refused refused
-refused:
-  return err
-end
+fn insert_set edit tree:HeldSet, rank
+  key := make_item(rank, rank + 1000)?
+  on fail
+    settle(move key)
+  btree_set_try_insert(edit tree, move key)?
+
+static table Trees
+  map held_case HeldMap Pair btree true
+  set held_set_case HeldSet RetainItem btree_set false
+
+static for kind entry Tree Item prefix pairs in Trees
+  fn pop_{kind} edit tree:Tree, turn -> item:Item
+    if (turn & 1) == 0 return {prefix}_pop_first(edit tree)?
+    return {prefix}_pop_last(edit tree)?
+
+  fn walk_{kind} edit tree:Tree edit out:mutbytes edit pos, n mask halt -> good
+    if !try invoke {prefix}_retain(move tree, scan)
+      note(edit out, edit pos, 4, 0, 0)?
+      return 0
+    ordinal := 0
+    scope
+      on fail
+        restore:
+        invoke {prefix}_retain_finish scan tree else restore
+      while try invoke {prefix}_retain_next(move scan, ..)
+        let key:RetainItem, rank tag:word
+        scope
+          on fail
+            recover:
+            invoke {prefix}_retain_keep .. else recover
+          scope
+            using resident := {prefix}_retain_key(&visit)?
+            rank = resident.rank
+            static if !pairs
+              tag = read_tag(resident)?
+          static if pairs
+            tag = mutate_value(edit value, ordinal)?
+          note(edit out, edit pos, 1, rank, tag)?
+          if ordinal == halt || (mask & (1 << (rank & 7))) != 0
+            invoke {prefix}_retain_keep .. ?
+            if ordinal == halt break
+            ordinal += 1
+            continue
+          key scan = {prefix}_retain_remove(move visit)?
+        static if pairs
+          report_map(edit out, edit pos, 2, Pair(move key, move value))?
+        static else
+          report_set(edit out, edit pos, 2, move key)?
+        ordinal += 1
+    finish:
+    invoke {prefix}_retain_finish scan tree else finish
+    note(edit out, edit pos, 3, 0, 0)?
+    if try insert_{kind}(edit tree, n + 1) return 1
+    return 0
+
+  pub fn {entry} edit out:mutbytes, n order mask halt -> result
+    pos := 0
+    tree:Tree := {prefix}_init(n + 1)?
+    on fail
+      invoke release_{kind} tree either
+    for i in ..n
+      insert_{kind}(edit tree, insertion_key(n, order, i)?)?
+    good := walk_{kind}(edit tree, edit out, edit pos, n, mask, halt)?
+    turn := 0
+    drain:
+    while try invoke pop_{kind}(edit tree, turn, item)
+      report_{kind}(edit out, edit pos, 5, move item)?
+      turn += 1
+    static if pairs
+      invoke btree_release_empty tree else drain
+    static else
+      invoke release_set tree either
+    if good == 0 fail
+    return pos
