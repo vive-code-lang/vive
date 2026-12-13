@@ -199,9 +199,13 @@ theorem private_label (t : Vive.Surface.Token) (name : String) :
     apply (privateName_iff _).mpr
     apply (Text.startsWith_iff ..).mpr
     exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
+  have last : (privateSymbol t.text).back = 'i' := by
+    let stem := (Vive.Identifier.privatePrefix ++ t.text.drop privateStem.length).toList
+    have tail : Text.Suffix (privateSymbol t.text) (Text.width stem) ['i'] := ⟨stem,rfl,rfl⟩
+    rw [String.back,String.endPos,←tail.tail.empty,tail.prev,tail.char]
   by_cases word : Logical.contextual name <;>
     simp [Logical.markedName,LocalMark.token,Id.run,word,Vive.Surface.Token.placeKey,
-      Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden]
+      Vive.Surface.Token.operandName,Vive.Surface.Token.privateSpelling?,hidden,last]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :

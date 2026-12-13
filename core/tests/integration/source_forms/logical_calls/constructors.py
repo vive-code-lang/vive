@@ -172,6 +172,29 @@ pub fn caller(n:word) -> x y z:word
         assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
 
+    def test_private_places_keep_case_and_worker_spellings(self):
+        fn = self.export("""variant Report = Value payload:word derive copy forget
+fn Value(x:word):Report => Report.Value(x +% 1)
+fn clz<T>(x:T):word => 42
+fn read(take r:Report):word
+  match r
+    Value(v) => return v
+fragment Pick(place a, place b, place c, n)
+  Value := n
+  clz := Value
+  a = Value(clz)
+  b = `Value`(Value)?
+  `sizeof` := 9
+  c = clz<word>(Value)? +% sizeof<word>() +% `sizeof`
+pub fn caller(n:word) -> bare called explicit:word
+  let x:Report
+  let y:Report
+  expand Pick(x, y, explicit, n)
+  return read(move x)?, read(move y)?, explicit
+""", [WORD])
+        assert observe(fn, 17) == (17, 18, 59)
+        self.check_framed()
+
     def test_quoted_call_in_a_variant_context(self):
         fn = self.export("""variant Report = Value payload:word derive copy forget
 fn Value(n:word):Report

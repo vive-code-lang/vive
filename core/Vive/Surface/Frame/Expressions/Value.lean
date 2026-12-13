@@ -247,7 +247,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     | .ok (name,_) =>
       let scope := if (env.calls.scopeAt? t.toSite).isSome then " in the template's defining scope" else ""
       let hint := if env.shapes.direct.values.any (fun shape => (shape.case? name).isSome) then
-          ". To construct this case, annotate the destination with its variant type" else ""
+          ". Qualify the case with its variant type, or use a bare tag and annotate the destination" else ""
       s!"unknown procedure '{name}'{scope}{hint}"
   syntaxP <| Surface.parseError t "S_NAME" reason
 

@@ -46,7 +46,7 @@ def contextualCase? (shapes : RecordShapes) (t : Token) (expected : Option Strin
     Option (String × NamedConstructor) := do
   let ty ← expected
   guard !(t.role matches .intrinsic | .declared ..)
-  let name := t.text
+  let name := t.operandName.text
   let key := unanchored ty
   let (family,args) ← if key.back == '>' then (shapes.application key).toOption else some (key,[])
   let shape ← shapes.lookup? family

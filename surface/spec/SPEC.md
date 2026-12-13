@@ -3868,7 +3868,12 @@ even in `` if !try `in`(x) fail ``.
 The same rules hold in a statement fragment. After `` `true` := 9 ``,
 `guard true` tests the literal and `` dst = `true` `` reads the private
 place. `n` and `` `n` `` name the same private place. A selector such
-as `` row.`n` `` still reads the row's field.
+as `` row.`n` `` still reads the row's field. In a call, even a
+same-named private place leaves the spelling intact. With an expected
+variant, `Value(n)` constructs the matching case, while
+`` `Value`(n)? `` calls a declaration. `clz<T>(n)?` keeps its type argument
+and calls a generic declaration.
+[Fragment calls](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 [Quoted fragment places](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
 `C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.

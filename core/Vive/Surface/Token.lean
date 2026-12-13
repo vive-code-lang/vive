@@ -153,8 +153,11 @@ def Token.tagName (t : Token) := t.constructorName.getD t.text
 def Token.privateSpelling? (t : Token) (name : String) : Option String :=
   if Identifier.privateName name then
     match t.role with
-    | .spelling key | .declared key _ => some key
-    | .qualified _ (some key) => some (key ++ name.dropWhile (· != '.'))
+    | .spelling key | .declared key _ =>
+      if name.back == '>' && key.back != '>' then some (key ++ name.dropWhile (· != '<')) else some key
+    | .qualified _ (some key) =>
+      let root := if key.front == '`' then (key.drop 1).dropRight 1 else key
+      some (root ++ name.dropWhile fun c => c != '.' && c != '<')
     | .composed [(0,m)] => m.spelling?.map (· ++ name.drop m.width)
     | _ => none
   else none
