@@ -1,26 +1,26 @@
-import ../../std/owned_deque.vive
+import std.owned_deque (Deque, deque_init, deque_pop_front, deque_push_back, deque_release_empty)
 
-type Queue<T> = Deque<T>
-proc q_init<T> in q?:Queue<T> cap:word ok q cap err cap
+pub type Queue<T> = Deque<T>
+pub proc q_init<T>(q?:Queue<T>, cap:word) ok q cap err cap
   call deque_init<T> q cap else refused
   return ok
 refused:
   return err
 end
-proc q_push<T> in q:Queue<T> item:T ok q err q item
+pub proc q_push<T>(q:Queue<T>, item:T) ok q err q item
   call deque_push_back<T> q item else refused
   return ok
 refused:
   return err
 end
-proc q_pop<T> in q:Queue<T> item?:T status?:word ok q item status err q status
+pub proc q_pop<T>(q:Queue<T>, item?:T, status?:word) ok q item status err q status
   set status 0
   call deque_pop_front<T> q item else empty
   return ok
 empty:
   return err
 end
-proc q_close<T> in q:Queue<T> ok - err -
+pub proc q_close<T>(q:Queue<T>) ok - err -
   locals item:T
 again:
   call deque_pop_front<T> q item else emptied

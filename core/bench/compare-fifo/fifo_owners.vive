@@ -1,6 +1,7 @@
-import pattern.vive
+import "pattern.vive" (fifo_after)
+import "api.vive" (Queue, q_close, q_init, q_pop, q_push)
 
-private proc observe in item:owner h:word ok h err h
+proc observe(item:owner, h:word) ok h err h
   locals first:word other:word
   owner.load first item 0 else held
   owner.load other item 1 else held
@@ -15,7 +16,7 @@ held:
   return err
 end
 
-proc fifo_owners_run in n:word mode:word result?:word ok = result err =
+pub proc fifo_owners_run(n:word, mode:word, result?:word) ok = result err =
   locals q:Queue<owner> item:owner status:word h:word cap:word i:word half:word quarter:word pops:word other:word seen:word
   set h 0
   set i 0

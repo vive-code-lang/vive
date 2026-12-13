@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector, vector_push)
 
 # The logical queue is reverse(front) followed by back.
-private record Fifo<T> front:Vector<T> back:Vector<T>
+pub opaque record Fifo<T> front:Vector<T> back:Vector<T>
 
-proc fifo_init<T> in queue?:Fifo<T> capacity:word ok queue capacity err capacity
+pub proc fifo_init<T>(queue?:Fifo<T>, capacity:word) ok queue capacity err capacity
   locals front:Vector<T> back:Vector<T>
   buffer.init front capacity else refused
   buffer.init back capacity else release_front
@@ -15,7 +15,7 @@ refused:
   return err
 end
 
-proc fifo_push<T> in queue:Fifo<T> item:T ok queue err queue item
+pub proc fifo_push<T>(queue:Fifo<T>, item:T) ok queue err queue item
   locals front:Vector<T> back:Vector<T>
   unpack queue front back
   call vector_push<T> back item else refused
@@ -28,7 +28,7 @@ end
 
 # status=0 means empty on the error edge; status=1 means reserve refused.
 # A failed refill allocation happens before moving any resident.
-proc fifo_pop<T> in queue:Fifo<T> item?:T status?:word ok queue item status err queue status
+pub proc fifo_pop<T>(queue:Fifo<T>, item?:T, status?:word) ok queue item status err queue status
   locals front:Vector<T> back:Vector<T> size:word carried:T
   unpack queue front back
   set status 0
@@ -55,7 +55,7 @@ refused:
   return err
 end
 
-proc fifo_empty<T> in queue:Fifo<T> empty?:word ok queue empty err queue
+pub proc fifo_empty<T>(queue:Fifo<T>, empty?:word) ok queue empty err queue
   locals front:Vector<T> back:Vector<T> size:word
   unpack queue front back
   set empty 0
@@ -72,7 +72,7 @@ done:
 end
 
 # Preflight both lengths so refusal cannot consume one half of the queue.
-proc fifo_release_empty<T> in queue:Fifo<T> ok - err queue
+pub proc fifo_release_empty<T>(queue:Fifo<T>) ok - err queue
   locals front:Vector<T> back:Vector<T> size:word
   unpack queue front back
   buffer.len size front
@@ -92,7 +92,7 @@ occupied:
 end
 
 # Explicit FIFO destruction avoids a refill allocation during cleanup.
-proc fifo_drop<T> in queue:Fifo<T> ok - err -
+pub proc fifo_drop<T>(queue:Fifo<T>) ok - err -
   locals front:Vector<T> back:Vector<T> item:T left:word right:word
   unpack queue front back
 front_next:

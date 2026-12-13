@@ -1,7 +1,5 @@
-import api.vive
-
 # Return how many oldest items to observe after this push.
-proc fifo_after in mode:word pushed:word half:word quarter:word pops:word ok = err =
+pub proc fifo_after(mode:word, pushed:word, half:word, quarter:word, pops:word) ok = err =
   locals mask:word
   set pops 0
   eq mode 0 -> done batch
