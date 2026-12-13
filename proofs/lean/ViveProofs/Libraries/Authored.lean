@@ -359,9 +359,14 @@ constructors with their exact representability checks.
     For ordered queries, `DequeKeys.Bounds.Answer.partition` gives the
     lower or upper bound when the logical sequence is sorted.
     `DequeKeys.Binary.Answer.member_iff` connects the match bit to
-    membership, and `Slices.Bounds.Match.first` identifies the first
-    equal key even across the wrap. Without a sorted-input premise,
+    membership under the same key traversal. `Slices.Bounds.Match.first`
+    identifies the first equal key even across the wrap. Without a sorted-input premise,
     the position is in range or at the end and the bit tests that position.
+    `DequeProtocol.Scan.Valid.probe` identifies the logical resident
+    behind each caller-driven query. On a wrapped deque, the search
+    begins at the first resident in the second run. Each accepted reply keeps
+    the interval in bounds and reduces the remaining step bound. An invalid
+    comparison code leaves the pending role available for correction.
 
     `Splitting.Family.session` proves that every returned part is a loan
     of its exact interval between delimiters. The uncapped sequence is

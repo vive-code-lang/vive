@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.DequeKeys.Binary
+import ViveProofs.Libraries.Authored.DequeProtocol.Reply
 
 namespace ViveProofs.Libraries.Authored.Catalog.DequeSearch
 open Vive.Core DequeKeys
@@ -32,11 +33,35 @@ def binary := Keyed.make (rs:=rs) (ty:=ty) "DequeKeys.Binary.Answer" input
     let g ← Binary.inspect rs p q ty
     return Keyed.worker g.bound.worker.witness.declared (Binary.run g)
 
+namespace Protocol
+open DequeProtocol
+private def step {I : Type} (name input success failure : String) (spec : I → Reference.Library.Adapter.Call)
+    (read : (p : Checked) → (q : CheckedProc) → Option (Reference.Library.Adapter.Implementation spec p q)) :=
+  rule ("DequeProtocol."++name) input success failure
+    "Preserves the shared deque and memory. Transfers the role on success and retains it on refusal" "constant" spec read
+private def domain := "A valid search interval in the shared circular deque"
+def start := step "initial" "A valid circular deque"
+  "Opens the first run, recording the second run's length" "total" DequeProtocol.initial begin?
+def probe := step "Search.probe" domain
+  "Lends the first resident after a wrap or the selected run's midpoint" "Refuses a completed scan"
+  Search.probe probe?
+def answer (part : Bool) := step "Reply.respond" "A pending deque comparison and a word reply"
+  (if part then "Interprets nonzero as before the partition" else "Selects a run or narrows the search by order code")
+  (if part then "total" else "Refuses order codes greater than two") (Reply.respond part) (respond? part)
+def result := step "Search.result" domain "Returns the final logical position and match bit"
+  "Refuses a scan with a remaining comparison" Search.result result?
+end Protocol
+
 def registry : Registry
   | "deque_contains",[ty] => some (member rs ty)
   | "deque_lower_bound",[ty] => some (bound rs ty .lower)
   | "deque_upper_bound",[ty] => some (bound rs ty .upper)
   | "deque_binary_search",[ty] => some (binary rs ty)
+  | "deque_binary_search_by",[_] => some Protocol.start
+  | "deque_search_probe",[_] => some Protocol.probe
+  | "deque_search_answer",[_] => some (Protocol.answer false)
+  | "deque_partition_answer",[_] => some (Protocol.answer true)
+  | "deque_search_result",[_] => some Protocol.result
   | _,_ => none
 
 end ViveProofs.Libraries.Authored.Catalog.DequeSearch

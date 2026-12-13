@@ -48,7 +48,7 @@ private theorem selected (b : Bool) : (Plan.start b).spec e=r.start b := by
       simp [a,z,bounded,success,refuse,Adapter.Diagram.eval,interpret,Option.map,queue,call,lo,hi,token_,full,token] <;> rfl
 private theorem capacity_ : Collection.index e Plan.capacity_=r.ring.cap-r.ring.head := by
   rw [Plan.capacity_,Laws.sub _ (by rw [cap,head];exact r.valid.head_le),cap,head]
-private theorem split (before : Fields) (after_ : Scalar → Fields) :
+theorem split (before : Fields) (after_ : Scalar → Fields) :
     ∃ a, Collection.index e a = r.ring.first ∧ Collection.index e (Plan.len-a) = r.ring.second ∧
       (Plan.split before after_).answer e = ⟨true,after_ a,[]⟩ := by
   let a := if r.len<r.ring.cap-r.ring.head then Plan.len else Plan.capacity_
