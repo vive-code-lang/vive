@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Tables
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Opt.Frame
 import Vive.Compiler.Opt.Request
@@ -28,13 +29,19 @@ structure Snapshot where
 def Snapshot.withProbe (s : Snapshot) (input : ProbeInput) (failure : Option ProbeFailure := none) : Snapshot :=
   {s with probe? := some {toProbeInput := input, failure}}
 
-private def Snapshot.source (s : Snapshot) : Result Checked := do
+private def Root.read (files : Source.Files) (root : String) : Result Root := do
+  let program ← Compiler.fromFiles files
+  let file := files.texts.head!.1
+  let name ← Entries.inFile program file root (Entries.published files file)
+  return {program,name}
+
+private def Snapshot.source (s : Snapshot) : Result Root := do
   let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
   let files : Source.Files := {
     texts
     dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
-  Compiler.fromFiles (← files.bindFrameImports)
+  Root.read (← files.bindFrameImports) s.root
 
 /-- The checked module images and the frames they issue before any block edits. -/
 structure Snapshot.Linked where
@@ -46,8 +53,7 @@ private def Root.link (entry : Root) : Result Snapshot.Linked := do
   return ⟨entry,graph.procs.toArray.map Frame.ofProc⟩
 
 def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
-  let entry : Root := {program := ← s.source, name := s.root}
-  entry.link
+  (← s.source).link
 
 deriving instance DecidableEq for ResidentCall
 
@@ -106,20 +112,20 @@ inductive ProgramInput where
 
 def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request × Root) := do
   match input with
-  | .files images => return (r, {program := ← Compiler.fromFiles images, name := r.root})
+  | .files images => return (r, ← Root.read images r.root)
   | .snapshot s =>
     let linked ← s.link
     return (← linked.resolveWorker r, ← linked.admit s.frames)
 
-private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) : Snapshot :=
+private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) (root : String) : Snapshot :=
   let modules := files.texts.toArray.map fun (name,text) =>
     {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
-  {root := linked.entry.name, frames := linked.frames, modules}
+  {root, frames := linked.frames, modules}
 
 /-- Save the exact input of an admitted probe, including any graph edits. -/
-def ProgramInput.capture (input : ProgramInput) (entry : Root) : Result Snapshot := do
+def ProgramInput.capture (input : ProgramInput) (entry : Root) (root : String) : Result Snapshot := do
   match input with
-  | .files images => return (← entry.link).capture images
+  | .files images => return (← entry.link).capture images root
   | .snapshot s => return s
 
 /-- Fresh source issues its frames during capture. A saved graph is linked
@@ -129,7 +135,7 @@ def ProgramInput.link (input : ProgramInput) (r : Request) : Result (Snapshot ×
     | .files images => do
       let (_,entry) ← input.admit r
       let linked ← entry.link
-      pure (linked.capture images, linked)
+      pure (linked.capture images r.root, linked)
     | .snapshot s => pure (s, ← s.link)
   let saved := (s.probe?.map (·.toProbeInput)).getD {}
   return (if saved == r.toProbeInput then s else s.withProbe r.toProbeInput, linked)

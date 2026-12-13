@@ -330,8 +330,11 @@ def compare_passes(tmp):
         [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
     disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
     snap = tmp/'sized.vir'
-    opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
-    assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
+    public = tmp / 'public.vive'
+    public.write_text(f'pub import "{source}" (read_sized as load)\n')
+    opt('repro', public, 'load', '--without', 'difference-bounds', '--out', snap)
+    public.unlink()
+    assert opt('replay', snap, 'load', '--emit', 'c') == subprocess.check_output(disabled, text=True)
     small = tmp/'small.vir'
     opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
     # The selected procedure lives between unrelated declarations in an import.

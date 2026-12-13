@@ -24,10 +24,10 @@ private structure ReferenceProbe where
   failure : Option ProbeFailure
   ns : Nat
 
-private def observe (p : Checked) (r : Request) : ExceptT String IO ReferenceProbe := do
-  let abi ← liftExcept (HostCall.prepare p r.root r.inputs)
+private def observe (entry : Root) (r : Request) : ExceptT String IO ReferenceProbe := do
+  let abi ← liftExcept (HostCall.prepare entry.program entry.name r.inputs)
   let start ← IO.monoNanosNow
-  let observed ← liftExcept (abi.observeReference p r.root)
+  let observed ← liftExcept (abi.observeReference entry.program entry.name)
   let elapsed := (← IO.monoNanosNow) - start
   let difference := r.expected.bind fun j => abi.expectedDifference j observed
   return ⟨abi, observed, difference.map (ProbeFailure.mk "reference"), elapsed⟩
@@ -56,7 +56,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     let caller := dir / "caller.c"
     let exe := dir / "probe"
     IO.FS.writeFile c code
-    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry r.root).decl unit.publicHeader)
+    IO.FS.writeFile caller (abi.caller (← IO.ofExcept <| entry.program.entry entry.name).decl unit.publicHeader)
     let sources := #[c.toString,caller.toString]
     let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow
@@ -81,7 +81,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
 
 /-- Exercise the public host ABI, including the refusal output sentinel. -/
 def Root.probe (entry : Root) (r : Request) : IO ProbeRun := do
-  let ref ← IO.ofExcept (← (observe entry.program r).run)
+  let ref ← IO.ofExcept (← (observe entry r).run)
   ref.run entry r (r.stage == "guards")
 
 private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
@@ -94,7 +94,7 @@ private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
 /-- A reference discrepancy is always first. If it rules out the saved
     symptom, the candidate needs no native build. -/
 def Root.reproduce? (entry : Root) (r : Request) (previous : Option ProbeFailure) : IO (Option ProbeFailure) := do
-  let .ok ref ← (observe entry.program r).run | return none
+  let .ok ref ← (observe entry r).run | return none
   if let some want := previous then
     unless ref.failure.elim (want.stage == "native") want.sameSymptom do return none
   let failure := (← ref.run entry r).failure

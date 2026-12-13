@@ -13,7 +13,7 @@ def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) 
 
 private def loops (entry : Root) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
-  let request : LoopReport.Request := {root := r.root, instanceName := r.worker, json := r.json, trusted := r.trusted}
+  let request : LoopReport.Request := {root := entry.name, instanceName := r.worker, json := r.json, trusted := r.trusted}
   let status ← LoopReport.runChecked entry request r.policy options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList
@@ -25,8 +25,8 @@ private def observation (entry : Root) (r : Request) : IO (Optimizer.Options →
     return fun options => IO.ofExcept (entry.cExport {r with options} fun _ unit => unit.code)
   if r.emit == "reference" then
     let result ← IO.ofExcept do
-      if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
-      Compiler.reference p (r.root :: r.inputs)
+      if let .ok abi := HostCall.prepare p entry.name r.inputs then return (← abi.reference p entry.name).compress
+      Compiler.reference p (entry.name :: r.inputs)
     return fun _ => pure result
   if r.stage == "loops" then return loops entry r
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
@@ -125,7 +125,7 @@ def run (args : List String) : IO UInt32 := do
     let result ← if mode == "probe" then do
       let admissionNs := (← IO.monoNanosNow) - start
       let capture ← if let some out := r.saveCase then do
-        let snapshot := (← IO.ofExcept (input.capture entry)).withProbe r.toProbeInput
+        let snapshot := (← IO.ofExcept (input.capture entry r.root)).withProbe r.toProbeInput
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none
