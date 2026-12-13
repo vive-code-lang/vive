@@ -23,6 +23,7 @@ OUTCOMES = {
     "byte_policy": 1,
     "byte_queries": 11,
     "call_order": 11,
+    "case_calls": 2353,
     "checked_slots": 3,
     "captures": 1561,
     "rebound_places": 1031,
@@ -638,25 +639,6 @@ def implicit_result(path, draft, vive):
             assert run(binary)["rows"][0]["word"] == value
 
 
-def case_call(path, draft, vive):
-    source = """variant Report = Value payload:word derive copy forget
-fn Value(n:word):Report => Report.Value(n + 1)
-pub fn main():word
-  r:Report := Value(2)?
-  match r
-    Value(v) => return v
-"""
-    path.write_text(source)
-    args = ["--write", str(path)]
-    old = draft / "core/.lake/build/bin/surfaceCompiler"
-    assert run(old, "run", path, "--entry", "main")["value"] == 3
-    assert main(args, draft=draft, vive=vive) == 1
-    assert path.read_text() == source
-    path.write_text(source.replace("r:Report :=", "r :="))
-    assert main(args, draft=draft, vive=vive) == 0
-    assert run(vive, "run", path, "--entry", "main")["result"] == 3
-
-
 def imported_worker(work, draft, vive):
     scopes = work / "worker_scopes"
     archived("surface/tests/interfaces", scopes, ("client.vive", "provider.vive", "other.vive"))
@@ -781,7 +763,6 @@ def check(draft, vive):
         packed_family(path, draft, vive)
         captured_type(path, draft, vive)
         implicit_result(path, draft, vive)
-        case_call(path, draft, vive)
         fragment_range(path, draft, vive)
         varying_offset(path, draft, vive)
         sdk_capture(path, draft, vive)

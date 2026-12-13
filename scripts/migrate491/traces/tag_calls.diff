@@ -10,8 +10,8 @@
 +    let state ← get
 +    let some (_, .named ctor) := constructorType? state.shapes state.calls t.text context | return
 +    if ctor.tag == some t.text then
-+      let site := (state.cursor.path,t.line,t.column)
-+      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "case_calls",Lean.toJson site,.str t.text]).compress)
++      let site := Lean.Json.mkObj [("argument", Lean.toJson (state.cursor.path,t.line,t.column))]
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "value_ops",site,Lean.toJson (t.text,false)]).compress)
 +  | _ => return
 +
  /-- Constructors and procedure results produce fresh storage when no

@@ -147,9 +147,6 @@ def rewrite(src):
             src.replace(offset, offset + len(name), spelling)
         else:
             src.review(offset, f"spell the generated target as {spelling} to retain the draft operation")
-    for offset, name in sorted(set(src.trace("case_calls"))):
-        src.review(offset, f"{name} now constructs a variant case here. "
-                           "Invoke the procedure explicitly or bind its result in a fresh inferred local first")
     _applications(src)
     _empty_frames(src)
     actions = {}

@@ -1,0 +1,14 @@
+variant Report = Value payload:word derive copy forget
+fn Value(n:word):Report => Report.Value(n + 1)
+fn next(edit count:word):word
+  count += 1
+  return count
+fn extract(take r:Report):word
+  match r
+    Value(v) => return v
+fn main():word
+  count := 1
+  r:Report := if count == 1 then Value(next(edit count)?)? else Value(2 * next(edit count)?)?
+  direct := extract(move r)?
+  inferred := Value(4)?
+  return count * 1000 + direct * 100 + extract(move inferred)? * 10 + extract(Value(2)?)?
