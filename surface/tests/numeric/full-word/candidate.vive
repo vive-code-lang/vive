@@ -1,16 +1,18 @@
-module full_word;
-pub domain Word = 0..18446744073709551615;
-pub domain Positive = 2..18446744073709551615;
-pub domain Bridge = 9007199254740992..9223372036854775808;
+module full_word
+pub domain Word = word
+pub domain Positive = 2..=word.max
+pub domain Bridge = 9007199254740992..=9223372036854775808
 
-pub identity(n:Word)->Word { return n; }
-pub add(a:Word,b:Word)->Word { return a + b; }
-pub difference(a:Word,b:Word)->Word { return a - b; }
-pub product(a:Word,b:Word)->Word { return a * b; }
-pub lower(n:Positive)->Positive { return n - 1; }
-pub cancellation(a:Word,b:Word)->Word { return (a + b) - b; }
-pub zero_after(a:Word,b:Word)->Word { return (a * b) * 0; }
-bump(n)->Word { return n + 1; }
-pub inferred(n:Word)->Word { return bump(n); }
-pub narrow(n:Word)->Bridge { return Bridge(n); }
-pub maximum()->Word { return 18446744073709551615; }
+arithmetic trap
+
+pub fn identity(n:Word):Word => n
+pub fn add(a b:Word):Word => a + b
+pub fn difference(a b:Word):Word => a - b
+pub fn product(a b:Word):Word => a * b
+pub fn lower(n:Positive):Positive => n - 1
+pub fn cancellation(a b:Word):Word => (a + b) - b
+pub fn zero_after(a b:Word):Word => (a * b) * 0
+fn bump(n:Word):Word => n + 1
+pub fn inferred(n:Word):Word => bump(n)?
+pub fn narrow(n:Word):Bridge => Bridge(n)
+pub fn maximum():Word => word.max

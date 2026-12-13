@@ -1,5 +1,8 @@
-module narrow_control;
-pub domain N = 0..4294967295;
-pub add(a:N,b:N)->N { return a + b; }
-pub product(a:N,b:N)->N { return a * b; }
-pub difference(a:N,b:N)->N { return a - b; }
+module narrow_control
+pub domain N = 0..=u32.max
+
+arithmetic trap
+
+pub fn add(a b:N):N => a + b
+pub fn product(a b:N):N => a * b
+pub fn difference(a b:N):N => a - b

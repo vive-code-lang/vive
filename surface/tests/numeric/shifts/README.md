@@ -1,5 +1,13 @@
 # Checked numeric shifts
 
+The [program](candidate.vive) shifts 64-bit words. It traps for a
+count of 64, a left shift that loses a high bit, or a result outside
+the selected domain. For narrower integers, the count limit is the
+bit width of the left operand.
+Run the [word tests](../full-word/README.md) for the current replay.
+
+## Earlier qualification
+
 Scalar-0 admits `<<` and `>>` with checked counts and results. The result keeps
 the data's nominal domain. Runtime counts use their own numeric domain;
 direct literal counts are an internal operand role, with no public numeric default.

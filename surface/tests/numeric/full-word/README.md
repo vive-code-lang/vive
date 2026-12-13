@@ -1,5 +1,45 @@
 # Full-word checked domains and exact tool JSON
 
+The [program](candidate.vive) uses `domain Word = word` and
+`arithmetic trap`. Its results range from zero through
+18446744073709551615. Every intermediate must fit its own domain.
+
+Run these examples from the repository root.
+
+```sh
+numeric=surface/tests/numeric
+./vive run "$numeric/full-word/candidate.vive" --entry add --inputs '["18446744073709551614",1]'
+./vive run "$numeric/conversion-operands/source.vive" --entry run --inputs '[2,0]'
+./vive run "$numeric/conversion-operands/source.vive" --entry run --inputs '[2,2]'
+```
+
+The first result is the decimal string `"18446744073709551615"`.
+In the [conversion example](../conversion-operands/source.vive),
+`17 + Byte(i)` computes 19 in `Byte`. The last call computes
+`Byte(17 + i)`. It exits 1 with `{"status":"trap"}` because the sum
+exceeds the upper bound of `Count` before the conversion.
+
+## Replay the cases
+
+```sh
+python3 -m unittest surface.tests.component.test_full_word_domains
+```
+
+The [test](../../component/test_full_word_domains.py) compares Reference
+and both native C interfaces with the [word](CASES.json) and
+[narrow](NARROW.json) cases. It also runs the
+[bitwise](../bitwise/README.md), [shift](../shifts/README.md),
+[division](../division/README.md), [literal](../contextual-literals/README.md)
+and conversion cases. The [signed cases](../signed/README.md) include
+records and variants.
+
+The [count example](count-limit.vive) accepts the entire word interval.
+It returns on the first iteration, even for `word.max`. The
+[earlier programs and receivers](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/numeric)
+belong to their original compiler and calling conventions.
+
+## Earlier qualification
+
 S-NUMERIC-001 admits ordinary named nonnegative domains through
 18446744073709551615. Arithmetic stays mathematical and checked: carry, high
 product, underflow and declared-domain failures trap before publishing a result.

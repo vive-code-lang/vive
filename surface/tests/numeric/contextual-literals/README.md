@@ -1,5 +1,12 @@
 # Contextual operation-literal overflow correction
 
+The [program](candidate.vive) uses two operation constants outside
+`Small`. Zero times either large operand still fits. A sum or product
+that overflows the word or leaves `Small` traps.
+Run the [word tests](../full-word/README.md) for the current replay.
+
+## Earlier qualification
+
 A real Source lowering defect returned success0 for Small0..10 `n+U` at n=1
 and `n*2^63` at n=2. Both must trap. Operation literals need not be independently
 stored values of their contextual domain, so that domain alone did not bound

@@ -1,5 +1,14 @@
 # Checked numeric bitwise operations
 
+A nominal word has all 64 bits. For a restricted interval the
+[program](candidate.vive) converts to `word`, applies one bitwise
+operation, then checks the result against the original domain.
+The [count example](range-source.vive) takes the two low bits of the
+input as the number of iterations.
+Run the [word tests](../full-word/README.md) for the current replay.
+
+## Earlier qualification
+
 Scalar-0 admits eager `&`, `|` and `^` on the same nominal nonnegative domain.
 Results keep the domain and its lower/upper checks. Logical `&&` and `||` remain
 Bool-only and short-circuiting. Shifts and complement remain separate.

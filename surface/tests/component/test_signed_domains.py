@@ -1,31 +1,13 @@
 """Replay the independent signed inputs through Reference and both native interfaces."""
-import ctypes as c
 import json
-import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
+from surface.tests.numeric.exports import NUMERIC, check_exports, workers
 from surface.tools.native_frontend import Diagnostic, request
 
-TESTS = Path(__file__).resolve().parents[1]
-CORE = TESTS.parents[1] / "core"
-SIGNED = TESTS / "numeric/signed"
-Word = c.c_uint64
-
-
-def workers(work, source, names):
-    exports = []
-    for name in sorted(names):
-        value = "vive_get_" + name
-        exports.extend([name, "vive_" + name, name, value])
-    options = [s for name in sorted(names) for s in ("--value-root", "vive_get_" + name)]
-    subprocess.run([CORE / ".lake/build/bin/nativeC", "export-many", source, work, *exports, *options], check=True)
-    library = work / "signed.so"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-fPIC", "-shared",
-                    "-I", CORE / "runtime", *work.glob("*.c"), "-o", library], check=True)
-    return c.CDLL(str(library))
+SIGNED = NUMERIC / "signed"
 
 
 def record(paths, leaves):
@@ -69,21 +51,6 @@ def values(packet, row, name):
 
 
 class SignedDomains(unittest.TestCase):
-    def check_exports(self, lib, name, row, width):
-        class Reply(c.Structure):
-            _fields_ = [("ok", c.c_bool), ("words", Word * width)]
-
-        pointer, value = getattr(lib, "vive_" + name), getattr(lib, "vive_get_" + name)
-        pointer.restype, value.restype = c.c_bool, Reply
-        initial = [987654321 + i for i in range(width)]
-        args = [Word(int(n)) for n in row["physical_inputs"]]
-        out = [Word(n) for n in initial]
-        ok = pointer(*args, *(c.byref(n) for n in out))
-        reply = value(*args)
-        words = [int(n) for n in row["expected"]["physical_words"]]
-        self.assertEqual((ok, [n.value for n in out]), (bool(words), words or initial))
-        self.assertEqual((reply.ok, list(reply.words)), (bool(words), words or [0] * width))
-
     def replay(self, source, groups):
         cases = []
         for group, prefix in groups.items():
@@ -96,7 +63,7 @@ class SignedDomains(unittest.TestCase):
             lib = workers(Path(temp), source, {case[2] for case in cases})
             for path, name, native, row, (inputs, result, width) in cases:
                 with self.subTest(case=row["id"]):
-                    self.check_exports(lib, native, row, width)
+                    check_exports(self, lib, native, row["physical_inputs"], row["expected"]["physical_words"], width)
                     if row["id"] in ("mixed-input-bool-guard", "negative-only-record-input-refusal",
                                      "item-negative-one-outside-active-domain"):
                         with self.assertRaisesRegex(Diagnostic, "S_INPUT"):

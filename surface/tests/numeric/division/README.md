@@ -1,5 +1,12 @@
 # Checked division and remainder
 
+The [program](candidate.vive) traps for a zero divisor or a result
+outside the selected domain. The [loop cases](loop-composition/CASES.json)
+compare a captured endpoint with a repeated division in a condition.
+Run the [word tests](../full-word/README.md) for the current replay.
+
+## Earlier qualification
+
 S-NUMERIC-002 adds `/` and `%` for named nonnegative domains at the existing
 multiplicative precedence. Operands run once, left-to-right. Zero divisor traps;
 only the selected quotient or remainder receives the Source domain guard.
