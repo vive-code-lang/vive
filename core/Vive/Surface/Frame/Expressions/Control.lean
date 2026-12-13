@@ -160,8 +160,9 @@ private abbrev Visits := RangeSeed (Compile Unit)
 /-- The table workers take absolute payload offsets. An optional visible
     index counts from zero in the selected row. -/
 private def tableVisits (s : Site) (h : Logical.TraversalHead)
-    (table : Token) (key : Expr) : Compile Visits := do
-  let some (.rows offsets) := (← get).tables[table.text]?
+    (payload : TableRead) (key : Expr) : Compile Visits := do
+  let table := payload.target
+  let .rows offsets := payload.kind
     | problem table "row iteration requires a table with offsets"
   let binder := h.first.item
   if h.first.mode == .place || !h.fields.isEmpty then problem binder "a table row supplies word values"
@@ -214,9 +215,9 @@ private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
     let dst ← declare binder "word"
     let i ← freshWord
     return ⟨first,limit,i,some (.index dst),emit s ["set",dst,i],none⟩
-  if let .index (.field (.name table) field) _ key := src then
-    if field.text == "rows" && h.companions.isEmpty && (h.extent matches .whole) && (← nameType table.text).isNone then
-      return ← tableVisits s h table key
+  if let .index (.field base field) _ key := src then
+    if field.text == "rows" && h.companions.isEmpty && (h.extent matches .whole) then
+      if let some table ← indexedTable? base then return ← tableVisits s h table key
   let src ← collection src
   let over := h.extent.bounds?
   let some head ← elements? h.ordinal h.first src (over.isSome || !h.companions.isEmpty) | do

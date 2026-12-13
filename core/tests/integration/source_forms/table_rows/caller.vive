@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import data.vive
+import data (values)
 table letters u8 offsets boundaries u8
   "x"
   ""
