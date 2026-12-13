@@ -1,60 +1,23 @@
-import std.btree (BTreeMap, btree_first_key_value, btree_init, btree_is_empty, btree_last_key_value, btree_len, btree_try_insert)
-import std.key_value (KeyValue)
+import std.btree (btree_first_key_value, btree_init, btree_is_empty, btree_last_key_value, btree_len, btree_try_insert)
 import "../borrowed_lookup/inputs.vive" (borrow_fold, borrow_pair)
 
-# Both extremal entries stay live while their original value owners are read.
-pub proc map_ends in n:word result?:word ok = result err =
-  locals tree:BTreeMap<word,owner> view:ref<BTreeMap<word,owner>> first:ref<KeyValue<word,owner>> last:ref<KeyValue<word,owner>> payload:ref<owner> reserve:word i:word key:word value:owner size:word empty:word expected:word
-  set reserve 4
-  call btree_init<word,owner> tree reserve ?
-  set i 0
-put:
-  lt i n else read
-  sub key n i
-  call borrow_pair key value else bad_tree
-  call btree_try_insert<word,owner> tree key value else bad_value
-  add i i 1
-  jump put
-read:
-  ref.local view tree
-  set result 7
-  call btree_len<word,owner> view size else bad_view
-  eq size n else bad_view
-  select.eq expected n 0 1 0
-  call btree_is_empty<word,owner> view empty else bad_view
-  eq empty expected else bad_view
-  call btree_first_key_value<word,owner> view first else done
-  call btree_last_key_value<word,owner> view last else bad_first
-  ref.field payload first value
-  call borrow_fold payload result else bad_payload
-  drop payload
-  drop first
-  ref.field payload last value
-  call borrow_fold payload result else bad_last_value
-  drop payload
-  drop last
-done:
-  drop view
-  drop tree
-  return ok
-bad_payload:
-  drop payload
-  drop first
-  drop last
-  jump bad_view
-bad_last_value:
-  drop payload
-  drop last
-  jump bad_view
-bad_first:
-  drop first
-bad_view:
-  drop view
-  drop result
-  jump bad_tree
-bad_value:
-  drop value
-bad_tree:
-  drop tree
-  return err
-end
+places: word
+
+# Hold the first binding across the lookup of the last. Each points to its
+# original value owner, even when both refer to the same entry.
+pub fn map_ends n -> result
+  using tree := btree_init<word,owner>(4)?
+  for i in ..n
+    key := n - i
+    btree_try_insert(edit tree, move key, borrow_pair(key)?)?
+  using view := &tree
+  guard btree_len(view) == n
+  guard btree_is_empty(view) == (if n == 0 then 1 else 0)
+  h := 7
+  if !try invoke btree_first_key_value(view, first) return h
+  using first
+  using last := btree_last_key_value(view)?
+  using payload := &first.value
+    borrow_fold(payload, edit h)
+  borrow_fold(&last.value, edit h)
+  return h

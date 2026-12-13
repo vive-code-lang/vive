@@ -1,230 +1,81 @@
 import std.btree_set (BTreeSet, btree_set_first, btree_set_init, btree_set_is_disjoint, btree_set_is_empty, btree_set_is_subset, btree_set_is_superset, btree_set_last, btree_set_len, btree_set_take, btree_set_try_insert)
 
-proc build in n:word base:word step:word reverse:word shrink:word set?:BTreeSet<word> ok = set err =
-  locals i:word rank:word key:word stored:word reserve:word
-  set reserve 4
-  call btree_set_init<word> set reserve ?
-  set i 0
-insert:
-  lt i n else edited
-  eq reverse 0 -> forward backward
-forward:
-  set rank i
-  jump put
-backward:
-  sub rank n i
-  sub rank rank 1
-put:
-  mul key rank step
-  add key key base
-  call btree_set_try_insert<word> set key else bad
-  add i i 1
-  jump insert
-edited:
-  eq shrink 0 -> done start
-start:
-  set i 0
-remove:
-  add rank i 2
-  lt rank n else done
-  mul key i step
-  add key key base
-  call btree_set_take<word> set key stored else bad
-  drop stored
-  add i i 1
-  jump remove
-done:
-  return ok
-bad:
-  drop set
-  return err
-end
+type Set = BTreeSet<word>
+places: word
+arithmetic wrapping
+
+fn build n base step reverse shrink -> set:Set
+  set = btree_set_init<word>(4)?
+  using on fail set
+  for i in ..n
+    rank := if reverse == 0 then i else n - i - 1
+    btree_set_try_insert(edit set, rank * step + base)?
+  if shrink != 0 && n > 2
+    for i in ..n - 2
+      key := i * step + base
+      removed := btree_set_take(edit set, &key)?
 
 # Hold first across the lookup of last, including a singleton's two aliases.
-proc ends in set:ref<BTreeSet<word>> h:word ok = err =
-  locals first:ref<word> last:ref<word> word:word
-  call btree_set_first<word> set first else empty
-  call btree_set_last<word> set last else bad
-  mul h h 33
-  add h h 1
-  ref.word word first
-  mul h h 33
-  add h h word
-  ref.word word last
-  mul h h 33
-  add h h word
-  drop last
-  drop first
-  return ok
-empty:
-  mul h h 33
-  return ok
-bad:
-  drop first
-  return err
-end
+fn ends set:&Set edit h
+  if !try invoke btree_set_first(set, first)
+    h *= 33
+    return
+  using first
+  using last := btree_set_last(set)?
+  let low high
+  ref.word low first
+  ref.word high last
+  h = ((h * 33 + 1) * 33 + low) * 33 + high
 
-proc observe in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> alias:ref<BTreeSet<word>> op:word out?:word ok = out err =
-  locals h:word n:word m:word empty:word
-  set h 7
-  eq op 0 -> base extrema
-base:
-  set out h
-  return ok
-extrema:
-  eq op 1 -> ends subset
-ends:
-  call ends a h ?
-  call ends b h ?
-  set out h
-  return ok
-subset:
-  eq op 2 -> sub superset
-sub:
-  call btree_set_is_subset<word> a b out ?
-  return ok
-superset:
-  eq op 3 -> sup disjoint
-sup:
-  call btree_set_is_superset<word> a b out ?
-  return ok
-disjoint:
-  eq op 4 -> dis self_subset
-dis:
-  call btree_set_is_disjoint<word> a b out ?
-  return ok
-self_subset:
-  eq op 5 -> same separate
-same:
-  call btree_set_is_subset<word> a alias out ?
-  return ok
-separate:
-  eq op 6 -> same_disjoint sizes
-same_disjoint:
-  call btree_set_is_disjoint<word> a alias out ?
-  return ok
-sizes:
-  call btree_set_len<word> a n ?
-  call btree_set_len<word> b m ?
-  call btree_set_is_empty<word> a empty ?
-  mul h n 33
-  add h h m
-  mul h h 2
-  add out h empty
-  return ok
-end
+fn observe a b alias:&Set, op -> out
+  match op
+    0 => return 7
+    1 =>
+      h := 7
+      ends(a, edit h)?
+      ends(b, edit h)?
+      return h
+    2 => return btree_set_is_subset(a, b)?
+    3 => return btree_set_is_superset(a, b)?
+    4 => return btree_set_is_disjoint(a, b)?
+    5 => return btree_set_is_subset(a, alias)?
+    6 => return btree_set_is_disjoint(a, alias)?
+    _ => return (btree_set_len(a) * 33 + btree_set_len(b)) * 2 + btree_set_is_empty(a)
 
-pub proc relations in n:word m:word a0:word b0:word step_a:word step_b:word flags:word op:word retry:word out?:word ok = out err =
-  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> other_a:ref<BTreeSet<word>> order:word shrink:word
-  and order flags 1
-  and shrink flags 4
-  call build n a0 step_a order shrink left ?
-  and order flags 2
-  and shrink flags 8
-  call build m b0 step_b order shrink right else bad_left
-  ref.local a left
-  ref.local other_a left
-  ref.local b right
-  call observe a b other_a op out -> done again
-again:
-  eq retry 0 -> bad repeat
-repeat:
-  call observe a b other_a op out else bad
-done:
-  drop b
-  drop other_a
-  drop a
-  drop right
-  drop left
-  return ok
-bad:
-  drop b
-  drop other_a
-  drop a
-  drop right
-bad_left:
-  drop left
-  return err
-end
+pub fn relations n m a0 b0 step_a step_b flags op retry -> out
+  using left := build(n, a0, step_a, flags & 1, flags & 4)?
+  using right := build(m, b0, step_b, flags & 2, flags & 8)?
+  using a := &left
+  using alias := &left
+  using b := &right
+  if try invoke observe(a, b, alias, op, out) return
+  guard retry != 0
+  return observe(a, b, alias, op)?
 
 # Even modes build and drop the same inputs as the adjacent odd query mode.
-pub proc set_relations_run in n:word mode:word result?:word ok = result err =
-  locals left:BTreeSet<word> right:BTreeSet<word> a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> scenario:word active:word size:word base_a:word base_b:word step_a:word step_b:word descending:word zero:word passes:word yes:word h:word
-  shr scenario mode 1
-  and active mode 1
-  set size n
-  set base_a 0
-  set base_b 0
-  set step_a 2
-  set step_b 2
-  set descending 1
-  set zero 0
-  eq scenario 1 -> interleaved separated
-interleaved:
-  set base_b 1
-  jump build
-separated:
-  eq scenario 2 -> apart skew
-apart:
-  mul base_b n 2
-  jump build
-skew:
-  lt scenario 3 -> build bounded
-bounded:
-  lt scenario 5 -> small build
-small:
-  add size n 31
-  shr size size 5
-  set step_a 64
-  eq scenario 4 -> outside build
-outside:
-  mul base_a n 4
-build:
-  call build size base_a step_a descending zero left ?
-  call build n base_b step_b zero zero right else bad_left
-  ref.local a left
-  ref.local b right
-  add h size n
-  add h h 7
-  eq active 0 -> done queries
-queries:
-  select.eq passes scenario 5 128 8
-next:
-  eq passes 0 -> done choose
-choose:
-  eq scenario 5 -> extrema try_subset
-extrema:
-  call ends a h else bad
-  call ends b h else bad
-  jump advance
-try_subset:
-  eq scenario 0 -> subset skew_subset
-skew_subset:
-  eq scenario 3 -> subset disjoint
-subset:
-  call btree_set_is_subset<word> a b yes else bad
-  jump fold
-disjoint:
-  call btree_set_is_disjoint<word> a b yes else bad
-fold:
-  mul h h 33
-  add h h yes
-  drop yes
-advance:
-  sub passes passes 1
-  jump next
-done:
-  set result h
-  drop b
-  drop a
-  drop right
-  drop left
-  return ok
-bad:
-  drop b
-  drop a
-  drop right
-bad_left:
-  drop left
-  return err
-end
+pub fn set_relations_run n mode -> result
+  scenario := mode >> 1
+  size := n
+  step := 2
+  if scenario == 3 || scenario == 4
+    size = (n + 31) >> 5
+    step = 64
+  base_a := if scenario == 4 then 4 * n else 0
+  base_b := if scenario == 1 then 1 else if scenario == 2 then 2 * n else 0
+  using left := build(size, base_a, step, 1, 0)?
+  using right := build(n, base_b, 2, 0, 0)?
+  using a := &left
+  using b := &right
+  h := size + n + 7
+  if mode & 1 == 0 return h
+  if scenario == 5
+    repeat 128
+      ends(a, edit h)?
+      ends(b, edit h)?
+  else if scenario == 0 || scenario == 3
+    repeat 8
+      h = h * 33 + btree_set_is_subset(a, b)?
+  else
+    repeat 8
+      h = h * 33 + btree_set_is_disjoint(a, b)?
+  return h

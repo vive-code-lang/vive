@@ -106,14 +106,14 @@ def check_map(tmp, native, checker, cc):
     bad = tmp/'early-drop.vive'
     inputs = os.path.relpath(HERE.parent / 'borrowed_lookup/inputs.vive', tmp)
     text = source.read_text().replace('"../borrowed_lookup/inputs.vive"', f'"{inputs}"')
-    bad.write_text(text.replace('  call borrow_fold payload result else bad_payload',
-                                '  drop first\n  call borrow_fold payload result else bad_payload', 1))
+    read = '    borrow_fold(payload, edit h)'
+    bad.write_text(text.replace(read, '    drop first\n' + read, 1))
     result = sp.run([checker, 'check', bad], capture_output=True, text=True)
     assert result.returncode == 1 and "'first' has a live read span or reference" in result.stderr, result
     wrong = tmp/'wrong-set.vive'
     wrong.write_text('import std.btree_set (BTreeSet, btree_set_first)\n'
-                     'proc wrong in a:ref<BTreeSet<word>> b:ref<BTreeSet<word>> key?:ref<word>@b '
-                     'ok = key err =\n  call btree_set_first<word> a key ?\n  return ok\nend\n')
+                     'fn wrong a b:&BTreeSet<word> -> key:&word@b\n'
+                     '  return btree_set_first(a)?\n')
     result = sp.run([checker, 'check', wrong], capture_output=True, text=True)
     assert result.returncode == 1 and "must derive from 'b'" in result.stderr, result
 
