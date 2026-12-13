@@ -36,7 +36,8 @@ def main():
         (root / 'std').symlink_to(CORE / 'std', target_is_directory=True)
         client = root / 'bench/map-entry'
         client.mkdir(parents=True)
-        (client.parent / 'ordered').symlink_to(HERE.parent / 'ordered', target_is_directory=True)
+        for helper in ('borrowed_lookup', 'ordered'):
+            (client.parent / helper).symlink_to(HERE.parent / helper, target_is_directory=True)
         shutil.copy2(HERE / 'composed.vive', client / 'cached.vive')
         shutil.copy2(HERE / 'entry.vive', client / 'entry.vive')
         workloads = []

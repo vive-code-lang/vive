@@ -1,29 +1,21 @@
-import std.owned_hash_map (HashMap, MapEntry, map_insert_if_absent, map_open)
+import std.owned_map_storage (HashMap, MapEntry, map_insert_if_absent, map_open)
 
-# The original APIs preserve the query on an absent map_open, then hash and
-# locate it again in map_insert_if_absent. Use the same table and caller-owned values.
+# An absent map_open preserves the query. Insertion hashes and locates it again.
 pub opaque record Vacant map:HashMap<owner,owner> key:owner
+places map:HashMap<owner,owner> key value:owner vac:Vacant
 
-pub proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
-  call map_open<owner,owner> map key occ value else absent
-  drop key
-  return ok
-absent:
-  pack vac map key
-  return err
-end
+pub fn open_entry take map key -> occ:MapEntry<owner,owner>, value ! vac
+  if try invoke map_open(move map, edit key, occ, value)
+    drop key
+    return
+  vac = Vacant(move map, move key)
+  fail
 
-pub proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
+pub fn cancel_entry take vac -> map key ! vac
   unpack vac map key
-  return ok
-end
 
-pub proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
-  locals key:owner inserted:word
+pub fn insert_entry take vac value -> map ! vac value
   unpack vac map key
-  call map_insert_if_absent<owner,owner> map key value inserted else retain
-  return ok
-retain:
-  pack vac map key
-  return err
-end
+  on fail
+    vac = Vacant(move map, move key)
+  inserted := map_insert_if_absent(edit map, move key, move value)?

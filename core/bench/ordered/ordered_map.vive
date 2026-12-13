@@ -1,149 +1,67 @@
-import std.btree (BTreeCursor, BTreeMap, BTreeVisit, btree_contains, btree_cursor_close, btree_cursor_next, btree_cursor_seek, btree_init, btree_len, btree_pop_first, btree_remove_entry, btree_try_insert, btree_visit_close, btree_visit_key_word)
+import std.btree (BTreeMap, btree_contains, btree_cursor_close, btree_cursor_next, btree_cursor_seek, btree_init, btree_len, btree_pop_first, btree_remove_entry, btree_try_insert, btree_visit_close, btree_visit_key_word)
 import std.key_value (KeyValue)
-
 import "order.vive" (ordered_index)
 
-proc observe in key:word data:owner h:word ok = err =
-  locals a:word b:word
-  owner.load a data 0 else invalid
-  owner.load b data 1 else invalid
-  mul h h 33
-  add h h key
-  mul h h 33
-  add h h a
-  mul h h 33
-  add h h b
-  return ok
-invalid:
-  return err
-end
+type Tree = BTreeMap<word,owner>
+places: word
+arithmetic wrapping
 
-proc collect in pair:KeyValue<word,owner> h:word ok h err h
-  locals key:word data:owner
+fn payload id -> data:owner
+  tail := id ^ 90
+  owner.from data id tail ?
+
+fn observe key, data:&owner edit h
+  h = ((h * 33 + key) * 33 + data[0]) * 33 + data[1]
+
+fn collect take pair:KeyValue<word,owner> edit h
   unpack pair key data
-  call observe key data h else invalid
-  drop data
-  return ok
-invalid:
-  drop data
-  return err
-end
+  using data
+  observe(key, &data, edit h)?
 
-proc scan in tree:BTreeMap<word,owner> start:word limit:word h:word ok = err =
-  locals cur:BTreeCursor<word,owner> visit:BTreeVisit<word,owner> value:owner key:word b:word i:word exclusive:word
-  set exclusive 0
-  call btree_cursor_seek<word,owner> tree start exclusive cur else refused
-  set i 0
-next:
-  lt i limit else finish
-  call btree_cursor_next<word,owner> cur visit value else finish
-  call btree_visit_key_word<owner> visit key else bad_visit
-  call observe key value h else bad_visit
-  owner.load b value 1 else bad_visit
-  xor b b 7
-  owner.store value 1 b else bad_visit
-  call btree_visit_close<word,owner> visit value cur else bad_visit
-  drop key
-  add i i 1
-  jump next
-finish:
-  call btree_cursor_close<word,owner> cur tree else invalid
-  return ok
-bad_visit:
-  fault
-invalid:
-  fault
-refused:
-  return err
-end
+fn scan edit tree:Tree edit start, limit edit h
+  cur := btree_cursor_seek(move tree, edit start, 0)?
+  repeat limit
+    if !try invoke btree_cursor_next(move cur, visit, value) break
+    on fail fault()
+    key := btree_visit_key_word(edit visit)?
+    observe(key, &value, edit h)?
+    value[1] = value[1] ^ 7
+    cur = btree_visit_close(move visit, move value)?
+  if !try invoke btree_cursor_close(move cur, tree) then fault()
 
-pub proc ordered_map_run in n:word mode:word result?:word ok n mode result err n mode
-  locals tree:BTreeMap<word,owner> key:word data:owner pair:KeyValue<word,owner> cap:word i:word id:word b:word half:word parity:word found:word limit:word start:word size:word
-  set cap 0
-  call btree_init<word,owner> tree cap else refused
-  set result 0
-  set i 0
-fill:
-  lt i n else duplicates
-  set key 0
-  call ordered_index n mode i key else bad
-  xor b i 90
-  owner.from data i b else bad
-  call btree_try_insert<word,owner> tree key data else bad_data
-  add i i 1
-  jump fill
-duplicates:
-  shr half n 1
-  set i 0
-dups:
-  lt i half else membership
-  set key 0
-  call ordered_index n mode i key else bad
-  add id n i
-  xor b id 90
-  owner.from data id b else bad
-  call btree_try_insert<word,owner> tree key data -> bad retained
-retained:
-  call observe key data result else bad_data
-  drop data
-  add i i 1
-  jump dups
-membership:
-  set i 0
-probes:
-  lt i n else ranges
-  set key 0
-  call ordered_index n mode i key else bad
-  and parity i 1
-  eq parity 0 -> probe miss
-miss:
-  add key key n
-probe:
-  call btree_contains<word,owner> tree key found else bad
-  mul result result 33
-  add result result found
-  drop found
-  add i i 1
-  jump probes
-ranges:
-  set i 0
-  set limit 16
-  set start 0
-window:
-  lt i n else full_scan
-  call ordered_index n mode i start else bad
-  call scan tree start limit result else bad
-  add i i 127
-  jump window
-full_scan:
-  set start 0
-  call scan tree start n result else bad
-  set i 0
-remove:
-  lt i half else size_check
-  set key 0
-  call ordered_index half mode i key else bad
-  add key key key
-  call btree_remove_entry<word,owner> tree key pair else bad
-  call collect pair result else bad
-  add i i 1
-  jump remove
-size_check:
-  call btree_len<word,owner> tree size else bad
-  sub limit n half
-  eq size limit else bad
-drain:
-  call btree_pop_first<word,owner> tree pair else done
-  call collect pair result else bad
-  jump drain
-done:
-  drop tree
-  return ok
-bad_data:
-  drop data
-bad:
-  drop result
-  drop tree
-refused:
-  return err
-end
+pub fn ordered_map_run n mode -> result
+  using tree := btree_init<word,owner>(0)?
+  for i in ..n
+    key := ordered_index(n, mode, i)
+    btree_try_insert(edit tree, move key, payload(i)?)?
+
+  h := 0
+  half := n >> 1
+  for i in ..half
+    key := ordered_index(n, mode, i)
+    data := payload(n + i)?
+    if try btree_try_insert(edit tree, move key, move data) fail
+    using data
+    observe(key, &data, edit h)?
+
+  for i in ..n
+    key := ordered_index(n, mode, i)
+    if i & 1 != 0 then key += n
+    h = h * 33 + btree_contains(&tree, &key)?
+
+  start := 0
+  i := 0
+  while i < n
+    start = ordered_index(n, mode, i)
+    scan(edit tree, edit start, 16, edit h)?
+    i += 127
+  start = 0
+  scan(edit tree, edit start, n, edit h)?
+  for j in ..half
+    key := ordered_index(half, mode, j)
+    key *= 2
+    collect(btree_remove_entry(edit tree, &key)?, edit h)?
+  guard btree_len(&tree) == n - half
+  while try invoke btree_pop_first(edit tree, pair)
+    collect(move pair, edit h)?
+  return h

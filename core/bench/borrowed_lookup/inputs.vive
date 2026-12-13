@@ -1,41 +1,17 @@
 import "../ordered/order.vive" (ordered_index)
 
-pub proc borrow_pair in rank:word data?:owner ok rank data err rank
-  locals other:word
-  xor other rank 90
-  owner.from data rank other else refused
-  return ok
-refused:
-  return err
-end
+places: word
+arithmetic wrapping
 
-pub proc borrow_fold in data:ref<owner> h:word ok = err =
-  locals a:word b:word
-  ref.load a data 0 else broken
-  ref.load b data 1 else broken
-  mul h h 33
-  add h h a
-  mul h h 33
-  add h h b
-  return ok
-broken:
-  fault
-end
+pub fn borrow_pair rank -> data:owner
+  other := rank ^ 90
+  owner.from data rank other ?
 
-pub proc borrow_rank in n:word mode:word i:word query:word rank:word ok = err =
-  locals mixed:word hits:word lane:word
-  and mixed mode 1
-  call ordered_index n mixed i rank else bad
-  add rank rank rank
-  eq query 0 -> done probe
-probe:
-  select.lt hits mode 2 3 1
-  and lane i 3
-  lt lane hits -> done miss
-miss:
-  add rank rank 1
-done:
-  return ok
-bad:
-  return err
-end
+pub fn borrow_fold data:&owner edit h
+  on fail fault()
+  h = (h * 33 + data[0]) * 33 + data[1]
+
+pub fn borrow_rank n mode i query edit rank
+  rank = 2 * ordered_index(n, mode & 1, i)
+  hits := if mode < 2 then 3 else 1
+  if query != 0 && (i & 3) >= hits then rank += 1
