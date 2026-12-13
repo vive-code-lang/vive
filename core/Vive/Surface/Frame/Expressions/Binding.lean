@@ -107,10 +107,10 @@ def numericConstructor? (t : Token) : Compile (Option String) := do
   s.shapes.numericConstructor? s.calls.nominals bound t.text
 
 def encodingType? (field : Token) (ty : String) : Compile (Option Core.Ty) := do
-  let shapes := (← get).shapes
-  if let some t := shapes.bitType? ty then return some t
-  if shapes.boolean ty then problem field booleanEncodingError
-  return none
+  let s ← get
+  let scalar := s.shapes.scalarOperand? s.calls.storageType? ty
+  if scalar matches some .boolean then problem field booleanEncodingError
+  return scalar
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
   | .index (.field value field) site first =>

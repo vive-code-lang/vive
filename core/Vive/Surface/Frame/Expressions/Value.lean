@@ -186,7 +186,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return ← writeBytes t root pos src dest
   if let some (ty,repr) := (← get).shapes.bitConstructor? t then
     let #[arg] := args | problem t "from_bits expects one word"
-    let x ← if ← isFloatType ty then eval.wordInput arg else eval.word arg
+    let x ← if ← isFloatType ty then eval.wordInput arg else eval.numberInput arg
     return ← fromRawBits t.toSite ty repr x dest expected
   let t := targetToken t (← callAt t)
   if t.isIntrinsic && args.isEmpty then

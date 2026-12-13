@@ -1060,6 +1060,26 @@ pub fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
             path.write_text(source.replace("saved.bits[pos,64]", f"saved.bits[pos,{count}]"))
             self.assert_rejected([VIVE, "check", path], message)
 
+    def test_shared_scalar_bits(self):
+        fn = self.export("""domain Code = i8
+type Loan = &Code
+fn read_byte(raw:&word):Code => Code.from_bits(raw)
+fn signs<Code:float>(x:&Code, code:Loan):word => x.msb + code.msb
+fn lend<T:integer>(x:&T, edit visits:word) -> item:&T@x
+  visits++
+  return &x
+pub fn caller(raw:word) -> visits negatives tail:word
+  n := 0
+  x := read_byte(&raw)?
+  bits := lend(&x, edit n)?.bits[59 + n,8]
+  y := f64.from_bits(raw)
+  return n, signs(&y, &x)?, bits
+""", [WORD])
+        for raw in [0, 128, 1 << 63, 0xfff00000000000ff]:
+            negative = (raw >> 7) & 1
+            assert observe(fn, raw) == (1, (raw >> 63) + negative, 15 * negative)
+        self.check_framed()
+
     def test_scalar_parts(self):
         source = """places: word
 type Small = i8

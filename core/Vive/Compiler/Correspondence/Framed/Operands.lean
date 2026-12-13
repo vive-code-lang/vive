@@ -97,7 +97,9 @@ def floating (ty : String) : Read Bool :=
   return (← floatName? ty).isSome
 
 def encodingType? (ty : String) : Read (Option Core.Ty) := do
-  return (← read).source.environment.shapes.bitType? ty
+  let ctx ← read
+  let t := ctx.source.environment.shapes.scalarOperand? ctx.calls.storageType? ty
+  return t.filter (· != .boolean)
 
 def constructorType? (key : Surface.Token) (expected : Option String) : Read (Option (String × Surface.Frame.ConstructorFields)) := do
   let c ← read

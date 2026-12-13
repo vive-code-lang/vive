@@ -91,11 +91,17 @@ def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
 
 /-- Numeric operators read a shared scalar at the referent's own
     width. Other uses of its name can still select the descriptor. -/
-def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) : Option String := do
+private def RecordShapes.sharedScalar? (shapes : RecordShapes) (ty : Core.Ty) : Option Core.Ty := do
   let .ref elem := ty | none
-  if let .var n := elem then guard (shapes.integerParam n || shapes.floatParam n)
+  if let .var n := elem then guard (shapes.scalarParam n)
   else guard elem.isScalar
-  return shapes.captured.spelling elem
+  return elem
+
+def RecordShapes.scalarReferent? (shapes : RecordShapes) (ty : Core.Ty) :=
+  (shapes.sharedScalar? ty).map shapes.captured.spelling
+
+def RecordShapes.scalarOperand? (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
+  shapes.scalar? ty <|> (resolve ty).bind shapes.sharedScalar?
 
 /-- A Boolean alias and a shared Boolean have the same numeric role
     as a direct Boolean. Keep every integer's declared identity. -/

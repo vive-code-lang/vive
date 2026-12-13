@@ -4838,7 +4838,8 @@ returns the encoding, including its sign and NaN payload. The pair uses
 
 An unrestricted fixed-width integer type has the same `T.from_bits(raw)`
 spelling. It takes the low bits at the destination width through `int.bits`.
-A typed integer source must have a width. To import bits from an interval
+A typed integer source must have a width. A shared input reads the
+referent at its own width and preserves the loan. To import bits from an interval
 domain, first convert the value to a fixed-width integer.
 For example, `i8.from_bits(511)` is −1. Its `.bits` projection extends the
 signed value to a 64-bit word, giving `0xffffffffffffffff`. Unsigned values
@@ -4936,6 +4937,8 @@ its declared field. In a signed integer, the selected bits belong
 to the original stored value, before sign extension. In a float,
 `x.msb` is the sign bit, including on zero and NaN.
 
+Each selector can read through a shared reference. For `x:&i8`,
+`x.msb` selects bit 7 and `x.bits` sign-extends the byte to a word.
 The receiver is read once before the start. For a word, `x.bits`
 is the value of `x`. An integer with a width or a float supplies its
 `.bits` representation, including sign extension for negative integers.

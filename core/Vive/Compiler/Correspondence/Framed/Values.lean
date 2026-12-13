@@ -295,7 +295,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     | _ => throw "expected a field or a code family and its value"
   if let some (ty,kind) := ctx.source.environment.shapes.bitConstructor? token then
     let [arg] := args | throw "expected one bit payload"
-    let bits ← if ← floating ty then arg.wordInput else arg.word
+    let bits ← if ← floating ty then arg.wordInput else arg.numberInput
     return ← fromRawBits token.toSite ty kind bits dst expected
   if resolved.isIntrinsic && Surface.ownerAllocation target then
     let values ← inputValues args

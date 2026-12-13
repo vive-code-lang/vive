@@ -278,7 +278,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
     if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
-        let value ← base.eval none
+        let value ← base.toInput.numberInput false
         let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
         let some (offset, width) := Surface.Frame.encodingWindow? part ty | do
           let .var name := ty | throw "unknown stored width"
