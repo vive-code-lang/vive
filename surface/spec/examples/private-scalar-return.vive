@@ -2,14 +2,14 @@ pub domain Gate = 0..=1
 pub domain N = 2..=9
 pub domain Out = 0..=99
 
-fn leaf(value:N):N => value
+fn leaf(value:N) => value
 fn branch(value:N, gate:Gate):N
   if gate == 0
     return leaf(value)?
   return N(Out(leaf(value)?))
-fn relay(value:N, gate:Gate):N => branch(value, gate)?
+fn relay(value:N, gate:Gate) => branch(value, gate)?
 fn bump(left right:N):N => left + right
-fn invert(value:bool):bool => !value
+fn invert(value:bool) => !value
 fn uncalled():N => 5
 
 pub fn grounded(gate spare:Gate):N

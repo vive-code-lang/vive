@@ -8,7 +8,9 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame.Logical (Header Provider Prepared decorate asForeign completeHeader)
 
 inductive Finished (p : Prepared) (source : Header) : Header → Prop
-  | local_ (none_ : p.provider = none) : Finished p source (decorate p source)
+  | local_ (none_ : p.provider = none)
+      (closed : ¬(source.needsResultType && (!source.declaration.isPrivate || p.peer?.isSome))) :
+      Finished p source (decorate p source)
   | external_ (yes : p.provider = some b) (hot : source.declaration.procedure.get!.cold = false)
       (noBody : source.expression = #[]) (plain : Vive.Surface.Frame.Logical.hasBodyMarker p.tokens = false) : Finished p source (asForeign b source)
 
@@ -16,7 +18,14 @@ theorem finished_iff : completeHeader path ts p h = .ok result ↔ Finished p h 
   unfold completeHeader
   constructor
   · cases has : p.provider with
-    | none => rintro ⟨⟩; exact .local_ has
+    | none =>
+      intro done
+      simp only [bind,Except.bind,pure,Except.pure] at done
+      split at done
+      · contradiction
+      · rename_i closed
+        cases done
+        exact .local_ has closed
     | some binding =>
       intro done
       simp only [bind,Except.bind,pure,Except.pure] at done
@@ -28,7 +37,7 @@ theorem finished_iff : completeHeader path ts p h = .ok result ↔ Finished p h 
         exact .external_ has condition.1.1 condition.1.2 condition.2
   · intro hit
     cases hit with
-    | local_ no => simp [no,pure,Except.pure]
+    | local_ no closed => simp [no,closed,pure,Except.pure,bind,Except.bind]
     | external_ b hot empty plain => simp [b,hot,empty,plain,pure,Except.pure,bind,Except.bind]
 
 theorem Finished.keeps (h : Finished p source out) :

@@ -46,6 +46,29 @@ pub fn caller(seed:word) -> a b c:word
         self.source.write_text(source.replace("add(seed, 0, edit b)", "add(seed, 0)"))
         self.assert_rejected([VIVE, "check", self.source], "missing required input 'total'")
 
+    def test_private_expression_widths_in_each_scope(self):
+        (self.work / "helpers.vive").write_text("""fn step<T>(n:T) => n
+pub family Helper(T)
+  fn generated(n:T) => step(n)?
+""")
+        fn = self.export("""import helpers (Helper)
+fn step(n:u8):word => 999
+instantiate Helper(u8)
+fn relay(n:u8) => generated(n)? +% 3
+fn next(n:u8) => widen(n)? +% 1
+namespace
+  places: word
+  fn widen(n:u8) => n
+pub fn caller(n:u8) -> a b c:word
+  twice := fn(x:u8) => x +% n
+  return word(relay(n)?), next(n)?, word(twice(n)?)
+""", [c.c_uint8])
+        assert observe(fn, 255) == (2, 256, 254)
+        self.source.write_text("""fn first(n:u8) => second(n)?
+fn second(n:u8) => first(n)?
+""")
+        self.assert_rejected([VIVE, "check", self.source], "S_INFERENCE")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2

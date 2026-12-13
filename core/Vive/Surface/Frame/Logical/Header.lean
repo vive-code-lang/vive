@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Procedure
 import Vive.Surface.Frame.Logical.Frames
 import Vive.Surface.Frame.Logical.Provider
 
@@ -212,8 +213,22 @@ def asForeign (provider : Provider) (h : Header) : Header :=
     ["proc",h.declaration.procedure.get!.name,"="] ++ provider.target ++ h.declaration.words.drop 2
   {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
+/-- Only an expression without a declared result or place default leaves
+    its anonymous result untyped while the lexical interfaces are bound. -/
+def Header.needsResultType (h : Header) := h.outputs.head?.any (·.ty.isEmpty)
+
+def Header.withResultType (h : Header) (ty : String) : Header :=
+  let frame := h.declaration.procedure.get!.frame
+  let entry := frame.entry.map fun
+    | .slot f => if f.name == anonymousResult then Source.Field.slot {f with type := some ty} else .slot f
+    | field => field
+  {h with outputs := [{name := anonymousResult,ty}], declaration := h.declaration.writeFrame {frame with entry}}
+
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do
-  let some provider := p.provider | return decorate p h
+  let some provider := p.provider | do
+    if h.needsResultType && (!h.declaration.isPrivate || p.peer?.isSome) then
+      failAt path tokens[0]!.toSite "S_SIGNATURE" "declare the result type with ):T or supply a default place type"
+    return decorate p h
   if h.declaration.procedure.get!.cold || !h.expression.isEmpty || hasBodyMarker p.tokens then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h

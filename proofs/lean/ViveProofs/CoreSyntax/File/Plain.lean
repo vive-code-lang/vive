@@ -64,7 +64,7 @@ theorem parseCore_unexpanded (absent : needsFrameImports text = false) (frame : 
     parseCore text file imports prep = coreBodies text file imports (prep.getD {}) := by
   have unexpanded := frame.1
   cases prep <;> simp only [Option.getD] at unexpanded
-  all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
+  all_goals simp only [parseCore,Vive.Source.standaloneFrame,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Option.getD]
 
 theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Document text rows stop) :
     parseCore text file imports prep = .ok m ↔ (prep.getD {}).checkNames imports = .ok () ∧

@@ -8,7 +8,7 @@ import Vive.Surface.Frame.Statements.Bindings
 namespace Vive.Surface.Frame.Closure
 
 private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) (storage : List String)
-    (editor? : Option EditTarget) : Compile (State × List Capture) := do
+    (editor? : Option EditTarget) : Compile (Logical.Header × State × List Capture) := do
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
@@ -32,10 +32,19 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?, isTable := s.cursor.isTable}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
+  let (h,child) ← if h.needsResultType then do
+      let ty ← liftM (Statements.expressionType child)
+      let h := h.withResultType ty
+      let child := {child with
+        signature := h.declaration.procedure.get!.frame
+        types := child.types.insert anonymousResult ty
+        logical.declaration := h.declaration.header}
+      pure (h,child)
+    else pure (h,child)
   let (_,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
-  return (compiled,used.toList)
+  return (h,compiled,used.toList)
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- The expression reader accepts a fragment's internal spelling only
@@ -107,7 +116,7 @@ def read (run : Compile Unit) : Compile Token := do
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
   let editor? := b.selection?.map fun _ => EditTarget.nested stem parent.editor? parent.signature parent.logical
-  let (compiled,captures) ← body run h tokens storage editor?
+  let (h,compiled,captures) ← body run h tokens storage editor?
   let decl := h.declaration
   let proc := decl.procedure.get!
   let (_,original) ← liftM <| Callable.ofProcedure decl.header proc

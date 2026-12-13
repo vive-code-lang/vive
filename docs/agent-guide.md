@@ -107,6 +107,7 @@ pub fn settle(val balance, amount) -> left short
 - `fn f(a b:word, edit row:Row, val step:u8)` groups names by type and mode. Types and commas end groups. Use commas between complex expressions.
 - `true` and `false` are literals. Quote a conflicting role, as in `` fn read(`true`:word):word => `true` ``.
 - One unnamed result follows the inputs, e.g. `fn read(src:bytes):bytes@src`. List places after `->` and `!`. Under `places: word`, `-> bytes` names a word result. `-> left.item` returns a taken group member.
+- Without a default, a private `fn next(n:u8) => n +% 1` returns u8. Declare the result on public or indented bodies.
 - In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8.
 - `places row:Row done:bool` sets file defaults. For headers use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
 - End the body with filled outputs or `return a, b + 1` in order. `fail code` supplies a refusal result. Bare `fail`, false guards and bounds failures must satisfy that exit.

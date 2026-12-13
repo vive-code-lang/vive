@@ -376,6 +376,9 @@ A program is a finite procedure table. Each procedure declares an entry context,
 
 A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
 lowers to an ordinary return with the same Core exit obligations.
+If a [private expression](../../surface/spec/SPEC.md#s-infer-004)
+determines its own result type, Surface fills the anonymous slot before
+lowering calls. Core checks the resulting typed frame.
 For a returned conditional, each branch returns directly. Core checks
 both exits. Only the selected branch runs.
 

@@ -21,6 +21,16 @@ private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile Plac
 
 def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias {} b
 
+/-- Inspect the value of an expression body without emitting its operations. -/
+def expressionType (s : State) : Except String String := do
+  let read : Compile String := do
+    s.logical.openings.forM namePlace
+    expect "{"
+    expect "return"
+    Expressions.bindingHint true (← syntaxP valueExpression)
+  let (ty,_) ← Pass.finish read s
+  return s.calls.nominals.resolve (unanchored ty)
+
 def nameFields : Compile Unit := do
   expect "place"
   let mut seen : PlaceIndices := {}

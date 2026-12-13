@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies
+import Vive.Source.ExpressionResults
 import Vive.Source.Module.Files
 import Vive.Source.Module.Frame
 
@@ -30,14 +31,17 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
   let ctx := bodyContext file imports prepared
   ctx.read source ctx.shapes
 
+def standaloneFrame (source : String) (file : Option String) (imports : FrameInterface) :
+    Except String FrameSource := do
+  unless needsFrameImports source do return {}
+  let p ← prepareFrame source file imports.templates false {inputs? := imports.inputs?} imports.codes
+  p.inferResults file imports
+
 def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
-    | none =>
-      if needsFrameImports source then
-        prepareFrame source file imports.templates false {inputs? := imports.inputs?} imports.codes
-      else pure {}
+    | none => standaloneFrame source file imports
   if let some expanded := prepared.expansion then
     let m ← (coreBodies expanded.source file imports prepared).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}

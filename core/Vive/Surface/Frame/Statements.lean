@@ -299,12 +299,10 @@ mutual
   private partial def block : Compile Unit := scopedBody contents
 end
 
-/-- Lexical elaboration names each operand and continuation before Core
-    resolves storage, selects workers or assigns instruction positions. -/
-def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
-    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
-    (codes : Codes := {}) : Except String State := do
+private def initial (path : String) (file : Option String) (declaration : Source.Declaration)
+    (body : Body) (shapes : RecordShapes) (calls : Callables)
+    (groupFormals : List Source.Formal) (placeTypes : PlaceTypes) (tables : Tables)
+    (observe : Bool) (codes : Codes) : State :=
   let ⟨⟨tokens,members⟩,logical⟩ := body
   let proc := declaration.procedure.get!
   let (calls,shapes) := calls.enter proc.name shapes
@@ -315,7 +313,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let values := members.valueNames? shapes calls logical.qualifier
   let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
-  let (_,s) ← Pass.finish (compileBody contents) {
+  {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := true
       values?
@@ -327,6 +325,15 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     ambientArithmetic := logical.arithmetic.ambient
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
+
+/-- Lexical elaboration names each operand and continuation before Core
+    resolves storage, selects workers or assigns instruction positions. -/
+def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
+    (body : Body) (shapes : RecordShapes := {}) (calls : Callables := {})
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false)
+    (codes : Codes := {}) : Except String State := do
+  let st := initial path file declaration body shapes calls groupFormals placeTypes tables observe codes
+  let (_,s) ← Pass.finish (compileBody contents) st
   s.checkMembers
   return s
 
@@ -352,6 +359,17 @@ def bodyCalls (calls : Callables) (sites : Array RowOrigin) : Callables :=
 def CodeScope.forHeader (codes : Codes) (types : TypeNames) (calls : Callables) (h : Header) :=
   let codes := CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
   if calls.definitions.isEmpty then codes else {codes with definition? := calls.scopeAt?}
+
+/-- Type a private expression with the same lexical inputs, member
+    selections and operand rules as its eventual body. -/
+def Header.inferExpression (h : Header) (path : String) (shapes : RecordShapes)
+    (calls : Callables) (tables : Tables) (codes : Codes) : Except String String := do
+  let exits ← h.exits
+  let codes := CodeScope.forHeader codes calls.nominals calls h
+  let body ← h.expressionBody path (h.collections codes shapes calls.nominals)
+  let st := initial path h.declaration.header.file h.declaration ⟨body,exits⟩
+    shapes calls [] h.headers.defaults.forBody tables false codes
+  Statements.expressionType st
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)

@@ -56,6 +56,10 @@ In the [signed difference example](spec/examples/value-widths.vive),
 pub fn difference(a b:u8):i16 => i16(a) - i16(b)
 ```
 
+A private expression can [supply its result type](spec/SPEC.md#s-infer-004).
+Without a place default, `fn next(n:u8) => n +% 1` returns a byte.
+A public header names the type, here `i16`, or uses an enclosing default.
+
 `true` and `false` are Boolean literals, including in call arguments.
 If an interface requires a place with either name, quote it with backticks
 when declaring or reading it. In `` fn read(`true`:word):word => `true` ``,

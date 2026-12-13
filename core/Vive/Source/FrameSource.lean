@@ -21,6 +21,7 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
 structure FrameSource where
   expansion : Option Surface.Frame.Expansion := none
   headers : Bodies.Headers := {}
+  inferred : List Nat := []
   interfaces : Bodies.Interfaces := {}
   scope : FrameInterface := {}
   privateTables : Surface.Frame.Tables := {}

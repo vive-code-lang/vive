@@ -3,7 +3,7 @@ import std.result (Result)
 pub domain Digit = 0..=9
 record Pair left right:Digit derive copy forget
 
-fn pair(a b:Digit):Pair => Pair(a, b)
+fn pair(a b:Digit) => Pair(a, b)
 fn choose(p:Pair):Result<Digit,Digit>
   if p.right == 0
     return Result.Err<Digit,Digit>(p.left)

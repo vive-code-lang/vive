@@ -100,7 +100,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let s := out.scope
   let calls := bindWorkers source s.calls
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+  return {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)

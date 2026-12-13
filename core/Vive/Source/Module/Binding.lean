@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Collections
+import Vive.Source.ExpressionResults
 import Vive.Source.InputGroups
 
 /-! Build lexical scopes from the captured graph. Bind public input groups
@@ -253,10 +254,17 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let files ← providers.compose files
   let providers := {providers.bindMethods files with codes := codes.includeDirect providers.codes}
   let imported := providers.imports files plan seed symbol
+  let pending := providers.preparedFrames.fold (fun batch file p =>
+    if p.inferred.isEmpty then batch else (file,p) :: batch) []
+  let (resolved,templates) ← resolveExpressions (imported.getD · {}) pending
+  let prepared := resolved.foldl (fun frames (file,types) =>
+    frames.modify file (·.typed types)) providers.preparedFrames
+  let imported := templates.elim imported fun privateCalls =>
+    imported.map fun _ scope => {scope with calls.privateCalls := privateCalls}
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
     else none
-  return {files with frameImports := imported, preparedFrames := providers.preparedFrames, publicCalls := providers.calls, readerInputs?}
+  return {files with frameImports := imported, preparedFrames := prepared, publicCalls := providers.calls, readerInputs?}
 
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/

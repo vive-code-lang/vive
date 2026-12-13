@@ -61,13 +61,16 @@ inductive Entry where
 structure State where
   scope : Scope := {}
   headers : Bodies.Headers := {}
+  inferred : List Nat := []
   interfaces : Bodies.Interfaces := {}
 
 def Context.initial (ctx : Context) : State := {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {}}}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .skip => (s,{})
-  | .logical h => ({s with headers := s.headers.insert r.number h},{})
+  | .logical h =>
+    let inferred := if h.needsResultType then r.number :: s.inferred else s.inferred
+    ({s with headers := s.headers.insert r.number h,inferred},{})
   | .group stop ds =>
     ({s with interfaces := s.interfaces.insert r.number (stop.number,⟨stop.byte⟩,ds)},r.after.extent stop)
 
@@ -344,8 +347,8 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
   else return (← ctx.ordinary s r,.skip)
 
 def Context.step (ctx : Context) (r : Row) (s : State) : Except String (State × Rows.Extent) := do
-  let ⟨scope,headers,interfaces⟩ := s
+  let ⟨scope,headers,inferred,interfaces⟩ := s
   let (scope,entry) ← ctx.plan scope r
-  return ({scope,headers,interfaces} : State).register r entry
+  return ({scope,headers,inferred,interfaces} : State).register r entry
 
 end Vive.Source.Headers

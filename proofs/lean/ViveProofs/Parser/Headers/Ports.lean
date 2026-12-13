@@ -155,14 +155,13 @@ theorem Authority.span (h : Authority s a t) : Span s t := by
 
 def Implied (defaults : PlaceTypes) (s : Cursor) (declared final : List Parameter) :=
   if declared.isEmpty ∧ (token s).text = "=>" then
-    ∃ ty, defaults.lookup anonymousResult = some ty ∧ [{name := anonymousResult,ty}] = final
+    [{name := anonymousResult, ty := (defaults.lookup anonymousResult).getD ""}] = final
   else declared = final
 
 theorem inferred_iff : Reads (inferredResult defaults outs) s ps t ↔ Implied defaults s outs ps ∧ s = t := by
   cases outs with
   | nil =>
-    by_cases inline_ : (token s).text = "=>" <;> cases ty : defaults.lookup anonymousResult <;>
-      simp [inferredResult,Implied,inline_,ty,and_assoc,exists_and_left]
+    by_cases inline_ : (token s).text = "=>" <;> simp [inferredResult,Implied,inline_,and_assoc,exists_and_left]
   | cons _ _ => simp [inferredResult,Implied]
 
 def Declared (defaults : PlaceTypes) (s : Cursor) (p : Ports) (t : Cursor) :=
@@ -193,8 +192,7 @@ theorem Declared.valid (h : Declared defaults s p t) :
   refine ⟨args.valid,?_,failure.valid⟩
   unfold Implied at inferred
   split at inferred
-  · obtain ⟨_,_,eq⟩ := inferred
-    rw [←eq]; simp
+  · rw [←inferred]; simp
   · rw [←inferred]; exact success.valid
 
 end ViveProofs.Parser.Headers

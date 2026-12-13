@@ -330,7 +330,8 @@ include `cursor:Position@data`, each cursor belongs to its own group's
 `Position@left.data`.
 A local function sees the signatures and type defaults visible at its
 enclosing procedure's header. When there are no declared results,
-`=> expr` supplies one anonymous result of the default place type.
+`=> expr` supplies one anonymous result. If there is no default
+place type, the [expression determines its type](#s-infer-004).
 A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
 available for capture. Each lender in an alternative or simultaneous
@@ -4049,11 +4050,11 @@ for the scope of the native checks.
 
 #### Return one expression
 
-A value function can replace `{ return expression; }` with
-`=> expression;`. A direct `=> match ...;` returns from each selected arm
-as in `return match`. The expression has the same type, evaluation order,
-effects and ownership obligations as the explicit return. A public function
-still declares `-> Type`. A private helper may [infer a copyable result](#s-infer-004).
+Write `=> expression` on the header to return one value. It has the same
+evaluation order, effects and ownership obligations as an indented
+`return expression`. The selected arm of a returned `match` supplies
+the result. A private expression can [supply its own type](#s-infer-004).
+A public header declares the type directly or through shared defaults.
 An effect annotation precedes either body. The marker `=` keeps its meaning
 for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean)
 
@@ -4333,13 +4334,11 @@ These rules supersede the [draft's value-function result and product conventions
 **S-INFER-002 - Nominal inputs.** A record, variant or domain input keeps its declaring type. A shared signature can name that type once. Equal fields or bounds do not make two declarations interchangeable. For a procedure that accepts several integer types, declare a [type parameter](#s-infer-003). A new local such as `pair := Pair(a, b)` takes its type from the constructor.
 
 <a id="s-infer-004"></a>
-**S-INFER-004 - Private value return contracts.** A private monomorphic value function with a braced or concise body and no authored effects MAY omit `-> Type`. Before body checking, its result and each input passed by value MUST have an exact copyable type. Eligible types are intrinsic Bool, numeric domains, records, named sums and Results. A `view` input MUST declare its type or meet [S-INFER-008](#s-infer-008). Each `edit` or `take` input MUST declare its type. All access and custody rules still apply. Public, interface, provider and generic declarations require a result contract. A matching interface can supply an inherited signature. Inferred returns cannot transfer ownership or expose borrowed descriptors.
+**S-INFER-004 - Private expression results.** A private `=>` body with no declared success contract produces one anonymous result. An inherited signature fixes the whole contract, including an empty success exit. An enclosing place type such as `places: word` supplies its type. Otherwise the compiler infers the type from the expression in the defining scope. This also applies to local functions and to expressions that produce a type parameter, such as `fn identity<T>(x:T) => x`. A public or open procedure must obtain its result type from the header or an enclosing declaration. An indented body never adds implicit result places.
 
-A record or qualified sum constructor supplies its nominal type. A typed caller can determine a helper’s complete outcome type, including the types of both payloads of a Result. In [the pair example](examples/private-value-returns.vive), `Pair(a,b)` determines the result of `pair`. The declared result of `select` determines the result of `choose`, so its body can use `Ok` and `Err` without repeating the contract.
+The same operand widths, field types and nominal constructors used in a local binding apply. Without a default, `fn next(n:u8) => n +% 1` wraps at 255. A single-result call supplies its instantiated result type, even when the producer is declared later. Calls to a helper cannot change its result type. If the dependencies form a cycle with no known type, declare a result on a participating helper. Each return and each refusal still satisfies its exit contract, including [loan origins](#vc-005). Write `):T` to supply an expected type or `->` and `!` to name the places on either exit.
 
-All calls and returns must agree, including across chains of helpers. The checker validates every branch and use regardless of declaration, branch or call order. Conflicting types reject with `S_TYPE` even if their layouts or ranges match. An unresolved result rejects with `S_INFERENCE`, including in an unused helper. A bare number, a conversion around the call or an outcome tag alone cannot determine a complete nominal type. If an unqualified returned call shares its name with an outcome tag, the result context determines its meaning. The tag can come from any linked sum, including a private sum in an imported module. This rule also applies in returned conditional and match arms. If the context remains ambiguous, write the result type on the helper. A helper cannot share a name with an alternative of its own result.
-
-Discovery precedes body checking, without speculative body checks or generic requests. An already resolved helper can supply the type of a [match arm](#s-outcome-022). A local match binding with only untyped literal results needs a type at the binding site. A later use cannot establish it. Ordinary guards, effects, custody, API closure and native admission apply. A private body edit MUST invalidate the inferred signature and dependent checked output, even with identical public headers. [Scalar example](examples/private-scalar-return.vive) · [Copyable signature tests](../tests/component/test_private_value_signatures.py) · [Earlier scalar-only qualification](../tests/inference/private-scalar-returns/QUALIFIED.md)
+[Record and Result example](examples/private-value-returns.vive) · [Scalar example](examples/private-scalar-return.vive) · [Native calls through private helpers](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 <a id="s-infer-008"></a>
 **S-INFER-008 - Borrowing a resource.** Declare the resource type for each input, directly or through a [shared declaration](#share-input-declarations). A read-only borrow leaves custody with the caller. An edit requires exclusive access, and a take transfers custody. A shared physical representation cannot authorize a different nominal resource or finalizer. [Access modes](#vc-004)

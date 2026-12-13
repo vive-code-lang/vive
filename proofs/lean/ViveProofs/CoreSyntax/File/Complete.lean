@@ -5,36 +5,43 @@ import ViveProofs.CoreSyntax.Headers.Frame
     and all body routes operate on the same indexed document, with
     family expansion and remapping at the specified boundaries. -/
 namespace ViveProofs.CoreSyntax.File
-open Vive.Source (parseCore needsFrameImports frameHeaders prepareFrame FrameSource FrameInterface Module)
+open Vive.Source (parseCore needsFrameImports standaloneFrame FrameSource FrameInterface Module)
 open Headers (Bound Prepared frameHeaders_iff prepareFrame_iff)
 open Header (bind_iff)
 
 def Seed (text : String) (file : Option String) (imports : FrameInterface) (p : FrameSource) :=
-  if needsFrameImports text then Prepared text file imports.templates false {inputs? := imports.inputs?} p imports.codes else p = {}
+  if needsFrameImports text then
+    ∃ raw, Prepared text file imports.templates false {inputs? := imports.inputs?} raw imports.codes ∧
+      raw.inferResults file imports = .ok p
+  else p = {}
 
 theorem Seed.ready (h : Seed text file imports p) : Ready text p := by
   unfold Seed at h
   split at h
-  · exact h.ready
+  · obtain ⟨raw,read,solved⟩ := h
+    have aligned := read.ready
+    unfold FrameSource.inferResults at solved
+    split at solved
+    · cases solved; exact aligned
+    simp only [pure_bind] at solved
+    obtain ⟨⟨_,_⟩,_,done⟩ := Vive.Core.Result.bind_ok solved
+    cases done
+    exact aligned
   · subst p; exact Aligned.empty text
 
 def Complete (text : String) (file : Option String) (imports : FrameInterface) (m : Module) :=
   ∃ p, Seed text file imports p ∧ FromPrepared text file imports p m
 
 private theorem dispatch (text : String) (file : Option String) (imports : FrameInterface) :
-    parseCore text file imports =
-      ((if needsFrameImports text then prepareFrame text file imports.templates (bindings := {inputs? := imports.inputs?}) (codes := imports.codes) else pure {}) >>= fun p =>
-        parseCore text file imports (some p)) := by
-  simp only [parseCore,pure_bind]
-  split <;> rfl
+    parseCore text file imports = (standaloneFrame text file imports >>= fun p =>
+      parseCore text file imports (some p)) := by simp only [parseCore,pure_bind]
 
 private theorem seeded (text : String) (file : Option String) (imports : FrameInterface) :
-    (if needsFrameImports text then prepareFrame text file imports.templates (bindings := {inputs? := imports.inputs?}) (codes := imports.codes) else pure {}) = .ok p ↔
-      Seed text file imports p := by
-  unfold Seed
-  split
-  · exact prepareFrame_iff
-  · simp [pure,Except.pure,eq_comm]
+    standaloneFrame text file imports = .ok p ↔ Seed text file imports p := by
+  unfold Seed standaloneFrame
+  by_cases frame : needsFrameImports text
+  · simp only [frame,if_true,pure_bind,bind_iff,prepareFrame_iff]
+  · simp [frame,pure,Except.pure,eq_comm]
 
 /-- The public Core reader agrees with the physical header and body
     walks on every input. A source with no frame directives starts
