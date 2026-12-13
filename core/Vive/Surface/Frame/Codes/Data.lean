@@ -116,6 +116,7 @@ structure Codes where
   /-- A public column may refer to private labels in its defining module. -/
   provider? : String → Option CodeGroup := fun _ => none
   providerRows? : String → Option NamedRows := fun _ => none
+  declaration? : String → Option Source.FileExports := fun _ => none
   definition? : Site → Option Source.FileExports := fun _ => none
   deriving Inhabited
 

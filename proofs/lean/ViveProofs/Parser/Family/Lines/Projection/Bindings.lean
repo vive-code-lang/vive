@@ -122,7 +122,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
 theorem byName (h : ByName { codes, bindings? } pair n s rows t)
     (books : Books codes) (positive : 0 < n) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,_,_,bound⟩ := h
+  obtain ⟨_,name,_,bound⟩ := h
   dsimp only [ResolvedRows] at bound
   split at bound
   · obtain ⟨ts,_,scan,lit,_⟩ := bound
@@ -130,8 +130,12 @@ theorem byName (h : ByName { codes, bindings? } pair n s rows t)
   obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
-  · cases absurd
-  have ok := books.1 _ g found
+  · cases selected : codes.definition? name.toSite <;>
+      simp [Vive.Surface.Frame.Family.Scope.atSite,selected] at absurd
+  have at_ : Books (({codes,bindings?} : Vive.Surface.Frame.Family.Scope).atSite name.toSite).codes := by
+    cases selected : codes.definition? name.toSite <;>
+      simpa [Vive.Surface.Frame.Family.Scope.atSite,Vive.Surface.Frame.Codes.atSite,selected] using books.atSite name.toSite
+  have ok := at_.1 _ g found
   split at read
   · exact tuple read ok
   rw [read,Array.toList_map]

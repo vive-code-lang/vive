@@ -104,7 +104,6 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
 
 def Scope.atSite (s : Scope) (site : Site) :=
-  if s.sites.isEmpty then s else
   match s.codes.definition? site with
   | none => s
   | some owner => {s with codes := s.codes.inDefinition owner,

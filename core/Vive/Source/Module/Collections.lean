@@ -81,6 +81,15 @@ private def declarations (row : Substring) :=
   Bodies.isNamespace row || projectedCollection row ||
     Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row
 
+/-- Local directives read preceding declarations. A literal selector in
+    an imported template uses its provider's source or packed bindings. -/
+def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (file : String) :=
+  let codes := (files.names.getD file {}).catalog index true
+  let names := files.names
+  let packed := files.templateBindings
+  {codes with declaration? := fun owner => if owner == file then none else
+    names[owner]?.map FileNames.toFileExports <|> packed[owner]?}
+
 /-- Files in one component see the same imported literals and earlier
     projections. Commit their generated names together before expanding
     dependent files. Each body reuses its original expansion. -/
@@ -97,7 +106,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
-        let codes := (bound.names.getD file {}).catalog index true
+        let codes := bound.headerCatalog index file
         let input := expand file src (templates file) codes
         prepared := prepared.insert file input
         if let some e := input.expansion? then changes := changes.push (file,e)
@@ -116,7 +125,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let sources := files.texts.map fun (file,src) =>
     match prepared[file]? with
     | some input => input
-    | none => expand file src (templates file) ((bound.names.getD file {}).catalog index true)
+    | none => expand file src (templates file) (bound.headerCatalog index file)
   return ⟨bound,sources,index⟩
 
 def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=

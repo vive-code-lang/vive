@@ -58,6 +58,14 @@ def InstanceScope.input? (s : InstanceScope) (owner : ModuleSite) (lines : Array
   | some (width,_) => s.keys.find? (src.take width)
   | none => some {modules := [(0,owner)]}
 
+/-- Identify the owner of each selector before substituting its name. -/
+def InstanceScope.codes (env : InstanceScope) (codes : Codes) : Codes :=
+  {codes with definition? := fun site => do
+    let (owner,lines) ← env.source?
+    let role ← env.input? owner lines site
+    let src ← role.modules.lookup 0
+    codes.declaration? src.file}
+
 def InstanceScope.select (s : InstanceScope) (b : StaticBlock) (row : Array String × Nat) : InstanceScope :=
   let terms := Substitution.columns b.family.names row.1
   let values := s.values.insertMany terms
@@ -107,7 +115,7 @@ def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Ins
   else if FamilyDirective.starts head "static" then
     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
-    (CodeProjection.action w.codes w.path body.rows row env.values previous).mapError
+    (CodeProjection.action (env.codes w.codes) w.path body.rows row env.values previous).mapError
       (LocatedMessage.locate origin (some w.path))
   else .ok none
 

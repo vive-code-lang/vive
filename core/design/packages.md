@@ -504,7 +504,8 @@ In `static for op in [read callback]`, the two calls to `op(x)`
 use the template's `read` and the supplied `callback` respectively.
 The first part of a generated name determines its scope. For
 example, `{op}_native(x)` uses the scope of the selected cell. A fragment
-can also read its own private code families and static tables. Pass a
+or declaration family can read its own private codes and static tables.
+This includes a `static for` that chooses which procedures to emit. Pass a
 family or table name as an argument to use the client's selection.
 A generated procedure can read a sibling code family or table from its
 own `instantiate` even if the provider has a declaration of the same name.

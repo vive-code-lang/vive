@@ -64,13 +64,13 @@ private theorem listed {m : HashMap String α} {xs : List (String × α)}
 
 structure SourceRead (files : Files) (templates : String → TemplateScope) (x : ExpandedSource) : Prop where
   present : (x.file,x.source) ∈ files.texts
-  selected : ∃ (names : FileNames) (index : Thunk Library), Books index.get ∧ x.codes = names.catalog index true
+  selected : ∃ (bound : Files) (index : Thunk Library), Books index.get ∧ x.codes = bound.headerCatalog index x.file
   expansion : x.expansion.get = expandFrame (some x.file) x.source (templates x.file) x.codes
 
 theorem SourceRead.books (read : SourceRead files templates x) : Books x.codes := by
-  obtain ⟨names,idx,h,eq⟩ := read.selected
+  obtain ⟨bound,idx,h,eq⟩ := read.selected
   rw [eq]
-  exact h.project
+  exact h.project (names := bound.names.getD x.file {}) (only := true)
 
 private def Prepared (files : Files) (templates : String → TemplateScope) (rows : HashMap String ExpandedSource) :=
   ∀ (key : String) x, rows[key]? = some x → SourceRead files templates x
@@ -84,12 +84,12 @@ private theorem Prepared.add (known : Prepared files templates rows) (hit : Sour
   · exact known k x read
 
 private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared files templates rows)
-    (library : Books (idx : Thunk Library).get) (names : HashMap String FileNames) :
+    (library : Books (idx : Thunk Library).get) (bound : Files) :
     ∀ input ∈ files.texts.map (fun (file,src) =>
       match rows[file]? with
       | some saved => saved
       | none =>
-        let codes := (names.getD file {}).catalog idx true
+        let codes := bound.headerCatalog idx file
         ⟨file,src,codes,Thunk.mk fun _ => expandFrame (some file) src (templates file) codes⟩),
       SourceRead files templates input := by
   intro x mem
@@ -97,7 +97,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
   dsimp only
   split
   · exact known _ _ (by assumption)
-  · exact ⟨at_,⟨names.getD f {},idx,library,rfl⟩,rfl⟩
+  · exact ⟨at_,⟨bound,idx,library,rfl⟩,rfl⟩
 
 /-- Each imported alias denotes a selected group of single-line member words.
     Cyclic peers share the previous component's index. -/
@@ -133,7 +133,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
         have listed_ := (listed (m := {}) found).resolve_right (by simp)
         have present := (List.mem_filter.mp listed_).1
         split at read <;> cases Except.ok.inj read <;>
-          exact inv.add ⟨present,⟨prev.names.getD file {},idx,books,rfl⟩,rfl⟩
+          exact inv.add ⟨present,⟨prev,idx,books,rfl⟩,rfl⟩
       · cases Except.ok.inj read; exact inv
     simp only [pure_bind] at step
     split at step

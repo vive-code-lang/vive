@@ -6,6 +6,30 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_declaration_catalog_origins(self):
+        (self.work / "book.vive").write_text("""static table Rows
+  A 9, B 3
+codes Signal = A=11 B=5
+pub family Build(name, entries, tags, defaults=Rows)
+  static for i, names in [Rows entries defaults]
+    static for key n in names
+      static extra := Signal::{key} + tags::{key}
+      fn {name}_{i}_{key}():word => n + extra
+""")
+        fn = self.export("""import book (Build)
+static table Rows
+  A 4, B 7
+codes Signal = A=1 B=2 C=3
+instantiate Build(weight, Rows, Signal)
+pub fn caller() -> literal supplied defaulted:word
+  a := weight_0_A() + weight_0_B()
+  b := weight_1_A() + weight_1_B()
+  c := weight_2_A() + weight_2_B()
+  return a, b, c
+""", [])
+        self.assertEqual(observe(fn), (31, 30, 31))
+        self.check_framed("sourceProgram")
+
     def test_generated_catalog_scope(self):
         (self.work / "book.vive").write_text("""codes Flag = Active=30
 static table Weights
