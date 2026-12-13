@@ -209,6 +209,7 @@ def freshWord := freshSlot "word"
 
 /-- Introduce a lexical name after its backing slot has been selected. -/
 def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
+  if name.text == "_" then return
   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
   modify fun s => {s with
     newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
@@ -221,7 +222,10 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
 
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let st ← get
-  let n ← if st.nested || st.types.contains name.text || privateName name.text then fresh else pure name.text
+  -- A previously selected generic bound such as T.max keeps its
+  -- type identity even if this local has a field named max.
+  let hidden := st.nested || name.text == "_" || st.types.contains name.text || st.calls.parameters.contains name.text || privateName name.text
+  let n ← if hidden then fresh else pure name.text
   localSlot n ty source
   if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
   return n

@@ -926,7 +926,9 @@ A bare name in a vacant formal position can introduce a local at that call. If a
 
 An unnamed expression result can reuse its place on reentry when it is unanchored and its type permits forgetting. The caller evaluates the operands and clears the result place before invoking the producer. The checked clear requires all loans from the previous value to have ended.
 
-An anonymous `_` still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
+Each `_` discards one eligible result or unpacked field without binding a name.
+In `_ middle _ := triple(x)?` and `unpack row _ middle _`, the first and last
+slots keep their separate types and only `middle` becomes a local. Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
@@ -1974,11 +1976,12 @@ compare `tag` with `Color::Red`. The suffix `::*` is adjacent to its
 family name. Each scope selects which families to open. The same
 lookup applies to each literal alternative in a match arm such as
 `Red | Blue | 9`. An explicit `as Color` selects that family first.
-A place binding
-such as `Red:word := x` supplies the value of `Red` from that
-declaration onward. A bare import that also names physical storage in
-the finished procedure requires qualification, including a read
-reached by jumping back from a later assignment. A bare member used from several opened families
+A local shadows a bare member from its declaration to the end of
+its scope. For example, `Red := Red + x` uses the opened member in
+the initializer. Later reads of `Red` refer to the place. A jump
+preserves lookup at the target’s source position. To read a place
+above its first write, declare it with `let Red:word` before the
+read and write it with `Red = x`. A bare member used from several opened families
 is ambiguous even when their values coincide. Qualify it with its
 family name. `::Red` uses the full selection, including `Status`.
 A single `*` opens every subsequent family in a file or procedure
@@ -3701,7 +3704,10 @@ values. A concrete endpoint is a mathematical integer literal in the
 receiving context. For a [generic integer parameter](#s-infer-003), the
 endpoint has type `T` and uses the caller’s domain. An import can supply
 the type, as in `clock.Tick.max`. A local place named `clock` takes
-precedence at that path. [Endpoint and shadowing cases](../tests/component/test_integer_domains.py)
+precedence at that path. If a local named `T` is introduced after
+a read of `T.max`, that read still uses the type's upper bound.
+Later reads select the local's `max` field.
+[Endpoint and shadowing cases](../tests/component/test_integer_domains.py)
 
 #### Checking arithmetic and intermediate results
 

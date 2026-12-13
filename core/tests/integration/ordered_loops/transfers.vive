@@ -314,8 +314,9 @@ pub fn decimal_window(data:bytes, start:word, n:word) -> result:word
 
 # Publish the prefix through the caller's refusal continuation.
 pub fn strided_xor(src:bytes, first stop stride seed:word) -> total:word
+  let state:word
   on fail return state
-  state := seed
+  state = seed
   for i in first..stop
     value := src.u32le[@i * stride]
     state ^= value

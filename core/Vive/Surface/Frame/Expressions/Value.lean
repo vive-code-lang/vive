@@ -150,7 +150,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     select result
     return result
   if let [receiver,method] := t.text.splitOn "." then
-    let root ← resolve receiver
+    let root ← probe receiver
     if let some ty ← placeType root then
       if (← get).calls.writesBytes t.selectorSite ty method then
         let #[offset,source] := args | problem t "write expects an offset and a byte view"

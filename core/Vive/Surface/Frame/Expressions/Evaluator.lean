@@ -66,7 +66,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
   -- An effectful operand still observes the ordinary evaluation order.
   if (e matches .field ..) && !mayEdit other then
     if let some (base, fields) := placePath e then
-      let place ← resolveOperand {base with text := ".".intercalate (base.text :: fields)}
+      let place ← resolveOperand {base with text := ".".intercalate (base.text :: fields)} (required := false)
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
   if e matches .boolean .. then

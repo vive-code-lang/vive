@@ -370,6 +370,38 @@ pub fn caller(x:word) -> a b c:word
   return 0, 0, 0
 """, [WORD])
         assert observe(fn, 7) == (7, 7, 8)
+        self.check_framed()
+
+    def test_scalar_bound_before_place_shadow(self):
+        fn = self.export("""record Row<U> max:U derive copy forget
+fn pick<T:integer>(x:T) -> bound member:T
+  goto init
+  done:
+  bound = T.max
+  return
+  init:
+  T := Row<T>(x)
+  member = T.max
+  goto done
+pub fn caller() -> a b c:word
+  bound member := pick(i32(1))?
+  return bound.bits, member.bits, 0
+""", [])
+        assert observe(fn) == (2**31 - 1, 1, 0)
+        self.check_framed()
+
+    def test_discarded_fields_and_results_have_separate_storage(self):
+        fn = self.export("""record Triple left:bool middle:word right:u8 derive copy forget
+fn triple(x:word) -> left:bool middle:word right:u8
+  return true, x, 7
+pub fn caller(x:word) -> a b c:word
+  _ y _ := triple(x)?
+  row := Triple(false, y +% 1, 5)
+  unpack row _ middle _
+  return y, middle, 0
+""", [WORD])
+        assert observe(fn, 17) == (17, 18, 0)
+        self.check_framed()
 
     def test_opened_members(self):
         source = """places: word
@@ -401,7 +433,8 @@ pub fn caller(x) -> early local fixed
   return first, second, code + band + marker
 """
         # Grow the imported vocabulary with ordinary names already in use.
-        for text in (source, source.replace("wait=4", "wait=4 x=5 row=6 other=7 Light=8 Row=9")):
+        direct = source.replace("  if x != 0\n    go:word", "  go:word").replace("    second = go", "  second = go")
+        for text in (direct, source, source.replace("wait=4", "wait=4 x=5 row=6 other=7 Light=8 Row=9")):
             fn = self.export(text, [WORD])
             assert observe(fn, 11) == (4, 14, 19)
 
@@ -441,19 +474,23 @@ pub fn caller(x) -> mixed qualified explicit
 codes Marker = idle
 codes: Marker::*
 pub fn caller(x) -> value a b
+  let routed:word
   goto start
   done:
   return routed, 0, 0
   start:
-  routed := x
+  routed = x
   goto done
 """
-        assert observe(self.export(jumping, [WORD]), 11) == (11, 0, 0)
+        for text in (jumping, jumping.replace("idle", "idle routed")):
+            assert observe(self.export(text, [WORD]), 11) == (11, 0, 0)
+        late = jumping.replace("  let routed:word\n", "").replace("routed = x", "routed := x")
+        literal = late.replace("idle", "idle routed=11").replace("return routed,", "return x in [routed],")
+        assert observe(self.export(literal, [WORD]), 7) == (0, 0, 0)
         file = self.source
         for text, diagnostic in [
-            (jumping.replace("idle", "idle routed"), "Use '::routed' or rename the place"),
-            (source.replace("  if x != 0\n    go:word", "  go:word").replace("    second = go", "  second = go"),
-             "Use '::go' or rename the place"),
+            (late, "unknown place 'routed'"),
+            (late.replace("routed", "_"), "unknown place '_'"),
             (source.replace("Light::*, Signal", "Light, Signal"), "'wait'"),
             (source.replace("return off", "return wait"), "'wait'"),
             (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
@@ -468,8 +505,6 @@ pub fn caller(x) -> value a b
             (flat.replace("go off 9", "go Signal::off"), "expected ,"),
             (members.replace("pub fn caller(x)", "record Row go:word\npub fn caller(x, ..row:Row)"), "expected a literal set member"),
             (members.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
-            (jumping.replace("idle", "idle routed").replace("return routed,", "return x in [routed],"),
-             "Use '::routed' or rename the place"),
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], diagnostic)

@@ -141,14 +141,6 @@ def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
 
 abbrev Compile := Pass State
 
-/-- A physical place can become visible across a jump from later in
-    the source. Detect collisions using the completed storage table. -/
-def State.checkMembers (s : State) : Except String Unit := do
-  for (name,site) in s.cursor.usedMembers do
-    if s.types.contains name then
-      failAt s.cursor.path site.toSite "S_SYNTAX"
-        s!"bare code '{name}' also names a place in this frame. Use '::{name}' or rename the place"
-
 /-- Prefix shared by worker generation and lookup of its lexical parent. -/
 def workerPrefix (kind : WorkerKind) (base : String) := "_" ++ kind.label ++ "_" ++ Identifier.component base ++ "_"
 

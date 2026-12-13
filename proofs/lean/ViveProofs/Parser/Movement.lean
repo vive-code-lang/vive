@@ -117,10 +117,6 @@ theorem advances_number (t : Token) : Advances (number t) := by
   dsimp only
   split <;> cursor_motion
 
-theorem advances_useMember (t : Token) :
-    Advances (modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}) :=
-  Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
-
 theorem advances_reference : Advances reference := by
   unfold reference referenceFields dottedFields
   cursor_motion

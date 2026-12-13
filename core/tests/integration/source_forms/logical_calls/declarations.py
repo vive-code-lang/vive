@@ -448,7 +448,7 @@ pub fn caller(val x) -> v
         path = self.work / "scope.vive"
         for call in ["change(..)", "invoke change(..)", "invoke change(_frame 0)"]:
             path.write_text(source.replace("change(..)", call))
-            diagnostic = "no visible place" if ".." in call else "'change' expects 1 arguments"
+            diagnostic = "no visible place" if ".." in call else "unknown place '_frame'"
             self.assert_rejected([VIVE, "check", path], diagnostic)
         vacant = source.replace("change(edit _frame0)", "change() -> _frame0")
         path.write_text(vacant.replace("change(..)", "invoke change(..)"))

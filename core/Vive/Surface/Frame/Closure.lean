@@ -46,7 +46,6 @@ private def body (run : Compile Unit) (at_ : Site) (h : Logical.Header) (tokens 
       pure (h,child)
     else pure (h,child)
   let (_,compiled) ← liftM <| Pass.finish run child
-  liftM compiled.checkMembers
   let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,used.toList)
 

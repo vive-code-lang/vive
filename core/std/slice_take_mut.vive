@@ -31,12 +31,11 @@ namespace slice_take
     sub len cursor.bounds.end cursor.bounds.first
 
 fn take_bounds edit bounds:SliceTakeBounds take range -> start size
-  let span
+  let span at:word
   sub span bounds.end bounds.first
   match(range, To, at, ->, prefix, |, Through, at, ->, inclusive, |, From, at, ->, suffix)
   inclusive:
   guard at < span
-  let at:word
   at +%= 1
   goto cut_prefix
   prefix:

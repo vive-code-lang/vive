@@ -206,7 +206,8 @@ def temporary (ty : String := "word") : Read String := do
   let state ← get
   slot ((← read).privateStem.val ++ toString state.program.locals.size) ty
 
-def nameLocal (key place : String) (vacant := true) : Read Unit :=
+def nameLocal (key place : String) (vacant := true) : Read Unit := do
+  if key == "_" then return
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
     {e with newlyDeclared := if vacant then place :: e.newlyDeclared else e.newlyDeclared,
@@ -224,7 +225,8 @@ def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : S
 def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
-  let privateName := key.startsWith (← read).privateStem.val || Surface.Frame.privateName key
+  let ctx ← read
+  let privateName := key == "_" || key.startsWith ctx.privateStem.val || Surface.Frame.privateName key || ctx.calls.parameters.contains key
   let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
   modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
   return place

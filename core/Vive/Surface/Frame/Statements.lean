@@ -314,7 +314,6 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
     (codes : Codes := {}) : Except String State := do
   let st := initial path file declaration body shapes calls groupFormals placeTypes tables observe codes
   let (_,s) ← Pass.finish (compileBody contents) st
-  s.checkMembers
   return s
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are

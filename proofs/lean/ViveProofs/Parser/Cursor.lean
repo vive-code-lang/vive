@@ -92,8 +92,8 @@ theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
   simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
   by_cases eq : token s = n <;> split <;> simp_all
 
-/-- Reads can advance and record uses of opened members. -/
-def context (s : Cursor) := {s with pos := 0, usedMembers := {}}
+/-- A read preserves every cursor field except its position. -/
+def context (s : Cursor) := {s with pos := 0}
 
 structure Span (s t : Cursor) : Prop where
   same : context t = context s

@@ -10,13 +10,37 @@ import Vive.Surface.Frame.TypePolicy
     A reference to an outer place also records a lexical capture. -/
 namespace Vive.Surface.Frame
 
-def resolve (name : String) : Compile String := do
+/-- A written place must be in scope where it is read. Lowered
+    operands can also carry literals and generic bounds. -/
+def State.available (s : State) (name place : String) : Bool :=
+  if s.cursor.hasPlace name || s.types.contains place then true
+  else
+    let root := place.takeWhile (· != '.')
+    !Identifier.valid root true || (root != place &&
+      (s.cursor.hasPlace root || s.types.contains root ||
+       (s.calls.parameters.contains root && (place == root ++ ".min" || place == root ++ ".max"))))
+
+def unknownPlace (t : Token) : Compile α :=
+  let hint := if t.text == "_" then "Name a discarded value to read it."
+    else "Bind a new local with ':=' or declare it with 'let'."
+  syntaxP <| Surface.parseError t "S_NAME" s!"unknown place '{t.text}'. {hint}"
+
+/-- A type probe may name a fresh destination or a method's type.
+    An ordinary operand must be available at this point in the body. -/
+@[inline] def readName (required : Bool) (name : String) : Compile String := do
   let s ← get
-  let n := s.path name
-  if !s.observations.isEmpty && s.observations.contains n then
+  let place := s.path name
+  if required && !s.available name place then
+    let root := name.takeWhile (· != '.')
+    let t := (s.cursor.tokens[:s.cursor.pos].findRev? (·.unquoted.text == root)).getD (← peek)
+    unknownPlace {t with text := name}
+  if !s.observations.isEmpty && s.observations.contains place then
     problem (← peek) s!"use 'await {name}' to consume this task's observation"
-  unless s.outer.isEmpty do captureUse ((n.splitOn ".").head!) .read
-  return n
+  unless s.outer.isEmpty do captureUse ((place.splitOn ".").head!) .read
+  return place
+
+def probe := readName false
+def resolve := readName true
 
 /-- Literal names in a statement fragment have no access to the
     caller's places. Explicit inputs retain their original scopes. -/
@@ -27,10 +51,10 @@ def State.missingInput? (s : State) (t : Token) : Option String := do
   guard (s.cursor.hasPlace root && !s.workerInput inputs root)
   return s!"fragment needs an input for '{root}'. Pass a value or place to expand."
 
-def resolveOperand (t : Token) : Compile String := do
+def resolveOperand (t : Token) (required := true) : Compile String := do
   if let some why := (← get).missingInput? t then
     syntaxP <| Surface.parseError t "S_NAME" why
-  resolve t.text
+  readName required t.text
 
 def declarationSite (d : Source.Line) : Compile String := do
   let path := d.file.getD (← get).cursor.path
@@ -44,10 +68,10 @@ def readOnlyReason? (name : String) (consume := false) : Compile (Option String)
   return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change}. If the type permits copying, use 'val {name}' to work on a copy."
 
 def writablePlace (n : Token) (action := "assignment") : Compile String := do
-  let place ← resolveOperand n
+  let place ← resolveOperand n (required := false)
   let s ← get
   unless s.cursor.hasPlace n.text || s.types.contains (place.takeWhile (· != '.')) do
-    syntaxP <| Surface.parseError n "S_NAME" s!"unknown place '{n.text}'. Bind a new local with ':=' or declare it with 'let'."
+    unknownPlace n
   if let some why ← readOnlyReason? place then
     syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
   unless s.outer.isEmpty do captureUse (place.takeWhile (· != '.')) .edit
@@ -65,7 +89,7 @@ def placeType (name : String) : Compile (Option String) := do
   return st.shapes.placeType? st.types name
 
 def nameType (name : String) : Compile (Option String) := do
-  let ty ← placeType (← resolve name)
+  let ty ← placeType (← probe name)
   let st ← get
   return ty <|> st.shapes.indexedAliasType? st.cursor.fieldNames name
 
@@ -145,7 +169,8 @@ def visiblePlace? (key : String) : Compile (Option String) := do
   unless (← get).cursor.hasPlace key do return none
   return some (← resolve key)
 
-def resolveArgument := mapArgument resolve
+def resolveArgument (word : String) : Compile String :=
+  if word == "_" then pure word else mapArgument resolve word
 
 def resolveOperands (words : List String) : Compile (List String) :=
   let targets := Source.Targets.indices words

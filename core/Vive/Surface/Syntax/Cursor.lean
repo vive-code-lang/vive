@@ -10,7 +10,6 @@ namespace Vive.Surface
 
 structure Cursor where
   values? : Option ValueNames := none
-  usedMembers : Std.HashMap String Token := {}
   path : String
   tokens : Array Token
   pos : Nat := 0
@@ -164,19 +163,12 @@ def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Na
   if c.shadows name then .ok none
   else if let some symbols := c.values? then symbols.find? name else .ok none
 
-/-- Record a bare value so the finished procedure can check for
-    conflicting physical storage declared later in its body. -/
-private abbrev remember (t : Token) : Parse Unit :=
-  modify fun c => {c with usedMembers := c.usedMembers.insert t.text t}
-
 private abbrev imported (t : Token) (n : Nat) := Expr.literal {t with text := toString n} n
 
 def openedLiteral? (t : Token) : Parse (Option Expr) := do
   match (← get).openedMember? t.text with
   | .ok none => return none
-  | .ok (some n) =>
-    remember t
-    return some (imported t n)
+  | .ok (some n) => return some (imported t n)
   | .error msg => syntaxError t msg
 
 def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Expr) := do
@@ -184,7 +176,6 @@ def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Exp
   match symbols.column? key.text field.text with
   | .ok none => return none
   | .ok (some (table,n)) =>
-    remember key
     return some (.index (.name (table.token key.toSite)) field.toSite (imported key n))
   | .error msg => syntaxError key msg
 

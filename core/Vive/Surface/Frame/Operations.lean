@@ -107,10 +107,12 @@ private def recordOperands (start : Token) (args : List String) (unpack : Bool) 
     else pure (ty.bind fun t => (shapes.fields t).toOption)
   let some fields := fields? | return args
   let names ← forwardActuals start parts fields Prod.fst (fun _ => !unpack)
-  if unpack then
-    for (n,(_,ty)) in names.zip fields do
-      if ← needsPlace n then discard <| declare (start.toSite.token n) ty
-  return record :: names
+  unless unpack && names.length == fields.length do return record :: names
+  let places ← (names.zip fields).mapM fun (n,(_,ty)) => do
+    if n == "_" then return ← freshSlot ty
+    if ← needsPlace n then discard <| declare (start.toSite.token n) ty
+    return n
+  return record :: places
 
 private def primitiveOperands (start : Token) (op : String) (args : List String) : Compile (List String) := do
   declarePrimitiveOutputs start.toSite op args
@@ -159,7 +161,11 @@ def primitiveOperation (start : Token) (op : String) : Compile (List String) := 
   let raw ← primitiveOperands start op args
   let hasScope := !(← get).logical.qualifier.isEmpty
   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
-  let words ← resolveOperands words
+  -- A private procedure can share a primitive's spelling. Mention
+  -- it only when the operands cannot form the primitive.
+  let words ← try resolveOperands words catch error =>
+    requireVisibleCall (start.toSite.token op)
+    throw error
   if op == "tabulate" then return words.map (← get).codes.extent
   return words
 

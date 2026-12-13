@@ -142,10 +142,12 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let source := (← read).source
   let some fields := (source.environment.shapes.fields ty).toOption | return args
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
-  if op == "unpack" then
-    for (n, (_, field)) in expanded.zip fields do
-      if (← needsPlace n) then discard <| introduce n field
-  return root :: expanded
+  unless op == "unpack" && expanded.length == fields.length do return root :: expanded
+  let places ← (expanded.zip fields).mapM fun (n, (_, field)) => do
+    if n == "_" then return ← temporary field
+    if ← needsPlace n then discard <| introduce n field
+    return n
+  return root :: places
 
 /-- A name in a procedure-operand position denotes a target. Declared
     field, tag and layout selectors retain their written spelling. -/

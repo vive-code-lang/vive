@@ -683,7 +683,11 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
       let dests := c.successResults.map fun f => Destination.place (p.names.get! f.name)
       let layout ← inferResultStorage p.residents target c p.names (some dests.toArray) none
       declareCallOutputs target layout formals actuals
-      p.residents.operation target layout (← actuals.mapM resolveArgument)
+      -- A projected input names its formal until the selected row
+      -- supplies the place. It has no slot in the caller.
+      let places ← (formals.zip actuals).mapM fun (f, x) =>
+        if p.residents.rows.any (fun row => (row.paths.lookup f.name).isSome) then pure x else resolveArgument x
+      p.residents.operation target layout places
     if p.owners.isEmpty then return .single site words
     let enclosing := (← get).closing.drop p.owners.size
     entered enclosing p.owners (Std.HashSet.ofList (c.failureResults.map (·.name)))
