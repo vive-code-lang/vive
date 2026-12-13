@@ -1,0 +1,16 @@
+type BE16 = bytes<u16be>
+
+fn packet(src:bytes, edit pos:word) -> body:bytes@src
+  size := src.BE16[@pos]
+  first := pos + 2
+  past := first + size
+  guard past <= src.len
+  pos = past
+  return src[first..past]
+
+pub fn copy_packet(src:bytes, edit dst:mutbytes, cursor:word):word
+  pos := cursor
+  payload := packet(src, edit pos)?
+  for i in ..payload.len
+    dst[i] = payload[i]
+  return pos
