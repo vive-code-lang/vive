@@ -16,7 +16,7 @@ private theorem actual (args : List Nat) :
 
 private theorem retained (xs : WordSlots) (op : Instr) :
     Ready p (retainWords xs op) i ↔ Ready p xs i ∧ Kind.word.permits p i op := by
-  unfold retainWords
+  unfold retainWords retain
   split
   · rename_i name ts args w yes no
     rw [call,actual]
@@ -26,7 +26,7 @@ private theorem retained (xs : WordSlots) (op : Instr) :
     · simp only [primitiveKeeps_eq]
       cases clobbers true op with
       | none => simp [Ready]
-      | some ds => simp [drop]
+      | some ds => simp [clearWritten,drop]
     · assumption
   · rw [Kind.permits.eq_4] <;> first | assumption | simp
 

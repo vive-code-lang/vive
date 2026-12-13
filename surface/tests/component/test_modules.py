@@ -187,7 +187,7 @@ pub fn visit<A>(edit child:mutslice<word>, edit pair:Pair)
   permit[sync@pair.first] invoke via<A>(child,pair)?
 """
         child = request('api', path='model.vive', entry='visit', source=model)
-        scalar = request('api', path='model.vive', entry='visit', source=model.replace('mutslice<word>', 'word'))
+        scalar = request('api', path='model.vive', entry='visit', source=model.replace('edit child:mutslice<word>', 'child:word'))
         self.assertEqual(child['bindings'], scalar['bindings'])
         self.assertEqual(child['functions'][0]['requires'], scalar['functions'][0]['requires'])
 

@@ -280,6 +280,14 @@ A function or choice lists `bodyBankWrites` for input
 stacks its instructions or ordinary callees may change. The selected
 method must leave shared stacks unchanged.
 
+A repeated scalar argument or a word literal needs a verified
+read-only position. A `readOnly` duty with `ifReadOnly` gives the
+caller input and the selected method's `position` in source slots.
+When the caller needs that input preserved, the method must preserve
+that position. `bodyScalarWrites` lists inputs whose scalar value the
+body or its ordinary callees may change. Check further selections for
+the actual type tuple.
+
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule
 out that guarantee. The scan stops at the next method selection.

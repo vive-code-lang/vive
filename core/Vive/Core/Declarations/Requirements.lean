@@ -2,6 +2,7 @@
 import Vive.Analysis.Associations
 import Vive.Analysis.Unique
 import Vive.Core.Check.BankEffects
+import Vive.Core.Declarations.Interface
 import Vive.Core.Declarations.Names
 import Vive.Core.DeferredIndex
 import Vive.Core.Effects.Flow
@@ -10,6 +11,7 @@ import Vive.Core.Instantiation.Reader
 import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
+import Vive.Core.ScalarInputs.Rules
 import Vive.Core.TypeBindings
 import Vive.Core.IR.TypeTraversal
 import Vive.Source.Reachable
@@ -162,38 +164,73 @@ private def serves (types : Source.Reachable.Paths) (b : ProcedureBindings) :=
   let receiver := fun (t : Ty) => match t with | .named n _ => types.contains n | _ => false
   b.targets.any (·.1.head?.any receiver) || b.receivers.any (receiver ·.1) || b.families.any (types.contains ·.1)
 
-structure BankUse where
-  writes : List Nat := []
-  forwarded : Std.HashMap ProcInstance (List (Nat × Nat)) := {}
+@[inline] private def editableScalar (kept : Nat → Bool) (copied : String → Bool) (i : Nat) (s : Slot) :=
+  s.live && (s.ty.isScalar || s.ty matches .var _) && !kept i && !copied s.name
 
-/-- An ordinary write prevents a caller from sharing the stack of that
-    input. At a method boundary, the duty follows the selected position. -/
-private def bankUse (v : RequirementView) (tables : BankEffects.Index)
-    (source : String → String) (q : CheckedProc) : BankUse := Id.run do
+private abbrev unprotected (d : Proc) := editableScalar d.requiredReadOnly.contains d.valueInputs.contains
+
+/-- A procedure's aggregate mask can omit inputs preserved only after
+    substitution, including those forwarded to a polymorphic helper. -/
+def uncoveredInput (d : Proc) (readOnly : List Nat) :=
+  let width := d.args.length
+  Analysis.withMembers width (readOnly ++ d.requiredReadOnly) fun kept =>
+  Analysis.withMembers width d.valueInputs fun copied =>
+    !Analysis.Indexed.all d.args fun i s => !editableScalar kept copied i s
+
+private def scalarUses (q : CheckedProc) : ScalarInputs.Retained ProcInstance :=
+  let args := q.decl.args.toArray
+  if q.decl.nativeLeaf.isSome then
+    Foreign.withRetainedInputs q.decl args fun allowed =>
+      args.mapIdx fun i _ => if allowed i then some [] else none
+  else q.code.foldl (ScalarInputs.retain ProcInstance.mk) (Array.replicate args.size (some []))
+
+private abbrev Scalars := Std.HashMap String (Proc × Thunk (ScalarInputs.Retained ProcInstance))
+
+private def followScalar (bodies : Scalars) : BankEffects.Formal → Result (List BankEffects.Formal)
+  | (a,i) => do
+    let some (d,rows) := bodies[a.name]? | throw "unknown procedure"
+    unless unprotected d i d.args[i]! do return []
+    let some children := rows.get[i]?.join | throw "input may change"
+    let bindings := d.params.zip a.types
+    return children.map fun (child,j) => (child.subst bindings,j)
+
+/-- An ordinary write prevents sharing a view's stack or repeating a
+    scalar. At a method boundary the decision follows the selected input. -/
+private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar : Thunk Scalars)
+    (source : String → String) (q : CheckedProc) : InputUse := Id.run do
   let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
-  let position := fun n i => (v.frames[n]?).elim i (·.ordinary i)
+  let position := fun n i => match v.frames[n]? with
+    | some frame => if i < frame.physical then none else some (frame.ordinary i)
+    | none => some i
   let method := fun (a : ProcInstance) => (v.methods.lookup (source a.name)).isSome
-  let next := BankEffects.forwarding [] tables
-  let mut writes := []
-  let mut forwarded := {}
+  let mut out : InputUse := {}
   for (s,i) in q.decl.args.zipIdx do
-    unless s.ty.isView do continue
-    let input := position (source inst.name) i
+    let view := s.ty.isView
+    unless view || unprotected q.decl i s do continue
+    let some input := position (source inst.name) i | continue
+    let next := if view then BankEffects.forwarding [] bank.get else followScalar scalar.get
     -- Start inside the body, even when this worker is itself a default.
     let reached := (next (inst,i)).bind fun roots =>
       Analysis.Reachable.reachableFromRoots roots fun k => if method k.1 then .ok [] else next k
-    let .ok targets := reached | writes := input :: writes; continue
+    let .ok targets := reached |
+      if view then out := {out with bankWrites := input :: out.bankWrites}
+      else out := {out with scalarWrites := input :: out.scalarWrites}
+      continue
     for (a,j) in targets do
       unless method a do continue
       let app := {a with name := source a.name}
-      forwarded := forwarded.alter app fun xs => some ((input,position app.name j) :: xs.getD [])
-  return ⟨writes.reverse,forwarded⟩
+      let some pos := position app.name j | continue
+      let d := v.procedures[app.name]!
+      unless view || unprotected d pos d.args[pos]! do continue
+      let duty := if view then InputDuty.sharedBank input pos else .readOnly input pos
+      out := {out with forwarded := out.forwarded.alter app fun xs => some (duty :: xs.getD [])}
+  return {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse}
 
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
   permissions : String → Std.HashMap ProcInstance (List Use) := fun _ => {}
   effects : String → Option (Nat × List Effects.Event) := fun _ => none
-  banks : String → BankUse := fun _ => {}
+  inputs : String → InputUse := fun _ => {}
 
 /-- Intersect a granted input path with the resource actually passed to
     the method. Leave a check on the enclosing call if an origin is open. -/
@@ -309,12 +346,13 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
     (Effects.body ctx.get inst).map fun (flow,inputs) => ((q.decl.args.length,flow.effects),inputs)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
-  let tables := deferredIndex fun _ => BankEffects.index ctx.get.procs
-  let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => bankUse v tables.get source q
-  let banks := fun (n : String) =>
-    if (v.procedures[n]?).any (fun d => !d.isMethod && d.args.any (·.ty.isView)) then
+  let banks := deferredIndex fun _ => BankEffects.index ctx.get.procs
+  let scalars := deferredIndex fun _ => ctx.get.procs.map fun _ q => (q.decl,Thunk.mk fun _ => scalarUses q)
+  let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ => inputUse v banks scalars source q
+  let inputs := fun (n : String) =>
+    if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [])) then
       (paths.get[n]?.map (·.get)).getD {} else {}
-  if p.methods.isEmpty then {effects,banks} else
+  if p.methods.isEmpty then {effects,inputs} else
   let bodies := index.get
   let v := if names.isEmpty then v else
     {v with procedures := bodies.fold (fun out n q => out.insertIfNew n q.decl) v.procedures}
@@ -325,7 +363,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     match facts.get[a.name]?.bind (·.get) with
     | none => {}
     | some (_,inputs) => projected ctx.get source bodies[a.name]!.decl a.types inputs grants
-  methodCalls v sites project {effects,banks}
+  methodCalls v sites project {effects,inputs}
 
 /-- Keep the instantiated selection keys before public spelling or a private
     implementation reduces the obligation to a check of the enclosing call. -/

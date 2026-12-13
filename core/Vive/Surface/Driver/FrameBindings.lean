@@ -40,8 +40,7 @@ def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
   return fun n =>
     let worker := workers.getD n n
     let blocked := Core.Declarations.bodyExcludes policies worker
-    let banks := (calls.banks n).writes
-    let writes := if banks.isEmpty then [] else [("bodyBankWrites",toJson banks)]
+    let writes := (calls.inputs n).writes
     if blocked.isEmpty then writes else
     let effects := if Core.Declarations.checksResources policies worker then calls.effects n else none
     writes ++ ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>
@@ -56,7 +55,7 @@ private structure Selection where
   types : List Core.Ty
   kind? : Option String := none
   uses : List Core.Requirements.Use := []
-  banks : List (Nat × Nat) := []
+  inputs : List Core.Declarations.InputDuty := []
   position : Nat := 0
   body : List (String × Json) := []
 
@@ -70,7 +69,7 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
   let fields := match s.kind? with
     | none =>
       let caller := named "caller" (s.public? <|> worker)
-      let duties := Core.Declarations.applicationRequirements s.uses s.banks
+      let duties := Core.Declarations.applicationRequirements s.uses s.inputs
       if duties.isEmpty then caller else
         ("requires",ordered (duties.map (Core.Declarations.asJson integerJson))) :: caller
     | some kind =>
@@ -180,11 +179,11 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
     let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
-      let banks := (selections.banks n).forwarded.getD a []
+      let inputs := (selections.inputs n).forwarded.getD a []
       let uses := duties.get.getD a []
       let uses := if hidden.isEmpty then uses else uses.map (·.subst hidden)
       let a := if hidden.isEmpty then a else a.subst hidden
-      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, banks, position := j}
+      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, inputs, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
     let p := view.procedures[target]!

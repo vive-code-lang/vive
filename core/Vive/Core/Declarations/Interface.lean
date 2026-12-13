@@ -8,6 +8,16 @@ import Vive.Core.Requirements.Uses
 /-! Public declaration data shared by the checked Core projection and its native clients. -/
 namespace Vive.Core.Declarations
 
+/-- Conditions inherited by a selected method from an authored input. -/
+inductive InputDuty where
+  | sharedBank (input position : Nat)
+  | readOnly (input position : Nat)
+
+structure InputUse where
+  bankWrites : List Nat := []
+  scalarWrites : List Nat := []
+  forwarded : Std.HashMap ProcInstance (List InputDuty) := {}
+
 structure ReceiverBinding where
   receiver : Ty
   keyParams : List String

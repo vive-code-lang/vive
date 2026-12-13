@@ -4266,6 +4266,16 @@ lists inputs whose stacks the body or its ordinary callees may change.
 Compare this list with the exact target's `bankWrites`. The method's aggregate
 `bankWrites` can cover more positions than a particular selection.
 
+A caller can repeat a scalar or pass a word literal where the selected body
+preserves the input. If a private helper forwards the second input
+to the third method position, the application can report
+`{"kind":"readOnly","ifReadOnly":1,"position":2}`. A caller that
+needs this input preserved relies on position 2 of the selected target.
+`bodyScalarWrites` lists inputs whose scalar values the body's own
+instructions or ordinary calls may change. This includes type parameters
+that become scalars after substitution. The aggregate `readOnly` set
+can be smaller than the set for a concrete call.
+
 The `ensures` list accounts for all registered overrides. An unsafe override
 can keep `workerSafe` out of that list even if the default is safe to spawn.
 For a default or a caller that selects a method, `bodyExcludes` lists the

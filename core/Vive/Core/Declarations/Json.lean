@@ -6,6 +6,10 @@ import Vive.JsonInput.Tree
 /-! The checked declaration interface and its structured types in Lean JSON. -/
 namespace Vive.Core.Declarations
 
+def InputUse.writes (inputs : InputUse) : List (String × Lean.Json) :=
+  let positions := fun key (xs : List Nat) => if xs.isEmpty then [] else [(key,Lean.toJson xs)]
+  positions "bodyBankWrites" inputs.bankWrites ++ positions "bodyScalarWrites" inputs.scalarWrites
+
 def asJson (number : Int → Lean.Json) : JsonOutput.Value → Lean.Json
   | .null => .null
   | .boolean b => .bool b

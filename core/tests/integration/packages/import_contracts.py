@@ -898,6 +898,40 @@ end
         failure = subprocess.run(check, capture_output=True)
         assert failure.returncode and b"shares its auxiliary bank with 'deliver." in failure.stderr, failure
 
+    # Two overrides preserve different inputs. Swapping them in a
+    # private helper leaves the aggregate read-only set unchanged.
+    scalars = """fn deliver<T>(edit a b c:word)
+  return
+fn first(edit a b c:word)
+  c = 19
+fn second(edit a b c:word)
+  b = 19
+bind deliver<word> first
+bind deliver<u32> second
+fn via<T>(edit a b c:word)
+  invoke deliver<T>(a,b,c)?
+pub fn use<T>(edit x y z:word)
+  invoke via<T>(x,y,z)?
+"""
+    client.write_text("""import lib (use)
+pub fn answer(edit x y:word)
+  invoke use<word>(x,x,y)?
+""")
+    before = capture(scalars)["procedures"]["use"]
+    binding = json.loads(subprocess.check_output(api))["bindings"]
+    subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
+    after = capture(scalars.replace("(a,b,c)", "(a,c,b)"))["procedures"]["use"]
+    assert before["readOnly"] == after["readOnly"] and before["applications"] != after["applications"]
+    assert json.loads(subprocess.check_output(api))["bindings"] != binding
+    failure = subprocess.run(check, capture_output=True)
+    assert failure.returncode and b"verified read-only scalar" in failure.stderr, failure
+
+    # An integer parameter has no fixed scalar representation in the ABI.
+    pair = "pub fn pair<T:integer>(edit a b:T)\n"
+    before = capture(pair + "  return\n")["procedures"]["pair"]
+    after = capture(pair + "  let t:T\n  move a t\n  move b a\n  move t b\n")["procedures"]["pair"]
+    assert before.get("bodyScalarWrites", []) == [] and after["bodyScalarWrites"] == [0, 1]
+
     # Split and range workers carry different numbers of private bounds.
     forms = capture("""extern c threadsafe fn tick(key:word) = custom nowait bump@key
 pub fn stamp(edit left right:mutslice<word>, edit key:word)

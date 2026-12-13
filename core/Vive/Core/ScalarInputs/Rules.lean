@@ -6,14 +6,15 @@ import Vive.Core.ScalarInputs.Forwarding
 
 namespace Vive.Core.ScalarInputs
 
-abbrev WordSlots := Array (Option (List Formal))
+abbrev Retained (α : Type) := Array (Option (List (α × Nat)))
+abbrev WordSlots := Retained String
 
 def initial (proc : CheckedProc) : WordSlots :=
   let args := proc.decl.args.toArray
   withAllowedSlots args proc fun allowed =>
     args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
 
-@[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
+@[inline] def pass (name : α) (window : Nat → Bool) (slots : Retained α) (pos : Nat × Nat) :=
   let (a,j) := pos
   match slots[a]? with
   | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
@@ -25,14 +26,23 @@ def addressed? : Instr → Option Nat
   | .step (.borrow _ src ⟨false,[]⟩) .. => some src
   | _ => none
 
-def retainWords (slots : WordSlots) : Instr → WordSlots
-  | .step (.call name _ args windows) .. =>
-    Analysis.Indexed.foldl args slots fun rows j a => pass name (fun k => windows.any (·.position == k)) rows (a,j)
+/-- Keep a single fold across instruction footprints when specializing the call rule. -/
+@[noinline] def clearWritten (slots : Retained α) (changed : List Nat) :=
+  changed.foldl (fun rows i => rows.setIfInBounds i none) slots
+
+/-- Native word plans use worker names. A generic declaration also needs
+    the type tuple that selects the worker at each forwarded position. -/
+@[inline] def retain (target : String → List Ty → α) (slots : Retained α) : Instr → Retained α
+  | .step (.call name ts args windows) .. =>
+    let callee := target name ts
+    Analysis.Indexed.foldl args slots fun rows j a => pass callee (fun k => windows.any (·.position == k)) rows (a,j)
   | .step op .. =>
     match clobbers true op with
-    | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
+    | some changed => clearWritten slots changed
     | none => #[] -- No formal can regain eligibility.
   | _ => slots
+
+def retainWords := retain fun name _ => name
 
 def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
   let kept := retainWords slots ins
