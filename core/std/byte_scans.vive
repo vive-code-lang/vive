@@ -44,9 +44,7 @@ pub fn byte_common_prefix a b:bytes -> count:word
   guard diff == 0 else mismatch
   static for width in [512, 32]
     while n -% i >= width
-      left, right := a[i,width], b[i,width]
-      if left != right
-        break
+      if a[i, width] != b[i, width] break
       i +%= width
   while i < n
     # The last full word may overlap bytes already known to match.
@@ -56,5 +54,5 @@ pub fn byte_common_prefix a b:bytes -> count:word
     i +%= 8
   return n
   mismatch:
-  ctz diff diff
+  diff = ctz(diff)
   return i +% (diff >> 3)
