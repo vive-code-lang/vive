@@ -1,4 +1,4 @@
-private proc paint in lane:mutbytes value:word ok = err =
+proc paint(lane:mutbytes, value:word) ok = err =
   locals i:word n:word
   bytes.len n lane
   set i 0
@@ -11,14 +11,14 @@ done:
   return ok
 end
 
-private proc paint_halves in left:mutbytes right:mutbytes a:word b:word ok = err =
+proc paint_halves(left:mutbytes, right:mutbytes, a:word, b:word) ok = err =
   parallel paint left a | paint right b -> done failed failed failed unstarted
 done: return ok
 failed: return err
 unstarted: return err
 end
 
-proc paint_split in pixels:mutbytes pivot:word a:word b:word ok = err =
+pub proc paint_split(pixels:mutbytes, pivot:word, a:word, b:word) ok = err = !{spawn}
   locals n:word tail:word
   bytes.len n pixels
   sub tail n pivot
@@ -26,28 +26,28 @@ proc paint_split in pixels:mutbytes pivot:word a:word b:word ok = err =
   return ok
 end
 
-private proc starts_with in lane:bytes value:word ok = err =
+proc starts_with(lane:bytes, value:word) ok = err =
   locals first:word
   bytes.load first lane 0 ?
   eq first value ?
   return ok
 end
 
-proc read_split in left:mutbytes right:mutbytes a:word b:word ok = err =
+pub proc read_split(left:mutbytes, right:mutbytes, a:word, b:word) ok = err = !{spawn}
   parallel starts_with left a | starts_with right b -> done failed failed failed unstarted
 done: return ok
 failed: return err
 unstarted: return err
 end
 
-proc read_shared in data:bytes a:word b:word ok = err =
+pub proc read_shared(data:bytes, a:word, b:word) ok = err = !{spawn}
   parallel starts_with data a | starts_with data b -> done failed failed failed failed
 done: return ok
 failed: return err
 end
 
 # Each join outcome reaches the same checked record loop with its own status.
-proc joined_tail in left:bytes right:bytes data:bytes a:word b:word limit:word code?:word last?:word ok = code last err =
+pub proc joined_tail(left:bytes, right:bytes, data:bytes, a:word, b:word, limit:word, code?:word, last?:word) ok = code last err = !{spawn}
   locals pos:word value:word status:word
   set pos 0
   set value 177
@@ -79,14 +79,14 @@ done:
   return ok
 end
 
-private proc first_word_is in view:span expected:word ok = err =
+proc first_word_is(view:span, expected:word) ok = err =
   locals actual:word
   span.load actual view 0 ?
   eq actual expected ?
   return ok
 end
 
-proc read_word_pair in left:span right:span a:word b:word code?:word ok = code err =
+pub proc read_word_pair(left:span, right:span, a:word, b:word, code?:word) ok = code err = !{spawn}
   parallel first_word_is left a | first_word_is right b -> both left_only right_only neither unstarted
 both: set code 3
   return ok
@@ -100,7 +100,7 @@ unstarted: set code 255
   return ok
 end
 
-proc read_and_paint in view:span dest:mutbytes expected:word value:word ok = err =
+pub proc read_and_paint(view:span, dest:mutbytes, expected:word, value:word) ok = err = !{spawn}
   parallel first_word_is view expected | paint dest value -> done failed failed failed failed
 done: return ok
 failed: return err
