@@ -64,7 +64,22 @@
    return ⟨key,kind⟩
  
  def moreFormals (paren : Bool) : Parse Bool :=
-@@ -297,6 +307,13 @@
+@@ -213,10 +223,14 @@
+ def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
+   let (name,args) ← header statements
+   if !statements then return (name,args,none)
++  let head ← peek
+   unless ← accept "local" do return (name,args,none)
+   let keys ← Family.series localName moreLocals
+   unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
+     syntaxError name "duplicate fragment name"
++  if keys.contains ".." then
++    let origin := Lean.toJson [head.line,head.column]
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_private",Lean.toJson (← get).path,origin]).compress)
+   return (name,args,some keys)
+ 
+ def spelling (capture bare : Bool) : Parse String :=
+@@ -297,6 +311,13 @@
      (i : Nat) : Parse (List Operand) := do
    let args ← actuals paren false (provided fields i omitted.length)
    let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
