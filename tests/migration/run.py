@@ -170,6 +170,16 @@ def stored_delivery(work, draft, vive):
         else:
             assert reply["result"] == {"tag": "Ok", "payload": [expected]}, reply
 
+    origin = "surface/tests/libraries/variant-results"
+    tree = work / "tree" / origin
+    tree.parent.mkdir(parents=True)
+    (work / "tree/core").symlink_to(draft / "core", target_is_directory=True)
+    archived(origin, tree, ("client.vive", "provider.vive"))
+    provider, client = tree / "provider.vive", tree / "client.vive"
+    assert main(["--write", str(client), "--core-library", str(provider)], draft=draft, vive=vive) == 0
+    for offered, expected in ((42, 43), (41, 0)):
+        assert run(vive, "run", client, "--entry", "score", "--inputs", "42", str(offered))["result"] == expected
+
 
 def window_arguments(work, draft, vive):
     directory = work / "windows"

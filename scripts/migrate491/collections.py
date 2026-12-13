@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .calls import after_type_args
+from .values import fresh
 
 
 _NAMES = {
@@ -187,6 +188,25 @@ def _slice_copy(src, name, args, physical, sep):
         src.replace(dest, dest, ("copies:1" if named else "1") + sep)
 
 
+def _stored_replacement(src):
+    # A public frame may carry the draft's three alternatives to another module.
+    if src.stored_replacement is None:
+        src.bindings["used"].remove("BTreeSetReplace")
+        name = src.stored_replacement = fresh({t.text for t in src.tokens}, "store_replacement")
+        src.replace(len(src.text), len(src.text), f"""
+pub sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
+
+fn {name}<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K> ! key
+  match try btree_set_replace<K>(edit set, move key)
+    ok(displaced) =>
+      match displaced
+        None => return Inserted()
+        Some(old) => return Displaced(move old)
+    err(offered) => return Refused(move offered)
+""")
+    return src.stored_replacement
+
+
 def _replace_set(src, name, t, i):
     if name == "btree_set_replace":
         row = []
@@ -200,6 +220,9 @@ def _replace_set(src, name, t, i):
                 src.replace(row[9].start, row[9].end, "Some")
                 src.replace(row[12].end, row[-1].end, "")
                 return
+        if src.stored_replacement or "BTreeSetReplace" in src.bindings["used"]:
+            src.replace(t.start, t.end, _stored_replacement(src))
+            return
     src.review(t.start, "match None on insertion and Some(old) on replacement. "
                "Handle refusal on the error exit, which keeps the offered key")
 
@@ -326,6 +349,7 @@ def _call(src, i, name, module, qualified, physical, inputs):
 
 def rewrite(src, bindings):
     src.collection_locals = {}
+    src.stored_replacement = None
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
                if (p := Path(path)).parent == sdk}
