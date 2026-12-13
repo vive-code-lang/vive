@@ -59,7 +59,7 @@ private def deriveSpan (read : Fetch) (use : WordUse) :
     | _ => throw s!"unexpected arithmetic instruction at {pc}"
 
 private def WordUse.describe (use : WordUse) (shape : Shape) :=
-  Expression.operationMeaning use.operator use.wrapping (shape.read use.left) (shape.read use.right) use.framed
+  Expression.operationMeaning use.operator use.wrapping (shape.read use.left) (shape.read use.right)
 
 def WordUse.meaning (use : WordUse) (size : Nat) := use.describe (Shape.inputs size)
 

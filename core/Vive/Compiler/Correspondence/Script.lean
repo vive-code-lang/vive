@@ -22,7 +22,6 @@ structure WordUse where
   start : Nat
   stop : Nat
   refusal : Option Nat
-  framed : Bool := true
   deriving Inhabited
 
 structure ReadUse where

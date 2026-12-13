@@ -14,7 +14,6 @@ structure Calculation where
   start : Nat
   stop : Nat
   refusal : Option String
-  framed : Bool := true
   deriving Inhabited
 
 structure ScalarRead where

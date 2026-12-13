@@ -73,7 +73,7 @@ def arithmetic (op : Surface.Token) (a b : String) (target : Option String) : Re
   let dst ← realize op.toSite meaning a b target
   let s ← get
   let refusal := s.refusal?
-  let use := Surface.Frame.Calculation.mk op.text wrap a b dst start s.program.commands.size refusal true
+  let use := Surface.Frame.Calculation.mk op.text wrap a b dst start s.program.commands.size refusal
   set {s with program := {s.program with calculations := s.program.calculations.push use}}
   return dst
 

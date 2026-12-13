@@ -107,16 +107,16 @@ private theorem checkedRight :
   · simp [shiftRight, pass, ←shr, Nat.mod_eq_of_lt pass]
   · simp [shiftRight, pass]
 
-private theorem runLeft (s : State) (framed : Bool) (a b : Symbol) :
-    (Expression.binary framed false "<<" a b).run s =
+private theorem runLeft (s : State) (a b : Symbol) :
+    (Expression.binary false "<<" a b).run s =
       .ok (fresh (limited (counted s b) a b), add (limited (counted s b) a b) (.binary .shl a b)) := by
   cases b <;> try rfl
   rename_i n
   by_cases h : n < 64 <;> simp only [Expression.binary, counted, small, h, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 
-private theorem runRight (s : State) (framed : Bool) (a b : Symbol) :
-    (Expression.binary framed false ">>" a b).run s =
+private theorem runRight (s : State) (a b : Symbol) :
+    (Expression.binary false ">>" a b).run s =
       .ok (fresh (counted s b), add (counted s b) (.binary .shr a b)) := by
   cases b <;> try rfl
   rename_i n
@@ -133,7 +133,7 @@ private theorem wrappingRight : shiftRight true = fun x y => some (IR.Bin.shr.ev
 /-- The emitted bitwise instructions implement the surface result for
     both shift modes. A rejected count or lost high bit stops the suffix. -/
 theorem bitwise (token : String) (mem : token ∈ ["&", "|", "^", "<<", "<<%", ">>", ">>%"])
-    (accepted : (Expression.binary framed wrap token a b).run s = .ok (sym,st)) :
+    (accepted : (Expression.binary wrap token a b).run s = .ok (sym,st)) :
     Computes s st sym a b (applyWord token wrap) := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
   rcases mem with rfl | rfl | rfl | rfl | rfl | rfl | rfl

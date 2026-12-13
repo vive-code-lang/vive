@@ -244,7 +244,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
     let refusal := u.refusal.elim propagated fun label => labels[label]?
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
-      ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
+      ← operands.index u.result,start,stop,refusal⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
   return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := o.counts.toList,literals}
 

@@ -21,6 +21,15 @@ run_cmd
     throwError "accepted checked addition in place of wrapping addition"
 
 run_cmd
+  let text := "pub fn product(x y:word):word => x * y"
+  let files ← IO.ofExcept (Vive.Source.Files.embedded [("product.vive",text)])
+  let c ← IO.ofExcept (WordProcedure.certifyFile files "product")
+  let answer := fun x y => c.checked.answer #[some (.word x),some (.word y),none]
+  let half := (1 : UInt64) <<< 32
+  unless answer (-1) 1 == some (-1) && answer half half == none do
+    throwError "wrong checked product at the word boundary"
+
+run_cmd
   let files := fun target => Vive.Source.Files.embedded [
     ("client.vive","import \"ops.vive\" as lane\npub fn step(n:word):word => " ++ target),
     ("ops.vive","pub fn avg(a b bits:word):word\n  guard a != 0\n  return a")]

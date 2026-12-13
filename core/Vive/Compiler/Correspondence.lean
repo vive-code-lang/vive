@@ -27,10 +27,11 @@ private def proved (names claims assumptions : List String) :=
 private def unsupported (d : Proc) (reason : String) :=
   ProofReport.unsupportedAt d.name (some d) none reason
 
+private def wordStages := ["Arithmetic.stages_sound","Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
+
 private def expressions (cert : Expression.Certificate c q) : Value :=
   let pure := cert.body.actions.all Action.pure && q.decl.args.all (·.ty == .word)
-  let arithmetic := ["Expression.Certificate.run","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
-    "Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
+  let arithmetic := "Expression.Certificate.run" :: wordStages
   let claims := ["The entry evaluates word expressions and call arguments in source order, including byte reads and writes",
     "Checked addition, subtraction and multiplication refuse on overflow. Wrapping forms use arithmetic modulo 2^64",
     "Ordinary shifts check their counts and left-shift overflow. Wrapping counts are reduced modulo 64",
@@ -44,10 +45,9 @@ private def expressions (cert : Expression.Certificate c q) : Value :=
       "Ordinary Reference return, with each selected callee interpreted by its checked instructions"]
 
 private def control (transitive : Bool) :=
-  proved [if transitive then "Whole.Certificate.run" else "Frame.Certificate.run","Frame.Order.Valid.prefix","Frame.Order.Valid.returned",
+  proved ([if transitive then "Whole.Certificate.run" else "Frame.Certificate.run","Frame.Order.Valid.prefix","Frame.Order.Valid.returned",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Expansion.word",
-      "Frame.Schedule.action","Frame.Schedule.call","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
-      "Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
+      "Frame.Schedule.action","Frame.Schedule.call"] ++ wordStages)
     ["Each finite history follows the typed source commands in order, including primitive effects, call outcomes and both ordinary exits",
      "Recorded scalar values survive later operand edits. Word tests follow their lexical short-circuit successors or publish the selected literal",
      "Word operators use the specified operands, arithmetic mode and refusal continuation, including on loop backedges",

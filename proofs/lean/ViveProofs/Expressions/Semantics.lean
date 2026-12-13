@@ -85,7 +85,7 @@ def Simulates (env : Env) (st : Expression.State) (actions : List Action) (sym :
         Evaluation p policy answer rest next m ok out final
 
 def OperatorSound (op : Operator) :=
-  ∀ {framed wrap token a b s sym st}, (Expression.binary framed wrap token a b).run s = .ok (sym,st) →
+  ∀ {wrap token a b s sym st}, (Expression.binary wrap token a b).run s = .ok (sym,st) →
     ∃ actions, Emits s st actions ∧ ∀ {env x y}, env.size = s.actions.size + 1 →
       Arithmetic.Holds env a x → Arithmetic.Holds env b y →
       Simulates env st actions sym (op token wrap x y)

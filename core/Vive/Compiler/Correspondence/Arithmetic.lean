@@ -106,7 +106,7 @@ theorem test (l : Holds e a u) (r : Holds e b v)
 
 /-- Interpret an operator in any larger source expression. Success resumes
     with the exact or modular answer. Overflow refuses before the suffix. -/
-theorem stages_prefix (l : Holds e a x) (r : Holds e b y)
+theorem stages_sound (l : Holds e a x) (r : Holds e b y)
     (h : Evaluation p policy answer ((stages k wrap a b e.size).actions ++ rest) e m ok out final) :
     if wrap || fits k x y then
       ∃ e' w, Extension e e' (stages k wrap a b e.size).actions.length ∧
@@ -136,62 +136,19 @@ theorem stages_prefix (l : Holds e a x) (r : Holds e b y)
       refine ⟨_,_,((Extension.refl e).push _).push _,?_,exact_result (k := .sub) (by assumption),next⟩
       simpa [stages] using fresh (e.push #[]) (op .sub |>.eval x y)
     | mul =>
-      have high := binary (l.push _) (r.push _) (binary l r h)
-      let low := e.push #[some (.word (IR.Bin.mul.eval x y))]
-      have hi : Holds (low.push #[some (.word (IR.Bin.mulHi.eval x y))]) (.value (e.size+1) 0)
-          (IR.Bin.mulHi.eval x y) := by simpa [low] using fresh low (IR.Bin.mulHi.eval x y)
-      have step := test hi (v := 0) (by rfl) high
+      have high := binary l r h
+      have step := test (fresh e _) (v := 0) (by rfl) high
       change ite (passes .mul x y) _ _ at step
       rw [guard_exact] at step
       split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
-      exact ⟨_,_,(((Extension.refl e).push _).push _).push _,((fresh e _).push _).push _,
-        exact_result (k := .mul) (by assumption),step⟩
-
-theorem stages_sound (l : Holds e a x) (r : Holds e b y)
-    (h : Evaluation p policy answer ((stages k wrap a b e.size).actions ++ rest) e m ok out final) :
-    if wrap || fits k x y then
-      ∃ e' w, Holds e' (stages k wrap a b e.size).result w ∧
-        w.toNat = (if wrap then modular k x y else exactValue k x y) ∧
-        Evaluation p policy answer rest e' m ok out final
-    else ok = false ∧ out = none ∧ final = m := by
-  have result := stages_prefix l r h
-  split <;> simp only [*,↓reduceIte] at result
-  · obtain ⟨e',w,_,rest⟩ := result
-    exact ⟨e',w,rest⟩
-  · exact result
-
-theorem frameProduct_prefix (l : Holds e a x) (r : Holds e b y)
-    (h : Evaluation p policy answer ((frameProduct a b e.size).actions ++ rest) e m ok out final) :
-    if fits .mul x y then
-      ∃ e' w, Extension e e' (frameProduct a b e.size).actions.length ∧
-        Holds e' (frameProduct a b e.size).result w ∧
-        w.toNat = x.toNat * y.toNat ∧ Evaluation p policy answer rest e' m ok out final
-    else ok = false ∧ out = none ∧ final = m := by
-  have high := binary l r h
-  have step := test (fresh e _) (v := 0) (by rfl) high
-  change ite (passes .mul x y) _ _ at step
-  rw [guard_exact] at step
-  split <;> simp_all only [Bool.false_eq_true,↓reduceIte,and_self]
-  let last := (e.push #[some (.word (IR.Bin.mulHi.eval x y))]).push #[]
-  have next := binary ((l.push _).push _) ((r.push _).push _) step
-  refine ⟨_,_,(((Extension.refl e).push _).push _).push _,?_,exact_result (k := .mul) (by assumption),next⟩
-  simpa [frameProduct,last] using fresh last (op .mul |>.eval x y)
-
-theorem frameProduct_sound (l : Holds e a x) (r : Holds e b y)
-    (h : Evaluation p policy answer ((frameProduct a b e.size).actions ++ rest) e m ok out final) :
-    if fits .mul x y then
-      ∃ e' w, Holds e' (frameProduct a b e.size).result w ∧
-        w.toNat = x.toNat * y.toNat ∧ Evaluation p policy answer rest e' m ok out final
-    else ok = false ∧ out = none ∧ final = m := by
-  have result := frameProduct_prefix l r h
-  split <;> simp only [*,↓reduceIte] at result
-  · obtain ⟨e',w,_,rest⟩ := result
-    exact ⟨e',w,rest⟩
-  · exact result
+      let last := (e.push #[some (.word (IR.Bin.mulHi.eval x y))]).push #[]
+      have next := binary ((l.push _).push _) ((r.push _).push _) step
+      refine ⟨_,_,(((Extension.refl e).push _).push _).push _,?_,exact_result (k := .mul) (by assumption),next⟩
+      simpa [stages,last] using fresh last (op .mul |>.eval x y)
 
 /-- The quotient and remainder are produced together. Division by zero
     ends evaluation before either value can be observed. -/
-theorem divide_prefix (l : Holds e a u) (r : Holds e b v)
+theorem divide_sound (l : Holds e a u) (r : Holds e b v)
     (h : Evaluation p policy answer (.divide a b :: rest) e m ok out final) :
     if v = 0 then ok = false ∧ out = none ∧ final = m
     else ∃ e' q r, Extension e e' 1 ∧ Holds e' (.value e.size 0) q ∧ Holds e' (.value e.size 1) r ∧
@@ -211,18 +168,6 @@ theorem divide_prefix (l : Holds e a u) (r : Holds e b v)
     rw [if_neg nonzero]
     refine ⟨_,u/v,u%v,(Extension.refl e).push _,?_,?_,?_,?_,next⟩
     all_goals simp [Holds,Symbol.get]
-
-theorem divide_sound (l : Holds e a u) (r : Holds e b v)
-    (h : Evaluation p policy answer (.divide a b :: rest) e m ok out final) :
-    if v = 0 then ok = false ∧ out = none ∧ final = m
-    else ∃ e' q r, Holds e' (.value e.size 0) q ∧ Holds e' (.value e.size 1) r ∧
-      q.toNat = u.toNat/v.toNat ∧ r.toNat = u.toNat%v.toNat ∧
-      Evaluation p policy answer rest e' m ok out final := by
-  have result := divide_prefix l r h
-  split <;> simp only [*,↓reduceIte] at result
-  · exact result
-  · obtain ⟨e',q,r,_,rest⟩ := result
-    exact ⟨e',q,r,rest⟩
 
 theorem shifts (a b : UInt64) :
     (IR.Bin.shr.eval a b).toNat = a.toNat / 2^(b.toNat % 64) ∧

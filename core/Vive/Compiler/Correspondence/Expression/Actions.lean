@@ -47,11 +47,7 @@ def stages (k : Arithmetic) (wrapping : Bool) (a b : Symbol) (t : Nat) : Meaning
   else match k with
   | .add => ⟨[.binary .add a b, .test .le a (.value t 0)], .value t 0⟩
   | .sub => ⟨[.test .le b a, .binary .sub a b], .value (t+1) 0⟩
-  | .mul => ⟨[.binary .mul a b, .binary .mulHi a b, .test .eq (.value (t+1) 0) (.word 0)], .value t 0⟩
-
-/-- Framed code checks the high product before writing a retained destination. -/
-def frameProduct (a b : Symbol) (t : Nat) : Meaning :=
-  ⟨[.binary .mulHi a b, .test .eq (.value t 0) (.word 0), .binary .mul a b], .value (t+2) 0⟩
+  | .mul => ⟨[.binary .mulHi a b, .test .eq (.value t 0) (.word 0), .binary .mul a b], .value (t+2) 0⟩
 
 end Arithmetic
 
@@ -73,7 +69,7 @@ def push (a : Action) : Build Nat := do
   modify fun st => {st with actions := st.actions.push a}
   return t
 
-def binary (framed wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := do
+def binary (wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := do
   if token == "/" || token == "%" then
     return .value (← push (.divide a b)) (if token == "/" then 0 else 1)
   let bitwise : Option IR.Bin := match token with
@@ -94,13 +90,12 @@ def binary (framed wrapping : Bool) (token : String) (a b : Symbol) : Build Symb
     | "*" => pure (Arithmetic.mul, wrapping) | "*%" => pure (Arithmetic.mul, true)
     | _ => throw s!"unsupported word operator '{token}'"
   let t := (← get).actions.size + 1
-  let body := if framed && !wrap && op == Arithmetic.mul then Arithmetic.frameProduct a b t
-    else op.stages wrap a b t
+  let body := op.stages wrap a b t
   modify fun st => {st with actions := st.actions ++ body.actions.toArray}
   return body.result
 
-def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) (framed := true) : Result Meaning := do
-  let (answer,state) ← (binary framed wrapping token a b).run {vars := {}}
+def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) : Result Meaning := do
+  let (answer,state) ← (binary wrapping token a b).run {vars := {}}
   return ⟨state.actions.toList,answer⟩
 
 end Expression

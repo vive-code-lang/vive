@@ -22,7 +22,7 @@ private theorem stages (k : Arithmetic) (wrap : Bool)
   intro env x y size l r p policy answer rest m ok out final eval
   have same : body = k.stages wrap a b env.size := by rw [size]
   rw [same] at eval
-  have result := Arithmetic.stages_prefix l r eval
+  have result := Arithmetic.stages_sound l r eval
   rw [← same] at result
   by_cases pass : (wrap || k.fits x y) = true
   · rw [if_pos pass] at result
@@ -36,29 +36,6 @@ private theorem stages (k : Arithmetic) (wrap : Bool)
     rw [value]
     exact result
 
-private theorem product
-    (accepted : let body := Arithmetic.frameProduct a b (s.actions.size + 1)
-       (Except.ok (body.result,append s body) : Except String _) = .ok (sym,st)) :
-    Computes s st sym a b (arithmetic .mul false) := by
-  cases accepted
-  let body := Arithmetic.frameProduct a b (s.actions.size + 1)
-  have emitted : Emits s (append s body) body.actions := appends rfl
-  refine ⟨body.actions,emitted,?_⟩
-  intro env x y size l r p policy answer rest m ok out final eval
-  have same : body = Arithmetic.frameProduct a b env.size := by rw [size]
-  rw [same] at eval
-  have result := Arithmetic.frameProduct_prefix l r eval
-  rw [←same] at result
-  by_cases pass : Arithmetic.fits .mul x y = true
-  · rw [if_pos pass] at result
-    obtain ⟨e,w,ext,held,val,next⟩ := result
-    have value : arithmetic .mul false x y = some w := by
-      simp [arithmetic,pass,Arithmetic.exactValue,←val]
-    rw [value]
-    exact ⟨e,emitted.advances size ext,held,next⟩
-  · rw [if_neg pass] at result
-    simpa [arithmetic,pass] using result
-
 private theorem division (rem : Bool)
     (accepted : (Except.ok (.value (s.actions.size+1) (if rem then 1 else 0),
       {s with actions := s.actions.push (.divide a b)}) : Except String _) = .ok (sym,st)) :
@@ -69,7 +46,7 @@ private theorem division (rem : Bool)
     ⟨rfl, by simp, rfl⟩
   refine ⟨[.divide a b],emitted,?_⟩
   intro env x y size l r p policy answer rest m ok out final eval
-  have result := Arithmetic.divide_prefix l r eval
+  have result := Arithmetic.divide_sound l r eval
   by_cases zero : y = 0
   · simpa [zero] using result
   · rw [if_neg zero] at result
@@ -86,7 +63,7 @@ def WordOperator (token : String) : Prop :=
 
 /-- The expression reader emits actions exactly for the supported spellings,
     independent of the symbolic operands and the enclosing arithmetic mode. -/
-theorem operator_iff : ((Expression.binary framed wrap token a b).run s).isOk ↔ WordOperator token := by
+theorem operator_iff : ((Expression.binary wrap token a b).run s).isOk ↔ WordOperator token := by
   unfold WordOperator
   constructor
   · intro accepted
@@ -110,25 +87,16 @@ theorem operator_iff : ((Expression.binary framed wrap token a b).run s).isOk �
     operation returns without evaluating it. A successful operation appends
     the symbolic value specified by the original token and its mode. -/
 theorem operator : OperatorSound applyWord := by
-  intro framed wrap token a b s sym st accepted
+  intro wrap token a b s sym st accepted
   have known : WordOperator token := operator_iff.mp (by rw [accepted]; rfl)
   simp only [WordOperator,List.mem_cons] at known
   rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | bits
-  · apply stages .add wrap
-    cases framed <;> cases wrap <;> exact accepted
-  · apply stages .sub wrap
-    cases framed <;> cases wrap <;> exact accepted
-  · cases framed
-    · exact stages .mul wrap accepted
-    cases wrap
-    · exact product accepted
-    · exact stages .mul true accepted
-  · apply stages .add true
-    cases framed <;> exact accepted
-  · apply stages .sub true
-    cases framed <;> exact accepted
-  · apply stages .mul true
-    cases framed <;> exact accepted
+  · exact stages .add wrap accepted
+  · exact stages .sub wrap accepted
+  · exact stages .mul wrap accepted
+  · exact stages .add true accepted
+  · exact stages .sub true accepted
+  · exact stages .mul true accepted
   · exact division false accepted
   · exact division true accepted
   · exact bitwise token (by simpa using bits) accepted

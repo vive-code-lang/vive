@@ -39,14 +39,14 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     else throw "word literal out of range"
   | .unary op a =>
     if op.text == "~" then
-      binary true c.wrapping "^" (← expr c a) (.word (-1))
+      binary c.wrapping "^" (← expr c a) (.word (-1))
     else
       unless op.text == "-" do throw "unsupported unary word operator"
-      binary true c.wrapping op.text (.word 0) (← expr c a)
+      binary c.wrapping op.text (.word 0) (← expr c a)
   | .binary op a b =>
     let x ← expr c a
     let y ← expr c b
-    binary true c.wrapping op.text x y
+    binary c.wrapping op.text x y
   | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
     let i ← expr c index
     return .value (← push (.load (← name v.text) i)) 0
