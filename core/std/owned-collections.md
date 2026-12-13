@@ -254,6 +254,14 @@ Removal preserves the query and searches once. A miss leaves its outputs vacant.
 
 The default tables use structural keys. A `K:key` can be a word, an owned word array or a record of key fields. Equality examines word values, array lengths and contents, and record fields in declaration order. Independently allocated keys can compare equal. A structural key excludes buffers and indexed storage, including inside a record. The map value type has no key bound. Full-hash collisions require a content comparison. The default deterministic hash is intended for trusted inputs. [Structural key library](structural_keys.vive)
 
+The workers in `std.structural_keys` read their key operands. With two
+`owner` values, `equal_owner(left, right)?` refuses if they differ.
+With two `&owner` loans, `equal_ref_owner(a, b, edit same)?` writes
+1 for equal contents or 0 for different contents. Use
+`compare_ref_owner(a, b, edit order)?` for lexicographic order
+(0 for less, 1 for equal, 2 for greater). The folding operations,
+such as `fold_u8(byte, edit state)?`, update a running hash.
+
 For a custom policy, import [`hash_policy.vive`](hash_policy.vive). A `PolicyMap<K,V,P>` or `PolicySet<K,P>` owns its builder `P`. In the builder's module, bind `policy_hash<P,K>` to a procedure that borrows the builder and key and returns a word digest. The [word-key example](../bench/hash-bound/policies.vive) installs its rotating hash with this binding.
 
 ```vive

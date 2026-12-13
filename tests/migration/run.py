@@ -51,6 +51,7 @@ OUTCOMES = {
     "sequence_reads": 114,
     "slice_order": 7123,
     "static_binders": 31,
+    "structural_reads": 285,
     "templates": 307,
     "tuple_choices": 537214,
     "tuples": 48,
