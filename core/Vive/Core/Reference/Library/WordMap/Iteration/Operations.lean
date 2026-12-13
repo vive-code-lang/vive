@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Iteration.Model
 
-/-! Exact slot contracts for the two internal iteration primitives and
-    seven public calls. Each consumer either returns a fresh owner or
-    settles the original backing. -/
+/-! Exact slot contracts for transferring, iterating and releasing a word map. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Iteration
@@ -67,33 +65,36 @@ inductive Task where
   | public_ (q : Operation)
   | next (k : Kind)
   | finish (k : Kind)
+  | releaseMap
 
 def Task.args (c : Cursor) : Task → Slots
   | .public_ q => q.args c
   | .next k => Iteration.args k c
   | .finish .drain => #[some (c.value .drain),none]
   | .finish .into => #[some (c.value .into)]
+  | .releaseMap => #[some c.table.owner]
 
 def Task.output (c : Cursor) : Task → Slots
   | .public_ q => q.output c
   | .next k => Iteration.output k c
   | .finish .drain => if c.len = 0 then #[none,some c.table.owner] else #[some (c.value .drain),none]
   | .finish .into => if c.len = 0 then #[none] else #[some (c.value .into)]
+  | .releaseMap => if c.len = 0 then #[none] else #[some c.table.owner]
 
 def Task.ok (nonempty : Bool) : Task → Bool
   | .next _ => nonempty
-  | .finish _ => !nonempty
+  | .finish _ | .releaseMap => !nonempty
   | .public_ _ => true
 
 def Task.final (c : Cursor) (m : Memory) : Task → Memory
   | .public_ q => q.final c m
-  | .finish .into => if c.len = 0 then c.table.disposed m else m
+  | .finish .into | .releaseMap => if c.len = 0 then c.table.disposed m else m
   | _ => m
 
 def Task.units (c : Cursor) : Task → Nat
   | .public_ q => q.units c
   | .next _ => c.skip
-  | .finish _ => 0
+  | .finish _ | .releaseMap => 0
 
 structure CheckedEffect (p : Checked) (proc : CheckedProc) (task : Task) where
   cost : Adapter.Cost

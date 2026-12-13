@@ -9,7 +9,7 @@ open Core Reference.Library ProofReport
 open JsonOutput (Value encode)
 
 private def anchor (name : String) (result : Value) : Value :=
-  if name.startsWith "map_into_" || name.startsWith "map_drain" then
+  if name == "map_release_empty" || name.startsWith "map_into_" || name.startsWith "map_drain" then
     withField (withField result "operation" (encode name))
       "section" (encode "Owning word-map resource operations")
   else
@@ -23,6 +23,17 @@ private def anchor (name : String) (result : Value) : Value :=
       | _ => if name.startsWith "set_" then "VC-007" else "S-LIBRARY-032"
     operation id name result
 
+/-- A function returning a new table puts the reserve before the vacant owner.
+    Project the initialization model into that frame before checking both exits. -/
+private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contract) : Adapter.Raw.Contract :=
+  match name, q.decl.args.head?.map (·.live) with
+  | "map_init",some true => Adapter.Raw.project method.meaning
+      (Adapter.Raw.packed [some 0,none] 1) WordMap.Init.spec WordMap.Init.paths
+  | "set_init",some true => Adapter.Raw.project method.meaning
+      ⟨[.input 1,.vacant],.original,[.output 1,.output 0],[.output 1,.vacant]⟩
+      WordSet.Init.spec WordSet.Init.paths
+  | _,_ => method
+
 /-- The first callee selects a candidate. Its contract must certify
     the selected caller, including its own exits and fuel. -/
 def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : Option Value := do
@@ -33,7 +44,7 @@ def wordHash? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows) : 
   let instance_ ← InstanceNames.instanceOf named symbol
   let name := worker.decl.sourceName
   let some method := WordMap.Methods.get name instance_.types <|> WordSet.Methods.get name instance_.types | none
-  let proof ← method.read? p proc
+  let proof ← (caller name proc method).read? p proc
   let text := method.meaning
   let claim := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes"]
     [text.success,text.refusal,text.frame]

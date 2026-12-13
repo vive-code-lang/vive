@@ -3,6 +3,12 @@ import std.map as table
 import std.set as members
 import std.option (Option)
 
+pub fn new_map(n:word) -> map:table.Map<word,word>
+  return table.init(n)?
+
+pub fn new_set(n:word) -> set:members.Set<word>
+  return members.init(n)?
+
 pub fn find(map:&table.Map<word,word> key:&word) -> value:&word@map
   value = table.get(map,key)?
 
@@ -20,6 +26,9 @@ pub fn pop(edit map:table.Map<word,word> key:&word) -> value:word
 
 pub fn close(take drain:table.Drain<word,word>) -> map:table.Map<word,word> ! drain
   map = table.drain_close(move drain)?
+
+pub fn finish(take map:table.Map<word,word>) ! map
+  table.release_empty(move map)?
 
 pub fn present(set:&members.Set<word> key:&word) -> yes:word
   yes = members.contains(set,key)

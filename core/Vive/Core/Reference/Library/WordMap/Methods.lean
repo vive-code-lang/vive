@@ -73,8 +73,8 @@ def count (k : Iteration.Kind) := lifecycle (.count k) (scalar 1 true) "Returns 
   unchanged "constant" cursor
 def drop (k : Iteration.Kind) := lifecycle (.release k) (scalar 1) "Disposes every remaining pair and the backing"
   release "remaining slots plus live pairs" cursor
-def cursorTask (q : Iteration.Task) (result refusal frame unit : String) : Raw.Contract :=
-  ⟨model "Iteration.Inspect.spec" result refusal frame unit cursor,_,Iteration.Inspect.spec q,
+def cursorTask (q : Iteration.Task) (result refusal frame unit : String) (input := cursor) : Raw.Contract :=
+  ⟨model "Iteration.Inspect.spec" result refusal frame unit input,_,Iteration.Inspect.spec q,
     fun p => (Iteration.Inspect.paths (Iteration.Inspect.reader p q)).certify?⟩
 def next (k : Iteration.Kind) := cursorTask (.next k) "Removes and returns the next key and value in bucket order"
   "Refuses an exhausted cursor" "Retains all remaining pairs and the backing. Preserves memory" "vacant slots scanned"
@@ -122,6 +122,9 @@ def method : String → Option Raw.Contract
   | "map_get" => some (read .get "Borrows the stored value" (keyed [.loan (.output 3)]))
   | "map_get_key_value" => some (read .get "Borrows the stored key and value" (keyed [.loan (.input 1),.loan (.output 3)]))
   | "map_drop" => some (read .release "Disposes the map" (scalar 1))
+  | "map_release_empty" => some (cursorTask .releaseMap "Consumes the empty map"
+      "Refuses a nonempty map, retaining every pair" "Releases the backing only on success" "constant"
+      "A word map with legal width")
   | "map_try_insert" => some (write .insert "Stores a fresh pair"
       "Refuses a duplicate key, unrepresentable growth or denied allocation"
       {scalar 3 false [1,2] with status := .tag (.output 4) 1})

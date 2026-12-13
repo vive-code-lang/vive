@@ -135,7 +135,8 @@ or `erase` to dispose of it. Both preserve the query and refuse a miss.
 ## Check a word operation
 
 The [example callers](../tests/integration/tooling/hash.vive) exercise
-lookup, insertion, removal and drain recovery. From the repository root, run
+construction, lookup, insertion, removal, drain recovery and release.
+From the repository root, run
 
 ```sh
 ./vive coverage core/tests/integration/tooling/hash.vive find
@@ -154,6 +155,12 @@ caller keeps its offer on a duplicate or failed growth. On a set hit,
 restore the same word at the same index without changing the directory
 or allocating memory. Set `is_empty` borrows the set and returns 1
 exactly when its resident count is zero.
+
+`new_map` and `new_set` retain the requested reserve and return the
+new owner on success. Their contracts account for allocation denial
+and release of partial storage. `finish` releases an empty map's
+backing. If any pair remains, it refuses and returns the same map with
+memory unchanged.
 
 The `absent` caller inverts the membership result, so the membership
 contract does not apply. The `held` caller stores owners, outside the

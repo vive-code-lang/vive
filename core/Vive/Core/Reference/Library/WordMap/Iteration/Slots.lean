@@ -69,6 +69,7 @@ def input : Task → Frame
   | .public_ (.release k) | .next k => #[held k,.vacant,.vacant]
   | .finish .into => #[held .into]
   | .finish .drain => #[held .drain,.vacant]
+  | .releaseMap => #[map.symbol]
 
 def out (s : Bool) : Task → Frame
   | .public_ (.enter k) => #[.vacant,boxed true (owner k false (.lit 0))]
@@ -78,13 +79,18 @@ def out (s : Bool) : Task → Frame
   | .next k => #[(owner k true (.ref .newPos)).symbol,if s then reg .key else .vacant,if s then reg .value else .vacant]
   | .finish .into => if s then #[held .into] else #[.vacant]
   | .finish .drain => if s then #[held .drain,.vacant] else #[.vacant,map.symbol]
+  | .releaseMap => if s then #[map.symbol] else #[.vacant]
 
-def final (s : Bool) : Task → Nat | .public_ (.release _) => 1 | .finish .into => if s then 0 else 1 | _ => 0
+def final (s : Bool) : Task → Nat
+  | .public_ (.release _) => 1
+  | .finish .into | .releaseMap => if s then 0 else 1
+  | _ => 0
 
 theorem inputs (x : Sample s) (t work : Task) : (env work x).slots (input t) = t.args x.cur := by
   cases t with
   | public_ q => cases q <;> first | rfl | (rename_i k; cases k <;> rfl)
   | next k | finish k => cases k <;> rfl
+  | releaseMap => rfl
 
 theorem outputs (x : Sample s) (t work : Task) : (env work x).slots (out s t) = t.output x.cur := by
   have e := x.empty
@@ -104,12 +110,14 @@ theorem outputs (x : Sample s) (t work : Task) : (env work x).slots (out s t) = 
   | finish k =>
     unfold Task.output
     cases k <;> simp only [e] <;> cases s <;> rfl
+  | releaseMap => simp only [Task.output,e]; cases s <;> rfl
 
 theorem memory (x : Sample s) (t : Task) : (env t x).memory (final s t) = t.final x.cur x.mem := by
   have e := x.empty
   cases t with
   | public_ q => cases q <;> rfl
   | next k => rfl
+  | releaseMap => simp only [Task.final,e]; cases s <;> rfl
   | finish k =>
     cases k with
     | drain => rfl
