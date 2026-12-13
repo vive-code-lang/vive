@@ -477,6 +477,14 @@ pub fn byte_windows(edit data:mutbytes, first count:word) -> size:word
     whole[0] = 5
   return n
 
+fn data_tags(data:mutbytes, offset:word) -> xs:mutview<u32>, tags:mutview<u8>
+  xs, tags = byte_views_mut<u32,u8>(data, 3, offset, 2)?
+
+pub fn fork_regions(edit raw:mutbytes, offset:word):word !{spawn}
+  xs, tags := data_tags(raw, offset)?
+  invoke parallel set_data(edit xs) | set_tags(edit tags)?
+  return xs.len + tags.len
+
 pub fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
   tags, values := byte_views_mut<u32,word>(data, n, offset, m)?
   if tags.len > 0

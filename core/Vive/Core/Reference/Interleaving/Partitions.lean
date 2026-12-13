@@ -28,15 +28,8 @@ abbrev Roots := InputRange → InputRange → Bool
 def Roots.inputs (rs : List Record) (q : CheckedProc) : Roots := fun x y =>
   Incompatible q x.slot q y.slot && x.size == width rs q.decl x.slot && y.size == width rs q.decl y.slot
 
-/-- Match the physical destinations of a verified split, in either order. -/
-def WindowFact.separates : WindowFact → Roots
-  | .column _ => fun _ _ => false
-  | .split left right size => fun a b =>
-    a.size == size && b.size == size &&
-      ((a.slot == left && b.slot == right) || (a.slot == right && b.slot == left))
-
 def Roots.available (rs : List Record) (q : CheckedProc) (facts : List WindowFact) : Roots :=
-  fun a b => Roots.inputs rs q a b || facts.any (·.separates a b)
+  fun a b => Roots.inputs rs q a b || facts.any (WindowFact.pairs (a.slot,a.size) (b.slot,b.size))
 
 /-- Distinct inputs inherit the caller's separation. For a repeated
     actual, compare preflight windows or the fields of a common parent. -/

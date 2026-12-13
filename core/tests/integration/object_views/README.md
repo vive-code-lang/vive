@@ -345,6 +345,13 @@ fails, neither loan escapes and the bytes are unchanged. On success
 both tables refer to the original storage. End both loans before
 using `data` again.
 
+The views can also go to separate workers. In [`fork_regions`](access.vive),
+`data_tags` returns three `u32` elements and two `u8` tags from a single
+allocation. At byte offset 13 the workers edit bytes 4–7 and byte 14.
+At offset 11 the first table would cross the cut, so neither worker
+starts. `workerSeparation` follows each table through the helper at
+its own element width.
+
 For a header of variable length, first split the bytes. Either half
 can then be split again or borrowed with a different layout.
 [`mark_payload`](access.vive) keeps the header writable while it

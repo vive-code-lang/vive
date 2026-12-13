@@ -130,6 +130,10 @@ def inline_arrays(dll, probe):
     window(data, (1, 1), 32, bytes([5]) + data[1:-1] + bytes([19]))
     window(data, (2, 0), 32, bytes([5]) + data[1:])
     window(data, (1, 2**64 - 1), None, data)
+    fork = probe('fork_regions', word, word)
+    fork(data, (13,), 5, data[:4] + struct.pack('=I', 73) + data[8:14] + bytes([91]) + data[15:])
+    fork(data, (11,), None, data)
+    fork(data, (31,), None, data)
     regions = probe('mark_regions', *[word] * 4)
     regions(data, (3, 16, 2), 5, data[:8] + struct.pack('=I', 17) + data[12:16] +
             struct.pack('=Q', 42) + data[24:])

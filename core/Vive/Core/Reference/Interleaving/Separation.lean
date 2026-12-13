@@ -44,13 +44,7 @@ private theorem Known.roots (known : Known facts s) (before : ExclusiveArgs rs q
   intro a b ne rule x y l r
   rcases Bool.or_eq_true_iff.mp rule with inputs | issued
   · exact before.roots _ _ ne inputs _ _ l r
-  obtain ⟨fact,mem,hit⟩ := List.any_eq_true.mp issued
-  have separate := known _ mem
-  cases fact <;> simp only [WindowFact.separates,Bool.false_eq_true,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at hit
-  rw [hit.1.1,hit.1.2]
-  rcases hit.2 with ⟨one,two⟩ | ⟨one,two⟩ <;> rw [one] at l <;> rw [two] at r
-  · exact separate x y l r
-  · exact fun region pos u v => separate y x r l region pos v u
+  exact fun rgn pos u v => known.pair issued rgn pos ⟨x,l,u⟩ ⟨y,r,v⟩
 
 private theorem InputRange.apart.excludes (rule : InputRange.apart a b roots)
     (before : Roots.sound roots s) (left : a.hit s region pos) (right : b.hit s region pos) : False := by

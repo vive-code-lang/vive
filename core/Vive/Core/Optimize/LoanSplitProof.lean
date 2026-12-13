@@ -157,7 +157,7 @@ private theorem lens (input output : Nat) :
     · obtain ⟨⟨rfl,rfl⟩,rfl⟩ := made
       exact prefix_ raw ok
 
-private theorem published (result : output? xs ws j = some dst)
+theorem published (result : output? xs ws j = some dst)
     (done : prepareCall u xs ws = .ok (some (args,parents)))
     (held : (restoreArgs (moveArgs u xs) xs (restoreParents parents values))[dst]! = some v) :
     values[j]! = some v := by
@@ -247,14 +247,12 @@ private theorem inspected (pos : 0 < width) (s : LoanSplit) : Valid s p (s.issue
     simp only [found,Option.any_some] at made
     exact splitCall pos made prep run exit
 
-/-- Every successful publication of this pair keeps its two physical
+/-- Every successful return of this pair keeps its two physical
     footprints disjoint. Width counts bytes per represented element. -/
 theorem issued {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width) q)
-    (left : output? xs ws s.left = some l) (right : output? xs ws s.right = some r)
-    (done : prepareCall u xs ws = .ok (some (args,parents)))
-    (run : Provider.History p policy grant q (entrySlots q args) pc values)
+    (run : Provider.History p policy grant q initial pc values)
     (exit : q.code[pc]? = some (.ret true)) :
-    Separate (restoreArgs (moveArgs u xs) xs (restoreParents parents values)) l r width := by
+    Separate values s.left s.right width := by
   intro a b x y region pos first last
   have positive : 0 < width := by
     cases width
@@ -262,7 +260,7 @@ theorem issued {s : LoanSplit} (accepted : s.checked (s.issues p.findProc? width
       omega
     · omega
   have law := succeeds s (inspected positive s) accepted run exit
-  have apart := law.2.2 a b (published left done x) (published right done y)
+  have apart := law.2.2 a b x y
   simp only [Memory.Span.disjoint,ByteView.span,Interleaving.covers] at apart first last
   rcases apart with h | h | h | h | h
   · exact h (first.1.trans last.1.symm)
