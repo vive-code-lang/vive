@@ -71,6 +71,10 @@ def literals(work):
     ]
     source = work/'literals.vive'
     source.write_text("""type Sample = f32
+fn cap<F:float>(n:i64):F => min(F(n), 1.00000005960464477539062500001)
+fn step<F:float>():F => static(16777216 + 1 - 16777216)
+pub fn generic() -> narrow wide delta delta64:word
+  return cap<f32>(2)?.bits, cap<f64>(2)?.bits, step<f32>()?.bits, step<f64>()?.bits
 
 pub fn convert(raw:word) -> wide direct twice literal:word
   n := i64.from_bits(raw)
@@ -135,6 +139,10 @@ def check(work):
     # Reading 3 before the edit and 4 afterward gives sqrt(3 * 7 + 4).
     assert [v.value for v in values[:3]] == [0xb2800000, 0, 0x40a00000]
     values = values[:4]
+    lib.vive_generic.argtypes = [C.POINTER(C.c_uint64)] * len(values)
+    lib.vive_generic.restype = C.c_bool
+    assert lib.vive_generic(*(C.byref(x) for x in values))
+    assert [v.value for v in values] == [0x3f800001, 0x3ff0000010000000, 0, 0x3ff0000000000000]
     lib.vive_convert.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
     lib.vive_convert.restype = C.c_bool
     for n, direct, twice in [(-(1 << 63), 0xdf000000, 0xdf000000),

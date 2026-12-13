@@ -244,7 +244,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one numeric conversion input"
     if ty == "word" && (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
       throw "word conversion needs an unsigned word destination"
-    if ty == "f32" || ty == "f64" then
+    if ← floating ty then
       return ← receiveNumber token.toSite ty dst expected fun out =>
         discard (floatConversion token.toSite ty arg (some out))
     return ← arg.convertInteger token.toSite ty dst expected

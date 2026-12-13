@@ -14,6 +14,10 @@ def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : 
   let r := fun n => d.typed n (.fp p)
   let instr ← match name, args with
     | "fp.from_bits", [a] => pure (.fromBits p (← d.word a))
+    | "fp.from_bits", [a,b] => do
+      let narrow ← d.word a
+      let wide ← d.word b
+      pure (.fromBits p (if p == .binary32 then narrow else wide))
     | "fp.of_word", [a] => pure (.ofWord p (← d.word a))
     | "fp.convert", [a] => do
       let (j,q) ← d.float a

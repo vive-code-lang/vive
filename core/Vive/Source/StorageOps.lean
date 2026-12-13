@@ -81,6 +81,7 @@ def floatOps : Section where
   group := .float
   first := family "fp.from_bits" ["fp.of_word"] [.place,.word]
   more := [
+    family "fp.from_bits" [] [.place,.word,.word],
     family "fp.bits" ["fp.convert","fp.neg","fp.sqrt"] [.place,.place],
     family "fp.add" ["fp.sub","fp.mul","fp.div"] [.place,.place,.place],
     family "fp.fma" [] [.place,.place,.place,.place]]

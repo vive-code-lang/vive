@@ -1680,6 +1680,11 @@ Typed storage also admits distinct `f32` and `f64` scalar types in procedure slo
 
 `fp.from_bits dst word` imports an exact representation. For `f32`, a word above `2^32 - 1` refuses with every slot unchanged; `f64` accepts every word. `fp.bits dst value` exports the representation into a word. Moves, aggregate/storage transfers, bit import/export and `fp.neg dst value` preserve payload bits; negation toggles only the sign. Inputs are read before an aliased scalar destination is written.
 
+`fp.from_bits dst narrow wide` resolves both words and imports `narrow` for
+an `f32` destination or `wide` for `f64`. The selected word follows the
+same refusal rule. A floating family can use this form to supply the exact
+encodings of a closed expression at both precisions.
+
 The continuation checker permits ordinary fallthrough for a binary32 import of a literal word below 2³², a binary64 import, or an octet import of a literal word below 256. A binary32 import or octet import from a word register needs a refusal successor. The source can still write `?` for a primitive that admits propagation when a particular operand makes refusal impossible. Operand liveness and typing apply on both forms. [Continuation admission](../Vive/Core/Check/Continuation.lean) · [Feasible scalar refusal](../Vive/Core/Reference/Refusal.lean)
 
 `fp.of_word dst word` converts an unsigned word; `fp.convert dst value` converts between different floating precisions. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
@@ -1817,6 +1822,7 @@ storage-lane-op = ( "lane.splat" | "lane.widen_lo" | "lane.widen_hi" | "lane.red
                 | ( "lane.shl" | "lane.shr" | "lane.pack" | "lane.dot" ),
                   place, storage-word, storage-word, lane-width ;
 storage-float-op = ( "fp.from_bits" | "fp.of_word" ), place, storage-word
+                 | "fp.from_bits", place, storage-word, storage-word
                  | ( "fp.bits" | "fp.convert" | "fp.neg" | "fp.sqrt" ), place, place
                  | ( "fp.add" | "fp.sub" | "fp.mul" | "fp.div" ), place, place, place
                  | "fp.fma", place, place, place, place ;

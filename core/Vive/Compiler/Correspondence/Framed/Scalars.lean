@@ -43,10 +43,12 @@ private def decimalBits (ctx : Context) (p : IEEE.Precision) : Expr → Option (
 
 def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let slot ← result dst "f64"
-  let some precision := (← typeOf slot).bind (← read).source.environment.shapes.floatPrecision?
+  let ctx ← read
+  let some widths := (← typeOf slot).bind ctx.source.environment.shapes.floatPrecisions?
     | throw "decimal requires a floating place"
-  let some bits := decimalBits (← read) precision e | throw "expected a closed decimal expression"
-  effect site "fp.from_bits" [slot, toString bits.toNat]
+  let some encodings := widths.mapM (fun p => (decimalBits ctx p e).map fun bits => toString bits.toNat)
+    | throw "expected a closed decimal expression"
+  effect site "fp.from_bits" (slot :: encodings)
   return slot
 
 private def intOp (wrapping : Bool) : String → Option String

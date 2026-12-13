@@ -218,7 +218,7 @@ pub fn from_wire(bits:word): word
 
 `f32(n)` converts numerically. `f32.from_bits(raw)?` refuses nonzero upper bits. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding.
 
-Signed zeros compare equal. With either operand NaN only `!=` is true. `min` and `max` keep the first operand's bits on ties and unordered pairs. A private `fn lesser<F:float>(a b:F):F => min(a,b)` handles both precisions.
+Signed zeros compare equal. With either operand NaN only `!=` is true. `min` and `max` keep the first operand's bits on ties and unordered pairs. In `fn cap<F:float>(x:F):F => min(x,0.1)`, the literal rounds at each precision.
 
 By default, arithmetic including `sqrt(x)` rounds to nearest, ties to even. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 

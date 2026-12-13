@@ -20,6 +20,8 @@ def Expression (s : OperandScope) (p : Vive.IEEE.Precision) (dst : Nat) (name : 
   let r := (Typed s · (.fp p))
   match name, args with
   | "fp.from_bits", [a] => Args.one (fun x => emit (.fromBits p x)) (SystemOp.Word s a) out
+  | "fp.from_bits", [a,b] => Args.two (fun x y => emit (.fromBits p (if p == Vive.IEEE.Precision.binary32 then x else y)))
+      (SystemOp.Word s a) (SystemOp.Word s b) out
   | "fp.of_word", [a] => Args.one (fun x => emit (.ofWord p x)) (SystemOp.Word s a) out
   | "fp.convert", [a] => Convert s p dst a out
   | "fp.neg", [a] => Args.one (fun x => emit (.neg p x)) (r a) out

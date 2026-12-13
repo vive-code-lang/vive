@@ -25,10 +25,10 @@ private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) 
 
 def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
-  let some p := (← placeType out).bind (← get).shapes.floatPrecision?
+  let some precisions := (← placeType out).bind (← get).shapes.floatPrecisions?
     | problem t "decimal literal requires f32 or f64"
-  let bits ← constantBits p e
-  emit t.toSite ["fp.from_bits",out,toString bits.toNat]
+  let values ← precisions.mapM fun p => do return toString (← constantBits p e).toNat
+  emit t.toSite ("fp.from_bits" :: out :: values)
   return out
 
 end Vive.Surface.Frame.Expressions
