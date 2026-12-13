@@ -57,7 +57,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
   static for cast mode in Float16Map
     static boxed := mode == Float16Map::boxed_f16
     static read := if mode & 2 != 0 then 16 else 32
-    static write := if mode & 2 != 0 || boxed != 0 then 32 else 16
+    static write := if mode & 2 != 0 || boxed then 32 else 16
     fn float16_cells_{mode} edit dst, src count offset step fill
       # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
       let at:word
@@ -67,7 +67,7 @@ pub family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=
         if source.len != 0
           expand PackedCells u{write}le unit
             raw = source.u{read}le[@at]
-            static if boxed != 0
+            static if boxed
               low = f32_bits_to_f16_bits(raw)?
               bits = low | fill
             static else

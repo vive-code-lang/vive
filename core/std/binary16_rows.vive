@@ -73,12 +73,12 @@ pub asm fragment NeonRows8 readShift writeShift
 # bytes. Every operand layout has already passed the range check.
 pub family HalfKernel mode
   static bf := mode & 1
-  static wide := mode & 2
+  static wide := mode & 2 != 0
   # The paired kernel deinterleaves two halfwords and canonicalizes both.
   static pair := mode == 14
-  static unit := if wide != 0 && pair == 0 then 2 else 4
+  static unit := if wide && !pair then 2 else 4
   static box := mode == Float16Map::boxed_f16
-  static retain := mode & 4 != 0 && pair == 0
+  static retain := mode & 4 != 0 && !pair
   static fix_nan := mode != Float16Map::bf16_bits_to_f32_bits && mode != Float16Map::f16_bits_to_quiet_f32_bits
   asm fn half_{mode}_native edit dst, src delta first count total pitch upper
     target x86_64 cpu.avx512f
@@ -87,14 +87,14 @@ pub family HalfKernel mode
       jmp 8f
       7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
       8:
-      static if pair != 0
+      static if pair
         lea (%[dst],%[count],4), %rdi
-      static if fix_nan != 0
-        static constant := if wide != 0 && retain != 0 then 20 else 16
+      static if fix_nan
+        static constant := if wide && retain then 20 else 16
         vpbroadcastd 7b+{constant}(%rip), nan
-      static if box != 0
+      static if box
         vpbroadcastd %k[upper], bias
-      static if bf != 0 && wide == 0
+      static if bf != 0 && !wide
         vpbroadcastd 7b+24(%rip), bias
 
       .macro convert step,full,active,read
@@ -102,16 +102,16 @@ pub family HalfKernel mode
       vmovdqu (%rsi), %ymm4
       .else
       expand Avx512Cell unit 0
-      static if pair != 0
+      static if pair
         vpsrld $16, x, hi
-      static if wide != 0 && bf == 0
+      static if wide && bf == 0
         vpmovdw x, %ymm4
       .endif
 
       expand HalfConvert ..
       .endm
       .macro publish full,mask
-      static if wide != 0 || box != 0
+      static if wide || box
         vmovdqu32 x, (%[dst],%rax,4)\mask
       static else
         .if \full && !{mode}
@@ -119,12 +119,12 @@ pub family HalfKernel mode
         .else
         vpmovdw x, (%[dst],%rax,2)\mask
         .endif
-      static if pair != 0
+      static if pair
         vpmovdw hi, %ymm4
         expand HalfConvert ..
         vmovdqu32 x, (%rdi,%rax,4)\mask
       .endm
-      static if pair != 0
+      static if pair
         rows 4
       static else
         expand Avx512Transfer 16 unit
@@ -136,7 +136,7 @@ pub family HalfKernel mode
   # exponent 255. This keeps signaling NaNs and the caller's FP flags.
   static canon := mode == Float16Map::f16_bits_to_canonical_f32_bits
   static quiet := mode == Float16Map::f16_bits_to_quiet_f32_bits
-  static if wide != 0 && bf == 0 && pair == 0
+  static if wide && bf == 0 && !pair
     asm fn neon_widen_{mode} edit dst, src first count total pitch
       target aarch64 __ARM_NEON __AARCH64EL__
       clobber x9 x10 v[0..7]
@@ -146,17 +146,17 @@ pub family HalfKernel mode
         mov x10, %[dst]
         movi v4.8h, #0x40, lsl #8
         movi v5.8h, #0xf8, lsl #8
-        static if canon != 0
+        static if canon
           movi v6.8h, #0x7e, lsl #8
-        static if quiet != 0
+        static if quiet
           movi v6.8h, #2, lsl #8
         expand NeonRows8 1 2
           ldr q0, [x9], #16
           shl v1.8h, v0.8h, #1
-          static if canon != 0
+          static if canon
             cmhi v2.8h, v1.8h, v5.8h
             bit v0.16b, v6.16b, v2.16b
-          static if quiet != 0
+          static if quiet
             cmhi v2.8h, v1.8h, v5.8h
             and v2.16b, v2.16b, v6.16b
             orr v0.16b, v0.16b, v2.16b
