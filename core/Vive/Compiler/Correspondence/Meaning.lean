@@ -9,7 +9,7 @@ open Core
 
 def Specialized : Op → Prop
   | .call _ ts .. => ts = []
-  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => False
+  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. | .openInteger .. => False
   | _ => True
 
 def Resolved : Instr → Prop
@@ -44,11 +44,16 @@ private theorem resolved (keyless : KeyLower.keyOperand? ins = none)
     trivial
   · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
     trivial
+  · obtain ⟨_, _, rfl⟩ := Option.map_eq_some.mp done
+    trivial
   · cases done
     cases ins with
     | step op y z =>
       cases op <;> try trivial <;> try contradiction
-      rename_i absent _ _ _
+      case call =>
+        rename_i absent _ _ _ _
+        exact (absent _ _ _ _ _ _ rfl).elim
+      rename_i absent _ _
       exact (absent _ _ _ _ _ _ rfl).elim
     | _ => trivial
 
