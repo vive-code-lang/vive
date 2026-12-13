@@ -36,6 +36,7 @@ OUTCOMES = {
     "loans": 10,
     "maps": 258,
     "names": 272,
+    "nested_residents": 16770,
     "numbers": 260,
     "numeric_tables": 403,
     "ordered": 1791,

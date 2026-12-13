@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -140,4 +140,27 @@
+@@ -140,4 +140,38 @@
      return Source.Declaration.worker site name.declaration (frame.signature callee) body
    return worker.target
 +
@@ -8,11 +8,17 @@
 +    (tested : Bool) : Compile Unit := do
 +  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
 +  let state ← get
++  let written := fun (name : String) => Id.run do
++    let root :: fields := name.splitOn "." | return name
++    let some (alias,_) := state.bindings.toList.find? (fun (key,_) =>
++      !key.startsWith "#" && state.path key == root) | return name
++    return ".".intercalate (alias :: fields)
++  let mut selected : Array String := #[]
 +  let mut checks := #[]
 +  let mut simple := c.retainsOnRefusal && inputs.windows.suffixes.isEmpty
 +  for row in inputs.rows do
 +    let i := row.coordinate.getD ""
-+    if row.parent?.isSome || (i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word) then
++    if i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word then
 +      simple := false
 +    let ty := state.calls.storageType? row.ty
 +    let kind := match ty with
@@ -21,20 +27,25 @@
 +      | some (.slots _) => "sparse"
 +      | some (.buf _) => "dense"
 +      | _ => "view"
-+    checks := checks.push #[kind,row.store,i]
++    let store := match row.parent? with
++      | none => written row.store
++      | some p => if row.store.isEmpty then selected[p]! else selected[p]! ++ "." ++ row.store
++    let index := written i
++    checks := checks.push #[kind,store,index]
++    selected := selected.push (store ++ "[" ++ index ++ "]")
 +  if inputs.windows.suffixes.isEmpty && checks.all (·[0]! == "valid") then return
 +  let site := (state.cursor.path,t.line,t.column)
 +  let event := Lean.Json.arr #[Lean.toJson "resident_order",Lean.toJson site,Lean.toJson (simple,checks)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
 
  private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
-@@ -359,4 +382,5 @@
+@@ -359,4 +393,5 @@
    let enclosing := (← get).closing
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  residents.reportSelection t callee test?.isSome
    let mut names := places
    let callee ← inferResultStorage residents t callee names dests expected
-@@ -541,2 +565,3 @@
+@@ -541,2 +576,3 @@
    let bound ← places.mapM resolveArgument
 +  residents.reportSelection target c ((← peek).text != "?")
    return .editor (← residents.operation target c bound)

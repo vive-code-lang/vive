@@ -4,6 +4,7 @@ import re
 from textwrap import indent
 
 from .methods import receiver_call
+from .values import fresh
 
 
 def _split(tokens, marks):
@@ -155,34 +156,45 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
     if not event["late"] and not last_copy and not checks:
         return
     valid = [" && ".join(dict.fromkeys(checks))] if checks else []
-    _stage(src, offset, suffix, steps, moves, valid)
+    _stage(src, offset, suffix, steps, moves, valid, names)
 
 
-def _residents(src, offset, event, args, suffix, _names, _receiver):
+def _residents(src, offset, event, args, suffix, names, _receiver):
     simple, rows = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
     operands = ",".join("".join(t.text for t in arg) for arg in args)
-    checks = []
+    checks, loans, selections = [], {}, []
+    tables = {store for kind, store, _ in rows if kind == "sparse"}
     for kind, store, index in rows:
         selection = f"{store}[{index}]"
         if selection not in operands:
             raise ValueError("locate the resident and its captured index before testing this call")
-        operands = operands.replace(selection, "_")
+        selections.append(selection)
         if kind == "sparse":
-            checks.append(f"try slots.has({store}, {index})")
+            store = loans.get(store, store)
+            if "[" in store:
+                raise ValueError("borrow this nested table before testing its occupied slots")
+            if selection in tables:
+                loans[selection] = fresh(names, "resident")
+                checks.append(f"try slots.borrow({loans[selection]}, {store}, {index})")
+            else:
+                checks.append(f"try slots.has({store}, {index})")
         elif kind == "dense":
             checks.append(f"{index} < {store}.len")
         elif kind == "cell":
             checks.append(f"{index} == 0")
         elif kind != "valid":
             raise ValueError("check the selected view element before testing this call")
+    # Validate outer rows before their children, then remove whole paths first.
+    for selection in reversed(selections):
+        operands = operands.replace(selection, "_")
     if not re.fullmatch(r"[\w.,:]+", operands):
         raise ValueError("evaluate the arguments before checking the selected resident")
-    _stage(src, offset, suffix, [], [], checks)
+    _stage(src, offset, suffix, [], [], checks, names)
 
 
-def _stage(src, offset, suffix, steps, moves, checks):
+def _stage(src, offset, suffix, steps, moves, checks, names):
     line, _ = src.position(offset)
     start = src.offset(line)
     prefix = src.text[start:offset].strip()
@@ -190,17 +202,25 @@ def _stage(src, offset, suffix, steps, moves, checks):
 
     stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
     either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
-    wrap = checks and (prefix in ("if try", "if try invoke") or either)
-    if wrap:
+    handler = None
+    if checks and (prefix in ("if try", "if try invoke") or either):
         for row in src.text[stop:].splitlines(keepends=True):
-            if row.strip() and not row.startswith(margin + " "):
-                if row.startswith(margin + "else"):
+            code = row.partition("#")[0].rstrip()
+            if code and not row.startswith(margin + " "):
+                if code == margin + "else":
+                    # Enter the same refusal arm before or after the call.
+                    handler = fresh(names, "unavailable")
+                    end = stop + len(row.rstrip("\n"))
+                    src.replace(end, end, "\n" + margin + "  " + handler + ":")
+                elif code.startswith(margin + "else "):
                     raise ValueError("send a failed selection to this test's else arm")
                 break
             stop += len(row)
-    elif checks and not (prefix in ("", "invoke") and len(suffix) >= 2 and suffix[0].text == "else"):
-        raise ValueError("preserve the local refusal continuation for a failed selection")
-    elif not checks and prefix not in ("", "invoke", "return", "if try", "if !try"):
+    elif checks:
+        if prefix not in ("", "invoke") or len(suffix) < 2 or suffix[0].text != "else":
+            raise ValueError("preserve the local refusal continuation for a failed selection")
+        handler = suffix[1].text
+    elif prefix not in ("", "invoke", "return", "if try", "if !try"):
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
 
@@ -215,13 +235,13 @@ def _stage(src, offset, suffix, steps, moves, checks):
     def replacement(render):
         body = render(start, stop)
         before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
-        if wrap:
+        if handler is None:
             for condition in reversed(checks):
                 body = margin + "if " + condition + "\n" + indent(body, "  ")
         else:
             for condition in checks:
                 guard = condition[4:] if condition.startswith("try ") else "guard " + condition
-                before.append(margin + guard + " else " + suffix[1].text)
+                before.append(margin + guard + " else " + handler)
         return "\n".join([*before, body])
 
     src.replace(start, stop, replacement)
