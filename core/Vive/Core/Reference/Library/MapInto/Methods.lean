@@ -78,7 +78,9 @@ def get : Registry
   | "map_drain_finish_empty",[_,_] => some (ruleFor .finish)
   | "map_drain_close",[_,_] => some (close .recover)
   | "map_into_discard",[_,_] => some (close .discardIter)
-  | "map_drain_discard",[_,_] => some (close .discardDrain)
+  | "map_drain_discard",[_,_] => some
+      ⟨{(close .discardIter).meaning with model:="Vive.Core.Reference.Library.MapInto.Close.discardDrain"},
+        Cursor,Close.discardDrain,Close.discard?⟩
   | _,_ => none
 
 end Vive.Core.Reference.Library.MapInto.Methods

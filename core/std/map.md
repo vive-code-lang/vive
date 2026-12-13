@@ -535,6 +535,12 @@ input set, the heads must already be zero. The directory
 and mask must match the capacity, with three words per slot fitting
 in the word range.
 
+Select `discard_set` for [explicit disposal](../Vive/Core/Reference/Library/SetInto/Discard.lean).
+`members.drain_discard` releases the unread keys in increasing slot order,
+then the backing and the directory. It does not rebuild the bucket heads.
+`members.into_discard` uses the same key order and releases the backing.
+The Reference bound counts remaining keys and slots at or after the cursor.
+
 ## Check shared map iteration
 
 Select `pairs` or `next_pair` to check a map with owning keys and
@@ -608,10 +614,10 @@ the pair-transfer contract. These guarantees concern the Reference machine.
 Use `clear_drain` to check an early `drain_close`. The
 [loop proof](../Vive/Core/Reference/Library/MapInto/Dispose.lean)
 releases each unread key before its value, in ascending bucket order.
-It returns an empty map with the original capacity. The explicit
-`map_into_discard` and `map_drain_discard` workers in
-`std.owned_map_core` release the backing after those same ordered
-drops. Their Reference instruction bounds grow with the unread count.
+It returns an empty map with the original capacity. Select `discard_map`
+to check `table.drain_discard`. It delegates to `table.into_discard`,
+which releases the backing after those same ordered drops. Their
+Reference instruction bounds grow with the unread count.
 Dropping a disposable iterator directly follows the storage disposer
 in reverse order.
 
@@ -752,10 +758,17 @@ Choose how to handle unread pairs.
 | `table.drain_finish_empty(move held)` | If any remain, the call refuses and returns the drain. Transfer or settle each pair and retry. |
 | `table.drain_close(move held)` | Dispose of the unread pairs. Both types must permit disposal. |
 
-Both successful closes return an empty map with its backing storage. The
-[iteration example](../tests/integration/typed_modules/map_iteration.vive)
+Both successful closes return an empty map with its backing storage.
+To give up the allocation, call `table.drain_discard(move held)` or
+`members.drain_discard(move held)` for a set. These calls consume the
+drain and return no table. They require disposable residents. With
+mandatory residents, take every item and finish the empty drain.
+
+The [iteration example](../tests/integration/typed_modules/map_iteration.vive)
 reads one of two entries, attempts an empty-only close, takes one pair from
 the returned drain, then closes early and checks the restored length.
+It scopes `on fail table.drain_discard(move held)` to the calls that
+can refuse while the drain is live.
 
 ## Running the examples
 

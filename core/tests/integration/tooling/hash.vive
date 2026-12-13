@@ -167,3 +167,9 @@ pub fn recover_map(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owne
 
 pub fn clear_drain(take it:table.Drain<owner,owner>) -> map:table.Map<owner,owner> ! it
   map = table.drain_close(move it)?
+
+pub fn discard_map(take held:table.Drain<owner,owner>)
+  table.drain_discard(move held)
+
+pub fn discard_set(take held:members.Drain<owner>)
+  members.drain_discard(move held)

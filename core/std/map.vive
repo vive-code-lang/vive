@@ -27,7 +27,7 @@ pub import std.owned_map_core (
   map_iter_mut as iter_mut, map_values_mut as values_mut, map_iter_mut_len as iter_mut_len,
   map_iter_mut_next as iter_mut_next, map_iter_mut_key as iter_mut_key,
   map_iter_mut_put as iter_mut_put, map_iter_mut_close as iter_mut_close,
-  map_into_iter as into_iter, map_into_next as into_next,
+  map_into_iter as into_iter, map_into_next as into_next, map_into_discard as into_discard,
   map_into_len as into_len, map_into_release_empty as into_release_empty,
   HashMapIntoKeys as IntoKeys, HashMapIntoValues as IntoValues,
   map_into_keys as into_keys, map_into_values as into_values,
@@ -35,7 +35,7 @@ pub import std.owned_map_core (
   map_into_projection_len as into_projection_len, map_into_projection_pairs as into_projection_pairs,
   map_into_projection_release_empty as into_projection_release_empty,
   map_drain as drain, map_drain_len as drain_len, map_drain_next as drain_next,
-  map_drain_close as drain_close, map_drain_finish_empty as drain_finish_empty,
+  map_drain_close as drain_close, map_drain_finish_empty as drain_finish_empty, map_drain_discard as drain_discard,
   map_get_disjoint_mut as disjoint, map_disjoint_close as restore
 )
 pub import std.owned_hash_map (

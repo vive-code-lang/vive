@@ -530,6 +530,11 @@ namespace set_into
     with move iter as ..
       slots.release_empty cells ?
 
+  pub fn discard<K> take iter:HashSetIntoIter<K>
+    while try invoke next(..)
+      drop(key)
+    drop(iter)
+
 # The directory stays with the drain. Neither lookup nor insertion can observe
 # its old links while keys are being yielded from the sparse backing.
 pub resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask initial:word
@@ -573,3 +578,8 @@ namespace set_drain
     while try invoke next(..)
       drop(key)
     invoke finish_empty .. ?
+
+  pub fn discard<K> take drain
+    unpack drain ..
+    invoke set_into_discard entries either
+    drop(meta)

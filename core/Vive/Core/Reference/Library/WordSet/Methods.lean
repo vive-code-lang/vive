@@ -107,6 +107,8 @@ def get : Registry
   | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen)
   | "set_drain_finish_empty",[_] => some SetInto.Methods.finish
   | "set_drain_close",[_] => some SetInto.Methods.close
+  | "set_into_discard",[_] => some (SetInto.Methods.discard false)
+  | "set_drain_discard",[_] => some (SetInto.Methods.discard true)
   | "set_init",[_] => some init
   | "set_clear",[.word] => some clear
   | "set_try_insert",[.word] => some tryInsert

@@ -12,8 +12,8 @@ pub import std.owned_hash_set (
   HashSetFilter as Filter, HashSetProbe as Probe,
   set_filter as filter, set_filter_next as filter_next, set_filter_item as filter_item,
   set_filter_keep as filter_keep, set_filter_take as filter_take, set_filter_close as filter_close,
-  set_into_iter as into_iter, set_into_next as into_next,
+  set_into_iter as into_iter, set_into_next as into_next, set_into_discard as into_discard,
   set_into_len as into_len, set_into_release_empty as into_release_empty,
   set_drain as drain, set_drain_len as drain_len, set_drain_next as drain_next,
-  set_drain_close as drain_close, set_drain_finish_empty as drain_finish_empty
+  set_drain_close as drain_close, set_drain_finish_empty as drain_finish_empty, set_drain_discard as drain_discard
 )

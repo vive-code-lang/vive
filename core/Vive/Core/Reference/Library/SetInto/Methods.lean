@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.SetInto.Close
+import Vive.Core.Reference.Library.SetInto.Discard
 import Vive.Core.Reference.Library.Adapter.Contract
 
 namespace Vive.Core.Reference.Library.SetInto.Methods
@@ -46,5 +47,10 @@ def finish := rule (raw++"Drain.finish") drain recovered
 def close := rule (raw++"Drain.close") drain recovered "Always succeeds"
   "Releases every remaining key in physical order"
   "slot capacity + remaining residents + slots at or after the cursor" Drain.close Close.certify?
+
+def discard (drain : Bool) := rule (raw++"Discard.spec") cursor
+  "Releases each unread key in ascending slot order" "Always succeeds"
+  (if drain then "Releases the backing and then the directory" else "Releases the backing")
+  "remaining residents + slots at or after the cursor" (Discard.spec drain) (Discard.certify? drain)
 
 end Vive.Core.Reference.Library.SetInto.Methods
