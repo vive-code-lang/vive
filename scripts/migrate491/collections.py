@@ -8,7 +8,8 @@ from .calls import after_type_args
 _NAMES = {
     "slice_join.vive": {"slice_join_words": "slice_join_copy"},
     "slice_clone.vive": {"slice_repeat_word": "vector_from_slice", "slice_to_vec_word": "vector_from_slice"},
-    "owned_vector.vive": {"vector_order_at": "vector_compare_at"},
+    "owned_vector.vive": {"vector_order_at": "vector_compare_at",
+                          "vector_read_word": "vector_copy_at", "vector_replace_word": "vector_replace"},
     "linked_list.vive": {"list_len_ref": "list_len"},
     **dict.fromkeys(("deque_storage.vive", "owned_deque.vive"), {
         "deque_len_ref": "deque_len", "deque_capacity_ref": "deque_capacity",

@@ -298,6 +298,7 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | `vector_insert` / `vector_insert_reserved` | Shift the suffix right and move the item into its position. The reserved form uses existing capacity. | An invalid boundary, refused growth or full reserved buffer preserves both inputs. |
 | `vector_remove` / `vector_swap_remove` | Return the indexed resident. Ordered removal shifts the suffix left. Swap removal fills the vacancy with the last resident. | An invalid index preserves the vector and leaves the output vacant. |
 | `vector_exchange` / `vector_swap` | Exchange a resident with a live caller item, or exchange two residents. Swapping a position with itself succeeds. | Invalid indices preserve the inputs. |
+| `vector_replace` | Copy in the item and return the previous resident in a fresh result. Retain the original item, length and capacity. | An invalid index leaves the inputs unchanged and the result vacant. |
 | `vector_truncate` / `vector_clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
 | `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
@@ -357,7 +358,13 @@ be sorted. Both imports use the same vector type and ordering.
 
 ## Borrowed elements
 
-`vector_get` takes a `ref<Vector<T>>` and an index. It returns a `ref<T>` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. `vector_read_word` copies a word. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
+`vector_get` takes a `&Vector<T>` and an index. It returns a `&T` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
+
+Use `xs[i]` for a copy, or call `vector_copy_at(&xs, i)` to handle refusal.
+The [record example](tests/collections/intervals.vive) imports `std.vector as vec`,
+saves `vec.copy_at(&joined, 2)?` and returns the displaced row from
+`vec.replace(edit joined, 1, saved)?`. Both operations require a copyable
+element. The saved and displaced rows remain independent of further edits.
 
 A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. [`slice_find(vec[..], &key)?`](slice_match.vive) returns the first matching position or `None`, in any order. On a subrange the index is relative to that window. [Sorted vector search](vector_search.vive) reports an index in the original vector. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
 

@@ -56,6 +56,11 @@ def structured? (e : World I W V) (op : Op) (s : Structured W V) (m : Nat) :
     return ⟨true,s.set! dst payload.symbol,m,fun x => by
       simp only [World.structured,runOp,scalarResult,s.project (e x) h,Env.put,Payload.render,
         bind,Except.bind,pure,Except.pure]⟩
+  | .scalar dst (.copy src) => match h : s.slot src with
+    | some payload => some ⟨true,s.set! dst payload.symbol,m,fun x => by
+        simp only [World.structured,runOp,scalarResult,Structured.live (e x) h,Env.put,
+          Payload.render,bind,Except.bind,pure,Except.pure]⟩
+    | none => none
   | .drop i => match h : s.slot i with
     | some val =>
       if inert : val.inert then some ⟨true,s.set! i .vacant,m,fun x => by

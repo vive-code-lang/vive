@@ -944,17 +944,18 @@ The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_inser
 
 | Generic vector operation | Contract |
 | --- | --- |
-| `xs:Vector<T> := vector_init(cap)?` | Empty live prefix with requested capacity. Supply a concrete T or a typed destination. |
+| `xs:Vector<T> := vector_init(cap)?` | Empty with capacity `cap`. Specify T or type the destination. |
 | `vector_filled(n, x)?`, `vector_from_slice(src[..], n)?` | New owner. Slice copies default to one. |
 | `vector_reserve(edit xs, extra)?` | Room for **additional** items. May relocate storage. |
-| `vector_push(edit xs, move item)?` | Append, growing as needed. On refusal keep xs and item. |
-| `vector_push_reserved(edit xs, move item)?` | Append only within capacity. No growth. |
+| `vector_push(edit xs, move item)?` | Append, growing as needed. Refusal preserves both inputs. |
+| `vector_push_reserved(edit xs, move item)?` | Append within capacity. |
 | `vector_insert(edit xs, i, move item)?` | Insert at an index up to the length. |
 | `vector_remove(edit xs, i)?` | Return the removed owner, shift later elements. |
-| `vector_swap(edit xs, i, j)?` | Exchange two residents in place, including move-only values. Equal indices are valid. |
-| `vector_exchange(edit xs, i, edit item)?` | Swap one resident and a live local. |
-| `vector_truncate(edit xs, n)?` | Drop the suffix past length n. Preserve capacity. `vector_clear(edit xs)?` removes all items. |
-| `vector_swap_remove(edit xs, i)?` | Fill the hole from the end. Order may change. |
+| `vector_swap(edit xs, i, j)?` | Swap even move-only residents. Equal indices work. |
+| `vector_exchange(edit xs, i, edit item)?` | Swap with a live local. |
+| `vector_replace(edit xs, i, item)?` | Copy in the item. Return the old resident. |
+| `vector_truncate(edit xs, n)?` | Drop from n onward. Retain capacity. `vector_clear(edit xs)?` drops all. |
+| `vector_swap_remove(edit xs, i)?` | Fill from the end, possibly reordering. |
 | `xs[i]`, `&xs[i]`, `xs[i].field = v` | Copy, borrow or edit a live element. Read nested owners via `r := &xs[i]` then `r[j]`. End loans before a structural edit. |
 
 `Vector<T>` aliases `buffer<T>`. Pass indices, lengths and extra capacities directly. Reserve known counts once. Precheck all indices for atomic swaps. `vector_push(edit xs, Row(..))?` disposes of a rejected temporary.

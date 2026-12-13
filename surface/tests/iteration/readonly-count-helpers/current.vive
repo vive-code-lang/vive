@@ -1,4 +1,4 @@
-import std.owned_vector (Vector, vector_init, vector_push, vector_pop, vector_read_word)
+import std.owned_vector (Vector, vector_init, vector_push, vector_pop, vector_copy_at)
 
 pub domain Mode = 0..=9
 pub domain Seed = 0..=63
@@ -8,7 +8,7 @@ pub variant Report = Hit at:word code:Code size:word | Absent code:Code size:wor
 
 fn prefix(vec:&Vector<word>, key limit:word):Search
   for i in ..limit
-    match try vector_read_word(vec, i)
+    match try vector_copy_at(vec, i)
       err => return Search.ReadRefused()
       ok(value) =>
         if value == key

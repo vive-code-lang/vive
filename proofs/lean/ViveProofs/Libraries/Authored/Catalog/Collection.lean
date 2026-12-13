@@ -3,6 +3,7 @@ import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Library.Collection.Delegate
 import Vive.Core.Reference.Library.Collection.Laws.Iterator
+import Vive.Core.Reference.Library.Collection.Replacement
 
 /-! Each contract specifies the frame through named inputs, array
     contents, slice positions and an ordered list of release effects. -/
@@ -30,6 +31,18 @@ def empty := "Refuses an empty sequence"
 def sub (s : Source) := read s (Sequence.sub s) "sub"
   "Returns the shared half-open interval with both endpoints relative to the source" "Refuses invalid endpoints"
 def get (s : Source) := read s (Sequence.atIndex s) "atIndex" "Borrows the indexed item" bad
+def displaced (fresh : Bool) (item : Term) :=
+  mathematical (if fresh then Sequence.replace item else Sequence.exchange item) "Sequence.displaced"
+    (sequence buffer)
+    (if fresh then "Copies in the item and returns the displaced resident in a fresh result"
+     else "Swaps the indexed resident and the live input item")
+    bad "Preserves every other resident, length, capacity and memory"
+    (fun r : {r // Laws.bounded buffer r} => r.val)
+    (fun r => Sequence.displaced r.val item fresh)
+    (fun r => by
+      cases fresh
+      · exact Sequence.exchange_exact r.val item
+      · exact Sequence.replace_exact r.val item r.property)
 def head := read view (Sequence.first view) "first" "Borrows the first item" empty
 def tail := read view (Sequence.last view) "last" "Borrows the last item" empty
 def whole (source : Term) := read buffer (Sequence.entire buffer source) "entire"
@@ -83,6 +96,8 @@ def method : String → Option Rule
   | "vector_slice" => some (sub buffer)
   | "vector_as_slice" => some (whole (Sequence.root buffer))
   | "vector_get" => some (get buffer)
+  | "vector_copy_at" => some (read buffer Sequence.copyAt "copyAt" "Copies the indexed item" bad)
+  | "vector_exchange" => some (displaced false (.atom (.arg "item")))
   | "heap_as_slice" => some (whole heapRoot.ref)
   | "heap_peek" => some (peek heapRoot)
   | "heap_peek_mut_get" => some (peek (tuple [heapRoot]))
@@ -92,7 +107,10 @@ def method : String → Option Rule
     else if name.startsWith "vector_" then iterator Iterator.vector (name.drop 7)
     else if name.startsWith "heap_" then iterator Iterator.heap (name.drop 5)
     else none
-def registry : Registry | name,[_] => method name | _,_ => none
+def registry : Registry
+  | "vector_replace",[t] => some (displaced true (if t == .word then bits (arg "item") else .atom (.arg "item")))
+  | name,[_] => method name
+  | _,_ => none
 
 end Windows
 end Catalog

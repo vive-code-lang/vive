@@ -26,9 +26,8 @@ def init :=
     "Any requested capacity","Creates an empty vector with the requested capacity",
     "Refuses denied allocation, with no owner published","Preserves the capacity argument and tracks the allocation request","constant"⟩
     (packed [none,some 0] 1) WordVector.Capacity.Init.Request.spec WordVector.Capacity.Init.cases_
-def read (q : WordVector.Read.Query) (result : String) (loan := false) :=
-  project (model "Read.Query.call" result (if q=.get then "Refuses an out-of-range index" else "Always succeeds")
-    "Preserves all inputs and memory" "first-match position") (if loan then borrow 2 else scalar (if q.keyed then 2 else 1) true)
+def read (q : WordVector.Read.Query) (result : String) :=
+  project (model "Read.Query.call" result "Always succeeds" "Preserves all inputs and memory" "constant") (scalar 1 true)
     q.call (fun p => WordVector.Read.cases_ p q)
 def capacity (q : WordVector.Capacity.Operation) (result : String) :=
   rule "Vive.Core.Reference.Library.WordVector.Capacity.Operation.spec" "A word buffer with length ≤ capacity < 2^64"
@@ -43,7 +42,6 @@ def edit (q : WordVector.Edit.Operation) (layout : Layout) (result refusal : Str
   project (model "Edit.Operation.spec" result refusal (if q=.release then "Consumes the vector and releases its capacity"
     else "Retains capacity and memory, preserving the owner on refusal") "input length")
     layout q.spec (fun p => WordVector.Edit.cases_ p q)
-def exchange : Layout := {scalar 3 with success:=[.output 0,.output 1,.output 4]}
 def erase (q : WordVector.Erase.Operation) (n) (result : String) :=
   project (model "Erase.Operation.spec" result (if q=.remove then "Refuses an out-of-range index" else "Always succeeds")
     "Retains capacity and memory" "suffix length") (scalar n (q==.remove)) q.spec (fun p => WordVector.Erase.cases_ p q)
@@ -73,12 +71,10 @@ def dedup :=
 private def bad := "Refuses an out-of-range index"
 def get : Registry
   | "vector_init",[.word] => some init
-  | "vector_get",[.word] => some (read .get "Returns a shared reference to the indexed item" true)
   | "vector_split_off",[.word] => some splitOff
   | "vector_len",[.word] => some (read .len "Returns the live item count")
   | "vector_capacity",[.word] => some (read .capacity "Returns the allocation capacity")
   | "vector_is_empty",[.word] => some (read .isEmpty "Returns 1 iff length is zero")
-  | "vector_read_word",[] => some (read .get "Returns the word at the given index")
   | "vector_reserve",[.word] => some (capacity .reserve "Ensures room for the live items plus an additional count using geometric growth")
   | "vector_reserve_exact",[.word] => some (capacity .reserveExact "Ensures room for the live items plus an additional count using exact growth")
   | "vector_shrink_to",[.word] => some (capacity .shrinkTo "Shrinks the allocation without going below the length or the minimum")
@@ -91,8 +87,6 @@ def get : Registry
   | "vector_pop",[.word] => some (edit .pop (scalar 1 true) "Returns and removes the last item" "Refuses an empty vector")
   | "vector_swap_remove",[.word] => some (edit .swapRemove (scalar 2 true) "Replaces the removed word with the last item" bad)
   | "vector_swap",[.word] => some (edit .swap (scalar 3) "Swaps the two selected words" bad)
-  | "vector_replace_word",[] => some (edit .replace (scalar 3 true) "Replaces a word and returns the displaced item" bad)
-  | "vector_exchange",[.word] => some (edit .replace exchange "Exchanges the selected item with the caller’s item" bad)
   | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
   | "vector_extend_to",[t] => some (extendTo (t == .word))

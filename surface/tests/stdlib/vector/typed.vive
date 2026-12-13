@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector as v
-import std.owned_vector (vector_read_word, vector_replace_word)
 domain Mode = 0..=5
 domain Item = 0..=63
 
@@ -49,7 +48,7 @@ pub fn get(raw index first second:word) -> tag initial later sequence:word
   if mode >= 2
     v.push(edit vec, word(a))?
     v.push(edit vec, word(b))?
-  if try invoke vector_read_word &vec index saved
+  if try invoke v.copy_at &vec index saved
     if mode == 2
       vec[0] = first + second
     current := vec[index]
@@ -72,12 +71,12 @@ pub fn replace(mode index item original:word) -> tag old sequence after:word
       v.push(edit vec, i * 11)?
   on fail return 4, 0, 0, 0
   refused saved := ..0
-  if try invoke vector_replace_word vec index item previous
+  if try invoke v.replace vec index item previous
     saved = previous
   else
     refused = 1
   if mode == 7
-    again := vector_replace_word(edit vec, index, item + 1)?
+    again := v.replace(edit vec, index, item + 1)?
     saved = saved * 100 + again
     v.push(edit vec, 44)?
   guard item == original, index == indices[mode]
@@ -167,7 +166,7 @@ pub fn edits(mode a b c d index:word) -> tag length capacity checks:word
     v.clear(edit vec)?
     guard vec.len == 0, vec.capacity == 4
     if try invoke v.pop vec extra return 2, 0, 0, 0
-    if try invoke vector_read_word &vec index extra return 2, 0, 0, 0
+    if try invoke v.copy_at &vec index extra return 2, 0, 0, 0
     v.push(edit vec, d + 31)?
     v.push(edit vec, c + 31)?
     guard vec.len == 2, vec.capacity == 4, vec[0] == d + 31, vec[1] == c + 31

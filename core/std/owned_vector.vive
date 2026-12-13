@@ -243,11 +243,11 @@ namespace vector
   pub fn exchange<T> vec, i, edit item
     buffer.exchange vec i item ?
 
-  # Return a displaced word through a fresh output, never a live input slot.
-  pub fn replace_word(edit vec:Vector<word>, val index, val item:word) -> old
-    carried := item
-    buffer.exchange vec index carried ?
-    old = carried
+  # Check the index before copying, so refusal has nothing to dispose of.
+  pub fn replace<T>(vec, index, item) -> old:T
+    guard index < vec.len
+    old = item
+    buffer.exchange vec index old either
 
   pub fn swap<T> vec, i j
     buffer.swap vec i j ?
@@ -270,5 +270,4 @@ namespace vector
   # A successful element loan keeps the caller's vector view alive.
   pub fn get<T> vec:&Vector<T> index -> item:&T => &vec[index]
 
-  # Copy one word while keeping every element and the vector in place.
-  pub fn read_word(vec:&Vector<word>, index) -> value => vec[index]
+  pub fn copy_at<T> vec:&Vector<T> index -> value:T => vec[index]

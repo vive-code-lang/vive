@@ -23,6 +23,9 @@ fn main():word
   cursor2 := slice_join(edit view, edit data)?
   using empty := slice_join_into_partial(view, data, move cursor2)?
   guard joined.len == 9, empty.capacity == 9
+  prior := vector_read_word(&joined, 8)?
+  displaced := vector_replace_word(edit joined, 8, word(5))?
+  guard prior == displaced, joined[8] == 5
   policy := word(0)
   value := word(1)
   using seed := &one[2]

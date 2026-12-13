@@ -10,10 +10,10 @@ from surface.tests.fixtures.vector import CLIENT, STDLIB, VectorCases, roles
 class VectorIndexedRead(VectorCases):
     def test_word_copy_survives_edits_without_a_live_loan(self):
         self.replay('vector-get', 'get')
-        self.assertIsNone(roles()['vector_read_word'][-1]['loanFrom'])
+        self.assertIsNone(roles()['vector_copy_at'][-1]['loanFrom'])
         self.assertEqual(roles()['vector_get'][-1]['loanFrom'], 'vec')
-        self.refuses('fn wrong(vec:&buffer<word>) -> item:&word@vec\n  return vector_read_word(vec, 0)?',
-                     'expected word, found ref<word>')
+        self.refuses('fn wrong(vec:&buffer<word>) -> item:&word@vec\n  return v.copy_at(vec, 0)?',
+                     "matches both 'word' and 'ref<word>'")
 
     def test_narrowing_a_copied_word_settles_the_owner(self):
         control = json.loads((STDLIB / 'vector-get/GUARD-CONTROL.json').read_text())
@@ -30,7 +30,7 @@ class VectorIndexedRead(VectorCases):
                              ('i, &other', 'expects 2 inputs')):
             with self.subTest(args=args):
                 self.refuses('fn wrong(edit vec other:buffer<word>, edit i:word):word => '
-                             f'vector_read_word(&vec, {args})?', reason)
+                             f'v.copy_at(&vec, {args})?', reason)
 
     def test_transferring_a_copy_preserves_the_callers_index(self):
         with tempfile.TemporaryDirectory() as directory:
