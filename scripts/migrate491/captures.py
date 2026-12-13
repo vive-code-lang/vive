@@ -31,11 +31,18 @@ class Fragment:
     default_names: set = field(default_factory=set)
     worker_uses: dict = field(default_factory=dict)
     inputs: set = field(default_factory=set)
+    code_selectors: set = field(default_factory=set)
+    fallbacks: dict = field(default_factory=dict)
     conflicts: set = field(default_factory=set)
 
     def share(self, names):
         self.inputs.update(names - self.bound)
         self.syntax.update(names)
+
+    def member(self, role, value, overrides):
+        self.share({role})
+        self.fallbacks.setdefault(role, (value, {}))[1].update(overrides)
+        return role
 
     def observe(self, slots, syntax, written, forwarded):
         self.conflicts.update(self.rebound & forwarded & slots)
@@ -80,7 +87,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
     private, mixed = _private_owners(fragment, src, rows, scopes)
     if mixed:
         roles = dict(zip(names, inputs))
-        for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed):
+        for plan in templates.lexical_defaults(src, row[:end], first, roles, rows, private, mixed, fragment.fallbacks):
             _insert_around(*plan)
         return
     if shared := src.shared_templates.get(row[0].line):
@@ -100,8 +107,10 @@ def _expose(fragment, src, row, rows, gaps, scopes):
 def _private_owners(fragment, src, rows, scopes):
     provider = src.bindings["syntax"]
     lexical = fragment.inputs & fragment.syntax & provider.keys()
-    if not fragment.worker_uses and (not lexical or len(fragment.callers) < 2):
+    members = fragment.fallbacks
+    if not members and not fragment.worker_uses and (not lexical or len(fragment.callers) < 2):
         return {}, set()
+    lexical -= members.keys()
     private = {}
     for site in fragment.callers:
         caller = rows[site][0]
@@ -109,9 +118,9 @@ def _private_owners(fragment, src, rows, scopes):
         if parent := scopes.get(site):
             same -= parent.bound | parent.inputs
         same.update(k for k, uses in fragment.worker_uses.items() if site not in uses)
-        private[site] = same
+        private[site] = same | {k for k, (_, given) in members.items() if site not in given}
     mixed = set.union(*private.values()) - set.intersection(*private.values())
-    return private, mixed | (fragment.worker_uses.keys() & fragment.bound)
+    return private, mixed | members.keys() | (fragment.worker_uses.keys() & fragment.bound)
 
 
 def _insert_around(src, row, first, fields):
@@ -315,6 +324,7 @@ def _syntax_reads(files, owner, words, rows, families, marks):
             if template and name in words[site] | template.default_names:
                 template.share({name})
         qualified = {pos for key in ("bare_members", "member_prefixes") for pos, _ in src.trace(key)}
+        qualified.difference_update(src.member_defaults)
         for pos, (path, value) in chain(src.trace("syntax_read"), _selectors(src, owner)):
             site = f"{src.path}:{src.position(pos)[0]}"
             fragment = owner.get(site)
@@ -541,6 +551,55 @@ def _family_calls(foreign, families, rows, marks):
         caller.bindings["used"].extend(sorted(used))
 
 
+def _member_defaults(src, fragments, scopes):
+    """Give each reader the member or caller place selected by the draft."""
+    profiles = {}
+    for pos, (name, value, calls) in src.member_defaults.items():
+        line = src.position(pos)[0]
+        header = src.template_lines.get(line, line)
+        profiles.setdefault((header, name, value), (pos, {}))[1].update(calls)
+    for (header, name, value), (pos, calls) in profiles.items():
+        fragment = fragments[f"{src.path}:{header}"]
+        fragment.default_names.update(syntax_names(value))
+
+        def bind(owner, uses):
+            # The same expand line can run inside several family instances.
+            # Reuse a varying family argument when it selected every member.
+            matches, groups = [], defaultdict(list)
+            for actual, path in uses:
+                for i, ((file, row), bindings) in enumerate(path):
+                    call = f"{src.locate(file)}:{row}"
+                    if call in owner.callers:
+                        root, sep, suffix = actual.partition("::")
+                        args = dict(bindings)
+                        matches.append({k + sep + suffix for k in args.keys() | owner.code_selectors
+                                        if _expanded(k, args)[1] == root})
+                        groups[call].append((actual, path[i+1:]))
+                        break
+                else:
+                    src.review(pos, "pass the selected member explicitly at each expansion")
+                    return name
+            common = set.intersection(*matches)
+            if common and len({actual for actual, _ in uses}) > 1:
+                if owner is fragment:
+                    return owner.member(name, min(common), {})
+                return min(common)
+            overrides = {}
+            for call, parents in groups.items():
+                choices = {v for v, _ in parents}
+                if choices == {value}:
+                    continue
+                if parent := scopes.get(call):
+                    overrides[call] = bind(parent, parents)
+                elif len(choices) == 1:
+                    overrides[call] = choices.pop()
+                else:
+                    src.review(pos, "pass the selected member explicitly at each expansion")
+            return owner.member(name, value, overrides)
+
+        bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
+
+
 def rewrite(files, sdk=()):
     fragments = defaultdict(Fragment)
     for src in files.values():
@@ -573,7 +632,9 @@ def rewrite(files, sdk=()):
             if active and row[0].column > margin:
                 src.template_lines[line] = header
                 labels = [t.text for t in row]
-                words[site] = set(labels)
+                words[site] = {t.text for t in row if t.start not in src.member_labels}
+                if labels[:2] == ["codes", ":"]:
+                    active.code_selectors.update(n for _, n in _name_tokens(src, row) if "{" in n)
                 if family:
                     families[site] = active
                     if row[0].column <= level:
@@ -679,8 +740,14 @@ def rewrite(files, sdk=()):
                     fragment.observe(outer, called, words[site], forwarded[site])
 
     _family_calls(foreign, families, rows, braces)
+    for src in files.values():
+        _member_defaults(src, fragments, scopes)
     _syntax_reads(files, scopes, words, rows, families, braces)
     for src in files.values():
+        for pos, (_, name) in src.trace("member_shadows"):
+            header = fragments.get(f"{src.path}:{src.position(pos)[0]}")
+            if header and name in header.default_names and pos not in src.member_defaults:
+                header.share({name})
         for pos, (_, (path, name, declaration)) in src.trace("signature_read"):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
@@ -698,11 +765,12 @@ def rewrite(files, sdk=()):
     pending = [*fragments.values(), *sdk]
     while pending:
         inner = pending.pop()
+        required = inner.inputs - inner.fallbacks.keys()
         for site in inner.callers:
-            if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], inner.inputs):
+            if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], required):
                 pending.append(family)
             if (outer := owner.get(site)) and outer.observe(
-                    inner.slots, inner.syntax, words[site], forwarded[site] | inner.inputs):
+                    inner.slots, inner.syntax, words[site], forwarded[site] | required):
                 pending.append(outer)
     for _, home, formals in declarations.values():
         if home:

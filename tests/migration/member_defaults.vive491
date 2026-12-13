@@ -1,0 +1,27 @@
+codes Order = A B
+codes Before = I J B
+codes: Order::*
+fragment Read dst k=(A + B)
+  dst += k + B + ::B
+fragment Outer dst B
+  dst += B
+  Read dst
+fn local_value(B:word):word
+  dst := 0
+  Outer dst 5
+  Read dst
+  return dst
+fn main():word
+  A := 7
+  dst := 0
+  Outer dst 5
+  Read dst
+  return dst + 10 * ordinary()? + other()? + 100 * local_value(12)?
+family Build name owner
+  fn name():word
+    codes: owner::*
+    dst := 0
+    Read dst 12
+    return dst
+static for (target, group) in [(ordinary, Order), (other, Before)]
+  instantiate Build target group

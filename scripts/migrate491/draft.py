@@ -75,6 +75,8 @@ class Draft(Source):
         self.shared_roles = {}
         self.forwarded_heads = {}
         self.qualified_defaults = {}
+        self.member_defaults = {}
+        self.member_labels = set()
         self.saved_fields = {}
         self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
@@ -132,10 +134,14 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
-                if name in ("shared_roles", "column_schemas", "signature_read", "all_fields"):
+                member = name in ("member_shadows", "bare_members", "member_prefixes")
+                # A comma belongs to the set that consumed a substituted name.
+                gap = name == "member_prefixes" and payload == ","
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields"):
                     payload = (filename, line), payload
-                single = name in ("alias_read", "columns", "bare_members", "member_prefixes", "member_shadows", "byte_writers")
-                path, line, column = self.authored(filename, line, column, argument=argument or single, single=single)
+                single = member or name in ("alias_read", "columns", "byte_writers")
+                path, line, column = self.authored(filename, line, column,
+                                                   argument=argument or single, single=single and not gap)
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
@@ -206,7 +212,7 @@ def collect(sources, events):
                 caller.bindings["used"].append(name)
                 src.fragment_inputs.add((row[1], name))
         columns.rewrite(src)
-        scoped_codes.rewrite(src)
+    scoped_codes.rewrite(sources)
 
 
 def observe_files(paths, draft: Path, libraries=()):

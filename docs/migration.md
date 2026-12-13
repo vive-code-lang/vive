@@ -117,11 +117,15 @@ keeps any intervening comment after the selector. In the
 `::k.value` becomes `Color::{k}.value`. The local named `Red` keeps
 its value. A [fragment default](../tests/migration/catalog.vive491)
 such as `k=(sample + ::B)` becomes `k=(sample + Order::B)`, even
-when the fragment saves `sample` from a call. If `B` names a local
-place in one expansion and a member in another, migration asks for
-review. Pass the expression that uses the local at that call. If two
-expansions need different families at one site, pass the family into
-the template or specialize that site.
+when the fragment saves `sample` from a call. In a
+[fragment that reads a local at some calls](../tests/migration/member_defaults.vive491),
+migration adds a parameter such as `syntax B_value=Order::B` for the body
+and its defaults. A caller that used a local `B` passes it through
+any enclosing fragment. An existing parameter named `B` keeps its
+argument. In the same example, `::B` always selected a member. The
+patch gives that selector its own `Codes` parameter. The generated
+functions pass the family they selected with `owner` in the static
+loop, so each reads the correct member.
 
 An operand can also name a place created by a later `static expand`.
 In the [draft fragment](../tests/migration/delayed_names.vive491),

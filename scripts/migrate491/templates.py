@@ -53,6 +53,9 @@ def _actuals(caller, row, qualified):
             if not isinstance(operand, str) and operand.text == "..":
                 caller.forwarded_heads[operand.start] = key
             supplied[key] = operand
+    for line, col, _, required, optional in caller.trace("template_ranges"):
+        if line == row[0].line and not required and not optional:
+            _remove_range(caller, row, col)
     return supplied, defaults
 
 
@@ -61,6 +64,7 @@ def _arguments(order, added, inherited, supplied, defaults):
     later = added - inherited
     given, hidden = supplied.keys() | later, set(inherited)
     values = {k: k for k in added}
+    provider = inherited | {k for k in added & supplied.keys() if supplied[k] != k}
     for key in order:
         later.discard(key)
         if key not in defaults:
@@ -75,7 +79,7 @@ def _arguments(order, added, inherited, supplied, defaults):
         refers = set(re.findall(r"\w+", value))
         # Only the provider can name a private declaration or a saved
         # argument. A caller override binds subsequent defaults.
-        if refers & inherited or "\n" in value:
+        if refers & provider or "\n" in value:
             hidden.add(key)
         if refers & later:
             given.add(key)
@@ -93,7 +97,7 @@ def _arguments(order, added, inherited, supplied, defaults):
     return [values[k] for k in order]
 
 
-def _orders(row, first, header, mixed, actuals):
+def _orders(row, first, header, mixed, actuals, fallback):
     # Declare an owner before the first default that needs it, or append
     # it and make the earlier defaults explicit at the affected calls.
     dependencies = {}
@@ -107,6 +111,14 @@ def _orders(row, first, header, mixed, actuals):
         order.append(key)
     order.extend(sorted(mixed - set(order)))
     added = [k for k in order if k in mixed]
+    if fallback:
+        # Place related members together, after any family supplying them.
+        start = next((i for i, key in enumerate(header) if key in dependencies), len(header))
+        owners = {k for v in fallback.values() for k in re.findall(r"\w+", v.partition("::")[0])}
+        for i, name in enumerate(header):
+            if name in owners:
+                start = max(start, i + 1)
+        yield list(header)[:start] + added + list(header)[start:], None
     yield order, None
     yield list(header) + added, None
 
@@ -143,21 +155,39 @@ def move_defaults(row, first, header, keys, ordered):
     return bounds[0], bounds[-1], move
 
 
-def lexical_defaults(src, row, first, inputs, rows, private, mixed):
+def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
     """Retain lexical owners for some callers and supply overrides for others."""
     columns = {col: key for line, (key, col) in src.trace("template_formal") if line == row[0].line}
     header = {columns[t.column]: t for t in row[first:] if t.column in columns}
     required = [k for k in inputs if k not in mixed]
     qualified = src.qualified_defaults.get(row[0].line, {})
+    fallback = {name: value for name, (value, _) in members.items()}
     actuals = {s: _actuals(*rows[s], qualified) for s in private}
-    for order, move in _orders(row, first, header, mixed - header.keys(), actuals):
-        plans = {s: _arguments(order, mixed, private[s] & mixed, *a) for s, a in actuals.items()}
+    for name, (_, overrides) in members.items():
+        for site, value in overrides.items():
+            actuals[site][0][name] = value
+    for order, move in _orders(row, first, header, mixed - header.keys(), actuals, fallback):
+        plans = {}
+        for site, (supplied, defaults) in actuals.items():
+            inherited = private[site] & mixed
+            plan = _arguments(order, mixed, inherited, supplied, defaults)
+            # Spell accessible members until private defaults fit in one gap.
+            for key in order:
+                if plan is not None:
+                    break
+                if key not in inherited or key not in fallback:
+                    continue
+                if fallback[key].partition("::")[0] in rows[site][0].bindings["syntax"]:
+                    inherited.remove(key)
+                    supplied = supplied | {key: fallback[key]}
+                    plan = _arguments(order, mixed, inherited, supplied, defaults)
+            plans[site] = plan
         if any(a is None for a in plans.values()):
             continue
         if move:
             src.replace(*move)
         formals = [inputs[n] for n in required]
-        formals.extend(header[k] if k in header else inputs[k] + "=" + k for k in order)
+        formals.extend(header[k] if k in header else inputs[k] + "=" + fallback.get(k, k) for k in order)
         yield src, row, first, formals
         for site, fields in plans.items():
             caller, actual = rows[site]
@@ -175,12 +205,12 @@ def argument_start(row):
     return {"expand": 2, "instantiate": 2, "defaults": 3}.get(row[0].text, 1)
 
 
-def _private(src, row, col):
-    # Keep explicit keys and comments around the retired wildcard.
+def _remove_range(src, row, col):
+    # Keep operands and comments beside a retired local list or empty gap.
     start = next(i for i, t in enumerate(row) if t.column == col)
-    i = next(i for i in range(start+1, len(row)) if row[i].text == "..")
+    i = next(i for i in range(start, len(row)) if row[i].text == "..")
     first, last = i, i
-    if start+2 == len(row):
+    if start < i and start+2 == len(row):
         first = start
     elif row[i-1].text == ",":
         first -= 1
@@ -202,7 +232,7 @@ def _bindings(src):
     for line, tokens in groupby(src.tokens, key=lambda t: t.line):
         row = list(tokens)
         if line in private:
-            _private(src, row, private[line])
+            _remove_range(src, row, private[line])
         if marked:
             declaration, body, generated = marked
             body.append(row)
