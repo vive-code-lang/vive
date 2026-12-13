@@ -440,7 +440,7 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     obtain ⟨v,live,_⟩ := Result.bind_ok len
     have held : Shape.holds o row[i]! (some v) := liveAt_iff.mp live ▸ h.slot i
     have same : v.whole = v := by
-      cases eq : row[i]! <;> simp [eq,Shape.hasLength,Shape.words] at kind
+      cases eq : row[i]! <;> simp [eq,Shape.slots] at kind
       all_goals simp only [eq,Shape.holds,Option.some.injEq] at held
       · obtain ⟨_,_,_,rfl,_⟩ := held; rfl
       · obtain ⟨_,rfl,_⟩ := held; rfl
