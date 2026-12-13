@@ -47,7 +47,6 @@ structure ExportGroup where
   root : String
   sources : Array String
   withInterface : Bool
-  authoredNames : Std.HashMap String Surface.Frontend.AuthoredNames
 
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
@@ -59,12 +58,11 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   options.validate symbols
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
     options.optimizer options.workspaceRoots binding options.cBinding withInterface)
-  if !withInterface then return ⟨entries, emit, path, #[], false, {}⟩
+  if !withInterface then return ⟨entries, emit, path, #[], false⟩
   let mut sources := input.sourcePaths ++ options.inputs
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then
     sources := sources.push (← absoluteInputPath file)
-  let authored := input.surfaceModules.map fun _ m => m.authoredNames
-  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true, authored⟩
+  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true⟩
 
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
@@ -90,14 +88,10 @@ def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
     | .embedded inlineRoot => ("embedded", inlineRoot)
   let providers := u.providers.map fun (symbol, params) => Json.mkObj [
     ("symbol", toJson symbol), ("declaration", toJson (Core.Native.foreignDeclaration symbol params))]
-  let workers := if group.authoredNames.isEmpty then u.workers else u.workers.map fun w =>
-    match group.authoredNames[w.source]?.bind (·[w.procedure]?) with
-    | some (file,name) => {w with source := file, procedure := name}
-    | none => w
   let metadata := Json.mkObj [
     ("root", toJson group.root), ("procedure", toJson proc), ("symbol", toJson u.symbol),
     ("declaration", toJson u.declaration), ("placement", toJson mode), ("inlineRequested", toJson requested),
-    ("workers", toJson workers), ("providers", toJson providers), ("files", toJson files),
+    ("workers", toJson u.workers), ("providers", toJson providers), ("files", toJson files),
     ("runtime", toJson u.runtime)]
   return { names with metadata := some metadata }
 

@@ -28,8 +28,6 @@ inductive Supplies (d : Document) (tab : Overlay) (s : Server) (u v : IO.RealWor
       (member : fn ∈ info.functions) (path : Nonempty (AuthoredFile pkg img d info fn.path))
   | scalar (loaded : Returned (load d tab) u g t) (plain : g.frames.isEmpty)
       (accepted : Returned (s.provider.admit g tab) t prog v) (selected : owned prog fn)
-  | mixed (loaded : Returned (load d tab) u g t) (mixed : ¬g.frames.isEmpty)
-      (source : Vive.Source.frameGraph g provider = .ok (file,entry,some f)) (selected : owned (program f) fn)
 
 /-- Every indexed variable has an identified checked function and its
     precise typed binding at that source position, through all readers. -/
