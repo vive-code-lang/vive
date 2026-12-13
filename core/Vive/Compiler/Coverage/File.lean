@@ -13,7 +13,8 @@ private def FileInput.owned (input : FileInput) : CheckedProc → Bool :=
 
 private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
   if let .standalone src? := input.evidence then
-    return ← fileMember input.program (src?.map (·.toFiles)) input.root name
+    let members := src?.elim {} (fun s => Entries.published s.toFiles input.root)
+    return ← Entries.inFile input.program input.root name members
   let selector := if input.evidence matches .package .. then Entries.packageSelector input.root
     else Proc.name
   Entries.select (input.program.procs.filter input.owned) input.root name selector

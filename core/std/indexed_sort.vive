@@ -1,3 +1,5 @@
+import std.order_policy (order_repair_credit, order_small_partition)
+
 pub fragment IndexedInsertion syntax child syntax compare syntax swap
   i, moved = base, 0
   next:

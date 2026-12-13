@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-import std.ascii (ascii_radix_digit, ascii_skip_space, ascii_uint)
+import std.ascii (ascii_skip_space, ascii_uint, ascii_radix_digit)
 
 # Parse a magnitude with separate limits for each sign. The caller
 # applies its sign and overflow policy to n once the scan finishes.

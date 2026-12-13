@@ -1994,7 +1994,7 @@ fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
-`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. `VIVE_CODES_EVENT(ITEM)` supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked [family resolver](../../proofs/lean/ViveProofs/Imports/Visibility.lean) sees declarations from its own file and its import closure under a catalog with unique family origins. [Admission and assignment](../../proofs/lean/ViveProofs/Codes/Header.lean) · [Membership](../../proofs/lean/ViveProofs/Codes/Membership.lean) · [Archive round trip](../../proofs/lean/ViveProofs/Codes/Archive.lean)
+`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. `VIVE_CODES_EVENT(ITEM)` supplies these values in declaration order. If a wire value is sparse, use it as a key in a map or switch. The linked [family resolver](../../proofs/lean/ViveProofs/Imports/Visibility.lean) looks up the provider selected by each lexical binding. An alias preserves the provider’s assigned tags. [Admission and assignment](../../proofs/lean/ViveProofs/Codes/Header.lean) · [Membership](../../proofs/lean/ViveProofs/Codes/Membership.lean) · [Archive round trip](../../proofs/lean/ViveProofs/Codes/Archive.lean)
 
 A static row inside a logical procedure supplies whole names and parts of names. With `name` bound to `Red`, `Color::name` selects `Color::Red` and `shade_{name}(x)` calls `shade_Red(x)`. Nested rows can use qualified names from an outer row. [Static calls](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
@@ -2186,7 +2186,8 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 A template name can be a dotted path in the visible scope, as in
 `instantiate layout.Rows` or `expand layout.Count(row)`. The whole path
 identifies the template. A literal template or procedure call uses the lexical
-bindings of the defining file, including private helpers. A name
+bindings of the defining file, including private helpers. In a generated
+namespace, a sibling emitted by that provider is local to the namespace. A name
 supplied through a template parameter uses the file that supplied it.
 Forwarding that name preserves its origin. A literal in a default
 belongs to the declaring file. Recursion is determined by the
@@ -6000,7 +6001,9 @@ output=$(mktemp -d)/reply.vive
 {"status":"ok","result":103}
 ```
 
-The forwarded call returns 103. A public function or procedure with typed roles keeps the resolved input modes, group paths, defaults, loan origins and ordered results on both exits. The emitted header binds Core instructions directly. A shared source signature can thus be called by its original labels after import. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their `std.` names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. At native export, `nativeC export FILE NAME C_SYMBOL` selects the procedure and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
+The forwarded call returns 103. A public function or procedure with typed roles keeps the resolved input modes, group paths, defaults, loan origins and ordered results on both exits. The emitted header binds Core instructions directly. A shared source signature can thus be called by its original labels after import. Emitted text preserves selected names, aliases and re-exports. Relative paths are rebased to the output directory. Installed modules keep their `std.` names. Calls and type annotations refer to those bindings so importing the emitted file from another directory preserves identities. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
+
+`nativeC export FILE NAME C_SYMBOL` selects a public procedure of `FILE` and gives it the specified C symbol. For `pub import "math.vive" (step as next)`, use `next` to select the original worker. Its other names and siblings stay in the defining module unless explicitly published. Native group discovery with `--public-prefix` uses the same published names.
 
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
 

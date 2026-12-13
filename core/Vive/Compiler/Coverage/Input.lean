@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Files
-import Vive.Compiler.Coverage.FileScope
+import Vive.Compiler.Entries
 import Vive.Compiler.Package.Admitted
 import Vive.Core.Typing.Signature
 
@@ -24,9 +24,14 @@ def FileInput.admit (files : Source.Files) (configure : Program → Result Progr
   return ⟨checked,files.texts.head!.1,.standalone (some src)⟩
 
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
-  match evidence with
-  | .standalone src? => fileExports (src?.map (·.toFiles)) origin?
-  | _ => fileExports none origin?
+  match evidence,origin? with
+  | .standalone (some src),some root =>
+    let names := Entries.publicNames (Entries.published src.toFiles root)
+    fun q => !(names q).isEmpty
+  | _,_ => fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin)
+
+def ownedByFile (path : String) (q : CheckedProc) : Bool :=
+  q.decl.origin == path
 
 def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
   (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")

@@ -86,10 +86,17 @@ def callTarget (name : String) : Compile String := do
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
 def callAt (t : Token) : Compile String := do
-  let s := (← get).calls
+  let st ← get
+  let s := st.calls
   let some file := s.module? t.toSite | return ← callTarget t.text
   let some scope := s.definitions[file]? | return ← callTarget t.text
   let name := Source.Targets.name t.text
+  -- Members generated together belong to this instantiation. An unrelated
+  -- declaration in the caller cannot supply a missing literal helper.
+  let qualifier := (st.logical.map (·.qualifier)).getD ""
+  let member := if name.startsWith qualifier then name else qualifier ++ name
+  if (s.own[member]?).any (·.origin.file == some file) then
+    return s.nominals.call (member ++ t.text.drop name.length)
   let member? := do
     let (owner,member,_) ← qualifiedMember? name
     guard ((scope.protocols[owner]?).any (·.contains member))

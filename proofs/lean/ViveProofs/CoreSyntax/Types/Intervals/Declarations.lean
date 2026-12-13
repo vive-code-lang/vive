@@ -59,7 +59,9 @@ private theorem resolved_origins (sig : Vive.Source.Signature) (args : List Slot
 theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs fs file imports raw = .ok d) : Formals d := by
   simp only [Vive.Frontend.procedure,pure_bind,bind_pure] at read
   split at read
-  · cases read; exact mapped _ _ _ _ _
+  · rename_i spec _
+    cases read
+    exact mapped spec raw.name file raw.header.location raw.isPrivate
   split at read
   · exact tabulated (by simpa only [bind_pure] using read)
   obtain ⟨sig,_,read⟩ := bind_ok read
@@ -80,7 +82,7 @@ theorem fromFiles (read : Vive.Frontend.fromFiles files = .ok source) (hit : d �
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,built⟩ := plan.members.mp hit
+  obtain ⟨m,_,input,_,decl,_,raw,_,built⟩ := plan.members.mp hit
   exact procedure (vocabulary plan.types) built
 
 end ViveProofs.CoreSyntax.Types.Intervals

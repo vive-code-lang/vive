@@ -145,14 +145,19 @@ pub fragment Add(place item, syntax worker=step)
   expand Both(item, worker)
 fragment Both(place dst, syntax f)
   dst = step(f(dst)?)?
+pub family Snap
+  fn keep(x:word):word => x
+  pub fn read(x:word):word => keep(x)?
 """)
-    (work / "bridge.vive").write_text("pub import provider (Add as Go)\n")
+    (work / "bridge.vive").write_text("pub import provider (Add as Go, Snap)\n")
     client = work / "client.vive"
     client.write_text("""import bridge (Go)
+namespace snap
+  instantiate bridge.Snap
 fn step(n:word) -> result:word
   return n +% 8
 pub fn score(n:word) -> answer:word
-  x := n
+  x := snap_read(n)?
   expand Go(x)
   expand Go(x, step)
   return x

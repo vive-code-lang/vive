@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unique
 import Vive.Compiler.CommandSource
+import Vive.Compiler.Entries
 import Vive.Compiler.Native
 import Vive.Compiler.Options
 
@@ -25,18 +26,19 @@ def ExportSelection.parse : List String → Core.Result (ExportSelection × List
     if entries.isEmpty then throw "expected at least one export"
     return (.pairs (← exportPairs entries),flags)
 
-/-- Discovery follows the defining module identity after implementation selection.
-    Native providers and generic signatures have no public host wrapper of their own. -/
-private def ExportSelection.resolve (selection : ExportSelection) (root : String) (graph : Core.Checked) :
+/-- Keep public spellings in the manifest even when several names select one worker. -/
+private def ExportSelection.resolve (selection : ExportSelection) (root : String)
+    (members : Source.Symbols) (graph : Core.Checked) :
     Core.Result ExportPairs := do
   match selection with
   | .pairs entries => return entries
   | .publicRoots stem =>
-    let entries := graph.procs.filterMap fun q =>
+    let names := Entries.publicNames members
+    let entries := graph.procs.flatMap fun q =>
       let d := q.decl
-      if d.origin == root && !d.isPrivate && d.params.isEmpty && !d.isMethod && d.nativeLeaf.isNone then
-        some (d.name, stem ++ d.name.replace "." "_")
-      else none
+      if d.params.isEmpty && !d.isMethod && d.nativeLeaf.isNone then
+        (names q).map fun name => (name, stem ++ name.replace "." "_")
+      else []
     if entries.isEmpty then throw s!"{root}: no public concrete procedures"
     return entries
 
@@ -53,11 +55,15 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let options ← readExportOptions flags
   let ⟨root,input⟩ ← CommandSource.capture path options.modules
   let graph ← IO.ofExcept (fromFiles input)
-  let entries ← IO.ofExcept (selection.resolve input.texts.head!.1 graph)
+  let file := input.texts.head!.1
+  let members := Entries.published input file
+  let entries ← IO.ofExcept (selection.resolve file members graph)
   let symbols := entries.map Prod.snd
   options.validate symbols
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
     options.optimizer options.workspaceRoots binding options.cBinding withInterface)
+  let emit : Exporter := fun name symbol placement => do
+    emit (← Entries.inFile graph file name members) symbol placement
   if !withInterface then return ⟨entries, emit, path, #[], false⟩
   let mut sources := input.sourcePaths ++ options.inputs
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then

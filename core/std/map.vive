@@ -8,9 +8,11 @@ pub import std.owned_map_storage (
   map_copy_or_insert as copy_or_insert, map_remove_ref as remove, map_remove_entry as remove_entry
 )
 pub import std.owned_map_core (
-  HashMapIter as Iter, HashMapDrain as Drain, MapDisjoint as Disjoint,
+  HashMapIter as Iter, HashMapIntoIter as IntoIter, HashMapDrain as Drain, MapDisjoint as Disjoint,
   map_is_empty as is_empty, map_contains as contains, map_release_empty as release_empty,
   map_scan_next as scan_next, map_iter as iter, map_iter_len as iter_len, map_iter_next as iter_next,
+  map_into_iter as into_iter, map_into_next as into_next,
+  map_into_len as into_len, map_into_release_empty as into_release_empty,
   map_drain as drain, map_drain_len as drain_len, map_drain_next as drain_next,
   map_drain_close as drain_close, map_drain_finish_empty as drain_finish_empty,
   map_get_disjoint_mut as disjoint, map_disjoint_close as restore

@@ -27,8 +27,8 @@ namespace byte_index
     pack index ..
 
 pub fragment ReadOrdinal
-  invoke word_digest hash placed either
-  invoke probe_by index.cells index.mask placed .. ?
+  invoke byte_index_word_digest hash placed either
+  invoke byte_index_probe_by index.cells index.mask placed .. ?
   selected = bucket.key
 
 signature ReadByte edit index:&ByteIndex<P> ..ByteSearch

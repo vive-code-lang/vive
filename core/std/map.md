@@ -243,7 +243,14 @@ using a word position, initialize the position to zero and call
 `scan_next(view,position,key,value)` until it refuses. Scan order depends on the
 table layout. [Shared iteration guide](borrowed-iteration.md)
 
-To transfer entries out, call `drain(map,held)`. Each successful
+To consume a map, call `table.into_iter(move map)?`. Each successful
+`invoke table.into_next iter key value ?` transfers both owners.
+`table.into_len(edit iter)?` counts unread pairs. `into_release_empty`
+consumes an exhausted iterator and returns a nonempty one on refusal. You
+can drop an iterator early if its contents permit disposal. The same
+operations on `std.set` transfer one key per step.
+
+To reuse the backing after transferring entries, call `drain(map,held)`. Each successful
 `drain_next(held,key,value)` gives you both owners. Choose the close that
 matches the remaining entries.
 
