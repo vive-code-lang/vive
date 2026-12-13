@@ -109,6 +109,6 @@ theorem situated (clean : seed.changes = [])
 theorem family (d : DeclarationFamily) (j : Nat) (env : Bindings) (pad : String) :
     (d.row j env pad).origin.file = some d.file ∧ (d.row j env pad).origin.number = d.firstLine + j := by
   unfold DeclarationFamily.row
-  exact origin {number := d.firstLine+j,file := some d.file} d.body[j]! d.indent env pad
+  exact origin {number := d.firstLine+j,file := some d.file} d.body[j]! _ env pad
 
 end ViveProofs.Diagnostics.Substitution

@@ -99,7 +99,10 @@ pub fn probe(n:word):word => forward(n)?
     provider.write_text("""pub family Shift(
   output, amount
 )
-  pub fn output(x:word):word => x +% amount
+  pub fn output(import:word):word
+    return (
+  import +%
+amount)
 pub fragment Finish(
   syntax value
 )
@@ -114,7 +117,7 @@ pub fn keep(x:word):word
   expand Finish(shifted(x)?)
 """)
     templates = json.loads(subprocess.check_output([BIN/'surfaceCompiler', 'signature', provider]))['templates']
-    assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 5}
+    assert {t['name']: t['declaration']['line'] for t in templates} == {'Shift': 1, 'Finish': 8}
     run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
     report = json.loads(subprocess.check_output([BIN/'vive', 'coverage', source, 'shifted']))
     entry, = report['exports']
@@ -125,11 +128,12 @@ pub fn keep(x:word):word
 static for (worker, # )
 amount) in Steps
   fn worker(x:word):word => x +% amount
-static for (name,
+namespace
+  static for (name,
 offset) in [
-  (keep, 1)
-]
-  pub fn name(x:word):word => two(x +% offset)?
+    (keep, 1)
+  ]
+    pub fn name(x:word):word => two(x +% offset)?
 """)
     run_cases(source, keep=[(7, 10), (2**64 - 1, 2)])
 

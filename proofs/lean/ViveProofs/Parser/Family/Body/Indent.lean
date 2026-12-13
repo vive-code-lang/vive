@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Body.Extent
 
-/-! The first content row fixes the removed prefix. Every other
-    content row must support that removal. An indentation error
+/-! The first content row fixes the removed prefix. Every logical
+    row must support that removal. An indentation error
     identifies the earliest row with a shorter prefix. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame.FamilyBody (content padding)
+open Vive.Surface.Frame.FamilyBody (content padding firstStart?)
 
 namespace Body
 
@@ -24,25 +24,18 @@ theorem leading_iff : rows.find? content = some row ↔ Leading rows row := by
     obtain ⟨_,miss⟩ := u.before j (Nat.zero_le _) lt
     simpa using miss
 
-def Fits (rows : Array String) (depth : Nat) := ∀ row ∈ rows, content row → depth ≤ padding row
+def Fits (rows : Array String) (width : Nat) :=
+  ∀ i (live : i < rows.size), depth rows 0 i = 0 → content rows[i] → width ≤ padding rows[i]
 
-def short (depth : Nat) (row : String) := content row && padding row < depth
+def short (width : Nat) (row : String) := content row && padding row < width
 
-theorem fits_iff : rows.findIdx? (short d) = none ↔ Fits rows d := by
-  simp [Array.findIdx?_eq_none_iff,short,Fits]
+theorem fits_iff : firstStart? rows (short d) = none ↔ Fits rows d := by
+  simp [first_none,At,short,Fits]
 
-def Deficit (rows : Array String) (depth at_ : Nat) := at_ < rows.size ∧ Until rows (short depth) 0 at_
+def Deficit (rows : Array String) (width at_ : Nat) :=
+  at_ < rows.size ∧ UntilStart rows (short width) 0 at_
 
-theorem deficit_iff : rows.findIdx? (short d) = some i ↔ Deficit rows d i := by
-  rw [Array.findIdx?_eq_some_iff_getElem]
-  constructor
-  · rintro ⟨live,bad,before_⟩
-    exact ⟨live,Nat.zero_le _,fun j _ lt => ⟨Nat.lt_trans lt live,before_ j lt⟩,fun _ => bad⟩
-  · rintro ⟨live,h⟩
-    refine ⟨live,h.ending live,?_⟩
-    intro j lt
-    obtain ⟨_,ok⟩ := h.before j (Nat.zero_le _) lt
-    exact ok
+theorem deficit_iff : firstStart? rows (short d) = some i ↔ Deficit rows d i := first_hit
 
 def Indent (rows : Array String) (depth : Nat) := (∃ row, Leading rows row ∧ depth = padding row) ∧ Fits rows depth
 

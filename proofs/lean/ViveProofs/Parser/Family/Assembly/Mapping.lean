@@ -53,10 +53,6 @@ theorem Mapping.end_ (h : Mapping row o out segs) (past : Nat) :
   have target : out.text.length = (segs.flatMap Segment.output).length := congrArg List.length h.output.symm
   rw [target,h.column,Diagnostics.Substitution.after,h.source]; rfl
 
-theorem template (h : Body lines first part) (live : i < part.rows.size) :
-    Vive.Surface.Frame.expandLine file o part.rows[i] part.indent env pad = .ok out ↔
-      Rendered file o part.rows[i] part.indent env pad out := rendered_iff (aligned h live)
-
 end Assembly
 
 end ViveProofs.Parser.Family

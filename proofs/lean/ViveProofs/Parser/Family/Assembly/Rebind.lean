@@ -64,28 +64,27 @@ def Symbolic (names : Array String) (row : String) :=
   ∃ ps, Plan "" {number:=1} row 0 (formals names) "" ps
 
 theorem Symbolic.fills (ok : Symbolic names row) (h : Supports names env) (distinct : names.toList.Nodup)
-    (aligned_ : Aligned row indent) (o : RowOrigin) (file pad : String) :
+    (o : RowOrigin) (file pad : String) :
     ∃ out, expandLine file o row indent env pad = .ok out ∧ Rendered file o row indent env pad out := by
   obtain ⟨_,plan⟩ := ok
   obtain ⟨parts,spec⟩ := plan.rebind (h.subsumes distinct) (dstOrigin:=o) (file:=file) (indent:=indent) (padding_:=pad)
   let reading : Rendered file o row indent env pad (parts.foldl Diagnostics.Substitution.emit ⟨"",o⟩) := ⟨parts,spec,rfl⟩
-  exact ⟨_,(rendered_iff aligned_).mpr reading,reading⟩
+  exact ⟨_,rendered_iff.mpr reading,reading⟩
 
 private theorem symbolic_iff :
     (expandLine "" {number:=1} row 0 (formals names) "").isOk ↔ Symbolic names row := by
-  have align : Aligned row 0 := fun _ => Nat.zero_le _
   constructor
   · intro ok
     cases e : expandLine "" {number:=1} row 0 (formals names) "" with
     | error => rw [e] at ok; cases ok
     | ok out =>
-      obtain ⟨parts,spec,_⟩ := (rendered_iff align).mp e
+      obtain ⟨parts,spec,_⟩ := rendered_iff.mp e
       exact ⟨parts,spec⟩
   · rintro ⟨parts,h⟩
     let seed : RowOrigin := {number:=1}
     let shape : Rendered "" seed row 0 (formals names) "" (parts.foldl Diagnostics.Substitution.emit ⟨"",seed⟩) :=
       ⟨parts,h,rfl⟩
-    rw [(rendered_iff align).mpr shape]
+    rw [rendered_iff.mpr shape]
     rfl
 
 instance : Decidable (Symbolic names text) := decidable_of_iff _ symbolic_iff

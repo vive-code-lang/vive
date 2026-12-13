@@ -22,7 +22,7 @@ def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Boo
 def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body mask true
 
 /-- Sibling blocks and copies of a table share one deindented view. -/
-def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map (·.drop body.indent)
+def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map fun row => row.drop (min body.indent (FamilyBody.padding row))
 
 def nested (path : String) (body : FamilyBody) (lines : Thunk (Array String))
     (first : Nat) (f : Family) : Except String StaticBlock := do

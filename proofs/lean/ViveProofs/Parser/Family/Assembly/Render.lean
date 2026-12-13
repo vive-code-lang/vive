@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Assembly.Prefix
+import ViveProofs.Parser.Family.Body.Rows
 import ViveProofs.Parser.Family.Assembly.Trace
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Parser.Total.Result
@@ -16,16 +17,21 @@ open Text (window)
 namespace Assembly
 
 def initial (origin : RowOrigin) (row : String) (indent : Nat) (pad : String) :=
-  (append ((ExpandedRow.mk "" origin).replace indent pad) ((spaces row).drop indent)).replace 2 "|"
+  (append ((ExpandedRow.mk "" origin).replace (min indent (spaces row).length) pad) ((spaces row).drop indent)).replace 2 "|"
 
 def column (row : String) := (spaces row).length + 3
 
-private theorem regular (src : PlainRow row) :
-    expandLine path origin row indent env pad = .ok ((plan row indent env pad origin.fragment).foldl emit ⟨"",origin⟩) := by
+theorem regular_eq (plain : PlainRow row) :
+    expandLine file o row indent env pad =
+      .ok (Vive.Surface.Frame.Substitution.instantiate o row (min indent (spaces row).length) env pad) := by
   unfold expandLine
   dsimp only
-  rw [plainRow_iff.mpr src]
-  simp only [Diagnostics.Substitution.instantiate_eq]; rfl
+  have width : row.toSubstring.trimLeft.startPos.byteIdx = (spaces row).length := Body.padding_eq row
+  rw [plainRow_iff.mpr plain,width]; rfl
+
+private theorem regular (src : PlainRow row) :
+    expandLine path origin row indent env pad = .ok ((plan row (min indent (spaces row).length) env pad origin.fragment).foldl emit ⟨"",origin⟩) := by
+  rw [regular_eq src,Diagnostics.Substitution.instantiate_eq]
 
 private theorem explicit (src : Payload row raw) :
     expandLine path origin row indent env pad =
@@ -41,7 +47,7 @@ private theorem explicit (src : Payload row raw) :
 inductive Outcome (file : String) (o : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) :
     Except String ExpandedRow → Prop
   | ordinary (plain : PlainRow row) :
-      Outcome file o row indent env pad (.ok ((plan row indent env pad o.fragment).foldl emit ⟨"",o⟩))
+      Outcome file o row indent env pad (.ok ((plan row (min indent (spaces row).length) env pad o.fragment).foldl emit ⟨"",o⟩))
   | assembly (payload : Payload row raw) (parts : Parts false file o.number env (column row) raw out) :
       Outcome file o row indent env pad (out.map (·.foldl emit (initial o row indent pad)))
 

@@ -14,7 +14,7 @@ open Vive.Surface.Frame.FamilyOutput (nested relativeRows)
 open Vive.Surface.Frame.FamilyBody (visible)
 open Vive.Core.Result (bind_ok)
 
-def relative (body : FamilyBody) := body.rows.map (·.drop body.indent)
+def relative (body : FamilyBody) := body.rows.map fun row => row.drop (min body.indent (FamilyBody.padding row))
 
 def relocate (body : FamilyBody) (b : StaticBlock) : StaticBlock :=
   let part := b.body

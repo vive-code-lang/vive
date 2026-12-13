@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Assembly.Render
-import ViveProofs.Parser.Family.Assembly.Aligned
 
 /-! The complete segment plan covers indentation, the interpolation
     marker and the lexical assembly payload. It reconstructs every
@@ -15,12 +14,12 @@ namespace Assembly
 def opening (row : String) (indent : Nat) (pad : String) : List Segment :=
   [⟨(spaces row).take indent,some pad⟩,⟨(spaces row).drop indent,none⟩,⟨mark,some "|"⟩]
 
-private theorem begin_ (h : indent ≤ (spaces row).length) :
+private theorem begin_ :
     (opening row indent pad).foldl emit ⟨"",o⟩ = initial o row indent pad := by
-  simp [opening,emit,initial,mark,Nat.min_eq_left h]
+  simp [opening,emit,initial,mark]
 
 inductive Plan (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) : List Segment → Prop
-  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row indent env pad origin.fragment)
+  | regular (plain : PlainRow row) : Plan file origin row indent env pad (plan row (min indent (spaces row).length) env pad origin.fragment)
   | interpolated (payload : Payload row raw) (parts : Parts false file origin.number env (column row) raw (.ok ps)) :
       Plan file origin row indent env pad (opening row indent pad ++ ps)
 
@@ -34,7 +33,7 @@ theorem Plan.source (h : Plan file origin row indent env pad p) : p.flatMap Segm
 def Rendered (file : String) (origin : RowOrigin) (row : String) (indent : Nat) (env : Bindings) (pad : String) (out : ExpandedRow) :=
   ∃ p, Plan file origin row indent env pad p ∧ out = p.foldl emit ⟨"",origin⟩
 
-theorem rendered_iff (aligned_ : Aligned row indent) :
+theorem rendered_iff :
     expandLine file origin row indent env pad = .ok out ↔ Rendered file origin row indent env pad out := by
   rw [expandLine_iff]
   constructor
@@ -47,13 +46,13 @@ theorem rendered_iff (aligned_ : Aligned row indent) :
       | error _ => contradiction
       | ok segs =>
         refine ⟨_,.interpolated payload trace,?_⟩
-        rw [List.foldl_append,begin_ (aligned_ payload.pipe)]
+        rw [List.foldl_append,begin_]
         exact Except.ok.inj ok
   · rintro ⟨segs,h,rfl⟩
     cases h with
     | regular plain => exact .ordinary plain
     | interpolated payload trace =>
-      rw [List.foldl_append,begin_ (aligned_ payload.pipe)]
+      rw [List.foldl_append,begin_]
       exact .assembly payload trace
 
 theorem origin (h : expandLine file o row indent env pad = .ok out) :

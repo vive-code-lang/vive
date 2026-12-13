@@ -59,10 +59,7 @@ theorem Emits.mapping {p : Pick u} (h : Emits p pad (.ok r)) :
   split at h
   · obtain ⟨_,_,mapped⟩ := h.mapping
     exact ⟨_,mapped⟩
-  · have aligned_ : Assembly.Aligned u.family.body[p.slot.val]! p.indent := by
-      intro _
-      simpa only [Assembly.spaces,Body.padding_eq] using p.fits
-    obtain ⟨_,_,mapped⟩ := ((Assembly.rendered_iff aligned_).mp (Assembly.expandLine_iff.mpr h)).mapping
+  · obtain ⟨_,_,mapped⟩ := (Assembly.rendered_iff.mp (Assembly.expandLine_iff.mpr h)).mapping
     exact ⟨_,mapped.authored⟩
 
 inductive Written (u : Use) (pad : String) : List (Pick u) → List ExpandedRow → Prop where

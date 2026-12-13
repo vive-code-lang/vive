@@ -81,9 +81,9 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
     (bindings : Bindings) (pad := "") : Except String ExpandedRow := do
   let body := row.toSubstring.trimLeft
   let some asm := body.dropPrefix? "|>".toSubstring
-    | return Substitution.instantiate origin row indent bindings pad
+    | return Substitution.instantiate origin row (min indent body.startPos.byteIdx) bindings pad
   let spaces := row.extract 0 body.startPos
-  let start := (ExpandedRow.mk "" origin).replace indent pad
+  let start := (ExpandedRow.mk "" origin).replace (min indent spaces.length) pad
   let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
@@ -93,7 +93,7 @@ def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bi
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
   Substitution.instantiate {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
+    family.body[j]! (min family.indent (FamilyBody.padding family.body[j]!)) bindings indentation
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file, statement? := family.statement?,

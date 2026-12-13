@@ -87,7 +87,7 @@ private theorem result (path lines first) : Outcome path lines first (FamilyBody
   | some line =>
     have head := leading_iff.mp got
     dsimp only
-    cases pos : (lines.extract first (limit lines first)).findIdx? (fun row => content row && padding row < padding line) with
+    cases pos : FamilyBody.firstStart? (lines.extract first (limit lines first)) (fun row => content row && padding row < padding line) with
     | some j => exact .uneven bound head (deficit_iff.mp pos)
     | none => exact .ok ⟨rfl,bound,⟨⟨line,head,rfl⟩,fits_iff.mp pos⟩,rfl⟩
 

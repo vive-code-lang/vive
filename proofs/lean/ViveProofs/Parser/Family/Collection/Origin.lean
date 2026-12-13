@@ -63,16 +63,15 @@ theorem Origin.body (h : Origin path source key d) :
 
 theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
     ∃ original, (source.splitOn "\n")[d.firstLine+j-1]? = some original ∧ d.body[j].length = original.length ∧
-      Assembly.Aligned d.body[j] d.indent ∧ ¬Forbidden (d.body[j].toList.drop d.indent) := by
+      (Body.depth d.body 0 j = 0 → ¬Forbidden (d.body[j].toList.drop d.indent)) := by
   obtain ⟨lines,part,input,region,body,depth,clean⟩ := h.body
   have at_ : j < part.rows.size := by rwa [body]
   obtain ⟨row,idx,eq⟩ := region.authored input at_
-  have enough := Assembly.aligned region at_
-  have ok := clean.member (Array.getElem_mem at_)
+  have ok := clean j at_
   have positive := h.parameters.2.1
   rw [show d.firstLine+j-1 = d.firstLine-1+j by omega]
-  simp only [body,depth] at eq enough ok
-  exact ⟨row,idx,eq,enough,ok⟩
+  simp only [body,depth] at eq ok
+  exact ⟨row,idx,eq,fun start => (ok start).1⟩
 
 def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {}) : RowOrigin :=
   {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?,
@@ -85,10 +84,9 @@ def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalK
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
     d.expandRow j env pad keys frames which = .ok out ↔ Assembly.Rendered path (callSite d j keys env frames which) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1
-  obtain ⟨_,_,_,aligned,_⟩ := h.member live
   unfold DeclarationFamily.expandRow
   rw [getElem!_pos d.body j live,←file]
-  exact Assembly.rendered_iff aligned
+  exact Assembly.rendered_iff
 
 end Collection
 

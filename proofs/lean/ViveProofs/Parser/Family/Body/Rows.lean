@@ -43,9 +43,9 @@ private theorem padding_pos {row : String} (space : row.front.isWhitespace) : 0 
       simp [space]
 
 theorem positive (h : Body lines first b) : 0 < b.indent := by
-  obtain ⟨_,cut,⟨⟨_,⟨i,live,u,rfl⟩,depth⟩,_⟩,_⟩ := h
+  obtain ⟨_,cut,⟨⟨_,⟨i,live,u,rfl⟩,width⟩,_⟩,_⟩ := h
   have has := u.ending live
-  rw [depth]
+  rw [width]
   have size := live
   rw [Array.size_extract] at size
   obtain ⟨_,inside⟩ := cut.before (first+i) (by omega) (by omega)
@@ -54,7 +54,13 @@ theorem positive (h : Body lines first b) : 0 < b.indent := by
   simp only [content,Bool.and_eq_true,Bool.not_eq_true'] at has
   by_cases space : lines[first+i].front.isWhitespace
   · exact space
-  exact (inside ⟨by simp [margin,space,has.1],by simp [has.2]⟩).elim
+  have zero : depth lines first (first+i) = 0 := by
+    rw [depth_trivia (Nat.le_refl first) (by omega) ?_,initial]
+    intro j lo hi
+    obtain ⟨h,miss⟩ := u.before (j-first) (by omega) (by omega)
+    have live : j < lines.size := by omega
+    exact ⟨live,by simpa [Array.getElem_extract,show first+(j-first)=j by omega] using miss⟩
+  exact (inside ⟨zero,by simp [margin,space,has.1],by simp [has.2]⟩).elim
 
 theorem visible_length (row : String) : (visible indent row).length = row.length := by
   unfold visible
@@ -71,14 +77,14 @@ theorem keep (has : content row) : visible indent row = row := by
 
 theorem member (h : Body lines first b) (at_ : i < b.rows.size) :
     ∃ live : first+i < lines.size, b.rows[i] = visible b.indent lines[first+i] ∧
-      b.rows[i].length = lines[first+i].length ∧ (content lines[first+i] → b.indent ≤ padding lines[first+i]) := by
+      b.rows[i].length = lines[first+i].length ∧ (depth (lines.extract first b.stop) 0 i = 0 → content lines[first+i] → b.indent ≤ padding lines[first+i]) := by
   have range := h.bounds
   have count := h.size
   have sub : i < (lines.extract first b.stop).size := by simp; omega
   have live : first+i < lines.size := by omega
   have pos : b.rows[i] = visible b.indent lines[first+i] := by simp [h.2.2.2]
   refine ⟨live,pos,by rw [pos,visible_length],?_⟩
-  have aligned := h.2.2.1.2 _ (Array.getElem_mem sub)
+  have aligned := h.2.2.1.2 _ sub
   simpa using aligned
 
 theorem authored (source : Input text lines) (h : Body lines first b) (at_ : i < b.rows.size) :

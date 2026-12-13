@@ -11,6 +11,8 @@ open Diagnostics.Substitution (Segment fold_text)
 
 namespace Assembly
 
+def Pipe (row : String) := ∃ tail, row.toList.dropWhile Char.isWhitespace = '|' :: tail
+
 private theorem white (row : String) (n : Nat) : ∀ c ∈ (spaces row).drop n, c.isWhitespace := by
   intro c mem
   exact List.all_eq_true.mp List.all_takeWhile _ (List.mem_of_mem_drop mem)
@@ -27,18 +29,15 @@ theorem Pipe.drop (src : Pipe row) (within : indent ≤ (spaces row).length) : P
 theorem pipe_iff (row : String) : row.trimLeft.startsWith "|" ↔ Pipe row := by
   rw [Text.startsWith_iff,Text.trimLeft]; rfl
 
-theorem regular_eq (plain : PlainRow row) :
-    expandLine file o row indent env pad = .ok (instantiate o row indent env pad) := by
-  unfold expandLine
-  dsimp only
-  rw [plainRow_iff.mpr plain]; rfl
-
 def literal (origin : RowOrigin) (line : String) (indent : Nat) (pad : String) : ExpandedRow :=
   { (ExpandedRow.mk "" origin).replace indent pad with text := pad ++ line.drop indent }
 
-theorem raw (h : Pipe row) (plain : PlainRow row) (indent_ : Aligned row n) :
-    expandLine file o row n env pad = .ok (literal o row n pad) := by
-  have bound := indent_ h
+theorem raw (h : Pipe row) (plain : PlainRow row) :
+    expandLine file o row indent env pad = .ok (literal o row (min indent (spaces row).length) pad) := by
+  rw [regular_eq plain]
+  let n := min indent (spaces row).length
+  change Except.ok (instantiate o row n env pad) = .ok (literal o row n pad)
+  have bound : n ≤ (spaces row).length := Nat.min_le_right ..
   have extent := congrArg List.length (List.takeWhile_append_dropWhile (p:=Char.isWhitespace) (l:=row.toList))
   rw [List.length_append] at extent
   change n ≤ (row.toList.takeWhile Char.isWhitespace).length at bound
@@ -48,7 +47,7 @@ theorem raw (h : Pipe row) (plain : PlainRow row) (indent_ : Aligned row n) :
     change (row.data.takeWhile _).length + _ = row.data.length at extent
     change n ≤ (row.data.takeWhile _).length at bound
     omega
-  rw [regular_eq plain,instantiate,if_pos ((pipe_iff _).mpr (h.drop bound)),removed]
+  rw [instantiate,if_pos ((pipe_iff _).mpr (h.drop bound)),removed]
   rfl
 
 theorem marked (payload : Payload row input) (read : expandLine file o row n env "" = .ok r) : Pipe r.text := by

@@ -4,10 +4,8 @@ import Vive.Surface.Frame.Family.Header
 import Vive.Source.Comments
 import Vive.Source.AssemblyText
 
-/-! A declaration template extends to the next declaration at the
-    left margin. Its first content row sets the indentation removed
-    from every member. Physical ordinals include all intervening
-    blank and comment rows. -/
+/-! The first content row sets the template margin. Within parentheses
+    any indentation is legal. Keep physical ordinals for all rows. -/
 namespace Vive.Surface.Frame
 
 structure FamilyBody where
@@ -33,37 +31,58 @@ def margin (line : String) := !line.front.isWhitespace && !line.toSubstring.trim
     first non-space, so counting indentation never copies the rest of the row. -/
 def padding (line : String) := Source.AssemblyText.width line.toSubstring
 
-@[specialize] def next (lines : Array String) (p : String → Bool) (i : Nat) : Nat :=
+def after (line : String) (depth : Nat) :=
+  if content line then Source.Rows.nesting line.toSubstring depth else depth
+
+@[specialize] def seek (lines : Array String) (p : String → Bool) (step : String → Nat → Nat)
+    (i depth : Nat) : Nat :=
   if h : i < lines.size then
-    if p lines[i] then i else next lines p (i+1)
+    if depth == 0 && p lines[i] then i else seek lines p step (i+1) (step lines[i] depth)
   else i
 termination_by lines.size - i
 
-theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ next lines p i := by
-  rw [next]
+private theorem seek_ge (lines : Array String) (p : String → Bool) (step : String → Nat → Nat)
+    (i d : Nat) : i ≤ seek lines p step i d := by
+  rw [seek]
   split
   · split
     · exact Nat.le_refl _
-    · exact Nat.le_trans (by omega) (next_ge lines p (i+1))
+    · exact Nat.le_trans (by omega) (seek_ge lines p step (i+1) _)
   · exact Nat.le_refl _
 termination_by lines.size - i
+
+@[inline] def next (lines : Array String) (p : String → Bool) (i : Nat) :=
+  seek lines p (fun _ _ => 0) i 0
+
+theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ next lines p i := seek_ge ..
+
+/-- Only the starting rows of logical groups are indentation boundaries. -/
+@[inline] def nextStart (lines : Array String) (p : String → Bool) (i : Nat) (depth := 0) :=
+  seek lines p after i depth
 
 /-- An unindented note belongs to the template when its next content
     line is indented. Trailing notes remain at their own module sites. -/
 def limit (lines : Array String) (first : Nat) : Nat :=
-  let stop := next lines margin first
+  let stop := nextStart lines margin first
   if _h : stop < lines.size then
     if note lines[stop] then
       let resume := next lines content (stop+1)
-      if lines[resume]?.any (·.front.isWhitespace) then limit lines (resume+1) else stop
+      if lines[resume]?.any (·.front.isWhitespace) then limit lines resume else stop
     else stop
   else stop
 termination_by lines.size - first
 decreasing_by
-  have := next_ge lines margin first
-  have := next_ge lines content (next lines margin first + 1)
+  have bound : first ≤ nextStart lines margin first := seek_ge ..
+  have := next_ge lines content (nextStart lines margin first + 1)
   dsimp [stop] at _h
   omega
+
+/-- When no row matches, the validator can skip tracking parentheses. -/
+@[specialize] def firstStart? (lines : Array String) (p : String → Bool) : Option Nat :=
+  if lines.any p then
+    let n := nextStart lines p 0
+    if n < lines.size then some n else none
+  else none
 
 /-- Deindentation may truncate a note's marker or move a Surface
     comment to the left margin of emitted Core. Keep its width. -/
@@ -80,7 +99,7 @@ def read (path : String) (lines : Array String) (first : Nat) : Except String Fa
   let some initial := rows.find? content
     | failAt path (Site.atPosition (first+1) 1) "S_SYNTAX" "empty declaration family"
   let indent := padding initial
-  if let some j := rows.findIdx? (fun line => content line && padding line < indent) then
+  if let some j := firstStart? rows (fun line => content line && padding line < indent) then
     failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation"
   return make first stop indent (rows.map (visible indent))
 

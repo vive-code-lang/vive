@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Authorship.Aligned
+import ViveProofs.Parser.Family.Composed.Block
 import ViveProofs.Parser.Family.Authorship.Template
 import ViveProofs.Parser.Family.Composed.Emission
 
@@ -15,25 +15,23 @@ open CoreSyntax.Comments (Input)
 open Composed (line Task Piece Child)
 
 def Captured (src : String) (body : FamilyBody) :=
-  Padded body ∧ ∀ j, (live : j < body.rows.size) → ∃ raw, Field src (line body j) raw ∧ raw.length = body.rows[j].length
+  ∀ j, (live : j < body.rows.size) → ∃ raw, Field src (line body j) raw ∧ raw.length = body.rows[j].length
 
 private theorem region (part : Body lines first body) (input : Input src lines) : Captured src body := by
   have := part.1
   subst first
-  refine ⟨fun _ live => Assembly.aligned part live,?_⟩
   intro j live
   obtain ⟨raw,pos,len⟩ := part.authored input live
   exact ⟨raw,⟨Nat.zero_lt_succ _,pos⟩,len.symm⟩
 
 theorem Captured.site (h : Captured text body) (live : i < body.rows.size) : Site text (line body i) := by
-  obtain ⟨raw,pos,_⟩ := h.2 i live; exact ⟨raw,pos⟩
+  obtain ⟨raw,pos,_⟩ := h i live; exact ⟨raw,pos⟩
 
 theorem Captured.nested (h : Captured text body) (child : Child body first f b) :
     Captured text b.body := by
-  refine ⟨padded child h.1,?_⟩
   intro j inside
   obtain ⟨at_,eq⟩ := child.member inside
-  obtain ⟨raw,pos,len⟩ := h.2 _ at_
+  obtain ⟨raw,pos,len⟩ := h _ at_
   have hi := child.bounds
   have loc : line body (b.body.first-body.first+j) = line b.body j := by unfold line; omega
   exact ⟨raw,loc ▸ pos,by rw [eq,Body.visible_length,len]⟩
@@ -42,8 +40,8 @@ theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy
     Output.Located text body.rows[i] {number:=line body i} r := by
   have eq := Assembly.expandLine_iff.mpr copy
   rw [getElem!_pos body.rows i live] at eq
-  obtain ⟨segs,_,map⟩ := ((Assembly.rendered_iff (h.1 i live)).mp eq).mapping
-  obtain ⟨raw,pos,width⟩ := h.2 _ live
+  obtain ⟨segs,_,map⟩ := (Assembly.rendered_iff.mp eq).mapping
+  obtain ⟨raw,pos,width⟩ := h _ live
   exact ⟨raw,segs,pos.2,width,copy.origin.2,copy.origin.1,map.authored⟩
 
 def template : Task → FamilyBody
@@ -93,7 +91,7 @@ private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,te
     intro j live
     have same : body.first+i+1+j = line body (i+j) := by unfold line; omega
     rw [same]
-    exact source.2 _ live
+    exact source _ live
   | emit live _ _ one _ rest => exact (written source live one).append (rest source)
   | local_ _ _ _ rest => exact rest source
   | @nest i body _ _ _ _ _ _ before _ _ live _ child _ opening _ _ inner rest =>
@@ -113,7 +111,7 @@ private theorem trace (h : Composed.Trace r task rows) (home : (r.writer.path,te
 private theorem templateSource (h : Collection.Origin d.file text key d) : Captured text (Composed.definition d) := by
   obtain ⟨_,part,input,body,rows,depth,_⟩ := h.body
   have found := region body input
-  simpa only [Captured,Padded,line,Composed.definition,rows,depth,body.1] using found
+  simpa only [Captured,line,Composed.definition,rows,depth,body.1] using found
 
 theorem repeated (h : Composed.Expanded codes u n rows) (defs : Scope texts fs) (found : Declared.Present fs u.name u.family)
     (home : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by

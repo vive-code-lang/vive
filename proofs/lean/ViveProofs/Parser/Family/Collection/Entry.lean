@@ -74,47 +74,18 @@ def Forbidden (raw : List Char) :=
 theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
   simp only [misplaced,Forbidden,Bool.or_eq_true,Directive.starts_row,Directive.defines_row,Directive.Defines,Directive.applies_row,or_assoc]
 
-def Allowed (indent : Nat) : List String → Prop
-  | [] => True
-  | s::rows =>
-    let row := (s.drop indent).toSubstring
-    ¬Forbidden (s.toList.drop indent) ∧ ¬Vive.Source.fileGroupDirective row ∧
-    Allowed indent rows
+def Clean (b : FamilyBody) :=
+  ∀ i (live : i < b.rows.size), Body.depth b.rows 0 i = 0 →
+    ¬Forbidden (b.rows[i].toList.drop b.indent) ∧ ¬Vive.Source.fileGroupDirective (b.rows[i].drop b.indent).toSubstring
 
-def Clean (b : FamilyBody) := Allowed b.indent b.rows.toList
-
-private theorem remaining (b : FamilyBody) (j : Nat) :
-    misplacedAt? b j = none ↔ Allowed b.indent (b.rows.toList.drop j) := by
-  rw [misplacedAt?]
-  by_cases live : j < b.rows.size
-  · rw [dif_pos live,List.drop_eq_getElem_cons (by simpa using live),Array.getElem_toList live,Allowed]
-    have cut : (b.rows[j].drop b.indent).toList = b.rows[j].toList.drop b.indent := Text.drop_eq ..
-    rw [←cut,←misplaced_iff,←remaining b (j+1)]
-    dsimp only
-    cases misplaced (b.rows[j].drop b.indent) <;>
-      cases Vive.Source.fileGroupDirective (b.rows[j].drop b.indent).toSubstring <;> simp
-  · rw [dif_neg live,List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt live)]
-    simp [Allowed]
-termination_by b.rows.size - j
-
-theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b :=
-  remaining b 0
+theorem clean_iff {b : FamilyBody} : misplacedAt? b = none ↔ Clean b := by
+  have cut (row : String) : (row.drop b.indent).toList = row.toList.drop b.indent := Text.drop_eq ..
+  simp only [misplacedAt?,Body.first_none,Body.At,Clean,Bool.or_eq_true,not_and,not_or,misplaced_iff,cut]
 
 theorem validate_iff : Vive.Surface.Frame.Collection.validate path b = .ok () ↔ Clean b := by
   rw [←clean_iff]
   unfold Vive.Surface.Frame.Collection.validate
   cases misplacedAt? b <;> simp [Vive.Surface.failAt,pure,Except.pure]
-
-theorem Clean.member (h : Clean b) (mem : row ∈ b.rows) : ¬Forbidden (row.toList.drop b.indent) := by
-  have go {rows} (ok : Allowed b.indent rows) (here : row ∈ rows) :
-      ¬Forbidden (row.toList.drop b.indent) := by
-    induction rows with
-    | nil => simp at here
-    | cons _ rest ih =>
-      rcases List.mem_cons.mp here with rfl | tail
-      · exact ok.1
-      · exact ih ok.2.2 tail
-  exact go h (Array.mem_toList.mpr mem)
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size

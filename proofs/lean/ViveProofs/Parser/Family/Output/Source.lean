@@ -25,7 +25,7 @@ theorem NamedRow.located (h : NamedRow use pad which i out) (source : Origin pat
 theorem SelectedRow.located (h : SelectedRow file b vs j out) (region : Block file lines start b)
     (input : Input text lines) (live : j < b.body.rows.size) :
     Located text b.body.rows[j] {number:=b.body.first+j+1} out := by
-  obtain ⟨ps,_,mapped⟩ := (h.plan region live).mapping
+  obtain ⟨ps,_,mapped⟩ := (h.plan live).mapping
   obtain ⟨_,_,_,body⟩ := region
   obtain ⟨raw,hit,width⟩ := body.authored input live
   exact ⟨raw,ps,hit,width.symm,h.origin.2,h.origin.1,mapped.authored⟩

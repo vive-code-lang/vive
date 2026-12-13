@@ -35,12 +35,11 @@ theorem NamedRow.origin (h : NamedRow use pad which i out) :
     out.origin.file = some use.family.file ∧ out.origin.number = use.family.firstLine+i :=
   Assembly.origin ((named_row ..).mpr h)
 
-theorem SelectedRow.plan (h : SelectedRow path b vs i out) (body : Block path lines first b) (live : i < b.body.rows.size) :
+theorem SelectedRow.plan (h : SelectedRow path b vs i out) (live : i < b.body.rows.size) :
     Assembly.Rendered path {number:=b.body.first+i+1, caller:=(environment b.family.names vs)} b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" out := by
-  obtain ⟨_,_,_,part⟩ := body
   unfold SelectedRow at h
   rw [getElem!_pos b.body.rows i live] at h
-  exact (Assembly.template part live).mp (Assembly.expandLine_iff.mpr h)
+  exact Assembly.rendered_iff.mp (Assembly.expandLine_iff.mpr h)
 
 theorem NamedRow.plan (h : NamedRow use pad which i out) (source : Origin path file key use.family) (live : i < use.family.body.size) :
     Assembly.Rendered path (Collection.callSite use.family i use.keys use.bindings use.privateRoots which) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad out :=

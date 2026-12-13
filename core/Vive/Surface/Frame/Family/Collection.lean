@@ -130,13 +130,10 @@ def misplaced (line : String) :=
   let row := line.toSubstring
   FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row
 
-def misplacedAt? (body : FamilyBody) (j := 0) : Option Nat :=
-  if h : j < body.rows.size then
-    let row := body.rows[j].drop body.indent
-    if misplaced row || Source.fileGroupDirective row.toSubstring then some j
-    else misplacedAt? body (j+1)
-  else none
-termination_by body.rows.size - j
+def misplacedAt? (body : FamilyBody) : Option Nat :=
+  FamilyBody.firstStart? body.rows fun line =>
+    let row := line.drop body.indent
+    misplaced row || Source.fileGroupDirective row.toSubstring
 
 def bodyMarker (line : String) : Bool :=
   if let some tail := line.toSubstring.trimLeft.dropPrefix? "..body".toSubstring then
