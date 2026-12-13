@@ -93,13 +93,13 @@ def _group_types(src, names, types, end, pad):
     src.replace(end, end, copies)
 
 
-def _initializers(src, rows):
+def initializers(src, statements):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
     for offset, groups in src.trace("initializers"):
         head = indices.get(offset)
         if head is None or src.tokens[head].text != "let":
             continue  # A fragment capture has no authored declaration.
-        pad = src.text[src.offset(src.position(offset)[0]):offset]
+        pad = "" if src.braced else src.text[src.offset(src.position(offset)[0]):offset]
         if len(groups) > 1 and pad.strip():
             src.review(offset, "split the local initializers inside this statement")
             continue
@@ -123,7 +123,7 @@ def _initializers(src, rows):
                 src.replace(src.tokens[eq].start, src.tokens[eq].end, ":=")
             previous = initialized
 
-    for ts in rows.values():
+    for ts in statements:
         words = [t.text for t in ts]
         if words[0] not in ("let", "using"):
             continue
@@ -143,7 +143,7 @@ def rewrite(src):
     rows = defaultdict(list)
     for token in src.tokens:
         rows[token.line].append(token)
-    _initializers(src, rows)
+    initializers(src, rows.values())
     calls = {src.position(offset)[0] for offset, _ in src.trace("tuple_calls")}
     groups = defaultdict(set)
     locations = defaultdict(set)

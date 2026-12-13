@@ -1,7 +1,14 @@
 """Keep draft frame operands and their nested edits while changing block layout."""
 import re
+from itertools import groupby
 
 from . import interfaces
+
+
+def statements(tokens):
+    for boundary, row in groupby(tokens, lambda t: t.text in (";", "{", "}")):
+        if not boundary:
+            yield list(row)
 
 
 def declarations(tokens):
@@ -81,7 +88,6 @@ def _layout(render, ts, header, vacant, interface):
             text = part.strip()
             if not text:
                 continue
-            text = re.sub(r"^let\s+([^=]+?)\s*=(?![=>])\s*", r"\1 := ", text, count=1)
             emit(text)
             if not text.startswith(("//", "/*", "#")):
                 last_open = None

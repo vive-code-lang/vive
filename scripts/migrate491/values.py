@@ -2,7 +2,7 @@
 import re
 from collections import defaultdict
 
-from . import braced, providers
+from . import assignments, braced, providers
 from .providers import Review
 
 
@@ -374,6 +374,7 @@ class Function:
 def rewrite(src):
     if not src.braced:
         return
+    assignments.initializers(src, braced.statements(src.tokens))
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)

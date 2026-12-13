@@ -20,5 +20,6 @@ missing:
 }
 
 pub fn main() -> value:word {
-    return probe(0)? + probe(3)?;
+    let first:word = 0, last:word = first + 3;
+    return probe(first)? + probe(last)?;
 }
