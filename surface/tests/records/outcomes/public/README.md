@@ -1,4 +1,20 @@
-# Closed public Source contracts for record-bearing outcomes
+# Match a record result across modules
+
+[The caller](observe.vive) imports two ways to return a pair from
+[the producer](messages.vive). `bridge` maps the successful case of
+`Result<Pair,Code>` to a scalar and preserves the error code. `named`
+matches each case of `Reply`. The caller can replace a value after
+saving a copy.
+
+Run `python3 -m unittest surface.tests.component.test_public_record_outcomes`
+to replay the [12 imported calls](CASES.json) and
+[four scalar projections](informed/CASES.json). The test compares typed
+Reference results with the C pointer and value interfaces. A checked
+narrowing failure returns `err` and leaves pointer outputs untouched.
+
+## Original qualification
+
+The following results and restrictions apply to the recorded revisions.
 
 Root adopts the [contract](CONTRACT.md) and freezes [literal cases](CASES.json)
 before implementation. Public record/sum/domain dependencies close transitively;
