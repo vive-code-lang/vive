@@ -3,23 +3,24 @@ import Vive.Core.Reference.Library.WordDeque.Ends
 import Vive.Core.Reference.Library.WordDeque.Hole.Width
 
 /-! An image with a hole at logical position k encodes the same
-    words on either side. Moving an adjacent word into the hole
+    residents on either side. Moving a neighbor into the hole
     advances the vacancy while preserving that logical sequence. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 def adjacent (a b : Nat) := a+1=b ∨ b+1=a
 
 namespace Ring
-variable {v : Ring}
-def entry (v : Ring) (k i : Nat) := if k = i then none else if i < k then v.items[i]? else v.items[i-1]?
-def hole (v : Ring) (k : Nat) : Image := ⟨v.cap,v.len,fun p => v.entry k (v.offset p)⟩
+variable {v : Ring α}
+def entry (v : Ring α) (k i : Nat) := if k = i then none else if i < k then v.items[i]? else v.items[i-1]?
+def hole (v : Ring α) (k : Nat) : Image α := ⟨v.cap,v.len,fun p => v.entry k (v.offset p)⟩
 
 theorem Valid.hole_read (h : v.Valid) (i : Nat) (lt : p < v.cap) : (v.hole i).cell (v.pos p) = v.entry i p := by
   simp [hole,h.index lt]
 theorem Valid.vacancy_at (h : v.Valid) (lt : k < v.cap) : (v.hole k).cell (v.pos k) = none := by
   rw [h.hole_read _ lt,entry,if_pos rfl]
 
-theorem neighbor (v : Ring) (edge : adjacent a b) : v.entry a b = v.items[min a b]? := by
+theorem neighbor (v : Ring α) (edge : adjacent a b) : v.entry a b = v.items[min a b]? := by
   rcases edge with rfl | rfl <;> simp [entry]; omega
 
 theorem Valid.neighbor_live (h : v.Valid) (spare : v.len < v.cap) (a : i ≤ v.len) (b : j ≤ v.len)
@@ -27,7 +28,7 @@ theorem Valid.neighbor_live (h : v.Valid) (spare : v.len < v.cap) (a : i ≤ v.l
   rw [h.hole_read _ (by omega),neighbor _ adj]
   apply get_eq; unfold adjacent at adj; omega
 
-theorem hole_eq_spread (v : Ring) (k) : v.hole k = v.spread 1 k := by
+theorem hole_eq_spread (v : Ring α) (k) : v.hole k = v.spread 1 k := by
   apply congrArg (Image.mk v.cap v.len)
   funext i
   change v.entry k (v.offset i) = v.spaced 1 k (v.offset i)
@@ -45,10 +46,10 @@ theorem Valid.moving_hole (h : v.Valid) (a : i < v.cap) (b : j < v.cap) (adj : a
   · exact h.gap_right (Nat.zero_lt_one) b
   · exact h.gap_left (Nat.zero_lt_one) a
 
-def insert (v : Ring) (i : Nat) (x : UInt64) := {v with items := v.items.insertIdx i x}
-def erase (v : Ring) (i : Nat) := {v with items := v.items.eraseIdx i}
-@[simp] theorem insert_cap (v : Ring) (i x) : (v.insert i x).cap = v.cap := rfl
-@[simp] theorem erase_cap (v : Ring) (i) : (v.erase i).cap = v.cap := rfl
+def insert (v : Ring α) (i : Nat) (x : α) := {v with items := v.items.insertIdx i x}
+def erase (v : Ring α) (i : Nat) := {v with items := v.items.eraseIdx i}
+@[simp] theorem insert_cap (v : Ring α) (i x) : (v.insert i x).cap = v.cap := rfl
+@[simp] theorem erase_cap (v : Ring α) (i) : (v.erase i).cap = v.cap := rfl
 theorem insert_len (h : i ≤ v.len) : (v.insert i x).len = v.len+1 := by
   change i ≤ v.items.length at h
   exact List.length_insertIdx_of_le_length h x

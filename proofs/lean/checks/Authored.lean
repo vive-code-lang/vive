@@ -7,7 +7,8 @@ import ViveProofs.Libraries.Resident.Cached.Capture
 open ViveProofs.Libraries.Authored
 
 private def libraries : List String :=
-  ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "vector_resize", "fixed_rows", "deque_iter_mut", "deque_mut_slices",
+  ["byte_io", "byte_copy", "byte_plane", "vector_transfer", "vector_resize", "fixed_rows",
+   "deque_storage", "deque_iter_mut", "deque_mut_slices",
    "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
    "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "slice_clone",
    "compaction", "vector_retain", "slice_fill", "utf16_unit", "utf8_scalar", "byte_buffer",
@@ -66,12 +67,6 @@ run_cmd
                     ("vector_fill_reserved",.word),("vector_fill_reserved",pair)] do
     let req ← IO.ofExcept (lib.query name [ty])
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
-    discard <| IO.ofExcept (model.certify req)
-
-  let ring ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/deque_storage.vive"))
-  for name in ["deque_reserve","deque_reserve_exact"] do
-    let req ← IO.ofExcept (ring.query name [.owner])
-    let some model := chooseRule ring.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
   let growth ← IO.ofExcept (discover (← Vive.Source.load "../../core/std/sequence_resize.vive"))

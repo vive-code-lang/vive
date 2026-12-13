@@ -2,31 +2,33 @@
 import Vive.Core.Reference.Library.WordDeque.Hole.Reader
 import Vive.Core.Reference.Library.WordDeque.Metrics
 
-/-! After extracting an indexed word, move its vacancy to the
+/-! After extracting an indexed resident, move its vacancy to the
     nearer end. Choosing the front advances the head by one. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Remove
 open Adapter
 
-def index (r : Request) := r.a.toNat
-def bucket (r : Request) := r.deq.pos (index r)
-def active (r : Request) := index r < r.deq.len
-instance (r : Request) : Decidable (active r) := inferInstanceAs (Decidable (_ < _))
-def remaining (r : Request) := r.deq.len-index r-1
-def side (r : Request) := if remaining r < index r then Side.back else .front
-def units (r : Request) := if side r = .back then remaining r else index r
-theorem count (r : Request) : units r = min (index r) (remaining r) := by unfold units side; split <;> simp_all <;> omega
+def index (r : Request α) := r.a.toNat
+def bucket (r : Request α) := r.deq.pos (index r)
+def active (r : Request α) := index r < r.deq.len
+instance (r : Request α) : Decidable (active r) := inferInstanceAs (Decidable (_ < _))
+def remaining (r : Request α) := r.deq.len-index r-1
+def side (r : Request α) := if remaining r < index r then Side.back else .front
+def units (r : Request α) := if side r = .back then remaining r else index r
+theorem count (r : Request α) : units r = min (index r) (remaining r) := by unfold units side; split <;> simp_all <;> omega
 
-def observed (r : Request) := r.deq.items[index r]?
-def selected (r : Request) := r.deq.get (index r)
-def cut (r : Request) := r.deq.erase (index r)
-def hole (r : Request) := (cut r).hole (index r)
-def shifted (r : Request) := (cut r).contract (side r)
-def result (r : Request) := if active r then shifted r else r.deq
-def spec (r : Request) := r.call false .one (some (result r).owner) (observed r) r.mem (units r)
-abbrev Certificate (p : Checked) (proc : CheckedProc) := ScalarCall false .one spec p proc
-variable {r : Request}
+def observed (r : Request α) := r.deq.items[index r]?
+def selected (r : Request α) := r.deq.get (index r)
+def cut (r : Request α) := r.deq.erase (index r)
+def hole (r : Request α) := (cut r).hole (index r)
+def shifted (r : Request α) := (cut r).contract (side r)
+def result (r : Request α) := if active r then shifted r else r.deq
+def spec (r : Request α) : Call :=
+  ⟨r.args false .one,r.mem,r.policy,units r,true,r.extracted .one (result r).owner (observed r),r.mem⟩
+abbrev Certificate (p : Checked) (proc : CheckedProc) := ScalarCall false .one (spec (α:=UInt64)) p proc
+variable {r : Request α}
 
 theorem capacity (ok : active r) : 0 < r.deq.cap := by have := r.valid.bound; unfold active at ok; omega
 theorem spare (ok : active r) : (cut r).len < (cut r).cap := by
@@ -34,7 +36,7 @@ theorem spare (ok : active r) : (cut r).len < (cut r).cap := by
   rw [cut,Ring.erase_len ok,Ring.erase_cap]; omega
 theorem inside (ok : active r) : index r ≤ (cut r).len := by
   rw [cut,Ring.erase_len ok]; unfold active at ok; omega
-theorem valid (r : Request) : (result r).Valid ∧ (result r).cap = r.deq.cap := by
+theorem valid (r : Request α) : (result r).Valid ∧ (result r).cap = r.deq.cap := by
   unfold result; split
   · rename_i ok
     exact ⟨(r.valid.erase ok).contract (capacity ok) _,by simp [shifted,cut]⟩
@@ -42,10 +44,10 @@ theorem valid (r : Request) : (result r).Valid ∧ (result r).cap = r.deq.cap :=
 theorem removed (ok : active r) : (result r).items = r.deq.items.eraseIdx (index r) ∧ (result r).len = r.deq.len-1 := by
   simp only [result,ok,↓reduceIte,shifted,Ring.contract_len,Ring.contract_items,cut,Ring.erase_len ok]; exact ⟨rfl,True.intro⟩
 
-def stop (r : Request) := (cut r).holeIndex (side r)
-def end_ (r : Request) := (cut r).pos (stop r)
-def stride (r : Request) := if side r = .back then 1 else r.deq.cap-1
-def trip (ok : active r) : Hole.Trip where
+def stop (r : Request α) := (cut r).holeIndex (side r)
+def end_ (r : Request α) := (cut r).pos (stop r)
+def stride (r : Request α) := if side r = .back then 1 else r.deq.cap-1
+def trip (ok : active r) : Hole.Trip α where
   r := {r with deq := cut r,valid := r.valid.erase ok}
   spare := spare ok
   first := index r
@@ -67,9 +69,9 @@ theorem travel (ok : active r) : (trip ok).count = units r := by
   · change (cut r).len-index r = remaining r
     unfold cut remaining; rw [Ring.erase_len ok]; omega
 
-def before (r : Request) :=
+def before (r : Request α) :=
   #[some (hole r).storage,word (bucket r).toUInt64,word (stride r).toUInt64,word (units r).toUInt64,word r.deq.cap.toUInt64]
-def after (r : Request) :=
+def after (r : Request α) :=
   #[some (shifted r).image.storage,word (end_ r).toUInt64,word (stride r).toUInt64,word 0,word r.deq.cap.toUInt64]
 
 private theorem steps (ok : active r) : (trip ok).stride = stride r := by

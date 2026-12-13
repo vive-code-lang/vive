@@ -5,15 +5,16 @@ import Vive.Core.Reference.Library.WordDeque.Hole.Scheme
     and its destination always vacant, so every move succeeds even
     when the path crosses the physical end of the allocation. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Hole
 open Adapter
 
-private theorem stopped (x : Input k) : IR.Cmp.eq.eval x.val.count.toUInt64 0 = !k.active := by
+private theorem stopped (x : Input α k) : IR.Cmp.eq.eval x.val.count.toUInt64 0 = !k.active := by
   have eq : decide (x.val.count ≠ 0) = k.active := x.property
   rw [isZero x.val.fit]; simpa using congrArg Bool.not eq
 
-private theorem move (x : Input k) (more : k.active) (f : Frame)
+private theorem move (x : Input α k) (more : k.active) (f : Frame)
     (src : f.object? i = some false) (a : f.number? first = some (.ref .next)) (b : f.number? dest = some (.ref .hole)) :
     runOp policy ((env k x).slots f) m (.smove i first i dest) =
       .ok ⟨true,(env k x).slots (f.set! i (.object true)),m⟩ := by
@@ -29,7 +30,7 @@ private theorem move (x : Input k) (more : k.active) (f : Frame)
   rw [src_.move left right (v.position lhs) (v.position rhs) live (v.vacancy_at rhs),
     v.moving_hole rhs lhs adj,Env.put]; rfl
 
-private def reader [DecidableEq Instr] (p : Checked) (k : Phase) : Reader (env k) p where
+private def reader [DecidableEq Instr] (p : Checked) (k : Phase) : Reader (env (α:=α) k) p where
   worker := if h : k.active then Wrap.worker (.ref .sum) (.ref .size) (.ref .next)
     (fun x => x.val.wrap (running x h)) else fun _ _ _ => none
   primitive op f m := match op with
@@ -49,21 +50,21 @@ private def reader [DecidableEq Instr] (p : Checked) (k : Phase) : Reader (env k
         some ⟨.ref .left,fun x => by obtain ⟨more,rfl⟩ := h; exact word_sub (Nat.pos_of_ne_zero (running x more))⟩ else none
     | _,_,_ => none
 
-private def checker [DecidableEq Instr] (p : Checked) : Flow.Check scheme p where
+private def checker [DecidableEq Instr] (p : Checked) : Flow.Check (scheme (α:=α)) p where
   all := [⟨false,false⟩,⟨false,true⟩,⟨true,false⟩,⟨true,true⟩]
   covers := by rintro ⟨_ | _,_ | _⟩ <;> decide
   reader := reader p
   sound := sound
 
-structure Certificate (p : Checked) (proc : CheckedProc) where
+structure Certificate (p : Checked) (proc : CheckedProc) (α : Type := UInt64) [Resident α] where
   vacant : VacantLocals proc 1
-  proof : Flow.Proof scheme.invariant p proc
+  proof : Flow.Proof (scheme (α:=α)).invariant p proc
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
+def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc α) :=
   if h : VacantLocals proc 1 then ((checker p).certify? proc).map (Certificate.mk h) else none
 
-def Certificate.cost (c : Certificate p proc) : Cost := ⟨c.proof.rate,c.proof.rate⟩
-theorem Certificate.shifts (c : Certificate p proc) (x : Trip) :
+def Certificate.cost (c : Certificate p proc α) : Cost := ⟨c.proof.rate,c.proof.rate⟩
+theorem Certificate.shifts (c : Certificate p proc α) (x : Trip α) :
     Returns p x.r.policy (c.cost.bound x.count) (Machine.frame proc x.args) x.r.mem true x.output x.r.mem := by
   rw [Machine.frame,entry_vacant_locals c.vacant,show c.cost.bound x.count=c.proof.rate*(x.count+1) by
     simp [cost,Cost.bound,Nat.mul_add,Nat.add_comm]]

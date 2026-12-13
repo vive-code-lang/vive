@@ -5,28 +5,29 @@ import Vive.Core.Reference.Library.WordDeque.Hole.Ring
     Changing its logical coordinate adjusts the head at the front
     and preserves it at the back. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
-variable {v : Ring}
+variable {v : Ring α}
 
-def prior (v : Ring) := v.pos (v.cap-1)
-def forward (v : Ring) := v.shift 1 v.items
-def backward (v : Ring) := v.shift (v.cap-1) v.items
-def expand (v : Ring) : Side → Ring | .front => v.backward | .back => v
-def contract (v : Ring) : Side → Ring | .front => v.forward | .back => v
-def holeIndex (v : Ring) : Side → Nat | .front => 0 | .back => v.len
-theorem hole_le (v : Ring) (side) : v.holeIndex side ≤ v.len := by cases side <;> simp [holeIndex]
+def prior (v : Ring α) := v.pos (v.cap-1)
+def forward (v : Ring α) := v.shift 1 v.items
+def backward (v : Ring α) := v.shift (v.cap-1) v.items
+def expand (v : Ring α) : Side → Ring α | .front => v.backward | .back => v
+def contract (v : Ring α) : Side → Ring α | .front => v.forward | .back => v
+def holeIndex (v : Ring α) : Side → Nat | .front => 0 | .back => v.len
+theorem hole_le (v : Ring α) (side) : v.holeIndex side ≤ v.len := by cases side <;> simp [holeIndex]
 theorem Valid.forward (h : v.Valid) (nz : v.cap > 0) : v.forward.Valid := h.shift nz h.bound
 theorem Valid.backward (h : v.Valid) : v.backward.Valid := h.shift (Nat.sub_le ..) h.bound
 theorem Valid.expand (h : v.Valid) (s) : (v.expand s).Valid := by cases s <;> first | exact h.backward | exact h
 theorem Valid.contract (h : v.Valid) (nz : v.cap > 0) (s) : (v.contract s).Valid := by cases s <;> first | exact h.forward nz | exact h
 
-@[simp] theorem expand_items (v : Ring) (s) : (v.expand s).items = v.items := by cases s <;> rfl
-@[simp] theorem contract_items (v : Ring) (s) : (v.contract s).items = v.items := by cases s <;> rfl
-@[simp] theorem expand_len (v : Ring) (s) : (v.expand s).len = v.len := by cases s <;> rfl
-@[simp] theorem contract_len (v : Ring) (s) : (v.contract s).len = v.len := by cases s <;> rfl
-@[simp] theorem expand_cap (v : Ring) (s) : (v.expand s).cap = v.cap := by cases s <;> rfl
-@[simp] theorem contract_cap (v : Ring) (s) : (v.contract s).cap = v.cap := by cases s <;> rfl
+@[simp] theorem expand_items (v : Ring α) (s) : (v.expand s).items = v.items := by cases s <;> rfl
+@[simp] theorem contract_items (v : Ring α) (s) : (v.contract s).items = v.items := by cases s <;> rfl
+@[simp] theorem expand_len (v : Ring α) (s) : (v.expand s).len = v.len := by cases s <;> rfl
+@[simp] theorem contract_len (v : Ring α) (s) : (v.contract s).len = v.len := by cases s <;> rfl
+@[simp] theorem expand_cap (v : Ring α) (s) : (v.expand s).cap = v.cap := by cases s <;> rfl
+@[simp] theorem contract_cap (v : Ring α) (s) : (v.contract s).cap = v.cap := by cases s <;> rfl
 
 theorem Valid.prior (h : v.Valid) (lt : 0 < v.cap) :
     v.prior = (if v.head = 0 then v.cap else v.head) - 1 := by
@@ -42,7 +43,7 @@ theorem Valid.undo (h : v.Valid) (lt : 0 < v.cap) : v.backward.forward = v := by
     unfold Cycle.after; split <;> split <;> omega
   rw [eq]
 
-private theorem back (v : Ring) : (v.hole v.len).storage = v.image.storage := by
+private theorem back (v : Ring α) : (v.hole v.len).storage = v.image.storage := by
   apply Image.congr_storage
   · rfl
   · rfl
@@ -81,7 +82,7 @@ theorem Valid.close (h : v.Valid) (spare : v.len < v.cap) (s : Side) :
 theorem Valid.expand_storage (h : v.Valid) (spare : v.len < v.cap) (s : Side) :
     ((v.expand s).hole (v.holeIndex s)).storage = v.image.storage := by
   cases s
-  · exact (front h.backward spare).trans (congrArg (fun v : Ring => v.image.storage) (h.undo (by omega)))
+  · exact (front h.backward spare).trans (congrArg (fun v : Ring α => v.image.storage) (h.undo (by omega)))
   · exact back v
 end Ring
 

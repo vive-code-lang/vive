@@ -10,7 +10,10 @@ namespace Vive.Core.Reference.Library.WordDeque
     Reference values in the same circular layout. -/
 class Resident (α : Type) extends Inhabited α where
   value : α → Value
-instance : Resident UInt64 where value := .word
+  scalar? : Option (∀ x, {w : UInt64 // .word w = value x}) := none
+instance : Resident UInt64 where
+  value := .word
+  scalar? := some fun x => ⟨x,rfl⟩
 instance : Resident Value where value := id
 
 structure Image (α : Type := UInt64) [Resident α] where

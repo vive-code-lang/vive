@@ -8,6 +8,7 @@ import Vive.Core.Reference.Library.Body
     A deque index is at most one turn from the head and the sum of
     the two indices fits in a word. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 open Adapter
 theorem wrapped (bound : a+d < 2^64) (cap : n < 2^64) :
@@ -18,7 +19,7 @@ theorem wrapped (bound : a+d < 2^64) (cap : n < 2^64) :
   · rfl
   · exact word_sub (by omega)
 
-theorem Ring.Valid.wrap {v : Ring} (valid : v.Valid) (i : Nat) (bound : i ≤ v.cap) :
+theorem Ring.Valid.wrap {v : Ring α} (valid : v.Valid) (i : Nat) (bound : i ≤ v.cap) :
     DequeRead.wrapped (v.head+i).toUInt64 v.cap.toUInt64 = (v.pos i).toUInt64 :=
   wrapped (valid.add bound) valid.word
 

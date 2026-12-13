@@ -21,7 +21,7 @@ def Operation.spec (q : Operation) (raw : Bool) (r : Request α) : Call :=
   let o := q.result r
   if raw then ⟨params r.deq r,r.mem,r.policy,0,o.ok,params o.deq r,o.mem⟩
   else r.call false .one (some o.deq.owner) (if o.ok then some 0 else none) o.mem 0
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one (q.spec false) p proc
+abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one (q.spec (α:=UInt64) false) p proc
 abbrev Worker (p : Checked) (proc : CheckedProc) (q : Operation) (α : Type := UInt64) [Resident α] :=
   Implementation (q.spec (α:=α) true) p proc
 

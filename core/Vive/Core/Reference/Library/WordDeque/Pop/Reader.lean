@@ -7,40 +7,41 @@ import Vive.Core.Reference.Library.WordDeque.Arithmetic
     or shortening the tail. Every successful take has an occupied
     source and the packed result is a valid ring. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Pop
 open Adapter
 
-private def metrics (q : Operation) : Image.Metrics (values q (s := s)) false :=
+private def metrics (q : Operation) : Image.Metrics (values (α:=α) q (s := s)) .source α :=
   ⟨fun x => x.val.deq.image,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
 
-private theorem empty (x : Input s) : IR.Cmp.eq.eval x.val.deq.len.toUInt64 0 = !s.ok := by
+private theorem empty (x : Input α s) : IR.Cmp.eq.eval x.val.deq.len.toUInt64 0 = !s.ok := by
   rw [isZero x.val.valid.length]
   cases s with
   | empty => exact decide_eq_true (zero x)
   | live b => exact decide_eq_false (nz x).1
 
-private theorem last (x : Input (.live w)) : IR.Cmp.eq.eval (x.val.deq.head+1).toUInt64 x.val.deq.cap.toUInt64 = w := by
+private theorem last (x : Input α (.live w)) : IR.Cmp.eq.eval (x.val.deq.head+1).toUInt64 x.val.deq.cap.toUInt64 = w := by
   have ok := (nz x).1
   have bound := x.val.valid.bound
   have fit := x.val.valid.add (show 1 ≤ x.val.deq.cap by omega)
   exact (equals fit x.val.valid.word).trans (nz x).2
 
-private theorem wrap (x : Input s) :
+private theorem wrap (x : Input α s) :
     DequeRead.wrapped (x.val.deq.head+x.val.deq.last).toUInt64 x.val.deq.cap.toUInt64 = (x.val.deq.pos x.val.deq.last).toUInt64 :=
   x.val.valid.wrap _ (Nat.le_trans (Nat.sub_le ..) x.val.valid.bound)
 
 private def idx : Side → Mark | .front => .head | .back => .bucket
-private theorem pos (x : Input s) (q : Operation) :
+private theorem pos (x : Input α s) (q : Operation) :
     (env q x).scalar (idx q.side) = (x.val.deq.pos (x.val.deq.endIndex q.side)).toUInt64 := by
   rcases q with ⟨k,_ | _⟩
   · exact congrArg Nat.toUInt64 x.val.valid.pos_zero.symm
   · rfl
 
-private def removed (f : Frame) (i j) := (f.set! i (.object (.atom true))).set! j (reg .word)
-private theorem take (x : Input (.live w)) (q : Operation) (f : Frame) (src : Image.located f i false)
+private def removed (α : Type) [Resident α] (f : Frame) (i j) := (f.set! i (.object (.atom .target))).set! j (item α)
+private theorem take (x : Input α (.live w)) (q : Operation) (f : Frame) (src : Image.located f i .source)
     (a : f.number? arg = some (.ref (idx q.side))) :
-    runOp policy ((env q x).slots f) m (.stake i arg j) = .ok ⟨true,(env q x).slots (removed f i j),m⟩ := by
+    runOp policy ((env q x).slots f) m (.stake i arg j) = .ok ⟨true,(env q x).slots (removed α f i j),m⟩ := by
   have live := (nz x).1
   have v := x.val.valid
   let n := x.val.deq.endIndex q.side
@@ -53,16 +54,16 @@ private theorem take (x : Input (.live w)) (q : Operation) (f : Frame) (src : Im
     change readArg _ _ = .ok ((env q x).scalar _) at a_
     rw [pos x q] at a_; exact a_
   have addr : Image.Address ((env q x).slots f) arg slot := ⟨_,off,v.physical_word bound⟩
-  rw [h.take addr (v.position bound) (v.live lt),v.popped live q.side,removed,Env.put,Env.put]; rfl
+  rw [h.take addr (v.position bound) (v.live lt),v.popped live q.side,removed,Env.put,Env.put,item_value]; rfl
 
 private def special (q : Operation) (s : Case) (op : Op) (f : Frame) (m : Nat) :
-    Option (Adapter.Effect (env q (s := s)) op f m) := match s,op with
+    Option (Adapter.Effect (env (α:=α) q (s := s)) op f m) := match s,op with
   | .live _,.stake i a j =>
-    if h : Image.located f i false ∧ f.number? a = some (.ref (idx q.side)) then
-      some ⟨true,removed f i j,m,fun x => take x q f h.1 h.2⟩ else none
+    if h : Image.located f i .source ∧ f.number? a = some (.ref (idx q.side)) then
+      some ⟨true,removed α f i j,m,fun x => take x q f h.1 h.2⟩ else none
   | _,_ => none
 
-private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env q (s := s)) p where
+private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) : Reader (env (α:=α) q (s := s)) p where
   worker := Wrap.worker (.ref .sum) (.ref .cap) (.ref .bucket) wrap
   primitive op f m := special q s op f m <|> (metrics q).effect? op f m <|> structured? (values q) op f m
   compare op a b := match s,op,a,b with
@@ -76,16 +77,17 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) 
     | _,.add,.ref .head,.ref .last => some ⟨.ref .sum,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (w : Bool) : Cases (q.spec w) Case Mark (Payload Mark Bool) p where
+private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (w : Bool) : Cases (q.spec (α:=α) w) Case Mark (Payload Mark Location) p where
   all := [.empty,.live false,.live true]
   covers := by rintro (_ | ⟨_ | _⟩) <;> decide
   classify := classify
   world _ := env q
-  pattern := pattern q w
+  pattern := pattern α q w
   meaning := meaning q w
   reader := reader p q
 
-def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Raw p q proc) :=
+def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
+    (α : Type := UInt64) [Resident α] : Option (Raw p q proc α) :=
   (cases_ p q true).certify? proc
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=

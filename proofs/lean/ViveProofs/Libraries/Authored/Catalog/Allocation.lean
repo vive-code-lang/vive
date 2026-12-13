@@ -39,7 +39,7 @@ def registry : Registry
   | "vector_init",[_] => some (vector false)
   | "heap_init",[_] => some (vector true)
   | "list_init",[_] => some list
-  | "__vive_empty_Deque",[_] => some emptyDeque
+  | "#`zero_5_Deque",[_] => some emptyDeque
   | "btree_init",[_,_] => some (tree false)
   | "btree_set_init",[_] => some (tree true)
   | "byte_vector_with_capacity",[] => some (text false false)

@@ -2,21 +2,22 @@
 import Vive.Core.Reference.Library.WordDeque.Index
 
 /-! Inserting a vacant run of arbitrary width into a circular
-    sequence yields a movable gap. A single word crosses the gap
+    sequence yields a movable gap. A single resident crosses the gap
     as either endpoint advances. The proof covers width one and
     the holes left by a drained interval. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Ring
-variable {v : Ring}
-def spaced (v : Ring) (w k i : Nat) :=
+variable {v : Ring α}
+def spaced (v : Ring α) (w k i : Nat) :=
   if i < k then v.items[i]? else if i < k+w then none else v.items[i-w]?
-def spread (v : Ring) (w k : Nat) : Image := ⟨v.cap,v.len,fun p => v.spaced w k (v.offset p)⟩
+def spread (v : Ring α) (w k : Nat) : Image α := ⟨v.cap,v.len,fun p => v.spaced w k (v.offset p)⟩
 
 theorem Valid.spread_read (h : v.Valid) (w k) (lt : i < v.cap) :
     (v.spread w k).cell (v.pos i) = v.spaced w k i := by simp [spread,h.index lt]
 
-private theorem stable (v : Ring) (x : i ≠ k) (y : i ≠ k+w) : v.spaced w k i = v.spaced w (k+1) i := by
+private theorem stable (v : Ring α) (x : i ≠ k) (y : i ≠ k+w) : v.spaced w k i = v.spaced w (k+1) i := by
   have a : i < k ↔ i < k+1 := by omega
   have b : i < k+w ↔ i < k+1+w := by omega
   simp only [spaced,a,b]
@@ -31,7 +32,7 @@ theorem Valid.gap_high (h : v.Valid) (pos : 0 < w) (lt : k+w < v.cap) :
   rw [h.spread_read _ _ lt,h.spread_read _ _ (by omega)]
   simp [spaced,show ¬k+w<k+1 by omega]
 
-private theorem crossing (h : v.Valid) {x y : Image} (cx : x.cap = v.cap) (cy : y.cap = v.cap)
+private theorem crossing (h : v.Valid) {x y : Image α} (cx : x.cap = v.cap) (cy : y.cap = v.cap)
     (count : x.count = y.count) (a : i < v.cap) (b : j < v.cap)
     (gone : y.cell (v.pos i) = none) (transferred : y.cell (v.pos j) = x.cell (v.pos i))
     (same : ∀ p < v.cap, p ≠ i → p ≠ j → x.cell (v.pos p) = y.cell (v.pos p)) :

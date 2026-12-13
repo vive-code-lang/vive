@@ -3,8 +3,9 @@ import Vive.Core.Reference.Library.WordDeque.Model
 
 /-! An anchored iterator is a half-open interval in logical deque
     order. Its physical state carries the front bucket, capacity
-    and number of surviving words. -/
+    and number of surviving residents. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 structure Window where
   first : Nat
@@ -14,18 +15,18 @@ structure Window where
 namespace Window
 def ty := Ty.named "DequeIter" [.word]
 def left (w : Window) := w.stop-w.first
-def whole (v : Ring) : Window := ⟨0,v.len⟩
+def whole (v : Ring α) : Window := ⟨0,v.len⟩
 def last (w : Window) := w.stop-1
-def items (w : Window) (v : Ring) := (v.items.take w.stop).drop w.first
-def token (w : Window) (v : Ring) :=
+def items (w : Window) (v : Ring α) := (v.items.take w.stop).drop w.first
+def token (w : Window) (v : Ring α) :=
   Value.record [.word (v.pos w.first).toUInt64,.word v.cap.toUInt64,.word w.left.toUInt64]
 
-structure Valid (w : Window) (v : Ring) : Prop where
+structure Valid (w : Window) (v : Ring α) : Prop where
   order : w.first ≤ w.stop
   bound : w.stop ≤ v.len
 
-variable {w : Window} {v : Ring}
-theorem whole_valid (v : Ring) : (whole v).Valid v := ⟨Nat.zero_le _,Nat.le_refl _⟩
+variable {w : Window} {v : Ring α}
+theorem whole_valid (v : Ring α) : (whole v).Valid v := ⟨Nat.zero_le _,Nat.le_refl _⟩
 theorem Valid.length (h : w.Valid v) : (w.items v).length = w.left := by
   have ok : w.stop ≤ v.items.length := h.bound
   simp [items,left,Nat.min_eq_left ok]
@@ -79,19 +80,19 @@ theorem Valid.exhausted (h : w.Valid v) (end_ : w.stop ≤ w.first) :
   exact ⟨List.length_eq_zero_iff.mp z,if_neg (Nat.not_lt.mpr end_),if_neg (Nat.not_lt.mpr end_)⟩
 end Window
 
-theorem Ring.Valid.step {v : Ring} (h : v.Valid) (lt : i < v.cap) :
+theorem Ring.Valid.step {v : Ring α} (h : v.Valid) (lt : i < v.cap) :
     Cycle.next v.cap (v.pos i) = v.pos (i+1) := by
   have inside := h.inside (by omega)
   unfold Cycle.next pos Cycle.after
   split <;> split <;> split <;> omega
 
-theorem Ring.Valid.plus {v : Ring} (h : v.Valid) (lt : i+d < v.cap) :
+theorem Ring.Valid.plus {v : Ring α} (h : v.Valid) (lt : i+d < v.cap) :
     Cycle.after v.cap (v.pos i) d = v.pos (i+d) := by
   have inside := h.inside (by omega)
   unfold pos Cycle.after
   split <;> split <;> split <;> omega
 
-theorem Ring.Valid.minus {v : Ring} (h : v.Valid) (nonzero : 0 < i) (lt : i < v.cap) :
+theorem Ring.Valid.minus {v : Ring α} (h : v.Valid) (nonzero : 0 < i) (lt : i < v.cap) :
     Cycle.after v.cap (v.pos i) (v.cap-1) = v.pos (i-1) := by
   have head := h.inside (by omega)
   unfold pos Cycle.after

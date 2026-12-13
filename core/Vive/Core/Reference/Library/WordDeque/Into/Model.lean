@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.WordDeque
 namespace Into
 open Adapter
 
-abbrev owned := Pop.Holder.iter.owner
+abbrev owned [Resident α] (v : Ring α) := Pop.Holder.iter.owner v
 abbrev ty := Pop.Holder.iter.ty
 inductive Operation where | construct | len | discard
   deriving DecidableEq

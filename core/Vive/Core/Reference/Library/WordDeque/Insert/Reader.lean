@@ -4,43 +4,44 @@ import Vive.Core.Reference.Library.WordDeque.Insert.Write
 /-! Check the index before requesting growth, then select the shorter
     logical displacement and fill its final vacancy. -/
 namespace Vive.Core.Reference.Library.WordDeque
+variable {α : Type} [Resident α]
 
 namespace Insert
 open Adapter
 
 variable {q : Operation} {s : Label}
-private theorem valid (x : Input s) : IR.Cmp.le.eval x.val.a x.val.deq.len.toUInt64 = s.valid := by
+private theorem valid (x : Input α s) : IR.Cmp.le.eval x.val.a x.val.deq.len.toUInt64 = s.valid := by
   simpa using (cmp_le x.val.a.toNat_lt x.val.valid.length).trans x.input
-private theorem full (q : Operation) (x : Input s) : IR.Cmp.le.eval ((env q x).scalar (cap s)) x.val.deq.len.toUInt64 = s.full := by
+private theorem full (q : Operation) (x : Input α s) : IR.Cmp.le.eval ((env q x).scalar (cap s)) x.val.deq.len.toUInt64 = s.full := by
   change IR.Cmp.le.eval ((values q x).scalar (cap s)) _ = _
   rw [capacity x]; exact (cmp_le x.val.valid.word x.val.valid.length).trans x.full
-private theorem side (x : Input s) :
+private theorem side (x : Input α s) :
     IR.Cmp.lt.eval (x.val.deq.len-x.val.a.toNat).toUInt64 x.val.a = s.right := by
   have fit := Nat.lt_of_le_of_lt (Nat.sub_le x.val.deq.len x.val.a.toNat) x.val.valid.length
   simpa using (cmp_lt fit x.val.a.toNat_lt).trans x.right
-private theorem atZero (x : Input s) : IR.Cmp.eq.eval (current x.val).head.toUInt64 0 = s.zero := by
-  have ok : (current x.val).Valid := (Reserve.retained x.val).valid
+private theorem atZero (x : Input α s) : IR.Cmp.eq.eval (current x.val).head.toUInt64 0 = s.zero := by
+  have ok : (current x.val).Valid := (Reserve.retained x.val.toRequest).valid
   exact (isZero (Nat.lt_of_le_of_lt ok.head_le ok.word)).trans x.zero
-private theorem dist (x : Input s) (ok : s.valid) : x.val.deq.len.toUInt64-x.val.a = (x.val.deq.len-x.val.a.toNat).toUInt64 := by
+private theorem dist (x : Input α s) (ok : s.valid) : x.val.deq.len.toUInt64-x.val.a = (x.val.deq.len-x.val.a.toNat).toUInt64 := by
   simpa using word_sub (of_decide_eq_true (x.input.trans ok))
-private theorem reverse (x : Input s) (ok : s.ok q) : (current x.val).cap.toUInt64 - 1 = ((current x.val).cap-1).toUInt64 := by
+private theorem reverse (x : Input α s) (ok : s.ok q) : (current x.val).cap.toUInt64 - 1 = ((current x.val).cap-1).toUInt64 := by
   have h := spare x ok
   exact word_sub (show 1 ≤ (current x.val).cap by omega)
-private theorem previous (x : Input s) (ok : s.ok q) (z : s.zero = true) :
+private theorem previous (x : Input α s) (ok : s.ok q) (z : s.zero = true) :
     (current x.val).cap.toUInt64-1 = (current x.val).prior.toUInt64 := by
   have h := spare x ok
-  have yes : (current x.val).Valid := (Reserve.retained x.val).valid
+  have yes : (current x.val).Valid := (Reserve.retained x.val.toRequest).valid
   rw [yes.prior (by omega),if_pos (of_decide_eq_true (x.zero.trans z))]
   exact reverse x ok
-private theorem prior (x : Input s) (ok : s.ok q) (nz : s.zero = false) :
+private theorem prior (x : Input α s) (ok : s.ok q) (nz : s.zero = false) :
     (current x.val).head.toUInt64-1 = (current x.val).prior.toUInt64 := by
   have h := spare x ok
-  have yes : (current x.val).Valid := (Reserve.retained x.val).valid
+  have yes : (current x.val).Valid := (Reserve.retained x.val.toRequest).valid
   have nz := of_decide_eq_false (x.zero.trans nz)
   rw [yes.prior (by omega),if_neg nz]
   exact word_sub (Nat.pos_of_ne_zero nz)
 
-private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label) : Reader (env q (s := s)) p where
+private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label) : Reader (env (α:=α) q (s := s)) p where
   worker := worker p q s
   primitive op f m := write q s op f m <|> (metrics q s).effect? op f m <|> structured? (values q) op f m
   compare op a b := match op,a,b with
@@ -64,12 +65,12 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label)
     | _,_,_ => none
 
 private def both (f : Bool → List Label) := f false ++ f true
-def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Label Mark (Payload Mark State) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (q.spec (α:=α)) Label Mark (Payload Mark State) p where
   all := both fun a => both fun b => both fun c => both fun d => both fun e => [⟨a,b,c,d,e⟩]
   covers := by rintro ⟨_ | _,_ | _,_ | _,_ | _,_ | _⟩ <;> decide
   classify := classify
   world _ := env q
-  pattern := pattern q
+  pattern := pattern α q
   meaning := meaning q
   reader := reader p q
 

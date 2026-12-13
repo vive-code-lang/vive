@@ -18,7 +18,7 @@ import Vive.Core.Reference.Library.WordDeque.Contiguous.Reader
 import Vive.Core.Reference.Library.WordDeque.Resize.Reader
 import Vive.Core.Reference.Library.WordDeque.Drain.Reader
 
-/-! Core word deque operations and their borrowed and owning cursors. -/
+/-! Core deque operations and their borrowed and owning cursors. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
@@ -28,6 +28,7 @@ namespace Deque
 open WordDeque
 
 private def ring := "A valid word ring with capacity at most 2^63 and a valid head"
+private def residents := "A valid ring of arbitrary residents with capacity at most 2^63"
 private def cursor := "A valid drain of a word ring with a selected window and two active endpoints"
 private def always := "Always succeeds"
 private def bad := "Refuses an invalid index, retaining the ring"
@@ -45,8 +46,7 @@ def init := project (model "Init.Request.spec" "Creates an empty ring at the lea
   alloc "Retains the capacity argument and tracks any allocation request" (input:="Any capacity word"))
   (packed [none,some 0] 1) Init.Request.spec Init.cases_
 def reserve (q : Reserve.Operation) (mode : String) : Rule :=
-  ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account
-      (input := "A valid ring of arbitrary residents with capacity at most 2^63"),
+  ⟨model "Reserve.Operation.spec" ("Reserves the additional room with "++mode++" growth") alloc account (input:=residents),
     _,.counted,q.spec (α:=Reference.Value) true,fun p proc => Reserve.worker? p proc q Reference.Value⟩
 def append := rule "ViveProofs.Libraries.Authored.DequeTransfer.Append.spec"
   "Two valid word rings with independently wrapped allocations"
@@ -81,15 +81,15 @@ def runGet : Rule :=
     _,.counted,Runs.Input.get,fun p => (Runs.Read.paths p).certify?⟩
 
 def push (q : Insert.Operation) (n : Nat) (where_ : String) :=
-  project (model "Insert.Operation.spec" ("Inserts the supplied word "++where_) (alloc++" or an invalid insertion point")
-    "Consumes the item on success. Failed insertion retains the item and ring, with exact request effects" cost)
-    (scalar n false [n-1]) q.spec (fun p => Insert.cases_ p q)
+  project (model "Insert.Operation.spec" ("Inserts the supplied item "++where_) (alloc++" or an invalid insertion point")
+    "Consumes the item on success. Failed insertion retains the item and ring, with exact request effects" cost residents)
+    (scalar n false [n-1]) (q.spec (α:=Reference.Value)) (fun p => Insert.cases_ p q)
 def pop (q : Pop.Operation) : Rule :=
   ⟨model "Pop.Operation.spec" ("Removes and returns the "++q.side.name++" item") exhausted local_
-    (input:=if q.kind=.deque then ring else "An iterator owning a valid word ring"),
-    _,.counted,q.spec true,fun p proc => Pop.raw? p proc q⟩
+    (input:=if q.kind=.deque then residents else "An iterator owning a valid ring of arbitrary residents"),
+    _,.counted,q.spec (α:=Reference.Value) true,fun p proc => Pop.raw? p proc q Reference.Value⟩
 def remove := project (model "Remove.spec" "Removes and returns the indexed item, preserving the order of the others"
-  bad local_ cost) (scalar 2 true) Remove.spec Remove.cases_
+  bad local_ cost residents) (scalar 2 true) (Remove.spec (α:=Reference.Value)) Remove.cases_
 def swap (q : Swap.Operation) (success : String) :=
   project (model "Swap.Operation.spec" success bad local_) (if q=.swap then scalar 3 else scalar 2 true)
     q.spec (fun p => Swap.cases_ p q)
@@ -146,7 +146,6 @@ def discard := project (model "Drain.discard" "Consumes remaining items, closes 
   "remaining items and shorter side of the gap" cursor) (scalar 1) Drain.discard Drain.Dispose.releasePaths
 
 def base : String → Option Rule
-  | "deque_init" => some init
   | "deque_append" => some append
   | "deque_split_off" => some splitOff
   | "deque_len" => some (read .len "Returns the length" (scalar 1 true))
@@ -159,12 +158,6 @@ def base : String → Option Rule
   | "deque_run_len" => some runLen
   | "deque_run_get" => some runGet
   | "deque_drop" => some (read .release "Disposes the ring" (scalar 1))
-  | "deque_push_front" => some (push (.push .front) 2 "at the front")
-  | "deque_push_back" => some (push (.push .back) 2 "at the back")
-  | "deque_insert" => some (push .insert 3 "at the requested position")
-  | "deque_remove" => some remove
-  | "deque_pop_front" => some (pop ⟨.deque,.front⟩)
-  | "deque_pop_back" => some (pop ⟨.deque,.back⟩)
   | "deque_swap" => some (swap .swap "Exchanges the two indexed items")
   | "deque_swap_remove_front" => some (swap (.remove .front) "Exchanges the indexed item with the front, then removes and returns it")
   | "deque_swap_remove_back" => some (swap (.remove .back) "Exchanges the indexed item with the back, then removes and returns it")
@@ -182,8 +175,6 @@ def base : String → Option Rule
   | "deque_into_iter" => some (into .construct "Returns an owning iterator" "Transfers the ring to the iterator" (packed [some 0,none] 1))
   | "deque_into_len" => some (into .len "Returns the number of remaining items" readOnly intoLen)
   | "deque_into_remaining" => some (into .len "Returns the remaining ring" "Transfers the ring from the iterator, retaining memory" remaining)
-  | "deque_into_next" => some (pop ⟨.iter,.front⟩)
-  | "deque_into_next_back" => some (pop ⟨.iter,.back⟩)
   | "deque_into_discard" => some (into .discard "Disposes the remaining ring" dispose (scalar 1))
   | "deque_drain" => some drain
   | "deque_drain_len" => some drainLen
@@ -195,6 +186,15 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
+  | "deque_init",[_] => some init
+  | "deque_push_front",[_] => some (push (.push .front) 2 "at the front")
+  | "deque_push_back",[_] => some (push (.push .back) 2 "at the back")
+  | "deque_insert",[_] => some (push .insert 3 "at the requested position")
+  | "deque_remove",[_] => some remove
+  | "deque_pop_front",[_] => some (pop ⟨.deque,.front⟩)
+  | "deque_pop_back",[_] => some (pop ⟨.deque,.back⟩)
+  | "deque_into_next",[_] => some (pop ⟨.iter,.front⟩)
+  | "deque_into_next_back",[_] => some (pop ⟨.iter,.back⟩)
   | "deque_reserve",[_] => some (reserve .reserve "geometric")
   | "deque_reserve_exact",[_] => some (reserve .exact "exact")
   | name,[.word] => base name
