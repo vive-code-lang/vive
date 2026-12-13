@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 import sys
@@ -100,6 +101,37 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     return args.native.NativeBuild(session, args, project, data).run()
 
 
+def hidden_type_names(packages, images, request):
+    """Find defining labels for linked types with no published spelling."""
+    linked = re.compile(r"#`mixed_\w+")
+    slots = (f["slot"]["formal"].get("type") for d in request["frames"]
+             for f in d["procedure"]["frame"]["entry"] if "slot" in f)
+    wanted = {n for ty in slots if ty and "#" in ty for n in linked.findall(ty)}
+    for _, family in request["templates"]:
+        if signature := family.get("signature"):
+            wanted.update(linked.findall(json.dumps(signature)))
+    for _, scope in request["templateBindings"]:
+        wanted.update(scope.get("nominals", {}).values())
+    if not wanted:
+        return
+    for scope in request["logical"].values():
+        wanted.difference_update(scope["nominals"].values())
+    for pkg in reversed(packages):
+        if not wanted:
+            return
+        for h in images.header(pkg)["headers"]:
+            for d in h["declarations"]:
+                if d["procedure"] or not d.get("sourceName"):
+                    continue
+                words = d["header"]["words"]
+                i = int(words[0] in ("private", "sealed"))
+                i += int(words[i] == "mobile")
+                key = declaration_name(words[i + 1]).partition("=")[0]
+                if key in wanted:
+                    wanted.remove(key)
+                    yield key, h["file"] + "::" + d["sourceName"]
+
+
 def declaration_query(packages, images, entry, *, contract):
     """Read each defining header once even if several exports select it."""
     root = packages[-1]
@@ -117,6 +149,18 @@ def declaration_query(packages, images, entry, *, contract):
     else:
         request.update(templates=[], templateBindings=[])
         templates = symbols("templates")
+        if entry and "#" in entry:
+            path, _, label = entry.rpartition("#")
+            file = root.identity + "/" + path
+            for h in images.header(root)["headers"]:
+                if h["file"] != file:
+                    continue
+                request["issuer"] = h["file"]
+                for d in h["declarations"]:
+                    if p := d["procedure"]:
+                        name = d.get("sourceName") or declaration_name(p["name"])
+                        if name.rsplit(".", 1)[-1] == label:
+                            request["frames"].append(d)
     for pkg in reversed(packages):
         if not needed and not templates and not targets:
             break
@@ -161,6 +205,8 @@ def declaration_query(packages, images, entry, *, contract):
         request["frames"].extend(d for file in image["headers"] for d in file["declarations"]
                                  if d["procedure"] and declaration_name(d["procedure"]["name"]) in names)
         needed.difference_update(names)
+    if not contract:
+        request["hiddenTypes"] = list(hidden_type_names(packages, images, request))
     return request
 
 

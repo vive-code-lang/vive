@@ -132,24 +132,29 @@ private def inherentMethods (i : Input) (names : Source.FileExports)
 
 /-- A declared nominal and a generic parameter can have the same source
     name in a reused contract. Qualify the nominal in the file view. -/
-private def capturedNames (types : Frame.TypeNames) (qualifier : String) (frame : Source.Signature) :=
+private def capturedNames (types : Frame.TypeNames) (owner : String) (qualified : Source.Symbols)
+    (p : Source.Procedure) :=
+  let frame := p.frame
+  let params := ((Core.declaredProc p.name).toOption.map (·.params)).getD []
   let marked := frame.formals.filterMap fun f => f.type.filter (·.contains '#')
   (typeRoots marked).foldl (init := types) fun names key =>
     match Core.TypeExpr.nominalName? key with
-    | none => names
-    | some root => names.insert key (qualifier ++ "." ++ root)
+    | some root => names.insert key (owner ++ "." ++ root)
+    | none =>
+      let label := names.getD key key
+      if params.contains label then names.insert key (qualified.getD key (owner ++ "." ++ label)) else names
 
 private def frameApi (i : Input) (whole : Bool) : Except String (Array Source.Declaration → Json) := do
   let file := i.root.file.get!
   let names := i.files.exports.getD file {}
   -- The file loader gives local declarations their authored names.
+  let hidden : Frame.TypeNames := if i.dependencies.isEmpty then {} else i.files.hiddenTypeNames file (preferExports := true)
   let types : Frame.TypeNames := if i.dependencies.isEmpty then {} else
-    let hidden : Frame.TypeNames := i.files.hiddenTypeNames file (preferExports := true)
     let own := Source.preferredNames (i.files.names.getD file {}).own.nominals
     (hidden.insertMany own).insertMany (Source.preferredNames names.nominals)
-  let types := i.root.declarations.foldl (init := types) fun names d =>
+  let types := i.entries.get.declarations.foldl (init := types) fun names d =>
     match d.procedure with
-    | some p => if p.name.contains '<' then capturedNames names i.name p.frame else names
+    | some p => if p.name.contains '<' then capturedNames names i.name hidden.bindings p else names
     | none => names
   let frames ← Compiler.namedFrameFacts i.files (i.root :: i.dependencies)
   let (data,roots) ← if whole then exportedData i types else pure ([],[])

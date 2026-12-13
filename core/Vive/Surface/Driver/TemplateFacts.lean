@@ -326,6 +326,8 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   let mut types := []
   for (file,names) in files.names do
     if names.own.templates.isEmpty then continue
+    let owner? := files.preambles[file]?.bind (·.owner?) <|> (_root_.System.FilePath.mk file).fileStem
+    let labels : SignatureNames := {owner?,visible := names.nominals}
     let templates := Thunk.mk fun _ => (scopes.get file).definitions
     let defs := files.families.getD file {}
     let groups := (files.frameImports.getD file {}).ownInputs
@@ -335,7 +337,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless wanted.contains symbol do continue
       let some f := defs[name]? <|> groups[name]? | continue
       let captures := templateCaptures f names.nominals
-      let schema ← templateSchema f (display?.getD {}) (captures := captures)
+      let schema ← templateSchema f (display?.getD {}) (captures := captures) (labels := labels)
       types := schema.types ++ captures.values ++ types
       let mut row := schema.data.setObjVal! "arithmetic" (toJson f.arithmetic.text)
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
@@ -348,7 +350,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       types := reads.types ++ types
       let mut signatures := #[]
       for d in reads.signatures do
-        let contract ← templateSchema d (display?.getD {})
+        let contract ← templateSchema d (display?.getD {}) (labels := labels)
         types := contract.types ++ types
         signatures := signatures.push contract.data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)

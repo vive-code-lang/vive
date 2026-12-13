@@ -82,11 +82,14 @@ pub fn main():word => total(Cell(19), Cell(23))?
             self.assertEqual(physical["frame"]["err"], ["input:bytes", "index:word"])
             self.assertEqual(logical["declaration"]["file"], "packets@1/policy.vive")
             self.assertEqual([p["name"] for p in logical["parameters"]], ["input", "index"])
+            private, = self.invoke(root, "signature", source, "--entry", "reader.vive#read")["signatures"]
+            self.assertFalse(private["public"])
+            self.assertEqual(private["scope"], "local")
             promise = self.invoke(root, "contract", source, "--entry", "packet.valid")
             archive = root / "packet.vpkg"
             self.invoke(root, "pack", source, "-o", archive)
             shutil.rmtree(source)
-            for row in (physical, logical):
+            for row in (physical, logical, private):
                 self.assertEqual(self.invoke(root, "signature", archive, "--entry", row["name"])["signatures"], [row])
             self.assertEqual(self.invoke(root, "contract", archive, "--entry", "packet.valid"), promise)
             self.assertIn("S_SIGNATURE", self.invoke(root, "signature", archive, "--entry", "packet.read", expected=1))
@@ -205,6 +208,47 @@ pub fn run():word
             body = app / "unit.vive"
             body.write_text(body.read_text().replace("get(Item(3))", "get(Cell(3))"))
             self.invoke(root, "check", app, expected=1)
+
+    def test_imported_family_issues_a_private_worker_in_the_caller(self):
+        with workspace() as root:
+            package(root, "factory", "pub family Make name\n  fn name<T:key>(x:T):T => x\n")
+            app = package(root, "app", "import factory (Make)\ninstantiate Make echo\n",
+                          '[dependencies]\nfactory="../factory"\n')
+            row, = self.invoke(root, "signature", app, "--entry", "unit.vive#echo")["signatures"]
+            self.assertFalse(row["public"])
+            self.assertEqual(row["declaration"]["file"], "factory@1/unit.vive")
+
+    def test_fixed_and_generic_types_have_distinct_names(self):
+        with workspace() as root:
+            source = """type T = u16
+signature Echo(data:T):T
+fn echo<T:key>:Echo => data
+signature Row(xs:T[])
+pub fn same(..first:Row) -> kept:T[]@first.xs
+  return first.xs
+signature Read(data:T)
+pub signature Both<T:integer>(..Read, extra:T):word
+pub fn score:Both => word(echo<word>(data)? +% 1) + word(extra)
+"""
+            firm = package(root, "firm", source)
+            app = package(root, "buyer", "pub import firm (score)\npub fn run():word => score<word>(65535,3)?\n",
+                          '[dependencies]\nfirm="../firm"\n')
+
+            def types(pkg, name):
+                row, = self.invoke(root, "signature", pkg, "--entry", name)["signatures"]
+                return [p["type"] for p in row["parameters"]]
+
+            same, = self.invoke(root, "signature", firm, "--entry", "same")["signatures"]
+            self.assertEqual(same["success"][0]["type"], "firm@1/unit.vive::T[]@first.xs")
+            self.assertEqual(same["frame"]["ok"][0], "first.xs:slice<firm@1/unit.vive::T>")
+            self.assertEqual(types(app, "score"), ["firm@1/unit.vive::T", "T"])
+            self.assertEqual(self.invoke(root, "run", app, "--entry", "run")["result"], 3)
+            (firm / "unit.vive").write_text("pub " + source)
+            both, = self.invoke(root, "signature", firm, "--entry", "Both")["templates"]
+            self.assertEqual([p["type"] for p in both["parameters"]], ["firm.T", "T"])
+            self.assertEqual(types(firm, "score"), ["firm.T", "T"])
+            self.assertEqual(types(firm, "unit.vive#echo"), ["firm.T"])
+            self.assertIn("S_SIGNATURE", self.invoke(root, "signature", app, "--entry", "unit.vive#echo", expected=1))
 
     def test_declared_worker_authority_survives_pack_and_reexport(self):
         with workspace() as root:

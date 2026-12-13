@@ -37,6 +37,22 @@ theorem defining_header (hit : r.declarations[symbol]? = some (line,proc)) :
   cases found
   exact ⟨d,member,visible,rfl,body,rfl⟩
 
+theorem worker_origin (hit : r.worker? d = some (key,name,p)) :
+    r.entry = some key ∧ d.procedure = some p ∧
+    name = Identifier.short (d.sourceName?.getD (Source.Targets.name p.name)) ∧
+    ∃ file path, r.issuer = some file ∧ file.dropPrefix? (r.identity ++ "/") = some path ∧
+      key = path.toString ++ "#" ++ name := by
+  unfold SignatureRequest.worker? at hit
+  obtain ⟨proc,found,more⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨file,source,more⟩ := Option.bind_eq_some.mp more
+  obtain ⟨path,root,more⟩ := Option.bind_eq_some.mp more
+  let label := Identifier.short (d.sourceName?.getD (Source.Targets.name proc.name))
+  let selector := path.toString ++ "#" ++ label
+  change (guard (r.entry == some selector) >>= fun _ => some (selector,label,proc)) = some (key,name,p) at more
+  cases choice : r.entry == some selector <;> simp [guard,failure,choice] at more
+  obtain ⟨rfl,rfl,rfl⟩ := more
+  exact ⟨eq_of_beq choice,found,rfl,file,path,source,root,rfl⟩
+
 def Chosen (r : SignatureRequest) (ms : List Interface) (e : ExportedName)
     (line : Source.Line) (proc : Source.Procedure) :=
   e.source ∈ ms ∧ e.source.package = r.identity ∧ e.source.core[e.localName]? = some e.symbol ∧
@@ -78,7 +94,7 @@ theorem frame_rows (done : r.frameInfos ms = .ok infos) :
     ∃ types, ∀ i, i ∈ infos ↔ Produced r ms types i := by
   let entries := r.selected ms
   let sources := Std.HashMap.ofList (entries.map fun (e,_) => (e.source.origin,e.source))
-  let types := sources.map fun _ m => frameTypeNames (signatureScope r.identity ms) (some m)
+  let types := sources.map fun _ m => r.retainedNames.insertMany (frameTypeNames (signatureScope r.identity ms) (some m))
   change entries.mapM (fun (e,line,p) => SignatureRequest.display types[e.source.origin]! e line p) = .ok infos at done
   refine ⟨types,fun i => ?_⟩
   rw [Core.Result.mapM_mem_iff done]

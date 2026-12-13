@@ -24,12 +24,14 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
   let forms := visibleTemplates imports only ++ visibleTemplates groups (only.map Logical.publicKey)
   let authored := AuthoredFrames.ofFiles files scope
   let types := fileTypeNames files scope
-  let owner? := some (FrameRequest.moduleName files path)
+  let labels : SignatureNames :=
+    {owner? := some (FrameRequest.moduleName files path), visible := scope.nominals.bindings,
+     qualified := Thunk.mk fun _ => files.hiddenTypeNames path}
   let infos ← match only with
-    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types owner?
+    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types labels
     | some target => do
       if let some c ← scope.lookup target then
-        pure (if authored.visible (Source.Targets.name target) then #[frameSignatureInfo scope target c types owner?] else #[])
+        pure (if authored.visible (Source.Targets.name target) then #[frameSignatureInfo scope target c types labels] else #[])
       else if !forms.isEmpty then pure #[]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
@@ -38,7 +40,7 @@ private def fileSignatures (files : Source.Files) (only : Option String) :
       else pure #[]
   let report ← signatureReport path (if forms.isEmpty then only else none) infos
   withTemplates report <| forms.map fun (name,family) =>
-    {name, family, types, scope := if family.file == path then "local" else "imported"
+    {name, family, types, labels, scope := if family.file == path then "local" else "imported"
      captures := templateCaptures family (files.names.getD family.file {}).nominals}
 
 def signatures (req : FileRequest) : IO Json := do

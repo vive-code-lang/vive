@@ -1,10 +1,12 @@
 """Propose a draft 491 migration and check the complete replacement before writing."""
 import argparse
+from collections import Counter
 import difflib
 from functools import cache
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -103,7 +105,18 @@ def frame_roles(signature, roles):
     return [dict(role, type=types.get(role["name"], role["type"])) for role in roles]
 
 
-def compare_signatures(src, signatures, prefix=""):
+def lost_parameter(old, new):
+    """A draft binder could capture a declared type in an earlier role."""
+    def variables(role):
+        names = re.findall(r"[\w.]+", role["type"].replace("::", "."))
+        return Counter(n for n in names if n in old["type_params"])
+
+    return any(a["type"] != b["type"] and variables(a) - variables(b)
+               for edge in ("parameters", "success", "failure")
+               for a, b in zip(frame_roles(old, old[edge]), frame_roles(new, new[edge])))
+
+
+def compare_signatures(src, signatures, prefix="", private=None):
     visible = {s["name"]: s for s in signatures if s["scope"] != "imported"}
     module = None
     authored = [s for s in src.signatures if s["name"] not in src.shared_roles]
@@ -111,19 +124,13 @@ def compare_signatures(src, signatures, prefix=""):
         if old["scope"] != "local" or not (old["public"] or old["type_params"]):
             continue
         name = prefix + old["name"]
-        new = visible.get(name)
+        new = private(old["name"]) if private and not old["public"] else visible.get(name)
         site = old["declaration"]
         pos = src.offset(site["line"], site["column"]) if site["file"] == str(src.path) else 0
-        if new and old["type_params"]:
-            # A draft parameter could capture a nominal in an earlier
-            # contract. Both readings can typecheck with different widths.
-            declared = {n: f"{src.path.stem}.{n}" for n in old["type_params"]}
-            if any(a != b and same_roles([a], [b], declared, ())
-                   for edge in ("parameters", "success", "failure")
-                   for a, b in zip(old[edge], frame_roles(new, new[edge]))):
-                src.review(pos, f"{name} used a declared type as a parameter. "
-                           "Give the signature its own parameter or rename the earlier type.")
-                continue
+        if new and old["type_params"] and lost_parameter(old, new):
+            src.review(pos, f"{name} no longer uses its type parameter in a shared role. "
+                       "Give the signature its own parameter or rename the earlier type.")
+            continue
         if not old["public"]:
             continue
         if not new or not new["public"]:
@@ -184,11 +191,17 @@ def check_project(vive, path, files, result, features):
         for file, src in files.items():
             if file.suffix == ".toml":
                 continue
+            options = [arg for name in src.features for arg in ("--feature", name)]
+            query = ["signature", str(stage(src.manifest)), *options]
             if src.manifest not in checked:
-                options = [arg for name in src.features for arg in ("--feature", name)]
-                report = current(vive, ["signature", str(stage(src.manifest)), *options])
-                checked[src.manifest] = report["signatures"]
-            compare_signatures(src, checked[src.manifest], src.module_prefix)
+                checked[src.manifest] = current(vive, query)["signatures"]
+
+            def private(name):
+                entry = f"{file.relative_to(src.manifest.parent).as_posix()}#{name}"
+                row, = current(vive, [*query, "--entry", entry])["signatures"]
+                return row
+
+            compare_signatures(src, checked[src.manifest], src.module_prefix, private)
 
 
 def show_diff(path, source, output):

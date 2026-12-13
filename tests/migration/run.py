@@ -578,6 +578,19 @@ pub fn main():word
         assert main(["--write", str(path)], draft=draft, vive=vive) == 1
         assert path.read_text() == source
 
+    pkg = path.parent / "capture"
+    pkg.mkdir()
+    manifest, lib = pkg / "vive.toml", pkg / "lib.vive"
+    manifest.write_text('[package]\nname="capture"\nversion="1"\n')
+    for visibility in ("private", "pub"):
+        body = nominal.replace("private fn", visibility + " fn")
+        lib.write_text(body)
+        assert main(["--write", str(manifest)], draft=draft, vive=vive) == 1
+        assert lib.read_text() == body
+    lib.write_text(nominal.replace("<T:key>:Echo", "<T:key>(take x:T) -> x ! x"))
+    assert main(["--write", str(manifest)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", manifest, "--entry", "main")["result"] == 65536
+
 
 def implicit_result(path, draft, vive):
     family = "places: word\nfamily Bump op\n  fn op x =>\n    x + 1\n"

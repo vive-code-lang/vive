@@ -1276,7 +1276,7 @@ The closure edits its captured `n`. Inputs 2 and 3 give 5 then 10. Moving a capt
 
 ## 11. Generate repeated code from one source
 
-`./vive signature FILE` lists statement fragments, declaration families and public signatures. Tabulation precomputes values.
+`./vive signature FILE` lists templates and procedures. Use `signature PROJECT --entry file.vive#name` for a private package worker. Tabulation precomputes values.
 
 ### Codes and lookup tables
 

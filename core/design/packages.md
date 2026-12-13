@@ -423,6 +423,7 @@ packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0
 ./vive package run "$packet" --entry packet.accept --inputs hex:01 0
 ./vive signature "$packet" --entry packet.valid
+./vive signature "$packet" --entry 'reader.vive#read'
 ./vive package calls "$packet" --entry packet.valid
 ./vive package inspect "$packet" --entry packet.valid
 ```
@@ -430,7 +431,15 @@ packet=core/tests/integration/packages/mixed
 The full input returns `true`. The short input returns `false`.
 Package and file calls with `--entry` use the same
 [typed JSON format](../../surface/BUILDING.md#pass-inputs-to-an-entry). `signature` reports
-the declared roles and `inspect` shows the checked frame. In `calls`,
+the declared roles. Use `file.vive#worker` to select a private helper
+in the root package. The path names its implementation file relative to
+the manifest. For a generated worker, name the file that instantiates it.
+A local query keeps the declared labels and reports whether
+any public name selects that worker. Type names hidden by parameters use
+their module qualifier. Types without a public name show the defining
+file and source name.
+
+`inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
 For a procedure taking exclusive slices, `inspect` and `calls` select

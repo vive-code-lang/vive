@@ -71,7 +71,9 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     if let some p := calls.packets[key]? then return ("packets",packet p)
     let (params,ty) ← scope.alias? key
     return aliasInfo preferred key params ty
-  let roots := extra ++ exported.values
+  -- A whole signature can close over a private type before it has any workers.
+  let fixed := Std.HashSet.ofList (extra.filterMap Core.TypeExpr.nominalName?)
+  let roots := fixed.toList ++ extra ++ exported.values
   let aliases : List String → Source.Signature → List Core.Ty :=
     if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
     else fun params sig => (typeRoots (sig.formals.filterMap (·.type))).filterMap fun n =>
@@ -86,7 +88,8 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     for key in reached do
       let some (kind,info) := info? key | continue
       let others := (labels.spellings key).erase (preferred key)
-      let captured := types.bindings[Core.TypeExpr.nominalPrefix ++ key]?
+      let captured := if fixed.contains key then some (i.name ++ "." ++ key)
+        else types.bindings[Core.TypeExpr.nominalPrefix ++ key]?
       for name in preferred key :: others ++ captured.toList do
         groups := groups.alter kind fun rows => some ((name,info) :: rows.getD [])
     return bindings ++ groups.toList.map fun (kind,rows) =>

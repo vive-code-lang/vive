@@ -363,7 +363,7 @@ The generated `main` carries the worker's protocol grants and preserves its resu
 
 Some frames need their defining file. For example, [`slice_match.vive`](../core/std/slice_match.vive) can call a private helper in a sibling file. Its export imports the original file, so keep that file and its dependencies in place. An export containing just an import has no new instructions to map. Select the original procedure by name with Core's `run` or `export` command.
 
-To inspect a private helper, use `./vive signature FILE --entry NAME` in its defining file. Its checked input and exit contracts remain available there. See [how a helper consumes a permit and retains its view](tests/operations/retire/README.md).
+To inspect a private helper, use `./vive signature FILE --entry NAME` in its defining file. For a package, use `./vive signature PROJECT --entry 'file.vive#name'` with the path of the implementation relative to the package root. See [how a helper consumes a permit and retains its view](tests/operations/retire/README.md).
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. See [grouped exports](tests/export-groups/README.md) for an example.
 

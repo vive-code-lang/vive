@@ -1045,6 +1045,18 @@ pub fn test():word => score<word>(65535, 3)?
         contract = request("api", source=source, **user)
         self.assertNotEqual(contract["fingerprint"], request("api", source=wider, **user)["fingerprint"])
 
+        app = dict(path="app.vive", source="pub import firm (T, score)\n",
+                   files={"firm.vive": source.replace("type T", "pub type T")}, entry="score")
+        row, = request("signature", **app)["signatures"]
+        self.assertEqual([p["type"] for p in row["parameters"]], ["firm.T", "T"])
+        self.assertIn("firm.T", request("api", **app)["aliases"])
+
+        dormant = source.split("pub fn")[0] + "pub signature Fixed<T:key>(..Args):word\n"
+        before = request("api", path="provider.vive", source=dormant)
+        after = request("api", path="provider.vive", source=dormant.replace("u16", "u32"))
+        self.assertIn("firm.T", before["aliases"])
+        self.assertNotEqual(before["fingerprint"], after["fingerprint"])
+
         opened = source.replace("type T = u16", "record T data:u16 derive copy forget")
         opened = opened.replace("Args(data:T)", "Args(row(..):T)").replace("65535, 3", ".(65535), 3")
         self.assertEqual(score(opened), 3)

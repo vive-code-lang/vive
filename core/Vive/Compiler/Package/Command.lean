@@ -283,7 +283,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       IO.ofExcept r.report
     | "signature" => do
       let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
-      IO.ofExcept r.report
+      IO.ofExcept (if r.entry.any (·.contains '#') then r.localReport else r.report)
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")

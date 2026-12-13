@@ -53,11 +53,18 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
   return args.toList
 
 @[inline] private def displayType (ty owner : String) :=
-  if ty.contains '#' then (ty.replace Core.TypeExpr.parameterPrefix "").replace Core.TypeExpr.nominalPrefix owner else ty
+  if ty.utf8ByteSize ≤ Core.TypeExpr.parameterPrefix.utf8ByteSize || !ty.contains '#' then ty
+  else (ty.replace Core.TypeExpr.parameterPrefix "").replace Core.TypeExpr.nominalPrefix owner
 
 private def display (paths : Paths) (name ty : String) (owner := "") :=
   let ty := displayType ty owner
-  (spelling paths name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
+  let ty := if paths.isEmpty then ty else
+    -- A private type can contain a package version before the lender.
+    let last := ty.toSubstring.takeRightWhile (· != '@')
+    if last.startPos == 0 then ty else
+      let at_ := ty.prev last.startPos
+      ty.extract 0 at_ ++ mapAnchors (ty.extract at_ ty.endPos) (spelling paths)
+  (spelling paths name,ty)
 
 private def slot (paths : Paths) (owner : String) (f : Source.Formal) :=
   display paths f.name (f.type.getD "?") owner
@@ -66,8 +73,10 @@ private def slot (paths : Paths) (owner : String) (f : Source.Formal) :=
     loans and dimensions as in an ordinary function. -/
 private def logicalType (ty : String) : String := Id.run do
   unless ty.contains '<' do return ty
-  let t := ty.takeWhile (· != '@')
-  return render t.length t ++ ty.drop t.length
+  if ty.back == '>' then return render ty.length ty
+  let tail := ty.toSubstring.takeRightWhile (· != '>')
+  let t := ty.extract 0 tail.startPos
+  return render t.length t ++ tail.toString
 where
   render : Nat → String → String
     | 0, s => s
@@ -92,11 +101,10 @@ private def entryText (paths : Paths) (owner : String) (physical : Bool) : Sourc
 
 private def exitText (paths : Paths) (owner token : String) : String :=
   if paths.isEmpty then displayType (displayPlace token) owner else
-    match token.splitOn ":" with
-    | [name,ty] =>
-      let (name,ty) := display paths name ty owner
+    let name := token.takeWhile (· != ':')
+    if name == token then spelling paths token else
+      let (name,ty) := display paths name (token.drop (name.length+1)) owner
       name ++ ":" ++ ty
-    | _ => spelling paths token
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
     List (String × String) := Id.run do
@@ -149,16 +157,35 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
 def sourceTypeNames (scope : Callables) : TypeNames :=
   Source.preferredNames scope.nominals.bindings
 
+/-- The lexical names of a displayed procedure or whole signature. -/
+structure SignatureNames where
+  owner? : Option String := none
+  visible : TypeBindings := {}
+  qualified : Thunk TypeBindings := .pure {}
+
+/-- Keep the parameter bare when a selected nominal has the same spelling. -/
+def SignatureNames.distinct (labels : SignatureNames) (types : TypeNames) (owner : String)
+    (params : List String) : TypeNames :=
+  params.foldl (init := types) fun ns n =>
+    match labels.visible[n]? with
+    | some key =>
+      if key != n && ns.lookup? key == some n then
+        ns.insert key (labels.qualified.get.getD key (owner ++ n))
+      else ns
+    | none => ns
+
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
-    (types : TypeNames := {}) (owner? : Option String := none) : SignatureInfo :=
+    (types : TypeNames := {}) (labels : SignatureNames := {visible := scope.nominals.bindings}) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
   let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
   let owner := if c.typeParams.isEmpty && !target.contains '<' then "" else
-    let label := owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
+    let label := labels.owner? <|> orig.file.bind fun f => (_root_.System.FilePath.mk f).fileStem
     label.getD "_source" ++ "."
-  let c := if types.isEmpty then c else {c with frame := types.signature c.frame}
+  let c := if types.isEmpty then c else
+    let names := labels.distinct types owner c.typeParams
+    {c with frame := names.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   let visible := fun f =>
@@ -255,10 +282,10 @@ structure TemplateSchema where
   types : List String := []
   header? : Option String := none
 
-def headerFields (h : Logical.Header) (types : TypeNames) : Except String (String × List (String × Json)) := do
+def headerFields (h : Logical.Header) (types : TypeNames) (labels : SignatureNames := {}) : Except String (String × List (String × Json)) := do
   let p := h.declaration.procedure.get!
   let (name,c) ← Callable.ofProcedure h.declaration.header p
-  let view := frameSignatureInfo {} name c types
+  let view := frameSignatureInfo {} name c types labels
   let opens := Std.HashMap.ofList <| h.inputs.filterMap fun q => q.opening?.map (q.label,·)
   let values := h.outputs.filterMap fun q => q.defaultValue?.map fun v => (q.label,toJson (toString v))
   return (name,[("cold",toJson p.cold),("result_defaults",Json.mkObj values)] ++
@@ -266,22 +293,22 @@ def headerFields (h : Logical.Header) (types : TypeNames) : Except String (Strin
 
 /-- Read the closed contract through the same typed header and role
     projection used for a procedure. Body defaults also belong to the template. -/
-private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate) (types : TypeNames) :
+private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate) (types : TypeNames) (labels : SignatureNames) :
     Except String TemplateSchema := do
   let (file,line,column) := f.declarationSite
   let token := (Site.atPosition line column).token
   let ts := #[token "signature", token "Worker"] ++ sig.tokens ++ #[token "<eof>"]
-  let h ← Logical.readSignature file ts (sig.bind {}) (some {name? := fun _ name => some name})
+  let h ← Logical.readSignature file ts (sig.bind {nominals := labels.visible}) (some {name? := fun _ name => some name})
   let p := h.declaration.procedure.get!
-  let (_,fields) ← headerFields h types
+  let (_,fields) ← headerFields h types labels
   let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
   let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
     ("public",toJson f.exported),("requires_body",.bool false)] ++ fields
   return {data, types := p.frame.formals.filterMap (·.type), header? := some header}
 
 def templateSchema (f : DeclarationFamily) (types : TypeNames := {}) (spell : String → String := id)
-    (captures : TypeBindings := {}) : Except String TemplateSchema := do
-  if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types
+    (captures : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
+  if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types labels
   let (kind,params) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types spell)
     | none =>
@@ -300,6 +327,7 @@ structure TemplateInfo where
   captures : TypeBindings := {}
   scope : String
   imported? : Option String := none
+  labels : SignatureNames := {}
 
 def importTarget (moduleName name : String) :=
   Identifier.short moduleName ++ "." ++ Identifier.short name
@@ -308,7 +336,7 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
   let f := row.family
   let (file,line,column) := f.declarationSite
   let target := row.imported?.elim row.name fun m => importTarget m row.name
-  let schema ← templateSchema f row.types logicalType row.captures
+  let schema ← templateSchema f row.types logicalType row.captures row.labels
   let (form,call) := match schema.header?, f.inputs? with
     | some kind,_ => ("header",kind ++ " worker:" ++ target)
     | _,some _ => ("splice",Logical.publicKey target)
