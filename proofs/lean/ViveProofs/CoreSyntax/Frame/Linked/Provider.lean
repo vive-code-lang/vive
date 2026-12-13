@@ -7,21 +7,15 @@ import ViveProofs.CoreSyntax.Linked.CapturedFields
 namespace ViveProofs.CoreSyntax.Schemas.Linked
 open Vive.Source (Files Module)
 open ViveProofs.Diagnostics
-open Captured (Textual parseAt relink)
+open Captured (Textual Relinked)
 
-private theorem untyped (cond : File.direct text) (cache : File.Original prep)
-    (read : Vive.Source.parseCore text file imports prep = .ok m) : UntypedFrames m := by
-  intro d mem frame
-  obtain ⟨_,_,_,site⟩ := File.frame_site cond cache read mem frame
-  obtain ⟨_,_,_,_,_,_,_,_,rfl⟩ := site
-  rfl
-
-private theorem retained (input : UntypedFrames raw) (used : d ∈ (relink files path raw).declarations.toList)
+private theorem retained (scope : Relinked files path raw unit) (used : d ∈ unit.declarations.toList)
     (spec : Declared path d f) : d ∈ raw.declarations.toList := by
-  unfold relink at used
-  cases key : files.names[path]? <;> simp only [key] at used
-  · exact used
-  · exact member input _ used spec
+  obtain ⟨out,run,rfl⟩ := scope
+  cases key : files.names[path]? <;> rw [key] at run
+  · cases Except.ok.inj run
+    exact used
+  · exact member run used spec
 
 theorem located (fmt : Textual files path text) (run : files.moduleAt path text = .ok m)
     (found : d ∈ m.declarations.toList) (decl : Declared (m.file.getD "") d f) : Original text (some path) f := by
@@ -30,7 +24,7 @@ theorem located (fmt : Textual files path text) (run : files.moduleAt path text 
   obtain ⟨unit,read,same⟩ := Captured.moduleAt_linked fmt.toReads run
   obtain ⟨_,_,cache,source⟩ := CoreSyntax.Linked.parseAt_original fmt read
   have cond : File.direct text := fmt.format
-  have old := retained (untyped cond cache source) (same ▸ found) decl
+  have old := retained same found decl
   obtain ⟨_,_,doc,site⟩ := File.frame_site cond cache source old decl.block
   exact ⟨_,_,_,doc,site,decl⟩
 
