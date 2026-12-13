@@ -41,7 +41,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         manifests, files = observe_project(paths[0], draft, features)
     else:
         manifests, files = {}, observe_files(paths, draft, libraries)
-        sdk_values.attach(files, draft.resolve(), paths[0].resolve().parent)
+    sdk_values.attach(files, draft.resolve(), paths[0].resolve().parent, manifests)
 
     @cache
     def standard(path):
@@ -57,6 +57,8 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     mixed.frame_entries(files, bodies)
     for src in files.values():
         modules = rewrite(src, bodies.get(src.path))
+        if manifests and src.adapter:
+            manifests[src.manifest].modules.update(sdk_values.workers(src))
         if manifests and modules:
             manifests[src.manifest].modules.update(modules)
             if "result" in modules:
@@ -64,7 +66,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     files = files.copy()
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
-        packages.manifest(src, sorted(selection.modules), files, selection.dependencies)
+        packages.manifest(src, sorted(selection.modules), files, selection.dependencies, selection.relocated)
         files[path] = src
     return files, {path: src.apply() for path, src in files.items()}
 

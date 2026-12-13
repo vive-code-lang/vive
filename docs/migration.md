@@ -270,7 +270,14 @@ A local `min` or `max` keeps its own meaning. If you select a different
 UTF-8 validator with `--core-library`, the local wrapper calls that
 validator, including on inputs the SDK would accept.
 
-Packages that need these value declarations still require review.
+For a manifest, the patch registers the new files as modules and
+selects their SDK workers. The [draft standard library examples](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/examples/stdlib/vive.toml)
+keep all six exported procedures. When packages share a value type,
+the first caller in dependency order owns the new module. Other
+callers import it from that package. The patch adds a direct dependency
+if needed, so a value returned by one package still has the type the
+other expects. Review the changed manifests and include the new files.
+
 If a public declaration stores an iterator in its result, the tool
 asks you to review the change to its exits. Use the following examples
 when adapting a call by hand or replacing a local wrapper.

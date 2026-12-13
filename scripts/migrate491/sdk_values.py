@@ -1,5 +1,6 @@
 """Bring the used declarations of a bundled draft value module into the patch."""
 from collections import defaultdict
+from pathlib import Path
 
 from . import braced, imports, values
 from .draft import load_file
@@ -38,7 +39,31 @@ def select(src, roots):
     src.bindings["used"] = [n for n in src.bindings["used"] if n in external]
 
 
-def attach(files, draft, directory):
+def connect(client, name, alias, src, manifests):
+    client.value_modules.pop(name, None)
+    if not manifests:
+        client.labels[name.replace(".", "/") + ".vive"] = str(src.path)
+        return
+    selection = manifests[client.manifest]
+    selection.relocated.add(name)
+    route = src.path.stem
+    if client.manifest != src.manifest:
+        provider = manifests[src.manifest].package
+        route = provider["identity"].split("@")[0] + "." + route
+        selection.use(provider, route)
+    client.module_routes[name] = route
+    client.dependency_names[alias + "."] = route + "."
+    # The package reader checks imported signatures separately. Restore the
+    # checked parent roles and terminal selections of the projected provider.
+    prefix = name + "."
+    report = client.request({"operation": "migration"})
+    sdk = src.request({"operation": "migration"})
+    report.setdefault("visible", []).extend(prefix + n for n in sdk["visible"])
+    report["checked"]["functions"].update((prefix + n, fn) for n, fn in sdk["checked"]["functions"].items())
+    client.provider_plans.update((prefix + n, dict(plan)) for n, plan in src.provider_plans.items())
+
+
+def attach(files, draft, directory, manifests):
     users = defaultdict(list)
     for src in files.values():
         if not src.braced or not src.value_modules:
@@ -46,20 +71,40 @@ def attach(files, draft, directory):
         for imp in src.request({"operation": "migration"})["tree"]["imports"]:
             name, alias = imp["path"]["text"], imp["alias"]["text"]
             if module := src.value_modules.get(name):
-                users[module, tuple(src.libraries)].append((src, name, imports.members(src, alias)))
-    occupied = {p.stem for p in directory.glob("*.vive")} if users else set()
+                key = (module, tuple(src.libraries))
+                users[key].append((src, name, alias, imports.members(src, alias)))
+    occupied = {}
     for (module, providers), clients in users.items():
-        if all(imports.scalar_sdk(s, module, names) for s, _, names in clients):
+        if all(imports.scalar_sdk(s, module, names) for s, _, _, names in clients):
             continue
         short = module.rpartition(".")[2]
         path = draft / "surface/std" / (short + ".vive")
         src, events = load_file(path, draft, providers)
         src.collect(events, src.files)
-        select(src, set().union(*(names for _, _, names in clients)))
-        # Every alias of this module must name the same nominal declarations.
-        src.path = directory / (values.fresh(occupied, short + "_values") + ".vive")
+        select(src, set().union(*(names for _, _, _, names in clients)))
+        # Package inputs are in dependency order. Later clients can import
+        # the first client's declarations without a cycle or a second identity.
+        first = clients[0][0]
+        manifest = first.manifest if manifests else None
+        owner = manifest.parent if manifest else directory
+        if owner not in occupied:
+            occupied[owner] = {p.stem for p in owner.glob("*.vive")}
+            if manifest:
+                units = manifests[manifest].package["logicalModules"]
+                occupied[owner].update(m["name"] for m in units)
+        src.path = owner / (values.fresh(occupied[owner], short + "_values") + ".vive")
         src.adapter = True
+        if manifest:
+            src.manifest = manifest
+            src.features = first.features
+            src.module_prefix = src.path.stem + "."
+            src.dependency_names = {}
         files[src.path] = src
-        for client, name, _ in clients:
-            client.value_modules.pop(name, None)
-            client.labels[name.replace(".", "/") + ".vive"] = str(src.path)
+        for client, name, alias, _ in clients:
+            connect(client, name, alias, src, manifests)
+
+
+def workers(src):
+    for key in src.qualifiers:
+        file = Path(key).relative_to(src.draft / "core/std")
+        yield ".".join(file.with_suffix("").parts)

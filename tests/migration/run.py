@@ -265,21 +265,37 @@ def bundled_values(work, draft, vive):
     for x, expected in ((3, 126), (5, 0)):
         assert run(vive, "run", queue, "--entry", "run", "--inputs", str(x))["result"] == expected
 
+    package = work / "stdlib"
+    archived("examples/stdlib", package, ("vive.toml", "bytes.vive", "deque.vive", "hashmap.vive",
+                                          "hashset.vive", "search.vive", "vector.vive"))
+    assert main(["--write", str(package)], draft=draft, vive=vive) == 0
+    for module, fields in (("deque", [1, 5]), ("hashmap", [17, 15, 1])):
+        result = run(vive, "run", package, "--entry", f"stdlib_{module}.run")["result"]
+        assert result == {"tag": "Ok", "payload": fields}, result
+
 
 def value_library(work, draft, vive):
     app = work / "text"
     archived("core/tests/integration/packages/value_imports", app, ("vive.toml", "lib.vive"))
-    original = (app / "vive.toml").read_bytes()
-    source = app / "lib.vive"
-    caller = source.read_text()
-    # Keep the published validation tag and a locally named min distinct.
-    for extra in ("pub inspect(view src:Bytes)->utf8.Validation => utf8.validate(src);",
-                  "pub min(a b:Limit)->Limit => b;"):
-        source.write_text(caller + extra)
-        assert main(["--write", str(app)], draft=draft, vive=vive) == 1
-        assert (app / "vive.toml").read_bytes() == original
-        assert source.read_text() == caller + extra
-    source.write_text(caller)
+    typed = work / "typed"
+    shutil.copytree(app, typed)
+    source = typed / "lib.vive"
+    source.write_text(source.read_text() + "pub inspect(view src:Bytes)->utf8.Validation => utf8.validate(src);\n"
+                      "pub min(a b:Limit)->Limit => b;\n")
+    # These two packages must keep one nominal Validation type.
+    peer = work / "validator"
+    peer.mkdir()
+    (peer / "vive.toml").write_text('[package]\nname="validator"\nversion="1"\n'
+                                    '[dependencies]\nstd={modules=["std.utf8"]}\ntext="../typed"\n'
+                                    '[[module]]\nname="peer"\nsurface=["lib.vive"]\n')
+    (peer / "lib.vive").write_text("module peer; import text.text as source; import std.utf8 as u;\n"
+                                   "pub check(view input:Bytes)->u.Validation => source.inspect(input);\n")
+    assert main(["--write", str(peer)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", peer, "--entry", "peer.check", "--inputs", "hex:ff")["result"] == {
+        "tag": "Err", "payload": [0, 1]}
+    assert run(vive, "run", typed, "--entry", "text.length", "--inputs", "hex:41", "3")["result"] == 1
+    assert run(vive, "run", typed, "--entry", "text.min", "--inputs", "1", "3")["result"] == 3
+
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     for data, expected in (("hex:41e282ac", 3), ("hex:ff", 0)):
         result = run(vive, "run", app, "--entry", "text.length", "--inputs", data, "3")

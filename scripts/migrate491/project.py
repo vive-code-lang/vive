@@ -32,8 +32,10 @@ def requests(draft, root, features):
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, directory):
-        self.draft, self.directory = draft, directory
+    def __init__(self, draft, package):
+        self.draft, self.directory = draft, package["directory"]
+        self.package = package
+        self.relocated = set()
         self.modules = set()
         self.dependencies = {}
 
@@ -173,7 +175,7 @@ def observe_project(path: Path, draft: Path, features=()):
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
     local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
-    manifests = {Path(r["manifest"]): Selections(draft, r["directory"]) for r in local}
+    manifests = {Path(r["manifest"]): Selections(draft, r) for r in local}
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs))
 
     def locate(label, home=None):

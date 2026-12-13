@@ -63,11 +63,11 @@ VALUE_EXPRESSIONS = {
 }
 
 
-def _standard(section, std, inline, additions):
+def _standard(section, std, inline, additions, relocated):
     before = std["modules"]
     names = before.split() if isinstance(before, str) else before
     after = list(dict.fromkeys(VALUE_PROVIDERS.get(n, n.removeprefix("std.").replace("/", "."))
-                               for n in names if n not in VALUE_EXPRESSIONS))
+                               for n in names if n not in VALUE_EXPRESSIONS and n not in relocated))
     after.extend(n for n in additions if n not in after)
     if after == names:
         return
@@ -103,10 +103,11 @@ def public_siblings(manifest, roots, files):
                   or any(s["public"] and s["scope"] == "local" for s in files[path].signatures))
 
 
-def manifest(src, additions=(), files=None, dependencies=()):
+def manifest(src, additions=(), files=None, dependencies=(), relocated=()):
     """Rewrite only affected fields. Other manifest edits can use the same spans."""
     data = tomllib.loads(src.text)
     units = iter(data.get("module", []))
+    adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
     headers = list(re.finditer(r"(?m)^[ \t]*(\[\[?[\w.]+\]\]?)[ \t]*(?:#.*)?\r?$", src.text))
     for i, h in enumerate(headers):
@@ -133,7 +134,7 @@ def manifest(src, additions=(), files=None, dependencies=()):
             changes = _combine(section, table, ["core", "surface"])
         elif isinstance(std, dict) and "modules" in std and (
                 name == "[dependencies.std]" or name == "[dependencies]" and re.search(r"(?m)^\s*std\s*=", section)):
-            changes = _standard(section, std, name == "[dependencies]", additions)
+            changes = _standard(section, std, name == "[dependencies]", additions, relocated)
         else:
             continue
         try:
@@ -142,11 +143,15 @@ def manifest(src, additions=(), files=None, dependencies=()):
         except ValueError as e:
             src.review(base, str(e))
             return
+    nl = "\r\n" if "\r\n" in src.text else "\n"
+    for adapter in adapters:
+        file = adapter.path
+        rows = ["", "[[module]]", f'name = "{file.stem}"', f'sources = ["{file.name}"]', ""]
+        src.replace(len(src.text), len(src.text), nl.join(rows))
     edges = dict(dependencies)
     if additions:
         edges["std"] = {"modules": additions}
     for name in sorted(edges.keys() - data.get("dependencies", {}).keys()):
-        nl = "\r\n" if "\r\n" in src.text else "\n"
         key = name if re.fullmatch(r"[a-zA-Z0-9_-]+", name) else json.dumps(name)
         fields = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in edges[name].items()]
         src.replace(len(src.text), len(src.text), nl.join(["", f"[dependencies.{key}]", *fields, ""]))

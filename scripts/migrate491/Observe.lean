@@ -3,6 +3,7 @@ import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Package.Signature
 import Vive.Compiler.Package.Load
+import Duties
 import Embedded
 import Imports
 import Spawn
@@ -222,6 +223,7 @@ private def migrationTree (r : Compiler.Package.SourceRequest) (input : Compiler
     if f.decl.value matches .function {body := .statements _, ..} then some f.decl.name.text else none
   let privateNames := (input.prepared.privateNames.getD disk {}).toList.map fun (n,id) => (id,toJson n)
   return Json.mkObj [("tree",Surface.SyntaxJson.tree parsed), ("frames",.arr rows), ("checked",checked),
+    ("owners",owners parsed index.types index.ownership), ("terminals",toJson index.types.resources.toList),
     ("api",.arr localApi), ("symbols",Json.mkObj (symbols ++ visibleSymbols m "" ++ privateNames)),
     ("modules",Json.mkObj modules),("modes",Json.mkObj modes),("bodies",toJson bodies)]
 

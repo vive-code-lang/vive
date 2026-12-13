@@ -52,7 +52,7 @@ class Module:
                           for d in tree["declarations"] if d["kind"] == "resource" and d["finalizer"]}
         self.resources.update((self.lexical(ty), self.lexical(finish))
                               for ty, finish in report.get("terminals") or () if finish)
-        self.owners = report.get("owners") or {}
+        self.owners = {self.lexical(n): held for n, held in (report.get("owners") or {}).items()}
         self.visible = {self.lexical(n) for n in report.get("visible") or ()}
         self.residents = {name: loan for name, p in self.plans.items() if (loan := p.get("resident"))}
         self.borrowed = {}
