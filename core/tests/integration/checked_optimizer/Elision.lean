@@ -365,12 +365,15 @@ fn masks(a:bytes, edit d:mutbytes, key n:word)
 
 private def wholeRows : IO Unit := do
   for n in [2,3] do
-    let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn pick(a:&u8[2], b:&u8[{n}], i:word):word
-  rows:bytes[] := [a[..] b[..]]
+    let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn head(src:&u8[2]):bytes => src[..]
+fn pick(a:&u8[2], b:&u8[{n}], i:word):word
+  left := head(a)?
+  rows:bytes[] := [left b[..]]
   row := rows[i]
   return row.len")
-    let p ← IO.ofExcept (g.procedure "pick")
-    check ((Native.ByteTable.plan p fun _ => none).isEmpty == (n != 2))
+    let workers ← IO.ofExcept (run g "pick")
+    let p ← IO.ofExcept (workers.graph.procedure "pick")
+    check ((Native.ByteTable.plan p workers.effects.procedure?).isEmpty == (n != 2))
       "whole-array loans share a table width exactly when their counts agree"
 
 def BoundsTests.elision : IO Unit := do

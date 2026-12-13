@@ -42,6 +42,10 @@ private def joined (p : CheckedProc) (slots : Array Slot) (count : SSA.Value →
   for x in params do
     for v in x.inputs do
       if let some k := count v then lengths := lengths.insert v k
+    -- A total call can join its result with a vacant refusal edge.
+    -- Only the live descriptor contributes a width to an observed row.
+    if let [v] := x.inputs.erase .vacant then
+      if let some k := lengths[v]? then lengths := lengths.insert x.value k
   return lengths.simplify params
 
 /-- Every row in a worker shares the same slot and join indexes. -/

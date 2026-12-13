@@ -146,6 +146,10 @@ needs no value-width check. The lookup and the store still need valid
 addresses. The [slot effect proof](../Vive/Core/RangeReference.lean)
 covers success and refusal.
 
+When every row in a local byte table has the same known extent, C can
+store one width and separate pointers. A helper that returns a fixed
+octet array as bytes preserves that width.
+
 | `--through` | What to inspect |
 | --- | --- |
 | `input` | Checked, specialized procedure before optimizer rewrites |
