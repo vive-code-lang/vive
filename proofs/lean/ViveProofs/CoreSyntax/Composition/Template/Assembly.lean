@@ -144,7 +144,7 @@ private def clauses (c : Closed sg) (cg : Rules) (path : String) (names : Array 
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
     incoming names. A template may mix complete assembly declarations
-    with logical declarations and Core method bindings. -/
+    with logical declarations and symbolic storage rows. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | h::rest =>
@@ -177,10 +177,9 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
           | _ =>
             if (kindWords hd).head? == some "asm" then
               resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
-            else if (kindWords hd).head? == some "bind" then
-              outer = false ∧ Grammar.Derives cg (Template.symbolic sg cg names)
-                (.ref "storage-binding") (Template.stream (hd::xs))
-            else outer = false ∧ nested hd xs ∧ Sentence sg "logical-program" path (logicalText hd xs) .logical
+            else outer = false ∧
+              ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
+                nested hd xs ∧ Sentence sg "logical-program" path (logicalText hd xs) .logical)
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -226,9 +225,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
             letI := sentence c "logical-program" path (logicalText hd xs) .logical
-            split
-            · infer_instance
-            · split <;> infer_instance
+            split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)
     (lines : List String) : Decidable (Scoped sg r.rules path outer names lines) :=

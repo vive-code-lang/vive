@@ -755,6 +755,10 @@ An interval can also contain a provider, method,
 binding, bytefield or nominal header, a named frame, a literal table, an assembly block
 with Surface fragment calls, a Surface fragment with assembly members
 or a single-line static header with an indented physical frame.
+`Fields.original` retains the optional public marker in the bytefield
+derivation. Nested static loops can bind both layouts in a map.
+`Template.Stored` uses the names in scope to derive the original
+storage row. Preparation checks the concrete expansion separately.
 
 `Composition.window` locates each interval in the original rows and
 `reconstruct` recovers the complete text. `closed` and `embed` show

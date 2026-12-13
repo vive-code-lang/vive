@@ -24,7 +24,8 @@ theorem qualified_packs : Preserves qualified :=
   Pieces.preserves (Pieces.preserves (Pieces.preserves (Pieces.preserves component_packs)))
 
 private def dotted (w : String) :=
-  w.contains '.' && !['%','@'].contains w.front && !Vive.Core.ByteLiterals.quoted w && !vocabulary.token "GENERIC-NAME" w
+  w.contains '.' && !['%','@'].contains w.front && !Vive.Core.ByteLiterals.quoted w &&
+    !(w.contains '<' && vocabulary.token "GENERIC-NAME" w)
 
 /-- Brackets inside the literal are data. Expose only the bounds after
     the closing quote to the storage-call grammar. -/

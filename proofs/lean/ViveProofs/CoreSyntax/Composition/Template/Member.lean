@@ -21,9 +21,12 @@ def rule (p : Part) : Option String :=
   | "bind"::_ => some "storage-binding"
   | _ => none
 
+abbrev Stored (sg cg : Rules) (names : Array String) (p : Part) (name : String) :=
+  Derives cg (symbolic sg cg names) (.ref name) (stream p.source)
+
 def Member (sg cg : Rules) (path : String) (b : StaticBlock) (p : Part) :=
   match rule p with
-  | some name => Derives cg (symbolic sg cg b.family.names) (.ref name) (stream p.source)
+  | some name => Stored sg cg b.family.names p name
   | none => active false p.source = [] ∨ Sentence sg "logical-program" path p.text .logical
 
 def member (c : Closed sg) (cg path b p) : Decidable (Member sg cg path b p) := by

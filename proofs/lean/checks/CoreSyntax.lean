@@ -227,6 +227,11 @@ run_cmd
   let maps := "static for width in [16 24]\n  pub map row_{width} u{width}le u8 mapper\n"
   unless verified maps do throwError "expected both static rows to supply byte codecs"
   if verified (maps.replace "16 24" "16 128") then throwError "expected an invalid byte codec"
+  for file in ["named-byte-fields", "scalar-field-snapshot", "storage-layout-family"] do
+    let path := "../../core/spec/examples/" ++ file ++ ".vive"
+    discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
+  if (pair.read "overlap" "pub bytefields Header 8 kind:u8@0 length:u32be@0\n").isOk then
+    throwError "public byte fields must be disjoint"
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"

@@ -38,10 +38,29 @@ def method (r : Reference md) (ws) : Decidable (Method r.rules ws) := by
     obtain ⟨head,read,name⟩ := (r.methods.checked_iff d).mpr h
     exact ⟨(Ebnf.methodStart_iff _).mpr head,p,read,n,name⟩
 
-def Fields (g : Grammar.Rules) (ws : List String) := ∃ out, Ebnf.ByteRules.Checked g ws out
+private def fieldHeader (ws : List String) :=
+  if ws.head? = some "pub" then ws.tail else ws
+
+def Fields (g : Grammar.Rules) (ws : List String) := ∃ out, Ebnf.ByteRules.Checked g (fieldHeader ws) out
 
 def fields (r : Reference md) (ws) : Decidable (Fields r.rules ws) :=
-  test (Vive.Core.ByteFields.parse ws) (fun _ => r.bytes.bytefields_iff)
+  test (Vive.Core.ByteFields.parse (fieldHeader ws)) (fun _ => r.bytes.bytefields_iff)
+
+/-- Keep the original visibility marker in the grammatical derivation. -/
+theorem Fields.original (r : Reference md) (h : Fields r.rules ws) :
+    ∃ marker name lit groups, ws = marker ++ Ebnf.ByteRules.words name lit groups ∧
+      Ebnf.Accepts r.rules (.ref "storage-bytefields") (marker ++ Ebnf.ByteRules.terminals name lit groups) := by
+  obtain ⟨out,lit,groups,decl,note,syntax_,_⟩ := h
+  unfold fieldHeader at decl
+  split at decl
+  · rename_i pub
+    cases ws with
+    | nil => contradiction
+    | cons hd tail =>
+      have eq := Option.some.inj pub
+      refine ⟨["pub"],out.name,lit,groups,by simp_all,?_⟩
+      exact r.bytes.notation_iff.mpr ⟨["pub"],lit,groups,out,rfl,.inr rfl,note⟩
+  · exact ⟨[],out.name,lit,groups,decl,syntax_⟩
 
 def Binding (g : Grammar.Rules) (scope : TypeScope) (path : String) (ln : Vive.Core.Line) :=
   ∃ out, Ebnf.Accepts g (.ref "storage-binding") (ln.words ++ ["\n"]) ∧ Physical.Bindings.Binding scope path ln out
