@@ -348,8 +348,8 @@ namespace numbers
 methods word_read as read
 fn last(x:word) -> y:word => numbers_pick2(alpha_one(x)?)?
 codes Tags
-namespace alpha
-end
+  namespace alpha
+
 fn plain(x:word) -> y:word => value(x)?
 fn word_read(x:word) -> y:word => x
 fn observe(x:word) -> y:word => x.read()?
