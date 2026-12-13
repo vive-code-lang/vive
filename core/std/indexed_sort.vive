@@ -1,8 +1,8 @@
 import std.order_policy (order_repair_credit, order_small_partition)
 
-pub fragment IndexedInsertion syntax child syntax compare syntax swap base end probing place complete syntax policy
-  let before i j moved order:word
-  i, moved = base, 0
+pub fragment IndexedInsertion syntax child syntax compare syntax swap place base place end place probing place complete syntax policy
+  i, moved := base, 0
+  let j before order:word
   next:
   i += 1
   guard i < end else done
@@ -113,8 +113,8 @@ pub fragment IndexedDepth place n place width place limit
     width >>= 1
     limit +%= 2
 
-pub fragment IndexedFinish syntax insert_range syntax sort_range syntax child place zero place n syntax policy
-  let complete width limit:word
+pub fragment IndexedFinish syntax insert_range syntax sort_range syntax child place zero place n place complete syntax policy
+  let width limit:word
   invoke insert_range child .. zero n 1 complete ?
   guard complete != 1 else done
   expand IndexedDepth ..

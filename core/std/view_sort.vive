@@ -104,5 +104,6 @@ namespace view
         j := last - i
         swap_at child i j ?
       return
+    let complete:word
     expand IndexedFinish view_insertion view_quick ..
     done:

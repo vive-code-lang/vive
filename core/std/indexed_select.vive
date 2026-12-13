@@ -2,17 +2,16 @@ import std.order_policy (order_small_partition)
 
 # Gather one median from each group of five at the front of this range.
 # Every exchange stays within the original range.
-pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion base end place prefix_end syntax policy
-  let middle pos prefix stop width:word
+pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion place base place end place prefix_end syntax policy
   let complete
-  prefix = pos = base
+  pos, prefix := base, base
   while pos < end
-    width = end -% pos
+    width := end -% pos
     width .= min(5)
-    stop = pos +% width
+    stop := pos +% width
     invoke insertion store .. pos stop 0 complete ?
     drop(complete)
-    middle = pos +% (width >> 1)
+    middle := pos +% (width >> 1)
     swap store prefix middle ?
     prefix +%= 1
     pos = stop
@@ -20,10 +19,10 @@ pub fragment IndexedGroupMedians syntax store syntax swap syntax insertion base 
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-pub fragment IndexedSelect syntax store syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at base end rank credit syntax policy
-  let budget hi lo middle width zero:word
+pub fragment IndexedSelect syntax store syntax insertion syntax partition syntax group_medians syntax select_range syntax partition_at place base place end place rank place credit syntax policy
   let left right prefix complete
-  lo, hi, budget, zero = base, end, credit, 0
+  lo, hi, budget, zero := base, end, credit, 0
+  let width middle:word
   next:
   width = hi -% lo
   invoke order_small_partition width -> small, choose

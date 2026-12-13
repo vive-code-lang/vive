@@ -58,8 +58,8 @@ namespace child
     guard n >= 32 else keep
     last := n -% 1
     stride := last >> 3
-    let at prior seen:word
-    prior, at, seen = 0, stride, 0
+    prior, at, seen := 0, stride, 0
+    let order:word
     sample:
     invoke slice_order_code_at .. prior at order ?
     guard order != 0 else keep

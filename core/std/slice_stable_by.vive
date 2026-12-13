@@ -16,8 +16,7 @@ namespace stable
 
   fn bound<P,T> edit child policy val first end pivot upper -> cut
     let order
-    let hi lo:word
-    lo, hi = first, end
+    lo, hi := first, end
     next:
     guard lo < hi else done
     mid := lo +% (hi -% lo >> 1)
@@ -35,8 +34,7 @@ namespace stable
     cut = lo
 
   fn reverse_run<T> edit child val first end
-    let hi lo:word
-    lo, hi = first, end
+    lo, hi := first, end
     next:
     guard lo < hi else done
     hi -%= 1
@@ -430,8 +428,7 @@ namespace cached_word
     size := bins + 256
     seed := at(.., 0)?
     owner.new p size ?
-    let i variation:word
-    variation = i = 0
+    i variation := ..0
     on fail goto release
     let differing:word
     while i < n
@@ -441,11 +438,11 @@ namespace cached_word
       drop(key)
       variation |= differing
       i++
-    let dst shift src:word
-    src, dst, shift = 0, n, 0
-    let bucket count prefix at:word
+    src, dst, shift := 0, n, 0
+    let digit shifted bucket count prefix at:word
     while shift < 64
-      digit := variation >> shift & 255
+      shifted = variation >> shift
+      digit = shifted & 255
       if digit != 0
         digit = 0
         repeat
@@ -535,8 +532,7 @@ namespace cached
   fn merge_word_runs edit keys val middle n left_reverse right_reverse -> p
     let a b
     owner.new p n ?
-    let at i j:word
-    at = j = i = 0
+    i j at := ..0
     end_left := middle - 1
     end_right := n - 1
     width := n - middle

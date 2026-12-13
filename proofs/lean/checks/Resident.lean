@@ -64,8 +64,9 @@ run_cmd
   unless plan.workers.any (·.decl.sourceName == Cached.name true) do
     throwError "missing word-key settlement worker"
   let path ← IO.FS.realPath "../../core/bench/slice-bound-sort/cached_wide.vive"
-  let code := (← IO.FS.readFile path).replace "slice_sort_by_cached_key<WideOrder,WideRow,word>"
-    "slice_sort_by_cached_word_key<WideOrder,WideRow>"
+  let code := "import std.slice_stable_by (slice_sort_by_cached_word_key)\n" ++
+    (← IO.FS.readFile path).replace "slice_sort_by_cached_key<WideOrder,WideRow,word>"
+      "slice_sort_by_cached_word_key<WideOrder,WideRow>"
   let wide ← Vive.Source.load path [(path.toString,code)]
   let sort ← IO.ofExcept (Cached.certify wide "wide_rows")
   unless sort.workers.any (·.decl.sourceName == Cached.Forward.name) do
