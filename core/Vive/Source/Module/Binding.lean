@@ -163,7 +163,7 @@ def HeaderProviders.bindMethods (providers : HeaderProviders) (files : Files) : 
   let associated := providers.headers.fold (fun acc file env =>
     if env.calls.associated.isEmpty then acc else
     let names := files.names.getD file {}
-    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc) calls.associated
+    calls.indexImplementations (names.interfaces calls) env.calls.publicBindings acc (Targets.bound ∘ names.symbol)) calls.associated
   {providers with calls := {calls with associated}}
 
 /-- Derive public alias layouts from the complete nominal index. -/

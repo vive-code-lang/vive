@@ -28,6 +28,7 @@ def select (site : Line) (methods : Targets.Methods) : Except String Targets.Met
 def nominal? (line : Line) : Option String :=
   let words := (nominalHeader line.words).2
   match (recordModifiers words).2.2 with
+  | "dynamic" :: name :: _ => some (name.takeWhile fun c => c.isAlphanum || c == '_')
   | "packed" :: name :: _ => some (name.splitOn "<").head!
   | _ => TypeNames.declared? {header := {line with content := .text words}}
 

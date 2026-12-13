@@ -62,10 +62,11 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
   let stored := Surface.Frame.Closure.receiverFields caps
   let header := ["private", "mobile", "record", e.receiver] ++ stored.map fun x => x.name ++ ":" ++ x.ty
   let key := e.call.memberKey e.constructor
+  let methods := [(e.call.frame.member.get!.name,e.method)]
   let ctx ← read
   let env := ctx.source.environment
   let env := {env with shapes := env.shapes.add header}
-  let associated := ctx.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩
+  let associated := ctx.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩ methods
   let dst ← introduce local_.text e.receiver
   effect local_.toSite "pack" (dst :: fields)
   let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params

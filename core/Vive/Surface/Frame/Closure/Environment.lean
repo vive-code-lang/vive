@@ -148,8 +148,9 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
   let adapter := e.adapter site target stored
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
   let key := e.call.memberKey e.constructor
+  let methods := [(e.call.frame.member.get!.name,e.method)]
   modify fun s => {s with
-    calls := {s.calls with associated := s.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩}
+    calls := {s.calls with associated := s.calls.associated.insert key ⟨e.arguments.tail!,e.params,true⟩ methods}
     shapes := s.shapes.add record
     helpers := s.helpers ++ #[{header := {site with content := .text record}},adapter,bind]}
   let place ← declare t e.receiver
