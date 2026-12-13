@@ -1948,24 +1948,22 @@ Promise `noescape` only when borrowed addresses stay within the call, `threadsaf
 
 ## 17. Repair the first failing boundary
 
-Check failing and passing calls.
-
-| Symptom | First thing to try |
+| Symptom | Repair |
 | --- | --- |
 | Unexpected `fn`, colon or brace | Indent the body (§1). For one unnamed result use `(inputs):word`. |
 | Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
-| Unknown call or arity | Check imports, visibility, types and destinations **from the caller**. |
-| `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |
-| “must be vacant” | Bind required results and return or consume them. Drop occupied destinations (§2). Delay writes or publish on both exits. |
+| Unknown call or arity | Check the caller’s imports, visibility, types and destinations. |
+| `S_CALL`, `S_EFFECT` | `val` copies, `edit` changes, `move` consumes, `&` shares. |
+| “must be vacant” | Return or consume required results. Drop occupied destinations (§2). Delay writes or publish on both exits. |
 | “not definitely live” | Trace argument failures, moves, shadowing `:=`, empty loops and skipped initializers. |
-| Missing origin | Use `@input` and keep it live or return an owned copy. |
+| Missing origin | Name a live lender with `@input` or return an owned copy. |
 | Outstanding borrow | End loans before resizing or disposal. Open sibling fields or disjoint windows. |
 | Wrong output | Check exit, tuple order, narrowing, endianness, units and state after refusal. |
 | Unsupported export | Specialize. Check host types and exits. Scalar `edit` takes a pointer in C. |
 
 ### Ask the compiler a small question
 
-Extract the examples from the checkout root.
+Run from the checkout root.
 
 <!-- vive:run -->
 ```sh
@@ -1979,21 +1977,21 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-`signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and shows each slot's declared `sourceName`. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
+`signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests edits and shows each slot’s `sourceName`. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
 For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 
 `./vive opt probe packet.vive checksum -- hex:00024f4b` compares Reference with native C (`CC`). Check `match: true` **and** result 154. Probe scalars, byte and typed windows on either exit. Wrap other loans (§6).
 
-`./vive run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. Check cleanup. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
+`./vive run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
 
 ### Verify behavior
 
 1. Test every export through imports.
-2. Cover empty inputs, bounds, offsets, duplicate keys and unequal bytes.
-3. Force refusals during acquisition, edits and cleanup. Inspect state before retrying.
+2. Try empty inputs, bounds, offsets, duplicate keys and unequal bytes.
+3. Force acquisition, edit and cleanup failures. Inspect state before retrying.
 4. Test headers and providers with `./vive test DIR --sanitize address,undefined`.
-5. Count allocations, copies and passes. Inspect `./vive loops FILE ROOT` and measure real inputs. In `./dev coverage FILE NAME` read `status`, `claims`, `assumptions` and `firstUnsupported`. Trace `workerSafety` failures to faults or foreign calls. Framing proofs do not establish algorithmic correctness.
+5. Count allocations, copies and passes on real inputs. Inspect `./vive loops FILE ROOT`. In `./dev coverage FILE NAME` read `status`, `claims`, `assumptions` and `firstUnsupported`. Trace `workerSafety` failures to faults or foreign calls. Framing proofs do not establish algorithmic correctness.
 
 ### Maintain this file
 
@@ -2002,4 +2000,4 @@ For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive ho
 python3 scripts/check_agent_guide.py
 ```
 
-Use `--native` for C probes, `--installed` for the wheel. After integration run `make docs-budget` and retest changed and displaced skills with `scripts/probe_agent_guide.py` and unseen tasks.
+Add `--native` for C or `--installed` for wheels. Run `make docs-budget` after integration. Retest affected skills on unseen tasks with `scripts/probe_agent_guide.py`.
