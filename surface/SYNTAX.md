@@ -391,7 +391,7 @@ fields become the two inputs of the tested call.
 
 ```vive
 places: word
-struct Point x y:word
+record Point repr C x y:word derive copy forget
 private ordered x y
   guard x < y
 fn width low high -> size
@@ -456,13 +456,13 @@ Write each name once, in declaration order. With
 
 ### Give record fields a default
 
-A `record`, `resource` or `struct` can declare the usual value of an
+A `record` or `resource` can declare the usual value of an
 integer field. Here `stride` defaults to one for a contiguous span.
 The caller supplies `first` and names `count` after the omitted field.
 
 ```vive
 places: word
-struct Span<T> first:T stride:word=1 count:word
+record Span<T> repr C first:T stride:word=1 count:word derive copy forget
 
 fn end_at first n =>
   span := Span<word>(first, count: n)
@@ -478,7 +478,7 @@ default. A field default such as `initial:word=u16.max` supplies
 declaration. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 
-A group shares its default. Given `struct Cursor index offset:word=0`,
+A group shares its default. Given `record Cursor repr C index offset:word=0 derive copy forget`,
 write `Cursor()` or `let cursor:Cursor = .()` to start with both fields
 zero. `Cursor(..)` uses a visible `index` or `offset` before its default.
 `Cursor(..row)` takes those values from `row`. `Cursor(..0)` explicitly
@@ -694,7 +694,7 @@ from another argument or the result. Both literals must fit.
 With `fn first<T>(a b:T) -> value:T = a`, write
 `item := first(9, u16(n))?`. The second argument supplies the type
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
-Given `struct Cell value:word`, `first(.(9), Cell(n))?` returns a
+Given `record Cell repr C value:word derive copy forget`, `first(.(9), Cell(n))?` returns a
 `Cell` whose value is 9. This also works in arrays and generic
 constructors, as in `cells := [Cell(n), .(7)]`. A row of literals
 can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
@@ -773,7 +773,7 @@ it. Use `move row` to transfer an existing local.
 Write `-> word` or `-> Point` to return one unnamed value.
 
 ```vive
-struct Point x y:word
+record Point repr C x y:word derive copy forget
 fn point x y:word -> Point = .(..)
 fn origin(): Point = point(0, 0)?
 ```
@@ -1074,7 +1074,7 @@ For a fixed array, put one value per element in brackets. A fresh
 creates a `u16[2]`. In `[f32(2), 1.5]` the second element takes the
 first element's precision. Specify the array type if typed elements disagree.
 A local, field, parameter or result can also supply it. With
-`struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
+`record Sample repr C values:u16[2] derive copy forget`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
 Use commas between expressions, as in `[x + 1, y - 1]`.
@@ -1210,7 +1210,7 @@ To use all the fields of a record throughout a procedure, put `..` before
 the input name and give its type. The caller still passes the whole record.
 
 ```vive
-struct Span low high:word
+record Span repr C low high:word derive copy forget
 fn width(..span:&Span) -> n:word = high - low
 fn trim(edit ..span:Span, start:word) -> n:word
   low = start
@@ -1235,7 +1235,7 @@ When a loop should use the same small configuration throughout, pass
 the record by value to the procedure containing the loop.
 
 ```vive
-struct Mask keep high:u8
+record Mask repr C keep high:u8 derive copy forget
 
 fn filter(edit dst:mutbytes, src:bytes, val ..mask:Mask)
   guard dst.len >= src.len
@@ -1279,7 +1279,7 @@ resident. The body names the item and captures the outer places it uses.
 
 ```vive
 defaults word wrapping
-struct Score points
+record Score repr C points derive copy forget
 
 fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
   edit rows[at] as row(points) -> total?
@@ -1397,7 +1397,7 @@ at the start of its body. The place captures the index for that iteration.
 Each access uses the collection’s usual permissions and bounds check.
 
 ```vive
-struct Job ticks:word
+record Job repr C ticks:word derive copy forget
 fn charge edit jobs:mutview<Job>, start:word
   for i, place job in jobs over start..jobs.len
     job.ticks += i
@@ -1547,7 +1547,7 @@ item. For example, `change` reads `hi` and updates `lo` under one
 exclusive borrow.
 
 ```vive
-struct Pair lo hi:word
+record Pair repr C lo hi:word derive copy forget
 
 private fn change(edit item(lo hi):Pair)
   lo += hi
@@ -1752,7 +1752,7 @@ header when the procedure works with one row of a larger collection.
 If several procedures need the same selection, put it in the role.
 
 ```vive
-struct Cell low high:word
+record Cell repr C low high:word derive copy forget
 signature edit: cells[which](low):Cell[2]
 
 fn reset cells, which:word
@@ -1863,7 +1863,7 @@ In `x read y:word`, `read` is the second field's name. At the start of a
 group, spell that field `read:word`.
 
 To give a nested field a name on its parent, list it after the child name.
-For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
+For `record Page repr C bounds(start limit):Span tag:u8 derive copy forget`, an edit to `page.limit`
 writes `page.bounds.limit`. The constructor takes a span and a tag.
 A call such as `resize(..page)` can take its `limit` from that nested field.
 If you also have a local `limit`, choose `resize(..page .., limit: page.limit)`
@@ -1909,9 +1909,9 @@ Use an earlier or imported collection and give the group an explicit
 type. Each label must be a field name unique within the record or resource.
 Changing the row order changes the C layout and positional constructor.
 
-`struct Cursor` requests the layout and permissions of
-`record Cursor repr C ... derive copy forget`. Use `record` when
-the fields own resources or the product needs different permissions.
+The layout and permissions are independent. Use `repr C` for C objects.
+Request `derive copy forget` when each field permits both uses. A field
+holding a resource carries its own settlement duty into the record.
 
 For a `Cursor` named `row`, write `row.tag = row.count != 0` to store
 a zero or one in the `u8` field. Use `flag := u8(row.count != 0)` to
@@ -1932,7 +1932,7 @@ can be waiting.
 
 ```vive
 codes Link = Down Ready
-struct Peer state:word waiting:word
+record Peer repr C state:word waiting:word derive copy forget
 
 fn ready(a b c:Peer) -> :word
   all [a b c].state == Link::Ready && !any [a b c].waiting
@@ -1948,7 +1948,7 @@ to propagate refusal. Compare the result with an integer literal,
 a code, a named place or a field.
 
 ```vive
-struct Run start:word stop:word
+record Run repr C start:word stop:word derive copy forget
 fn Run_size(r:Run) -> :word = r.stop - r.start
 fn fits(a b:Run, needed:word) -> :word
   all [a b].size()? >= needed
@@ -2299,7 +2299,7 @@ namespace types Sensor
 codes Field c columns width:u8
   reading 4
   flags 1
-struct Sample ..Field:word
+record Sample repr C ..Field:word derive copy forget
 fn sensor_sample(x:word) -> :Sample
   Sample(x, Field::flags.width)
 ```
@@ -3142,7 +3142,7 @@ You can widen both the arguments and the result of a call.
 
 ```vive
 places: word
-struct Quote base:u16 fee:u8 fallback
+record Quote repr C base:u16 fee:u8 fallback derive copy forget
 
 private fn total(base fee:u16) -> due:u16 = base + fee
 

@@ -28,7 +28,7 @@ def physicalHeads :=
    ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
    ["frame"],["method"],["private","method"],["import","proc"]]
 
-def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","struct"]
+def fieldWords := ["map","bind","mobile","sealed","opaque","signature","fn","places","pub"]
 
 /-- At the start of a field row, write these names with explicit types
     so an indented declaration cannot become a group of bare names. -/
@@ -52,7 +52,7 @@ end Vive.Surface.Frame.Interface
 
 namespace Vive.Surface.Frame
 
-def placeKeywords := ["fn","signature","extern","host","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
+def placeKeywords := ["fn","signature","extern","host","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
 
 end Vive.Surface.Frame
 
