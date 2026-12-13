@@ -1,9 +1,10 @@
-import ../../std/vector_dedup_by.vive
+import std.vector_dedup_by (same_vector_neighbors, settle_vector_dedup_value, vector_dedup_by_ref)
+import std.owned_vector (Vector)
 
-resource SharedTicket id:word rank:word payload:owner
-record Trace journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word
+pub resource SharedTicket id:word rank:word payload:owner
+pub record Trace journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word
 
-private proc compare_tickets in trace:Trace later:ref<SharedTicket> earlier:ref<SharedTicket> same?:word ok = same err =
+proc compare_tickets in trace:Trace later:ref<SharedTicket> earlier:ref<SharedTicket> same?:word ok = same err =
   locals journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word field:ref<word> a:word b:word event:word
   unpack trace journal compared disposed stop_compare stop_dispose
   ref.field field later id
@@ -33,7 +34,7 @@ refused:
 end
 bind same_vector_neighbors<Trace,SharedTicket> compare_tickets
 
-private proc dispose_ticket in trace:Trace item:SharedTicket ok trace err trace
+proc dispose_ticket in trace:Trace item:SharedTicket ok trace err trace
   locals journal:Vector<word> compared:word disposed:word stop_compare:word stop_dispose:word id:word rank:word payload:owner event:word
   unpack item id rank payload
   drop payload
@@ -51,7 +52,7 @@ refused:
 end
 bind settle_vector_dedup_value<Trace,SharedTicket> dispose_ticket
 
-private proc drain_tickets in vec:Vector<SharedTicket> ok - err -
+proc drain_tickets in vec:Vector<SharedTicket> ok - err -
   locals item:SharedTicket id:word rank:word payload:owner
 next:
   buffer.take vec item else close
@@ -65,7 +66,7 @@ end
 
 # Query 0 packs success, resident count, comparisons and disposals in four
 # 16-bit fields. Query 1 returns one surviving ID. Query 2 returns one event.
-proc shared_history in n:word shape:word stop_compare:word stop_dispose:word query:word index:word result?:word ok = result err =
+pub proc shared_history in n:word shape:word stop_compare:word stop_dispose:word query:word index:word result?:word ok = result err =
   locals vec:Vector<SharedTicket> journal:Vector<word> trace:Trace item:SharedTicket id:word rank:word other:word payload:owner check:word i:word size:word compared:word disposed:word failed_compare:word failed_dispose:word accepted:word ticket:ref<SharedTicket> field:ref<word>
   buffer.init vec n else empty
   mul size n 2
@@ -155,7 +156,7 @@ empty:
 end
 
 # Refusing the first duplicate's disposal consumes ID 2 and retains ID 3.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals n:word shape:word compare:word dispose:word query:word index:word
   set n 7
   set shape 0

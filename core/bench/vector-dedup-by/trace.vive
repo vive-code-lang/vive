@@ -1,7 +1,8 @@
-import ../../std/vector_dedup_by.vive
-import ../../std/slice.vive
+import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, project_vector_dedup_key, same_vector_dedup_items, vector_dedup_by, vector_dedup_by_key, vector_dedup_by_with, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
+import std.slice (vector_as_slice)
+import std.owned_vector (Vector, vector_is_empty)
 
-private proc touch in item:owner step:word rule:word key?:word ok = key err =
+proc touch in item:owner step:word rule:word key?:word ok = key err =
   locals tag:word second:word changing:word
   owner.load tag item 0 else refused
   xor changing tag step
@@ -23,7 +24,7 @@ end
 
 record KeyVisits rule:word stop:word steps:word
 
-private proc project_owner in state:KeyVisits item:owner key?:word ok = key err =
+proc project_owner in state:KeyVisits item:owner key?:word ok = key err =
   locals rule:word stop:word steps:word
   unpack state rule stop steps
   add steps steps 1
@@ -42,7 +43,7 @@ bind project_vector_dedup_key<KeyVisits,owner,word> project_owner
 
 record PairVisits rule:word stop:word steps:word calls:word
 
-private proc same_owners in state:PairVisits later:owner earlier:owner equal?:word ok = equal err =
+proc same_owners in state:PairVisits later:owner earlier:owner equal?:word ok = equal err =
   locals rule:word stop:word steps:word calls:word a:word b:word
   unpack state rule stop steps calls
   add calls calls 1
@@ -70,7 +71,7 @@ bind same_vector_dedup_items<PairVisits,owner> same_owners
 
 # Exercise the caller-owned cursor on the same inputs, including an interrupted
 # comparison after the later resident has already been edited.
-private proc cursor_dedup in vec:Vector<owner> val method:word val rule:word val stop:word calls:word steps:word ok = err =
+proc cursor_dedup in vec:Vector<owner> val method:word val rule:word val stop:word calls:word steps:word ok = err =
   locals scan:VectorDedupBy<owner> pair:VectorDedupPair<owner> later:owner earlier:owner a:word b:word same:word
   call vector_dedup_by vec scan else done
 next:
@@ -113,7 +114,7 @@ refused:
   return err
 end
 
-proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
+pub proc dedup_trace in n:word shape:word method:word rule:word stop:word result?:word ok = result err =
   locals vec:Vector<owner> later:owner pair_state:PairVisits r:ref<Vector<owner>> view:slice<owner> cap:word i:word tag:word alt:word second:word calls:word steps:word phase:word size:word h:word state:KeyVisits saved_rule:word saved_stop:word empty:word expected:word cursor_method:word
   add cap n 2
   buffer.init vec cap else refused
@@ -220,7 +221,7 @@ final_snapshot_failed:
 end
 
 # Exercise a directional predicate to completion and after it edits the third resident.
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals n:word shape:word method:word rule:word stop:word full:word interrupted:word
   set n 5
   set shape 2

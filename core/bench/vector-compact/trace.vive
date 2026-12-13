@@ -1,9 +1,9 @@
-import ../../std/owned_vector.vive
-import ../../std/compaction.vive
+import std.owned_vector (Vector)
+import std.compaction (compact_finish)
 
 resource Pending data:owner
 
-private proc make in i:word item?:Pending ok i item err i
+proc make in i:word item?:Pending ok i item err i
   locals data:owner tail:word
   xor tail i 90
   owner.from data i tail else refused
@@ -13,7 +13,7 @@ refused:
   return err
 end
 
-private proc settle in item:Pending h:word ok h err h
+proc settle in item:Pending h:word ok h err h
   locals data:owner id:word tail:word
   unpack item data
   owner.load id data 0 else release
@@ -27,7 +27,7 @@ release:
   return ok
 end
 
-private proc drain in vec:Vector<Pending> h:word ok h err h
+proc drain in vec:Vector<Pending> h:word ok h err h
   locals item:Pending
 next:
   buffer.take vec item else empty
@@ -40,7 +40,7 @@ end
 
 # Stop early and compact an overlapping suffix. Try replacing a consumed
 # element with an independent owner, and refusing a keep before any take.
-proc compact_probe in n:word mask:word steps:word mode:word result?:word ok = result err =
+pub proc compact_probe in n:word mask:word steps:word mode:word result?:word ok = result err =
   locals vec:Vector<Pending> cur:compact<Pending> item:Pending extra:Pending i:word bit:word h:word cap:word ref:ref<Pending> data:ref<owner> val:word id:word
   add cap n 2
   buffer.init vec cap else refused
@@ -130,7 +130,7 @@ end
 
 # Disposable payloads also exercise destruction and exceptional cleanup with
 # kept, vacant and unread slots all present.
-proc abandon in n:word mask:word steps:word mode:word result?:word ok = result err =
+pub proc abandon in n:word mask:word steps:word mode:word result?:word ok = result err =
   locals vec:Vector<owner> cur:compact<owner> item:owner i:word t:word bit:word
   buffer.init vec n else refused
   set i 0

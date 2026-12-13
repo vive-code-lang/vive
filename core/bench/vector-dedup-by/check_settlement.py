@@ -131,13 +131,12 @@ def check_mode(issuer, work, stock_exe, rust, adjacent):
 def check_refusals(issuer, work):
     work.mkdir()
     bins = issuer / ".lake/build/bin"
-    module = os.path.relpath(CORE / "std/vector_dedup_by.vive", work)
-    source = SOURCE.read_text().replace("../../std/vector_dedup_by.vive", module)
+    source = SOURCE.read_text()
     edits = {
         "missing-adjacent-predicate": ("bind same_vector_dedup_items<KeyProjection,KeyedResident> next_rank", "",
                                        "no implementation"),
         "implicit-adjacent-resident-drop": ("vector_dedup_by_with_settlement<KeyProjection,KeyCleanup,KeyedResident> vec projection cleanup",
-                                           "vector_dedup_by_with<KeyProjection,KeyedResident> vec projection",
+                                           "vector_dedup_by.vector_dedup_by_with<KeyProjection,KeyedResident> vec projection",
                                            "no implicit disposer"),
         "missing-equality": ("bind equal_vector_dedup_keys<KeyCleanup,TemporaryKey> equal_temporary", "",
                              "no implementation"),
@@ -146,7 +145,7 @@ def check_refusals(issuer, work):
         "missing-resident-settlement": ("bind settle_vector_dedup_value<KeyCleanup,KeyedResident> release_duplicate", "",
                                         "no implementation"),
         "nonstructural-key": ("vector_dedup_by_key_with_policy<KeyProjection,KeyCleanup,KeyedResident,TemporaryKey> vec projection cleanup",
-                              "vector_dedup_by_key<KeyProjection,KeyedResident,TemporaryKey> vec projection",
+                              "vector_dedup_by.vector_dedup_by_key<KeyProjection,KeyedResident,TemporaryKey> vec projection",
                               "does not satisfy the key bound"),
     }
     observed = {}

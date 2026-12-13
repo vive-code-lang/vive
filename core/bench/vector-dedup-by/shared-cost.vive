@@ -1,8 +1,9 @@
-import ../../std/vector_dedup_by.vive
+import std.vector_dedup_by (same_vector_neighbors, settle_vector_dedup_value, vector_dedup_by_ref)
+import std.owned_vector (Vector)
 
-record CostProjection calls:word
+pub record CostProjection calls:word
 
-private proc same_low_byte in state:CostProjection later:ref<word> earlier:ref<word> same?:word ok = same err =
+proc same_low_byte in state:CostProjection later:ref<word> earlier:ref<word> same?:word ok = same err =
   locals a:word b:word calls:word
   ref.word a later
   ref.word b earlier
@@ -16,13 +17,13 @@ private proc same_low_byte in state:CostProjection later:ref<word> earlier:ref<w
 end
 bind same_vector_neighbors<CostProjection,word> same_low_byte
 
-private proc discard_word in state:CostProjection item:word ok state err state
+proc discard_word in state:CostProjection item:word ok state err state
   drop item
   return ok
 end
 bind settle_vector_dedup_value<CostProjection,word> discard_word
 
-private proc apply_dedup in vec:Vector<word> method:word result?:word ok = result err =
+proc apply_dedup in vec:Vector<word> method:word result?:word ok = result err =
   locals calls:word state:CostProjection
   set calls 0
   pack state calls
@@ -34,7 +35,7 @@ refused:
   return err
 end
 
-proc dedup_cost in n:word shape:word method:word spare:word result?:word ok = result err =
+pub proc dedup_cost in n:word shape:word method:word spare:word result?:word ok = result err =
   locals vec:Vector<word> item:word i:word tag:word alt:word tail:word cap:word h:word calls:word
   add cap n spare
   buffer.init vec cap else refused

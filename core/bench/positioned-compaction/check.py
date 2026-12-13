@@ -86,7 +86,7 @@ def main(sanitize):
                     references += 1
         rejection(tmp, "borrow", "proc bad in vec:buffer<word> at:word ok = err =\n"
                   "  locals view:ref<word> cur:compact<word>\n  buffer.borrow view vec 0 else fail\n"
-                  "  compact.open cur vec at else fail\n  fault\nfail:\n  fault\nend\n", "live read span or reference")
+                  "  compact.open cur vec at else fail\n  ref.word at view\n  fault\nfail:\n  fault\nend\n", "live read span or reference")
         rejection(tmp, "outcome", "proc bad in vec:buffer<word> at:word ok = err =\n"
                   "  locals cur:compact<word>\n  compact.open cur vec at\n  fault\nend\n", "requires")
         rejection(tmp, "pending", "resource Pending data:owner\nproc bad in vec:buffer<Pending> at:word ok - err -\n"

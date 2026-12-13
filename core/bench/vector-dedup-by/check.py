@@ -68,7 +68,9 @@ def pairs(s):
 
 
 def negative_cases(bins,out):
-    module = os.path.relpath(CORE/'std/vector_dedup_by.vive',out)
+    imports = ("import std.owned_vector (Vector)\n"
+               "import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, vector_dedup_by, "
+               "vector_dedup_finish, vector_dedup_same)\n")
     fixtures = {
         'forged-pair': ('private to its module', '''proc bad in c:compact<word> p?:VectorDedupPair<word> ok p err c
   pack p c
@@ -100,7 +102,7 @@ abandon:
 end''')}
     for name,(reason,fixture) in fixtures.items():
         path=out/(name+'.vive')
-        path.write_text('import '+module+'\n'+fixture+'\n')
+        path.write_text(imports+fixture+'\n')
         proc=sp.run([bins/'vive','check',path],capture_output=True,text=True)
         (out/(name+'.stderr')).write_text(proc.stderr)
         assert proc.returncode==1 and reason in proc.stderr,(name,proc.stderr)

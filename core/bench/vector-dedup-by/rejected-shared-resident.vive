@@ -1,7 +1,9 @@
-import shared-cost.vive
+import "shared-cost.vive" (CostProjection)
+import std.vector_dedup_by (vector_dedup_by_ref)
+import std.owned_vector (Vector)
 
 # The saved word reference still needs its original resident after the call.
-proc borrowed_resident in vec:Vector<word> policy:CostProjection result?:word ok = result err =
+pub proc borrowed_resident in vec:Vector<word> policy:CostProjection result?:word ok = result err =
   locals resident:ref<word>
   buffer.borrow resident vec 0 else absent
   call vector_dedup_by_ref<CostProjection,word> vec policy else release

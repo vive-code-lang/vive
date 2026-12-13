@@ -1,11 +1,12 @@
-import ../../std/vector_dedup_by.vive
+import std.vector_dedup_by (equal_vector_dedup_keys, project_vector_dedup_key, same_vector_dedup_items, settle_vector_dedup_value, vector_dedup_by_key_with_policy, vector_dedup_by_with_settlement)
+import std.owned_vector (Vector)
 
 resource KeyedResident id:word payload:owner
 resource TemporaryKey rank:word serial:word payload:owner
 record KeyProjection steps:word fail:word
 record KeyCleanup comparisons:word settled:word fail_equal:word fail_settle:word
 
-private proc touch_resident in state:KeyProjection item:KeyedResident rank?:word ok = rank err =
+proc touch_resident in state:KeyProjection item:KeyedResident rank?:word ok = rank err =
   locals steps:word stop:word id:word payload:owner value:word check:word
   unpack state steps stop
   unpack item id payload
@@ -30,7 +31,7 @@ refused:
   return err
 end
 
-private proc make_temporary in state:KeyProjection item:KeyedResident key?:TemporaryKey ok = key err =
+proc make_temporary in state:KeyProjection item:KeyedResident key?:TemporaryKey ok = key err =
   locals steps:word stop:word id:word payload:owner check:word rank:word serial:word tag:word ticket:owner
   call touch_resident state item rank ?
   unpack state steps stop
@@ -52,7 +53,7 @@ refused:
 end
 bind project_vector_dedup_key<KeyProjection,KeyedResident,TemporaryKey> make_temporary
 
-private proc equal_temporary in state:KeyCleanup left:ref<TemporaryKey> right:ref<TemporaryKey> same?:word ok = same err =
+proc equal_temporary in state:KeyCleanup left:ref<TemporaryKey> right:ref<TemporaryKey> same?:word ok = same err =
   locals n:word settled:word fail:word veto:word field:ref<word> a:word b:word
   unpack state n settled fail veto
   add n n 1
@@ -73,7 +74,7 @@ refused:
 end
 bind equal_vector_dedup_keys<KeyCleanup,TemporaryKey> equal_temporary
 
-private proc counted_settlement in state:KeyCleanup ok = err =
+proc counted_settlement in state:KeyCleanup ok = err =
   locals n:word settled:word fail:word veto:word
   unpack state n settled fail veto
   add settled settled 1
@@ -86,7 +87,7 @@ refused:
   return err
 end
 
-private proc release_temporary in state:KeyCleanup key:TemporaryKey ok state err state
+proc release_temporary in state:KeyCleanup key:TemporaryKey ok state err state
   locals rank:word serial:word payload:owner
   unpack key rank serial payload
   drop payload
@@ -95,7 +96,7 @@ private proc release_temporary in state:KeyCleanup key:TemporaryKey ok state err
 end
 bind settle_vector_dedup_value<KeyCleanup,TemporaryKey> release_temporary
 
-private proc release_duplicate in state:KeyCleanup item:KeyedResident ok state err state
+proc release_duplicate in state:KeyCleanup item:KeyedResident ok state err state
   locals id:word payload:owner
   unpack item id payload
   drop payload
@@ -104,7 +105,7 @@ private proc release_duplicate in state:KeyCleanup item:KeyedResident ok state e
 end
 bind settle_vector_dedup_value<KeyCleanup,KeyedResident> release_duplicate
 
-private proc next_rank in state:KeyProjection later:KeyedResident earlier:KeyedResident same?:word ok = same err =
+proc next_rank in state:KeyProjection later:KeyedResident earlier:KeyedResident same?:word ok = same err =
   locals a:word b:word
   call touch_resident state later a ?
   call touch_resident state earlier b ?
@@ -115,7 +116,7 @@ private proc next_rank in state:KeyProjection later:KeyedResident earlier:KeyedR
 end
 bind same_vector_dedup_items<KeyProjection,KeyedResident> next_rank
 
-private proc resident_history in n:word shape:word fail_project:word fail_equal:word fail_settle:word val adjacent:word result?:word ok = result err =
+proc resident_history in n:word shape:word fail_project:word fail_equal:word fail_settle:word val adjacent:word result?:word ok = result err =
   locals vec:Vector<KeyedResident> projection:KeyProjection cleanup:KeyCleanup item:KeyedResident id:word payload:owner first:word second:word i:word rank:word other:word steps:word comparisons:word settled:word a:word b:word c:word h:word size:word
   buffer.init vec n else empty
   set i 0
@@ -198,14 +199,14 @@ empty:
   return err
 end
 
-proc projected_owners in n:word shape:word fail_project:word fail_equal:word fail_settle:word result?:word ok = result err =
+pub proc projected_owners in n:word shape:word fail_project:word fail_equal:word fail_settle:word result?:word ok = result err =
   locals adjacent:word
   set adjacent 0
   call resident_history n shape fail_project fail_equal fail_settle adjacent result ?
   return ok
 end
 
-proc adjacent_owners in n:word shape:word fail_touch:word fail_settle:word result?:word ok = result err =
+pub proc adjacent_owners in n:word shape:word fail_touch:word fail_settle:word result?:word ok = result err =
   locals adjacent:word unused:word
   set adjacent 1
   set unused 0
@@ -213,7 +214,7 @@ proc adjacent_owners in n:word shape:word fail_touch:word fail_settle:word resul
   return ok
 end
 
-proc main in result?:word ok result err -
+pub proc main in result?:word ok result err -
   locals n:word shape:word stop_project:word stop_equal:word stop_settle:word
   set n 4
   set shape 2

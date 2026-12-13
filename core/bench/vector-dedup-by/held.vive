@@ -1,9 +1,9 @@
-import ../../std/vector_dedup_by.vive
-import ../../std/owned_vector.vive
+import std.vector_dedup_by (VectorDedupBy, VectorDedupPair, vector_dedup_by, vector_dedup_distinct, vector_dedup_finish, vector_dedup_pair, vector_dedup_same)
+import std.owned_vector (Vector, vector_release_empty)
 
 resource Duty payload:owner
 
-private proc make in tag:word duty?:Duty ok = duty err =
+proc make in tag:word duty?:Duty ok = duty err =
   locals tail:word box:owner
   xor tail tag 90
   owner.from box tag tail ?
@@ -11,7 +11,7 @@ private proc make in tag:word duty?:Duty ok = duty err =
   return ok
 end
 
-private proc settle in duty:Duty h:word ok h err h
+proc settle in duty:Duty h:word ok h err h
   locals box:owner tag:word
   unpack duty box
   owner.load tag box 0 else refused
@@ -25,7 +25,7 @@ refused:
 end
 
 # Keep the first duplicate's explicit obligation live across another pair and vector finish.
-proc held_trace in a:word b:word c:word mode:word result?:word ok = result err =
+pub proc held_trace in a:word b:word c:word mode:word result?:word ok = result err =
   locals vec:Vector<Duty> scan:VectorDedupBy<Duty> pair:VectorDedupPair<Duty> held:Duty later:Duty earlier:Duty h:word size:word
   set h 7
   buffer.init vec 3 ?

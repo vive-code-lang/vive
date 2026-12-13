@@ -1,8 +1,9 @@
-import ../../std/owned_vector.vive
+import std.owned_vector (Vector)
+import std.compaction (compact_finish)
 
 resource Pending data:owner
 
-private proc make in i:word item?:Pending ok i item err i
+proc make in i:word item?:Pending ok i item err i
   locals data:owner tail:word
   xor tail i 90
   owner.from data i tail else refused
@@ -14,7 +15,7 @@ end
 
 # The same positioned split must also retain the structural drop order for
 # ordinary owners; a cursor with an unread suffix is allowed to be disposed.
-proc drop_probe in n:word start:word operation:word result?:word ok = result err =
+pub proc drop_probe in n:word start:word operation:word result?:word ok = result err =
   locals vec:buffer<owner> cur:compact<owner> item:owner i:word cap:word check:word tag:word
   add cap n 3
   buffer.init vec cap else refused
@@ -60,7 +61,7 @@ refused:
   return err
 end
 
-private proc settle in item:Pending h:word ok h err h
+proc settle in item:Pending h:word ok h err h
   locals data:owner id:word tail:word
   unpack item data
   owner.load id data 0 else release
@@ -74,7 +75,7 @@ release:
   return ok
 end
 
-private proc drain in vec:Vector<Pending> h:word ok h err h
+proc drain in vec:Vector<Pending> h:word ok h err h
   locals item:Pending
 next:
   buffer.take vec item else empty
@@ -85,7 +86,7 @@ done:
   return ok
 end
 
-proc probe in n:word start:word operation:word result?:word ok = result err =
+pub proc probe in n:word start:word operation:word result?:word ok = result err =
   locals vec:Vector<Pending> cur:compact<Pending> item:Pending i:word h:word cap:word size:word
   add cap n 3
   buffer.init vec cap else refused
