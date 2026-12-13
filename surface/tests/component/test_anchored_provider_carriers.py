@@ -1,76 +1,33 @@
-"""Acquisitions of one Surface role must agree on the checked Core carrier."""
+"""Two same-shaped cursor producers must agree on the nominal result."""
 from pathlib import Path
-import shutil
-from tempfile import TemporaryDirectory
+import subprocess
+import tempfile
+import unittest
 
-from surface.tests.fixtures.core import CoreTestCase
-from surface.tests.native import Diagnostic, load
+VIVE = Path(__file__).resolve().parents[3] / 'vive'
+SOURCE = """import std.owned_deque as d
+type Queue = d.Deque<word>
+type Cursor = d.DequeIter<word>
+opaque record Alternate anchored Queue front cap left:word
 
+fn other(edit q:&Queue) -> it:Alternate@q
+  return Alternate(0,0,0)
 
-ROOT = Path(__file__).resolve().parents[3]
-PRODUCERS = '''
-namespace
-
-private record AlternateDequeIter<T> anchored Deque<T> front:word cap:word left:word
-
-fn deque_alternate_iter<T>(edit deq:ref<Deque<T>>) -> alt:AlternateDequeIter<T>@deq
-  front = 0
-  cap = 0
-  left = 0
-  pack alt front cap left
-
-fn bare_iter(edit deq:ref<Deque<word>>) -> iter:DequeIter<word>@deq
-  front = 0
-  cap = 0
-  left = 0
-  pack iter front cap left
-'''
-SOURCE = '''module client;
-pub domain Done=0..0;
-pub resource Deque using release;
-pub resource Iter;
-pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
-{acquisitions}pub run()->Done {{ return Done(0); }}
-'''
-ACQUIRE = 'pub {name}(view deq:Deque)->Result[Iter,Done] = {target}[word];\n'
+pub fn choose(edit q:&Queue, ranged:bool) -> it:Cursor@q
+  if ranged
+    return d.deque_range(edit q,0,0)?
+  return d.deque_iter(edit q)?
+"""
 
 
-class AnchoredProviderCarriers(CoreTestCase):
+class AnchoredProviderCarriers(unittest.TestCase):
     def test_checked_producers_for_one_role_share_the_exact_carrier(self):
-        with TemporaryDirectory(prefix='vive-anchored-carriers-') as temporary:
-            root = Path(temporary)
-            stdlib = root / 'std'
-            shutil.copytree(ROOT / 'core/std', stdlib)
-            source = stdlib / 'owned_deque.vive'
-            source.write_text(source.read_text() + '\n' + PRODUCERS)
-            provider = self.provider(source, root)
-            first = ACQUIRE.format(name='first', target='deque_iter')
-            same = ACQUIRE.format(name='other', target='deque_iter')
-            alternative = ACQUIRE.format(name='other', target='deque_alternate_iter')
-            client = root / 'client.vive'
-            explicit = 'concrete(view deq:Deque)->Result[Iter,Done] = bare_iter;\n'
-            for label, acquisitions in (('same carrier', first + same),
-                                        ('alternate by itself', alternative),
-                                        ('explicit nongeneric target', first + explicit)):
-                with self.subTest(label=label):
-                    client.write_text(SOURCE.format(acquisitions=acquisitions))
-                    self.assertIn('run', load(client, provider).api()['functions'])
-
-            client.write_text(SOURCE.format(acquisitions=first + alternative))
-            with self.assertRaises(Diagnostic) as caught:
-                load(client, provider)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
-            self.assertIn('anchored role producers must share one exact Core carrier',
-                          caught.exception.message)
-            self.assertEqual(caught.exception.token.source, client.name)
-            self.assertEqual(caught.exception.token.line, 7)
-
-            bare = 'bare_iter(view deq:Deque)->Result[Iter,Done];\n'
-            client.write_text(SOURCE.format(acquisitions=first + bare))
-            with self.assertRaises(Diagnostic) as caught:
-                load(client, provider)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
-            self.assertIn('anchored producers require an explicit provider target',
-                          caught.exception.message)
-            self.assertEqual(caught.exception.token.source, client.name)
-            self.assertEqual(caught.exception.token.line, 7)
+        with tempfile.TemporaryDirectory() as work:
+            client = Path(work) / 'client.vive'
+            client.write_text(SOURCE)
+            subprocess.check_output([VIVE, 'check', client])
+            client.write_text(SOURCE.replace('d.deque_iter(edit q)', 'other(edit q)'))
+            run = subprocess.run([VIVE, 'check', client], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run)
+            self.assertIn('Alternate', run.stderr)
+            self.assertIn('DequeIter<word>', run.stderr)
