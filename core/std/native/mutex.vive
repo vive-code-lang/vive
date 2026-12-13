@@ -2,7 +2,6 @@
 import std.owned_vector (vector_extend_bytes)
 methods vector_extend_bytes as extend_bytes
 places: word
-places: word
 arithmetic wrapping
 
 # A POSIX mutex stays at the address where it was initialized.

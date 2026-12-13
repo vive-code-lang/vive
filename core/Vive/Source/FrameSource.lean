@@ -4,13 +4,17 @@ import Vive.Source.Bodies.Dispatch
 
 namespace Vive.Source
 
-/-- Lexical names available before a file's first header. -/
+/-- Names and expansion sites available while reading file headers. -/
 structure HeaderBindings where
   types : Surface.Frame.TypeNames := {}
   inputs? : Option InputTemplates := none
+  sites : Array Surface.Frame.RowOrigin := #[]
   deriving Inhabited
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
+
+def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :=
+  {b with sites := e.sites}
 
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/

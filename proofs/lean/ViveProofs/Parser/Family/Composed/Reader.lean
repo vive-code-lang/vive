@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Composed.Run
 
-/-! The two mutually recursive production readers yield precisely
+/-! The mutually recursive production readers yield precisely
     the ordered trace. The source interval and the remaining tuples
     give a well-founded induction even at arbitrary nesting depth. -/
 namespace ViveProofs.Parser.Family
@@ -27,6 +27,19 @@ private theorem explain (task : Task) (h : perform r task s = .ok t) :
       obtain ⟨_,head,pre⟩ := explain _ one
       obtain ⟨_,tail,post⟩ := explain _ remaining
       exact ⟨_,.copy head pre.2 tail,pre.append post⟩
+  | group body env fresh =>
+    rw [which,group_eq] at h
+    cases site : r.writer.groupSite? body fresh with
+    | none =>
+      rw [site] at h
+      obtain ⟨_,step,flow⟩ := explain _ h
+      exact ⟨_,.unmarked site step,flow⟩
+    | some n =>
+      rw [site] at h
+      obtain ⟨_,one,eq⟩ := bind_ok h
+      obtain ⟨_,step,flow⟩ := explain _ one
+      cases eq
+      exact ⟨_,.marked site step flow.2,marked_flow flow⟩
   | rows body env i prev =>
     rw [which] at h
     by_cases live : i < body.rows.size

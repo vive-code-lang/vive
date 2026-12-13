@@ -57,6 +57,8 @@ structure LocalRow where
     reverse order recovers the authored column of each token. -/
 structure RowOrigin where
   number : Nat
+  /-- Expansion inserted a policy or a declaration-group boundary. -/
+  scopeMarker : Bool := false
   file : Option String := none
   changes : List Replacement := []
   fragment : Option LocalRow := none

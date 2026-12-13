@@ -106,7 +106,7 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
   let scope ← if Source.Bodies.isNamespace row.slice then do
       let qualifier := s.qualifier ++ (← Source.Bodies.namespacePrefix file row.number row.slice)
-      pure {s with qualifier, parents := (s.qualifier,s.defaults) :: s.parents}
+      pure {s with qualifier, defaults := s.defaults.enter, parents := (s.qualifier,s.defaults) :: s.parents}
     else if Source.Bodies.isNamespaceEnd row.slice then do
       let (qualifier,defaults) :: parents := s.parents | throw "unexpected namespace dedent"
       pure {s with qualifier,defaults,parents}

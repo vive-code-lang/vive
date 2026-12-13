@@ -109,7 +109,7 @@ def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool
     (imported : Surface.Frame.Codes) : Except String FrameSource := do
   let expansion ← expanded
   let some e := expansion | return ← frameHeaders source file exportsOnly bindings id imported
-  let parsed ← (frameHeaders e.source file exportsOnly bindings id imported).mapError (e.locateError file)
+  let parsed ← (frameHeaders e.source file exportsOnly (bindings.expanded e) id imported).mapError (e.locateError file)
   let calls := parsed.scope.calls.mapOrigins e.locate
   let codes := parsed.scope.codes.mapOrigins (locateDeclaration e)
   return {parsed with expansion, scope := {parsed.scope with calls,codes}}

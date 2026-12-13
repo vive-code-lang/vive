@@ -12,7 +12,7 @@ import ViveProofs.Parser.Family.Composed.Binding
     Each nested block restores its caller's arithmetic mode. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (Codes StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
-open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once dedent)
+open Vive.Surface.Frame.FamilyOutput (Buffer Writer directive once enter dedent)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
 open Vive.Source (ArithmeticMode)
@@ -79,6 +79,7 @@ def sibling (body : FamilyBody) (i : Nat) (previous : Option Bool) :=
 
 inductive Task where
   | copies (b : StaticBlock) (env : ScopeMap) (values : List (Array String))
+  | group (body : FamilyBody) (env : ScopeMap) (fresh : Bool)
   | rows (body : FamilyBody) (env : ScopeMap) (pos : Nat) (previous : Option Bool)
 
 def all (b : StaticBlock) (env : ScopeMap) := Task.copies b env b.family.rows.toList
@@ -87,9 +88,14 @@ def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.fir
 
 inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → Prop
   | empty : Trace r (.copies b env []) prior []
-  | copy (item : Trace r (.rows b.body (extend b env v) 0 none) prior xs)
+  | copy (item : Trace r (.group b.body (extend b env v) (!b.family.names.isEmpty)) prior xs)
       (final : current prior xs mid) (rest : Trace r (.copies b env vs) mid ys) :
       Trace r (.copies b env (v::vs)) prior (xs++ys)
+  | unmarked (no : r.writer.groupSite? body fresh = none)
+      (item : Trace r (.rows body env 0 none) prior xs) : Trace r (.group body env fresh) prior xs
+  | marked (yes : r.writer.groupSite? body fresh = some n)
+      (item : Trace r (.rows body env 0 none) prior xs) (final : current prior xs mid) :
+      Trace r (.group body env fresh) prior ((([enter n] ++ xs) ++ [dedent n]) ++ marks n mid prior)
   | end_ (outside : i ≥ body.rows.size) : Trace r (.rows body env i prev) prior []
   | assembly (inside : i < body.rows.size) (plain : Action r.writer body env i prev none)
       (site : Vive.Surface.Frame.FamilyAssembly.leafEnd? body.rows i (directive body r.writer.mask i) = some stop)
@@ -120,6 +126,7 @@ inductive Trace (r : Rules) : Task → ArithmeticMode → List ExpandedRow → P
     At equal size, starting or finishing a copy decreases the tuple count. -/
 def Task.measure : Task → Nat × Nat
   | .copies b _ vs => (b.body.rows.size,vs.length+1)
+  | .group body .. => (body.rows.size,1)
   | .rows body _ i _ => (body.rows.size-i,0)
 
 theorem Child.smaller (h : Child body first f sub) (start : i < first) :

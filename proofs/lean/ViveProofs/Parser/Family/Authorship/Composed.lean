@@ -48,7 +48,7 @@ theorem Captured.copy (h : Captured text body) (live : i < body.rows.size) (copy
 
 def template : Task → FamilyBody
   | .copies b .. => b.body
-  | .rows body .. => body
+  | .rows body .. | .group body .. => body
 
 theorem assemblyLeaf (home : (file,text) ∈ texts)
     (emits : Staged.Output (Vive.Surface.Frame.FamilyAssembly.leafUse file lines i stop codes first indent env) "" rows)
@@ -75,6 +75,20 @@ private theorem trace (h : Composed.Trace r task prior rows) (home : (r.writer.p
   induction h with
   | empty | end_ => simp [All]
   | copy _ _ _ left right => exact (left source).append (right source)
+  | unmarked _ _ ih => exact ih source
+  | @marked body _ n _ _ _ _ yes _ _ ih =>
+    unfold Vive.Surface.Frame.FamilyOutput.Writer.groupSite? at yes
+    split at yes
+    · rename_i found
+      cases Option.some.inj yes
+      have live : 0 < body.rows.size := by
+        apply Nat.pos_of_ne_zero
+        intro no
+        have empty : body.rows = #[] := Array.size_eq_zero_iff.mp no
+        simp [empty] at found
+      obtain ⟨src,member,site⟩ := restore (source.site live)
+      exact (((enter member site).append (ih source)).append (dedent member site)).append (marks member site _ _)
+    · cases yes
   | @assembly i body _ _ _ _ _ _ _ _ _ _ emits _ _ rest =>
     refine (assemblyLeaf home emits ?_).append (rest source)
     intro j live

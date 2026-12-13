@@ -22,8 +22,13 @@ def Site (src : String) (n : Nat) := ∃ raw, Field src n raw
 def Mapped (raw : String) (r : ExpandedRow) :=
   ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
 
+inductive Control : ExpandedRow → Prop where
+  | policy : Control (marker n mode)
+  | enter : Control (Vive.Surface.Frame.FamilyOutput.enter n)
+  | dedent : Control (Vive.Surface.Frame.FamilyOutput.dedent n)
+
 def Generated (path src : String) (r : ExpandedRow) :=
-  ((∃ mode, r = marker r.origin.number mode) ∨ r = Vive.Surface.Frame.FamilyOutput.dedent r.origin.number) ∨
+  Control r ∨
     (∃ lines rows, Input src lines ∧
     Lookup.Expansion (Lookup.block path lines (r.origin.number-1)) rows ∧ r.text ∈ rows ∧ r.origin.file = none ∧ r.origin.changes = []) ∨
     (r.origin.changes = [] ∧ ∃ lines start prev fs books index stop ys, Input src lines ∧
@@ -69,9 +74,8 @@ theorem imported {files : Files} (load : files.availableFamilies = .ok inventory
   exact ((Parser.Family.Scope.imported_iff load).mp hit).source.2
 
 theorem changes (h : Generated path src r) : r.origin.changes = [] := by
-  rcases h with (⟨_,eq⟩|eq) | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
-  · rw [eq]; rfl
-  · rw [eq]; rfl
+  rcases h with control | ⟨_,_,_,_,_,_,result⟩ | ⟨ok,_⟩
+  · cases control <;> rfl
   · exact result
   · exact ok
 

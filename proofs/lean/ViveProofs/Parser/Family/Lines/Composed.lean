@@ -20,7 +20,7 @@ private theorem added {v : Array String} (env : Environment parent) (values : Wr
 
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
-  | .rows b env _ _ => Written b.rows.toList ∧ Environment env
+  | .rows b env _ _ | .group b env _ => Written b.rows.toList ∧ Environment env
 
 private theorem values (read : Composed.Action w b env i prev (some (first,d)))
     (scope : Environment env) (books : Projection.Books w.codes) : DirectiveValues d := by
@@ -52,6 +52,13 @@ private theorem trace (h : Composed.Trace r task mode rows) (books : Projection.
       Single body.rows[i]! → Environment env → OutputRows xs) : OutputRows rows := by
   induction h with
   | empty | end_ => simp [OutputRows]
+  | unmarked _ _ ih => exact ih input
+  | @marked _ _ n _ _ _ _ _ _ _ ih =>
+    have begin_ : OutputRows [Vive.Surface.Frame.FamilyOutput.enter n] := by
+      intro row hit
+      rw [List.mem_singleton.mp hit]
+      exact (by decide : Single "namespace")
+    exact ((begin_.append (ih input)).append (dedent n)).append (marks _ _ _)
   | copy _ _ _ first ih =>
     obtain ⟨rows,env,vs⟩ := input
     obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs

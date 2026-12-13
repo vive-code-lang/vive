@@ -38,6 +38,7 @@ structure Settings where
   columnTypes : Frame.ColumnTypes := {}
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
+  arithmeticHere : Bool := false
 
 structure Scope extends Settings where
   parents : List Settings := []
@@ -257,16 +258,21 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
-    return {s with qualifier, parents := s.toSettings :: s.parents}
+    return {s with qualifier, defaults := s.defaults.enter, arithmeticHere := false, parents := s.toSettings :: s.parents}
   if Bodies.isNamespaceEnd slice then
+    unless ctx.sites[r.number-1]?.any (·.scopeMarker) do
+      failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "dedent to end a namespace"
     let parent :: parents := s.parents
-      | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "dedent to end a namespace"
+      | throw "unexpected namespace dedent"
     let settings := {parent with defaults.groups := s.defaults.groups}
     return {s with toSettings := settings, parents}
   if starts ["arithmetic"] then
     let some arithmetic := Frame.arithmeticMode? slice
       | failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "expected arithmetic checked, wrapping or trap, optionally followed by ambient"
-    return {s with arithmetic}
+    if ctx.sites[r.number-1]?.any (·.scopeMarker) then return {s with arithmetic}
+    if s.arithmeticHere then
+      failAt ctx.path (.atPosition r.number 1) "S_SYNTAX" "duplicate arithmetic policy. Use a namespace block to change it."
+    return {s with arithmetic, arithmeticHere := true}
   if LocalNames.starts slice then
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
   if starts ["pub","table"] then return {s with tables := addTable s.tables (catalogWords slice)}

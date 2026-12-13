@@ -3,7 +3,7 @@ import ctypes as c
 import os
 import unittest
 
-from caller import BYTE, Caller, NATIVE, SOURCE, WORD, observe
+from caller import BYTE, Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 
 class NativeCalls(Caller):
@@ -276,6 +276,36 @@ pub fn caller() -> a b c
 """, [])
         assert observe(fn) == (0, 256, 255)
         self.check_framed()
+
+    def test_inherited_place_roles(self):
+        fn = self.export("""places: word
+places y:u16
+signature edit: x:word
+namespace lane
+  signature: x y:u8
+  fn next(x):u16
+    let y
+    y = u16(x) + 1
+    return y
+fn update(x) -> y
+  x += 1
+  return 65535
+pub fn caller(seed:u8) -> a b c
+  n := 256
+  result := update(edit n)?
+  return word(lane_next(seed)?), n, word(result +% 1)
+""", [c.c_uint8])
+        assert observe(fn, 255) == (256, 257, 0)
+        self.check_framed()
+
+    def test_invalid_namespace_settings(self):
+        for rows, error in [
+            ("places: u8\nplaces: word", "duplicate places default"),
+            ("arithmetic wrapping\narithmetic trap", "duplicate arithmetic policy"),
+            ("end namespace\npub signature Byte(x:u8):u8", "dedent to end a namespace"),
+        ]:
+            self.source.write_text(rows + "\nfn value():word => 1\n")
+            self.assert_rejected([VIVE, "check", self.source], error)
 
     def test_chained_assignment(self):
         fn = self.export("""places: word

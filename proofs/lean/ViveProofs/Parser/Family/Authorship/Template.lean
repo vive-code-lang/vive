@@ -33,14 +33,21 @@ theorem marks (src : (path,text) ∈ texts) (at_ : Site text n) (entry final) : 
   · intro x mem
     rw [List.mem_singleton.mp mem]
     obtain ⟨raw,hit⟩ := at_
-    exact ⟨text,raw,src,hit,.inr (.inl (.inl ⟨final,rfl⟩))⟩
+    exact ⟨text,raw,src,hit,.inr (.inl .policy)⟩
+
+theorem enter (src : (path,text) ∈ texts) (at_ : Site text n) :
+    All texts path [Vive.Surface.Frame.FamilyOutput.enter n] := by
+  intro r hit
+  rw [List.mem_singleton.mp hit]
+  obtain ⟨raw,field⟩ := at_
+  exact ⟨text,raw,src,field,.inr (.inl .enter)⟩
 
 theorem dedent (src : (path,text) ∈ texts) (at_ : Site text n) :
     All texts path [Vive.Surface.Frame.FamilyOutput.dedent n] := by
   intro r hit
   rw [List.mem_singleton.mp hit]
   obtain ⟨raw,field⟩ := at_
-  exact ⟨text,raw,src,field,.inr (.inl (.inr rfl))⟩
+  exact ⟨text,raw,src,field,.inr (.inl .dedent)⟩
 
 theorem named (h : Output.Named u n prior rows) (defs : Scope texts fs) (found : fs.lookup? u.name = some u.family)
     (src : (path,text) ∈ texts) (site : Site text n) : All texts path rows := by

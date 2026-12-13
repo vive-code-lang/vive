@@ -74,10 +74,13 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
   let mut parents := []
   let mut signatures : Frame.Logical.Signatures := {}
   for (places,ts) in p.directives do
-    if ts[0]!.text == "namespace" then parents := defaults :: parents
+    if ts[0]!.text == "namespace" then
+      parents := defaults :: parents
+      defaults := defaults.enter
     else if ts[0]!.text == "end" then
-      defaults := parents.head!
-      parents := parents.tail!
+      let parent :: rest := parents | failAt p.path ts[0]!.toSite "S_SYNTAX" "dedent to end a namespace"
+      defaults := parent
+      parents := rest
     else if places then
       defaults := (← Pass.finish (Frame.Logical.placeDefaults defaults) {path := p.path,tokens := ts}).1
     else if Frame.Logical.isDefaults ts then

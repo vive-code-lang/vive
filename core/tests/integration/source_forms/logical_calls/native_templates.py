@@ -525,9 +525,10 @@ fn caller(x) -> packed acc accepted
         assert observe(fn, 5) == (23, 24, 5)
 
     def test_imported_family(self):
-        (self.work / "family.vive").write_text("""family Offset(name, delta, enabled)
-  places: word
-  fn {name}_offset(val x) -> value
+        (self.work / "family.vive").write_text("""pub family Offset(name, delta, enabled)
+  static if delta > 0
+    places: word
+  pub fn {name}_offset(val x) -> value
     value = x
     static for active target step in [true absent 0, enabled value delta]
       static if step > 0
@@ -536,13 +537,13 @@ fn caller(x) -> packed acc accepted
         static else
           target -%= step
 """)
-        (self.work / "offsets.vive").write_text("""import family.vive
+        (self.work / "offsets.vive").write_text("""import "family.vive" (Offset)
 instantiate Offset(first, 2, false)
 instantiate Offset(second, 5, true)
 """)
-        fn = self.export("""import offsets.vive
+        fn = self.export("""import "offsets.vive" (first_offset, second_offset)
 places: word
-fn caller(x) -> low high original
+pub fn caller(x) -> low high original
   low = first_offset(x)?
   high = second_offset(x)?
   original = x
@@ -595,31 +596,31 @@ fn caller(code) -> tag value okbit
     def test_lexical_arithmetic(self):
         (self.work / "family.vive").write_text("""static for mode in [checked, wrapping]
   arithmetic mode
-  fn dec_{mode} x:word -> y:word = x - 1
-family Check(name)
-  fn name x:word -> y:word
-    expand Dec()
+  pub fn dec_{mode}(x:word):word => x - 1
+pub family Check(name)
+  fn name(x:word) -> y:word
+    expand Dec(y, x)
 arithmetic wrapping
-fragment Dec()
-  y = x - 1
-family Wrap(name)
-  fn name x:word -> y:word
-    expand Dec()
-family Switch(name)
+fragment Dec(place dst, input)
+  dst = input - 1
+pub family Wrap(name)
+  fn name(x:word) -> y:word
+    expand Dec(y, x)
+pub family Switch(name)
   arithmetic checked
-  fn name x:word -> y:word
-    expand Dec()
+  fn name(x:word) -> y:word
+    expand Dec(y, x)
 """)
-        fn = self.export("""import family.vive
+        fn = self.export("""import "family.vive" (Check, Wrap, Switch, dec_wrapping, dec_checked)
 instantiate Wrap(wrap_dec)
 arithmetic wrapping
 instantiate Check(check_dec)
 instantiate Switch(switched)
 places: word
-fn caller(x select_check) -> low high rest
-  a = wrap_dec(x)?
+pub fn caller(x select_check) -> low high rest
+  a := wrap_dec(x)?
   guard dec_wrapping(x)? == a
-  b = 42
+  b := 42
   if select_check == 1
     b = check_dec(x)?
   if select_check == 2

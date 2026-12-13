@@ -214,10 +214,10 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
   let requested := fun n => (proposals plans ctx.path (ctx.sites[n-1]?.getD {number := n})).isSome
   unless ctx.headers.toList.any (fun (n,_) => requested n) do return {}
   let bindings := inputs.bindings ctx.path
-  let types := bindings.types
+  let bindings := prepared.expansion.elim bindings bindings.expanded
   let imported := inputs.imports.getD ctx.path {}
   let headers : Source.Headers.Context := {
-    bindings with file := ctx.file, exportedOnly := false, types, locate := id,
+    bindings with file := ctx.file, exportedOnly := false, locate := id,
                   hidden := Source.Comments.hidden source, imported }
   let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
     let (state,skip) ← headers.step row state

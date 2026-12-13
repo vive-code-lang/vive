@@ -4,12 +4,12 @@ import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Parser.Declarations.Module
 import Std.Data.HashMap.Lemmas
 
-/-! Named type declarations add fresh entries without shadowing any
-    earlier binding. The ambient declaration changes only the fallback. -/
+/-! Named type declarations extend a lexical scope. A descendant can
+    replace an inherited binding once. A broad type sets the fallback. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter remember addDefaults declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
+open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
 open Declarations (except_bind_ok)
 open Std (HashMap)
@@ -74,7 +74,7 @@ private theorem modified : Reads (modify declarationGroups) s u t ↔ declaratio
 
 def AddedDefaults (d : PlaceTypes) (edit : Bool) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
   ∃ xs table, Groups ["<eof>"] .roles {} (declarationGroups s) xs t ∧
-    Extension d.named xs table ∧ addDefaults d xs table edit = out
+    Extension (shadow d xs).named xs table ∧ addDefaults (shadow d xs) xs table edit = out
 
 theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ AddedDefaults d edit s out t := by
   simp [namedDefaults,AddedDefaults,modified,parameters_iff,extension_iff,and_assoc,exists_and_left]
@@ -95,21 +95,22 @@ theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ Signatu
 
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
-      (ty : TypeWord ["<eof>"] (advance (advance s)) type_ t) :
-      Places known s {known with defaultType := some type_} t
+      (fresh : known.defaultHere = false) (ty : TypeWord ["<eof>"] (advance (advance s)) type_ t) :
+      Places known s {known with defaultType := some type_,defaultHere := true} t
   | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
-      (fields : Groups ["<eof>"] .places {} (declarationGroups (advance s)) xs t) (add : Extension known.named xs table) :
-      Places known s (Vive.Surface.Frame.Logical.addPlaces known xs table) t
+      (fields : Groups ["<eof>"] .places {} (declarationGroups (advance s)) xs t)
+      (add : Extension (shadow known xs).named xs table) :
+      Places known s (Vive.Surface.Frame.Logical.addPlaces (shadow known xs) xs table) t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,namedDefaults,addDefaults,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [placeDefaults,namedDefaults,addDefaults,reads_ite,modified,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,_,ty,rfl⟩)⟩
+  · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,fresh,_,ty,rfl⟩)⟩
     · exact .named kw no fields add
-    · exact .fallback kw colon ty
+    · exact .fallback kw colon fresh ty
   · intro h
     cases h with
-    | fallback kw colon ty => exact ⟨kw,.inr ⟨colon,_,ty,rfl⟩⟩
+    | fallback kw colon fresh ty => exact ⟨kw,.inr ⟨colon,fresh,_,ty,rfl⟩⟩
     | named kw no fields add => exact ⟨kw,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
 
 def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
@@ -122,11 +123,33 @@ theorem defaults_iff : placeTypes path line text known = .ok result ↔ Defaults
   simp only [placeTypes,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Prod.exists,finish_iff,
     pure,Except.pure,Except.ok.injEq,places_iff,Defaults,Scanned,exists_and_right,exists_and_left,exists_eq_right]
 
-theorem Defaults.preserves {n : String} (h : Defaults path line text known result) (prior : known.named[n]? = some ty) :
+theorem shadow_keeps {n : String} (known : PlaceTypes) (xs : List Parameter)
+    (keep : ∀ x ∈ xs, x.name = n → known.inherited.contains n = false) :
+    (shadow known xs).named[n]? = known.named[n]? := by
+  unfold shadow
+  split
+  · rfl
+  rename_i populated
+  clear populated
+  induction xs generalizing known with
+  | nil => rfl
+  | cons p xs ih =>
+    rw [List.foldl_cons]
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp keep
+    by_cases inherited : known.inherited.contains p.name
+    · have ne : p.name ≠ n := by intro eq; rw [eq,head eq] at inherited; cases inherited
+      simp only [inherited,Bool.not_true,Bool.false_eq_true,if_false]
+      rw [ih _ (by simpa [HashMap.contains_erase,ne] using tail)]
+      simp [HashMap.getElem?_erase,ne]
+    · simp only [inherited,Bool.not_false,if_true]
+      exact ih known tail
+
+theorem Defaults.preserves {n : String} (h : Defaults path line text known result) (prior : known.named[n]? = some ty)
+    (local_ : known.inherited.contains n = false) :
     result.named[n]? = some ty := by
   obtain ⟨_,_,_,r⟩ := h
   cases r with
   | fallback => exact prior
-  | named _ _ _ add => exact add.earlier prior
+  | named _ _ _ add => exact add.earlier ((shadow_keeps _ _ (fun _ _ _ => local_)).trans prior)
 
 end ViveProofs.Parser.Headers

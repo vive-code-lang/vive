@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.word_product (product, wide_divmod)
 
-places: word
+places: i64
 arithmetic wrapping
 
 # Removing the common power of two leaves an odd step, unless the
@@ -18,7 +18,7 @@ pub fragment BinaryResidueBasis syntax step syntax modulus syntax shift syntax p
 
 # Visit (first + i*step) % modulus for 0 <= i < count.
 static for operation probe in [residue_count 0, residue_any 1]
-  pub fn operation(first step count modulus width):word
+  pub fn operation(first step count modulus width:word):word
     let inverse period shift b:word
     b = if first < modulus then first else first % modulus
     if count < 2 return count != 0 && b < width
@@ -64,8 +64,6 @@ static for operation probe in [residue_count 0, residue_any 1]
       b d m n = r % d, m % d, d, q
     if b < w then hits += n
     return if probe != 0 then hits != 0 else hits
-
-places: i64
 
 # For negative x, -1 - x fits in i64 even when x is the minimum.
 # Its remainder and that of x sum to modulus - 1.

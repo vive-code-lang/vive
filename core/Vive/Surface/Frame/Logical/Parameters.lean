@@ -295,9 +295,21 @@ def addPlaces (known : PlaceTypes) (xs : List Parameter) (named : Std.HashMap St
   let locals? := known.locals?.map fun types => xs.foldl (fun m p => m.insert p.name p.ty) types
   {known with named, locals?}
 
+/-- Replacing an inherited header role also replaces its edit and
+    opening permissions. A header-only name leaves body places alone. -/
+def shadow (known : PlaceTypes) (xs : List Parameter) : PlaceTypes :=
+  if known.inherited.isEmpty then known else
+    xs.foldl (init := known) fun d p =>
+      let n := p.name
+      if !d.inherited.contains n then d else
+        {d with inherited := d.inherited.erase n, named := d.named.erase n,
+                locals? := some (d.locals?.getD d.named), editInputs := d.editInputs.erase n,
+                inputOpenings := d.inputOpenings.erase n}
+
 def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Parse PlaceTypes := do
   modify declarationGroups
   let xs ← parameters ["<eof>"] part {}
+  let known := shadow known xs
   let named ← xs.foldlM remember known.named
   return if part matches .roles then addDefaults known xs named edit else addPlaces known xs named
 
@@ -310,8 +322,10 @@ def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"
   if ← Surface.accept ":" then
+    if known.defaultHere then
+      Surface.syntaxError (← Surface.peek) "duplicate places default. Use a namespace block to change the type."
     let ty ← typeWord ["<eof>"]
-    return {known with defaultType := some ty}
+    return {known with defaultType := some ty, defaultHere := true}
   namedDefaults known .places
 
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do

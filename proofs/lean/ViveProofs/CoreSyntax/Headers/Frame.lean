@@ -68,7 +68,8 @@ def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
 def Prepared (text : String) (file : Option String) (families : TemplateScope) (exports : Bool)
     (types : HeaderBindings) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
   (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p codes) ∨
-    ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw codes ∧ mapped e raw = p
+    ∃ e raw, expandFrame file text families codes = .ok (some e) ∧
+      Bound e.source file exports (types.expanded e) id raw codes ∧ mapped e raw = p
 
 theorem prepareFrame_iff :
     prepareFrame text file families exports types codes = .ok p ↔ Prepared text file families exports types p codes := by
@@ -81,14 +82,15 @@ theorem prepareFrame_iff :
     | some e =>
       simp only [bind_iff,pure,Except.pure,Except.ok.injEq]
       simp [mapped,exists_and_left]
-      cases frameHeaders e.source file exports types id codes <;> simp [Except.mapError,bind,Except.bind]
+      cases frameHeaders e.source file exports (types.expanded e) id codes <;> simp [Except.mapError,bind,Except.bind]
 
 def input (text : String) (p : FrameSource) := (p.expansion.map (·.source)).getD text
 
 theorem Prepared.recorded (prep : Prepared text file families exports types p codes) :
-    Recorded (input text p) (start (input text p) file exports types id codes) p.headers p.interfaces := by
+    Recorded (input text p) (start (input text p) file exports (p.expansion.elim types types.expanded) id codes)
+      p.headers p.interfaces := by
   rcases prep with ⟨_,bound⟩ | ⟨e,raw,_,bound,rfl⟩
-  · simpa only [input,bound.unexpanded,Option.map_none,Option.getD_none] using bound.recorded
+  · simpa only [input,bound.unexpanded,Option.map_none,Option.getD_none,Option.elim] using bound.recorded
   · exact bound.recorded
 
 theorem Prepared.ready (prep : Prepared text file families exports types p codes) : File.Ready text p :=

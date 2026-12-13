@@ -16,7 +16,8 @@ structure Buffer where
 def Buffer.add (s : Buffer) (r : ExpandedRow) : Buffer :=
   ⟨s.rows.push r,(arithmeticMode? r.text.toSubstring).getD s.arithmetic⟩
 
-def marker (line : Nat) (mode : ArithmeticMode) : ExpandedRow := ⟨arithmeticLine mode,{number:=line}⟩
+def marker (line : Nat) (mode : ArithmeticMode) : ExpandedRow :=
+  ⟨arithmeticLine mode,{number:=line,scopeMarker:=true}⟩
 
 def Buffer.selectMode (s : Buffer) (line : Nat) (mode : ArithmeticMode) : Buffer :=
   if s.arithmetic == mode then s else ⟨s.rows.push (marker line mode), mode⟩
