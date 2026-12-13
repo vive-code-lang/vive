@@ -119,6 +119,21 @@ end
 def destinations(work):
     source = HERE / "destinations.vive"
     path = work / "ticket.vive"
+    batch = """record Batch<T> pool:destinations<T>
+fn fill(edit batch:Batch<word>)
+  root := &batch
+  view := &root.pool
+  let dst:destination<word>@view
+  item := 29
+  slots.claim dst view 0 ?
+  slots.fill view dst item
+record Tag<T> id:word
+fn read(tag:Tag<destinations<word>>):word
+  view := &tag
+  return view.id
+"""
+    check_source(path, batch)
+    check_source(path, batch.replace("edit batch", "batch"), "Declare 'edit batch'")
     # No workers or nominal resources. A linear ticket alone requires settlement.
     take = "fn bad(a b:ref<destinations<word>>, take dst:destination<word>@a)\n"
     helper = "fn close(a:ref<destinations<word>>, take t:destination<word>@a)\n  slots.cancel a t\n"

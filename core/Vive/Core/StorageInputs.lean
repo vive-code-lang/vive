@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs.Forwarding
-import Vive.Core.Check.SlotNames
 import Vive.Core.IR.Operands
+import Vive.Core.IR.StoredTypes
+import Vive.Core.IR.TypeTraversal
 import Vive.Core.DeferredIndex
 import Vive.Analysis.Indexed
 import Vive.Analysis.Membership
@@ -9,28 +10,42 @@ import Vive.Analysis.Membership
 namespace Vive.Core.StorageInputs
 open ScalarInputs (Formal Forwarding forwardingPlan)
 
-/-- Taking the address normally permits a shared read. An exclusive
-    view or a ticket to fill the destination also grants a write. -/
-private def writableLoan (d : Proc) : Op → Option Nat
+/-- A shared reference can reserve a destination, even through a
+    stored field. Phantom type arguments grant no such access. -/
+def loans (p : Checked) (d : Proc) : Thunk (Nat → Bool) := deferredIndex fun _ =>
+  let slots := d.slots.toArray
+  let arena := fun t : Ty => t matches .destinations _
+  let fields := deferredIndex fun _ => p.records.any fun r => r.fields.any fun f => f.ty.anyTerm arena
+  let layouts := deferredIndex fun _ => Record.byName p.records
+  fun i =>
+    match slots[i]!.ty with
+    | .ref t | .slice t =>
+      let explicit := t.anyTerm arena
+      if t.anyTerm (· matches .named ..) then
+        (explicit || fields.get) && (Ty.storedTypes layouts.get [t]).toOption.any (·.any arena)
+      else explicit
+    | t => t.isExclusiveView
+
+private def writableLoan (grants : Thunk (Nat → Bool)) : Op → Option Nat
+  | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .compactLast dst src
   | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
   | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ =>
-    if (Check.slotAt d dst).ty.isExclusiveView then some src else none
-  | .destination (.claim _ src _) => some src
+    if grants.get dst then some src else none
   | _ => none
 
-def writes (d : Proc) : Instr → List Nat
-  | .step op .. => op.foldOperands (writableLoan d op).toList (fun changed role slot =>
+def writes (grants : Thunk (Nat → Bool)) : Instr → List Nat
+  | .step op .. => op.foldOperands (writableLoan grants op).toList (fun changed role slot =>
       if role matches .write | .update | .take | .clear then slot :: changed else changed) (fun x _ => x)
   | _ => []
 
 /-- Every declared read gets its own check. Forwarding to a physical
     position without that promise requires inspecting the callee. -/
-def uses (ctx : Forwarding p) (d : Proc) : Instr → List Nat
+def uses (ctx : Forwarding p) (grants : Thunk (Nat → Bool)) : Instr → List Nat
   | .step (.call name _ args _) .. =>
     let promised := ((ctx.find? name).map (·.decl.requiredReadOnly)).getD []
     Analysis.withMembers args.length promised fun read =>
       Analysis.Indexed.filterMap args fun j slot => if read j then none else some slot
-  | ins => writes d ins
+  | ins => writes grants ins
 
 /-- Follow whole-place actuals through physical calls, recursive groups
     and specializations. At an opaque boundary use the checked header. -/
@@ -39,12 +54,13 @@ def violation? (ctx : Forwarding p) (entry : Formal) : Option String :=
     let q := (ctx.find? name).get!
     let d := q.decl
     let slot := d.args[i]!
+    let grants := loans p d
     if (slot.binding matches some (.edit _)) || d.takenInputs?.any (·.contains slot.name) then
       return some s!"'{slot.name}' at {d.location} requires exclusive access."
     if d.isMethod || d.nativeLeaf.isSome then
       unless d.requiredReadOnly.contains i || d.valueInputs.contains slot.name do
         return some s!"'{d.sourceName}' does not promise to preserve '{slot.name}'."
-    else if let some pc := q.code.findIdx? (fun ins => (writes d ins).contains i) then
+    else if let some pc := q.code.findIdx? (fun ins => (writes grants ins).contains i) then
       let line := d.body[pc]!
       return some s!"'{line.words.head!}' at {line.location} may write '{slot.name}'."
     return none
@@ -54,7 +70,7 @@ def candidates (ctx : Forwarding p) (q : CheckedProc) : Thunk (Option (Std.HashS
   deferredIndex fun _ =>
     let ordinary := !q.decl.isMethod && q.decl.nativeLeaf.isNone &&
       (ctx.specializations q.decl.name).isEmpty
-    if ordinary then some (Std.HashSet.ofList (q.code.toList.flatMap (uses ctx q.decl))) else none
+    if ordinary then some (Std.HashSet.ofList (q.code.toList.flatMap (uses ctx (loans p q.decl)))) else none
 
 def review (ctx : Forwarding p) (q : CheckedProc) (i : Nat) (used := candidates ctx q) : Option String :=
   if used.get.any (fun slots => !slots.contains i) then none

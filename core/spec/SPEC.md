@@ -1289,7 +1289,10 @@ argument.
   implementations must declare each promised read position. Core checks
   their bodies after substitution. A retained read of an owner, record
   or inline array forbids changing or taking its storage and lending a
-  writable view of it. Core checks forwarded positions in available
+  writable view of it. A reference or slice that exposes a stored
+  `destinations<T>` grants permission to reserve and fill its slots.
+  Lending it requires write access to the owner. A phantom type
+  argument stores no arena. Core checks forwarded positions in available
   bodies. An opaque callee must declare a read or a private value copy.
   Borrowed inputs keep the access permissions of their view types.
 - `(edit state:State)` binds a live input for updates to the

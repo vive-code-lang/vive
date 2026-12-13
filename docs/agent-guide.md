@@ -394,7 +394,7 @@ pub fn second(x y:word): word
   return right_of(&p)?
 ```
 
-`&T` lends a T for reading. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `second` reads the returned integer into a word. `dup value r` requires copyable T.
+`&T` grants shared access. Lending a stored `destinations<T>` arena requires an editable owner because the reference can reserve and fill slots. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `second` reads the returned integer into a word. `dup value r` requires copyable T.
 
 Keep parents live. End loans by scope or `drop` before moving, dropping, reallocating or editing the backing. Readers may overlap. Write disjoint fields or windows. `edit r:&T` edits the descriptor only.
 

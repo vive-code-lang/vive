@@ -119,7 +119,8 @@ refuse. Exercise failing inputs on the target your application uses.
 A retained input can no longer silently modify owned storage. If
 `fn add(q:Deque<word>)` pushes onto the caller's deque, change the
 parameter to `edit q:Deque<word>` and each logical call to `add(edit q)`.
-Apply the same rule to helpers that forward the deque. When only a
+Apply the same rule to helpers that forward the deque or lend a
+destination arena from a retained owner. When only a
 private copy of a copyable record should change, use `val`.
 
 A draft header such as `edit dst offset value` declared all three inputs

@@ -9,14 +9,14 @@ variable {p : Checked} {ctx : Forwarding p}
 private theorem covered (pass : violation? ctx key = none)
     (used : (name,j) ∈ forwardingPlan p key ctx) (found : ctx.find? name = some q)
     (body : !q.decl.isMethod && q.decl.nativeLeaf.isNone) :
-    ∀ ins ∈ q.code, j ∉ writes q.decl ins := by
+    ∀ ins ∈ q.code, j ∉ writes (loans p q.decl) ins := by
   unfold violation? at pass
   have ok := List.findSome?_eq_none_iff.mp pass _ used
   simp only [found,Option.get!_some,Id.run,pure] at ok
   split at ok <;> try contradiction
   simp only [Bool.and_eq_true,Bool.not_eq_true',Option.isNone_iff_eq_none] at body
   simp only [body.1,body.2,Option.isSome_none,Bool.false_or,Bool.false_eq_true,if_false] at ok
-  cases pc : q.code.findIdx? (fun ins => (writes q.decl ins).contains j) with
+  cases pc : q.code.findIdx? (fun ins => (writes (loans p q.decl) ins).contains j) with
   | some n => rw [pc] at ok; split at ok <;> contradiction
   | none =>
     intro ins hi
@@ -26,10 +26,10 @@ private theorem covered (pass : violation? ctx key = none)
     forwarding to an undeclared position. Otherwise the checker walks
     the forwarding plan and checks each available body. -/
 def ReadPlan (ctx : Forwarding p) (q : CheckedProc) (i : Nat) : Prop :=
-    (∀ ins ∈ q.code, i ∉ uses ctx q.decl ins) ∨
+    (∀ ins ∈ q.code, i ∉ uses ctx (loans p q.decl) ins) ∨
     (∀ name j target, (name,j) ∈ forwardingPlan p (q.decl.name,i) ctx →
        ctx.find? name = some target → (!target.decl.isMethod && target.decl.nativeLeaf.isNone) →
-       ∀ ins ∈ target.code, j ∉ writes target.decl ins)
+       ∀ ins ∈ target.code, j ∉ writes (loans p target.decl) ins)
 
 theorem reviewed (pass : review ctx q i = none) : ReadPlan ctx q i := by
   unfold ReadPlan
@@ -41,7 +41,7 @@ theorem reviewed (pass : review ctx q i = none) : ReadPlan ctx q i := by
     split at safe <;> try contradiction
     simp only [Option.any_some,Bool.not_eq_true',Std.HashSet.contains_ofList] at safe
     intro ins hi hm
-    have : i ∈ q.code.toList.flatMap (uses ctx q.decl) := List.mem_flatMap.mpr ⟨ins,Array.mem_toList.mpr hi,hm⟩
+    have : i ∈ q.code.toList.flatMap (uses ctx (loans p q.decl)) := List.mem_flatMap.mpr ⟨ins,Array.mem_toList.mpr hi,hm⟩
     simp [this] at safe
   · exact .inr (fun _ _ _ used found body => covered pass used found body)
 
