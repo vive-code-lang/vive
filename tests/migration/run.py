@@ -64,6 +64,7 @@ OUTCOMES = {
     "signature_names": 77,
     "slice_chunks": 3245,
     "slice_groups": 139,
+    "slice_iterator": 4423,
     "slice_order": 7123,
     "slice_separators": 7915,
     "static_binders": 31,

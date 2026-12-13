@@ -1,4 +1,4 @@
-import std.slice_chunks_mut (slice_chunks_mut, slice_visit_mut_range)
+import std.slice_chunks_mut (slice_visit_mut_range)
 import std.slice_edit (slice_first_mut)
 
 pub opaque record SliceTakeBounds first end:word
@@ -15,20 +15,15 @@ static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive
 
 namespace slice_take
   pub fn mut_range<T> take data val first end -> cursor ! data
-    let bounds:SliceTakeBounds
-    n := data.len
-    guard end >= first, n >= end
-    let hi lo:word
-    lo, hi = first, end
-    pack bounds lo hi
+    guard first <= end, end <= data.len
+    bounds := SliceTakeBounds(first, end)
     pack cursor ..
 
   pub fn mut<T> take data -> cursor ! data
     n := data.len
     invoke mut_range data 0 n cursor?
 
-  pub fn mut_len<T> edit cursor -> len
-    sub len cursor.bounds.end cursor.bounds.first
+  pub fn mut_len<T> cursor -> len => cursor.bounds.end -% cursor.bounds.first
 
 fn take_bounds edit bounds:SliceTakeBounds take range -> start size
   let span at:word
@@ -64,15 +59,15 @@ fn take_edge<P,T> edit cursor edit state:P back
   let index:word
   with edit cursor as ..
     unpack bounds ..
-    guard first != end else refused
+    on fail goto refused
+    guard first != end
     if back == 0
       index = first
       first +%= 1
-      goto edit
-    end -%= 1
-    index = end
-    edit:
-    split.call(edit_edge<P,T>, data, index, state) else refused
+    else
+      end -%= 1
+      index = end
+    split.call(edit_edge<P,T>, data, index, state)?
     pack bounds ..
     return
     refused:
