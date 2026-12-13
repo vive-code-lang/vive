@@ -242,11 +242,11 @@ With a column schema, each tag identifies a dense row. A family annotation such 
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
-[Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
-in Surface value functions use the same word transport and range checks as
-declared domains. Each such field of a [value record](../../surface/spec/SPEC.md#s-record-001)
-occupies one word. A logical procedure with a fixed-width place uses the
-object layout of that width.
+A [fixed-width integer](../../surface/spec/SPEC.md#built-in-value-types)
+keeps its signedness and width in a procedure or record field. A
+domain declared by its bounds uses signed or unsigned 64-bit storage.
+A domain declared with a built-in integer type keeps its representation.
+[Object layout](#vc-007)
 
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
 
@@ -377,7 +377,7 @@ On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, p
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
 
-A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
+A Surface function with [one expression](../../surface/spec/SPEC.md#vc-002)
 lowers to an ordinary return with the same Core exit obligations.
 If a [private expression](../../surface/spec/SPEC.md#s-infer-004)
 determines its own result type, Surface fills the anonymous slot before
@@ -566,7 +566,7 @@ edge drops only the anonymous owners that are still live there.
 
 Surface storage-property reads resolve after Core type admission. The receiver selects the existing length or capacity operation, including the sparse store's live count and the extent of an exclusive child. A nominal record reads its declared field with the ordinary visibility and copy requirements.
 
-A copyable value record lowers to ordered scalar slots. An outcome uses a tag and storage for its widest alternative. Calls preserve independent snapshots, validate active fields and zero inactive padding. A transferred owning aggregate occupies one nominal Core place. Public entry transport depends on the selected signature. [Surface products](../../surface/spec/SPEC.md#s-record-001)
+A [record or variant](../../surface/spec/SPEC.md#s-record-001) occupies a nominal Core place. A record contains all its fields. A variant has a tag and one active payload. Copying the aggregate requires its copy capability. Moving transfers its fields and their duties. The selected host interface determines how the value crosses the call boundary.
 
 A [Surface input](../../surface/spec/SPEC.md#s-infer-001) gets its type and access mode from the header and declarations in scope. A caller cannot change that contract. Core receives concrete slot types, modes and exit masks after specialization. It checks every write through a read-only input, even a write that restores the original value.
 
@@ -601,7 +601,7 @@ A direct call to a fixed local implementation with a nonempty body and no `retur
 
 #### Preparing and transferring arguments
 
-In a value function, each actual is evaluated in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
+A Surface call evaluates arguments in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
 
 An owning value, including a nested call result or constructed alternative, moves as its checked nominal place. The caller retains temporary custody until all arguments are ready. Public visibility leaves provider and finalizer authority with the defining module. [Owning result rules](../../surface/spec/SPEC.md#s-module-012)
 
@@ -1413,7 +1413,7 @@ when the product is declared in a different module. Cleanup releases
 the active owning fields in reverse declaration order. A public
 signature does not authorize native owner transport.
 
-For an owning value record, pack consumes the supplied fields and unpack transfers each live field. A return transfers the complete product. Scalar metadata is copied without acquiring a second owner. [Nested products](../../surface/spec/SPEC.md#s-record-012)
+For an owning record, `pack` consumes the supplied fields and `unpack` transfers each live field. A return transfers the complete product. Scalar metadata is copied without acquiring a second owner. [Nested products](../../surface/spec/SPEC.md#s-record-012)
 
 Surface [field locals](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
 produce one ordinary vacant Core place per declared field.
@@ -4996,7 +4996,7 @@ A qualification records how a particular source revision behaved on specified in
 
 | Question | Current rule | Recorded study |
 | --- | --- | --- |
-| How do value functions reach Core? | [File procedures](#file-authored-procedures), [admission](#vc-015) | [Scalar Reference and native observations](../../docs/spec/results/surface-scalar.json) |
+| How does Surface lower a function? | [File procedures](#file-authored-procedures), [admission](#vc-015) | [Reference and native cases](../tests/integration/compatibility/1.0/check.py) |
 | How do count loops preserve their bounds and owners? | [Serial counts](../../surface/spec/SPEC.md#s-iter-001), [ownership](#vc-004) | [Count replay](../../surface/tests/count-iteration/README.md), [latch lemmas](../../surface/tests/count-iteration/latch/Bounds.lean), [earlier per-function owner limit](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) |
 | Where do input types come from? | [Input declarations](../../surface/spec/SPEC.md#s-infer-001), [numeric schemes](../../surface/spec/SPEC.md#s-infer-003), [procedure composition](../../surface/spec/SPEC.md#s-module-023) | [Shared signature](examples/private-call-graph.vive), [recursive calls](examples/private-recursion.vive) |
 | What happens to signed leaves and copied fields? | [Signed compound values](../../surface/spec/SPEC.md#s-numeric-013), [field updates](../../surface/spec/SPEC.md#s-record-011) | [Contextual literals](../../surface/tests/numeric/contextual-literals/README.md), [field update cases](../../surface/tests/component/test_record_field_scopes.py) |

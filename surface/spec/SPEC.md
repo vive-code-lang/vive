@@ -4046,8 +4046,7 @@ named `bits` keeps its ordinary indexing and window rules.
 
 Write `lane.OP(a,b,k)` or `lane.OP(a,k)` with static width `k` of 8,
 16 or 32 bits. Lane zero occupies the least significant bits of the word.
-In a value function, the inputs and result use one full unsigned word
-domain. If the program imports a module called `lane`, ordinary name
+The operands and result use the full unsigned word. If the program imports a module called `lane`, ordinary name
 resolution applies.
 
 Each lane computes independently. For example, adding `1` to the low
@@ -4061,11 +4060,21 @@ no memory effects. [Packed operation table](../../core/std/packed-words.md)
 
 #### Packed fields in byte views
 
-`Word(data.u32be[at])` reads four bytes from a readonly `Bytes` parameter
-at byte offset `at` in big-endian order. It first checks the byte extent
-and then checks conversion into the named domain. Packed reads support
-16, 24, 32, 48 and 64 bits with `le` or `be` byte order. For one byte,
-write `Word(data[at])`.
+In `data.u32be[i]`, `i` counts complete four-byte fields.
+Write `data.u32be[@at]` to start at byte offset `at`.
+
+<!-- vive:check -->
+```vive
+pub domain Count = 0..=255
+
+pub fn read(data:bytes, at:word):Count
+  return Count(data.u32be[@at])
+```
+
+Given the octets `99 0 0 0 7`, `read` at byte offset 1 returns 7.
+Offset 2 leaves too few bytes. At offset 0 the field fits, but its
+value exceeds 255. Both calls refuse.
+[Packed layouts and windows](#read-and-write-packed-fields)
 
 <a id="ordinary-scalar-view-libraries"></a>
 #### Scalar and view libraries
@@ -4940,7 +4949,8 @@ the final default arm. [Generated arms](../../core/tests/integration/packages/qu
 
 A record or variant can request `derive copy forget`. The checker derives each permission from the fields or case payloads. `mobile` requests permission to transfer the value to a worker. A type alias preserves its target's identity and permissions. If its body selects a type argument, record construction, field access and indexing use that argument. For example, given `type Id<T> = T`, `Id<view<u8>>` lends the same elements as `view<u8>`. Wrapping an opaque record in `Id` does not expose its private fields. Only the defining module can construct a private representation, and an opaque owner retains that module's authority inside aggregates generated elsewhere. A public contract retains its field and case types even when a type name is private to the provider. [Name visibility](#s-module-001) Native transport of an owner requires a separate export contract. [Core value duties](../../core/spec/SPEC.md#vc-007) · [Host admission](#vc-013)
 
-#### Records and outcomes in value functions
+<a id="records-and-outcomes-in-value-functions"></a>
+#### Records and variants
 
 Declare a product with `record Pair<T> left right:T` and alternatives with `variant Choice = Empty | Have pair:Pair<word>`. A by-value layout must be finite. Import `std.result (Result)` for the two cases `Ok` and `Err`. The [snapshot example](examples/outcome-match-value.vive) stores a pair in a named variant or in `Result<Pair,Code>`. Updating the original pair leaves the selected copy intact.
 
