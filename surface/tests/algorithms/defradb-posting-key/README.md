@@ -1,39 +1,51 @@
-# Read an ascending Go posting key in Surface
+# Reading an ascending Go posting key
 
-The [checked reader](source.vive) consumes bytes like those actually observed
+The [decoder](source.vive) reads the posting keys observed
 in [two closed Go v1.2.0 stores](../../../../docs/vive/results/defradb-current-postings-20261211.json).
-`Found(end, length, id)` locates the encoded label at `key[9..end]`, reports
-its decoded byte length, and returns the node-local numeric document ID. The
-input is borrowed. The function returns offsets, not an escaping byte view.
-`Unsupported` publishes no partial label or ID. It is an ordinary sum result,
-not a database error, a missing document, or a failed Core call.
+`Found(end, length, id)` identifies the encoded label at `key[9..end]`,
+its decoded byte length and the node-local numeric document ID.
+An unsupported key returns `Unsupported` with no fields.
 
-This projection recognizes collection/index/epoch 1, one ascending nonunique
-byte field, and a canonical nonzero ascending document ID. It recognizes the
-writer's `00 ff` escape and `00 01` terminator; a slash in the field is data.
-It does not validate UTF-8, scan a store, infer a literal document ID, or
-implement other field types or sort orders. Noncanonical integers are outside
-this profile even if another decoder would accept them. The [Go integer writer](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/internal/encoding/int.go)
-is not the pinned Rust storage codec in the [earlier fixture](../storage-uvarint/README.md).
+This key stores the six-byte label `before` and ID 1.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/algorithms/defradb-posting-key/source.vive inspect hex:642f892f892f892f066265666f726500012f89
+```
+
+```json
+{"status":"ok","result":{"tag":"Found","payload":[15,6,1]}}
+```
+
+This reader accepts collection/index/epoch 1, one ascending nonunique
+byte field and a canonical, nonzero document ID from the [Go integer writer](https://github.com/sourcenetwork/defradb/blob/e152b5cab59d80c3e199a38de8231ff64cc35b2a/internal/encoding/int.go).
+The field encodes a zero byte as `00 ff` and ends with `00 01`.
+A slash inside the field is data. The label can contain arbitrary bytes.
+The [Rust storage fixture](../storage-uvarint/README.md) uses a different
+integer encoding.
 
 ## Replay
 
-On Linux with Clang, choose a built Core checkout with its pinned Lake or the
-extracted wheel compiler from a checkout with matching native runtime headers:
+The [runner](check.py) checks 66 single keys, [23 pairs](pairs/README.md)
+and two deliberately incorrect callers. Choose a new output directory.
+The runner copies the four authored files there and tests each client
+from source and from a relocated bundle. Reference and O0/O3 native
+calls must match the original scalar answers. Native calls also verify
+the input bytes and adjacent canaries.
 
 ```sh
-python3 -B surface/tests/algorithms/defradb-posting-key/check.py \
-  --tools-core "$tools/core" --lake "$lake" --cc clang
-python3 -B surface/tests/algorithms/defradb-posting-key/check.py \
-  --wheel-compiler "$compiler" --cc clang
+python3 surface/tests/algorithms/defradb-posting-key/check.py /tmp/postings --cc clang
 ```
 
-The [66 cases](check.py) include the three stock rows; empty, escaped and
-binary fields; canonical ID widths through `2^64-1`; every proper prefix of
-a valid long key; and wrong namespace, framing and integer forms. Both
-inline and shared lowering were independently admitted. Each replay exited
-0 with 132 Core Reference outcomes and 264 native O0/O3 observations,
-including unchanged input bytes and adjacent canaries in native execution.
-The checkout replay used tools from `c2e0c89101`, Lean 4.19.0; the current
-Linux wheel came from `5381906282` (CI run `48904732096`), with Clang 18.1.8.
-This exercises Vive on release-derived bytes, not Vive database parity.
+To use the compiler, SDK and runtime headers from an installed wheel,
+run the same command in that Python environment with `--installed`
+and a fresh directory. The runner saves observation counts for each route
+in `report.json`. These tests read saved bytes and synthetic keys.
+They do not run a database.
+
+## Earlier observations
+
+The [earlier replay](https://github.com/vive-code-lang/vive/tree/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/algorithms/defradb-posting-key) used inline and shared lowering.
+The checkout at `c2e0c89101` (Lean 4.19.0) and the Linux wheel built at
+`5381906282` (CI run `48904732096`) both matched 132 Reference and
+264 O0/O3 native observations in Clang 18.1.8.

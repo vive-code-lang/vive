@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-proc posting_pair in left:bytes right:bytes kind?:word left_id?:word right_id?:word ok left right kind left_id right_id err left right
+import "../words.vive" (key_fields)
+
+pub proc posting_pair(left:bytes, right:bytes, kind?:word, left_id?:word, right_id?:word) ok = kind left_id right_id err =
   locals ltg?:word lend?:word llen?:word ldoc?:word rtg?:word rend?:word rlen?:word rdoc?:word pos:word lbyte:word rbyte:word
-  call surface_export left ltg lend llen ldoc else fault
-  call surface_export right rtg rend rlen rdoc else fault
+  call key_fields left ltg lend llen ldoc else fault
+  call key_fields right rtg rend rlen rdoc else fault
   eq ltg 1 else rejected_left
   eq rtg 1 else rejected_right
   eq lend rend else different

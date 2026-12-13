@@ -16,21 +16,23 @@ def run(argv, cwd=ROOT):
     return subprocess.check_output(list(map(str, argv)), cwd=cwd, text=True)
 
 
-def routes(project, names, work, core=CORE, runner=run):
+def routes(project, names, work, core=CORE, runner=run, *, driver=None):
     """Exercise the authored exports and the same names through a relocated bundle."""
     yield 'source', project, {name: name for name in names}
     out = work / 'exports'
     flags = [arg for name in names for arg in ('--entry', name)]
-    runner([core.parent/'vive', 'emit-core-exports', project, *flags, '--bundle', '--output-dir', out])
+    driver = driver or [core.parent/'vive']
+    runner([*driver, 'emit-core-exports', project, *flags, '--bundle', '--output-dir', out])
     manifest = json.loads((out/'manifest.json').read_text())
     entries = {e['entry']: e['core_entry'] for e in manifest['entries']}
     yield 'bundle', out / manifest['core_module'], entries
 
 
-def libraries(source, names, directory, cc, core=CORE, runner=run):
+def libraries(source, names, directory, cc, core=CORE, runner=run, *, driver=None):
     """Build the status ABI to test both values and untouched refusal slots."""
     targets = [arg for name, worker in names.items() for arg in (worker, 'vive_' + name)]
-    runner([core/'.lake/build/bin/nativeC', 'export-many', source, directory, *targets])
+    driver = driver or [core/'.lake/build/bin/nativeC']
+    runner([*driver, 'export-many', source, directory, *targets])
     units = [directory / ('vive_' + name + '.c') for name in names]
     darwin = sys.platform == 'darwin'
     for optimization in ('O0', 'O3'):
