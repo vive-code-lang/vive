@@ -445,7 +445,7 @@ pub fn caller(rows:Sample[]) -> sum visited saved:word
   for i, row(value) in &rows over ..rows.len
     if i == 1 continue
     total += observed(row)? + value
-  for ..row in rows
+  for row(..) in rows
     if value == 0 break
     count += 1
   return total, count, row + value
@@ -468,7 +468,7 @@ pub fn caller(rows:Row[], first limit:word) -> last count result:word
     row = seed(100)?
   else
     row = seed(50)?
-  place ..row
+  place row(..)
   last count = 0 0
   on fail goto short
   for i, set row in rows over first..limit

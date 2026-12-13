@@ -30,7 +30,7 @@ namespace utf8
   arithmetic wrapping
   # Empty matches visit every scalar boundary, including the final one.
   # Nonempty matches consume the matching part of the remaining haystack.
-  pub fn match_indices_next text pat edit ..iter -> index, item:Utf8Str@text
+  pub fn match_indices_next text pat edit iter(..) -> index, item:Utf8Str@text
     on fail
       direction = 2
     guard direction != 2

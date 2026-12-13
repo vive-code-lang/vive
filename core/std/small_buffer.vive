@@ -9,7 +9,7 @@ pub fn small_items<T>(owner:&SmallBuffer<T>):T[]
   if owner.inline != 0 return owner.single[..]
   return owner.backing[..]
 
-signature edit: ..owner:SmallBuffer<T>
+signature edit: owner(..):SmallBuffer<T>
 
 # Keep the initialized prefix even if allocation is refused.
 pub fn small_reserve<T>(owner, count:word)

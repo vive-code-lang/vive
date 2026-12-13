@@ -62,6 +62,7 @@ OUTCOMES = {
     "shared_exits": 42,
     "shared_roles": 66050,
     "signature_names": 77,
+    "openings": 227,
     "slice_chunks": 3245,
     "slice_groups": 139,
     "slice_iterator": 4423,
@@ -454,12 +455,17 @@ def packed_family(path, draft, vive):
 
 
 def conflicting_signatures(path, draft, vive):
-    source = (HERE / "shared_roles.vive491").read_text().replace(
+    widths = (HERE / "shared_roles.vive491").read_text().replace(
         "namespace wider", "private fn narrow:Offset => n\nnamespace wider")
-    path.write_text(source)
-    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == 66050
-    assert main(["--write", str(path)], draft=draft, vive=vive) == 1
-    assert path.read_text() == source
+    read = "(..row:Cell):word = row.inner.n"
+    openings = (HERE / "openings.vive491").read_text().replace(
+        "fn opened" + read, "family Read f\n  fn f" + read + "\ninstantiate Read opened").replace(
+        "fn grouped" + read, "instantiate Read grouped")
+    for source, word in ((widths, 66050), (openings, 227)):
+        path.write_text(source)
+        assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", path, "--entry", "main")["value"] == word
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+        assert path.read_text() == source
 
 
 def implicit_result(path, draft, vive):

@@ -132,10 +132,6 @@ def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
   sig.extract 1 stop
 
-def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
-  ts[1]?.any (fun t => t.text == ":" || t.text == "?") ||
-    ts.head?.any fun name => defaults.named.contains name.text && !(groupTokens? table defaults (signaturePath name ts.tail).1).isSome
-
 def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
   unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
     failAt path name.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
@@ -144,22 +140,18 @@ def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : To
     failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   return sig
 
-/-- A splice replaces a whole input group. Return the replacement
-    and the number of tokens consumed after the range marker. -/
+/-- The marker always introduces a signature. A prefix renames its inputs. -/
 def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (t : Token)
-    (ts : List Token) : Except String (Option (Nat × Array Token)) := do
-  unless opening table defaults ts do
-    let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-    let (site,n) := signaturePath name rest
-    let sig ← item path table defaults site (rest.drop n)
-    return some (n+1, contents sig)
-  if let root :: sep :: name :: rest := ts then
-    if sep.text == ":" then
-      let (site,n) := signaturePath name rest
-      if (groupTokens? table defaults site).isSome then
-        let sig ← item path table defaults site (rest.drop n)
-        return some (n+3, #[t.toSite.token "<inputs>", root] ++ sig)
-  return none
+    (ts : List Token) : Except String (Nat × Array Token) := do
+  let first :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
+  if rest.head?.any (·.text == ":") then
+    let _ :: name :: tail := rest | failAt path first.toSite "S_SIGNATURE" "expected an input signature after the prefix"
+    let (site,n) := signaturePath name tail
+    let sig ← item path table defaults site (tail.drop n)
+    return (n+3, #[t.toSite.token "<inputs>", first] ++ sig)
+  let (site,n) := signaturePath first rest
+  let sig ← item path table defaults site (rest.drop n)
+  return (n+1, contents sig)
 
 /-- Leave the closing parenthesis and expression forwarding intact. -/
 def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : Nat) (start : Bool) :
@@ -167,10 +159,11 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
   | [], out => .ok out
   | t :: ts, out =>
     if depth == 0 && t.text == ")" then .ok (out ++ (t :: ts).toArray) else
-    match if start && t.text == ".." then splice path table defaults t ts else .ok none with
-    | .error why => .error why
-    | .ok (some (n,next)) => scan path table defaults 0 false (ts.drop n) (out ++ next)
-    | .ok none => scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts (out.push t)
+    if start && t.text == ".." then
+      match splice path table defaults t ts with
+      | .error why => .error why
+      | .ok (n,next) => scan path table defaults 0 false (ts.drop n) (out ++ next)
+    else scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts (out.push t)
 termination_by xs _ => xs.length
 
 def expand (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Array Token) : Except String (Array Token) := do

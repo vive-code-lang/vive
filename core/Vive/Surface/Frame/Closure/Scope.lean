@@ -152,11 +152,9 @@ def capturedLoans (h : Logical.Header) (fields : List (String × NamedPlace)) : 
     Authored and fragment-local names share the same exit checks. -/
 private def residentHeader (site : Token) (file : Option String) (defaults : PlaceTypes)
     (worker : String) : Parse Logical.Header := do
-  let marker ← Surface.peek
-  let all ← Surface.accept ".."
   let root ← parseName
-  let opening? ← if all || Logical.startsSelector (← Surface.peek) then
-    some <$> Logical.selection (marker.toSite.token root.text) all none else pure none
+  let opening? ← if Logical.startsSelector (← Surface.peek) then
+    some <$> Logical.selection (root.toSite.token root.text) none else pure none
   let p ← Logical.parameter .inputs defaults "edit" (← Logical.annotation [")"]) root.text
   let p := {p with opening? := opening? <|> p.opening?}
   unless ← Surface.accept ")" do Surface.syntaxError (← Surface.peek) "expected one resident binding"

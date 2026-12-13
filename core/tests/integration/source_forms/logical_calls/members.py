@@ -218,8 +218,8 @@ pub fn caller(i:word) -> first last marker:word
         source = """places: word
 record Span repr C low high:word derive copy forget
 signature Steps(n)
-fn width ..span:&Span -> size => high - low
-fn Span_trim(edit ..span:Span, ..Steps) -> left
+fn width span(..):&Span -> size => high - low
+fn Span_trim(edit span(..):Span, ..Steps) -> left
   size := fn(src:ref<Span>) -> count
     return width(&src)?
   start := fn(span:word)
@@ -239,7 +239,7 @@ pub fn caller(n) -> first last accepted
         fn = self.export("""places: word
 record Entry repr C value count step total tag:word derive copy forget
 type Snapshot = Entry
-fn advance(edit lhs.value:Entry, edit ..source:Snapshot, edit rhs(count):Entry, step) -> total
+fn advance(edit lhs.value:Entry, edit source(..):Snapshot, edit rhs(count):Entry, step) -> total
   value += step
   count += tag
   tag += 1
@@ -262,11 +262,11 @@ pub fn caller(n) -> first second summary
             ("s(absent):Span", "return 0", "unknown field 's.absent'"),
             ("s(low):&Span", "low = 1\n  return 0", "read-only"),
             ("s[0](low):&slots<Span>", "low = 1\n  return 0", "exclusive slice parameter"),
-            ("..s?:Span", "return 0", "vacant parameter"),
+            ("s(..)?:Span", "return 0", "vacant parameter"),
             ("s(low)", "return low", "missing type for 's'"),
-            ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
-            ("..s:ref<Span>", "low = 1\n  return high", "read-only"),
-            ("take ..s:Span", "drop(s)\n  return high", "not definitely live"),
+            ("s(..):Span, other(..):Span", "return high", "duplicate local 'low'"),
+            ("s(..):ref<Span>", "low = 1\n  return high", "read-only"),
+            ("take s(..):Span", "drop(s)\n  return high", "not definitely live"),
         ]:
             bad.write_text(f"record Span low high:word\nfn f({parameters}) -> n:word\n  {body}\n")
             self.assert_rejected([VIVE, "check", bad], diagnostic)
@@ -283,7 +283,7 @@ pub fn caller n -> first last marker
   span(low) := make(n)?
   low += 1
   tail(high) := &span
-  ..result := Result(high)
+  result(..) := Result(high)
   return span.low, value, result.value
 """
         fn = self.export(source, [WORD])
@@ -291,10 +291,10 @@ pub fn caller n -> first last marker
         assert observe(fn, 0) == (0, 0, 7)
         self.check_framed()
         for before, after, diagnostic in [
-            ("tail(high)", "..tail", "duplicate local 'low'"),
+            ("tail(high)", "tail(..)", "duplicate local 'low'"),
             ("tail(high)", "tail(missing)", "unknown field 'tail.missing'"),
-            ("  ..result", "  high += 1\n  ..result", "read-only"),
-            ("  ..result", "  span.low += 1\n  ..result", "overlaps a live loan"),
+            ("  result(..)", "  high += 1\n  result(..)", "read-only"),
+            ("  result(..)", "  span.low += 1\n  result(..)", "overlaps a live loan"),
         ]:
             bad = self.work / "bad.vive"
             bad.write_text(source.replace(before, after))
@@ -309,7 +309,7 @@ signature: source:&Range<word,word> span Bounds:Span
 places low take:word edit high:word
 signature Bounds(span(low high):&Span)
 fn width ..Bounds bias -> size => high - low + bias
-fn adjustment(..source) -> amount => bias
+fn adjustment(source(..)) -> amount => bias
 fn trim edit span(low bias) high -> left
   start := fn(span:word)
     low = span

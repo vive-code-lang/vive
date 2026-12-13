@@ -96,7 +96,7 @@ namespace deque
 
   # Preserve logical order and capacity. Afterwards the first physical run
   # contains every resident and the second is empty.
-  pub fn make_contiguous<T> ..deq
+  pub fn make_contiguous<T> deq(..)
     len := cells.len
     cap := cells.capacity
     high := cap - head
@@ -181,7 +181,7 @@ namespace deque
 
   pub fn iter_len<T> ..Reader iter -> n => iter.left
 
-  fn iter_step<T> ..Reader edit ..iter, reverse -> item:&T@deq
+  fn iter_step<T> ..Reader edit iter(..), reverse -> item:&T@deq
     guard left != 0
     let index:word
     if reverse == 0 then index = front
@@ -279,7 +279,7 @@ namespace deque
     deq.head = 0
 
   # Replace the requested resident with an endpoint and return the original item.
-  fn swap_remove_end<T> ..deq, index front -> item
+  fn swap_remove_end<T> deq(..), index front -> item
     let target:word
     len := cells.len
     guard index < len
@@ -306,7 +306,7 @@ namespace deque
       invoke swap_remove_end deq index value item?
 
   # Exchange two logical residents without moving the ring head or allocating.
-  pub fn swap<T> ..deq, left right
+  pub fn swap<T> deq(..), left right
     let first second:word
     let held:T
     len := cells.len
@@ -345,7 +345,7 @@ namespace deque_filter
     item = &scan.cells[scan.read]
 
   # A kept prefix with no removals advances without moving its residents.
-  pub fn keep_current<T> edit ..scan
+  pub fn keep_current<T> edit scan(..)
     cap := cells.capacity
     guard left != 0
     if read == write
@@ -403,7 +403,7 @@ namespace deque
 
   pub fn drain_len<T> drain:&DequeDrain<T> -> size => drain.back - drain.front
 
-  proc drain_end<T>(edit ..drain, item?, reverse) -> item
+  proc drain_end<T>(edit drain(..), item?, reverse) -> item
     guard front != back
     let pos:word
     pos = if reverse == 0 then front else back - 1

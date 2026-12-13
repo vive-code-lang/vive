@@ -124,7 +124,7 @@ namespace utf8
 # Only validated byte vectors enter this private representation.
 pub opaque record Utf8String encoded:ByteVector
 
-signature StringRead ..text:&Utf8String
+signature StringRead text(..):&Utf8String
 
 namespace utf8_string
   arithmetic wrapping
@@ -181,19 +181,19 @@ namespace utf8_string
   pub fn capacity ..StringRead -> capacity
     return byte_vector_capacity(&encoded)?
 
-  pub fn clear edit ..text
+  pub fn clear edit text(..)
     byte_vector_truncate(edit encoded, 0)?
 
-  pub fn truncate edit ..text val length
+  pub fn truncate edit text(..) val length
     if length >= len(&text)? return
     guard is_char_boundary(&text, length)? == 1
     byte_vector_truncate(edit encoded, length)?
 
   static for op in [reserve, reserve_exact]
-    pub fn op edit ..text val additional
+    pub fn op edit text(..) val additional
       byte_vector_{op}(edit encoded, additional)?
 
-  pub fn shrink_to edit ..text val minimum
+  pub fn shrink_to edit text(..) val minimum
     cap := capacity(&text)?
     if cap > minimum && len(&text)? < cap
       byte_vector_shrink_to(edit encoded, minimum)?
@@ -201,11 +201,11 @@ namespace utf8_string
   pub fn shrink_to_fit edit text
     shrink_to(edit text, 0)?
 
-  pub fn push edit ..text, scalar:Utf8Scalar
+  pub fn push edit text(..), scalar:Utf8Scalar
     wire, count := utf8_scalar_encode(scalar)?
     byte_vector_append_word(edit encoded, wire, count)?
 
-  pub fn insert edit ..text val at, scalar:Utf8Scalar
+  pub fn insert edit text(..) val at, scalar:Utf8Scalar
     guard is_char_boundary(&text, at)? == 1
     wire, count := utf8_scalar_encode(scalar)?
     byte_vector_insert_word(edit encoded, at, wire, count)?
@@ -215,27 +215,27 @@ namespace utf8_string
     guard is_char_boundary(text, first)? == 1
     guard is_char_boundary(text, stop)? == 1
 
-  pub fn delete_range edit ..text val first stop
+  pub fn delete_range edit text(..) val first stop
     boundary_range(&text, first, stop)?
     byte_vector_delete_range(edit encoded, first, stop)?
 
-  pub fn replace_from edit ..text val first stop, source:&Utf8String, val from limit
+  pub fn replace_from edit text(..) val first stop, source:&Utf8String, val from limit
     boundary_range(&text, first, stop)?
     boundary_range(source, from, limit)?
     using part := byte_vector_slice(&source.encoded, from, limit - from)?
     byte_vector_replace_range(edit encoded, first, stop, part)?
 
-  pub fn extend_from_within edit ..text val first stop
+  pub fn extend_from_within edit text(..) val first stop
     boundary_range(&text, first, stop)?
     byte_vector_extend_within(edit encoded, first, stop)?
 
-  pub fn append_range edit ..text, source:&Utf8String, val first stop
+  pub fn append_range edit text(..), source:&Utf8String, val first stop
     boundary_range(source, first, stop)?
     byte_vector_extend_range(edit encoded, &source.encoded, first, stop - first)?
 
   # Put the suffix in its own exactly sized string. The original keeps its
   # allocation and changes length only after the complete suffix is ready.
-  pub fn split_off edit ..text val at -> tail:Utf8String
+  pub fn split_off edit text(..) val at -> tail:Utf8String
     guard is_char_boundary(&text, at)? == 1
     size := len(&text)?
     using on fail tail = with_capacity(size - at)?
@@ -275,5 +275,5 @@ namespace utf8_mut_str
     unpack view ..
 
   static for kind upper in [lowercase 0, uppercase 1]
-    pub fn make_ascii_{kind} edit ..view
+    pub fn make_ascii_{kind} edit view(..)
       byte_vector_make_ascii_case_range(edit text.encoded, first, stop, upper)?

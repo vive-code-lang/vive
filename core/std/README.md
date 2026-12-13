@@ -172,7 +172,7 @@ import std.byte_translate (byte_lookup_rows)
 
 pub record Job repr C origin extent offset capacity:word width:u8 rows count:u32 pitch:word derive copy forget
 pub fn decode src table:bytes edit dst:mutbytes jobs:Job[]
-  for ..job in &jobs
+  for job(..) in &jobs
     byte_lookup_rows(src[origin,extent], table, .., edit dst[offset,capacity])?
 ```
 

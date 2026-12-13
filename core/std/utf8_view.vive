@@ -15,8 +15,8 @@ places chars:Utf8Chars@text iter:Utf8Lines@text scalar:Utf8Scalar
 places needle:Utf8Str@pattern item part view:Utf8Str@text
 places pattern source text:&Utf8String
 
-signature Text text ..view
-signature Cursor text edit ..view
+signature Text text view(..)
+signature Cursor text edit view(..)
 signature Pattern pattern needle
 
 namespace utf8
@@ -210,7 +210,7 @@ namespace utf8
   # The same cursor can yield either scalar values or (byte index, scalar) pairs.
   # The base is the start of the selected view, even after consuming either end.
   static for step reverse in IterSteps
-    pub fn char_indices_{step} text edit ..chars -> index, scalar
+    pub fn char_indices_{step} text edit chars(..) -> index, scalar
       guard front < back
       pos := if reverse == 0 then front else back - 1
       byte := string_byte(text, pos)?
@@ -262,7 +262,7 @@ namespace utf8
     return Utf16Encoding(first, stop, 0)
 
 namespace utf16
-  pub fn encode_next text edit ..iter:Utf16Encoding@text -> unit:Utf16Unit
+  pub fn encode_next text edit iter(..):Utf16Encoding@text -> unit:Utf16Unit
     if pending != 0
       value := pending
       pending = 0
@@ -277,10 +277,10 @@ namespace utf16
       code = (code >> 10) +% 55296
     return unit_from_word(code)?
 
-  pub fn encode_clone text ..iter:Utf16Encoding@text -> copy:Utf16Encoding@text
+  pub fn encode_clone text iter(..):Utf16Encoding@text -> copy:Utf16Encoding@text
     return Utf16Encoding(front, back, pending)
 
-  pub fn encode_size_hint text ..iter:Utf16Encoding@text -> lower upper
+  pub fn encode_size_hint text iter(..):Utf16Encoding@text -> lower upper
     bytes := back -% front
     extra := if pending != 0 then 1 else 0
     divmod lower rem bytes 3 ?
@@ -296,7 +296,7 @@ namespace utf8
   pub fn str_bytes ..Text -> iter:Utf8ByteIter@text
     return Utf8ByteIter(first, stop)
 
-  fn byte_step text edit ..iter:Utf8ByteIter@text reverse -> value
+  fn byte_step text edit iter(..):Utf8ByteIter@text reverse -> value
     guard front < back
     pos := if reverse != 0 then back -% 1 else front
     value = string_byte(text, pos)?
@@ -357,7 +357,7 @@ fn empty_ascii_cache() -> cache:AsciiLaneCache
 namespace
   arithmetic wrapping
   static for way reverse in [left 0, right 1]
-    fn ascii_scan_{way} text val lo hi spaces edit ..cache:AsciiLaneCache -> edge
+    fn ascii_scan_{way} text val lo hi spaces edit cache(..):AsciiLaneCache -> edge
       first := lo
       stop := hi
       want := if spaces == 0 then 0 else 0x8080808080808080
@@ -416,7 +416,7 @@ pub opaque record Utf8AsciiWords anchored Utf8String front back:word forward:Asc
 pub fn utf8_str_split_ascii_whitespace ..Text -> iter:Utf8AsciiWords@text
   return Utf8AsciiWords(first, stop, empty_ascii_cache()?, empty_ascii_cache()?)
 
-fn ascii_words_step text edit ..iter:Utf8AsciiWords@text val reverse -> item
+fn ascii_words_step text edit iter(..):Utf8AsciiWords@text val reverse -> item
   if reverse == 0
     start := ascii_scan_left(text, front, back, 1, edit forward)?
     if start == back
@@ -452,7 +452,7 @@ namespace utf8
   pub fn str_lines_any ..Text -> iter
     return str_lines(..)?
 
-  pub fn lines_clone text ..iter -> copy:Utf8Lines@text
+  pub fn lines_clone text iter(..) -> copy:Utf8Lines@text
     return Utf8Lines(front, back)
 
 namespace line
@@ -482,7 +482,7 @@ namespace line
     return utf8_string_find_byte(text, start, rest, 10, 1)?
 
   arithmetic wrapping
-  fn step text edit ..iter val reverse -> item
+  fn step text edit iter(..) val reverse -> item
     guard front < back
     first := front
     end := back
@@ -604,10 +604,10 @@ pub opaque record Utf8Whitespace anchored Utf8String front back:word
 pub fn utf8_str_split_whitespace ..Text -> iter:Utf8Whitespace@text
   return Utf8Whitespace(first, stop)
 
-pub fn utf8_whitespace_clone text ..iter:Utf8Whitespace@text -> copy:Utf8Whitespace@text
+pub fn utf8_whitespace_clone text iter(..):Utf8Whitespace@text -> copy:Utf8Whitespace@text
   return Utf8Whitespace(front, back)
 
-fn unicode_word text edit ..iter:Utf8Whitespace@text val reverse -> item
+fn unicode_word text edit iter(..):Utf8Whitespace@text val reverse -> item
   edge := unicode_space_edge(text, front, back, reverse, 1)?
   if reverse == 0
     front = edge

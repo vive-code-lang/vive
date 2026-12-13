@@ -690,6 +690,27 @@ pub family Both
             fn, = request('signature', **user, entry='count_rows')['signatures']
             self.assertEqual(fn['parameters'], pair['parameters'])
 
+    def test_adding_a_signature_cannot_reinterpret_an_open_record(self):
+        types = """pub record Inner n:word derive copy forget
+pub record Cell n:word inner:Inner derive copy forget
+"""
+        code = """import defs (Cell, Inner)
+fn read(row(..):Cell):word => row.inner.n
+pub fn main():word
+  part := Inner(2)
+  cell := Cell(7, part)
+  return read(cell)?
+"""
+        user = dict(path="entry.vive", files={"defs.vive": types})
+        splice = code.replace("row(..):Cell", "..row:Cell")
+        with self.assertRaisesRegex(Diagnostic, "unknown signature 'Cell'"):
+            request("check", source=splice, **user)
+        for declaration in ("", "pub signature Cell(inner:Cell)\n"):
+            user["files"]["defs.vive"] = types + declaration
+            result = request("run", source=code, entry="main", **user)
+            self.assertEqual(result["observation"]["result"], 2)
+        self.assertEqual(request("run", source=splice, entry="main", **user)["observation"]["result"], 7)
+
     def test_imported_header_keeps_its_grouped_loan(self):
         source = "signature Pair(left right:bytes)\npub signature Tail(..row:Pair):bytes@row.right\n"
         user = dict(path="entry.vive", source="import provider as p\n", files={"provider.vive": source})

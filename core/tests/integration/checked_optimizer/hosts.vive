@@ -135,7 +135,7 @@ end
 
 pub record FieldPair repr C ready observed:word derive copy forget
 
-pub fn observe_field(edit dst:mutbytes, ..pair:&FieldPair, count:word)
+pub fn observe_field(edit dst:mutbytes, pair(..):&FieldPair, count:word)
   if count == 0 || ready == 0 || observed != word.max return
   for i in ..count
     dst[i] = observed != word.max

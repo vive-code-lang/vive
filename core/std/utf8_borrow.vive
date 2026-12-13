@@ -4,7 +4,7 @@ import std.utf8 (utf8_validate)
 pub opaque record BorrowedStr anchored bytes first stop:word
 
 places: word
-signature View data:bytes ..view:BorrowedStr@data
+signature View data:bytes view(..):BorrowedStr@data
 
 pub fn utf8_from_bytes data:bytes -> view:BorrowedStr@data ! valid error:word
   invoke utf8_validate data .. ?

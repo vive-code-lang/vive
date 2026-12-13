@@ -419,14 +419,14 @@ fields. For example, suppose `meter.counter`
 has fields `total` and `step`, and `advance` takes `edit total, step`.
 
 ```vive
-place ..meter.counter, values = meter.samples, meter.count
+place meter.counter(..), values = meter.samples, meter.count
 step = input
 if try invoke advance(..)
   values[count] = total
   count += 1
 ```
 
-`place ..meter.counter` gives each direct field its own name.
+`place meter.counter(..)` gives each direct field its own name.
 `meter.count` introduces `count`. `values = meter.samples` chooses
 a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
@@ -871,7 +871,7 @@ A comma separates a group
 from an expression, as in `return found index, count + 1`. Use commas
 between destinations that include field paths. For example,
 `row.low, row.high = row.high, row.low` swaps the fields. With an
-input declared `edit ..row:Pair` you can write `low high = high low`.
+input declared `edit row(..):Pair` you can write `low high = high low`.
 To swap fields in a collection, [open an indexed edit](#update-a-stored-record)
 and assign to the resident's fields. A `set row(…)` update writes
 each field immediately, so the next expression sees the new value.
@@ -1109,13 +1109,13 @@ keeps the declared names in between.
 
 ### Borrow or copy record fields
 
-To use all the fields of a record throughout a procedure, put `..` before
-the input name and give its type. The caller still passes the whole record.
+To use all the fields of a record throughout a procedure, write `(..)`
+after the input name. The caller still passes the whole record.
 
 ```vive
 record Span repr C low high:word derive copy forget
-fn width(..span:&Span) -> n:word = high - low
-fn trim(edit ..span:Span, start:word) -> n:word
+fn width(span(..):&Span) -> n:word => high - low
+fn trim(edit span(..):Span, start:word) -> n:word
   low = start
   return width(&span)?
 ```
@@ -1124,11 +1124,11 @@ Here `low` and `high` name live fields of `span`. The edit to `low` remains
 visible even if `width` refuses. To bring just `low` into scope, write
 `edit span(low):Span`. You can still read `span.high` or pass the
 whole record. List several names as `span(low high):&Span`.
-Use `place ..span` inside a block to limit the scope, or
+Use `place span(..)` inside a block to limit the scope, or
 `place first = span.low` if another place already uses `low`.
 
 The same selection works when you create a local record. For example,
-`span(low) := next_span()?` names just `low`. Write `..span := next_span()?`
+`span(low) := next_span()?` names just `low`. Write `span(..) := next_span()?`
 to name every direct field. The names come into scope after the
 initializer succeeds. Assigning to `low` then writes to `span.low`.
 If `span` is a shared borrow, its fields stay read-only.
@@ -1140,7 +1140,7 @@ the record by value to the procedure containing the loop.
 ```vive
 record Mask repr C keep high:u8 derive copy forget
 
-fn filter(edit dst:mutbytes, src:bytes, val ..mask:Mask)
+fn filter(edit dst:mutbytes, src:bytes, val mask(..):Mask)
   guard dst.len >= src.len
   for i, x in src
     dst[i] = (x & word(keep)) | word(high)
@@ -1301,7 +1301,7 @@ index order and leaves the allocation in place.
 
 If each job has fields `start` and `limit`, write
 `for i, job(start limit) in &jobs` to read them by name.
-Use `for ..job in jobs` to name all the fields of a copy.
+Use `for job(..) in jobs` to name all the fields of a copy.
 These names refer to the current item for the duration of the body.
 An outer name becomes visible again when the loop ends.
 
@@ -1320,7 +1320,7 @@ fn charge edit jobs:mutview<Job>, start:word
 
 An iteration that skips the access can keep going, even when the given
 range runs past the end of the collection. To access fields by name,
-write `for place job(ticks) in jobs` or `for place ..job in jobs`.
+write `for place job(ticks) in jobs` or `for place job(..) in jobs`.
 
 The place has the same type as a read of `jobs[i]`. For example, a
 `mutbytes<u16le>` view gives you a `word` for each complete two-byte
@@ -1418,8 +1418,8 @@ uses two slot stores and a buffer.
 For `box:cell<Row>`, use `box.count` to read or edit the visible field
 `box[0].count`. If the field has an `increment` method, call
 `box.count.increment()?`. A parameter `box.count:&cell<Row>` binds that field as
-`count`. Open all the fields with `..box:cell<Row>`. In
-`fn reset(edit ..box:cell<Row>, count:word)`, the assignment
+`count`. Open all the fields with `box(..):cell<Row>`. In
+`fn reset(edit box(..):cell<Row>, count:word)`, the assignment
 `box.count = count` writes the argument into the resident. Use
 `box[0].len`, `box[0].capacity` or `box[0].tag` for resident fields
 with those descriptor names.
@@ -1671,15 +1671,15 @@ such as `edit` and `take` name places in these declarations. For instance, `fn c
 can still declare a word named `row` inside its body.
 
 With the same signature, `fn area(row(width height)) -> size:word`
-opens two fields of the shared row. Write `..row` to open every field.
-If `row` also names an input signature, use `row(..)` to select the record.
+opens two fields of the shared row. Write `row(..)` to open every field.
+Leading `..` in a header always selects an input signature.
 Each opening keeps `row` available, so you can pass it to another
 reader. The named input supplies the type. A general default like
 `places: word` alone cannot supply it.
 
 To share an edited input, write `signature edit: state:Counter`.
 The bare `state` in `fn increment state` then means `edit state:Counter`.
-An opening such as `..state` also inherits that mode. Writing a type
+An opening such as `state(..)` also inherits that mode. Writing a type
 or a mode gives the parameter its own declaration. A caller can
 pass `edit state` explicitly or use the ordinary receiver syntax.
 See how [UTF-8 search](../core/std/utf8_search.vive) names a string
@@ -1692,7 +1692,7 @@ reads the `value` field through `meter(value):&Meter`. A caller
 passes `&meter`. In `fn compare &meter other` only `meter` gets
 the loan. The name needs its own type declaration.
 
-In `fn reset(edit ..p:Point, x:word)`, writing `y = x` copies the
+In `fn reset(edit p(..):Point, x:word)`, writing `y = x` copies the
 argument into `p.y`. Use `p.x` for the stored coordinate. Named parameters,
 results and selected fields take precedence over a wildcard in either
 order. If two wildcard inputs have an available name in common, select

@@ -1,0 +1,17 @@
+record Inner n:word derive copy forget
+record Cell n:word inner:Inner derive copy forget
+
+fn opened(..row:Cell):word = row.inner.n
+signature Cell(inner:Cell)
+fn grouped(..row:Cell):word = row.inner.n
+
+record Box child:Cell derive copy forget
+fn main():word
+  ..part := Inner(2)
+  row := Cell(7,part)
+  xs := [Box(row)]
+  total := 0
+  for ..item in xs
+    place ..item.child.inner
+    total += n
+  return total * 100 + opened(row)? * 10 + grouped(row)?

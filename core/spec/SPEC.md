@@ -209,7 +209,9 @@ Selection and re-export also apply to published templates. If a
 declaration family and a signature share a name, both retain it through
 each binding. In a family with parameter `name`, `fn name:Echo` or
 `proc name:Split` uses the supplied name. The signature retains the
-declaring file’s types and roles.
+declaring file’s types and roles. In a header, `row(..):Cell` opens one
+record and `..row:Cell` splices the input signature named `Cell`. These
+forms keep their meaning when an import supplies both names.
 [Lexical selection and re-export](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 A protocol import such as `import std.channel` enables that library's

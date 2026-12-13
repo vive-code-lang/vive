@@ -231,7 +231,7 @@ namespace deque
       invoke shift_hole .. left cap either
 
   # Refuse an index beyond the end before growing or moving any resident.
-  pub fn insert<T> ..deq, index take item ! item
+  pub fn insert<T> deq(..), index take item ! item
     let hole:word
     len := cells.len
     guard index <= len

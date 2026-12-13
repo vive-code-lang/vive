@@ -309,7 +309,27 @@ def _annotations(src, tokens, inferred, shared):
                             order=-1)
 
 
+def _openings(src):
+    uses = defaultdict(set)
+    for pos, last in src.trace("all_fields"):
+        if last is None:  # The draft selected a signature.
+            uses[pos].add(None)
+        else:
+            file, (row, col) = last
+            _, row, col = src.authored(file, row, col)
+            uses[pos].add(src.offset(row, col))
+    for pos, ends in uses.items():
+        if ends == {None}:
+            continue
+        if len(ends) != 1 or src.text[pos:pos+2] != "..":
+            src.review(pos, "separate record field openings from input signature splices in this template")
+            continue
+        end, = ends
+        src.replace(pos, end, lambda render, a=pos+2, b=end: render(a, b) + "(..)")
+
+
 def rewrite(src):
+    _openings(src)
     groups = dict(src.trace("inferred_words"))
     observed = defaultdict(lambda: (set(), set()))
     for pos, (used, mode, default, roles) in src.trace("shared_roles"):

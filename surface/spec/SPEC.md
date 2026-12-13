@@ -457,8 +457,8 @@ be `Self` or `&Self`. This lets several methods share the
 receiver and the stores they edit.
 
 In an input group, `..left:Point` splices a visible signature
-`Point` under the qualifier `left`. If `Point` is a signature, it
-must satisfy the input-only rules below. Its declared modes, types
+`Point` under the qualifier `left`. A leading `..` always selects
+a signature and requires the input-only form below. Its declared modes, types
 and order are preserved. `left` names a group of places, so it
 cannot be used as a single value or reused as an input or result
 name. A qualified input like `left.x` can itself have fields.
@@ -509,7 +509,7 @@ loan resolves within that scope. A result annotation alone does not
 capture a place.
 [Header rule](../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean)
 
-When `Type` names a record, `..name:Type` opens the direct fields of one live record input. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit ..name:Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. An unannotated `..name` in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as `name(..)` does. This form cannot open a vacant parameter or a result. Parameters, results, field aliases and named selections have priority over a header wildcard, regardless of input order. Use `name.field` for a field whose short name is already bound. Two wildcards that supply the same remaining name require an explicit selection. Named selections and local `place` bindings must be fresh in their scope. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
+For a record, `name(..):Type` opens the direct fields of one live record input. The group `name(first second):Type` selects named direct fields in order, as `place name.first, name.second` at entry. Both forms accept the ordinary input modes, including `edit name(..):Type` and `edit name(first):Type`. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from `signature:` or a named `places` declaration. Given `signature: row:&Span`, write `row(low high)` to select those fields or `row(..)` to open the whole input. A type annotation overrides the named role. The selection keeps its meaning if a signature with the same name becomes visible. A vacant parameter or a result cannot open fields. Parameters, results, field aliases and named selections have priority over a header wildcard, regardless of input order. Use `name.field` for a field whose short name is already bound. Two wildcards that supply the same remaining name require an explicit selection. Named selections and local `place` bindings must be fresh in their scope. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
 
 In a parenthesized input list, `..Name` inserts the inputs of an earlier local signature or imported group. [Declaration families](#expand-declarations-at-compile-time) use the scope of the name’s author. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Both `..Name` and `:Name` keep the types, edit permissions and field openings declared with the signature. An omitted type uses the defaults at that definition, even after dedenting or expanding the group inside another signature. Results appended by the caller and body locals use the caller’s defaults. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
@@ -995,13 +995,13 @@ reads no value and can precede construction of the record. Use
 `place` gives a lexical name to a typed place. `place lane = lane0`
 binds the entire `lane0` under the name `lane`. `place cursor.pos`
 binds `pos`, `place offset = cursor.pos` binds `offset`, and
-`place ..cursor` binds every direct field by its declared name.
+`place cursor(..)` binds every direct field by its declared name.
 `place seats(clock devices)` opens just `clock` and `devices`.
 An indexed selection such as `place rows[i](low high)` names both
 fields of the same selected row. An inferred local declaration can name
 fields at the point of binding.
 `span(low high) := decode(input)?` initializes `span` and then introduces
-`place span.low, span.high`. `..span := decode(input)?` opens every direct
+`place span.low, span.high`. `span(..) := decode(input)?` opens every direct
 field. The initializer sees the enclosing scope. Each selected name refers
 to the field of the resulting place, including when the place holds a loan.
 
@@ -1168,7 +1168,7 @@ For a `span` input, `head(xs[first..last])?` and `invoke head(xs[first..last], x
 
 Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
-In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. In `for i, item(width pitch) in rows`, the two selected names enter the loop body as aliases of `item.width` and `item.pitch`. Use `for ..item in &rows` to open every direct field of each borrowed item. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
+In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. In `for i, item(width pitch) in rows`, the two selected names enter the loop body as aliases of `item.width` and `item.pitch`. Use `for item(..) in &rows` to open every direct field of each borrowed item. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
 
 The binder `for place item in rows` introduces a lexical indexed place, with
 `for i, place item in rows` also naming the index. A named collection or field
@@ -1177,7 +1177,7 @@ captures the iteration index, even when the body later assigns to `i`.
 It resolves like `place item = rows[i]` at each read or write, with the same
 bounds, projection and permission rules. Empty ranges and skipped accesses
 perform no item read. Select fields with `place item(field ...)` or open all
-fields with `place ..item`. A place has the type of the indexed expression,
+fields with `place item(..)`. A place has the type of the indexed expression,
 including for method lookup. A byte view supplies a `word` for raw octets
 and unsigned cells, or the declared precision for floating cells. A typed
 collection such as `buffer<u8>` keeps its element type.
@@ -1194,7 +1194,7 @@ iteration with `item = rows[i]`. Existing aliases of the item or its fields see
 the assigned value. The assignment follows the usual scope, type and edit rules.
 An empty traversal leaves the place as it was, so a later read still
 requires a value on every incoming path. `set item(field ...)` and
-`set ..item` open the assigned item's fields in the loop body.
+`set item(..)` open the assigned item's fields in the loop body.
 
 Append `where condition` after the inputs and any bounds to select
 iterations. The loop binds the current index and items first, including
@@ -1713,7 +1713,7 @@ name it after `->`. To leave the enclosing function, use `return` or `fail`.
 
 The head `edit rows[i] as item -> score?` opens the selected item
 for exclusive editing. The collection supplies its element type. Name the
-whole item with `as item`, its direct fields with `as ..item`, or selected
+whole item with `as item`, its direct fields with `as item(..)`, or selected
 fields with `as item(a b)`. Write named outputs after `->` if the call has
 results. Referenced enclosing places are captured as in a local function.
 Direct paths and aliases into the same disjoint sibling of an enclosing
@@ -1952,7 +1952,7 @@ exposes that field. A declared child selection on the receiver takes
 precedence. The names `len`, `capacity` and `tag` retain their
 descriptor meaning. Select `box[0].len` to name a resident field
 `len`. A parameter selecting `box.field` binds the corresponding
-resident field. Opening `..box` binds the visible fields of the
+resident field. Opening `box(..)` binds the visible fields of the
 resident with the usual wildcard rules. Named parameters, results and
 explicit selections take priority in either declaration order.
 
@@ -3654,8 +3654,7 @@ logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input 
 opened-input = place-selection, [ ":", role-type ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
-opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ logical-mode ], "..", place-path | "..", CORE-NAME, ":", place-path ;
+named-input = logical-input | "..", [ CORE-NAME, ":" ], place-path ;
 logical-error = place-path, { place-path }, [ ":", role-type ] ;
 logical-group = [ logical-mode ], CORE-NAME, { CORE-NAME }, [ ":", role-type ] ;
 logical-statements = ( logical-line | logical-control ), { logical-line | logical-control } ;
@@ -3765,7 +3764,7 @@ logical-line = ( frame-exit | logical-locals | "invoke", parallel-call, [ frame-
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
-                 | logical-binding | opened-place, ":=", logical-values
+                 | logical-binding | selected-place, ":=", logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-call | frame-call ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
@@ -3797,19 +3796,19 @@ logical-traversal = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], logical-item, "in", ( logical-value | collection-path ), [ "over", logical-interval ]
                   | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
                     collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;
-logical-item = [ "set" | "place" ], ( CORE-NAME | opened-place ) ;
+logical-item = [ "set" | "place" ], ( CORE-NAME | selected-place ) ;
 collection-path = [ "&" | "edit" ], frame-place ;
 logical-interval = [ logical-value ], ( ".." | "..=" ), logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;
-place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
+place-selection = alias-path, ( place-selector | ".", alias-part ) ;
 (* In a procedure header the coordinate after any @ is an INT or alias-part. *)
 alias-path = alias-part, { ".", alias-part | "[", frame-index, "]" } ;
 alias-part = CORE-NAME | family-name ;
-indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
+indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | selected-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, "]", "as",
-              ( CORE-NAME | opened-place ), [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
+              ( CORE-NAME | selected-place ), [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 case-fields = CORE-NAME, { ",", CORE-NAME } | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ;

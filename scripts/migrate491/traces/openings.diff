@@ -1,0 +1,44 @@
+--- a/core/Vive/Surface/Frame/Logical/Parameters.lean
++++ b/core/Vive/Surface/Frame/Logical/Parameters.lean
+@@ -118,12 +118,22 @@
+   Surface.syntaxError target "expected a record field"
+ 
++def draftFields (path : String) (marker : Token) (last? : Option Token := none) : String :=
++  let last := last?.map fun t => (path,t.line,t.endColumn)
++  "VIVE491 " ++ (Lean.Json.arr #[.str "all_fields",Lean.toJson (path,marker.line,marker.column),Lean.toJson last]).compress
++
++private def draftOpening (marker : Token) : Parse Unit := do
++  let c ← get
++  dbg_trace (draftFields c.path marker (some c.tokens[c.pos-1]!))
++
+ /-- Both a signature and a local binding describe a path. Resolving
+     any subscript, including whether the slot is occupied, waits until use. -/
+ def selection (target : Token) (all : Bool) (rename : Option Token)
+     (index : Parse Expr := placeIndex) : Parse PlaceBinding := do
++  let first ← get
+   let fields ← directFields
+   let items ← manyWhile (·.text == "[") (indexedFields index)
+   let last := (items.back?.map Prod.snd).getD fields
+   let names ← placeNames target all rename last.back?
++  if all then draftOpening first.tokens[first.pos-2]!
+   let path := ".".intercalate (target.text :: fields.toList.map Token.text)
+   return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
+@@ -151,4 +161,5 @@
+   unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
+   let (root,fields) ← openingTarget
++  if marker.text == ".." then draftOpening marker
+   return some (marker.toSite.token root, [⟨marker.toSite.token root,root,.fields fields,[]⟩])
+ 
+--- a/core/Vive/Surface/Frame/Logical/Header.lean
++++ b/core/Vive/Surface/Frame/Logical/Header.lean
+@@ -97,8 +97,10 @@
+         if sep.text == ":" && (groupTokens? table defaults name).isSome then
+           let sig ← item path table defaults name rest
++          dbg_trace (draftFields path t)
+           return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false rest)
+       unless opening table defaults ts do
+         let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
+         let sig ← item path table defaults name rest
++        dbg_trace (draftFields path t)
+         return contents sig ++ (← scan path table defaults 0 false rest)
+     return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)

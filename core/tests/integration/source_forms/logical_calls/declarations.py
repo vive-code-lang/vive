@@ -237,7 +237,7 @@ signature: edit other:u32
 fn initial: Seed => value
 fn byte(edit):word => word(edit)
 
-pub fn advance ..state step
+pub fn advance state(..) step
   count += step
   step += 1
 fn read_count(state:Counter):word => state.count
@@ -261,7 +261,7 @@ pub fn caller n -> a b c
         assert signature["public"] and signature["calls"][0]["text"] == "advance(edit state, edit step)?"
         for old, new, diagnostic in (
             ("advance(edit state", "advance(state", "declares 'edit state:Counter'"),
-            ("advance ..state step", "advance ..state step:word", "requires an edit parameter"),
+            ("advance state(..) step", "advance state(..) step:word", "requires an edit parameter"),
         ):
             file = self.work / "bad.vive"
             file.write_text(source.replace(old, new))

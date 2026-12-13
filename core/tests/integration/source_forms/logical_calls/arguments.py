@@ -701,7 +701,7 @@ fn advance(edit low:word, high step:word) -> next:word
   low += high * step
   return low
 
-fn price(..bounds:&Pair, base:word) -> result:word
+fn price(bounds(..):&Pair, base:word) -> result:word
   return low * 10 + high + base
 
 pub fn caller(left right:word) -> a b c:word
@@ -721,7 +721,7 @@ pub fn caller(left right:word) -> a b c:word
             (source.replace("price(..packet, base)", "price(..packet, base: advance(..bounds, 1)?)"),
              "overlaps a live loan"),
             (source.replace("price(..packet, base)", "price(..packet, ..bounds)"), "expected one forwarded"),
-            (source.replace("price(..bounds:&Pair", "price(take ..bounds:Pair"), "Pass 'move"),
+            (source.replace("price(bounds(..):&Pair", "price(take bounds(..):Pair"), "Pass 'move"),
             (source.replace("  base := advance(..packet.bounds", "  held := &packet.bounds\n  base := advance(..held"),
              "may write back"),
         ]:

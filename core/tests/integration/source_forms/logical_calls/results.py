@@ -521,7 +521,7 @@ fn choose k -> low high
     return
   invoke split(0, ..)?
 fn advance(edit row:Pair)
-  place ..row
+  place row(..)
   low high = split(high)?
 fn accumulate(n):word
   sum := 0

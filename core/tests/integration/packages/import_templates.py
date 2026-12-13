@@ -246,7 +246,7 @@ pub fn sample() -> value:word
 def public_signatures(work):
     source = """pub record StoreCell total:u32 derive copy forget
 signature Delta(amount:u32=8)
-pub signature Update(edit ..state:StoreCell, ..Delta)
+pub signature Update(edit state(..):StoreCell, ..Delta)
 pub signature Read(data:bytes)
 pub signature Pair(..left:Read, ..right:Read)
 pub fragment ReadTotal(place dst, item:StoreCell)
@@ -390,7 +390,7 @@ pub fragment Read(place out, syntax arg)
     (lib / "items.vive").write_text("""pub record Cell item:u8 derive copy forget
 signature Group(n:word=4)
 pub family Defaults
-  signature Whole(..x:Cell, ..Group) -> result:word
+  signature Whole(x(..):Cell, ..Group) -> result:word
 """)
     client = """import factory (Build, Base, Read)
 signature Whole(n:word=7) -> result:word

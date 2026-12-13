@@ -187,16 +187,16 @@ pub family CompactFloatCodec Decoder Encoder Read Write
   # Positive and negative overflow and NaNs can have independent results.
   pub record Encoder repr C fraction first top overflow neg_overflow nan neg_nan:u16 derive copy forget
 
-  pub fn {Read}_bf16(code, ..layout:Decoder) -> bits
+  pub fn {Read}_bf16(code, layout(..):Decoder) -> bits
     expand DecodeCompactMagnitude 0 0x8000 0x7f80 0x7fc0 ..
 
-  pub fn {Read}_e4m3(code, ..layout:Decoder) -> bits
+  pub fn {Read}_e4m3(code, layout(..):Decoder) -> bits
     expand DecodeCompactMagnitude 4 128 127 127 ..
 
-  pub fn {Read}_e5m2(code, ..layout:Decoder) -> bits
+  pub fn {Read}_e5m2(code, layout(..):Decoder) -> bits
     expand DecodeCompactMagnitude 5 128 124 126 ..
 
-  pub fn Write(bits, ..fmt:Encoder) -> code
+  pub fn Write(bits, fmt(..):Encoder) -> code
     mag := u16(bits & 32767)
     expand RoundCompactMagnitude u16 7 false raw ..
     sign := u16((0 - (bits >> 15)) & word(top))

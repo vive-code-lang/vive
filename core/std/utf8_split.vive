@@ -54,7 +54,7 @@ fn front_ascii_hits text, hay:Utf8Str@text val key pending -> at rest
   shift := clz(mask)
   return shift >> 3, (mask <<% shift) <<% 8
 
-pub fn utf8_split_next text pat edit ..iter -> item:Utf8Str@text
+pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
   guard remaining != 0
   on fail
     remaining = 0

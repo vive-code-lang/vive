@@ -172,7 +172,7 @@ pub fn caller(start:word) -> sum left right:word
     place current = pending, current(low high)
     low = 7
   for lane in ..2
-    place ..cells[lane]
+    place cells[lane](..)
     for step in ..2
       advance(edit low high, lane + step)?
   let old:Cell[2]
@@ -253,7 +253,7 @@ type LE16 = bytes<u16le>
 record Initial repr C LE16:u32[1] derive copy forget
 record Row repr C data:u8[6] calls:word derive copy forget
 type Holder = cell<Row>
-signature edit: ..box:Holder
+signature edit: box(..):Holder
 
 fn next(box):word
   before := calls
@@ -347,7 +347,7 @@ fragment Bonus place rows bonus local {row}
 
 pub fn caller mode -> total edits_seen last
   using cache:Cache := ..0
-  place ..cache
+  place cache(..)
   slots.reserve rows 2 ?
   item := Pair(4)
   slots.put rows 0 item ?

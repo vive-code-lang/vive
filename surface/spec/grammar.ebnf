@@ -277,8 +277,7 @@ logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input 
 opened-input = place-selection, [ ":", role-type ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
-opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ logical-mode ], "..", place-path | "..", CORE-NAME, ":", place-path ;
+named-input = logical-input | "..", [ CORE-NAME, ":" ], place-path ;
 logical-error = place-path, { place-path }, [ ":", role-type ] ;
 logical-group = [ logical-mode ], CORE-NAME, { CORE-NAME }, [ ":", role-type ] ;
 logical-statements = ( logical-line | logical-control ), { logical-line | logical-control } ;
@@ -392,7 +391,7 @@ logical-line = "on", "fail", logical-line
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
-                 | logical-binding | opened-place, ":=", logical-values
+                 | logical-binding | selected-place, ":=", logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-call | frame-call ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
@@ -425,19 +424,19 @@ logical-traversal = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], logical-item, "in", ( logical-value | collection-path ), [ "over", logical-interval ]
                   | "for", [ CORE-NAME, "," ], logical-item, logical-item, { logical-item }, "in",
                     collection-path, collection-path, { collection-path }, [ "over", logical-interval ] ;
-logical-item = [ "set" | "place" ], ( CORE-NAME | opened-place ) ;
+logical-item = [ "set" | "place" ], ( CORE-NAME | selected-place ) ;
 collection-path = [ "&" | "edit" ], frame-place ;
 logical-interval = [ logical-value ], ( ".." | "..=" ), logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | place-selection ;
-place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
+place-selection = alias-path, ( place-selector | ".", alias-part ) ;
 (* In a procedure header the coordinate after any @ is an INT or alias-part. *)
 alias-path = alias-part, { ".", alias-part | "[", frame-index, "]" } ;
 alias-part = CORE-NAME | family-name ;
-indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
+indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | selected-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, "]", "as",
-              ( CORE-NAME | opened-place ), [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
+              ( CORE-NAME | selected-place ), [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 case-fields = CORE-NAME, { ",", CORE-NAME } | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ;

@@ -32,7 +32,7 @@ def parameterMode : HeaderPart → Parse String
   | .places | .roles | .results _ | .suffix _ => pure ""
   | .inputs => do
     let next := symbolText (← Surface.peekAt 1).operandName
-    if (Identifier.valid next true || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
+    if Identifier.valid next true && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
@@ -117,8 +117,7 @@ def indexedFields (index : Parse Expr := placeIndex) : Parse (Expr × Array Toke
   Surface.expect "]"
   return (i, ← directFields)
 
-def placeNames (target : Token) (all : Bool) (rename last : Option Token) : Parse PlaceNames := do
-  if all then return .fields []
+def placeNames (target : Token) (rename last : Option Token) : Parse PlaceNames := do
   if let some name := rename then return .alias name
   if ← Surface.accept "(" then
     let fields ← openingFields
@@ -129,23 +128,21 @@ def placeNames (target : Token) (all : Bool) (rename last : Option Token) : Pars
 
 /-- Both a signature and a local binding describe a path. Resolving
     any subscript, including whether the slot is occupied, waits until use. -/
-def selection (target : Token) (all : Bool) (rename : Option Token)
+def selection (target : Token) (rename : Option Token)
     (index : Parse Expr := placeIndex) : Parse PlaceBinding := do
   let fields ← directFields
   let items ← manyWhile (·.text == "[") (indexedFields index)
   let last := (items.back?.map Prod.snd).getD fields
-  let names ← placeNames target all rename last.back?
+  let names ← placeNames target rename last.back?
   let path := ".".intercalate (target.text :: fields.toList.map Token.text)
   return ⟨target, path, names, items.toList.map fun (i,fs) => (i,fs.toList.map Token.text)⟩
 
 def placeBinding (index : Parse Expr) : Parse PlaceBinding := do
-  let all ← Surface.accept ".."
   let first ← parseName
-  if !all && (← Surface.accept "=") then return ← selection (← parseName) false first index
-  selection first all none index
+  if ← Surface.accept "=" then return ← selection (← parseName) first index
+  selection first none index
 
 def openingTarget : Parse (String × List String) := do
-  if ← Surface.accept ".." then return (← symbol, [])
   let root ← symbol
   Surface.expect "("
   let fields ← openingFields
@@ -156,7 +153,7 @@ def openingTarget : Parse (String × List String) := do
     when its binder is followed by the requested separator. -/
 def openingBefore? (separator : Option String) : Parse (Option (Token × List PlaceBinding)) := do
   let marker ← Surface.peek
-  unless marker.text == ".." || (← Surface.peekAt 1).text == "(" do return none
+  unless (← Surface.peekAt 1).text == "(" do return none
   let .ok (root,fields) cursor := openingTarget (← get) | return none
   unless separator.all (fun required => cursor.tokens[cursor.pos]?.any (·.text == required)) do return none
   set cursor
@@ -166,9 +163,8 @@ def openingBefore? (separator : Option String) : Parse (Option (Token × List Pl
     absent. Named signatures have already been spliced. -/
 def openedParameter (stop : List String) (part : HeaderPart) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do
   let marker ← Surface.peek
-  let all ← Surface.accept ".."
   let n ← symbol
-  let binding ← selection (marker.toSite.token n) all none
+  let binding ← selection (marker.toSite.token n) none
   let suffix ← Surface.peek
   if suffix.text == "?" then Surface.syntaxError suffix s!"cannot open fields of vacant parameter '{n}'"
   let p ← parameter part {defaults with defaultType := none} mode (← annotation stop) n
@@ -215,7 +211,7 @@ def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
 def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "&" then return [← borrowedParameter defaults]
   let mode ← parameterMode part
-  if (part matches .inputs | .roles) && opensInput (← Surface.peek) (← Surface.peekAt 1) then
+  if (part matches .inputs | .roles) && startsSelector (← Surface.peekAt 1) then
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
 

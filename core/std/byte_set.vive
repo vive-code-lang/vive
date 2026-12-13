@@ -8,7 +8,7 @@ arithmetic wrapping
 # Bit i in word j represents the byte 64*j+i.
 pub record ByteSet repr C words:word[4] derive copy forget
 
-signature edit: ..mask:ByteSet
+signature edit: mask(..):ByteSet
 
 namespace byte_set
   pub fn singleton(value):ByteSet => translate(ByteSet(.(1 0 0 0)), value)?

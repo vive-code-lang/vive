@@ -10,7 +10,7 @@ pub fn pages ..Comparison -> before after
   return affine_slot_count(..previous, page_size)?, affine_slot_count(..current, page_size)?
 
 pub fn measure edit log:slots<Sample>, i ..Comparison
-  edit log[i] as ..sample ?
+  edit log[i] as sample(..) ?
     before, after = pages(..)?
 
 pub fn demo():word

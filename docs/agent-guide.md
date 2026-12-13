@@ -370,12 +370,12 @@ pub fn measure(dx dy:word): word
 | Fill matching names | `Point(..)`, `Point(..src, y: 1)` |
 | Fill remaining fields with checked zeroes | `Region(..0)`, `cells:Point[4] := ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
-| Name fields as places | `place ..p`, `place p(x y)`, `place horizontal = p.x` |
-| Open header fields | `fn distance(..p:&Point) -> word`, `fn reset(edit p(x):Point)` |
+| Name fields as places | `place p(..)`, `place p(x y)`, `place horizontal = p.x` |
+| Open header fields | `p(..):&Point`, `edit p(x):Point` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
 | Transfer fields | `pack pair left right`, `unpack pair left right`. Live sources, vacant destinations. |
 
-In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the parameter to `p.y`. Parameters, results and explicit selections outrank wildcards.
+In `fn reset(edit p(..):Point, x:word)`, `y = x` updates `p.y`. Parameters, results and explicit selections outrank wildcards.
 
 `with edit item as ..` opens disjoint fields. Both exits retain edits. `place cell = rows[i]` saves i and tracks that position without a loan. Copies preserve snapshots.
 
@@ -660,7 +660,7 @@ pub fn shifted(dx:i16): word
 
 - Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
 - `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
-- `for i, place row in rows` accesses native fields without copying. `place ..row` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
+- `for i, place row in rows` accesses native fields without copying. `place row(..)` opens all direct fields. Write `in edit rows[first,count]` for a writable window. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
 - `where predicate` filters visits. Paired inputs like `for x y in table.rows[key] ys` require equal lengths before the first visit. With `over`, a short input can refuse after edits. Each index must fit the selected row.
 
@@ -1095,7 +1095,7 @@ fn blocks(..Runs, width:word=8) -> reads writes
   return affine_slot_count(..source, width)?, affine_slot_count(..target, width)?
 
 fn measure(edit history:slots<Stats>, i, ..Runs)
-  edit history[i] as ..row ?
+  edit history[i] as row(..) ?
     reads writes = blocks(..)?
     peak .= max(reads writes)
 

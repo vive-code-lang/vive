@@ -32,8 +32,6 @@ def nameIndex (tokens : Array Token) :=
 
 def startsSelector (next : Token) := ["(", "[", "."].contains next.text
 
-def opensInput (first next : Token) := first.text == ".." || startsSelector next
-
 namespace Direct
 
 def depth (before : Nat) (word : String) :=

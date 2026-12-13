@@ -26,7 +26,7 @@ theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
 
 theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
 
-def hasMode (s : Cursor) := (Name (token s 1).operandName.unquoted.text true ∨ (token s 1).operandName.unquoted.text = "..") ∧ (token s).text ∈ ["edit","take","val","view"]
+def hasMode (s : Cursor) := Name (token s 1).operandName.unquoted.text true ∧ (token s).text ∈ ["edit","take","val","view"]
 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with

@@ -37,7 +37,7 @@ namespace record
       if i != j
         exchange(..)?
 
-  pub fn span_row data ..span val i -> row:bytes@data
+  pub fn span_row data span(..) val i -> row:bytes@data
     guard i < count
     return data[base + i * width, width]
 
@@ -112,7 +112,7 @@ namespace record
       pack compare ..
 
   # The caller can lend these exact windows to a noescape byte comparator.
-  pub fn compare_windows data ..compare -> a b size
+  pub fn compare_windows data compare(..) -> a b size
     return base + left * width, base + right * width, width
 
   pub fn sort_answer edit data take compare val relation -> order ! compare
