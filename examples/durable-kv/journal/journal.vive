@@ -24,14 +24,11 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes)
   offset := 0
   while true
     invoke os_read_full_at(file,packet,0,16,n,error)?
-    if n == 0
-      return
-    if n != 16
-      break
+    if n == 0 return
+    if n != 16 break
     invoke codec.journal_header(packet,body)?
     invoke os_read_full_at(file,packet,16,body,got,error)?
-    if got != body
-      break
+    if got != body break
     size := 16 +% body
     view:bytes := packet[0,size]?
     end := size -% 4
@@ -41,14 +38,12 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes)
       Write(change) =>
         invoke apply(table,view,change,changed)?
         guard changed != 0
-        drop changed
       Get(key) =>
         drop key
         fail
       Stop =>
         fail
     offset += size
-    drop n,body,got
   // A short tail follows the last complete record. Complete but corrupt
   // records have already taken the failure exit without changing the file.
   invoke os_truncate(file,offset,error)?
@@ -63,11 +58,11 @@ pub fn open(path:bytes, edit packet:mutbytes) -> store:Store
   invoke os_sync(file,error)?
   invoke os_sync_parent(path,error)?
   using on fail table := db.init()?
-  invoke recover(file,table,packet)?
-  store = Store(move file,move table,0)
+  invoke recover .. ?
+  return Store(move file, move table, 0)
 
 pub fn close(take store:Store)
-  unpack(store,file,table,failed)
+  unpack store ..
   drop(table)
   invoke os_close(file,error)?
   guard failed == 0
