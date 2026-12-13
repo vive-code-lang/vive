@@ -22,6 +22,20 @@ def scope(work):
         assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
 
 
+def forwarded_role(work):
+    provider = package(work, "labels", "pub fn select(x:word):word\n  return x\n")
+    caller = package(work, "forwarded", "import labels.api as m\n"
+                     "pub fn pick(x:word, y:word):word\n  return m.select(..)?\n", "labels")
+    for pkg, name in ((provider, "api"), (caller, "main")):
+        with (pkg / "vive.toml").open("a") as manifest:
+            manifest.write(f'[[module]]\nname="{name}"\ncore=["lib.vive"]\n')
+    args = ("run", "--entry", "main.pick", "--inputs", "11", "22")
+    assert invoke(caller, *args)["result"] == 11
+    (provider / "lib.vive").write_text("pub fn select(y:word):word\n  return y\n")
+    for cache in ("cache", "cold"):
+        assert invoke(caller, *args, cache=cache)["result"] == 22
+
+
 def shared_numeric_predicate(work):
     """The same nominal specialization is private in both calling units."""
     pkg = package(work, "compare", """module order;
@@ -303,5 +317,5 @@ pub fragment Copy v:expr dest
 
 
 if __name__ == "__main__":
-    run(scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
+    run(scope, forwarded_role, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
         logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises, review_shapes)
