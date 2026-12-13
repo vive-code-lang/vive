@@ -336,6 +336,9 @@ class Function:
                 return place(e, name)
             case "call":
                 return dict(e, args=list(ordered(e["args"])))
+            case "window":
+                root, first, stop = ordered([e["root"], e["first"], e["stop"]])
+                return dict(e, root=root, first=first, stop=stop)
             case "binary":
                 op = e["op"]["text"]
                 if op in ("&&", "||") and propagates(e["rhs"]):
@@ -382,7 +385,7 @@ class Function:
         return a["tag"]["text"] + (f"({names})" if names else "")
 
     def match_subject(self, depth, expr):
-        subject = self.expr(expr)
+        subject = self.expr(self.extract(depth, expr))
         raw = self.expressions.get(site(expr))
         if expr["kind"] == "name" and raw and not self.module.owns(raw):
             # The draft left a copyable subject available to later reads.
@@ -391,9 +394,9 @@ class Function:
             return saved
         return subject
 
-    def tag(self, value):
+    def tag(self, depth, value):
         enum = self.expr_type(value).split("<", 1)[0]
-        subject = self.expr(value)
+        subject = self.expr(self.extract(depth, value))
         if value["kind"] != "name":
             subject = f"({subject})"
         return subject + ".tag", enum
@@ -403,7 +406,7 @@ class Function:
         value, tag = s["value"], s["tag"]["text"]
         names = [n["text"] for n in s["names"] if n["text"] != "_"]
         if not names or not rest:
-            subject, enum = self.tag(value)
+            subject, enum = self.tag(depth, value)
             self.emit(depth, f"if {subject} != {enum}::{tag}")
             self.statements(depth + 1, s["failure"])
             return False
@@ -535,7 +538,7 @@ class Function:
                     active = [arm for arm in s["arms"] if arm["body"]]
                     if active and len(active) < len(s["arms"]) and all(n["text"] == "_" for a in active for n in a["names"]):
                         # An unmatched scalar tag falls through.
-                        subject, enum = self.tag(value)
+                        subject, enum = self.tag(depth, value)
                         arms = [(enum + "::" + a["tag"]["text"], a["body"]) for a in active]
                     else:
                         subject = self.match_subject(depth, value)

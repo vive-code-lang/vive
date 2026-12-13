@@ -131,6 +131,20 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def window_arguments(work, draft, vive):
+    directory = work / "windows"
+    archived("surface/tests/libraries/word-spans/windows", directory, ("source.vive", "provider.vive"))
+    path = directory / "source.vive"
+    selected = ["--core-library", str(directory / "provider.vive")]
+    assert main(["--write", str(path), *selected], draft=draft, vive=vive) == 0
+    for entry, args in (("endpoint_order", []), ("ordered", ["0", "2", "0"])):
+        reply = run(vive, "run", path, "--entry", entry, "--inputs", "span:10,20", *args)
+        assert reply["result"] == {"tag": "Err", "payload": [0]}
+    # A reversed window refuses before the same later error can propagate.
+    reply = run(vive, "run", path, "--entry", "ordered", "--inputs", "span:10,20", "2", "1", "0")
+    assert reply["status"] == "err" and reply["result"] is None, reply
+
+
 def collection_owners(work, draft, vive):
     direct, bag = work / "direct", work / "bag"
     archived("surface/tests/collections/direct", direct, ("identities.surface.vive", "deque.surface.vive"))
@@ -523,6 +537,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
+        window_arguments(Path(tmp), draft, vive)
         collection_owners(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
