@@ -114,7 +114,7 @@ def c_entries(work):
 pub fn echo(x:i32):i32 => x
 pub extern c threadsafe noescape fn thread_swap(next:word) -> previous:word = cursor thread_local
 pub extern c threadsafe noescape fn global_swap(next:word) -> previous:word = cursor global
-private mobile record Ticket dispose via put value:word
+opaque mobile record Ticket dispose via put value:word
 fn put(value:word)
   old := thread_swap(value)?
 pub fn remember(x limit:word)
