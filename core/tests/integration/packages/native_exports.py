@@ -14,29 +14,30 @@ def named_products(work):
     manifest = '[package]\nlanguage="1"\nname="planes"\nversion="1"\n[exports]\ndimensions="vive_dimensions"\n'
     (provider/"lib.vive").write_text("""places: word
 arithmetic wrapping
-struct Plane width:u8 signed field_signed f0 UINT64_MAX
-struct Palette rows:Plane[2]
-struct Scale kind:u8 factor:f32
-codes Plane c = Tall=13 Wide
-codes Width c = Largest=0xffffffffffffffff
-codes Axis c = Right Left
-codes Access c = public
-fn dimensions seed -> :Palette
+pub record Plane repr C width:u8 signed field_signed f0 UINT64_MAX derive copy forget
+pub record Palette repr C rows:Plane[2] derive copy forget
+pub record Scale repr C kind:u8 factor:f32 derive copy forget
+pub codes Plane c = Tall=13 Wide
+pub codes Width c = Largest=0xffffffffffffffff
+pub codes Axis c = Right Left
+pub codes Access c = public
+pub fn dimensions(seed:word):Palette
   tabulate 16
   plane := Plane(u8(seed), 7, 3, 11, 99)
   let rows:Plane[2]
   array.fill rows plane
   return Palette(rows)
 """)
-    (client/"lib.vive").write_text("""places: word
+    (client/"lib.vive").write_text("""pub import planes (Palette, Plane, Scale, Width, dimensions)
+places: word
 arithmetic wrapping
-struct Shelf palette:Palette scale:Scale stamp:f64
-fn shelf seed -> :Shelf
+pub record Shelf repr C palette:Palette scale:Scale stamp:f64 derive copy forget
+pub fn shelf(seed:word):Shelf
   return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)
-fn labels shelf:Shelf -> sum
+pub fn labels shelf:Shelf -> sum
   plane := shelf.palette.rows[1]
   return word(plane.width) + plane.signed + plane.field_signed + plane.f0
-fn install(edit data:mutbytes, seed)
+pub fn install(edit data:mutbytes, seed)
   let output:mutview<Palette>
   view.open output data 0 1 ?
   palette := dimensions(seed)?
@@ -222,7 +223,7 @@ int main(void) {
 def pure_function_names(work):
     app = work / "pure"
     app.mkdir()
-    (app / "lib.vive").write_text("fn accept x:word\n  guard x < 42\n")
+    (app / "lib.vive").write_text("pub fn accept x:word\n  guard x < 42\n")
     (app / "vive.toml").write_text('[package]\nlanguage="1"\nname="pure"\nversion="1"\n'
                                    '[[exports]]\nprocedures="accept"\ninline=true\n'
                                    '[native]\nsplit_headers=true\n')
@@ -248,7 +249,7 @@ def inline_exports(work):
     sums.mkdir()
     (sums / "vive.toml").write_text('[package]\nlanguage="1"\nname="sums"\nversion="1"\n')
     inc = sums / "lib.vive"
-    inc.write_text("fn increment(n:word) -> next:word = n +% 1\n")
+    inc.write_text("pub fn increment(n:word) -> next:word => n +% 1\n")
     app = work / "inline"
     app.mkdir()
     shutil.copy(HERE.parent / "native_assembly/lanes.vive", app)
@@ -280,48 +281,49 @@ inline = ["vive_math_scale"]
 bound_calls = ["vive_segment"]
 """
     src = app / "lib.vive"
-    src.write_text("""places: word
-record Counter repr C value:word derive copy forget
-record Key repr C align 8 index:range<0,5> derive copy forget
-fn segment(parts:slice<bytes>, index) -> value
+    src.write_text("""import sums (increment)
+places: word
+pub record Counter repr C value:word derive copy forget
+pub record Key repr C align 8 index:range<0,5> derive copy forget
+pub fn segment(parts:bytes[], index) -> value
   let row:bytes
   slice.get row parts index ?
   value = row.u32le[0]
-fn advance(x) -> y = increment(x)?
-fn virtual(x) -> y = x
-fn first_byte(edit dst:mutbytes, parts:slice<bytes>)
+pub fn advance(x) -> y => increment(x)?
+pub fn virtual(x) -> y => x
+pub fn first_byte(edit dst:mutbytes, parts:bytes[])
   let row:bytes
   slice.get row parts 0 ?
   dst[0] = row[0]
-fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
-  let key:ref<Key>, item:Key, idx:range<0,5>, i:word
+pub fn lookup(keys:Key[], src:view<Key>, dst:mutview<Key>)
+  let key:&Key, item:Key, idx:range<0,5>, i:word
   slice.get key keys 0 ?
   idx = key.index
   int.cast i idx ?
   item = src[i]
   view.write dst 0 item ?
-fn accumulate(edit dst:Counter, src:ref<Counter>)
+pub fn accumulate(edit dst:Counter, src:&Counter)
   dst.value = dst.value +% src.value
-record Counters repr C rows:array<Counter,2> derive copy forget
-fn accumulate_at(edit bank:Counters, index:word, src:ref<Counter>)
+pub record Counters repr C rows:Counter[2] derive copy forget
+pub fn accumulate_at(edit bank:Counters, index:word, src:&Counter)
   edit.call accumulate bank.rows index src ?
-private fn first(src:bytes) -> x = src[0]?
-fn mix(edit dst:mutbytes, src:bytes)
+fn first(src:bytes) -> x => src[0]?
+pub fn mix(edit dst:mutbytes, src:bytes)
   invoke first(src[1,1],x)?
   dst[0] = dst[0] ^ x
-record Multiplier factor:word derive copy forget
-private fn multiplier x -> result:Multiplier
+pub record Multiplier factor:word derive copy forget
+fn multiplier x -> result:Multiplier
   result = Multiplier(x)
-fn scale(val x) -> y
-  m = multiplier(x)?
+pub fn scale(val x) -> y
+  m := multiplier(x)?
   y = m.factor *% 3
-fn ratio(x, d) -> q, r
-  scaled = scale(x)?
+pub fn ratio(x, d) -> q, r
+  scaled := scale(x)?
   divmod q r scaled d ?
-fn typed x y:f32 -> z:f32
+pub fn typed x y:f32 -> z:f32
   z = x + y
 ambient fn plus = f32.add
-fn ambient_bits a b -> bits
+pub fn ambient_bits a b -> bits
   let x y z:f32
   fp.from_bits x a ?
   fp.from_bits y b ?
