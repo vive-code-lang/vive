@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub fn read_first(input:bytes) -> value:word => input[0]
+pub fn read_size(input:bytes) -> value:word => input.len
