@@ -20,7 +20,7 @@ def declarations(tokens):
             kind = row[k].text
             if kind in {"for", "expand"}:
                 continue
-        if kind == "family" or (kind == "codes" and row[k+1].text == ":"):
+        if kind == "family" or (k + 1 < len(row) and row[k + 1].text == ":"):
             continue
         first = i
         while i < len(rows) and rows[i][0].column > row[0].column:
