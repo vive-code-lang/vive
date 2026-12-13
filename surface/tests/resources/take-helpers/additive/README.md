@@ -1,4 +1,17 @@
-# Post-freeze take-helper controls
+# Keeping an older owner live
+
+[The prefix client](owner-prefix.vive) acquires two vectors. It transfers
+the newer one to the helper, then reads the older one. If the newer helper
+[refuses before settlement](before-terminal-trap.vive), the caller still
+releases the older vector. The [public caller](import-public-take.vive)
+uses the [re-exported helper](ownerlib.vive) from a separate module.
+See the [component replay](../README.md) for the command and observations.
+
+## Original additions
+
+The literal edits and original public-body rejection in
+[CASES.json](CASES.json) are historical. Public consuming helpers can now
+be called from other modules.
 
 These controls are separately authorized additions; original packet Sources,
 five refusals and eight histories remain unchanged. All execution is UNRUN by

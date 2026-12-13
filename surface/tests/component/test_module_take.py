@@ -7,7 +7,7 @@ import unittest
 
 from core.tests.integration.reference_cases import Call, check_calls
 from surface.tests.native import Diagnostic, request
-from surface.tests.modules.observe import check_export
+from surface.tests.modules.observe import check_vector
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'core'
@@ -54,16 +54,7 @@ class ModuleTake(unittest.TestCase):
                 for name, source in recipe['files'].items():
                     shutil.copyfile(PACKET / source, work / name)
                 rows = [r for r in cases['runtime'] if r['accepted'] == recipe['id']]
-                source = work / SOURCE.name
-                calls = []
-                for row in rows:
-                    ref = row['reference']
-                    result = ref['words'] if ref['status'] == 'returned' else None
-                    calls.append(Call('observe', tuple(row['inputs']), result,
-                                      deny=row['deny_allocation'], attempts=ref['allocation_attempts']))
-                check_calls(source, calls, CORE)
-                check_export(work, 'observe', 'vive_vector', ROOT / cases['observer'],
-                             [([*r['inputs'], r['deny_allocation']], r['native']) for r in rows])
+                check_vector(work, ROOT / cases['observer'], rows)
 
 
 if __name__ == '__main__':

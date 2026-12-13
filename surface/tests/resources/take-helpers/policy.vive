@@ -1,0 +1,101 @@
+import std.owned_vector (Vector, vector_init, vector_push, vector_pop)
+import std.result (Result)
+
+pub codes Check = Ordinary Argument BeforeTerminal AfterTerminal
+
+pub family Take point prefix=false
+  pub domain Count = 0..=17
+  pub domain Item = 0..=63
+  pub domain Done = 0
+  domain Code = 0
+  domain Tiny = 0
+  resource Numbers backing:Vector<word>
+
+  static if prefix
+    pub domain Total = 0..=126
+    type Amount = Total
+  static else
+    type Amount = Item
+
+  pub variant Report
+    Complete value:Amount a b:Done
+    OpenRefused
+    Refused value:Amount a b:Done
+    ReleaseRefused value:Amount a b:Done
+    derive copy forget
+
+  fn acquire(cap:Count):Numbers
+    backing:Vector<word> := vector_init(word(cap))?
+    return Numbers(move backing)
+
+  fn push(edit owner:Numbers, item:Item)
+    vector_push(edit owner.backing, word(item))?
+
+  fn discard(take owner:Numbers)
+    unpack owner backing
+    drop backing
+
+  fn finish(take owner:Numbers, seed:Item, guard:bool):Result<Item,Code>
+    unpack owner backing
+    value:Item := 0
+    using backing
+      static if point == Check::BeforeTerminal
+        checked := Tiny(seed)
+      if try invoke vector_pop(edit backing, item)
+        value = Item(item)
+    static if point == Check::AfterTerminal
+      checked := Tiny(seed)
+    if guard return Err(0)
+    return Ok(value)
+
+  static if prefix
+    pub fn run(count:Count, seed:Item, capacity:Count, guard:bool):Report
+      if try invoke acquire(capacity, older)
+        on fail
+          invoke discard(move older) either
+        invoke push(edit older, seed) either
+        if try invoke acquire(capacity, newer)
+          invoke push(edit newer, seed) either
+          result := finish(move newer, seed, guard)?
+          on fail fail
+          match finish(move older, 0, false)?
+            Ok(prior) =>
+              match result
+                Ok(value) => return Complete(Total(prior) + Total(value), 0, 0)
+                Err(_) => return Refused(Total(prior), 0, 0)
+            Err(_) => return ReleaseRefused(0, 0, 0)
+        on fail fail
+        discard(move older)?
+      return OpenRefused()
+  static else
+    pub fn run(count:Count, seed:Item, capacity:Count, guard:bool):Report
+      if try invoke acquire(capacity, numbers)
+        failed := false
+        for i in 0..word(count)
+          if try push(edit numbers, seed)
+            continue
+          failed = true
+          break
+        static if point == Check::Argument
+          on fail
+            invoke discard(move numbers) either
+          if !try invoke finish(move numbers, Item(Tiny(seed)), guard, result)
+            fail
+          on fail fail
+        static else
+          result := finish(move numbers, seed, guard)?
+        match result
+          Ok(value) =>
+            if failed return Refused(value, 0, 0)
+            return Complete(value, 0, 0)
+          Err(code) => return Refused(Item(code), 0, 0)
+      return OpenRefused()
+
+  pub fn observe(count seed capacity guard:word) -> tag value a b:word
+    result := run(Count(count), Item(seed), Count(capacity), guard != 0)?
+    ordinal := result.tag
+    match result
+      Complete(v, x, y) => return ordinal, word(v), word(x), word(y)
+      OpenRefused => return ordinal, 0, 0, 0
+      Refused(v, x, y) => return ordinal, word(v), word(x), word(y)
+      ReleaseRefused(v, x, y) => return ordinal, word(v), word(x), word(y)
