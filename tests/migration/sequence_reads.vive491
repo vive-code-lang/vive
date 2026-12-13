@@ -1,6 +1,7 @@
 import std/owned_deque.vive
 import std/linked_list.vive
 import std/vector_transfer.vive
+calls vector: split_off
 
 private fn peek(edit parent:&Deque<word>):word
   using cursor := deque_iter(edit parent)?
@@ -19,6 +20,6 @@ fn main():word
   using items := vector_init<word>(1)?
   vector_push(edit items, word(13))?
   pivot := word(0)
-  using suffix := vector_split_off(edit items, at: edit pivot)?
+  using suffix := split_off <word>(edit items, at: edit pivot)?
   deque_push_back(edit q, vector_pop(edit suffix)?)?
   return peek(&q)? +% 100 *% found

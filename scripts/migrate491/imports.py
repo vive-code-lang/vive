@@ -154,6 +154,7 @@ def _groups(src, lines):
 def rewrite(src):
     lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     bindings, directives = _selections(src, lines)
+    collections.rewrite(src, bindings)
     for tokens in lines.values():
         if len(tokens) == 2 and tokens[0].text == "import" and tokens[1].text in ("channel", "publication", "transaction"):
             src.replace(tokens[1].start, tokens[1].end, "std." + tokens[1].text)

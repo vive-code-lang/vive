@@ -2,6 +2,8 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from .calls import after_type_args
+
 
 _NAMES = {
     "linked_list.vive": {"list_len_ref": "list_len"},
@@ -11,7 +13,6 @@ _NAMES = {
         "btree_get_word": "btree_copy",
         "btree_take": "btree_remove_entry",
     },
-    "byte_vector.vive": {},
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
     # Both public providers reexport the storage workers.
     **dict.fromkeys(("owned_map_storage.vive", "owned_map_core.vive", "owned_hash_map.vive"), {
@@ -133,13 +134,10 @@ def _call(src, i, name, module, qualified, physical, inputs):
     ts = src.tokens
     t = ts[i]
     i += 1
-    generic = i < len(ts) and ts[i].text == "<" and ts[i].start == t.end
+    generic = i < len(ts) and ts[i].text == "<" and (
+        ts[i].start == t.end or (ts[i].start, True) in src.trace("applications"))
     if generic:
-        depth = 1
-        i += 1
-        while i < len(ts) and depth:
-            depth += ts[i].text.count("<") - ts[i].text.count(">")
-            i += 1
+        i = after_type_args(ts, i)
     if not physical and (i == len(ts) or ts[i].text != "("):
         return False
     if qualified and (new := _NAMES.get(module, {}).get(name)):
@@ -181,7 +179,7 @@ def _call(src, i, name, module, qualified, physical, inputs):
     return True
 
 
-def rewrite(src):
+def rewrite(src, bindings):
     src.collection_locals = {}
     sdk = src.draft / "core/std"
     origins = {n: p.name for n, path in src.bindings["origins"]
@@ -212,6 +210,7 @@ def rewrite(src):
     aliases = {r["alias"]: Path(r["path"]).name for r in src.imports
                if r["alias"] and Path(r["path"]).parent == sdk}
     selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
+    selected.update((n, target) for n, (kind, target) in bindings.items() if kind == "calls")
     ts = src.tokens
     inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
     receivers = {pos for pos, _ in src.trace("methods")}

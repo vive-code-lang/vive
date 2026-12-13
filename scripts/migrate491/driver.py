@@ -10,7 +10,7 @@ import sys
 import tempfile
 import tomllib
 
-from . import (assignments, builtins, byte_index, call_order, calls, captures, collections, conditions, forwarding, imports,
+from . import (assignments, builtins, byte_index, call_order, calls, captures, conditions, forwarding, imports,
                interfaces, literals, loops, methods, namespaces, native, numbers, packages, parallel, policies,
                products, returns, sdk_fragments, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
@@ -18,7 +18,7 @@ from .draft import observe_files
 from .edits import Source
 from .project import observe_project, same_roles
 
-FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, collections, imports,
+FRAME_RULES = (byte_index, call_order, calls, conditions, forwarding, literals, methods, imports,
                numbers, parallel, returns)
 LINE_RULES = (assignments, builtins, interfaces, loops, native, policies, products, signatures, spawn, substitutions,
               templates, namespaces)

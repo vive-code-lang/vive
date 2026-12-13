@@ -144,9 +144,10 @@ file that shadowed the SDK keeps its file import.
   `deque_iter_len(view, cursor)?` to read a cursor and
   `deque_iter_next(view, edit cursor)?` to advance it.
   For membership, use `list_contains(&list, &key)?`.
-- For a [shared read](../tests/migration/search_reads.vive491), migration
-  compares the selected SDK parameter with the draft input. Pass an existing
-  loan directly, as in `packed_get(view, 0)?`. Borrow an owned key with
+- Migration uses the selected SDK signature even when the draft wrote
+  [type arguments](../tests/migration/sequence_reads.vive491) after a space.
+  For a [shared read](../tests/migration/search_reads.vive491), pass a loan
+  directly, as in `packed_get(view, 0)?`. Borrow an owned key with
   `&key` in `slice_binary_search(rows[..], &key)?`. In a search driven by
   the caller, pass the original view and move the pending decision.
 - Replace the old order and word helpers with comparisons or a loop over
