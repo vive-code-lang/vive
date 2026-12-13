@@ -6,8 +6,8 @@ import Vive.Source.Module.Frame
     Files in one import cycle share literal rows and the earlier projections. -/
 namespace Vive.Source
 
-/-- Collect named rows before generating declarations. Headers.groups and
-    Headers.dimensions supply only visible rows from declaration sections. -/
+/-- Collect named rows before generating declarations. Only visible rows
+    from declaration sections contribute to the catalog. -/
 def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (types : Surface.Frame.TypeNames)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let qualify := fun n => types.getD n n
@@ -134,9 +134,9 @@ def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=
 def ExpandedFiles.dimensions (expanded : ExpandedFiles) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut result := {}
   for input in expanded.sources do
-    let dims := Headers.dimensions input.source fun _ => input.expansion?.map (·.source)
-    if dims.counts.isEmpty then continue
-    let names := dims.counts.foldl (Surface.Frame.Dimension.bind (expanded.codes input.file)) {}
+    let counts := Headers.dimensions (input.expansion?.elim input.source (·.source))
+    if counts.isEmpty then continue
+    let names := counts.foldl (Surface.Frame.Dimension.bind (expanded.codes input.file)) {}
     result := result.insert input.file names
   return result
 

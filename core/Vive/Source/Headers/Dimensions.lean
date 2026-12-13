@@ -19,18 +19,14 @@ structure HeaderRow extends Row where
 
 instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl⟩⟩
 
-structure Dimensions where
-  counts : Array (Array Token) := #[]
+structure CodeRows where
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
-  generates : Bool := false
 
-/-- Pass the comment mask into the scan so compiled readers share its thunk across rows. -/
-private def scan (src : String) (requests : Bool)
-    (expanded : Option (Unit → Option Dimensions) := none)
-    (hidden := Thunk.mk fun _ => Comments.hidden src) : Dimensions := Id.run do
-  let mut replacement := expanded
-  let mut info : Dimensions := {}
+/-- The comment mask is shared across rows. A physical instruction
+    label can have the same spelling as a declaration. -/
+def declarations (src : String) (hidden := Thunk.mk fun _ => Comments.hidden src) : CodeRows := Id.run do
+  let mut info : CodeRows := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
   while live : cursor.byte < src.utf8ByteSize do
@@ -38,42 +34,28 @@ private def scan (src : String) (requests : Bool)
     cursor := r.toRow.after
     let (next,header) := section_.advance r.slice
     let defaults := header && Frame.ColumnTypes.starts r.slice
-    let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice)
-    let variant := header && Frame.variantHead r.slice
-    let generates := !requests && !info.generates && header &&
-      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice || Bodies.isNamespace r.slice)
-    -- Compute the file-wide comment mask only if this row can change the index or section.
-    if (next != section_ || group || defaults || variant || generates) && !hidden.get.contains r.number then
+    let group := header && (codesHead r.slice || staticTable r.slice || staticCodes r.slice || Frame.variantHead r.slice)
+    if (next != section_ || group || defaults) && !hidden.get.contains r.number then
       section_ := next
-      if generates then info := {info with generates := true}
       if defaults then info := {info with groups := info.groups.push r, localCases := info.localCases.push r}
-      if group || variant then
+      if group then
         if !RowHead.begins r.slice ["pub"] || RowHead.begins r.slice ["pub","opaque"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
-    if !requests then continue
-    if let some read := replacement then
-      if staticCodes r.slice || Frame.FamilyDirective.applies r.slice || Bodies.isNamespace r.slice ||
-          Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
-        if let some dims := read () then return dims
-        replacement := none
+  return info
+
+/-- Symbolic counts can occur in any body or header in the final expansion. -/
+def dimensions (src : String) : Array (Array Token) :=
+  Rows.foldl src collect {} #[]
+where
+  collect (counts : Array (Array Token)) (r : Row) := Id.run do
     let text := r.slice.dropWhile fun c => c != '<' && c != '['
-    if text.isEmpty then continue
+    if text.isEmpty then return counts
     -- Skip rows without the delimiters in order before asking the lexer.
     let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
     let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
-    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
-    let .ok ts := lexFrame "" r.slice.toString r.number | continue
-    for (i,stop) in Frame.Dimension.uses ts do
-      info := {info with counts := info.counts.push (ts.extract i stop)}
-  return info
-
-/-- Once a directive selects the expanded source, its rows replace the entire input. -/
-def dimensions (src : String) (expanded : Unit → Option String) :=
-  scan src true (some fun _ => (expanded ()).map (fun text => scan text true))
-
-def declarations (src : String) := scan src false
-
-def groups (src : String) := (declarations src).groups
+    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do return counts
+    let .ok ts := lexFrame "" r.slice.toString r.number | return counts
+    return (Frame.Dimension.uses ts).foldl (fun acc (i,stop) => acc.push (ts.extract i stop)) counts
 
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
   let mut out := #[]
