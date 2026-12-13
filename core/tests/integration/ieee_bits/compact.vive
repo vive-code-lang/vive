@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.compact_float_bits (AlignCompactMagnitude, CompactFloatDecoder, CompactFloatEncoder, DecodeFP8Cells, NarrowFP8Row, decode_compact_bf16, encode_compact_bf16, f32_bits_to_fp8_bits, fp8_bits_to_f32_bits, fp8_nominal_bits)
+import std.compact_float_bits (AlignCompactMagnitude, CompactFloatDecoder, CompactFloatEncoder,
+  DecodeFP8Cells, NarrowFP8Row, decode_compact_bf16, encode_compact_bf16)
 places: word
 arithmetic wrapping
 
