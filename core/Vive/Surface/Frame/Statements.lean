@@ -179,27 +179,6 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
     mark site label
     emit site ["fault"]
 
-/-- A dotted path may name a field, a collection or a byte selector.
-    Other dotted names remain available to calls and primitive operations. -/
-private def dottedStore (c : Cursor) : Bool := Id.run do
-  let mut i := c.pos + 1
-  while c.tokens[i]?.any (·.text == ".") do
-    i := i + 2
-  let some next := c.tokens[i]? | return false
-  match next.text with
-  | "(" => return (PackedLayout.parse? c.tokens[i-1]!.text true).isSome
-  | "=" | ":=" | "[" => return true
-  | op => return c.tokens[i+1]?.any (·.text == "=") && (IntegerOp.parse? op).isSome
-
-/-- Brackets can also introduce an array on an exit or grants on an invocation.
-    An assignment selects an indexed place even when its name is a keyword. -/
-private def indexedStore (c : Cursor) (name : String) : Bool :=
-  if name != "permit" && name != "yield" && !Logical.Layout.Line.exitWord name then true
-  else
-    let stop := Logical.Calls.through c.tokens.size
-      (fun i => ![";", "="].contains c.tokens[i]!.text) (c.pos+2)
-    c.tokens[stop]?.any (·.text == "=")
-
 mutual
   private partial def statement : Compile Unit := do
     refreshSelections
@@ -207,7 +186,7 @@ mutual
     let next := (← peekAt 1).text
     let logical := (← get).logical
     let cursor := (← get).cursor
-    let binding := localHead cursor
+    let binding := localHead cursor next
     let closure := Closure.read (compileBody contents)
     let projected := Logical.Updates.writesPlace cursor t.text next
     if !projected && matchValueHead cursor binding then valueMatch t block
@@ -230,13 +209,11 @@ mutual
       mark n.toSite n.text
     else if ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if (binding matches .tuple) || (← syntaxP (roleAssignment next)) then tupleAssign t block
+    else if binding matches .tuple then tupleAssign t block
     else if t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if projected then store (storeMatch t.toSite block)
+    else if projected || (binding matches .store) then store (storeMatch t.toSite block)
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if (← assignOpened?) then pure ()
-    else if (next == "." && dottedStore cursor) || (next == "[" && indexedStore cursor t.text) then
-      store (storeMatch t.toSite block)
     else if ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if t.text == "yield" then
       discard take

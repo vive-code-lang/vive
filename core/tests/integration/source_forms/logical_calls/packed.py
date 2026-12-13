@@ -8,6 +8,36 @@ from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 
 class Packed(Caller):
+    def test_width_named_call(self):
+        (self.work / "codec.vive").write_text("pub fn u24(edit n:word)\n  n +%= 1\n")
+        fn = self.export("""import "codec.vive" as codec
+pub fn caller(data:mutbytes, order:word) -> a b n:word
+  x := order
+  codec.u24(edit x)?
+  data.u24(x)[0] = 259
+  return x, data.u24be[0], data.u24le[0]
+""", [BYTE, c.c_size_t, WORD])
+        assert observe(fn, (c.c_uint8 * 3)(), 3, 0) == (1, 259, 0x030100)
+        self.check_framed()
+
+    def test_width_named_producers(self):
+        (self.work / "codec.vive").write_text("""pub record Cell n:word derive copy forget
+pub fn u48(n:word):Cell => Cell(n)
+pub fn u24(n:word) -> data:word[2] => [n,n +% 1]
+""")
+        fn = self.export("""import "codec.vive" as codec
+record Count n:word derive copy forget
+fn Count_u24(src:&Count, bias:word) -> data:word[2] => [bias,src.n +% bias]
+pub fn caller(n:word) -> field item member:word
+  x := codec.u48(n).n
+  y := codec.u24(n)[1]
+  count := Count(n)
+  z := count.u24(6)[1]
+  return x, y, z
+""", [WORD])
+        assert observe(fn, 42) == (42, 43, 48)
+        self.check_framed()
+
     def test_wire_layout_issuer(self):
         wire = self.work / "wire.vive"
         wire.write_text("""bytefields Header 8 tag:u8@1

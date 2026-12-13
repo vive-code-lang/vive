@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Frame.Operands
 
 /-! Read one lexical group in the enclosing scope. The lowerer and
@@ -9,14 +10,42 @@ namespace Vive.Surface.Frame
 inductive LocalHead where
   | typed (operator : Nat)
   | tuple
+  | store
   | other
+
+/-- A selector needs a subscript. Without one, a width such as `u24`
+    can name a procedure in the author's namespace. -/
+private def dottedHead (ts : Array Token) (start : Nat) : LocalHead := Id.run do
+  let mut i := start + 2
+  while ts[i]?.any (·.text == ".") do i := i + 2
+  let some t := ts[i]? | return .other
+  match t.text with
+  | "," => return .tuple
+  | "=" | ":=" | "[" => return .store
+  | "(" =>
+    let indexed := (Logical.afterInputs? ts i).any fun j => ts[j]?.any (·.text == "[")
+    return if indexed then .store else .other
+  | op => return if ts[i+1]?.any (·.text == "=") && (IntegerOp.parse? op).isSome then .store else .other
+
+/-- Brackets can also introduce an array on an exit or grants on an invocation.
+    An assignment selects an indexed place even when its name is a keyword. -/
+private def indexedStore (c : Cursor) (name : String) : Bool :=
+  if name != "permit" && name != "yield" && !Logical.Layout.Line.exitWord name then true
+  else
+    let stop := Logical.Calls.through c.tokens.size
+      (fun i => ![";", "="].contains c.tokens[i]!.text) (c.pos+2)
+    c.tokens[stop]?.any (·.text == "=")
 
 /-- A type after the names shares one initializer. Without a type,
     the names bind successive results. A keyword retains its statement. -/
-def localHead (c : Cursor) : LocalHead := Id.run do
+def localHead (c : Cursor) (word : String) : LocalHead := Id.run do
   let ts := c.tokens
-  if let some i := Logical.viewInitializer? c.tokens c.pos then return .typed i
   let next := c.pos+1
+  if word == "." then return dottedHead ts next
+  if word == "[" then return if indexedStore c ts[c.pos]!.text then .store else .other
+  if word == "," then return .tuple
+  if word == "=" || word == ":=" then return if expandsAt ts (next+1) then .tuple else .other
+  if let some i := Logical.viewInitializer? ts c.pos then return .typed i
   let stop := Logical.Calls.through ts.size (fun j => placeName ts[j]!.text) next
   let typed := Logical.typedInitializer? ts (stop-1)
   if stop == next then return typed.elim .other .typed

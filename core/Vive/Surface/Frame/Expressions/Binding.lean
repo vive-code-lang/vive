@@ -162,9 +162,8 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   return some (field.toSite,.field value field,start,count)
 
 private def isProducer : Expr → Bool
-  | .awaitTask .. | .propagate _ (.call ..) => true
+  | .awaitTask .. | .call .. => true
   | .propagate _ arg => isProducer arg
-  | e@(.call ..) => (PackedLayout.access? e).isNone
   | _ => false
 
 /-- The input of a field, index or window may come from a producer call. -/
@@ -215,7 +214,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
-    if let some fmt := PackedLayout.access? base then return fmt.valueType
+    if let some fmt ← (← get).calls.orderedLayout? declaredByteType? base then return fmt.valueType
+    if let .field _ tag := base then
+      if let some fmt := PackedLayout.parse? tag.text then return fmt.valueType
     if projecting then
       let ty ← bindingType base
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType

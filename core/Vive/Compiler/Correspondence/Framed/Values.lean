@@ -354,7 +354,12 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
       | _ => false
     let parentType := base.toInput.typeHint true
+    let ordered : Read _ := do
+      if ordinary.term matches .index .. then
+        return ← (← read).calls.orderedLayout? declaredType? base.term
+      return none
     let acquire := do
+      if (← ordered).isSome then return none
       if numeric then
         if (← encodingType? (← parentType)).isSome then return none
       p.acquire
@@ -364,7 +369,9 @@ private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
       if let some slot ← acquire then return ← (input.select slot).eval dst
       ordinary.eval dst
     let read := scalar ordinary.term eval
-    let hint := fun (_ : Bool) => do selectionHint ordinary.term (← parentType)
+    let hint := fun (_ : Bool) => do
+      if let some fmt ← ordered then return fmt.valueType
+      selectionHint ordinary.term (← parentType)
     {ordinary with hint? := some hint, eval, selectWord := read.selectWord, inspect := read.inspect,
                    resultPath? := some input, path? := some path}
 
@@ -407,9 +414,8 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       return some (← valuePlace e.site (← receive none none))
     let hint := callHint e t inputs
     let bind := fun slot => named (e.site.token slot)
-    let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
-      else some (ResultPath.mk acquire bind (hint true))
-    {contextualScalar e receive with path?, hint? := some hint}
+    let path := ResultPath.mk acquire bind (hint true)
+    {contextualScalar e receive with path? := some path, hint? := some hint}
 
 private def selectNumber (token : Token) (a b : Input) (expected dst : Option String) : Read String := do
   let ctx ← read

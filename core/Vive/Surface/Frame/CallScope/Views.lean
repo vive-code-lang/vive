@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderTypes
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.PackedLayout
 
 /-! Select layouts, compare sequences and borrow windows from stored places. -/
 namespace Vive.Surface.Frame
@@ -199,6 +200,13 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
         return (role.bind (ByteSelection.view? false)).map (root,·)
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
+
+/-- The indexed application of a layout name selects byte order only on
+    a byte receiver. A module or record can have a procedure of that name. -/
+def orderedLayout? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option PackedLayout) := do
+  let some p := orderedField? e | return none
+  return (← s.byteReceiver? declared p.source).map fun _ => p.layout
 
 private def sliceChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
     Expr → m (Option Core.Ty)

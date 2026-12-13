@@ -257,6 +257,8 @@ def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
     subsequent projection reads the slot supplied on success. -/
 def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) : Compile Expr := do
   let (producer,first) := source
+  if first matches .index .. then
+    if (← (← get).calls.orderedLayout? declaredByteType? producer).isSome then return e
   -- Numeric selectors consume an expression directly. A record field
   -- with the same spelling needs the record's addressable result.
   if let .field _ key := first then

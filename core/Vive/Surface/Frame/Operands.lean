@@ -66,18 +66,8 @@ def valueExpression (minimum : Nat := 1) : Parse Expr :=
 
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/
-private def expandsAt (n : Nat) : Parse Bool := do
-  return (← Surface.peekAt n).text == ".." && (← Surface.peekAt (n+1)).text != "0"
-
-open scoped Vive.Surface.Pass.Recursion in
-def roleAssignment (next : String) : Parse Bool := do
-  if next == "," then return true
-  if next == "." then
-    let mut i := 1
-    while (← Surface.peekAt i).text == "." do i := i+2
-    return (← Surface.peekAt i).text == ","
-  unless next == "=" || next == ":=" do return false
-  return ← expandsAt 2
+def expandsAt (ts : Array Token) (i : Nat) : Bool :=
+  ts[i]?.any (·.text == "..") && !ts[i+1]?.any (·.text == "0")
 
 open scoped Vive.Surface.Pass.Recursion in
 /-- A destination denotes a stable place. An opened name and its written
@@ -115,7 +105,8 @@ def movedOutput? : Parse (Option Token) := do
   return some src
 
 def resultOperand : Parse Expr := do
-  unless ← expandsAt 0 do return ← valueExpression
+  let c ← get
+  unless expandsAt c.tokens c.pos do return ← valueExpression
   let e ← scopedValue Surface.Parser.argument
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"

@@ -3070,6 +3070,11 @@ The inferred locals have the precision of the selected field. Array
 fields named `f32le` or `f64be` keep their ordinary indexed access.
 [Packed float example](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
+Runtime byte order requires both a byte receiver and a subscript.
+If `codec` exports `u24`, `codec.u24(edit x)?` calls that procedure.
+If a method on a record returns an array, `row.u24(n)[i]` indexes
+the returned array.
+
 A packed access can select byte order at runtime with `src.u32(order)[i]`
 for a cell or `src.u32(order)[@i]` for a byte offset. Zero selects little
 endian and any other value selects big endian. A compound assignment such
