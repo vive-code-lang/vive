@@ -9,7 +9,13 @@ open Vive.Surface.Frame (Codes)
 
 theorem overlay (base added : Codes) (name : String) :
     (base.includeDirect added).direct[name]? = (added.direct[name]? <|> base.direct[name]?) := by
-  unfold Codes.includeDirect
+  change (base.direct.insertMany added.direct)[name]? = _
+  have eq : base.direct.insertMany added.direct = base.direct.insertMany added.direct.toList := by
+    unfold HashMap.insertMany DHashMap.Const.insertMany
+    congr 4
+    unfold DHashMap.Internal.Raw₀.Const.insertMany
+    simp only [HashMap.forIn_eq_forIn_toList]
+  rw [eq]
   cases hit : added.direct[name]? with
   | some g =>
     exact HashMap.getElem?_insertMany_list_of_mem (beq_self_eq_true name)

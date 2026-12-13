@@ -188,21 +188,20 @@ def NamedRows.merge? (a b : Option NamedRows) : Option NamedRows :=
 def Codes.namedRows? (s : Codes) (name : String) : Option NamedRows :=
   NamedRows.merge? (s.staticTables[name]?) (s.inheritedRows? name)
 
-def Codes.includeTable (codes : Codes) (d : Source.Declaration) : Codes :=
-  let staticTables := match d.header.words with
-    | ["static","table",name] =>
-      let v := NamedRows.ofDeclaration d
-      codes.staticTables.insert name ((codes.staticTables[name]?).elim v (·.merge v))
-    | _ => codes.staticTables
-  {codes with staticTables}
+@[inline] private def addRows (tables : Std.HashMap String NamedRows) (name : String) (v : NamedRows) :=
+  tables.insert name ((tables[name]?).elim v (·.merge v))
 
-def Codes.includeTables (scope provider : Codes) : Codes :=
-  let tables := if provider.staticTables.isEmpty then scope.staticTables else
-    provider.staticTables.fold (fun m k v => m.insert k ((m[k]?).elim v (·.merge v))) scope.staticTables
-  {scope with staticTables := tables}
+-- Destructure before updating so the lookup functions do not capture the previous maps.
+def Codes.includeTable (codes : Codes) (d : Source.Declaration) : Codes :=
+  let {staticTables,..} := codes
+  {codes with staticTables := match d.header.words with
+    | ["static","table",name] => addRows staticTables name (NamedRows.ofDeclaration d)
+    | _ => staticTables}
 
 def Codes.includeDirect (scope provider : Codes) : Codes :=
-  {scope.includeTables provider with direct := scope.direct.insertMany provider.direct.toList}
+  let {staticTables,direct,..} := scope
+  let tables := if provider.staticTables.isEmpty then staticTables else provider.staticTables.fold addRows staticTables
+  {scope with staticTables := tables, direct := direct.insertMany provider.direct}
 
 def CodeGroup.bit (family member : String) (n : Nat) : Except String Nat :=
   if n < 64 then .ok (1 <<< n)

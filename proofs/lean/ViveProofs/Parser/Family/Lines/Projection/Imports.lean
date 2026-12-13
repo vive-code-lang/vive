@@ -22,18 +22,7 @@ private theorem overlay (old : Books base) (more : Books added) : Books (base.in
     exact more.1 k g (by simp [Library.group?,first])
   | none =>
     apply old.1 k g
-    simpa [first,Library.group?,Library.includeDirect,Library.includeTables] using hit
-
-private theorem replaced (old : Books base) (more : Books added) :
-    Books {base with direct := base.direct.insertMany added.direct,
-                     staticTables := base.staticTables.insertMany added.staticTables} := by
-  have eq : base.direct.insertMany added.direct = base.direct.insertMany added.direct.toList := by
-    unfold HashMap.insertMany DHashMap.Const.insertMany
-    congr 4
-    unfold DHashMap.Internal.Raw₀.Const.insertMany
-    simp only [HashMap.forIn_eq_forIn_toList]
-  rw [eq]
-  exact overlay old more
+    simpa [first,Library.group?,Library.includeDirect] using hit
 
 private theorem literal : Books (readCatalog f rows ns e) := by
   unfold readCatalog
@@ -148,7 +137,7 @@ theorem declarationCodes (ok : Files.expandHeaders files templates external symb
     apply List.foldlRecOn (motive := Books)
     · exact books
     · rintro acc got ⟨owner,image,declared⟩ _
-      exact replaced got literal
+      exact overlay got literal
   exact ⟨checked.1,finish checked.2 checked.1 _⟩
 
 end ViveProofs.Parser.Family.Lines.Projection
