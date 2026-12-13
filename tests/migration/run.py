@@ -132,6 +132,21 @@ def archived(source, directory, files):
         (directory / name).write_bytes(original)
 
 
+def stored_delivery(work, draft, vive):
+    directory = work / "origin"
+    archived("surface/tests/context/owner-origin", directory, ("source.vive", "provider.vive"))
+    source = directory / "source.vive"
+    assert main(["--write", str(source), "--core-library", str(directory / "provider.vive")],
+                draft=draft, vive=vive) == 0
+    # Provider and caller declare the two owner-bearing tags in opposite orders.
+    for mode, expected in ((0, 7), (1, 254), (2, None)):
+        reply = run(vive, "run", source, "--entry", "run", "--inputs", "3", "7", str(mode))
+        if expected is None:
+            assert reply["status"] == "err" and reply["result"] is None, reply
+        else:
+            assert reply["result"] == {"tag": "Ok", "payload": [expected]}, reply
+
+
 def window_arguments(work, draft, vive):
     directory = work / "windows"
     archived("surface/tests/libraries/word-spans/windows", directory, ("source.vive", "provider.vive"))
@@ -538,6 +553,7 @@ def check(draft, vive):
         value_results(Path(tmp), draft, vive)
         rounding(Path(tmp), draft, vive)
         mixed_packet(Path(tmp), draft, vive)
+        stored_delivery(Path(tmp), draft, vive)
         window_arguments(Path(tmp), draft, vive)
         collection_owners(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)

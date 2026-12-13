@@ -34,49 +34,46 @@ def stored(fn, tag, value):
     return f"{name}.{tag}{opening}{parameters}({value})"
 
 
-def payload(fn, plan, args, tag, fields):
+def return_arm(fn, depth, tag, fields, slots, singleton=None):
     """Exit slots follow constructor order. A singleton needs no word slot."""
-    edge = plan[tag.lower()]
     types = list(map(fn.ty, fields))
-    slots = iter(edge["outputs"])
-    singleton = edge["singleton"]
-    if len(edge["outputs"]) + (singleton is not None) != len(types):
+    if len(slots) + (singleton is not None) != len(types):
         raise Review(f"project the {tag} payload of {fn.name}")
+    slots = iter(slots)
     values, live, checks = [], [], []
     for ty in types:
         if singleton is not None and ty not in fn.module.resources:
             values.append(str(singleton))
             continue
-        i = next(slots)
-        value = args[i]
+        value, original = next(slots)
         if ty in fn.module.resources:
             if ty in fn.module.backing:
                 owner = fn.fresh("owner")
-                fn.emit(2, f"{owner} := {ty}(move {value})")
+                fn.emit(depth, f"{owner} := {ty}(move {value})")
                 value = owner
             live.append((value, ty, None))
             value = "move " + value
-        elif ty != plan["formals"][i]["type"]:
-            value = fn.module.slot_value(value, plan["formals"][i]["type"], ty)
+        elif ty != original:
+            value = fn.module.slot_value(value, original, ty)
             checks.append(len(values))
         values.append(value)
     # A returned owner still needs settlement if checking its sibling refuses.
     if live and checks:
-        fn.duties.recovery(2, live)
+        fn.duties.recovery(depth, live)
         for index in checks:
             name = fn.fresh("field")
-            fn.emit(2, f"{name} := {values[index]}")
+            fn.emit(depth, f"{name} := {values[index]}")
             values[index] = name
-        fn.emit(2, "on fail fail")
-    return ", ".join(values)
+        fn.emit(depth, "on fail fail")
+    fn.emit(depth, "return " + stored(fn, tag, ", ".join(values)))
 
 
 def wrapper(fn, plan):
     """Project each exit by its checked slot index, including returned inputs."""
     arms = fn.module.alternatives(fn.checked["result"])
-    if (arms.keys() != {"Ok", "Err"} or plan["stored"] or
-            plan.get("wordViews") or plan.get("resident")):
-        raise Review(f"adapt the stored or borrowed results of {fn.name}")
+    variant = plan["stored"]
+    if plan.get("resident") or plan.get("wordViews") or (not variant and arms.keys() != {"Ok", "Err"}):
+        raise Review(f"adapt the provider mapping of {fn.name}")
     args = [None] * len(plan["formals"])
     for (name, ty), i in zip(fn.checked["parameters"], plan["inputs"]):
         wrapped = fn.ty(ty) in fn.module.backing
@@ -98,11 +95,24 @@ def wrapper(fn, plan):
     for i, formal in enumerate(plan["formals"]):
         if args[i] is None:
             args[i] = fn.fresh(formal["name"])
-    fn.emit(1, f"if try invoke {target(plan)}({', '.join(args)})")
+    call = f"invoke {target(plan)}({', '.join(args)})"
+    if variant:
+        fn.emit(1, call + " ?")
+        fn.emit(1, "match " + args[variant["slot"]])
+        for arm in variant["arms"]:
+            tag = arm["name"]
+            slots = [(fn.fresh("field"), ty) for ty in arm["types"]]
+            names = ", ".join(name for name, _ in slots)
+            fn.emit(2, tag + (f"({names})" if slots else "") + " =>")
+            return_arm(fn, 3, tag, arms[tag], slots)
+        return
+    fn.emit(1, "if try " + call)
     for tag in ("Ok", "Err"):
         if tag == "Err":
             fn.emit(1, "else")
-        fn.emit(2, "return " + stored(fn, tag, payload(fn, plan, args, tag, arms[tag])))
+        edge = plan[tag.lower()]
+        slots = [(args[i], plan["formals"][i]["type"]) for i in edge["outputs"]]
+        return_arm(fn, 2, tag, arms[tag], slots, edge["singleton"])
 
 
 class Duties:

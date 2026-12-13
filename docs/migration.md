@@ -89,6 +89,13 @@ settles it through that finalizer.
 
 For a [caller with a scoped owner](../tests/migration/permit.vive491), the draft checker identifies which [provider slot](../tests/migration/permit-provider.vive491) holds the owner and which holds the error on each exit. The [importing client](../tests/migration/permit-relay.vive491) can still name the public owner and transfer it to a helper. Specialized bindings keep their type arguments even when the SDK operation changes name. A binding to `deque_len_ref[word]` now invokes `deque_len<word>` through the selected SDK provider. The patch settles live owners in reverse order. `keep` preserves the earlier error. `replace` uses the finalizer’s error if it refuses. Check acquisition failure, early return and explicit release, including a failing finalizer. The tool requests review for provider mappings it cannot express.
 
+For a provider that returns a stored variant, the patch matches its tag by
+name and constructs the declared alternative. In the
+[draft delivery example](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/context/owner-origin/source.vive),
+`Refused(box)` returns the box even though the provider declares the tags
+in reverse order. Refusal of the provider call itself publishes no tag.
+If a payload check fails, the wrapper settles the owners in that alternative.
+
 When a record contains an owner, construction moves the owned fields.
 `unpack` consumes the record and gives each field a name. If an
 operation refuses while the caller holds a record or a stored result,
