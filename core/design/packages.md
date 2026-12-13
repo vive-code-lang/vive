@@ -468,8 +468,11 @@ the publishing module’s names for input types. For example, after
 The consumer checks the expanded operations
 and their grants. Editing a template can require checking clients even
 when their generated code does not call the provider. A packed template
-retains its defining file’s bindings for nested invocations. A private
-helper in that file stays private to the provider. The
+retains its defining file’s bindings for nested invocations and closure
+interfaces. For example, a literal `worker:Fetch := fn` uses the
+template's `Fetch`, even if the client has another interface by that
+name. A family can also generate an interface and its worker together.
+A private helper in the defining file stays private to the provider. The
 [worker identity proof](../../proofs/lean/ViveProofs/Packages/Loader/Private.lean)
 traces a renamed helper to its admitted declaration by file and name.
 

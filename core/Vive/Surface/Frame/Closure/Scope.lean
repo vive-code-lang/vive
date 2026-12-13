@@ -59,7 +59,7 @@ def Selection.regionType? (sel : Selection) : Option String :=
 
 structure Binding where
   key : Token
-  spec : Option String
+  spec : Option Token
   moveAll : Bool
   fn : Token
   params : Array Token
@@ -94,7 +94,8 @@ def binding : Parse Binding := do
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
     return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?⟩⟩
   let t ← parseName
-  let spec ← localAnnotation
+  let atType ← Surface.peekAt 1
+  let spec := (← localAnnotation).map atType.toSite.token
   Surface.expect ":="
   let moveAll ← Surface.accept "move"
   let fn ← Surface.peek

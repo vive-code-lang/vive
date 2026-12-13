@@ -94,6 +94,7 @@ def callAt (t : Token) : Compile String := do
   -- declaration in the caller cannot supply a missing literal helper.
   let qualifier := st.logical.qualifier
   let member := if name.startsWith qualifier then name else qualifier ++ name
+  let member := (s.memberTarget? member).getD member
   if (s.own[member]?).any (·.origin.file == some file) then
     return s.nominals.call (member ++ t.text.drop name.length)
   let member? := do

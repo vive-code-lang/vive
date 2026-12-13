@@ -202,11 +202,18 @@ def resolveTarget (s : Callables) (qualifier spelling : String) : String × Opti
   if s.lexical qualified then return (qualifier ++ name,none)
   return (name,some qualified)
 
-def firstMember? (s : Callables) (protocol : String) : Option Callable := do
-  let member ← s.members.protocols[protocol]?.bind List.head?
-  let c ← s.find? (protocol ++ "_" ++ member)
+def firstTarget? (s : Callables) (protocol : String) (scope? : Option Source.FileExports) :
+    Option (String × Callable) := do
+  let protocols := scope?.elim s.members.protocols (·.protocols)
+  let member ← protocols[protocol]?.bind List.head?
+  let n := protocol ++ "_" ++ member
+  let target ← scope?.elim (some n) fun ns => ns.procedures[n]?.map Source.Targets.bound
+  let c ← s.find? target
   guard (c.frame.member.any (·.name == member))
-  return c
+  return (target,c)
+
+def firstMember? (s : Callables) (protocol : String) : Option Callable :=
+  (s.firstTarget? protocol none).map Prod.snd
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target

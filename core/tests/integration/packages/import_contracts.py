@@ -64,13 +64,20 @@ def interface_reexports(work):
 pub fn Box_read(row:Box):word => row.n
 record Secret n:word
 pub fn extra():word => 17
+pub interface Fetch
+  fn get(edit self:Self) -> value:word
 fragment Finish(n)
   return n +% 1
-pub fragment Next(n)
-  expand Finish(n)
+pub fragment Next(n) local action
+  action:Fetch := fn
+    expand Finish(n)
+  using action
+  return Fetch.get(edit action)?
 """)
     api = package(work, "step_api", "pub import steps (Box as Item, Next as Step)\n", "steps")
     caller = package(work, "step_user", """import step_api (Item, Step)
+interface Fetch
+  fn unrelated(edit self:Self)
 pub fn advance(n:word):word
   box := Item(n)
   expand Step(box.read()?)
@@ -400,6 +407,18 @@ pub extern c noescape default_fp fn enter<W>(edit worker:W) = vv_with_default_fp
     duty, = callbacks["enter"]["requires"]
     assert duty["binding"]["method"] == callbacks["Action_apply"]["definition"][1]
     assert duty["binding"]["types"] == [{"var": {"name": "W"}}]
+
+    (work / "maker.vive").write_text("""pub family Maker(name)
+  interface Fetch
+    fn get(edit self:Self) -> value:word
+  pub fn name(n:word):word
+    action:Fetch := fn
+      return n
+    using action
+    return Fetch.get(edit action)?
+""")
+    made = capture('import "maker.vive" (Maker)\ninstantiate Maker(answer)\n')
+    assert list(made["procedures"]) == ["answer"]
 
     table = "pub table values u16 offsets starts u8\n  257 3\n  5 8\nend\n"
     before = capture(table)["tables"]
