@@ -10,8 +10,8 @@ def check_results(native, cc, flags, tmp, run):
              ("stage_after_call", False), ("stage_dropped", False))
     for name, direct in cases:
         source = tmp / "result-probe.vive"
-        source.write_text(f"""import {os.path.relpath(fixture, tmp)}
-proc run in mode:word result?:word ok mode result err mode
+        source.write_text(f"""import "{os.path.relpath(fixture, tmp)}" as fields (Packet, {name})
+pub proc run in mode:word result?:word ok mode result err mode
   locals source:owner packet:Packet item:owner
   owner.from source mode else failed
   call {name} source mode packet else refused

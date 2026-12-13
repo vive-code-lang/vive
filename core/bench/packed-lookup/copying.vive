@@ -1,6 +1,9 @@
-import fixture.vive
+import "fixture.vive"
+import std.owned_map_storage (HashMap, map_get_key_value)
+import std.owned_hash_set (HashSet, set_get)
+import std.packed_bytes (PackedBytes, packed_from)
 
-proc lookup_map in map:ref<HashMap<PackedBytes,owner>> query:bytes key?:ref<PackedBytes>@map value?:ref<owner>@map ok = key value err =
+pub proc lookup_map in map:ref<HashMap<PackedBytes,owner>> query:bytes key?:ref<PackedBytes>@map value?:ref<owner>@map ok = key value err =
   locals tmp:PackedBytes needle:ref<PackedBytes> zero:word n:word
   set zero 0
   bytes.len n query
@@ -17,7 +20,7 @@ absent:
   return err
 end
 
-proc lookup_set in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
+pub proc lookup_set in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
   locals tmp:PackedBytes needle:ref<PackedBytes> zero:word n:word
   set zero 0
   bytes.len n query

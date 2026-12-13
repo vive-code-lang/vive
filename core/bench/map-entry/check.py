@@ -111,7 +111,7 @@ def identity(tmp, sanitize):
 
 def reject(tmp):
     source = tmp / 'reject.vive'
-    library = os.path.relpath(CORE / 'std/owned_hash_map.vive', tmp)
+    library = 'std.owned_map_core (HashMap, MapVacant, map_vacant_insert, map_vacant_key)'
     invalid = [
         ('resource Pending tag:word\nproc bad in m:HashMap<word,Pending> ok - err -\n  drop m\n'
          '  return ok\nend', 'no implicit disposer'),

@@ -1,12 +1,12 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map
 
-proc iter_key in i:word key?:word ok i key err i
+pub proc iter_key in i:word key?:word ok i key err i
   mul key i 2654435761
   add key key 109
   return ok
 end
 
-proc iter_fold<T:key> in key:ref<word> value:ref<T> h:word ok = err =
+pub proc iter_fold<T:key> in key:ref<word> value:ref<T> h:word ok = err =
   locals k:word x:word
   ref.word k key
   ref.hash x value

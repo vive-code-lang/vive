@@ -126,7 +126,7 @@ def rejects(tmp):
     }
     for name, (source, reason) in sources.items():
         p = tmp / (name + ".vive")
-        library = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp.resolve())
+        library = "std.owned_map_core (HashMap, HashMapIntoIter, map_into_iter, map_scan_next)"
         p.write_text(f"import {library}\n" + source + "\n")
         r = subprocess.run([probe.BINS / "vive", "check", p], text=True, capture_output=True)
         assert r.returncode and reason in r.stdout + r.stderr, (name, r)

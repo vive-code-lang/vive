@@ -1,6 +1,6 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, HashSetIntoIter, set_contains, set_init, set_insert_if_absent, set_into_iter, set_into_next, set_into_release_empty, set_len, set_replace, set_take)
 
-private proc make_key in id:word key?:owner ok id key err id
+proc make_key in id:word key?:owner ok id key err id
   locals tail:word
   xor tail id 90
   owner.from key id tail else refused
@@ -11,7 +11,7 @@ end
 
 # A returned equal key must still be present, whereas a refused insertion
 # returns the candidate and leaves its key absent.
-private proc replace_one in set:HashSet<owner> id:word h:word ok = err =
+proc replace_one in set:HashSet<owner> id:word h:word ok = err =
   locals key:owner present:word tag:word expected:word kind:word
   call make_key id key else refused
   match call set_replace<owner> set key else denied with None -> inserted | Some key -> replaced
@@ -43,7 +43,7 @@ refused:
   return err
 end
 
-proc set_replace_trace in n:word reserve:word hole:word base:word stride:word rounds:word h?:word ok = h err =
+pub proc set_replace_trace in n:word reserve:word hole:word base:word stride:word rounds:word h?:word ok = h err =
   locals set:HashSet<owner> iter:HashSetIntoIter<owner> key:owner old:owner i:word id:word inserted:word size:word total:word
   call set_init<owner> set reserve else empty
   set i 0

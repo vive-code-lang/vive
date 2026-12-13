@@ -1,8 +1,9 @@
-import ../../std/owned_hash_map.vive
-import ../../std/owned_hash_set.vive
+import std.owned_hash_map (HashMap, map_init, map_insert_if_absent)
+import std.packed_bytes (PackedBytes, packed_from)
+import std.owned_hash_set (HashSet, set_init, set_insert_if_absent)
 
 # A stream of byte-length-prefixed keys. Keep the first value of each binding.
-proc packed_build_map in keys:bytes reserve:word table?:HashMap<PackedBytes,owner> ok = table err =
+pub proc packed_build_map in keys:bytes reserve:word table?:HashMap<PackedBytes,owner> ok = table err =
   locals endpos:word pos:word n:word id:word tag:word key:PackedBytes value:owner inserted:word
   call map_init<PackedBytes,owner> table reserve else refused
   bytes.len endpos keys
@@ -32,7 +33,7 @@ refused:
   return err
 end
 
-proc packed_build_set in keys:bytes reserve:word table?:HashSet<PackedBytes> ok = table err =
+pub proc packed_build_set in keys:bytes reserve:word table?:HashSet<PackedBytes> ok = table err =
   locals endpos:word pos:word n:word key:PackedBytes inserted:word
   call set_init<PackedBytes> table reserve else refused
   bytes.len endpos keys

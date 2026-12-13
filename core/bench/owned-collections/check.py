@@ -42,7 +42,7 @@ REJECTED = {
         refused:
           return err
         end"""),
-    "wrong_query": ("expected Ticket, found Parcel", """
+    "wrong_query": ("expected ref<Ticket>, found ref<Parcel>", """
         proc bad in s:HashSet<Ticket> query:Parcel ok s query err s query
           locals present:word
           call set_contains<Ticket> s query present else failed
@@ -120,7 +120,10 @@ REJECTED = {
 
 
 def check_rejections(vive, tmp):
-    prelude = f"import {os.path.relpath(SOURCE, tmp)}\n"
+    prelude = (f'import "{os.path.relpath(SOURCE, tmp)}" (Ticket, Parcel)\n'
+               "import std.owned_hash_set (HashSet, set_contains, set_insert_if_absent, set_take)\n"
+               "import std.owned_deque (Deque, DequeEntry, deque_push_back, deque_push_front, deque_open, deque_len)\n"
+               "import std.owned_map_storage (HashMap, MapEntry, map_close)\n")
     for name, (reason, body) in REJECTED.items():
         src = tmp / f"{name}.vive"
         src.write_text(prelude + dedent(body).strip() + "\n")

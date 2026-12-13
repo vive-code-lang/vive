@@ -1,6 +1,6 @@
-import entry.vive
+import "entry.vive" (entry_work)
 
-proc entry_hits_run in n:word mode:word result?:word ok n mode result err n mode
+pub proc entry_hits_run in n:word mode:word result?:word ok n mode result err n mode
   locals hits:word
   set hits 3
   call entry_work n mode hits result else refused

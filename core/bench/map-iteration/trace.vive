@@ -1,8 +1,8 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapIntoIter, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_into_iter, map_into_len, map_into_next, map_into_release_empty, map_put, map_scan_next, map_vacant_close, map_vacant_insert)
 
-resource IterPending data:owner
+pub resource IterPending data:owner
 
-private proc make_owner in id:word data?:owner ok id data err id
+proc make_owner in id:word data?:owner ok id data err id
   locals tail:word
   xor tail id 90
   owner.from data id tail else denied
@@ -11,14 +11,14 @@ denied:
   return err
 end
 
-private proc settle in value:IterPending ok - err -
+proc settle in value:IterPending ok - err -
   locals data:owner
   unpack value data
   drop data
   return ok
 end
 
-private proc insert in map:HashMap<owner,IterPending> key:owner value:IterPending ok map err map key value
+proc insert in map:HashMap<owner,IterPending> key:owner value:IterPending ok map err map key value
   locals occ:MapEntry<owner,IterPending> vac:MapVacant<owner,IterPending> prior:IterPending selection:HashMapLookup<owner,IterPending>
   call map_entry<owner,IterPending> map key selection ?
   match selection Occupied occ prior -> replace | Vacant vac -> vacant
@@ -36,7 +36,7 @@ denied:
   return err
 end
 
-private proc observe in key:ref<owner> value:ref<IterPending> h:word ok = err =
+proc observe in key:ref<owner> value:ref<IterPending> h:word ok = err =
   locals data:ref<owner> id:word
   ref.load id key 0 else failed
   mul h h 33
@@ -54,7 +54,7 @@ failed:
 end
 
 # Keep the first pair across the next call, then read both through the same map.
-private proc scan in map:ref<HashMap<owner,IterPending>> pos:word h:word ok = err =
+proc scan in map:ref<HashMap<owner,IterPending>> pos:word h:word ok = err =
   locals key:ref<owner> val:ref<IterPending> next_key:ref<owner> next_val:ref<IterPending>
 again:
   call map_scan_next<owner,IterPending> map pos key val else end_scan
@@ -77,7 +77,7 @@ end_scan:
   return ok
 end
 
-proc iter_trace in n:word start:word steps:word reserve:word result?:word ok = result err =
+pub proc iter_trace in n:word start:word steps:word reserve:word result?:word ok = result err =
   locals map:HashMap<owner,IterPending> view:ref<HashMap<owner,IterPending>> iter:HashMapIntoIter<owner,IterPending> key:owner data:owner val:IterPending kr:ref<owner> vr:ref<IterPending> i:word id:word count:word h:word
   call map_init<owner,IterPending> map reserve else refused
   set h 7
@@ -144,7 +144,7 @@ refused:
 end
 
 # Abandon a partially consumed iterator whose remaining owners are disposable.
-proc iter_drop in n:word steps:word result?:word ok = result err =
+pub proc iter_drop in n:word steps:word result?:word ok = result err =
   locals map:HashMap<owner,owner> iter:HashMapIntoIter<owner,owner> key:owner val:owner id:word i:word h:word
   call map_init<owner,owner> map n else refused
   set i 0

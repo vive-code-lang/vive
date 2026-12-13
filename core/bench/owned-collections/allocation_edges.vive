@@ -1,6 +1,6 @@
 # The first owner is dropped without being read. Failure still matters. Each
 # subsequent refusal has its own result; failed growth must leave x in buf.
-proc allocation_edges in x:word result?:word ok x result err x
+pub proc allocation_edges in x:word result?:word ok x result err x
   locals data:owner buf:buffer<word> table:slots<word> item:word
   owner.from data else broken
   drop data

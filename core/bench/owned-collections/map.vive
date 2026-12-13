@@ -1,7 +1,7 @@
-import records.vive
-import ../../std/owned_hash_map.vive
+import "records.vive" (Key, Value, fold_value, make_key, make_value)
+import std.owned_hash_map (HashMap, map_contains, map_drop, map_init, map_put, map_remove)
 
-private proc put_value in map:HashMap<Key,Value> i:word rev:word ok map i rev err map i rev
+proc put_value in map:HashMap<Key,Value> i:word rev:word ok map i rev err map i rev
   locals key:Key value:Value
   call make_key key i -> make_item failed
 make_item:
@@ -18,7 +18,7 @@ failed:
   return err
 end
 
-private proc probe_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
+proc probe_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
   locals key:Key found:word
   call make_key key i -> probe failed
 probe:
@@ -34,7 +34,7 @@ failed:
   return err
 end
 
-private proc extract_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
+proc extract_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
   locals key:Key value:Value
   call make_key key i -> remove failed
 remove:
@@ -50,7 +50,7 @@ failed:
   return err
 end
 
-proc map_run in n:word reserved:word result?:word ok n reserved result err n reserved
+pub proc map_run in n:word reserved:word result?:word ok n reserved result err n reserved
   locals map:HashMap<Key,Value> i:word rev:word cap:word
   set result 0
   set cap 0

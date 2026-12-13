@@ -1,8 +1,8 @@
-import records.vive
-import ../../std/owned_deque.vive
+import "records.vive" (Value, fold_value, make_value)
+import std.owned_deque (Deque, deque_drop, deque_init, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
 
 # std::deque has no reserve operation. All three use this same growing trace.
-proc deque_run in n:word reserved:word result?:word ok n reserved result err n reserved
+pub proc deque_run in n:word reserved:word result?:word ok n reserved result err n reserved
   locals queue:Deque<Value> item:Value cap:word i:word id:word rev:word side:word half:word
   set result 0
   set cap 4

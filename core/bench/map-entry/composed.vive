@@ -1,10 +1,10 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, MapEntry, map_insert_if_absent, map_open)
 
 # The original APIs preserve the query on an absent map_open, then hash and
 # locate it again in map_insert_if_absent. Use the same table and caller-owned values.
-private record Vacant map:HashMap<owner,owner> key:owner
+pub opaque record Vacant map:HashMap<owner,owner> key:owner
 
-proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
+pub proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
   call map_open<owner,owner> map key occ value else absent
   drop key
   return ok
@@ -13,12 +13,12 @@ absent:
   return err
 end
 
-proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
+pub proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
   unpack vac map key
   return ok
 end
 
-proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
+pub proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
   locals key:owner inserted:word
   unpack vac map key
   call map_insert_if_absent<owner,owner> map key value inserted else retain

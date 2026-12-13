@@ -1,8 +1,8 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_entry, map_vacant_close, map_vacant_insert)
 
-type Vacant = MapVacant<owner,owner>
+pub type Vacant = MapVacant<owner,owner>
 
-proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
+pub proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
   locals selection:HashMapLookup<owner,owner>
   call map_entry<owner,owner> map key selection ?
   match selection Occupied occ value -> entry_occupied | Vacant vac -> entry_vacant
@@ -12,12 +12,12 @@ entry_vacant:
   return err
 end
 
-proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
+pub proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
   call map_vacant_close<owner,owner> vac map key ?
   return ok
 end
 
-proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
+pub proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
   call map_vacant_insert<owner,owner> vac value map ?
   return ok
 end

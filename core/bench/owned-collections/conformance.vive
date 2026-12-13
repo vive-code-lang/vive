@@ -1,15 +1,16 @@
-import ../../std/small_buffer.vive
-import ../../std/owned_hash_set.vive
-import ../../std/owned_hash_map.vive
-import ../../std/owned_deque.vive
+import std.small_buffer (EditSmall, SmallBuffer, small_assign, small_fill, small_items, small_push_reserved, small_reserve)
+import std.owned_vector (Vector, vector_resize_to)
+import std.owned_hash_set (HashSet, set_contains, set_drop, set_erase, set_get, set_init, set_insert_if_absent, set_len, set_take)
+import std.owned_hash_map (HashMap, MapEntry, map_drop, map_get, map_init, map_insert_if_absent, map_len, map_open, map_put, map_remove_entry)
+import std.owned_deque (Deque, DequeEntry, deque_drop, deque_init, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
 
 # Equal queries have independently allocated buffers. The C allocator records
 # the addresses of three-word Ticket and five-word Parcel payloads.
 methods small_assign, small_fill, small_items, small_push_reserved, vector_resize_to
-record Ticket payload:owner
-record Parcel payload:owner
+pub record Ticket payload:owner
+pub record Parcel payload:owner
 
-private proc ticket in item?:Ticket id:word ok item id err id
+proc ticket in item?:Ticket id:word ok item id err id
   locals data:owner
   owner.new data 3 else failed
   owner.store data 0 id else owned
@@ -21,7 +22,7 @@ failed:
   return err
 end
 
-private proc parcel in item?:Parcel id:word ok item id err id
+proc parcel in item?:Parcel id:word ok item id err id
   locals data:owner
   owner.new data 5 else failed
   owner.store data 0 id else owned
@@ -33,7 +34,7 @@ failed:
   return err
 end
 
-private proc read_ticket in item:Ticket id?:word ok id err -
+proc read_ticket in item:Ticket id?:word ok id err -
   locals data:owner
   unpack item data
   owner.load id data 0 else failed
@@ -44,7 +45,7 @@ failed:
   return err
 end
 
-private proc read_parcel in item:Parcel id?:word ok id err -
+proc read_parcel in item:Parcel id?:word ok id err -
   locals data:owner
   unpack item data
   owner.load id data 0 else failed
@@ -56,7 +57,7 @@ failed:
 end
 
 # A refusal can replace an owned argument with a different allocation.
-private proc consume_or_replace in data:owner spare:owner mode:word ok spare mode err data mode
+proc consume_or_replace in data:owner spare:owner mode:word ok spare mode err data mode
   eq mode 0 -> consume replace
 consume:
   drop data
@@ -67,7 +68,7 @@ replace:
   return err
 end
 
-private proc forward_ticket in item:Ticket spare:owner mode:word ok spare mode err item mode
+proc forward_ticket in item:Ticket spare:owner mode:word ok spare mode err item mode
   locals data:owner
   unpack item data
   call consume_or_replace data spare mode else restore
@@ -78,7 +79,7 @@ restore:
 end
 
 # Reusing the vacant local after closing the record must not overwrite its field.
-private proc reuse_local in item:Ticket spare:owner mode:word ok spare mode err item mode
+proc reuse_local in item:Ticket spare:owner mode:word ok spare mode err item mode
   locals data:owner
   unpack item data
   call consume_or_replace data spare mode else restore
@@ -91,7 +92,7 @@ done:
   return err
 end
 
-private proc forwarded_value in mode:word value?:word ok mode value err mode
+proc forwarded_value in mode:word value?:word ok mode value err mode
   locals item:Ticket spare:owner id:word
   set id 11
   call ticket item id else refused
@@ -121,7 +122,7 @@ broken_after:
   fault
 end
 
-proc forwarded_owner in result?:word ok result err -
+pub proc forwarded_owner in result?:word ok result err -
   locals mode:word value:word
   set mode 0
   call forwarded_value mode result else failed
@@ -139,7 +140,7 @@ broken:
   fault
 end
 
-proc identity in result?:word ok result err -
+pub proc identity in result?:word ok result err -
   locals set:HashSet<Ticket> item:Ticket stored:Ticket n:word id:word outcome:word equal:word
   set n 0
   call set_init<Ticket> set n else failed
@@ -186,7 +187,7 @@ end
 
 # A replacement preserves the resident key but drops its old value. Taking
 # the entry returns that key, the replacement value, and the caller's query.
-proc replacement in result?:word ok result err -
+pub proc replacement in result?:word ok result err -
   locals map:HashMap<Ticket,Parcel> k:Ticket v:Parcel stored:Ticket n:word id:word a:word b:word
   set n 0
   call map_init<Ticket,Parcel> map n else failed
@@ -200,7 +201,7 @@ proc replacement in result?:word ok result err -
   call parcel v n else with_key
   call map_put<Ticket,Parcel> map k v else with_pair
   call ticket k id else discard
-  call map_take_entry<Ticket,Parcel> map k stored v else with_key
+  call map_remove_entry<Ticket,Parcel> map k stored v else with_key
   call read_ticket stored a else with_pair
   call read_parcel v b else with_key
   drop k
@@ -221,7 +222,7 @@ end
 
 # Select unequal records mapping to the last slot of an eight-slot table.
 # This exercises both hash collisions and a probe chain that wraps at zero.
-private proc collide in id:word item?:Ticket ok id item err id
+proc collide in id:word item?:Ticket ok id item err id
   locals h:word
 next:
   add id id 1
@@ -240,7 +241,7 @@ end
 
 # These two three-word strings collide even before the final hash mixer:
 # the second word cancels the difference introduced by the first FNV step.
-private proc collision_ticket in item?:Ticket variant:word ok item variant err variant
+proc collision_ticket in item?:Ticket variant:word ok item variant err variant
   locals data:owner
   owner.new data 3 else failed
   eq variant 0 -> packed different
@@ -256,7 +257,7 @@ failed:
   return err
 end
 
-proc full_collision in result?:word ok result err -
+pub proc full_collision in result?:word ok result err -
   locals set:HashSet<Ticket> a:Ticket b:Ticket saved:Ticket zero:word one:word left:word right:word
   locals added:word actual:word
   set zero 0
@@ -297,7 +298,7 @@ failed:
 end
 
 # Read through an immutable set after unlinks, free-slot reuse and refused growth.
-private proc has_shared_ticket in set:HashSet<Ticket> query:Ticket present?:word ok set query present err set query
+proc has_shared_ticket in set:HashSet<Ticket> query:Ticket present?:word ok set query present err set query
   locals view:ref<HashSet<Ticket>> needle:ref<Ticket> resident:ref<Ticket>
   ref.local view set
   ref.local needle query
@@ -313,7 +314,7 @@ done:
   return ok
 end
 
-proc cluster in result?:word ok result err -
+pub proc cluster in result?:word ok result err -
   locals set:HashSet<Ticket> item:Ticket resident:Ticket n:word pos:word first:word second:word
   locals added:word count:word actual:word
   set n 0
@@ -401,7 +402,7 @@ end
 
 # The seventh insert grows a map holding six owned key/value pairs. If growth
 # is refused, read both incoming owners, then drain and verify all six old pairs.
-private proc read_map_payload in map:HashMap<Ticket,Parcel> query:Ticket first?:word ok map query first err map query
+proc read_map_payload in map:HashMap<Ticket,Parcel> query:Ticket first?:word ok map query first err map query
   locals view:ref<HashMap<Ticket,Parcel>> needle:ref<Ticket> parcel:ref<Parcel> data:ref<owner>
   ref.local view map
   ref.local needle query
@@ -421,7 +422,7 @@ miss:
   return err
 end
 
-proc map_growth in result?:word ok result err -
+pub proc map_growth in result?:word ok result err -
   locals map:HashMap<Ticket,Parcel> key:Ticket value:Parcel resident:Ticket cap:word i:word
   locals expected:word count:word added:word a:word b:word digest:word size:word
   set cap 0
@@ -465,7 +466,7 @@ take:
   add expected 1000 i
   eq b expected else with_key
   drop b
-  call map_take_entry<Ticket,Parcel> map key resident value else with_key
+  call map_remove_entry<Ticket,Parcel> map key resident value else with_key
   call read_ticket resident a else with_pair
   call read_parcel value b else with_key
   drop key
@@ -499,7 +500,7 @@ failed:
   return err
 end
 
-private proc push_back in q:Deque<Ticket> id:word ok q id err q id
+proc push_back in q:Deque<Ticket> id:word ok q id err q id
   locals item:Ticket
   call ticket item id else refused
   call deque_push_back<Ticket> q item -> done returned
@@ -511,7 +512,7 @@ refused:
   return err
 end
 
-proc ring in result?:word ok result err -
+pub proc ring in result?:word ok result err -
   locals q:Deque<Ticket> item:Ticket cap:word id:word first:word front:word back:word returned:word
   set cap 2
   call deque_init<Ticket> q cap else failed
@@ -566,7 +567,7 @@ end
 # Opening a missing entry leaves the container available. Dropping a live
 # ticket destroys its stored key and the remainder; the caller keeps its own
 # equal query and the extracted value.
-proc abandon in result?:word ok result err -
+pub proc abandon in result?:word ok result err -
   locals q:Deque<Ticket> qt:DequeEntry<Ticket> map:HashMap<Ticket,Ticket> mt:MapEntry<Ticket,Ticket>
   locals item:Ticket key:Ticket cap:word id:word key_read:word
   set cap 2
@@ -633,7 +634,7 @@ end
 
 # This is an exceptional exit, distinct from the procedure's ordinary error
 # arm. The helper owns two payloads and its suspended caller owns a third.
-private proc fail_inside in arg:Ticket ok - err -
+proc fail_inside in arg:Ticket ok - err -
   locals another:Ticket id:word
   set id 63
   call ticket another id else refused
@@ -643,7 +644,7 @@ refused:
   return err
 end
 
-proc fault_probe in result?:word ok result err -
+pub proc fault_probe in result?:word ok result err -
   locals caller:Ticket arg:Ticket id:word
   set id 61
   call ticket caller id else failed
@@ -660,21 +661,21 @@ failed:
   return err
 end
 
-struct Interval start width:word
+pub record Interval repr C start width:word derive copy forget
 
-private check_prefix rows:&SmallBuffer<Interval> count:word
+fn check_prefix rows:&SmallBuffer<Interval> count:word
   prefix := rows.small_items()?
   guard prefix.len == count && prefix[0].start == 5 && prefix[0].width == 9
   if count == 2 then guard prefix[1].start == 14 && prefix[1].width == 16
 
-fn small_rows() -> result:word
-  using rows:SmallBuffer<Interval> = ..0
+pub fn small_rows() -> result:word
+  using rows:SmallBuffer<Interval> := ..0
   rows.small_push_reserved(Interval(5 7))?
   part := 2
   expand EditSmall cells rows
     cells[0].width += part
   check_prefix(&rows, 1)?
-  if !try small_reserve rows 2
+  if !try invoke small_reserve rows 2
     check_prefix(&rows, 1)?
     return 1
   rows.small_push_reserved(Interval(0 7))?
@@ -683,19 +684,19 @@ fn small_rows() -> result:word
     cells[1].width += cells[0].width
   check_prefix(&rows, 2)?
   # Shrink within retained capacity, then fill the new tail on expansion.
-  using source:Vector<Interval> = ..0
+  using source:Vector<Interval> := ..0
   seed := Interval(5 9)
-  if !try vector_resize_to source 2 seed return 1
+  if !try invoke vector_resize_to source 2 seed return 1
   source.vector_resize_to(1 seed)?
   source.vector_resize_to(2, Interval(14 16))?
-  using single:SmallBuffer<Interval> = ..0
+  using single:SmallBuffer<Interval> := ..0
   single.small_assign(source[..1])?
   check_prefix(&single, 1)?
   rows.small_fill(1 seed)?
   check_prefix(&rows, 1)?
   rows.small_assign(source[..])?
   check_prefix(&rows, 2)?
-  if !try small_fill rows 257 seed
+  if !try invoke small_fill rows 257 seed
     check_prefix(&rows, 2)?
     return 1
   check_prefix(&rows, 257)?
@@ -703,7 +704,7 @@ fn small_rows() -> result:word
   check_prefix(&rows, 1)?
   rows.small_fill(0 seed)?
   empty := rows.small_items()?
-  guard !empty.len
+  guard empty.len == 0
   next := Interval(14 16)
   rows.small_fill(257 next)?
   prefix := rows.small_items()?

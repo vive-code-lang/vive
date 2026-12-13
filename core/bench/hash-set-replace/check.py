@@ -115,7 +115,7 @@ def model(case,deny):
 
 
 def refusals(tmp):
-    imp="import "+os.path.relpath(CORE / "std/owned_hash_set.vive", tmp.resolve())+"\n"
+    imp = "import std.owned_hash_set (HashSet, set_replace)\nimport std.option (Option)\n"
     examples=[
         ("proc bad in set:HashSet<owner> key:owner ok set err set key\n"
          "  locals displaced:Option<owner>\n"

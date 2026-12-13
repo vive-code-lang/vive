@@ -1,6 +1,6 @@
-record Packet payload:owner
+pub record Packet payload:owner
 
-private proc take in source:owner mode:word item?:owner ok mode item err source mode
+proc take in source:owner mode:word item?:owner ok mode item err source mode
   eq mode 0 else refused
   move source item
   return ok
@@ -9,7 +9,7 @@ refused:
 end
 
 # Both branches delegate the same vacant output to the same producer.
-private proc relay in source:owner mode:word item?:owner ok mode item err source mode
+proc relay in source:owner mode:word item?:owner ok mode item err source mode
   eq mode 0 -> first second
 first:
   call take source mode item else refused
@@ -22,7 +22,7 @@ refused:
 end
 
 # Refusal restores language occupancy but leaves a native destination written.
-private proc write_before_refusal in source:owner mode:word item?:owner ok mode item err source mode
+proc write_before_refusal in source:owner mode:word item?:owner ok mode item err source mode
   move source item
   eq mode 0 else restore
   return ok
@@ -31,7 +31,7 @@ restore:
   return err
 end
 
-private proc refuse_after_call in source:owner mode:word item?:owner ok mode item err source mode
+proc refuse_after_call in source:owner mode:word item?:owner ok mode item err source mode
   locals flag:word
   set flag 0
   call take source flag item else failed
@@ -46,7 +46,7 @@ failed:
   return err
 end
 
-proc produce in source:owner mode:word packet?:Packet ok mode packet err source mode
+pub proc produce in source:owner mode:word packet?:Packet ok mode packet err source mode
   locals item:owner
   call relay source mode item else refused
   pack packet item
@@ -55,7 +55,7 @@ refused:
   return err
 end
 
-proc stage_written in source:owner mode:word packet?:Packet ok mode packet err source mode
+pub proc stage_written in source:owner mode:word packet?:Packet ok mode packet err source mode
   locals item:owner
   call write_before_refusal source mode item else refused
   pack packet item
@@ -64,7 +64,7 @@ refused:
   return err
 end
 
-proc stage_after_call in source:owner mode:word packet?:Packet ok mode packet err source mode
+pub proc stage_after_call in source:owner mode:word packet?:Packet ok mode packet err source mode
   locals item:owner
   call refuse_after_call source mode item else refused
   pack packet item
@@ -73,7 +73,7 @@ refused:
   return err
 end
 
-private proc allocate_then_drop in source:owner mode:word item?:owner ok mode item err source mode
+proc allocate_then_drop in source:owner mode:word item?:owner ok mode item err source mode
   eq mode 0 else probe
   move source item
   return ok
@@ -84,7 +84,7 @@ refuse:
   return err
 end
 
-proc stage_dropped in source:owner mode:word packet?:Packet ok mode packet err source mode
+pub proc stage_dropped in source:owner mode:word packet?:Packet ok mode packet err source mode
   locals item:owner
   call allocate_then_drop source mode item else refused
   pack packet item
@@ -95,7 +95,7 @@ end
 
 # The recursive edge returns directly. The distinct-formal closure needs one
 # visit for this producer even when executed on the recursive path.
-private proc recursive_take in source:owner mode:word item?:owner ok mode item err source mode
+proc recursive_take in source:owner mode:word item?:owner ok mode item err source mode
   eq mode 2 -> again base
 again:
   set mode 0
@@ -108,7 +108,7 @@ refused:
   return err
 end
 
-proc produce_recursive in source:owner mode:word packet?:Packet ok mode packet err source mode
+pub proc produce_recursive in source:owner mode:word packet?:Packet ok mode packet err source mode
   locals item:owner
   call recursive_take source mode item else refused
   pack packet item

@@ -1,8 +1,8 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_remove_entry, map_vacant_close, map_vacant_insert)
 
 # Equal candidates use distinct allocations. Observe which one is returned
 # by a vacant cancellation and by both occupied removal paths.
-proc key_identity in rank:word mode:word result?:word ok = result err =
+pub proc key_identity in rank:word mode:word result?:word ok = result err =
   locals map:HashMap<owner,word> occ:MapEntry<owner,word> vac:MapVacant<owner,word> key:owner stored:owner old:word value:word view:ref<MapEntry<owner,word>> original:ref<owner> second:word reserve:word selection:HashMapLookup<owner,word>
   # Reserve one entry so allocation refusal below tests the key owners.
   set reserve 1
@@ -41,7 +41,7 @@ replace:
   set value 17
   call map_close<owner,word> occ value map else broken_replace
   owner.from key rank second else clear_result
-  call map_take_entry<owner,word> map key stored value else broken_key
+  call map_remove_entry<owner,word> map key stored value else broken_key
   mul result result 33
   add result result value
   drop key

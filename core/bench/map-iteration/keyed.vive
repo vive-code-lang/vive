@@ -1,6 +1,7 @@
-import fold.vive
+import "fold.vive" (iter_fold, iter_key)
+import std.owned_map_storage (HashMap, map_get_key_value, map_remove_entry)
 
-proc iter_read<T:key> in map:ref<HashMap<word,T>> n:word h:word ok = err =
+pub proc iter_read<T:key> in map:ref<HashMap<word,T>> n:word h:word ok = err =
   locals i:word query:word q:ref<word> k:ref<word> v:ref<T>
   set i 0
 scan:
@@ -24,13 +25,13 @@ done:
   return ok
 end
 
-proc iter_consume<T:key> in map:HashMap<word,T> n:word h:word ok n h err n h
+pub proc iter_consume<T:key> in map:HashMap<word,T> n:word h:word ok n h err n h
   locals i:word query:word key:word value:T k:ref<word> v:ref<T>
   set i 0
 scan:
   lt i n else done
   call iter_key i query else failed
-  call map_take_entry<word,T> map query key value else failed
+  call map_remove_entry<word,T> map query key value else failed
   ref.local k key
   ref.local v value
   call iter_fold<T> k v h -> release release

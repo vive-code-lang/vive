@@ -1,10 +1,10 @@
-import ../../std/owned_hash_set.vive
+import std.owned_hash_set (HashSet, set_contains, set_drop, set_erase, set_init, set_insert_if_absent, set_len, set_take)
 
 # All these distinct keys hash to 2024434218900053567 (low six bits set).
 # Choose the last word to cancel the prefix of the FNV fold before mixing.
-private record ProbeKey id:word payload:owner
+pub opaque record ProbeKey id:word payload:owner
 
-private proc probe_word in id:word w?:word ok id w err id
+proc probe_word in id:word w?:word ok id w err id
   xor w 14695981039346656037 id
   mul w w 1099511628211
   xor w w 1
@@ -13,7 +13,7 @@ private proc probe_word in id:word w?:word ok id w err id
   return ok
 end
 
-private proc probe_make in id:word key?:ProbeKey ok id key err id
+proc probe_make in id:word key?:ProbeKey ok id key err id
   locals w:word data:owner tag:word h:word
   call probe_word id w else failed
   owner.from data w else failed
@@ -30,7 +30,7 @@ end
 
 # Reading the payload proves that custody survived separation of an equal
 # query from a resident. The native driver also observes which address dies.
-private proc probe_read in key:ProbeKey id:word ok id err id
+proc probe_read in key:ProbeKey id:word ok id err id
   locals tag:word data:owner actual:word expected:word
   unpack key tag data
   owner.load actual data 0 else broken
@@ -45,7 +45,7 @@ failed:
   return err
 end
 
-private proc probe_erase in set:HashSet<ProbeKey> id:word ok set id err set id
+proc probe_erase in set:HashSet<ProbeKey> id:word ok set id err set id
   locals q:ProbeKey
   call probe_make id q else no_q
   call set_erase<ProbeKey> set q else with_q
@@ -57,7 +57,7 @@ no_q:
   return err
 end
 
-private proc probe_take in set:HashSet<ProbeKey> id:word ok set id err set id
+proc probe_take in set:HashSet<ProbeKey> id:word ok set id err set id
   locals q:ProbeKey saved:ProbeKey
   call probe_make id q else no_q
   call set_take<ProbeKey> set q saved else with_q
@@ -70,7 +70,7 @@ no_q:
   return err
 end
 
-proc set_probe in result?:word ok result err -
+pub proc set_probe in result?:word ok result err -
   locals set:HashSet<ProbeKey> key:ProbeKey saved:ProbeKey id:word n:word added:word refused:word digest:word
   set n 0
   set refused 0
@@ -150,7 +150,7 @@ end
 
 # Remove two entries before inserting again. Both vacancies must stay usable
 # as the set grows; its final members are 0..17 except 1 and 4.
-proc set_reuse in result?:word ok result err -
+pub proc set_reuse in result?:word ok result err -
   locals set:HashSet<word> reserve:word id:word key:word added:word size:word found:word
   set reserve 8
   set id 0

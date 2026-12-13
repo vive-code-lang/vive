@@ -1,6 +1,7 @@
-import method.vive
+import "method.vive" (iter_consume, iter_read)
+import std.owned_map_storage (HashMap, map_init)
 
-proc iter_init<T> in map?:HashMap<word,T> n:word mode:word ok = map err =
+pub proc iter_init<T> in map?:HashMap<word,T> n:word mode:word ok = map err =
   locals reserve:word
   lt mode 2 -> dense sparse
 dense:
@@ -15,7 +16,7 @@ refused:
   return err
 end
 
-proc iter_run<T:key> in map:HashMap<word,T> n:word mode:word h:word ok n mode h err n mode h
+pub proc iter_run<T:key> in map:HashMap<word,T> n:word mode:word h:word ok n mode h err n mode h
   locals flag:word view:ref<HashMap<word,T>>
   and flag mode 1
   eq flag 0 -> read consume

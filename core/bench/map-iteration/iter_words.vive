@@ -1,6 +1,8 @@
-import workload.vive
+import "workload.vive" (iter_init, iter_run)
+import std.owned_map_storage (HashMap, map_put)
+import "fold.vive" (iter_key)
 
-proc iter_words_run in n:word mode:word result?:word ok = result err =
+pub proc iter_words_run in n:word mode:word result?:word ok = result err =
   locals map:HashMap<word,word> i:word key:word value:word h:word
   call iter_init<word> map n mode else refused
   set i 0

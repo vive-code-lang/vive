@@ -1,6 +1,10 @@
-import borrowed.vive
+import "borrowed.vive" (lookup_map, lookup_set)
+import std.owned_map_storage (HashMap)
+import std.owned_hash_set (HashSet)
+import std.packed_bytes (PackedBytes, packed_get, packed_len)
+import "fixture.vive" (packed_build_map, packed_build_set)
 
-private proc read_ends in key:ref<PackedBytes> h:word ok = err =
+proc read_ends in key:ref<PackedBytes> h:word ok = err =
   locals n:word zero:word last:word a:word b:word
   call packed_len key n ?
   mul h h 33
@@ -19,7 +23,7 @@ done:
   return ok
 end
 
-proc packed_map_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
+pub proc packed_map_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
   locals map:HashMap<PackedBytes,owner> view:ref<HashMap<PackedBytes,owner>> key:ref<PackedBytes> value:ref<owner> pos:word endpos:word n:word a:word b:word
   call packed_build_map keys reserve map else refused
   ref.local view map
@@ -59,7 +63,7 @@ refused:
   return err
 end
 
-proc packed_set_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
+pub proc packed_set_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
   locals set:HashSet<PackedBytes> view:ref<HashSet<PackedBytes>> key:ref<PackedBytes> pos:word endpos:word n:word
   call packed_build_set keys reserve set else refused
   ref.local view set

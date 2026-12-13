@@ -1,7 +1,7 @@
-import records.vive
-import ../../std/owned_hash_set.vive
+import "records.vive" (Key, fold_key, make_key)
+import std.owned_hash_set (HashSet, set_contains, set_drop, set_init, set_insert_if_absent, set_take)
 
-private proc add_key in set:HashSet<Key> i:word ok set i err set i
+proc add_key in set:HashSet<Key> i:word ok set i err set i
   locals key:Key inserted:word
   call make_key key i -> insert failed
 insert:
@@ -14,7 +14,7 @@ failed:
   return err
 end
 
-private proc probe_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
+proc probe_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
   locals key:Key found:word
   call make_key key i -> probe failed
 probe:
@@ -30,7 +30,7 @@ failed:
   return err
 end
 
-private proc take_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
+proc take_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
   locals query:Key stored:Key
   call make_key query i -> take failed
 take:
@@ -46,7 +46,7 @@ failed:
   return err
 end
 
-proc set_run in n:word reserved:word result?:word ok n reserved result err n reserved
+pub proc set_run in n:word reserved:word result?:word ok n reserved result err n reserved
   locals set:HashSet<Key> i:word cap:word
   set result 0
   set cap 0

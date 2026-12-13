@@ -131,11 +131,13 @@ def check(sanitize):
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         for collection, get, take in (
-            ('HashMap<PackedBytes,word>', 'map_get_key_value_bytes<word> view query key value', 'map_remove_ref<PackedBytes,word> table key removed'),
-            ('HashSet<PackedBytes>', 'set_get_bytes view query key', 'set_erase_ref<PackedBytes> table key'),
+            ('HashMap<PackedBytes,word>', 'map_get_key_value_bytes<word> view query key value', 'map_remove<PackedBytes,word> table key removed'),
+            ('HashSet<PackedBytes>', 'set_get_bytes view query key', 'set_erase<PackedBytes> table key'),
         ):
             bad = tmp / 'aliased-removal.vive'
-            imports = os.path.relpath(HERE / 'fixture.vive', tmp)
+            imports = ('std.packed_bytes (PackedBytes)\n'
+                       'import std.owned_hash_map (HashMap, map_get_key_value_bytes, map_remove)\n'
+                       'import std.owned_hash_set (HashSet, set_get_bytes, set_erase)')
             bad.write_text(f"import {imports}\nproc bad in table:{collection} query:bytes ok = err =\n"
                            f"  locals view:ref<{collection}> key:ref<PackedBytes> value:ref<word> removed:word\n"
                            f"  ref.local view table\n  call {get} else miss\n"

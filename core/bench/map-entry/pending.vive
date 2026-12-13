@@ -1,10 +1,10 @@
-import ../../std/owned_hash_map.vive
+import std.owned_hash_map (HashMap, HashMapLookup, MapEntry, MapVacant, map_close, map_entry, map_init, map_occupied_key, map_occupied_remove, map_release_empty, map_remove_entry, map_vacant_close, map_vacant_insert, map_vacant_key)
 
-record EntryKey rank:word adjust:word
-resource EntryPending data:owner
+pub record EntryKey rank:word adjust:word
+pub resource EntryPending data:owner
 
 # The first two distinct keys have the same full hash.
-private proc make_key in rank:word key?:EntryKey ok rank key err rank
+proc make_key in rank:word key?:EntryKey ok rank key err rank
   locals copy:word adjust:word
   set copy rank
   select.eq adjust rank 1 1099511628275 0
@@ -12,7 +12,7 @@ private proc make_key in rank:word key?:EntryKey ok rank key err rank
   return ok
 end
 
-private proc make_pending in id:word item?:EntryPending ok id item err id
+proc make_pending in id:word item?:EntryPending ok id item err id
   locals data:owner second:word
   xor second id 90
   owner.from data id second else refused
@@ -22,7 +22,7 @@ refused:
   return err
 end
 
-private proc settle in item:EntryPending h:word ok h err h
+proc settle in item:EntryPending h:word ok h err h
   locals data:owner a:word b:word
   unpack item data
   owner.load a data 0 else release
@@ -36,7 +36,7 @@ release:
   return ok
 end
 
-private proc observe in key:ref<EntryKey> h:word ok = err =
+proc observe in key:ref<EntryKey> h:word ok = err =
   locals ref:ref<word> rank:word
   ref.field ref key rank
   ref.word rank ref
@@ -48,7 +48,7 @@ end
 
 # Insert or replace, settling the old value on a hit. An insertion refusal
 # can retry the same ticket or recover the candidate and settle the input.
-private proc place in map:HashMap<EntryKey,EntryPending> candidate:EntryKey item:EntryPending retry:word h:word ok map retry h err map retry h
+proc place in map:HashMap<EntryKey,EntryPending> candidate:EntryKey item:EntryPending retry:word h:word ok map retry h err map retry h
   locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> old:EntryPending ov:ref<MapEntry<EntryKey,EntryPending>> vv:ref<MapVacant<EntryKey,EntryPending>> key:ref<EntryKey> selection:HashMapLookup<EntryKey,EntryPending>
   call map_entry<EntryKey,EntryPending> map candidate selection ?
   match selection Occupied occ old -> hit | Vacant vac -> miss
@@ -88,7 +88,7 @@ done:
 end
 
 # Exercise cancellation and occupied removal without allocating a value.
-private proc inspect in map:HashMap<EntryKey,EntryPending> candidate:EntryKey erase:word h:word ok map erase h err map erase h
+proc inspect in map:HashMap<EntryKey,EntryPending> candidate:EntryKey erase:word h:word ok map erase h err map erase h
   locals occ:MapEntry<EntryKey,EntryPending> vac:MapVacant<EntryKey,EntryPending> item:EntryPending selection:HashMapLookup<EntryKey,EntryPending>
   call map_entry<EntryKey,EntryPending> map candidate selection ?
   match selection Occupied occ item -> found | Vacant vac -> cancel
@@ -113,14 +113,14 @@ done:
   return ok
 end
 
-private proc drain in map:HashMap<EntryKey,EntryPending> limit:word h:word ok limit h err limit h
+proc drain in map:HashMap<EntryKey,EntryPending> limit:word h:word ok limit h err limit h
   locals i:word q:EntryKey original:EntryKey value:EntryPending
 start:
   set i 0
 scan:
   lt i limit else release
   call make_key i q else advance
-  call map_take_entry<EntryKey,EntryPending> map q original value -> take miss
+  call map_remove_entry<EntryKey,EntryPending> map q original value -> take miss
 take:
   drop original
   call settle value h -> miss miss
@@ -135,7 +135,7 @@ done:
   return ok
 end
 
-proc entry_trace in n:word target:word mode:word retry:word result?:word ok = result err =
+pub proc entry_trace in n:word target:word mode:word retry:word result?:word ok = result err =
   locals map:HashMap<EntryKey,EntryPending> q:EntryKey item:EntryPending reserve:word i:word id:word h:word limit:word
   set reserve 0
   call map_init<EntryKey,EntryPending> map reserve else refused
