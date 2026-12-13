@@ -1,47 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.byte_copy (byte_copy)
 
-# Append whole source bytes at an MSB-first bit cursor. Preserve adjacent
-# bits and reject an undersized destination before writing into it.
-pub fn bits_copy_bytes src:bytes edit dst:mutbytes edit pos:word
+arithmetic wrapping
+
+# Append whole bytes at an MSB-first bit cursor. A short destination
+# preserves its bytes and cursor.
+pub fn bits_copy_bytes src:bytes, dst:mutbytes edit pos:word
   n := src.len
-  cap := dst.len
+  guard n <= (word.max - pos) >> 3
   at := pos >> 3
   shift := pos & 7
-  left := word.max -% pos >> 3
-  guard n <= left, at <= cap
-  room := cap -% at
   if shift == 0
-    guard n <= room
-    invoke byte_copy src dst[at,n] _?
-    goto done
-  guard n < room
-  guard n != 0 else done
-  inverse := 8 -% shift
-  mask := (1 <<% inverse) -% 1
-  carry := dst[at]
-  carry &= mask ^ 255
-  index := 0
-  words:
-  guard n -% index >= 8 else tail
-  word:
-  value := src.u64be[@index]
-  merged := value >>% shift | (carry <<% 56)
-  dst.u64be[@at] = merged
-  carry = value <<% inverse & 255
-  index +%= 8
-  at +%= 8
-  goto words
-  tail:
-  if index != n
-    value = src[index]
-    dst[at] = value >>% shift | carry
-    carry = value <<% inverse & 255
-    index +%= 1
-    at +%= 1
-    goto tail
-  value = dst[at]
-  dst[at] = value & mask | carry
-  done:
-  n <<%= 3
-  pos +%= n
+    byte_copy(src, dst[at,n])?
+  else
+    guard at + n < dst.len
+    if n == 0 return
+    inverse := 8 - shift
+    mask := (1 << inverse) - 1
+    carry := dst[at] & (mask ^ 255)
+    i := 0
+    while n - i >= 8
+      lane := src.u64be[@i]
+      dst.u64be[@at] = (lane >> shift) | (carry << 56)
+      carry = (lane << inverse) & 255
+      i += 8
+      at += 8
+    while i != n
+      byte := src[i]
+      dst[at] = (byte >> shift) | carry
+      carry = (byte << inverse) & 255
+      i++
+      at++
+    dst[at] = (dst[at] & mask) | carry
+  pos += n << 3

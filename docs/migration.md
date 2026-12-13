@@ -230,6 +230,9 @@ when adapting a call by hand or replacing a local wrapper.
   with `byte_copy(src, dst)?` to discard the count. A physical call
   supplies `_` for the count. Copies, moves and fills retain the
   mutable byte view descriptor, so omit `edit`.
+- [Bit writers](../tests/migration/bit_writes.vive491) retain the output
+  descriptor. Migration turns `bits_write(edit dst pos, width value)?`
+  into `bits_write(dst, edit pos, width value)?`.
 - Match the checked outcomes of [UTF-8 validation](../core/tests/integration/packages/value_imports/lib.vive)
   and [sorted search](../examples/stdlib/search.vive). For example, failed
   validation returns the valid prefix and the error length. Decide which

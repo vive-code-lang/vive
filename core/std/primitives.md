@@ -170,6 +170,39 @@ The MSB-first reader supports unsigned and signed fields and counts zeros throug
 
 The scanner clips its search by the remaining quota, representable cursor positions and view length, then reads whole words between its partial head and tail. For LSB-first data, `bits_ones_le` counts ones through a terminating zero and preserves the offset on refusal. [LSB-first reader](bit_reader_le.vive) · [Guarded reads](../bench/bit-reader/check_le.py)
 
+## Write bit fields
+
+The [MSB-first writer](bit_writer.vive) advances a bit cursor in a
+mutable byte view. `bits_write` takes the low 0 to 64 bits of a word.
+`bits_write_unary` writes the requested number of zeros followed by
+one. Each operation checks the entire field before changing any byte
+or advancing the cursor. It preserves the bits on both sides of the
+field. A zero-width field may start just past the final bit.
+
+<!-- vive:check -->
+```vive
+import std.bit_writer (bits_write, bits_write_unary)
+
+pub fn encode(dst:mutbytes):word
+  pos := 1
+  bits_write(dst, edit pos, 3, 5)?
+  bits_write_unary(dst, edit pos, 9)?
+  return pos
+```
+
+Starting with `ff ff`, this writes `d0 07` and returns 14.
+To append whole bytes at a bit position, use
+[`bits_copy_bytes(src, dst, edit pos)?`](bit_copy.vive).
+
+The [little-endian packer](bit_packer.vive) owns pending bits in a
+writer. Start at a byte offset with `bits_le_begin(at)?`, then use
+`bits_le_append(dst, edit writer, width, value)?` for fields up to
+32 bits. `bits_le_position(writer)?` reads the bit position.
+`if try invoke bits_le_finish(dst, writer, used)` consumes the writer
+on success and returns the end offset after padding with high zeros.
+On refusal, retry with enough room or call `bits_le_cancel(take writer)?`.
+Words written by earlier appends stay in the destination.
+
 ## Copy a byte window
 
 Use `byte_copy(src, dst)?` to copy all of `src` into the prefix of

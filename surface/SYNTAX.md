@@ -156,8 +156,9 @@ group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive)
 
 A mode applies to the whole group. Without a type annotation, each name
 keeps its own default type. In the [bit writer](../core/std/bit_writer.vive),
-`fn bits_write edit dst pos, width value` edits a mutable byte view and a
-word cursor. The comma ends the edited group. `width` and `value` are read-only.
+`fn bits_write dst edit pos, width value` retains the `dst:mutbytes`
+descriptor and updates the word cursor `pos`. The comma ends the edited
+group, so `width` and `value` are read-only.
 
 Without parentheses, write `fn add x:word step:word=1 -> sum:word => x +% step`.
 `add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)

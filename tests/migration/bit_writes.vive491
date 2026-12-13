@@ -1,0 +1,31 @@
+import std/bit_writer.vive
+import std/bit_packer.vive
+
+private fn pack(edit dst:mutbytes, edit short:mutbytes):word
+  writer := bits_le_begin(0)?
+  on fail goto cancel
+  bits_le_append(edit dst, edit writer, 30, 0xff123456)?
+  bits_le_append(edit dst, edit writer, 5, 31)?
+  pos := bits_le_position(edit writer)?
+  if try bits_le_finish(short, writer, size) return 0
+  invoke bits_le_finish dst writer size ?
+  return pos
+  cancel:
+  invoke bits_le_cancel writer -> done, done
+  done:
+  fail
+
+fn main():word
+  out:u8[12] := ..0
+  out[0] = 173
+  out[9] = 173
+  out[11] = 45
+  pos := 3
+  bits_write(edit out[..] pos, 64, 0x0123456789abcdef)?
+  bits_write_unary(edit out[..] pos, 21)?
+  if try bits_write(edit out[..], edit pos, 8, 0) fail
+  guard pos == 89, out.u64be[0] == 0xa02468acf13579bd, out.u32be[8] == 0xe00000ad
+  short:u8[1] := ..0
+  n := pack(edit out[..], edit short[..])?
+  guard out.u32le[0] == 0xff123456, out[4] == 7
+  return n
