@@ -1,75 +1,47 @@
+import std.owned_@P@ (@C@, @P@_init, @P@_pop@BACK@)
 import std.sequence_resize (ResizeClone, resize_clone_cancel, resize_clone_seed, @P@_resize, @P@_resize_clone_put, @P@_resize_last)
-@IMPORTS@
 
-# A premature final move, a refused clone, and cancellation all return the
-# original seed. Mode 3 also recovers the clone already appended.
-pub proc edges in mode:word result?:word ok = result err =
-  locals seq:@C@ edit:ResizeClone<@C@,owner> view:ref<ResizeClone<@C@,owner>> borrowed:ref<owner> seed:owner offered:owner target:word left:word more:word tag:word tail:word got:word copy:word
-  @INIT@
-  set tag 600
-  xor tail tag 90
-  owner.from seed tag tail else discard_seq
-  select.eq target mode 0 2 1
-  select.eq target mode 3 2 target
-  select.eq target mode 4 0 target
-  call @P@_resize<owner> seq target seed edit left else discard_seed
-  eq mode 0 -> early other
-early:
-  call @P@_resize_last<owner> edit seq -> discard_seq cancel
-other:
-  eq mode 4 -> early check_view
-check_view:
-  eq mode 2 -> view_last try_clone
-view_last:
-  ref.local view edit
-  call resize_clone_seed<@C@,owner> view borrowed else view_refused
-  drop borrowed
-  drop view
-  jump discard_edit
-view_refused:
-  drop view
-  jump cancel
-try_clone:
-  set tag 880
-  xor tail tag 90
-  owner.from offered tag tail else discard_edit
-  call @P@_resize_clone_put<owner> edit offered more -> accepted refused
-accepted:
-  eq mode 3 -> cancel discard_edit
-refused:
-  owner.load got offered 0 else discard_offered
-  drop offered
-  eq mode 1 else discard_edit
-  eq got 880 -> cancel discard_edit
-discard_offered:
-  drop offered
-discard_edit:
-  call resize_clone_cancel<@C@,owner> edit seq seed -> discard_seed discard_seed
-discard_seed:
-  drop seed
-discard_seq:
-  drop seq
-  return err
-cancel:
-  call resize_clone_cancel<@C@,owner> edit seq seed -> inspect inspect
-inspect:
-  owner.load got seed 0 else discard_seed
-  drop seed
-  set copy 0
-  eq mode 3 -> pop done
-pop:
-  @POP@
-  owner.load copy offered 0 else bad_value
-  drop offered
-  jump done
-bad_value:
-  drop offered
-  jump discard_seq
-done:
-  shl result got 32
-  or result result copy
-  drop seq
-  return ok
-empty:
-  return err
-end
+fn take_tag(take item:owner):word
+  using item
+  return item[0]
+
+fn probe(edit op:ResizeClone<@C@<owner>,owner>, mode:word)
+  if mode == 2
+    if try invoke resize_clone_seed(&op, loan)
+      drop loan
+      fail
+    return
+  item := owner.from(880, 880 ^ 90)?
+  if try @P@_resize_clone_put(edit op, move item)
+    guard mode == 3
+  else
+    tag := take_tag(move item)?
+    guard mode == 1 && tag == 880
+
+# A premature final move, a refused clone and a refused seed view
+# leave the seed in the operation. Mode 3 also recovers an accepted clone.
+pub fn edges(mode:word):word
+  target := 1
+  if mode == 0 || mode == 3 then target = 2
+  if mode == 4 then target = 0
+  seq := @P@_init<owner>(4)?
+  let seed:owner
+  using on fail seq
+    seed = owner.from(600, 600 ^ 90)?
+  if !try invoke @P@_resize(move seq, target, move seed, op, left)
+    drop(seed, seq)
+    fail
+  if mode == 0 || mode == 4
+    if try invoke @P@_resize_last(move op, seq)
+      drop seq
+      fail
+  else if !try probe(edit op, mode)
+    invoke resize_clone_cancel op seq seed either
+    drop(seed, seq)
+    fail
+  invoke resize_clone_cancel op seq seed either
+  using seq
+  tag := take_tag(move seed)?
+  copy := 0
+  if mode == 3 then copy = take_tag(@P@_pop@BACK@(edit seq)?)?
+  return tag << 32 | copy

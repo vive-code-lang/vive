@@ -1,144 +1,102 @@
-import std.sequence_resize (ResizeClone, resize_clone_cancel, resize_clone_seed, @P@_resize, @P@_resize_clone_put, @P@_resize_last)
-@IMPORTS@
+import std.owned_@P@ (@C@, @P@_init, @P@_len, @P@_push@BACK@, @P@_pop@BACK@, @P@_resize_copy@FRONT@)
+import std.@RESIZE@ (@P@_resize_with, @P@_resize_put, @P@_resize_finish)
+import std.sequence_resize (ResizeClone, resize_clone_seed, resize_clone_cancel, @P@_resize, @P@_resize_clone_put, @P@_resize_last)
 
-proc fill in seq:@C@ n:word pivot:word ok = err =
-  locals i:word id:word tail:word item:@T@
-  set i 0
-next:
-  lt i n else done
-  set id i
-  @FILL_POSITION@
-build:
-  @FILL_ITEM@
-  @INSERT@
-placed:
-  add i i 1
-  jump next
-discard:
-  drop item
-refused:
-  return err
-done:
-  return ok
-end
+type Seq = @C@<@T@>
+arithmetic wrapping
 
-proc seeded in seq:@C@ target:word stop:word phase:word calls:word ok = err =
-  locals seed:@T@ copy:@T@ edit:ResizeClone<@C@,@T@> view:ref<ResizeClone<@C@,@T@>> original:ref<@T@> left:word more:word tag:word tail:word
-  set tag 60000
-  @SEED@
-  call @P@_resize<@T@> seq target seed edit left else no_space
-next:
-  eq left 0 -> unused nonempty
-nonempty:
-  eq left 1 -> last read
-read:
-  ref.local view edit
-  call resize_clone_seed<@C@,@T@> view original else bad_view
-  @READ_SEED@
-  drop original
-  drop view
-  @CLONE@
-  call @P@_resize_clone_put<@T@> edit copy more else bad_copy
-  set left more
-  drop more
-  jump next
-last:
-  call @P@_resize_last<@T@> edit seq else interrupted
-  set phase 1
-  return ok
-unused:
-  set phase 1
-  jump cancel
-@READ_FAILURE@
-bad_view:
-  drop view
-  jump interrupted
-bad_copy:
-  drop copy
-interrupted:
-  set phase 2
-cancel:
-  call resize_clone_cancel<@C@,@T@> edit seq seed -> settle settle
-settle:
+fn make(tag:word):@T@
+  static if @OWNED@
+    return owner.from(tag, tag ^ 90)?
+  static else
+    return tag
+
+fn fill(edit seq:Seq, n pivot:word)
+  for i in 0..n
+    static if @RING@
+      if i < pivot
+        deque_push_front(edit seq, make(pivot - i - 1)?)?
+        continue
+    @P@_push@BACK@(edit seq, make(i)?)?
+
+fn clone(src:&ResizeClone<Seq,@T@>, stop:word, edit calls:word):@T@
+  using original := resize_clone_seed(src)?
+  static if @OWNED@
+    tag := original[0]
+  static else
+    let tag:word
+    ref.word tag original
+  static if @INTERRUPT@
+    calls += 1
+    guard calls != stop
+    return make(tag + calls)?
+  static else
+    static if @OWNED@
+      return owner.from(tag, original[1])?
+    static else
+      return tag
+
+fn seeded(edit seq:Seq, target stop:word) -> phase count:word
+  if !try invoke make(60000, seed) then return 4, 0
+  if !try invoke @P@_resize(move seq, target, move seed, op, left)
+    drop seed
+    return 3, 0
+  calls := 0
+  while left > 1
+    if !try invoke clone(&op, stop, edit calls, copy) then break
+    if !try invoke @P@_resize_clone_put(edit op, move copy, more)
+      drop copy
+      break
+    left = more
+  if left == 1
+    if try invoke @P@_resize_last(move op, seq) then return 1, calls
+  invoke resize_clone_cancel op seq seed either
   drop seed
-  return ok
-no_space:
-  drop seed
-  set phase 3
-  return ok
-@NO_SEED@
-end
+  if left == 0 then return 1, 0
+  return 2, calls
 
-proc generated in seq:@C@ target:word stop:word phase:word calls:word ok = err =
-  locals growth:@G@ left:word more:word tag:word tail:word item:@T@
-  call @P@_resize_with<@T@> seq target growth left else no_space
-next:
-  eq left 0 -> complete request
-request:
-  add calls calls 1
-  @GENERATE@
-  call @P@_resize_put<@T@> growth item more else bad_item
-  set left more
-  drop more
-  jump next
-complete:
-  set phase 1
-  jump finish
-bad_item:
-  drop item
-interrupted:
-  set phase 2
-finish:
-  call @P@_resize_finish<@T@> growth seq -> done done
-done:
-  return ok
-no_space:
-  set phase 3
-  return ok
-end
+fn generated(edit seq:Seq, target stop:word) -> phase count:word
+  if !try invoke @P@_resize_with(move seq, target, op, left) then return 3, 0
+  calls := 0
+  while left != 0
+    calls += 1
+    static if @INTERRUPT@
+      if calls == stop then break
+    if !try invoke make(50000 + calls, item) then break
+    if !try invoke @P@_resize_put(edit op, move item, more)
+      drop item
+      break
+    left = more
+  invoke @P@_resize_finish op seq either
+  if left == 0 then return 1, calls
+  return 2, calls
 
-proc resizing in seq:@C@ target:word stop:word method:word phase:word calls:word ok = err =
-  @SEED_LOCALS@
-  eq method 0 -> seed generate
-seed:
-  @SEED_CALL@
-generate:
-  call generated seq target stop phase calls -> done refused
-done:
-  return ok
-refused:
-  return err
-end
+# The cost observer measures this worker separately from setup and draining.
+fn resizing(edit seq:Seq, target stop method:word) -> phase calls:word
+  if method == 0
+    static if @REPEAT@
+      if try @P@_resize_copy(edit seq, target, 60000) then return 1, 0
+      return 3, 0
+    static else
+      phase, calls = seeded(edit seq, target, stop)?
+  else
+    phase, calls = generated(edit seq, target, stop)?
 
-pub proc resize_trace in out:mutbytes n:word cap:word pivot:word target:word stop:word method:word result?:word ok = result err =
-  locals seq:@C@ item:@T@ calls:word phase:word length:word index:word offset:word tag:word@DRAIN_LOCALS@
-  @INIT@
-  call fill seq n pivot else discard
-  set calls 0
-  set phase 0
-  call resizing seq target stop method phase calls else discard
-  call @P@_len<@T@> seq length else discard
-  set index length
-drain:
-  eq index 0 -> done take
-take:
-  @TAKE@
-  sub index index 1
-  @TAKE_TAG@
-  drop item
-  shl offset index 3
-  bytes.write out offset u64le tag else discard
-  jump drain
-done:
-  shl result length 32
-  shl offset calls 3
-  or result result offset
-  or result result phase
-  drop seq
-  return ok
-@TAKE_FAILURE@
-discard:
-  drop seq
-refused:
-  return err
-end
+pub fn resize_trace(edit out:mutbytes, n cap pivot target stop method:word):word
+  using seq := @P@_init<@T@>(cap)?
+  fill(edit seq, n, pivot)?
+  phase, calls := resizing(edit seq, target, stop, method)?
+  length := @P@_len(&seq)?
+  index := length
+  while index != 0
+    using item := @P@_pop@BACK@(edit seq)?
+    index -= 1
+    static if @OWNED@
+      tag := item[0]
+      static if !@INTERRUPT@
+        guard (item[1] ^ tag) == 90
+    static else
+      tag := item
+    offset := index << 3
+    bytes.write out offset u64le tag ?
+  return length << 32 | calls << 3 | phase
