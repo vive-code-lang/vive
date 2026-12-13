@@ -91,6 +91,8 @@ def Selection.sameMember (s : Selection) (owner : String) : Bool :=
 
 structure ImportScope where
   qualifiers : Symbols := {}
+  labels : Symbols := {}
+  sites : Array (String × Nat) := #[]
   selected : Array Selection := #[]
   deriving Inhabited
 
@@ -102,15 +104,18 @@ structure ImportPlan where
   deriving Inhabited
 
 def ImportPlan.add (plan : ImportPlan) (file owner : String)
-    (imports : Array (FileImport × String)) : Except String ImportPlan := do
+    (imports : Array (FileImport × String)) (route : FileImport → String → String × String) :
+    Except String ImportPlan := do
   let mut scope : ImportScope := {}
   let mut forwarding := plan.forwarding
   let mut taken : Std.HashSet String := {}
-  for (row,source) in imports do
+  for (row,dep) in imports do
     let some alias := row.alias | continue
+    let (source,label) := route row dep
     let site := importSite file row.line
     if scope.qualifiers[alias]?.any (· != source) then throw s!"{site}: duplicate import qualifier '{alias}'"
-    scope := {scope with qualifiers := scope.qualifiers.insert alias source}
+    scope := {scope with qualifiers := scope.qualifiers.insert alias source,
+                         labels := scope.labels.insert alias label, sites := scope.sites.push (alias,row.line)}
     for (name,local_) in row.selected do
       let (used,next) := taken.containsThenInsert local_
       taken := next
@@ -178,5 +183,9 @@ def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : 
         let name := group ++ "_" ++ member
         if lexical.procedures[name]? != exported.procedures[name]? then
           throw s!"{file}: '{name}' conflicts with interface member '{group}.{member}'"
+
+  for (alias,line) in scope.sites do
+    if lexical.protocols.contains alias || lexical.nominals[alias]?.any (!descriptor ·) then
+      throw s!"{importSite file line}: qualifier '{alias}' names a type or interface. Rename the qualifier with 'as'."
 
 end Vive.Source

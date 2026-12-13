@@ -7,6 +7,30 @@ namespace ViveProofs.CoreSyntax.Import
 open Vive.Source
 open Vive.Core.Result (bind_ok each forIn_inv)
 
+/-- A file qualifier cannot capture an interface or value type. A wire
+    descriptor may have the same name. -/
+theorem checked_qualifiers (scope : ImportScope)
+    (ok : scope.check units file owner shared own lexical descriptor = .ok ()) :
+    ∀ site ∈ scope.sites.toList,
+      lexical.protocols.contains site.1 = false ∧
+      ∀ id, lexical.nominals[site.1]? = some id → descriptor id = true := by
+  unfold ImportScope.check at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  dsimp only at ok
+  split at ok <;> obtain ⟨_,_,ok⟩ := bind_ok ok
+  all_goals
+    try simp only [pure_bind] at ok
+    obtain ⟨_,read,_⟩ := bind_ok ok
+    rw [← Array.forIn_toList] at read
+    refine each read ?_
+    intro site prev ack ok
+    split at ok
+    · contradiction
+    rename_i clean
+    simp at clean
+    cases ok
+    exact ⟨⟨_,rfl⟩,clean.1,fun id hit => by simpa [hit] using clean.2⟩
+
 /-- Selection checks the published identity at each local worker name.
     The empty suffix covers a direct selection. The others cover interfaces. -/
 theorem checked_procedures (scope : ImportScope)

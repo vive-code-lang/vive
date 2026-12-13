@@ -98,8 +98,10 @@ def Files.planImports (files : Files) : Except String ImportPlan := do
     for (row,dep) in imports do
       if !row.relative && (files.preambles[dep]?.bind (·.owner?)).any (· != row.name) then
         throw s!"{importSite file row.line}: expected module '{row.name}'"
-    let deps := imports.map fun (row,dep) => (row,files.owner dep)
-    plan ← plan.add file (files.owner file) deps
+    plan ← plan.add file (files.owner file) imports fun row dep =>
+      let label := if files.moduleExports.contains dep then row.label
+        else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
+      (files.owner dep,label)
   plan.order
 
 /-- A re-export can name a transparent alias without exporting its target.
@@ -177,7 +179,7 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
   -- index so other files can distinguish those names from their own.
   let entry := if files.owners.isEmpty then files.texts.head?.map Prod.fst else none
   let entryTypes := entry.elim {} fun path => (declarations.getD path {}).nominals
-  for (file,src) in files.texts do
+  for (file,_) in files.texts do
     let owner := files.owner file
     let (public_,shared,initial) := scopes.get owner
     let own := declarations.getD file {}
@@ -185,18 +187,9 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
     let lexical := (scope.bind units initial).merge own
     if let some calls := complete then
       scope.check units file owner shared own lexical fun key => (calls.byteDeclaration? key).isSome
-    let mut imports : Symbols := {}
-    for (row,dep) in files.importsAt file src do
-      let some alias := row.alias | continue
-      if let some calls := complete then
-        if lexical.protocols.contains alias || lexical.nominals[alias]?.any (fun k => (calls.byteDeclaration? k).isNone) then
-          throw s!"{importSite file row.line}: qualifier '{alias}' names a type or interface. Rename the qualifier with 'as'."
-      let label := if files.moduleExports.contains dep then row.label
-        else relativeImport dep ((System.FilePath.mk file).parent.getD ".")
-      imports := imports.insert alias label
     let bindings := FileExports.overlay (FileExports.overlay lexical.nominals lexical.codes) lexical.tables
     let types : Surface.Frame.TypeNames := {bindings, entryTypes := if entry == some file then {} else entryTypes}
-    names := names.insert file ({toFileExports := {lexical with imports},types,own,published := published.getD file {}} : FileNames)
+    names := names.insert file ({toFileExports := {lexical with imports := scope.labels},types,own,published := published.getD file {}} : FileNames)
     exports := exports.insert file public_
     if files.owners.contains file then moduleExports := moduleExports.insert owner public_
   return {files with names,exports,moduleExports}
