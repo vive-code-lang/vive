@@ -89,25 +89,32 @@ pub fn observe(n:word):word
     assert (hit.ok, hit.refused, hit.out_old, hit.out_next) == (True, False, 10, 0)
 
 
-def qualified_sum(tmp):
+def qualified_variant(tmp):
     p = tmp / 'choices'
     p.mkdir()
     (p/'vive.toml').write_text('[package]\nlanguage="1"\nname="choices"\nversion="1"\n'
-        '[[module]]\nname="remote"\nsurface=["remote.vive"]\n'
-        '[[module]]\nname="client"\nsurface=["client.vive"]\n')
-    (p/'remote.vive').write_text('module remote; pub domain N=0..9; '
-        'pub sum Pick { Pick(N), Fresh(N) } pub Fresh(n:N) -> N => 1;')
+        '[[module]]\nname="remote"\nsources=["remote.vive"]\n'
+        '[[module]]\nname="client"\nsources=["client.vive"]\n')
+    (p/'remote.vive').write_text("""pub domain N = 0..=9
+pub variant Pick = Pick n:N | Fresh n:N derive copy forget
+pub fn Fresh(n:N):N => 1
+""")
     client = p/'client.vive'
-    body = ('module client; import remote as r; '
-            'pub run(n:r.N) -> r.N => match r.Pick.Fresh(n) { '
-            'Pick(_) => 0; Fresh(x) => x + r.Fresh(x); };')
+    body = """import remote as r
+pub fn run(n:r.N):r.N
+  pick := r.Pick.Fresh(n)
+  match pick
+    Pick(_) => return 0
+    Fresh(x) => return x + r.Fresh(x)?
+"""
     client.write_text(body)
     cache = tmp/'choices-cache'
     assert invoke(p, cache, 'run', '--entry', 'client.run', '--inputs', '7')['result'] == 8
-    for spelling, reason in [('remote.Pick.Fresh', 'not imported'), ('r.Pick', 'unknown function'),
-                             ('r.Pick.Missing', 'unknown alternative r.Pick.Missing')]:
+    for spelling in ('remote.Pick.Fresh', 'r.Pick'):
         client.write_text(body.replace('r.Pick.Fresh', spelling))
-        invoke(p, cache, 'check', error=reason)
+        invoke(p, cache, 'check', error=f"unexpected qualified name '{spelling}'")
+    client.write_text(body.replace('r.Pick.Fresh', 'r.Pick.Missing'))
+    invoke(p, cache, 'check', error="unknown r.Pick alternative 'Missing'")
 
 
 def package_recursion(tmp):
@@ -120,16 +127,15 @@ version="1"
 [[module]]
 name="count"
 interface="interface.vive"
-core=["step.vive"]
-surface=["count.vive"]
+sources=["step.vive", "count.vive"]
 [exports]
 "count.countdown"="vive_count"
 """)
     (project / 'interface.vive').write_text(
-        'module count; pub domain Word=0..18446744073709551615; step(n:Word)->Word; pub countdown(n:Word)->Word;')
+        'fn step(n:word):word\npub fn countdown(n:word):word\n')
     (project / 'step.vive').write_text('implements step in n result?\n  call countdown n result ?\n  return ok\nend\n')
     (project / 'count.vive').write_text(
-        'module count; implements countdown(n) { if n == 0 { return 0; } return step(n - 1) + 2; }')
+        'implements countdown(n)\n  if n == 0 return 0\n  return step(n - 1)? + 2\n')
     cache = tmp / 'count-cache'
     assert invoke(project, cache, 'run', '--entry', 'count.countdown', '--inputs', '13') == {
         'status': 'ok', 'result': 26}
@@ -148,17 +154,17 @@ def package_spawn_permission(tmp):
     project = tmp / 'parallel'
     project.mkdir()
     (project / 'vive.toml').write_text('[package]\nlanguage="1"\nname="parallel"\nversion="1"\n'
-        '[[module]]\nname="workers"\ninterface="api.vive"\ncore=["body.vive"]\n')
+        '[[module]]\nname="workers"\ninterface="api.vive"\nsources=["body.vive"]\n')
     interface = project / 'api.vive'
-    interface.write_text('module workers; pub domain W = 0..18446744073709551615; pub run(x:W) -> W !{spawn};')
+    interface.write_text('pub fn run(x:word):word !{spawn}\n')
     (project / 'body.vive').write_text(
-        'proc idle in - ok - err -\n  return ok\nend\n'
+        'fn idle()\n  return\n'
         'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
         'done:\n  set y x\n  return ok\nend\n')
     cache = tmp / 'parallel-cache'
     invoke(project, cache, 'check')
     interface.write_text(interface.read_text().replace(' !{spawn}', ''))
-    invoke(project, cache, 'check', error='requires a spawn effect')
+    invoke(project, cache, 'check', error='requires !{spawn}')
 
 
 def package_framed_peer(tmp):
@@ -166,12 +172,12 @@ def package_framed_peer(tmp):
     project = tmp / 'physical'
     project.mkdir()
     (project / 'vive.toml').write_text('[package]\nlanguage="1"\nname="physical"\nversion="1"\n'
-        '[[module]]\nname="math"\ncore=["math.vive"]\n[exports]\n"math.inc"="vive_inc"\n')
+        '[[module]]\nname="math"\nsources=["math.vive"]\n[exports]\n"math.inc"="vive_inc"\n')
     (project / 'math.vive').write_text(
-        'proc identity in val x:word result?:word ok = result err =\n'
+        'fn identity(x:word):word = core(result)\n'
         '  set result x\n  return ok\nend\n'
         'pub fn inc(x:word):word\n'
-        '  invoke identity(x, y)?\n  return y + 1\n')
+        '  return identity(x)? + 1\n')
     assert invoke(project, tmp/'physical-cache', 'run', '--entry', 'math.inc', '--inputs', '41') == {
         'status':'ok','result':42}
 
@@ -180,50 +186,43 @@ def package_generated_peer(tmp):
     project = tmp / 'generated'
     project.mkdir()
     (project/'vive.toml').write_text('[package]\nlanguage="1"\nname="neighbors"\nversion="1"\n'
-        '[[module]]\nname="math"\ncore=["ops.vive"]\n'
-        '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
+        '[[module]]\nname="math"\nsources=["ops.vive"]\n'
+        '[[module]]\nname="user"\nsources=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
     provider = project/'family.vive'
     provider.write_text("""arithmetic wrapping
-static table Offsets
-  left delta, right 7
-family Pair(name, step)
-  places: word
-  fn {name}_pair(?second, x, ?first) -> first second
+pub static table Offsets
+  left 1, right 7
+pub family Pair(name, step, minimum)
+  pub fn {name}_pair(x:word) -> first second:word
     first = x
-    second = x + step
-family Series(prefix, offsets=[(first, 7)], delta=4)
-  places: word
+    second = x + max(step, minimum)
+pub family Series(prefix, offsets=[(first, 7)], minimum=1, delta=4)
   static for pos delta in offsets
-    fn {prefix}_{pos} x => x + delta
-  fn {prefix}_base x => x + delta
+    pub fn {prefix}_{pos}(x:word):word => x + max(delta, minimum)
+  pub fn {prefix}_base(x:word):word => x + delta
 """)
-    (project/'ops.vive').write_text("""import family.vive
+    (project/'ops.vive').write_text("""import family (Pair, Series, Offsets)
 namespace lane
-static for side delta in [next 1, skip 2]
-  /*
-  instantiate Hidden()
-  */
-  static for pos step in Offsets
-    instantiate Pair({side}_{pos}, step)
-  instantiate Series(side, Offsets, delta)
-instantiate Series(fixed)
+  static for side delta in [next 1, skip 2]
+    /*
+    instantiate Hidden()
+    */
+    static for pos step in Offsets
+      instantiate Pair({side}_{pos}, step, delta)
+    instantiate Series(side, Offsets, delta)
+  instantiate Series(fixed)
 """)
     user = project/'user.vive'
-    user.write_text("""import math as m
-calls m.lane_next: left_pair left
-codes Keyword
-import math
-implements
-end
-places: word
-fn score(x) -> out
+    user.write_text("""import math as m (lane_next_left_pair as left_pair, lane_next_left as left)
+codes Keyword = import math implements
+pub fn score(x:word) -> out:word
   /*
 implements score in x out?
   */
   implements := Keyword::implements
   guard implements == 2
-  a, b = left_pair(x)?
-  first, second = m.lane_skip_left_pair(18446744073709551615)?
+  a, b := left_pair(x)?
+  first, second := m.lane_skip_left_pair(18446744073709551615)?
   guard left(x)? == b
   guard m.lane_skip_left(18446744073709551615)? == second
   guard m.lane_fixed_first(0)? == 7, m.lane_fixed_base(0)? == 4
@@ -235,33 +234,32 @@ implements score in x out?
 
     assert score() == {'status': 'ok', 'result': 34}
     original = provider.read_text()
-    provider.write_text(original.replace('left delta', 'left 2'))
+    provider.write_text(original.replace('left 1', 'left 2'))
     assert score() == {'status': 'ok', 'result': 35}
     provider.write_text(original)
-    user.write_text(user.read_text().replace('calls m.lane_next:', 'calls m.lane_skip:'))
+    user.write_text(user.read_text().replace('lane_next_left', 'lane_skip_left'))
     assert score() == {'status': 'ok', 'result': 35}
 
 
 def signed_domain_calls(tmp):
-    """Each branch proves one interval of the sign-extended input word."""
+    """A checked nominal conversion accepts both intervals of sign-extended words."""
     p = tmp / 'signed'
     p.mkdir()
     (p / 'vive.toml').write_text('[package]\nlanguage="1"\nname="pair"\nversion="1"\n'
-        '[[module]]\nname="units"\nsurface=["units.vive"]\n'
-        '[[module]]\nname="reader"\ncore=["body.vive"]\n')
-    (p / 'units.vive').write_text("module units; pub domain Item = -8..7; pub id(x:Item) -> Item => x;")
+        '[[module]]\nname="units"\nsources=["units.vive"]\n'
+        '[[module]]\nname="reader"\nsources=["body.vive"]\n')
+    (p / 'units.vive').write_text("pub domain Item = -8..=7\npub fn id(x:Item):Item => x\n")
     body = p / 'body.vive'
-    header = 'import units as m\nfn send(x:word) -> word\n'
+    header = 'import units as m\npub fn send(x:word):m.Item\n'
     high = 2**64 - 8
     body.write_text(header + '  return m.id(x)?\n')
-    invoke(p, tmp / 'cache', 'check', error=f'0..7 or {high}..word.max')
-    body.write_text(header + '  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?\n  guard x <= 7\n  return m.id(x)?\n')
-    for x in (7, 8, high - 1, high):
+    invoke(p, tmp / 'cache', 'check', error='expected pair@1/units.Item, found word')
+    body.write_text(header + '  return m.id(m.Item(i64.from_bits(x))?)?\n')
+    for x, expected in ((7, 7), (8, None), (high - 1, None), (high, -8)):
         result = invoke(p, tmp / 'cache', 'run', '--entry', 'reader.send', '--inputs', str(x))
-        ok = x in (7, high)
-        assert result['status'] == ('ok' if ok else 'err') and result['result'] == (x if ok else None)
+        assert result == {'status': 'err' if expected is None else 'ok', 'result': expected}
 
 
 if __name__ == "__main__":
-    run(renamed_edit, qualified_sum, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
+    run(renamed_edit, qualified_variant, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
         signed_domain_calls)

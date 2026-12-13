@@ -3,7 +3,7 @@ import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
-import Vive.Surface.Driver.Values
+import Vive.Compiler.HostCall.Typed
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Driver.ScalarMain
@@ -258,7 +258,7 @@ private def Input.caller (i : Input) (name : String) (inputs : Except String (Ar
   let physical := i.physical.get
   let root ← entryDecl physical.root name
   let values ← entryInput root inputs
-  let abi ← entryInput root (Compiler.HostCall.prepare i.checked name (values.toList.map frameInputText))
+  let abi ← entryInput root (Compiler.HostCall.prepareWith i.checked name values.toList Compiler.HostCall.Argument.ofJson)
   let d := (← i.checked.entry name).decl
   let main ← entryInput root (scalarMain root.header d abi)
   let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
@@ -285,8 +285,9 @@ private def graph (i : Input) : IO Json := do
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let decl ← entryDecl i.root entry
   let args ← entryInput decl (requestInputs r)
-  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
-  return frameObservation (← abi.reference i.checked entry)
+  let host ← Compiler.HostCall.prepareTyped i.checked entry
+  let bound ← entryInput decl (Compiler.HostCall.bindTyped host args)
+  Compiler.HostCall.runTyped host bound
 
 /-- Physical projection preserves declaration positions. Each bundle worker
     forwards the physical frame and describes its authored counterpart. -/

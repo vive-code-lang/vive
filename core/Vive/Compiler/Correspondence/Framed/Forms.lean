@@ -87,11 +87,6 @@ def CompleteSites (body : List Flow) (p : Program) : Prop :=
   (scopeAt body p.scopePath).map (written p.origin) =
     some (p.ranges.map RangeSite.header, p.exits.map ReturnSite.header) ∧ HasOrigin body p
 
-local instance : DecidableEq Surface.Site := fun x y => by
-  cases x; cases y
-  simp only [Surface.Site.mk.injEq]
-  infer_instance
-
 local instance : DecidableEq Surface.Token := fun x y => by
   cases x; cases y
   simp only [Surface.Token.mk.injEq]

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 
 namespace Vive.Compiler
 
@@ -19,9 +20,14 @@ def CommandSource.load (file : System.FilePath) (choices : Source.Implementation
     IO Core.Checked := do
   Compiler.load (← Surface.ModuleGraph.entryPath file) (choices := choices)
 
-def CommandSource.query (path : String) (render : Core.Checked → Frontend.Result String) : IO UInt32 := do
+def CommandSource.query (path : String)
+    (render : Core.Checked → (String → Core.Result String) → Core.Result String) : IO UInt32 := do
   try
-    IO.println (← IO.ofExcept (render (← CommandSource.load path)))
+    let input ← CommandSource.capture path
+    let graph ← IO.ofExcept (fromFiles input.files)
+    let file := input.files.texts.head!.1
+    IO.println (← IO.ofExcept (render graph (fun name => Entries.inFile graph file name
+      (Entries.published input.files file))))
     return 0
   catch err => IO.eprintln (toString err); return 1
 

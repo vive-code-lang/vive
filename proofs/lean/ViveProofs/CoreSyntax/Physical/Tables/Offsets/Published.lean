@@ -25,7 +25,7 @@ theorem title_form (valid : Name n) : HeaderForm (title d n w).words n w := by
   · exact .inr rfl
 
 private theorem first (src : Has d n wd idx iw) (ok : Vive.Source.Blocks.finishBlock m d = .ok unit) :
-    primary d n wd ∈ unit.declarations.toList := by
+    primary d n wd idx iw ∈ unit.declarations.toList := by
   unfold Vive.Source.Blocks.finishBlock at ok
   rw [src.arguments] at ok
   obtain ⟨_,_,made⟩ := Header.bind_iff.mp ok
@@ -38,7 +38,7 @@ def made (path : String) (d : Declaration) (n : String) (wd : WordWidth) (vals :
 def Published (path : String) (d : Declaration) (n : String) (wd : WordWidth) (idx : String) (iw : WordWidth)
     (procs : List Vive.Core.Proc) :=
   ∃ xs, Payload wd d xs ∧ FitsIndex iw xs ∧
-    made path (primary d n wd) n wd xs.flatten ∈ procs ∧
+    made path (primary d n wd idx iw) n wd xs.flatten ∈ procs ∧
     made path (index d idx iw xs) idx iw (encoded xs) ∈ procs
 
 theorem published (h : Has d name wd idx iw) (plain : d.procedure = none)
@@ -46,7 +46,7 @@ theorem published (h : Has d name wd idx iw) (plain : d.procedure = none)
     (mem : unit ∈ ms) (retained : ∀ x ∈ z.declarations.toList, x ∈ unit.declarations.toList) :
     Published (unit.file.getD "") d name wd idx iw out.program.procs := by
   let path := unit.file.getD ""
-  let a := primary d name wd
+  let a := primary d name wd idx iw
   have header : HeaderForm a.header.words name wd := title_form h.2.1
   obtain ⟨p,m,found⟩ := linked accepted mem (retained _ (first h finish)) plain header.head
   obtain ⟨data,read,e⟩ := typed found header

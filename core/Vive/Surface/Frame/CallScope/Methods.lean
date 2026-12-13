@@ -54,12 +54,17 @@ private def inherentTarget? (s : Callables) (name method : String) : Option Stri
   guard (c.frame.member.isNone && (s.typeOrigins.getD name []).any (·.file == c.modulePath))
   return target
 
-/-- An explicit selection fixes the meaning of a method for the whole file.
-    Otherwise resolve the receiver once, through aliases and its borrow. -/
-def methodTarget? (s : Callables) (ty method : String) : Option String := do
+/-- A template literal keeps its defining module even when the caller
+    supplies the receiver. A supplied method name uses its own scope. -/
+private def selectedMethod? (s : Callables) (site : Site) (stem : String) : Option String :=
+  match s.module? site with
+  | some file => s.methodAt? file stem
+  | none => s.methods[stem]?.map fun (n,_) => (s.memberTarget? n).getD n
+
+def methodTarget? (s : Callables) (site : Site) (ty method : String) : Option String := do
   let stem := Source.Targets.name method
-  let target ← match s.methods[stem]? with
-    | some (n,_) => some ((s.memberTarget? n).getD n)
+  let target ← match s.selectedMethod? site stem with
+    | some target => some target
     | none => do
       let .named name _ := (← s.storageType? ty).referent | none
       s.associated.bound[(name,stem)]? <|> s.inherentTarget? name stem
@@ -84,12 +89,12 @@ private def missingMethod (s : Callables) (ty stem : String) : String := Id.run 
   return s!"{reason} Select a declaration with 'methods' or pass the receiver to the function directly."
 
 def requireMethod (s : Callables) (path : String) (site : Site) (ty method : String) : Except String String :=
-  match s.methodTarget? ty method with
+  match s.methodTarget? site ty method with
   | some target => pure target
   | none => failAt path site "S_CALL" (s.missingMethod ty (Source.Targets.name method))
 
-def writesBytes (s : Callables) (ty method : String) : Bool :=
-  method == "write" && !s.methods.contains method && s.storageType? ty == some .mutbytes
+def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
+  method == "write" && s.storageType? ty == some .mutbytes && (s.selectedMethod? site method).isNone
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
@@ -109,8 +114,8 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let some ty ←
     if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named
     | return none
-  if s.writesBytes ty method then return none
-  let target ← liftM <| s.requireMethod cursor.path t.toSite ty method
+  if s.writesBytes t.selectorSite ty method then return none
+  let target ← liftM <| s.requireMethod cursor.path t.selectorSite ty method
   return some (⟨place,ty⟩,target)
 
 end Vive.Surface.Frame.Callables

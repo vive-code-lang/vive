@@ -176,6 +176,9 @@ one identity. `pub import low (Cell as Row)` gives callers of this
 file access to `Row` with the original layout, permissions and public
 inherent methods. Only the module declaring the type can supply those
 methods. Explicit receiver selections still apply in the caller.
+For the import scope, [`stable_type` and `exact_type`](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
+show that a unique short selection binds the provider's nominal identity
+and that changes to unrelated exports leave its lookup unchanged.
 
 Physical procedures use the same names. After `import schema as s (Row as Item)`,
 `rows:slice.Item` and `row:s.Row` use the same host record. A selector such as
@@ -197,6 +200,12 @@ A protocol import such as `import std.channel` enables that library's
 instructions in the declaring file. It grants no initial protocol state
 to a caller. Protocol imports precede declarations.
 [Import reader](../Vive/Source/Imports.lean) · [Export table](../Vive/Source/Exports.lean)
+
+The [source import proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Group.lean)
+describes each qualifier, selection and re-export across continuation lines.
+The [discovery proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Discover.lean)
+locates every file dependency in a visible declaration and proves that
+their line numbers are nondecreasing.
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -320,7 +329,7 @@ enclosing assignment. Edits to the call’s inputs remain visible.
 
 #### Floating point and BF16 conversion
 
-In typed storage, `proc name<T:float>` declares an ordinary private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
+A declaration such as `fn biquad_mix<T:float>` defines a private procedure with one type parameter ranging over exactly `f32` and `f64`. Core substitutes each precision into its formals, locals and call type arguments, including nested storage types. Both concrete bodies must pass the ordinary instruction, exit and ownership checks even when neither is called. Within its defining module, a call selects one precision directly or forwards the parameter of another such family. Each native export lowers the bodies reachable from its concrete entry. [Finite float example](../bench/declarations/finite-float.vive)
 
 Import [std.bfloat16](../std/bfloat16.vive) as `bf` to convert word encodings.
 `bf.widen_bits` places the low 16 bits in the high half of a binary32
@@ -2685,21 +2694,7 @@ separately checks contextual Result constructors and defining-module scalar
 calls. This frontend correction preserves the same Core operations and ABI;
 Core admission alone cannot detect a well-typed call to the wrong lexical helper.
 
-Surface's [S-MODULE-002](../../surface/spec/SPEC.md#s-module-002) additionally
-resolves public nominal sums with closed scalar payloads. Their declaration-order
-tag and maximum-payload word transport reuse the existing named-outcome ABI;
-inactive payload words are zero and traps publish no result. Both emitters still
-submit complete generated Core to admission. Nominal identity, constructor
-context and public API closure remain frontend obligations. The
-[named-module evidence](../../docs/spec/results/surface-module-outcomes.json)
-records finite Reference/native output and refused/mutated controls. Public
-outcome inputs, nested payloads and borrowed connectors remain outside this
-Surface profile. Private resource composition has the S-MODULE-003 boundary below.
-The [definite-context inference repair](../../docs/spec/results/surface-inference-contexts.json)
-restores valid helper calls inside expressions and different-outcome bindings.
-It changes neither these Core contracts nor the reviewed source inventory.
-Later [isolated assignment holdouts](../../docs/spec/results/surface-inference-assignment.json)
-retain that boundary; assignment-context discovery remains a Surface obligation.
+An [imported variant](../../surface/spec/SPEC.md#s-module-002) keeps its declaring type and case order. The selected case determines which fields are initialized. A C caller must use the tag to select the active fields. A [word adapter](../../surface/tests/fixtures/match_results.vive) can map a stored tag and payload into fixed scalar outputs and explicitly fill unused positions. That mapping belongs to the adapter. Refusal leaves fresh pointer outputs untouched.
 
 Surface's [S-MODULE-003](../../surface/spec/SPEC.md#s-module-003) admits private
 resource bindings behind public scalar/copyable wrappers, using one explicitly

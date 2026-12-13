@@ -131,8 +131,8 @@ private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Un
   iteration again done_ do
     condition test next done_
     mark site next
-    body
-  goto site again
+    scopedBody body
+  if ← fallsThrough then goto site again
   mark site done_
 
 private def retry (site : Site) (body : Read Unit) : Read Unit := do

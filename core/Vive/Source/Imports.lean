@@ -39,38 +39,53 @@ def label (d : FileImport) :=
 
 open Surface hiding Cursor
 
-private def selection : Parse (String × String) := do
+def selection : Parse (String × String) := do
   let key ← identifier
   let local_ ← if ← accept "as" then identifier else pure key
   if Frame.Callable.primitiveConversion local_.text then
     syntaxError local_ s!"'{local_.text}' names a primitive numeric conversion. Choose another import name."
   return (key.text,local_.text)
 
-private def item (kind : ImportKind) : Parse FileImport := do
+def filePath : Parse String := do
+  let head ← take
+  let .ok path := PathLiteral.quoted head.text | syntaxError head "expected a quoted file path"
+  unless (System.FilePath.mk path).isRelative && path.endsWith ".vive" do
+    syntaxError head "expected a relative .vive file path"
+  return path
+
+def moduleName : Parse String := do
+  referenceFields (← identifier).text
+
+def defaultAlias (d : FileImport) :=
+  if d.relative then (System.FilePath.mk d.name).fileStem.getD "" else Identifier.short d.name
+
+def qualifier (head : Token) (dep : FileImport) : Parse String := do
+  let alias ← if ← accept "as" then pure (← identifier).text else pure dep.defaultAlias
+  match qualifierError? alias with
+  | some reason => syntaxError head reason
+  | none => pure alias
+
+def members : Parse (Array (String × String)) := do
+  unless ← accept "(" do return #[]
+  let names ← Parser.commaList selection
+  expect ")"
+  return names
+
+def binding (head : Token) (dep : FileImport) : Parse FileImport := do
+  if dep.protocol?.isSome then
+    if dep.public_ then syntaxError head "a protocol belongs to the importing file" else pure dep
+  else
+    let alias ← qualifier head dep
+    let selected ← members
+    if dep.public_ && selected.isEmpty then syntaxError head "list the names to re-export in parentheses"
+    else pure {dep with alias := some alias,selected}
+
+def item (kind : ImportKind) : Parse FileImport := do
   let head ← peek
   let relative := head.text.startsWith "\""
-  let name ← if relative then do
-    discard take
-    let .ok path := PathLiteral.quoted head.text | syntaxError head "expected a quoted file path"
-    unless (System.FilePath.mk path).isRelative && path.endsWith ".vive" do
-      syntaxError head "expected a relative .vive file path"
-    pure path
-  else referenceFields (← identifier).text
+  let name ← if relative then filePath else moduleName
   let dep : FileImport := {name,alias := none,line := head.line,kind,relative}
-  if dep.protocol?.isSome then
-    if dep.public_ then syntaxError head "a protocol belongs to the importing file"
-    return dep
-  let alias ← if ← accept "as" then pure (← identifier).text
-    else if relative then pure ((System.FilePath.mk name).fileStem.getD "")
-    else pure (Identifier.short name)
-  if let some reason := qualifierError? alias then syntaxError head reason
-  let selected ← if ← accept "(" then do
-    let members ← Parser.commaList selection
-    expect ")"
-    pure members
-  else pure #[]
-  if dep.public_ && selected.isEmpty then syntaxError head "list the names to re-export in parentheses"
-  return {dep with alias := some alias,selected}
+  binding head dep
 
 def declaration : Parse (Array FileImport) := do
   let public_ ← accept "pub"
@@ -102,7 +117,7 @@ decreasing_by all_goals have := i.property; omega
 
 def moduleDeclaration : Parse String := do
   expect "module"
-  let name ← referenceFields (← identifier).text
+  let name ← moduleName
   expect "<eof>"
   return name
 
@@ -129,22 +144,24 @@ structure ImportHeader where
   items : Array FileImport := #[]
   deriving Inhabited
 
+def ImportHeader.step (path : String) (hidden : Std.HashSet Nat) (row : Rows.Row)
+    (state : Rows.Section × ImportHeader) : Except String ((Rows.Section × ImportHeader) × Rows.Extent) := do
+  if hidden.contains row.number then return (state, {})
+  let (next,decl) := state.1.advance row.slice
+  let info := state.2
+  unless decl do return ((next,info),{})
+  if RowHead.begins row.slice ["module"] then
+    let (owner,extent) ← FileImport.moduleRow path row
+    if info.owner?.isSome then throw s!"{path}:{row.number}: duplicate module name"
+    return ((next,{info with owner? := some owner}),extent)
+  if fileGroupDirective row.slice then
+    let (items,extent) ← FileImport.readRow path row
+    let deps := items.filter (·.protocol?.isNone)
+    return ((next,{info with items := info.items ++ deps}),extent)
+  return ((next,info),{})
+
 def ImportHeader.read (path source : String) : Except String ImportHeader := do
-  let hidden := Comments.hidden source
-  let step := fun (row : Rows.Row) (state : Rows.Section × ImportHeader) => do
-    if hidden.contains row.number then return (state, {})
-    let (next,decl) := state.1.advance row.slice
-    let info := state.2
-    unless decl do return ((next,info),{})
-    if RowHead.begins row.slice ["module"] then
-      let (owner,extent) ← FileImport.moduleRow path row
-      if info.owner?.isSome then throw s!"{path}:{row.number}: duplicate module name"
-      return ((next,{info with owner? := some owner}),extent)
-    if fileGroupDirective row.slice then
-      let (items,extent) ← FileImport.readRow path row
-      let deps := items.filter (·.protocol?.isNone)
-      return ((next,{info with items := info.items ++ deps}),extent)
-    return ((next,info),{})
+  let step := ImportHeader.step path (Comments.hidden source)
   return (← Rows.foldM source step {} (.declarations,{})).2
 
 def fileImports (source : String) (unit : Option Module) : Array FileImport :=

@@ -9,13 +9,6 @@ namespace ViveProofs.CoreSyntax.Linked
 open Vive.Source (Module Declaration Procedure statement)
 open Vive.Core (Proc Line)
 open Vive.Frontend (Vocabulary Inputs SourceDeclarations declarations locatedLine)
-open Header (bind_iff)
-
-def Compiled (modules : List Module) (out : SourceDeclarations) :=
-  ∃ prepared files scope, Vive.Frontend.Layouts.resolve modules = .ok prepared ∧ Plan prepared files scope out
-
-theorem declarations_iff : declarations modules = .ok out ↔ Compiled modules out := by
-  simp only [declarations,bind_iff,parseLinked_iff,Compiled,exists_and_left]
 
 /-- A module and declaration prior to layout elaboration supply
     this typed worker, with a one-to-one body row correspondence. -/

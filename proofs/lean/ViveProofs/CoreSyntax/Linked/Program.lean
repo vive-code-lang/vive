@@ -7,10 +7,10 @@ import ViveProofs.CoreSyntax.Linked.Traverse
     of the complete linked module set. A map family can yield
     several procedures. Each other raw declaration yields one. -/
 namespace ViveProofs.CoreSyntax.Linked
-open Vive.Core (Proc)
+open Vive.Core (Proc problemAt)
 open Vive.Core.Syntax (RawProc)
 open Vive.Source (Module Declaration)
-open Vive.Frontend (Inputs Vocabulary SourceDeclarations parseInputs parseModule vocabulary procedure parseLinked readBindings)
+open Vive.Frontend (Inputs Vocabulary SourceDeclarations declarations parseInputs parseModule vocabulary procedure parseLinked readBindings)
 open Header (bind_iff)
 
 structure Plan (modules : List Module) (files : List Inputs) (scope : Vocabulary) (out : SourceDeclarations) : Prop where
@@ -80,5 +80,14 @@ theorem Plan.each (h : Plan modules files scope out) (source : m ∈ modules) (d
   rw [←(inventory input).1] at hit
   obtain ⟨p,run⟩ := (mapped _ _ next).1 _ ((raw_member input).mpr ⟨d,decl,hit⟩)
   exact ⟨f,input,p,h.members.mpr ⟨m,source,f,input,d,decl,root,hit,run⟩,run⟩
+
+def Compiled (modules : List Module) (out : SourceDeclarations) :=
+  ∃ prepared files scope, Vive.Frontend.Layouts.resolve modules = .ok prepared ∧ Plan prepared files scope out
+
+theorem declarations_iff : declarations modules = .ok out ↔ Compiled modules out := by
+  simp only [declarations,bind_iff,parseLinked_iff,Compiled,exists_and_left]
+
+@[simp] theorem problem_iff : problemAt loc run = .ok x ↔ run = .ok x := by
+  cases run <;> simp [problemAt,Except.mapError]
 
 end ViveProofs.CoreSyntax.Linked

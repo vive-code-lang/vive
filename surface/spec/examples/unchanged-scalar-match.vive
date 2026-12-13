@@ -1,35 +1,15 @@
-module finalizer_owned_results;
-pub domain Gate = 0..1;
-pub domain Done = 0..0;
-pub domain Code = 0..63;
-domain Payload = 0..7;
-domain Tiny = 0..0;
-resource R using good_stop;
-acquire()->Result[R,Code] = acquire;
-good_stop(take owner:R)->Result[Done,Code] = good_stop;
-repack(take owner:R)->Result[R,Code] = repack_ok;
-pub run(gate:Gate)->Result[Done,Code] {
-  match acquire() {
-    Err(code) => { return Err(code); }
-    Ok(held) => {
-      checked:Tiny := match scalar_probe(gate) {
-        Ok(value) => value;
-        Err(error) => Tiny(gate);
-      };
-      match repack(held) {
-        Err(code) => { return Err(code); }
-        Ok(next) => {
-          match good_stop(next) {
-            Ok(_) => { return Ok(0); }
-            Err(code) => { return Err(code); }
-          }
-        }
-      }
-    }
-  }
-}
+pub import "support/repack.vive" as token (Gate, Done, Code, Reply)
 
-scalar_probe(gate:Gate)->Result[Tiny,Tiny] {
-  if gate==0 { return Ok(0); }
-  return Err(0);
-}
+pub fn run(gate:Gate):Reply
+  if !try invoke token.acquire held issue
+    return Reply.Err(issue)
+  on fail
+    invoke token.finish held done reason either
+    fail
+
+  checked:Done := match try token.probe(gate)
+    ok(held) => Done(held)
+    err(error) => Done(error)
+
+  on fail fail
+  return token.round_trip(move held)?

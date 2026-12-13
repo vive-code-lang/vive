@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Physical.Tables.Procedure
-import ViveProofs.CoreSyntax.Linked.Source
+import ViveProofs.CoreSyntax.Linked.Program
 import ViveProofs.CoreSyntax.Header.Names
 
 /-! Literal tables are ordinary workers in the linked inventory.

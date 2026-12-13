@@ -63,8 +63,8 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if NumericTables.starts d.words then
       tables ← NumericTables.declare tables d
-    else if let ["table",n,_] := d.words then
-      unless tables.contains n do tables := NumericTables.bind tables d
+    else if let "table" :: n :: _ := d.words then
+      unless tables.contains n do tables := Headers.addTable tables d.tableHeader
   return {calls,shapes,tables,codes}
 
 /-- Include references as well as declarations when choosing private

@@ -1,4 +1,4 @@
-import ../../../std/strided_range.vive
+import std.strided_range (IndexedRowRuns)
 
 # A shifted copy deliberately uses one backing view for both ranges.
 pub proc copy_forward in data:mutbytes src:word dst:word count:word last?:word ok = last err =

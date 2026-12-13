@@ -1,0 +1,1 @@
+pub extern c fn stamp(tag:word) -> data:word ! data = bw_arg_stamp

@@ -1,40 +1,45 @@
-// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-module named_outcome_match;
-pub domain Gate = 0..1;
-pub domain Positive = 2..9;
-pub domain Code = 0..0;
-pub domain Score = 0..99;
-domain Tiny = 0..0;
-pub record Pair { left:Positive; right:Positive; }
-pub sum Choice { Empty, Have(Pair) }
-probe(gate:Gate)->Result[Code,Code] {
-  if gate==0 { return Ok(0); }
-  return Err(0);
-}
-safe(value:Positive,fail:Gate)->Positive {
-  checked:Tiny := Tiny(fail);
-  return value;
-}
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.result (Result)
 
-copy_choice(value:Choice,fail:Gate)->Choice {
-  match value {
-    Empty => { return Empty(); }
-    Have(pair) => { return Have(Pair(pair.left,safe(pair.right,fail))); }
-  }
-}
+pub domain Gate = 0..=1
+pub domain Positive = 2..=9
+pub domain Code = 0
+pub domain Score = 0..=99
+pub record Pair left right:Positive derive copy forget
+pub variant Choice = Empty | Have pair:Pair derive copy forget
+pub type Answer = Result<Pair,Code>
 
-pub produce(gate:Gate,fail:Gate)->Choice {
-  original:Choice := Have(Pair(2,9));
-  picked:Choice := match probe(gate) {
-    Ok(_) => copy_choice(original,fail);
-    Err(_) => Empty();
-  };
-  original = Empty();
-  return picked;
-}
-pub run(gate:Gate,fail:Gate)->Score {
-  match produce(gate,fail) {
-    Empty => { return 17; }
-    Have(pair) => { return Score(pair.left)*10+Score(pair.right); }
-  }
-}
+fn probe(gate:Gate) -> done:Code ! issue:Code
+  if gate == 0
+    return 0
+  fail 0
+
+fn checked(right:Positive, reject:Gate):Positive
+  guard reject == 0
+  return right
+
+pub fn produce(gate reject:Gate):Choice
+  original := Pair(2, 9)
+  picked := match try probe(gate)
+    ok(_) => Choice.Have(Pair(original.left, checked(original.right, reject)?))
+    err(_) => Choice.Empty()
+  original = Pair(9, 2)
+  return picked
+
+pub fn run(gate reject:Gate):Score
+  return match produce(gate, reject)?
+    Empty => 17
+    Have(pair) => Score(pair.left) * 10 + Score(pair.right)
+
+pub fn result(gate reject:Gate):Answer
+  original := Pair(7, 3)
+  picked := match try probe(gate)
+    ok(_) => Answer.Ok(Pair(original.left, checked(original.right, reject)?))
+    err(issue) => Answer.Err(issue)
+  original = Pair(3, 7)
+  return picked
+
+pub fn value(gate reject:Gate):Score
+  return match result(gate, reject)?
+    Ok(pair) => Score(pair.left) * 10 + Score(pair.right)
+    Err(issue) => Score(issue)

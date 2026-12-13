@@ -129,7 +129,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
           if public_.tables.contains root then public_ := {public_ with tables := public_.tables.insert column id}
           pure id
       let kind := match kind with
-        | .rows offsets => .rows (Targets.bound (own.tables.getD offsets offsets))
+        | .rows offsets => .rows (own.tables.getD offsets offsets)
         | other => other
       tables := tables.insert id kind
     let calls := out.calls.publish {provider.calls with associated := {}} (fun n => own.procedures.getD n n)

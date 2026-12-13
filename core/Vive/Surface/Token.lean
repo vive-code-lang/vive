@@ -9,7 +9,7 @@ structure Site where
   column : Nat
   /-- Distinguishes generated siblings that share the same authored location. -/
   ordinal : Nat := 0
-  deriving Inhabited, Repr
+  deriving Inhabited, Repr, DecidableEq
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 
@@ -27,6 +27,8 @@ def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
     a literal selector, or the family and field of a declared column. -/
 inductive TokenRole where
   | ordinary
+  /-- A receiver and its last selector can come from different modules. -/
+  | qualified (selector : Site)
   | spelling (name : String)
   | member (key : String)
   | column (name : ColumnName)
@@ -102,9 +104,17 @@ def validName (name : String) : Bool := Identifier.valid name && !reserved name
 /-- A following type name distinguishes a sum declaration from a function named sum. -/
 def startsSum (head next : String) : Bool := head == "sum" && validName next
 
-/-- A call's located token covers its complete, possibly qualified callee name. -/
+/-- Receiver selections follow the member. An indexed suffix already
+    starts there and a dotted call keeps its original root location. -/
+def Token.selectorSite (t : Token) :=
+  match t.role with
+  | .qualified site => site
+  | _ => t.toSite
+
 def callName (root : Token) (fields : Array Token) : Token :=
-  if fields.isEmpty then root else {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text))}
+  if fields.isEmpty then root else
+    {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
+               role := .qualified fields.back!.toSite}
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.
     Field reads have separate tokens; a qualified function call carries one name. -/

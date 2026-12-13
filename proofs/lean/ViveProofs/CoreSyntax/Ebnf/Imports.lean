@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.ByteLayout
-import ViveProofs.CoreSyntax.Import.Targets
+import ViveProofs.CoreSyntax.Import.Discover
 
 /-! The Core grammar describes the import words emitted after
     source selection and module resolution. -/
@@ -91,6 +91,18 @@ theorem parameter_iff (r : Ruleset g) :
   intro h
   generalize e : ["import","proc",n] = ws at h
   cases h <;> simp_all
+
+/-- Each discovered source import emits a grammatical Core directive
+    with a corresponding visible declaration in the original file. -/
+theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text none) :
+    (∃ row ∈ Vive.Source.Rows.all text, Import.Introduced "<source>" text row d) ∧
+      Accepts g (ref "import-line") (d.words ++ ["\n"]) := by
+  obtain ⟨_,header,member⟩ := (Import.member_iff text).mp hit
+  have source := header.origin member
+  refine ⟨source,(physical_iff r).mpr ?_⟩
+  obtain ⟨_,_,_,_,_,_,group,mem⟩ := source
+  obtain ⟨_,batch⟩ := group.batch
+  exact (batch.issued d (Array.mem_toList.mpr mem)).2.1
 
 end Imports
 end ViveProofs.CoreSyntax.Ebnf

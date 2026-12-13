@@ -18,10 +18,11 @@ def Service.flags? (p : Core.Checked) (args : List String) : Option (List String
   have no : ("--observe" == "main") = false := by decide
   simp [flags?,no]
 
-def reference (p : Core.Checked) (args : List String) : Core.Result String := do
+def reference (p : Core.Checked) (args : List String)
+    (resolve : String → Core.Result String := Except.ok) : Core.Result String := do
   if let some flags := Service.flags? p args then
     let options ← Vive.Runtime.Service.RunOptions.parse {} flags
     return ← Service.run (← p.reachable "main") options
-  HostCall.runEntry p args
+  HostCall.runEntry p args resolve
 
 end Vive.Compiler

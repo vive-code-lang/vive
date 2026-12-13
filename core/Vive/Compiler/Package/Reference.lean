@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Imports
-import Vive.Compiler.HostCall
+import Vive.Compiler.HostCall.Typed
 
 namespace Vive.Compiler.Package
 open Core Lean
@@ -40,7 +40,10 @@ def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result C
 def invokeReference (units : List Unit) (root : String) (inputs : List String)
     (fuel := 100000) (bytes : BytePayloads := {}) : Result Lean.Json := do
   let p ← referenceProgram units bytes
-  (← HostCall.prepare p root inputs).reference p root fuel
+  let host ← HostCall.prepareTyped p root
+  let bound ← (Surface.Driver.inputArray inputs >>= HostCall.bindTyped host).mapError fun why =>
+    s!"{host.proc.decl.location}: S_INPUT: {why}"
+  HostCall.runTyped host bound fuel
 
 /-- Both dependency discovery and evaluation select the same concrete methods.
     Check isolation before Reference can decline an assembly provider. -/

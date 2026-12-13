@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub record Packet count:word temp:f32 flags:bool[2] derive copy forget
+pub variant Report = Hit row:Packet | Miss derive copy forget
+
+pub fn echo(r:Report):Report
+  return r
+
+pub fn reset(edit x:f64, active:bool):bool
+  if active
+    x = 0.0
+  return active
+
+pub fn replace(edit data:mutbytes, index:word) -> value:word ! code:word
+  on fail
+    fail 11
+  data[0] = 42
+  return data[index]
+
+pub fn write_then_fault(edit data:mutbytes):word
+  data[0] = 5
+  fault()

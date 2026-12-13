@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Published
 
-/-! A lookup during source expansion selects the local definition
-    when present, followed in priority by directly imported sources
-    in their saved dependency order and then a unique re-export. The member's definition still
-    determines its home path, mode and original body. -/
+/-! Local definitions shadow lexical grants. Imported aliases preserve the
+    defining file, original name, mode and body. -/
 namespace ViveProofs.Parser.Family
 open Vive.Source (Files)
 open Vive.Surface.Frame (DeclarationFamily)
@@ -25,25 +23,21 @@ theorem resolved_iff (names : Imports files file deps) (scope : prepare file tex
 
 theorem Resolved.source (h : Resolved files file text name d) :
     (d.file = file ∧ Origin file text name d) ∨
-      (Empty (Origin file text name) ∧ Accessible files file d.file ∧
-        ∃ src, (d.file,src) ∈ files.texts ∧ Origin d.file src name d) := by
+    (Empty (Origin file text name) ∧ ∃ src original, (d.file,src) ∈ files.texts ∧
+      (files.names.getD file {}).templates[name]? = some (issuedKey files d.file original) ∧
+      Origin d.file src original d) := by
   rcases h with own | ⟨absent,imported⟩
   · exact .inl ⟨own.parameters.1,own⟩
   · exact .inr ⟨absent,imported.source⟩
 
 theorem Resolved.authored (included : (file,text) ∈ files.texts) (h : Resolved files file text name d) :
-    ∃ src, (d.file,src) ∈ files.texts ∧ Origin d.file src name d := by
-  rcases h.source with ⟨same,own⟩ | ⟨_,_,origin⟩
-  · rw [same]; exact ⟨text,included,own⟩
-  · exact origin
-
-theorem Resolved.accessible (h : Resolved files file text name d) : d.file = file ∨ Accessible files file d.file := by
-  rcases h.source with own | imported
-  · exact .inl own.1
-  · exact .inr imported.2.1
+    ∃ src, (d.file,src) ∈ files.texts ∧ ∃ original, Origin d.file src original d := by
+  rcases h.source with ⟨same,own⟩ | ⟨_,src,original,mem,_,origin⟩
+  · rw [same]; exact ⟨text,included,name,own⟩
+  · exact ⟨src,mem,original,origin⟩
 
 theorem Resolved.distinct (h : Resolved files file text name d) : d.names.toList.Nodup := by
-  rcases h.source with ⟨_,src⟩ | ⟨_,_,_,_,src⟩ <;> exact src.parameters.2.2.1
+  rcases h.source with ⟨_,src⟩ | ⟨_,_,_,_,_,src⟩ <;> exact src.parameters.2.2.1
 
 end Scope
 

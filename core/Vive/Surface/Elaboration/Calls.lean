@@ -52,7 +52,7 @@ theorem tag_iff (s : Scope) (expected : Option Ty) (t : Token) (ty : Ty) (i : Na
 def qualifiedSum? (t : Token) : Option (String × String) :=
   match t.role with
   | .sumTag source => some (t.text,Identifier.short source)
-  | .ordinary => Identifier.qualified t.text
+  | .ordinary | .qualified _ => Identifier.qualified t.text
   | _ => none
 
 def qualifiedTag? (env : TypeEnv) (t : Token) : Option (Ty × Nat) := do

@@ -1211,7 +1211,7 @@ On the next line, write `else` followed by one statement, such as
 Use an indented body if the child needs its own block.
 [Statement grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/InlineSyntax.lean)
 
-In an `if`, `while` or `until` condition, `try` runs the operation once and tests success. `!try` tests refusal. For example, `if try slots.has(cells, pos)` tests occupancy. A logical call such as `if try queue.push_reserved(move item)` supplies only live inputs. If the signature declares `! item`, the original owner is live on refusal. Fresh results are private temporaries, subject to the usual custody and cleanup rules. To name result places, use `invoke`. For instance, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. In `if try invoke adjust count input next then add sum next ?`, the call binds `next` before the body reads it. A refusal while computing an operand propagates to the enclosing handler. Core checks both continuations. A fault keeps its ordinary unwind behavior.
+In an `if`, `while` or `until` condition, `try` runs the operation once and tests success. `!try` tests refusal. For example, `if try slots.has(cells, pos)` tests occupancy. A logical call such as `if try queue.push_reserved(move item)` supplies only live inputs. If the signature declares `! item`, the original owner is live on refusal. Fresh results are private temporaries, subject to the usual custody and cleanup rules. To name result places, use `invoke`. A scalar output introduced by a `while` or `until` test starts vacant on each visit. Read an output after the loop only if it is live on every exit. For instance, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. In `if try invoke adjust count input next then add sum next ?`, the call binds `next` before the body reads it. A refusal while computing an operand propagates to the enclosing handler. Core checks both continuations. A fault keeps its ordinary unwind behavior.
 
 A logical statement match over an integer or a byte view requires at least one arm. The final `_` arm is optional. When the selector misses all arms, execution continues after the match with its current places. A result must be live on every path that reads it. A byte match accepts exact quoted byte strings. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. Word and byte matches can give several literals the same arm.
 
@@ -2194,6 +2194,11 @@ belongs to the declaring file. Recursion is determined by the
 definition site, so aliases denote the same template and equal
 spellings in distinct modules can denote different templates.
 
+For example, [`IndexedQuick`](../../core/std/indexed_sort.vive) takes
+`heap`, `insertion`, `partition` and `quick` as syntax parameters.
+`expand IndexedQuick ..` supplies those names from the caller.
+The fragment imports `order_small_partition` in its own file.
+
 Every statement fragment invocation requires `expand`, including in another fragment, an assembly block or a generated procedure. An ordinary call never selects a fragment. Adding a procedure, local function or constructor with the same name leaves an explicit expansion unchanged.
 
 An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a Boolean, a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
@@ -2712,8 +2717,8 @@ select the visible numeric tables `Price_unit` and `Price_group`.
 one index. Floating cells round directly to the declared precision.
 `pub table` shares the payload, its columns and any offsets with importers.
 An unmarked table keeps all its names in the defining file.
-Source and compiled imports preserve the column types and visibility.
-Selecting a row table also identifies its offsets for traversal.
+Source and compiled imports preserve column types, visibility and the
+offsets associated with each row table.
 For example, after `import digits as d (entries as e)`,
 `e.rows[k]` and `d.entries.rows[k]` use the same endpoints.
 No selection of the offsets name is needed.
@@ -3599,7 +3604,7 @@ transports it.
 
 | Source form | What the declaration determines | What an invalid checked operation does |
 | --- | --- | --- |
-| [Value domain](#s-numeric-001), e.g. `domain Count = 0..20;` | A nominal type with inclusive bounds. The value-function ABI transports it in a word. | A provably invalid constant is rejected. Failure of a runtime domain guard traps. |
+| [Nominal integer](#nominal-integer-domains), e.g. `domain Count = 0..=20` | A distinct type. An interval supplies bounds. A built-in integer also supplies a bit width. | A checked result outside the interval takes the refusal path. |
 | [Fixed integer or range](#fixed-integers-and-ranges), e.g. `range<0,20,u16>` | An interval and a physical integer type. A native typed export uses the declared width and signedness. | A checked operation takes its refusal edge, preserving the destination. |
 | [Packed lanes](#packed-integer-lanes), e.g. `lane.add(a,b,8)` | Eight unsigned fields inside a word. The operation specifies the policy for each field. | Lane operations are total. A separate byte access checks the extent of the view. |
 | [Floating place](#floating-values-in-logical-frames), e.g. `f32` | The precision of each operation in a logical frame. Private ambient operations select a host floating-point policy. | Conversions specify their own checks. See the [Core floating-point interface](../../core/spec/SPEC.md#vc-013). |
@@ -4219,47 +4224,34 @@ failure cleanup rules. [Outcome contracts](#vc-003)
 <a id="s-iter-003"></a>
 <a id="s-iter-004"></a>
 <a id="s-iter-005"></a>
-**S-ITER-001 through S-ITER-005 - Serial count iteration.**
-`for i in ..endpoint { body }` and `for i in 0..endpoint { body }` both
-evaluate the endpoint once before introducing the index. The captured
-endpoint and index share one exact numeric domain. Its lower bound is
-zero and its upper bound fits an unsigned word. The singleton domain
-`0..0` is valid. The index binding is immutable and local to the body.
-Assigning to the variable that supplied the endpoint leaves the captured
-count intact.
+**S-ITER-001 through S-ITER-005 — Serial count iteration.**
+`for i in first..limit` captures both bounds once, from left to right.
+Omit `first` to start at zero. `..` excludes the last bound and
+`..=` includes it. Reversed bounds visit no indices. Modifying a
+source of the bounds or the visible index leaves the sequence intact.
 
 ```vive
-module spec.counts;
+pub domain Count = 0..=4
+pub domain Total = 0..=6
 
-domain Count = 0..4;
-domain Total = 0..6;
-
-pub sum_before(n: Count) -> Total {
-    total := 0;
-    for i in ..n {
-        total += Total(i);
-    }
-    return total;
-}
+pub fn sum_before(n:Count):Total
+  total:Total := 0
+  for i in ..word(n)
+    total += Total(i)
+  return total
 ```
 
-For `n = 4`, the indices are `0, 1, 2, 3` in that order and the
-function returns `6`. For `n = 0`, the body runs zero times and the
-function returns `0`. The domain declaration includes its upper bound.
-The loop range excludes its endpoint. [Count example](examples/count-iteration.vive)
+In this [count example](examples/count-iteration.vive), `Count`
+includes 4. At that input, the loop visits 0, 1, 2 and 3 and returns
+6. At zero, it skips the body and returns 0. Each addition must
+fit `Total`.
 
-Fallthrough and `continue` increment the index exactly once. `break`
-and return bypass the increment. Nested loop transfers target the
-innermost loop. Every reached increment fits because the previous
-index was strictly below the captured endpoint. Other domain guards
-still apply, including the guard on `total + Total(i)` above.
-
-The body may use signed computations, nested calls, retained views and
-acquisitions. Admission checks the live duties on each backedge, break,
-return and refusal. Earlier limits on the number of owners in a caller
-or helper belong to the tested revisions. Independently indexed, editable
-or consuming sequence elements have their own [candidate traversal
-contract](#vc-014). [Iteration and resource cases](../tests/component/test_iteration_local_transitions.py) ·
+Fallthrough and `continue` advance the private cursor. On the last
+included index of a closed interval, both leave the loop without
+incrementing, even at `word.max`. A `break` exits the innermost
+loop, and a `return` exits the procedure. The checker tracks
+ownership at each backedge and exit.
+[Traversal and index cases](../../core/tests/integration/source_forms/logical_calls/traversal.py) ·
 [Earlier iteration rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-iter-002)
 
 #### Linked and recursive procedures
@@ -4967,9 +4959,13 @@ A record or variant can request `derive copy forget`. The checker derives each p
 
 #### Records and outcomes in value functions
 
-The value-function syntax uses `record Pair[T]` and `sum Selected { Found(Count), Missing }`. Records and named sums may contain scalars, records, named sums, Results and finalized resources. Their by-value type graph must be acyclic. `Result[A,E]` takes two type names. To nest outcomes, use a named aggregate for the inner payload. The value grammar excludes the direct spelling `Result[Result[...],...]`. [Record and sum example](examples/records.vive) · [Record bindings](#s-record-001) · [Compound outcomes](#s-outcome-008)
+Declare a product with `record Pair<T> left right:T` and alternatives with `variant Choice = Empty | Have pair:Pair<word>`. A by-value layout must be finite. Import `std.result (Result)` for the two cases `Ok` and `Err`. The [snapshot example](examples/outcome-match-value.vive) stores a pair in a named variant or in `Result<Pair,Code>`. Updating the original pair leaves the selected copy intact.
 
-A copyable alternative uses a tag followed by its active payload. Unused words up to the largest payload are zero, recursively. A named alternative supplied by a Core provider occupies a typed Core place. Its active payload determines its duties. A provider can expose case inspection while keeping construction private. A caller can read a copyable stored value repeatedly. Matching an owning stored value consumes it through Core's checked case transfer. Ordinary scalar exports retain their checked scalar contracts.
+A tag selects the active payload and its duties. Do not read an inactive payload through a host binding. For an interface that always returns the same number of words, [match the value and return a word for each output](../tests/fixtures/match_results.vive). This adapter writes zero for a missing field. A refusal publishes no fresh output through a status-and-pointer export. [Compound payloads](#s-outcome-008) · [Record bindings](#s-record-001)
+
+A [typed match](examples/record-match-value.vive) names its result type. [The same expressions with inferred local types](examples/match-result-inference.vive) select the same nested fields. Both evaluate the selector once and then only the chosen arm. In `run_effect`, a refusal while constructing the first field skips the second field and the statement after the match. The [native observer](../tests/component/test_record_match_value.py) checks the order and number of calls to `stamp`.
+
+A match can run [with an owner live](examples/unchanged-scalar-match.vive), [inside a generic helper](examples/independent-scalar-match.vive) or [after the owner has been settled](examples/scalar-match-after-settlement.vive). In the first example, the arm name `held` refers to a scalar only in that arm. The outer `held` still refers to the resource. The [provider](examples/support/repack.vive) moves the same handle to a fresh output and consumes it in `finish`.
 
 #### Generic arguments and interfaces
 
@@ -5461,7 +5457,7 @@ under that Reader, `Reader.read(&r)?` supplies 5 and
 
 A generic implementation such as `impl<T> Read<T> for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 
-A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. A selection applies only to receiver calls in this file. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
+A receiver call `pair.advance(n)?` supplies `pair` as the first input. The file can select a declaration with `methods steps.increment as advance` or `methods Counter.advance` when `Counter` is an interface. A comma separates selections. Without `as`, the last component of the selected name becomes the method name. An unknown, inaccessible or repeated selection is an error at the directive, even if unused. The file that supplied the method name controls the selection. In a template, a literal `row.advance()` uses the template's selection even when the caller supplies `row`. Supplying `advance` through a syntax parameter uses the caller's selection. Forwarding or indexing the receiver preserves that choice. It takes precedence over any inherent method and fixes the declaration before type checking. An incompatible receiver is an error. [Imported receiver tests](../../core/tests/integration/packages/import_methods.py)
 
 Without a selection, a [dynamic receiver](#choosing-a-dynamic-implementation) or an interface-typed closure supplies the methods of its declared contract. A nominal type `Pair` can have an inherent procedure `Pair_advance` declared by its owner. A shared reference or transparent alias uses the same nominal identity. Re-exporting the type with `pub import layout (Pair as Row)` preserves its public inherent methods. A caller can use `row.advance(n)?` without a separate import of `Pair_advance`. A helper in the caller, a procedure named after an alias and an additional interface implementation cannot change this lookup. A module qualifier or a reserved instruction such as `owner.grow` keeps its meaning.
 
@@ -6448,29 +6444,23 @@ mode mismatch identifies the formal and the required argument form.
 #### Integer inputs and results in JSON
 
 <a id="s-tool-001"></a>
-**S-TOOL-001 - Exact integers in Surface tools.** Surface encodes an integer according to its mathematical value so a JSON consumer using binary64 can recover every bit. Use the same encoding in the `--inputs` array and when reading a `run` result.
+**S-TOOL-001 - Typed Reference calls.** File and package `run --entry` commands bind live inputs in declaration order. A normal return gives `status: "ok"` and `result`. An ordinary refusal gives `status: "err"`, `result: null` and any refusal payload in `error`. One value appears directly. Several appear in declared exit order as an array. An empty success gives `[]`. On either exit, named inline edits appear in `edits`. A worker fault gives `status: "trap"` and exit status 1. The `mutableBytes` arrays show completed external writes in argument order, including writes before a fault.
 
-When a file mixes value functions and framed procedures, a public value function selected by `--entry` keeps its declared input and result types. Its typed `run` reports `value` on success and `status: "trap"` on refusal. Scalar `build` and `emit-core` bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.
-
-For an `f32` or `f64` procedure input, supply a decimal or `bits:WORD`.
-In a JSON array, use a string for an exact bit pattern or negative zero.
-The procedure reports floating results as unsigned integer bit patterns.
-To read all 64 bits, use a JSON reader that preserves large integers.
-[Core host contract](../../core/spec/SPEC.md#vc-013)
-
-The following encoding applies to Surface value functions.
+The following encodings apply at every nesting level.
 
 | Value | JSON representation | Example |
 | --- | --- | --- |
 | Integer from −(2⁵³−1) through 2⁵³−1, inclusive | Number | `9007199254740991` |
-| Integer outside that interval | Decimal string with an optional minus sign and no leading zeros, plus sign, decimal point or exponent | `"9007199254740992"` |
-| Bool | Boolean | `true` |
+| Integer outside that interval | Canonical decimal string | `"9007199254740992"` |
+| `bool` | Boolean | `true` |
+| `f32` or `f64` | String with the unsigned IEEE payload | `"bits:2147483648"` |
+| Record | Object with exactly the declared fields | `{"left":3,"ready":true}` |
+| Variant | Case name and ordered fields | `{"tag":"Err","payload":[7]}` |
+| Fixed array | Ordered elements | `[false,true]` |
 
-The CLI decodes integer arguments before checking their declared domains. A domain with a negative lower bound uses a signed 64-bit carrier. Other domains use an unsigned 64-bit carrier. A bare unsafe number, a quoted small integer, a fractional number, a malformed decimal string or an integer outside the carrier is an input error (`S_INPUT`, exit status 2). Bool requires a JSON boolean. A well-encoded input can still fail the entry's domain check.
+Use one `--inputs` token per input or a single JSON array of inputs. Bare decimal integer tokens accept the full carrier range. Inside JSON, a bare unsafe integer, quoted small integer, fractional integer, malformed decimal string or value outside the declared domain gives `S_INPUT`. Floating inputs also accept decimal literals and hexadecimal bit patterns. Quote a decimal negative zero inside JSON. A byte view takes `hex:` and a word span takes `span:`. JSON opens only copyable, forgettable aggregate representations whose fields are accessible to the caller. [Examples](../BUILDING.md#pass-inputs-to-an-entry)
 
-Surface applies this encoding to public API data before fingerprinting, Core query reports, editor and context metadata, CLI results and integer fields in source maps. Existing safe integer encodings and their fingerprints are stable. Text and null retain their JSON types. The checker uses exact integers internally. The C and Rust ABI and [standalone observation executables](#s-build-001) carry raw Core words. `run` decodes the word using the declared result type before formatting the JSON value. For example, the unsigned word 2⁶⁴−1 represents −1 in a [signed result](#s-numeric-005). [Wire implementation](../../core/Vive/Surface/Driver/Wire.lean) · [Full-word and JavaScript cases](../tests/numeric/full-word/README.md)
-
-For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/Arguments.lean) characterizes exactly which decoded JSON arrays the driver accepts. The [rejection theorem](../../proofs/lean/ViveProofs/Wire/Diagnostics.lean) places every invalid input at the declaration site with code `S_INPUT`. When a successful observation carries the word of a parameter of the same type, the [result theorem](../../proofs/lean/ViveProofs/Wire.lean) recovers the original JSON value.
+The [integer codec](../../proofs/lean/ViveProofs/Wire/Integer.lean) characterizes exact input and output and the [binary64 theorem](../../proofs/lean/ViveProofs/Wire/Binary64.lean) covers recovery by a binary64 reader. The [scalar call theorem](../../proofs/lean/ViveProofs/Wire/Call.lean) relates the [typed caller’s](../../core/Vive/Compiler/HostCall/Typed.lean) input binder to its output encoding when an admitted Boolean or integer returns with the same bits and type. For example, a raw signed word of 2⁶⁴−1 decodes to −1. A [standalone executable](#s-build-001), a positional Core call and the [native ABI](../../core/spec/SPEC.md#vc-013) expose their physical carriers.
 
 #### Inspect a package's public callables
 

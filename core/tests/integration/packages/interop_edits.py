@@ -10,68 +10,66 @@ def replacements(directory):
     first = root / 'first.vive'
     source = '''# αβ
 places item:u8
-fragment Reply()
+pub fragment Reply()
   let item:u8
   item = 7
   return item
-fn narrow() -> n:word
+pub fn narrow() -> n:word
   expand Reply()
-fn choose(flag:word) -> out:word
-  if flag != 0 return 2
+pub fn choose(flag:word) -> out:word
+  if (flag != 0) return 2
   let x:word
   x = flag
   return x
-fn next_amount(x:u8) -> n:word
-  let amount:word = word(x)
+pub fn next_amount(x:u8) -> n:word
+  amount:word := word(x)
   amount += 1
   return amount
-fn bounds(base:word) -> width:word
-  first = base +% 3
-  last = base +% 9
+pub fn bounds(base:word) -> width:word
+  first := base +% 3
+  last := base +% 9
   return last -% first
-fn visible(flag:word) -> out:word
-  saved = flag +% 1
+pub fn visible(flag:word) -> out:word
+  saved := flag +% 1
   ready:
   return saved
 static table BoundsFields
   first, last
-struct Bounds ..BoundsFields:word
-struct Window bounds(*):Bounds
-private type Row = Window
+record Bounds ..BoundsFields:word derive copy forget
+record Window bounds(*):Bounds derive copy forget
+type Row = Window
 signature: row:&Row
 signature Filter mask:word
 fragment CheckMask(v)
   guard v != (0)
-namespace sample
-fn read row ..Filter -> n:word
+pub fn read(row, ..Filter) -> n:word
   expand CheckMask(mask)
   checked:
   return row.first & mask
-fn use_bounds row ..Filter -> n:word = read(..)?
+pub fn use_bounds(row, ..Filter) -> n:word => read(..)?
 record Slot<T> first:T derive copy forget
-fn slot<T>(row:&Slot<T>) -> n:T = row.first
+fn slot<T>(row:&Slot<T>) -> n:T => row.first
 static for name scalar in [tiny u8, big word]
-  fn name(r:&Slot<scalar>) -> value:scalar = slot(r)?
+  pub fn name(r:&Slot<scalar>) -> value:scalar => slot(r)?
 '''
     first.write_text(source)
-    (root / 'second.vive').write_text('imports first\nplaces item:word\nfn wide() -> n:word\n  expand Reply()\n')
-    (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n'
-                                   '[dependencies]\nstd = { modules = ["slot_pool"] }\n')
+    (root / 'second.vive').write_text('import first (Reply)\nplaces item:word\npub fn wide() -> n:word\n  expand Reply()\n')
+    (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n')
 
     def span(before, after):
         start = source.index(before)
         return dict(file=first.name, start=start, stop=start + len(before), text=after)
 
-    proposed = [span('let item:u8', 'let item'), span('flag != 0', 'flag'), span('return 2', 'return 3'),
-                span('flag != 0', '(flag)'), span('  let x:word\n  x = flag', '  x := flag')]
-    header = source[source.index('fn read row'):source.index('fn use_bounds')]
-    opened = header.replace('read row', 'read row(first)').replace('row.first', 'first')
+    proposed = [span('let item:u8', 'let item'), span('(flag != 0)', 'flag != 0'), span('return 2', 'return 3'),
+                span('(flag != 0)', '((flag != 0))'), span('  let x:word\n  x = flag', '  x := flag')]
+    header = source[source.index('pub fn read('):source.index('pub fn use_bounds')]
+    opened = header.replace('read(row', 'read(row(first)').replace('row.first', 'first')
     proposed.extend([span(header, opened), span(header, opened.replace('row(first)', 'from(first):&Row')),
-                     span(header, 'private ' + opened), span(header, opened.replace('..Filter', 'edit mask:word'))])
-    slot = 'fn slot<T>(row:&Slot<T>) -> n:T = row.first'
+                     span(header, opened.removeprefix('pub ')), span(header, opened.replace('..Filter', 'edit mask:word'))])
+    slot = 'fn slot<T>(row:&Slot<T>) -> n:T => row.first'
     bound = slot.replace('row:', 'row(first):').replace('row.first', 'first')
     proposed.extend([span(slot, bound), span('fn name', 'fn tiny')])
-    proposed.extend([span('β', 'γ'), span('flag != 0', '('), span('fn narrow()', 'fn narrow(')])
+    proposed.extend([span('β', 'γ'), span('flag != 0', '('), span('pub fn narrow()', 'pub fn narrow(')])
     changes = directory / 'changes.json'
     changes.write_text(json.dumps(proposed))
     report = invoke(root, directory / 'cache', 'inspect', '--edits', changes)
@@ -94,8 +92,8 @@ static for name scalar in [tiny u8, big word]
     for i in ('12', '13'):
         assert reasons[i]['kind'] == 'reader' and 'S_SYNTAX' in reasons[i]['reason']
 
-    bounds = '  first = base +% 3\n  last = base +% 9'
-    visible = '  saved = flag +% 1\n  ready:\n  return saved'
+    bounds = '  first := base +% 3\n  last := base +% 9'
+    visible = '  saved := flag +% 1\n  ready:\n  return saved'
     changes.write_text(json.dumps([
         span(bounds, '  first last := base +% 3, base +% 9'),
         span(visible, visible.replace('saved', 'prior')),
@@ -112,7 +110,7 @@ static for name scalar in [tiny u8, big word]
     assert report['trials'] == [True, False] and report['joint'], report
 
     # Either edit keeps the increment wide. Together they refuse at 255.
-    changes.write_text(json.dumps([span('let amount:word =', 'amount :='), span('word(x)', 'x')]))
+    changes.write_text(json.dumps([span('amount:word :=', 'amount :='), span('word(x)', 'x')]))
     report = invoke(*args, '--explain')
     assert report['trials'] == [True, True] and report['selected'] == [0, 1], report
     assert not report['joint'] and report['reason'] and not report['reasons'], report

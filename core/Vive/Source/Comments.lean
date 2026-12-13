@@ -25,11 +25,11 @@ inductive Region where
   | logical
   | family (table : Bool) (template_ : Option Rows.Row := none) (literal : Option Nat := none)
 
-/-- A bare template parameter can spell a Surface branch keyword. -/
+/-- A template syntax parameter can spell a Surface branch keyword. -/
 private def bindsInstructions (row : Rows.Row) : Bool :=
   (Surface.lexFrame "" row.slice.toString row.number).toOption.any fun tokens =>
     tokens.zipIdx.any fun (t,i) => t.text == "instructions" &&
-      tokens[i-1]?.any fun prev => prev.text == "(" || prev.text == ","
+      tokens[i-1]?.any fun prev => ["(", ",", "syntax"].contains prev.text
 
 def enter (row : Rows.Row) : Region :=
   if FamilyDirective.selection row.slice then .family true

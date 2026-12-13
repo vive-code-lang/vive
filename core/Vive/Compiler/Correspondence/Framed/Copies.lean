@@ -51,7 +51,7 @@ def copyBytes? (t : Token) (args : List Input) (dst : Option String) : Read (Opt
   let [root, _] := t.text.splitOn "." | return none
   let base ← name root
   let some ty ← typeOf base | return none
-  unless (← read).calls.writesBytes ty "write" do return none
+  unless (← read).calls.writesBytes t.selectorSite ty "write" do return none
   let [offset, source] := args | throw "expected an offset and a byte source"
   let site := t.toSite
   let (start, src) ← offset.pair source

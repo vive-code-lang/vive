@@ -43,6 +43,11 @@ the selected implementation never launches. The bound leaves both exit masks unc
 | `declarations --snapshot FILE...` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
 | `declarations --sources FILE...` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
 
+To run or inspect a re-export, use the name published by the entry file.
+For `pub import "step.vive" (increment as next)`, select `next` with
+`nativeC reference`, `vive run`, `vive ssa` or `vive coverage`. The SSA
+listing uses the original worker's identity.
+
 For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.vive`
 checks the two libraries together. When you supply several files, `roots`
 lists their canonical paths in command order and `entry` names the first one.

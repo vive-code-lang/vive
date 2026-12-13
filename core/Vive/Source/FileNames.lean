@@ -25,7 +25,9 @@ def symbol (names : FileNames) (n : String) :=
   (Targets.bound? n <|> names.procedures[n]? <|> names.tables[n]?).getD n
 
 def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
-  names.tables.filterMap fun _ key => tables[key]?
+  names.tables.filterMap fun _ key => tables[key]?.map fun
+    | .rows offsets => .rows (Targets.bound offsets)
+    | kind => kind
 
 /-- A template retains its provider's selections and its own private members. -/
 def definition (ns : FileNames) (calls : Surface.Frame.Callables) : FileExports :=
@@ -73,36 +75,42 @@ def bindLine (calls : Surface.Frame.Callables) (site : Line) (resolve : String �
 
 /-- Rewrite only call operands, callback targets and the declaration
     itself. A place or a field can use the same spelling independently. -/
-def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
+def linkDeclaration (names : FileNames) (calls : Surface.Frame.Callables) (d : Declaration) :
+    Except String Declaration := do
   let privateId? := fun n => (Targets.bound? n).filter calls.privateCalls.contains
   let resolve := fun (site : Line) (n : String) => do
     if let some id := privateId? n then return id.takeWhile (· != '@')
     if let some reason := calls.missingImport? n then site.problem reason
     return names.symbol n
   let rename := fun (l : Line) => bindLine calls l (resolve l)
-  let declarations ← unit.declarations.mapM fun d => do
-    if let ["import",label,"as",alias] := d.words then
-      return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
-    if let ["import","proc",name] := d.words then
-      return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
-    if let "table" :: name :: _ := d.words then
-      let key := names.own.tables.getD name name
-      let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
-      return {d with header := {d.header with content := .text words}}
-    let d ← d.mapCallback (resolve d.header)
-    let mut callSites := d.callSites
-    unless calls.privateCalls.isEmpty do
-      for h : i in [0:d.body.size] do
-        let some id := (Targets.ofInstruction d.body[i].content).findSome? privateId? | continue
-        callSites := callSites.push (i, (id.dropWhile (· != '@')).drop 1)
-    let d := {d with callSites}
-    let body ← d.body.mapM rename
-    if let some p ← d.procedure? then
-      let n := Targets.name p.name
-      let target := names.declarationSymbol n
-      if n == target then return {d with body}
-      return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
-    return {d with header := ← rename d.header,body}
+  if let ["import",label,"as",alias] := d.words then
+    return {d with header := {d.header with content := ["import",names.imports.getD alias label]}}
+  if let ["import","proc",name] := d.words then
+    return {d with header := {d.header with content := ["import","proc",names.symbol name]}}
+  if let "table" :: name :: _ := d.words then
+    let key := names.own.tables.getD name name
+    let words := d.header.words.set (d.header.words.idxOf "table" + 1) key
+    let tableType? := d.tableType?.map fun
+      | .rows offsets width => TableType.rows (names.own.tables.getD offsets offsets) width
+      | ty => ty
+    return {d with header := {d.header with content := .text words},tableType?}
+  let d ← d.mapCallback (resolve d.header)
+  let mut callSites := d.callSites
+  unless calls.privateCalls.isEmpty do
+    for h : i in [0:d.body.size] do
+      let some id := (Targets.ofInstruction d.body[i].content).findSome? privateId? | continue
+      callSites := callSites.push (i, (id.dropWhile (· != '@')).drop 1)
+  let d := {d with callSites}
+  let body ← d.body.mapM rename
+  if let some p ← d.procedure? then
+    let n := Targets.name p.name
+    let target := names.declarationSymbol n
+    if n == target then return {d with body}
+    return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
+  return {d with header := ← rename d.header,body}
+
+def link (names : FileNames) (unit : Module) (calls : Surface.Frame.Callables := {}) : Except String Module := do
+  let declarations ← unit.declarations.mapM (names.linkDeclaration calls)
   return {unit with declarations}
 
 end FileNames

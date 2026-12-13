@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Scope.Interface
+import ViveProofs.Parser.Family.Scope.Resolution
 
 /-! Header publication records the collected family map for each
     input file. Caller publication records the view of its direct

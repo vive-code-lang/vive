@@ -63,7 +63,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
         | some arg => Id.run (mapArgument (pure ∘ s.path) arg)
         | none => root
       let dst ← declare (start.toSite.token n) place.ty
-      if s.nested then beginResult start.toSite dst place.ty
+      beginResult start.toSite dst place.ty
 
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/

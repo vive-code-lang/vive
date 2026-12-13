@@ -17,7 +17,8 @@ open Vive.Compiler.HostCall (runEntry)
 theorem entry (p : Checked) (n : String) : (graph p).entry n = (p.entry n).map worker := by
   unfold Checked.entry; rw [declarations]; cases p.findProc? n <;> rfl
 
-theorem host (tokens : Headers p) (n : String) : prepareHostEntry (graph p) n = prepareHostEntry p n := by
+theorem host (tokens : Headers p) (n : String) (objects : Bool) :
+    prepareHostEntry (graph p) n objects = prepareHostEntry p n objects := by
   simp only [prepareHostEntry,lower tokens]
 
 theorem observed (tokens : Headers p) (n : String) :
@@ -139,6 +140,6 @@ theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) 
   rw [reference,then_map]
   apply Replay.bind_same
   intro p h
-  simp only [abi,HostCall.reference,HostCall.observeReference,host (ready p h)]
+  simp only [HostCall.prepareTyped,host (ready p h)]
 
 end ViveProofs.Packages.Codec.Select

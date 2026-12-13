@@ -127,7 +127,7 @@ theorem bound (make : prepareHostEntry p name = .ok entry) :
   simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
     bind, Except.bind, pure, Except.pure] at make
   cases make
-  simp only [Vive.Core.HostEntry.bind]
+  simp only [Vive.Core.HostEntry.bind, Vive.Core.HostEntry.bindWith]
   by_cases count : (proc.decl.args.filter Slot.live).length = inputs.length
   · simp only [count, beq_self_eq_true, ↓reduceIte, pure_bind]
     apply bindLoop

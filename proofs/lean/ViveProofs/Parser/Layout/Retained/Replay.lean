@@ -48,8 +48,8 @@ theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h bo
     surroundings of the forward pass. -/
 def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
   let exits ← h.exits h.arithmetic h.qualifier
-  let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
-    (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
+  let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes
+    (Frame.Logical.bodyCalls ctx.calls ctx.sites) (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
   return (s.appendFrame ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
@@ -80,7 +80,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
     (mode : h.arithmetic = ambient capturedText.text row.number)
     (ns : h.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do
-      let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
+      let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes (Frame.Logical.bodyCalls ctx.calls ctx.sites)
         (groups h s.blocks.framePlaces) h.headers.defaults.forBody ctx.tables (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) body.members
       return (s.appendFrame ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits

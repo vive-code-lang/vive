@@ -42,7 +42,7 @@ pub fragment IndexedPivot syntax compare
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-pub fragment IndexedQuick syntax heap
+pub fragment IndexedQuick syntax heap syntax insertion syntax partition syntax quick
   let left right complete
   lo, hi, depth = base, end, limit
   next:

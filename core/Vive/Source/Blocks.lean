@@ -20,7 +20,7 @@ def finishBlock (result : Module) (d : Declaration) : Except String Module := do
     return {result with declarations := result.declarations.push d}
   let endpoints ← TableOffsets.build width d
   let header := fun n w => {d.header with content := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
-  let tables := result.declarations.push {d with header := header name width}
+  let tables := result.declarations.push {d with header := header name width, tableType? := some (.rows index indexWidth)}
   return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
 
 structure State where

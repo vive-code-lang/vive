@@ -50,6 +50,11 @@ structure Procedure where
     selects it on success, as when restoring an edited field. -/
 abbrev LabelCleanup := List (Bool × List String)
 
+/-- Source information that a physical word table cannot express. -/
+inductive TableType where
+  | cell (ty : String)
+  | rows (offsets width : String)
+
 /-- One complete top-level declaration. Block bodies retain their lexical
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
@@ -62,9 +67,7 @@ structure Declaration where
   header : Line
   body : Array Line := #[]
   procedure : Option Procedure := none
-  /-- Authored scalar type when lowering a positional column to its physical
-      word encodings. A package needs the type for indexed reads by importers. -/
-  tableType? : Option String := none
+  tableType? : Option TableType := none
   /-- Source constructor arguments omitted at a call site. These values
       travel with the declaration alongside its ordinary layout. -/
   fieldDefaults? : Option (List (String × Int)) := none
@@ -91,6 +94,12 @@ def Declaration.words (d : Declaration) : List String :=
   match d.header.words with
   | "private" :: rest | "policy" :: rest => rest
   | words => words
+
+def Declaration.tableHeader (d : Declaration) : List String :=
+  match d.tableType? with
+  | some (.cell ty) => d.words.set 2 ty
+  | some (.rows offsets width) => d.words ++ ["offsets",offsets,width]
+  | none => d.words
 
 def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"
 

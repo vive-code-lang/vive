@@ -170,6 +170,29 @@ pub fn placed(seed:word):word
         assert rejected.returncode == 1 and b"'adjust' expects 2 arguments" in rejected.stderr, rejected.stderr
 
 
+def repeated_outputs(work):
+    path = work / 'repeated.vive'
+    path.write_text("""fn next(edit cursor:word) -> part:word ! part
+  if cursor == 0 fail 7
+  part = cursor
+  cursor -%= 1
+pub fn total(val n:word):word
+  sum := 0
+  while try invoke next(n, part)
+    sum +%= part
+  return sum +% part
+pub fn attempts(val n:word):word
+  count := 0
+  repeat
+    count +%= 1
+  until !try invoke next(n, part)
+  return count +% part
+""")
+    run_cases(path, total=[(0, 7), (3, 13)], attempts=[(0, 8), (3, 11)])
+    for name in ('total', 'attempts'):
+        check_framed(path, name)
+
+
 def worker_cut(work):
     path = work / 'worker.vive'
     source = """fn idle()
@@ -234,4 +257,4 @@ pub fn choices(`true`:word):word
 
 
 if __name__ == '__main__':
-    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, worker_cut, scoped_modes, boolean_names)
+    run(named_exits, qualified_inputs, projected_inputs, typed_inputs, shared_inputs, grouped_cut, repeated_outputs, worker_cut, scoped_modes, boolean_names)

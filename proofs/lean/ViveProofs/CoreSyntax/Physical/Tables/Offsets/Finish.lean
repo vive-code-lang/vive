@@ -21,7 +21,8 @@ def Has (d : Declaration) (n : String) (w : WordWidth) (idx : String) (iw : Word
 def title (d : Declaration) (n : String) (w : WordWidth) : Line :=
   {d.header with content := .text (start d.isPrivate n w)}
 
-def primary (d : Declaration) (n : String) (w : WordWidth) := {d with header := title d n w}
+def primary (d : Declaration) (n : String) (w : WordWidth) (idx : String) (iw : WordWidth) :=
+  {d with header := title d n w, tableType? := some (.rows idx (spelling iw))}
 
 def index (d : Declaration) (n : String) (w : WordWidth) (xs : List (List UInt64)) : Declaration :=
   {header := title d n w, body := (rows d xs).toArray}
@@ -35,7 +36,7 @@ theorem Has.arguments (h : Has d name wd idx iw) :
 def install (m : Vive.Source.Module) (a b : Declaration) := {m with declarations := (m.declarations.push a).push b}
 
 theorem finished (h : Has d name wd idx iw) (items : Decoding wd d.body.toList xs) :
-    Vive.Source.Blocks.finishBlock m d = .ok (install m (primary d name wd) (index d idx iw xs)) := by
+    Vive.Source.Blocks.finishBlock m d = .ok (install m (primary d name wd idx iw) (index d idx iw xs)) := by
   simp [Vive.Source.Blocks.finishBlock,h.arguments,built items,bind,Except.bind,pure,Except.pure,
     install,primary,index,title,start,visible]
 

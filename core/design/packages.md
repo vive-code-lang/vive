@@ -391,7 +391,9 @@ packet=core/tests/integration/packages/mixed
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The full input returns 1. The short input returns 0. `signature` reports
+The full input returns `true`. The short input returns `false`.
+Package and file calls with `--entry` use the same
+[typed JSON format](../../surface/BUILDING.md#pass-inputs-to-an-entry). `signature` reports
 the declared roles and `inspect` shows the checked frame. In `calls`,
 follow `roots` and each node's `calls` through `nodes[id]`. Its
 `sourceName` and `origin` identify the procedure and its defining file.
@@ -1052,13 +1054,19 @@ end
 
 A single floating table can place several values on each line. For example,
 `adjustment[1]` returns the `f64` value `0.25`. The unmarked table is local to the file.
-Use `pub table` to expose the values and any offset table to importers.
 
 ```text
 table adjustment f64
   -0.0 0.25
 end
 ```
+
+Use `pub table` to expose the values and any offset table to importers.
+Suppose `book` declares `pub table cells u16 offsets starts u8`.
+After `import book (cells as values)`, a loop over `values.rows[k]` uses
+the endpoints in `book.starts` even if the caller defines its own `starts`.
+The [compiled package example](../tests/integration/packages/native_tables.py)
+links both workers without publishing their bodies.
 
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.

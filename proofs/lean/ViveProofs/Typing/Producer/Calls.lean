@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Indices
-import Vive.Core.SourceScope.Visibility
 import Vive.Core.Check.CallTyping.Publication
 import ViveProofs.Diagnostics.Sites.Path
 
@@ -49,7 +48,7 @@ theorem prepared_origin {o : Admission.Origin} (made : o.Produces input mode exc
   simpa [Homes.frame,env] using (cells.symm ▸ (show Homes.cells q.decl <+: Homes.cells q.decl by simp))
 
 private theorem destination {o : Admission.Origin} (made : o.Produces input mode excluded p)
-    (found : o.scope.names.resolve origin token = .ok req)
+    (found : o.scope.names.resolveAt site issuer token = .ok req)
     (choice : CallTyping.Destination o.source ms req rs f ts) :
     ∃ q, p.findProc? f.name = some q ∧ CallTyping.header f = CallTyping.header q.decl := by
   cases choice with
@@ -62,8 +61,8 @@ private theorem destination {o : Admission.Origin} (made : o.Produces input mode
 theorem prepared_call {o : Admission.Origin} (made : o.Produces input mode excluded c)
     (s : Path o) (f : o.Frame q s.candidate) (hit : s.prepared.callAt pc = some (op,edge)) :
     HasOperands (env c q.decl plan) op := by
-  obtain ⟨⟨_,_,_,_,_,_,_,read,target,rfl,app,_⟩,indices⟩ := prepared_origin (plan := plan) made s f hit
-  obtain ⟨_,read⟩ := ProcedureScope.resolveCall_origin read
+  obtain ⟨⟨issuer,token,req,rs,worker,ts,args,ws,read,target,rfl,app,_⟩,indices⟩ :=
+    prepared_origin (plan := plan) made s f hit
   obtain ⟨callee,found,agree⟩ := destination made read target
   apply OperandScope.operands _ indices
   exact ⟨callee.decl,by simp only [env,found]; rfl,CallTyping.transfer agree app⟩
