@@ -5,6 +5,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.IntegerToF32
 import ViveProofs.Exports.Conversion.Order
+import ViveProofs.Exports.Floating.Exact
 import ViveProofs.Exports.Floating.Integer
 import ViveProofs.Exports.Floating.Runtime
 import ViveProofs.Exports.Floating.SquareRoot
@@ -147,6 +148,13 @@ run_cmd do
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name {symbol := "vive_" ++ name} spec)
   IO.println "Certified IEEE comparison keys, predicates, number extrema and reversible ranks on sixteen emitted public C functions."
 
+private def checkExactEntry (files : Vive.Source.Files) (name : String)
+    (spec : Vive.Compiler.Correspondence.Conversion.Schema n) : IO Unit := do
+  let f ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile files name {symbol := "vive_" ++ name})
+  let some _ := spec.program? f.translation.selected.graph f.artifact.original
+    | throw <| IO.userError s!"different public result formula for {name}"
+  if f.artifact.call.adapter.strict then throw <| IO.userError s!"unexpected control check on {name}"
+
 open ViveProofs.Renderer.Floating in
 run_cmd do
   let generic := "fn same<F:float>(x y:F):bool => x == y\n" ++
@@ -156,8 +164,10 @@ run_cmd do
     | throwError "missing strict equality law for a generic comparison"
   let fs ← Vive.Source.load "../../core/tests/integration/ieee_bits/order.vive"
   let neg ← IO.ofExcept (Hosted.optimizedFile fs "f64_not_le")
-  let some _ := Conversion.Order.certify neg ⟨.le,false,true⟩
+  let cmp := {op := .le, swapped := false, reversed := true : Vive.Surface.Comparison}
+  let some order := Conversion.Order.certify neg cmp
     | throwError "missing negated ordering law"
+  checkExactEntry fs "f64_not_le" (ViveProofs.Arithmetic.Order.Boolean.schema order.precision cmp order.generic)
   if (Conversion.Order.certify neg ⟨.lt,true,false⟩).isSome then
     throwError "confused !(x <= y) with x > y on unordered inputs"
   IO.println "Certified all-input typed IEEE equality and negated ordering on emitted C workers."
@@ -191,8 +201,10 @@ run_cmd do
   let files ← Vive.Source.load "../../core/tests/integration/ieee_bits/float_int_issuer.vive"
   let name := "f64_as_Count"
   let c ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile files name)
-  let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify c
+  let some cast := ViveProofs.Renderer.Floating.Conversion.Truncation.certify c
     | throwError "missing truncation law for a generic interval conversion"
+  checkExactEntry files name (ViveProofs.Arithmetic.Conversion.Truncation.schema cast.precision cast.output cast.domain cast.generic)
+  IO.println "Certified the exact public store for a negated IEEE comparison and a checked interval conversion."
   let direct := "pub fn byte(x:f32):u8 => u8(x)?\n"
   let b ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.optimizedFile {texts := [("cast.vive",direct)]} "byte")
   let some _ := ViveProofs.Renderer.Floating.Conversion.Truncation.certify b

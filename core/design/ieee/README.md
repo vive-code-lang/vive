@@ -268,7 +268,14 @@ the modeled C worker refuses NaNs and infinities. It truncates a finite
 value toward zero and succeeds exactly when that integer lies in the
 declared interval. Both signed zeros and fractions strictly between
 −1 and 1 give the integer zero, which `Count` excludes.
-This mathematical result requires a separate check from worker coverage.
+For `f64_as_Count` and `f64_not_le`, the client also checks the
+[public result formulas](../../../proofs/lean/ViveProofs/Exports/Floating/Exact.lean)
+against the original graph for the emitted C entry. With a writable destination
+of the declared type, success publishes the integer or the Boolean word and
+leaves all other caller storage unchanged. Refusal leaves the whole store
+unchanged. These wrappers operate on bits without a floating-point control
+check. The mathematical formulas require a separate check from
+`renderedWorker` and `renderedExport` coverage.
 
 For the reverse conversion, run
 `./vive coverage core/tests/integration/integers/precisions.vive temperature32`.

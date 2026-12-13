@@ -10,6 +10,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.IntegerToF32
 import ViveProofs.Exports.Conversion.Order
+import ViveProofs.Exports.Floating.Exact
 import ViveProofs.Exports.Floating.Integer
 import ViveProofs.Exports.Floating.Tuple.Source
 import ViveProofs.Exports.Floating.Hosted.Optimized
