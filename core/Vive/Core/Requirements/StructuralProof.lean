@@ -85,4 +85,30 @@ theorem Ty.collectParams_covers {step : Ty → Option ParamStep} {t u : Ty}
           subst deps
           exact (mem_eraseDups ..).mpr (List.mem_flatMap.mpr ⟨_,present,hn⟩)
 
+/-- Extending a permission rule without changing any successful step
+    preserves the residual parameters throughout a reachable graph. -/
+theorem Ty.collectParams_transport {before after : Ty → Option ParamStep} {t : Ty}
+    (same : ∀ x v, before x = some v → after x = some v)
+    (ran : t.collectParams before = some xs) : t.collectParams after = some xs := by
+  obtain ⟨visited,old⟩ := Ty.collectParams_iff.mp (show (t.collectParams before).isSome by simp [ran])
+  obtain ⟨_,reached,closed⟩ := reachableFromRoots_exact old
+  have eq (u : Ty) (hit : u ∈ visited) : after u = before u := by
+    obtain ⟨_,step,_⟩ := closed u hit
+    cases read_ : before u with
+    | none => simp [ParamStep.children,read_] at step
+    | some v => exact same _ _ read_
+  have result := reachableFromRoots_transport (next := ParamStep.children after) old
+    fun u h _ kids => by simpa only [ParamStep.children,eq u h] using kids
+  have summary : ParamStep.collect after t = ParamStep.collect before t := by
+    rw [ParamStep.collected,ParamStep.collected,result,old]
+    have entries : visited.flatMap (ParamStep.parameters after) = visited.flatMap (ParamStep.parameters before) := by
+      rw [List.flatMap,List.flatMap]
+      apply congrArg List.flatten
+      apply List.map_congr_left
+      intro u h
+      simp only [ParamStep.parameters,eq u h]
+    exact congrArg (fun ns : List String => some ns.eraseDups) entries
+  have initial := eq t ((reached t).mpr (.root List.mem_cons_self))
+  simpa only [Ty.collectParams,initial,summary] using ran
+
 end Vive.Core

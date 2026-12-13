@@ -82,7 +82,10 @@ def limit? : Need → Option IntegerNeed
   | _ => none
 
 def provides (prior next : Requirements.Property) : Bool :=
-  decide (prior = next ∨ (prior = .integer ∨ prior = .floating) ∧ (next = .duplicate ∨ next = .forget))
+  decide (prior = next ∨
+    (prior = .integer ∨ prior = .floating) ∧ (next = .duplicate ∨ next = .forget) ∨
+    prior = .integer ∧ (next = .key ∨ next = .order) ∨
+    prior = .key ∧ next = .order)
 
 def covered (old : List Need) : Need → Bool
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n

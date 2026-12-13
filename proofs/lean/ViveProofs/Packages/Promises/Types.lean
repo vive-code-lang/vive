@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Promises.Types
 import Vive.Core.Result.Lists
 import Vive.Core.Requirements.Predicate
+import Vive.Core.Requirements.StructuralProof
 
 /-! A replacement preserves integer limits and type permissions wherever
     the pinned default selections apply. -/
@@ -112,11 +113,10 @@ theorem checked : Need.check old cur msg = .ok () ↔ ∀ n ∈ cur, Entails old
 
 private theorem provides_trans (a : Need.provides p q) (b : Need.provides q n) : Need.provides p n := by
   simp only [Need.provides,decide_eq_true_eq] at *
-  rcases a with rfl|⟨src,dst⟩
+  rcases a with rfl | ⟨src,rfl|rfl⟩ | ⟨rfl,rfl|rfl⟩ | ⟨rfl,rfl⟩
   · exact b
-  rcases b with rfl|⟨_,result⟩
-  · exact .inr ⟨src,dst⟩
-  exact .inr ⟨src,result⟩
+  all_goals simp_all
+  rcases b with rfl|rfl <;> simp
 
 theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) : Entails old need := by
   cases need with
@@ -131,17 +131,41 @@ theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) 
     obtain ⟨p,prior,hp,impl,pre⟩ := a _ hq
     exact ⟨p,prior,hp,provides_trans impl kind,fun _ h => conds (pre h)⟩
 
+private theorem key_order {rs : List Record} {ty : Ty}
+    (read_ : Property.parameters rs .key ty = some ps) :
+    Property.parameters rs .order ty = some ps := by
+  dsimp [Property.parameters] at read_ ⊢
+  refine Ty.collectParams_transport (t := ty) (xs := ps) ?_ read_
+  intro x v h
+  cases x <;> try exact h
+  case named name args =>
+    dsimp only at h ⊢
+    cases found : rs.find? (fun r => r.name == name) with
+    | none => simp [found] at h
+    | some r =>
+      by_cases projection : r.hasOrderProjection
+      · cases empty : r.cases.isEmpty <;> simp [found,projection,empty,guard,failure] at h
+      · simpa [found,projection] using h
+
+private theorem integer_key (read_ : Property.parameters rs .integer ty = some ps) :
+    Property.parameters rs .key ty = some ps := by
+  cases ty <;> simp [Property.parameters, Ty.collectParams, Ty.intDomain?] at read_
+  all_goals subst ps; rfl
+
 /-- A stronger property leaves the same unresolved parameters at substitution. -/
 theorem property_preserved (rel : Need.provides p k)
     (accepted : Property.parameters rs p ty = some ps) :
     Property.parameters rs k ty = some ps := by
   simp only [Need.provides,decide_eq_true_eq] at rel
-  rcases rel with rfl|⟨src,dst⟩
+  rcases rel with rfl | ⟨src,dst⟩ | ⟨rfl,rfl|rfl⟩ | ⟨rfl,rfl⟩
   · exact accepted
-  have numeric : Property.parameters rs .integer ty = some ps ∨ Property.parameters rs .floating ty = some ps :=
-    src.elim (fun h => .inl (h ▸ accepted)) (fun h => .inr (h ▸ accepted))
-  cases ty <;> simp [Property.parameters, Ty.collectParams, Ty.intDomain?] at numeric
-  all_goals subst ps; rcases dst with rfl|rfl <;> rfl
+  · have numeric : Property.parameters rs .integer ty = some ps ∨ Property.parameters rs .floating ty = some ps :=
+      src.elim (fun h => .inl (h ▸ accepted)) (fun h => .inr (h ▸ accepted))
+    cases ty <;> simp [Property.parameters, Ty.collectParams, Ty.intDomain?] at numeric
+    all_goals subst ps; rcases dst with rfl|rfl <;> rfl
+  · exact integer_key accepted
+  · exact key_order (integer_key accepted)
+  · exact key_order accepted
 
 /-- Selecting a default beyond the pinned set narrows the callers subject
     to a duty. Its carrier still admits the required operation. -/

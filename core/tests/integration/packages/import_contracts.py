@@ -20,6 +20,8 @@ fn special(n:word):word => 0
 bind wrapped<word> special
 pub fn inspect<T>(n:T):word => wrapped(n)?
 fn pair<T>(a b:T):word => 1
+pub fn ranked<O:ord>(n:O):word => 0
+pub fn keyed<K:key>(n:K):word => 0
 pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
 """
     lib = package(work, "integers", source)
@@ -31,9 +33,12 @@ pub fn tally<N:integer,F:float,T>(n:N, f:F, x:T):word => 2
     body.write_text(source.replace("+ 1", "+ 2").replace("if flag then 3 else 9", "5")
                     .replace("== 1", "== 2").replace("=> 2", "=> pair(n,n)? +% pair(f,f)?"))
     invoke(lib)
+    body.write_text(source.replace("(n:K):word => 0", "(n:K):word => ranked(n)?")
+                    .replace("=> 2", "=> keyed(n)? +% 2"))
+    invoke(lib)
     for before, after, entry in (("+ 1", "+ 128", "step"), ("+ 1", "+% 1", "step"),
                                  ("3 else 9", "2 else 9", "select"), ("== 1", "== 128", "inspect"),
-                                 ("=> 2", "=> pair(x,x)?", "tally")):
+                                 ("=> 2", "=> pair(x,x)?", "tally"), ("O:ord", "O:key", "ranked")):
         body.write_text(source.replace(before, after))
         invoke(lib, error=f"{entry}.requires now needs")
 
