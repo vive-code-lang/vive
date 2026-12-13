@@ -30,7 +30,7 @@ fn measured n -> out
     return first + second
   return code
 """)
-    run_cases(path, named=[(0, 9), (4, 28)], measured=[(0, 9), (4, 82)])
+    run_cases(path, named=[(0, 9), (4, 19)], measured=[(0, 9), (4, 82)])
     check_framed(path, 'named')
     check_framed(path, 'measured')
     path.write_text(path.read_text().replace('meter.value += n', 'meter.value := n'))

@@ -435,10 +435,9 @@ In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
 to include a location. A group such as `low high:u8=u8.max` supplies
 255 for each omitted value. `fault(..)?` takes `kind` from the caller and
-uses a visible `detail` or its declared default. If `..p:Inputs`
-contains only `kind`, `fault(..p)?` uses that same default.
-`fault(..p detail: pc)?` overrides it. A range over a record still
-requires each selected field. For a single named result, a binding
+uses zero for `detail`. If the record or input group `p` contains
+only `kind`, `fault(..p)?` uses that same default.
+`fault(..p, detail: pc)?` overrides it. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame. In a braced `proc`,
 `(val x y:word, low? high?:word)` passes two words by value and
@@ -452,7 +451,7 @@ In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
 `fn price(seed:word, fee:word=7, scale:word=2)`,
 `price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
-`fee`. Write `price(seed, .., scale: 5)?` to use that local.
+`fee`. Write `price(.., fee: fee, scale: 5)?` to use that local.
 
 ### Give record fields a default
 
@@ -480,15 +479,16 @@ declaration. In `Span<T>`, `stride` has the known `word` domain, and
 
 A group shares its default. Given `struct Cursor index offset:word=0`,
 write `Cursor()` or `let cursor:Cursor = .()` to start with both fields
-zero. `Cursor(..)` uses a visible `index` or `offset` before its default.
-`Cursor(..row)` takes those values from `row`. `Cursor(..0)` explicitly
-supplies zeros even when the declaration gives other defaults.
+zero. `Cursor(..row)` takes each field from `row` if present.
+Missing fields use their defaults. `Cursor(..0)` explicitly supplies
+zeros even when the declaration gives other defaults.
 
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`
-forwards matching input names, including their declared modes, then
-evaluates the supplied arguments. For a procedure with only inputs,
+forwards required names, including edits and borrows, then
+evaluates the supplied arguments. Write `item: move item` to transfer
+an existing place. For a procedure with only inputs,
 the short call can widen a value or read a field before its owner is
 edited. For example, these two calls have the same meaning.
 
@@ -513,12 +513,10 @@ For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
 `limit`. The same rule applies to `count(..)` when `data` is a local
 owner or an opened field. An existing reference passes through unchanged.
 
-`count(..packet ..)?` looks for each input among the fields of `packet`.
-The trailing `..` supplies a caller's place when the field is missing.
-A stored `packet.limit` takes precedence over a local `limit`. If
-`packet.limit` [names a nested field](#declare-a-record-layout) and
-a local `limit` names a different place, the compiler asks you to
-choose. Write `count(..packet .., limit: limit)?` to keep the local.
+`count(..packet)?` uses `packet.data` and `packet.limit`, including
+[selected nested fields](#declare-a-record-layout). Write
+`count(..packet, limit: limit)?` to use the local `limit`. A missing
+required field needs an explicit argument.
 
 Ranges and overrides with simple values can share a group. For example,
 `count(.. limit: n)?` forwards the local `data` and supplies `n` for
@@ -529,7 +527,6 @@ compound operands, as in `count(..packet, limit: n + 1)?`.
 
 For two signature groups, write `score(..a ..b)?` or
 `score(..a, ..b)?`. The space before `..b` starts a new operand.
-Keep a fallback marker with its source, as in `..a..`.
 
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
@@ -645,8 +642,8 @@ order. You can rename an output on either exit the same way.
 You can also name trailing operands without `..`. Supply every destination.
 For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
-success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
-a visible `scale` takes precedence over 2. The same defaults and labels
+success or `reason` on refusal. A bare range also supplies 2. Write
+`scale: scale` to pass a visible place. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
 Names such as `view` can denote a field in `page.view` or a fresh
 destination in `if try page.read(value: view)`.
@@ -1864,8 +1861,7 @@ To give a nested field a name on its parent, list it after the child name.
 For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
 writes `page.bounds.limit`. The constructor takes a span and a tag.
 A call such as `resize(..page)` can take its `limit` from that nested field.
-If you also have a local `limit`, choose `resize(..page .., limit: page.limit)`
-or `resize(..page .., limit: limit)`.
+To use a local `limit` instead, write `resize(..page, limit: limit)`.
 A package that imports `Page` sees the same field names. Removing
 a selection requires updating callers that use its short name.
 

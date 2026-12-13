@@ -180,15 +180,14 @@ given `type Id<T> = T`, an input `delta:Id<i8> = -1` has the same
 range as `delta:i8=-1`. Once a group has a
 default, all later input groups must have defaults. A positional
 logical call may omit any number of these trailing inputs.
-For a bare `..`, an explicit argument wins. Next use the visible
-place of the same name, then the default if the place is absent.
-For a named input group such as `..p:Point`, a call with `..p` forwards
-the group members. An absent optional member uses the callee's declared
-default. Named overrides and any requested lexical fallback resolve
-before the default. A vacant, moved or ill-typed place is still an
-error. Record field ranges and `..0` keep their own rules. Core calls
-and the native interface still use the complete frame. Changing a default changes calls
-that omit it when those callers are rebuilt.
+With bare `..`, required inputs take the caller’s visible places by
+name. Optional inputs take their declared defaults. Write `fee: fee`
+to pass a visible place for an optional role. With `..p`, a record or
+named input group supplies its visible members. A missing optional
+member takes the declared default. A named override wins in both
+forms. A selected place must be live and have the appropriate type.
+Core calls and the native interface still use the complete frame.
+Changing a default affects callers that omit it when they rebuild.
 
 In an indented file, `fn` and `pub fn` both export a procedure. In an ordinary braced module, `fn` is local and `pub fn` exports the procedure. [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
 
@@ -320,8 +319,7 @@ name and can use a contextual word such as `view`. After a source group,
 `score(..first, ..second, x: c)?` both replace the first member of
 the second group. In `score(..first ..second right.x: c)?`,
 the second `..` is separate from `first` and attached to `second`,
-so it starts another group. A trailing `..` as in `..first..` or
-`..first ..,` still requests lexical fallback.
+so it starts another group.
 After several source groups expand, the last
 fixed group can be followed by ordinary positional operands and
 an ordered named suffix. Labels immediately after the group
@@ -970,7 +968,7 @@ can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
 `read` and retains its original backing. The selector uses the permissions
 and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls/results.py)
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's visible places in the callee's input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds required places in the prefix in input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies the edit mode. A transfer requires an explicit operand such as `item: move item`. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
 
 A caller with qualified inputs can write `read(..left, width)?`.
 Each forwarded name selects a member of `left`. A single range
@@ -1004,18 +1002,16 @@ Named operands immediately after a range override individual positions. In `requ
 
 A logical call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
-The projected range `..source ..` in a call or constructor permits a
-lexical fallback. `source` must have visible record fields. Each named
-override supplies its explicit operand. Otherwise a stored field of that name
-takes precedence. A selected nested field supplies the role if the
-matching local is absent or opens the same place. If the selected field
-and the local name different places, supply a named override. Remaining
-roles require a visible place in the caller. Adding a stored field can
-change the selected operand. Supply a named `move` for a transfer.
+The range `..source` supplies matching fields of that record,
+including named projections of nested fields. An absent field takes
+its declared default or requires an explicit operand. A record range
+does not look up matching locals. For example,
+`request(..packet, limit: limit)?` uses the local `limit`
+whether or not `packet` has a field of that name.
 
 A standalone `f(..)?` also follows the logical input convention if
 every parameter is live on entry, neither exit declares a result,
-and the range supplies any required edit or move markers. A forwarded
+and the range supplies any required edit markers. A forwarded
 byte can widen to a word. In `advance(.., clock.tick)?`, the caller
 reads the field before lending `edit clock` to the worker.
 
@@ -1028,8 +1024,8 @@ frame, including result places. Inside a logical procedure, the same
 ordered override rule applies after `..` in a frame call to a visible
 procedure. Each named operand must be valid at that frame position.
 For example, `if try invoke byte_limits(.., code: status)` binds the
-callee's refusal output `code` to `status`. A forwarded live input
-takes the visible place of its name or, if absent, its declared default.
+callee's refusal output `code` to `status`. A bare range forwards required
+places and uses declared defaults for optional inputs.
 
 In a logical procedure, an expanded frame call without a range can name
 its trailing operands. A label naming a vacant destination in a
@@ -1529,10 +1525,11 @@ order, even when every field is required. Every field left out must
 have a default. `T()` and contextual
 `.()` work when every field has a default.
 
-With `T(..)`, a visible place takes precedence over the declared default.
-An uninitialized, moved or ill-typed visible place is still an error.
-`T(..row)` takes its values from `row`, and `T(..0)` supplies explicit
-zeros. An imported source header carries the defaults, so the caller
+With `T(..)`, required fields come from visible places and optional
+fields use their declared defaults. `T(..row)` takes each field from
+`row` if present and applies defaults for missing fields. A named
+override takes precedence. `T(..0)` supplies explicit zeros.
+An imported source header carries the defaults, so the caller
 supplies the chosen values when constructing the ordinary record.
 
 In a `record` or `resource`, the declaring file's preceding `places: T`

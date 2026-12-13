@@ -8,39 +8,34 @@ import Vive.Surface.Frame.Operands
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
 
-/-- A bare range uses a declared default for an absent lexical input.
-    A field range resolves its members and any requested lexical fallback. -/
-def operandSources? (range : Option OperandRange) (fields : Expr → Option RecordShape)
-    (target : Option Source.LogicalCall) (site : Site) (visible : String → Bool) :
-    Option (String → Option OperandRange) := do
-  if range matches some .scope then
-    if let some values := target.bind (·.defaults?) then
-      let defaults := Std.HashMap.ofList values
-      return fun key => match defaults[key]? with
-        | some n => if visible key then range else some (.fill (defaultLiteral site n))
-        | none => range
-  let some (.fields src fallback) := range | return fun _ => range
-  let shape := fields src
-  let product := shape.bind RecordShape.product
-  guard (!fallback || product.isSome)
-  let selectors := (shape.map (·.selectors.byName.get)).getD {}
-  return fun key =>
-    match selectors[key]? with
-    | some parent => some (.fields (.field src (src.site.token parent)) fallback)
-    | none => if !fallback || product.any (·.byName.get.contains key) then some (.fields src false) else some .scope
+def inputDefaults (target : Option Source.LogicalCall) :=
+  Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
 
-/-- The caller's visible name may open the selected field itself.
-    Compare the resolved places before asking for an explicit choice. -/
-def suppliedOperand (s : State) (label : Token) : Option OperandRange → Except ForwardError Expr
-  | some (.fill e) => .ok e
-  | some (.fields parent fallback) => do
-    let value := Expr.field parent label
-    if fallback && s.cursor.hasPlace label.text then
-      let name := operandPath? value
-      if name.map s.path != some (s.path label.text) then
-        throw (.ambiguous (name.getD "selected field"))
-    return value
-  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error .missing
+/-- A bare range forwards required names. A record range supplies its
+    visible fields. In either case an omitted optional role uses its default. -/
+def operandSources (gap : Expr) (fields : Expr → Option RecordShape)
+    (target : Option Source.LogicalCall) : String → OperandRange :=
+  let range := (operandRange? gap).getD .scope
+  let defaults := inputDefaults target
+  let omitted := fun key => match defaults[key]? with
+    | some n => .fill (defaultLiteral gap.site n)
+    | none => range
+  match range with
+  | .scope => omitted
+  | .fill _ => fun _ => range
+  | .fields src =>
+    let shape := fields src
+    let selectors := (shape.map (·.selectors.byName.get)).getD {}
+    let members := shape.bind RecordShape.visible
+    fun key => match selectors[key]? with
+      | some parent => .fields (.field src (src.site.token parent))
+      | none => if !defaults.isEmpty && members.any (fun fs => !fs.byName.get.contains key)
+                then omitted key else range
+
+def suppliedOperand (s : State) (label : Token) : OperandRange → Option Expr
+  | .fill e => some e
+  | .fields parent => some (.field parent label)
+  | .scope => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
 
 def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
 
@@ -57,8 +52,6 @@ def FrameActual.sourceRange (arg : FrameActual) := match arg.value with
   | _ => false
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
-def frameDefaults (c : Callable) := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
-
 def FrameActual.defaultInput (site : Site) (n : Int) : FrameActual :=
   ⟨none,.resident (defaultLiteral site n),none⟩
 
@@ -68,11 +61,12 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       problem site "forward named places from an expanded frame"
     if let some (label,_) := overrides.find? (·.2.range) then
       problem label "expected one operand after the label"
-    let defaults := frameDefaults c
+    let defaults := inputDefaults c.frame.logical
     let names := inputLabels c.frame.logical
-    let fallback := fun key => defaults[key]?.map (FrameActual.defaultInput site.toSite)
     placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
-      forwardRole site field.name field.live FrameActual.place fallback (inputLabel names)
+      match defaults[field.name]? with
+      | some n => pure (FrameActual.defaultInput site.toSite n)
+      | none => forwardRole site field.name field.live FrameActual.place (inputLabel names)
 
 /-- A label fixes a frame position. Only a declared input default can
     fill a skipped position, never a vacant destination. -/
@@ -81,7 +75,7 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : 
   unless args.any (·.label?.isSome) do return args
   let fields := c.frame.formals
   if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
-  let defaults := frameDefaults c
+  let defaults := inputDefaults c.frame.logical
   let names := inputLabels c.frame.logical
   let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.defaultInput site.toSite)
   match namedSuffix "frame place" fields (fun f => inputLabel names f.name) args FrameActual.named? supply with
@@ -169,9 +163,8 @@ private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) 
   let place : Expr → String → FrameActual := fun e _ => match e with
     | .name t => .place t.text
     | _ => ⟨none,.resident e,none⟩
-  let lookup := fun t => if st.cursor.hasPlace t.text then some (st.cursor.placeExpr t) else none
   match groupArguments scope c.frame.logical args c.frame.formals (FrameActual.groupTerm site.toSite)
-      (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") lookup (completeFrame := true) with
+      (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") (completeFrame := true) with
   | .ok expanded => return expanded
   | .error reason => problem site reason
 
@@ -200,24 +193,20 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
   let scope := (s.logical.map (·.inputGroups)).getD {}
   let args ← if scope.widths.isEmpty then pure args else do
     let mk := fun (e : Expr) (m : String) => if m.isEmpty then e else .unary (e.site.token m) e
-    let lookup := fun label => if s.cursor.hasPlace label.text then some (s.cursor.placeExpr label) else none
-    match groupArguments scope target args fields id (fun _ e => e) mk key mode lookup with
+    match groupArguments scope target args fields id (fun _ e => e) mk key mode with
     | .error reason => problem site reason
     | .ok xs => pure xs
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-    let range := operandRange? gap
-    let current ← get
-    let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
-      | problem site "a lexical fallback needs a known record source"
+    let select := operandSources gap s.sourceFields target
     let names := inputLabels target
     placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
       let label := gap.site.token (key field)
-      match suppliedOperand (← get) label (select (key field)) with
-      | .error reason => problem label (reason.message (inputLabel names label.text))
-      | .ok value =>
-        let requested := mode field value
-        let marker := operandMode range requested
-        let value := filledValue value (byValue field) requested
-        return if marker.isEmpty then value else .unary (gap.site.token marker) value
+      let source := select (key field)
+      let some value := suppliedOperand s label source
+        | problem label (missingPlace (inputLabel names label.text))
+      let requested := mode field value
+      let marker := operandMode source requested
+      let value := filledValue value (byValue field) requested
+      return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
 end Vive.Surface.Frame
