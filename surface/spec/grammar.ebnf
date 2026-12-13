@@ -7,6 +7,7 @@ reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
 logical-program = logical-declaration, { logical-declaration } ;
+declaration-block = INDENT, logical-program, DEDENT ;
 (* Private ambient primitives and formulas use a precision-qualified
    operation. Only native_expr accepts a group of results. *)
 ambient-name = CORE-NAME | family-name ;
@@ -33,7 +34,7 @@ namespace-header = "namespace", [ code-name | family-name ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
                     | static-code-declaration
-                    | namespace-header, NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
+                    | namespace-header, NEWLINE, declaration-block
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
                     | family-member
@@ -160,6 +161,11 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
+(* A syntax input can supply the first word of a template statement.
+   A bare name or a single word with bound {name} pieces qualifies.
+   KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
+   The prepared source must derive the selected statement. *)
+template-statement = { KEYWORD-PART }, KEYWORD-END, [ template-use | logical-values ] ;
 (* A bare fragment parameter captures one value. A place parameter
    names storage, a static parameter supplies compile-time data and
    a syntax parameter substitutes text. FRAGMENT-TOKEN excludes
@@ -404,7 +410,7 @@ logical-line = "on", "fail", logical-line
              | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", name-part ), NEWLINE
              | ( logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call | lexical-expression
+                 | fragment-call | template-statement | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment | logical-chain
                  | logical-binding | selected-place, ":=", logical-values
@@ -420,7 +426,7 @@ logical-line = "on", "fail", logical-line
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
 static-iteration = "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ;
 logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
-                | scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
+                | scope | logical-inline | logical-alternate | ( fragment-call | template-statement | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration | static-iteration ),

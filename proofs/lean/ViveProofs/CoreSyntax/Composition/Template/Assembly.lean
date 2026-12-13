@@ -100,9 +100,6 @@ private def continuation (path hd : String) (xs : List String) :=
   if (kindWords hd).take 2 != ["static","for"] then 0 else
     ((Frame.StaticBlock.header path (hd::xs).toArray 0).toOption.map (fun p => p.2 - 1)).getD 0
 
-private def logicalText (hd : String) (xs : List String) :=
-  printRows ((hd::xs).map (·.drop (depth hd)))
-
 /-- An else belongs to the predicate and an end belongs to the leaf.
     Subsequent declarations resume in the enclosing scope. -/
 private def region? (outer : Bool) (path hd : String) (rows : List String) : Option (Fin rows.length) := do
@@ -179,7 +176,7 @@ def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String)
               resolved names hd ∧ Symbolic names hd ∧ InstructionBlock sg cg path (Clauses sg cg path names) hd xs
             else outer = false ∧
               ((∃ rule ∈ (Template.rule p).toList, Template.Stored sg cg names p rule) ∨
-                nested hd xs ∧ Sentence sg "logical-program" path (logicalText hd xs) .logical)
+                nested hd xs ∧ Sentence sg "declaration-block" path (printRows (hd::xs)) (.logical names))
 termination_by lines => lines.length
 decreasing_by
   all_goals simp_wf
@@ -224,7 +221,7 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
             infer_instance
           · letI : DecidablePred (Clauses sg r.rules path names) := clauses c r.rules path names
             letI := instructionBlock c r path (Clauses sg r.rules path names) hd xs
-            letI := sentence c "logical-program" path (logicalText hd xs) .logical
+            letI := sentence c "declaration-block" path (printRows (hd::xs)) (.logical names)
             split <;> infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)

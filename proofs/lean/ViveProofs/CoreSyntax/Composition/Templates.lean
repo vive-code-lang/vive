@@ -295,9 +295,10 @@ def fragmentRows (hd : String) (src normalized : List String) : List String :=
 
 private def fragmentNames (path hd : String) : Array String :=
   let exported := (words false hd).head? == some "pub"
+  let assembly := (kindWords hd).head? == some "asm"
   match Vive.Surface.Frame.DeclarationFamily.readLine
-      (Vive.Surface.Frame.DeclarationFamily.reader true true exported) path hd 1 with
-  | .ok (_,ps,_) => ps.map Vive.Surface.Frame.TemplateFormal.key
+      (Vive.Surface.Frame.DeclarationFamily.reader true assembly exported) path hd 1 with
+  | .ok (_,ps,_) => ps.filterMap fun p => if p.input.captured then none else some p.key
   | .error _ => #[]
 
 /-- A staged fragment checks its supplied blocks in the same traversal
@@ -306,8 +307,9 @@ def Fragment (sg cg : Rules) (path hd : String) (src : List String) (normalized 
   let xs := fragmentRows hd src normalized.rows
   Sentence sg "fragment-header" path hd .mixed ∧ (src.filter bodyMarker).length ≤ 1 ∧
     if (kindWords hd).head? == some "asm" then Staged.Payload sg cg path src xs (fragmentNames path hd)
-    else normalized.Valid sg cg path ∧ Indented (active true xs) ∧ active true xs ≠ [] ∧
-      ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v
+    else (normalized.Valid sg cg path ∧ Indented (active true xs) ∧ active true xs ≠ [] ∧
+      ∀ v ∈ active true xs, Item sg cg path v ∨ bodyMarker v) ∨
+      Sentence sg "logical-declaration" path (printRows (hd::src)) (.logical (fragmentNames path hd))
 
 def fragment (c : Closed sg) (cg : Rules) (path hd src normalized) : Decidable (Fragment sg cg path hd src normalized) := by
   let xs := fragmentRows hd src normalized.rows
@@ -315,6 +317,7 @@ def fragment (c : Closed sg) (cg : Rules) (path hd src normalized) : Decidable (
   letI := sentence c "fragment-header" path hd .mixed
   letI : DecidablePred (Item sg cg path) := item c cg path
   letI := Staged.payload c cg path src xs (fragmentNames path hd)
+  letI := sentence c "logical-declaration" path (printRows (hd::src)) (.logical (fragmentNames path hd))
   unfold Fragment
   dsimp only
   split <;> infer_instance

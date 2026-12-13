@@ -60,6 +60,18 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
     if (pair.read "select" (declaration.replace "| movq $9" "|> movq ${x}")).isOk then
       throw <| IO.userError "assembly loop binding escaped into the other arm"
 
+private def checkSelectedWord (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let text := "fragment Inc(place n)\n  ..body\n  n += 1\n" ++
+    "fragment Run(syntax issue, place n)\n  issue Inc(n)\n    ..body\n" ++
+    "family Build(declare, {op})\n  pub fn caller(n:word):word\n    declare temp:word\n    temp = n\n" ++
+    "    ex{op} Run(expand, temp\n)\n      temp += 2\n    return temp\ninstantiate Build(let, pand)\n"
+  discard <| IO.ofExcept (pair.readModule "selected" text)
+  if (pair.readModule "selected" (text.replace "(let, pand)" "(let, bad)")).isOk then
+    throw <| IO.userError "accepted an invalid statement after expanding its keyword"
+  for (before,after) in [("syntax issue","issue"),("ex{op}","op"),("ex{op}","ex {op}"),("ex{op}","ex{missing}")] do
+    if (pair.read "selected" (text.replace before after)).isOk then
+      throw <| IO.userError s!"accepted unbound statement keyword with '{after}'"
+
 private def checkMethod (r : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
@@ -204,6 +216,7 @@ instantiate Bind lookup"
     if (pair.read path (raw.replace old bad)).isOk then
       throw <| IO.userError s!"accepted malformed assembly template in {name}"
   checkAssemblyChoice pair
+  checkSelectedWord pair
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

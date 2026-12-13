@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
 import ViveProofs.Grammar.Keywords
-import ViveProofs.Grammar.Layout
+import ViveProofs.Grammar.Layout.Template
 import ViveProofs.Grammar.MixedSearch
 
 /-! Complete source files include layout. Individual grammar productions can
@@ -11,12 +11,12 @@ open Vive.Surface (Token)
 
 inductive Profile where
   | mixed
-  | logical
+  | logical (names : Array String := #[])
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
   | .mixed => Angles.Derives g Lexical.vocabulary rule xs
-  | .logical => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g Layout.vocabulary rule ys
+  | .logical names => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g (Layout.Template.scope names xs) rule ys
 
 /-- The entire stream, up to the final marker, derives from the chosen rule.
     A captured payload starts at its opening source line. -/
@@ -32,9 +32,9 @@ private def angles (g : Rules) (v : Vocabulary Token) (rule : Rule) (xs : List T
 private def Profile.derive (g : Rules) (rule : Rule) (xs : List Token) :
     (profile : Profile) → Option (PLift (profile.Derivation g rule xs))
   | .mixed => angles g Lexical.vocabulary rule xs
-  | .logical => do
+  | .logical names => do
     let placed ← (Layout.read xs).toOption
-    let valid ← angles g Layout.vocabulary rule placed.val
+    let valid ← angles g (Layout.Template.scope names xs) rule placed.val
     return ⟨placed.val, placed.property, valid.down⟩
 
 private theorem angles_complete (closed : Closed g) (d : Angles.Derives g v (.ref name) xs) :
@@ -46,7 +46,7 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
     (d : profile.Derivation g (.ref name) xs) : (profile.derive g (.ref name) xs).isSome := by
   cases profile with
   | mixed => exact angles_complete closed d
-  | logical =>
+  | logical names =>
     obtain ⟨ys,valid,tree⟩ := d
     have h := Layout.read_iff.mpr valid
     cases placed : Layout.read xs with

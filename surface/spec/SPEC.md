@@ -3428,6 +3428,14 @@ arithmetic apply through that body. Dedenting restores the instantiating
 scope. [Example](../SYNTAX.md#pass-a-mixed-input-list-through-a-template) ·
 [Order and source maps](../../proofs/lean/ViveProofs/Parser/Family/Expansion/Stages.lean)
 
+The first word of a statement can come from a family parameter or a
+fragment's `syntax` input. If `issue` is `expand`, then `issue Add(n)`
+invokes the fragment `Add`. Write `{issue}` for a parameter declared
+in braces. When joining pieces such as `ex{suffix}`, keep the pieces
+adjacent. The [paired grammar reader](../../proofs/lean/ViveProofs/Grammar/Layout/Template.lean)
+tracks each piece of the word and checks the selected statement after
+expansion.
+
 When a family parameter holds a complete call, write `match try {read}`
 to select its exit. The [word-span reader](../tests/libraries/word-spans/borrowed.vive)
 passes `raw.read_at(part, word(i))` or `raw.count_words(part)` for `read`.
@@ -3863,6 +3871,7 @@ reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
               | "true" | "false" ;
 logical-program = logical-declaration, { logical-declaration } ;
+declaration-block = INDENT, logical-program, DEDENT ;
 (* Private ambient primitives and formulas use a precision-qualified
    operation. Only native_expr accepts a group of results. *)
 ambient-name = CORE-NAME | family-name ;
@@ -3888,7 +3897,7 @@ namespace-header = "namespace", [ IDENT ] ;
 logical-declaration = import-declaration | "methods", method, { ",", method }, NEWLINE
                     | ambient-declaration | logical-type-decl | code-declaration | numeric-table
                     | code-default | column-default | static-code-declaration
-                    | namespace-header, NEWLINE, INDENT, logical-declaration, { logical-declaration }, DEDENT
+                    | namespace-header, NEWLINE, declaration-block
                     | fragment-header, NEWLINE,
                       INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
                     | family-member
@@ -4023,6 +4032,11 @@ family-instance = "instantiate", template-use ;
 (* The argument reader binds a name after the statement has been selected. *)
 template-use = ( IDENT | family-name ), { ".", IDENT }, template-arguments ;
 fragment-call = "expand", template-use ;
+(* A syntax input can supply the first word of a template statement.
+   A bare name or a single word with bound {name} pieces qualifies.
+   KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
+   The prepared source must derive the selected statement. *)
+template-statement = { KEYWORD-PART }, KEYWORD-END, [ template-use | logical-values ] ;
 (* A bare fragment parameter captures one value. A place parameter
    names storage, a static parameter supplies compile-time data and
    a syntax parameter substitutes text. FRAGMENT-TOKEN excludes
@@ -4256,7 +4270,7 @@ logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
 logical-line = ( logical-locals | "invoke", parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call | lexical-expression
+                 | fragment-call | template-statement | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
@@ -4273,7 +4287,7 @@ logical-line = ( logical-locals | "invoke", parallel-call, [ frame-successors | 
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" ), NEWLINE ;
-logical-control = scope | logical-inline | logical-alternate | ( fragment-call | lexical-head | scoped-function, lexical-value-body
+logical-control = scope | logical-inline | logical-alternate | ( fragment-call | template-statement | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration

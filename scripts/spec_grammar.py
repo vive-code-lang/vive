@@ -6,7 +6,8 @@ import re
 from typing import NamedTuple
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'WORD-LITERAL', 'BE-QUOTED-BYTES',
-            'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
+            'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT',
+            'KEYWORD-PART', 'KEYWORD-END'}  # Supplied by the paired reader inside a template.
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 C_BASE_EXCLUDED = {
     'auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extern',

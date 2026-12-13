@@ -4,10 +4,11 @@ import ViveProofs.Grammar.Derivation
 
 namespace ViveProofs.Grammar
 
-/-- Categories supplied by Surface lexing and indentation. -/
+/-- Categories supplied by the Surface lexer, indentation and template scopes. -/
 def lexicalClasses : List String :=
   ["IDENT", "INT", "FLOAT", "STRING", "BYTE-STRING", "WORD-LITERAL", "BE-QUOTED-BYTES",
-   "CORE-NAME", "C-BASE", "GROUP-NAME", "GROUP-TAIL", "FRAGMENT-TOKEN", "NEWLINE", "INDENT", "DEDENT"]
+   "CORE-NAME", "C-BASE", "GROUP-NAME", "GROUP-TAIL", "FRAGMENT-TOKEN",
+   "KEYWORD-PART", "KEYWORD-END", "NEWLINE", "INDENT", "DEDENT"]
 
 /-- The entry production and lexical classes of a published grammar. -/
 structure Dialect where
