@@ -79,11 +79,12 @@ private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Suppli
 private theorem arithmeticSyntax (valid : Schema g) (h : Headers.ArithmeticPolicy s m t) :
     Syntax g (ref "arithmetic-mode") s t := by
   obtain ⟨word_,rfl⟩ := h
-  have op : Syntax g (.alt (.literal "checked") (.literal "wrapping")) s (advance s) := by
+  have op : Syntax g (.alt (.literal "checked") (.alt (.literal "wrapping") (.literal "trap"))) s (advance s) := by
     unfold Vive.Source.ArithmeticMode.read? at word_
     split at word_
     · exact (Syntax.literal (by assumption)).left
-    · exact (Syntax.literal (by assumption)).right
+    · exact (Syntax.literal (by assumption)).left.right
+    · exact (Syntax.literal (by assumption)).right.right
     · cases word_
   have suffix_ : Syntax g (.optional (.literal "ambient")) (advance s)
       (if (token (advance s)).text == "ambient" then advance (advance s) else advance s) := by

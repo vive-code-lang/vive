@@ -25,7 +25,7 @@ variant_codec WordArithmetic
 payload_codec WordArithmetic
 private theorem words (mode : ArithmeticMode) :
     mode.text.splitOn " " =
-      (if mode.word == .checked then "checked" else "wrapping") :: (if mode.ambient then ["ambient"] else []) := by
+      mode.word.text :: (if mode.ambient then ["ambient"] else []) := by
   obtain ⟨w,a⟩ := mode
   cases a
   · cases w <;> exact (Text.splitOn_one _ ' ').mpr ⟨rfl,by decide⟩
