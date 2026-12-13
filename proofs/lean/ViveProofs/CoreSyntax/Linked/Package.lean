@@ -75,6 +75,9 @@ structure LocalWorker (scope : Vocabulary) (m : Module) (d : Declaration) (worke
 
 theorem LocalWorker.header (w : LocalWorker scope m d p) : WorkerHeader (m.file.getD "") d p := by
   obtain ⟨tag,name,owner,pos,priv⟩ := w.issued.workerHeader
+  have key := congrArg Declaration.isColumn w.original.info
+  change w.decl.isColumn = d.isColumn at key
+  rw [key] at name
   have path : w.input.path = m.file.getD "" := by rw [(inventory w.parsed).1,w.layout.file]
   simp only [WorkerTag,Declaration.words,Declaration.isPrivate,path,w.original.header] at tag owner pos priv
   exact ⟨tag,name,owner,pos,priv⟩
