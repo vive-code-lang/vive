@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Variables
+import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.ConstructorShape
 
@@ -22,24 +23,52 @@ structure OperandHints (m : Type → Type) (α : Type) where
 private inductive Evidence where
   | typed | floating | signed | literal
 
+/-- Only inputs sharing a type parameter with the result can fix its type.
+    Return their mask in written order. An empty mask selects all inputs. -/
+private def Callable.resultInputs? (c : Callable) (args : List Expr) : Option (List Bool) := do
+  guard !c.typeParams.isEmpty
+  let [out] := c.successResults | none
+  let ty ← out.type
+  let params := if c.typeParams.contains ty then [ty] else c.typeParams.filter (needsTypeArgument [·] ty)
+  guard !params.isEmpty
+  let slots := c.inputs
+  if slots.all (·.type == out.type) then return []
+  let dependent := fun (f : Source.Formal) => f.type == out.type || f.type.any (needsTypeArgument params)
+  if !args.any rangeArgument then return slots.map dependent
+  -- Labels follow declaration order. A range covers only the remaining slots.
+  let names := inputLabels c.frame.logical
+  let keys := Std.HashSet.ofList (args.filterMap fun x => (namedArgument? x).map (·.1.text))
+  let labeled := fun (f : Source.Formal) => keys.contains (inputLabel names f.name)
+  let named := (slots.filter labeled).map dependent
+  guard (named.length == keys.size)
+  let positional := args.filter fun x => (namedArgument? x).isNone
+  let front := fun n => (slots.take n).map dependent
+  match alignArguments positional slots (fun x => (operandRange? x).isSome) with
+  | .invalid => none
+  | .direct => return front positional.length ++ named
+  | .gap before _ middle after_ =>
+    let forwarded := middle.any fun f => !labeled f && dependent f
+    let back := (slots.drop (slots.length-after_.length)).map dependent
+    return front before.length ++ [forwarded] ++ named ++ back
+
 private def OperandHints.evidence {m : Type → Type} [Monad m] (h : OperandHints m α) : Expr → m Evidence
   | .binary {text := ":", ..} (.name _) x => h.evidence x
-  | .propagate _ e => h.evidence e
+  | .unary {text := "..", ..} e | .propagate _ e => h.evidence e
   | e => do
     if let some signed := literalSign? e then return if signed then .signed else .literal
     if ← h.floating e then return .floating
     let .call t ⟨args⟩ := e | return .typed
     if t.text == "." then return .literal
-    -- A row or an open generic result can inherit a peer's type.
-    -- A fixed procedure result is independent of its inputs.
-    let row := t.text == "[]"
-    unless row do
-      let some c := h.calls.find? (← h.target t) | return .typed
-      let [out] := c.successResults | return .typed
-      unless out.type.any (needsTypeArgument c.typeParams) do return .typed
+    let mut peers := []
+    unless t.text == "[]" do
+      let .ok (some c) := h.calls.lookup (← h.target t) | return .typed
+      let some selected := c.resultInputs? args | return .typed
+      peers := selected
     let mut k := Evidence.literal
     for x in args do
-      match ← h.evidence x with
+      let use := peers.headD true
+      peers := peers.tail
+      match ← if use then h.evidence x else pure Evidence.literal with
       | .typed => return .typed
       | .floating => k := .floating
       | .signed => if k matches .literal then k := .signed

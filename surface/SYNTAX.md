@@ -570,9 +570,11 @@ Write `mask:u32 := if enabled then u32.max else 0` to choose between
 two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
-With `fn first<T>(a b:T) -> value:T = a`, write
+With `fn first<T>(a b:T):T => a`, write
 `item := first(9, u16(n))?`. The second argument supplies the type
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
+This works through a nested call. With `fn pick<U,T>(key:U value:T):T => value`,
+`first(pick(n, 1)?, f32(2))?` gives `1` the type `f32` even if `n` is a word.
 Given `record Cell repr C value:word derive copy forget`, `first(.(9), Cell(n))?` returns a
 `Cell` whose value is 9. This also works in arrays and generic
 constructors, as in `cells := [Cell(n), .(7)]`. A row of literals
@@ -599,7 +601,7 @@ as a word. An unrestricted type also supports `~x` and
 See the [integer examples](../core/tests/integration/integers/generic.vive).
 
 An inferred arithmetic local keeps the chosen width. With `item:u16`
-and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
+and `fn second<T>(a b:T):T => b`, `v := second(9, item)? +% 1`
 binds a `u16`. Write `v:word := second(9, item)? +% 1` to widen the
 sum before later arithmetic. The first addition still uses `u16`.
 

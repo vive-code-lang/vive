@@ -534,6 +534,23 @@ pub fn caller(n:word) -> cell field rounded:word
         assert observe(fn, 0) == (0x3ff0000000000000, 0x8000000000000000, 0x3ff0000000000000)
         self.check_framed()
 
+    def test_nested_inputs_constrain_only_shared_parameters(self):
+        fn = self.export("""fn mark<U,T>(n:U tick:word=3 x:T):T => x
+fn first<T>(a b:T):T => a
+fn next(edit n:word):word
+  n++
+  return n
+pub fn caller() -> item cell fill:word
+  count := 0
+  x := first(mark<word>(next(edit count)?, x: 1.000000059604644775390626)?, sqrt(f32(1)))?
+  row := [mark(.., n: count, x: -32768)?, i16(3)]
+  z := first(mark(..1)?, f32(2))?
+  guard count == 1
+  return x.bits, word(row[0] -% 1), z.bits
+""", [])
+        assert observe(fn) == (0x3f800001, 32767, 0x3f800000)
+        self.check_framed()
+
     def test_negative_literal_sets_the_default_integer_type(self):
         fn = self.export("""record Pair<T> a b:T derive copy forget
 fn same<T>(x:T):T => x

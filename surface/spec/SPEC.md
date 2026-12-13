@@ -962,8 +962,9 @@ these forms or nested lists of them can use that same context.
 When only integer literal expressions determine a shared type, it
 defaults to `i64` if any contains a negative literal and to `word`
 otherwise. A shift count or the condition of a choice does not affect
-that default. This rule applies through nested rows and through generic
-calls whose inputs are all literal expressions.
+that default. Rows and nested generic calls can inherit a peer's type.
+For a nested call, only inputs whose types share an open parameter
+with the result can constrain that parameter.
 With `fn first<T>(a b:T) -> value:T => a`,
 `item := first(9, u16(n))?` infers `u16`, and
 `first(1.5, f32(2))?` infers `f32`. The same rule applies to
