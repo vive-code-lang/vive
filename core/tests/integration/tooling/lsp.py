@@ -219,6 +219,9 @@ def session(work):
               "pub fn present(data:bytes):bool => true\n")
     ask(48, "hover", "compact", 1, 7)
     ask(49, "hover", "compact", 2, 7)
+    open_file("tasks", (HERE.parents[3] / "surface/spec/examples/tasks.vive").read_text())
+    ask(66, "definition", "tasks", 7, 16)
+    ask(67, "hover", "tasks", 7, 16)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -226,6 +229,8 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values[66]["range"]["start"] == at(4, 4), values[66]
+    assert "await first" in values[67]["contents"]["value"], values[67]
     assert values[37]["signatures"][0]["label"] == "h.keep(x: bool) -> bool !{spawn}", values[37]
     start = len("pub fn ")
     assert values[38] == {**doc("helper"), "range": {"start": at(1, start), "end": at(1, start + 4)}}

@@ -95,11 +95,22 @@ def empty (size : Nat) : Tables α := (Array.replicate size none, Array.replicat
 
 @[inline] def retains (c : Config) (pc : Nat) := c.materialize || c.predecessors[pc]! > 1
 
+/-- Only on refusal, resolve the first conflicting slot to its named await. -/
+def joinError (c : Config) (old next : Live) (message : String) : String := Id.run do
+  if c.scope.decl.sourceSlots.isEmpty then return message
+  for h : i in [:c.slots.size] do
+    if let .error _ := joinLive.change? c.slots[i] c.slots.size old[i]! next[i]! then
+      if let some expr := c.scope.decl.awaitName? c.slots[i] then
+        return s!"Only some paths use '{expr}'. Await this child exactly once on every path."
+      return message
+  return message
+
 /-- The stored input at a join is the incoming state before any window
     retires. A repeated input that gives the same join stops here. -/
 @[inline] def enter (c : Config) (pc : Nat) (prior : Option Live) (incoming : Payload) : Result (Option Payload) := do
   let some old := prior | return some incoming
-  let some joined ← c.scope.decl.atInstruction pc (joinLive c.slots old incoming.live) | return none
+  let some joined ← c.scope.decl.atInstruction pc
+    ((joinLive c.slots old incoming.live).mapError (joinError c old incoming.live)) | return none
   let occupancy := occupancyOf joined
   let cleanup := if c.places.isSome then occupancyOf joined true else occupancy
   let loans := if c.loanStates then PlaceLoans.ofState c.places c.slots joined else incoming.loans

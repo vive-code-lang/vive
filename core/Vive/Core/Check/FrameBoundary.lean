@@ -11,15 +11,27 @@ namespace Vive.Core
 
 open Check
 
+/-- The only source operation that names a child observation is its await. -/
+def Proc.awaitName? (d : Proc) (slot : Slot) :=
+  (d.sourceSlots.lookup slot.name).filter (·.startsWith "await ")
+
+private def stateError (d : Proc) (slot : Slot) (want : Bool) : String :=
+  match d.awaitName? slot with
+  | some expr =>
+    if want then s!"'{expr}' has no live observation. Await this child only once."
+    else s!"This child is still unobserved. Use '{expr}' before leaving its scope."
+  | none =>
+    let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
+    s!"'{slot.name}' {reason}"
+
 def Check.requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result Unit := do
   -- Inline both the occupancy read and comparison to avoid boxing the expected state.
   let present := inline s[i]!.present
   unless inline (present == some want) do
-    let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
-    throw s!"'{(slotAt d i).name}' {reason}"
+    throw (stateError d (slotAt d i) want)
 
 theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.present = some want := by
-  unfold requireState
+  simp only [requireState]
   split <;> simp_all [pure,Except.pure]
 
 @[inline] def Check.entrySlot (d : Proc) (slot : Slot)

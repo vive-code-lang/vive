@@ -1461,7 +1461,7 @@ Declare `!{spawn}` after both exits of each public caller, even through a privat
 
 Split mutable bytes with `match parallel paint(edit dst[..cut]) | paint(edit dst[cut..])` or the same windows in `invoke parallel`. Invalid cuts run the caller’s refusal handler before launch. Readers can share incoming `bytes`, packed bytes and `view<T>`. Scalar reads and copyable `val` inputs get separate snapshots. Give edits and transfers disjoint storage. Opaque and sealed types need `mobile` for transfer, `derive share` for sharing and eligible fields. Check provider thread safety. Cancellation cannot undo writes.
 
-In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := foreground square(m)?` ends the launch list. After the join, use `await h` once per child. A lone child without a foreground can return a mandatory resource. Peers need disposable results.
+In a `scope`, bind each child with `h := spawn square(n)?`. An optional `z := foreground square(m)?` ends the launch list. After joining, use `await h` once on each path before propagating refusal. A lone child without a foreground can return a mandatory resource. Peers need disposable results.
 
 ## 13. Choose a numeric domain or a variant
 

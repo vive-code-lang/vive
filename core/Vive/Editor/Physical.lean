@@ -57,14 +57,17 @@ private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Tok
     Explicit call labels take precedence over both. -/
 private def Index.scopedSlots (idx : Index) (p : Core.Proc) : Array Binding := Id.run do
   let some places := idx.scopedPlaces[p.name]? | return #[]
-  let slots := Std.HashMap.ofList (p.slots.map fun s => (s.name,s.ty))
+  let slots := Std.HashMap.ofList (p.slots.map fun s => (s.name,s))
   let mut out := #[]
   for x in places do
-    let some ty := slots[x.slot]? | continue
+    let some slot := slots[x.slot]? | continue
     let t := (Surface.Site.atPosition x.start.1 x.start.2).token x.name
     let stop := (Surface.Site.atPosition x.stop.1 x.stop.2).token ""
-    let detail := t.text ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames ty.spelling
-    let sym := (idx.doc.symbol t .variable detail).withPlace ty
+    let sym := match p.awaitName? slot with
+      | some expr => idx.doc.symbol t .variable s!"Use '{expr}' exactly once on each path."
+      | none =>
+        let detail := t.text ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames slot.ty.spelling
+        (idx.doc.symbol t .variable detail).withPlace slot.ty
     out := out.push ⟨sym,idx.doc.span (t,stop)⟩
   return out
 

@@ -13,7 +13,7 @@ abbrev Visit (α : Type) := Front Edge (Tables α)
 
 private theorem join_iff : enter c pc old incoming = .error msg ↔
     ∃ prior reason, old = some prior ∧ joinLive c.slots prior incoming.live = .error reason ∧
-      msg = display c.scope.decl pc (.join reason) := by
+      msg = display c.scope.decl pc (.join (joinError c prior incoming.live reason)) := by
   unfold enter
   cases old with
   | none => simp [pure,Except.pure]
@@ -41,7 +41,7 @@ private theorem step (c : Config) (pc : Nat) (input : Payload) (rest : List Edge
     continuations using the promoted state. -/
 inductive Problem (c : Config) (pc : Nat) (old : Option Live) (input : Payload) : Cause → Prop
   | join (stored : old = some prior) (run : joinLive c.slots prior input.live = .error reason) :
-      Problem c pc old input (.join reason)
+      Problem c pc old input (.join (joinError c prior input.live reason))
   | instruction (joined : enter c pc old input = .ok (some state))
       (fails : emission c pc (promote c c.code[pc]! state) = .error cause) : Problem c pc old input cause
 

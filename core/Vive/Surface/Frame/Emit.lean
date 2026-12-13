@@ -216,7 +216,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
     reserved := s.reserved.insert name.text
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
-    scopeNames := if s.nested && name.text != n then (name,n) :: s.scopeNames else s.scopeNames
+    scopeNames := if name.text != n then (name,n) :: s.scopeNames else s.scopeNames
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
 
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
@@ -282,9 +282,18 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     for h : i in [:s.lines.size] do
       if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
       lines := lines.push s.lines[i]
+  let bindings := s.closeNames
+  -- A task binding cannot address storage in the body. In the source
+  -- map, pair it with the ticket consumed by the authored await.
+  let (sourceSlots,bindings) := if s.observations.isEmpty then (declaration.sourceSlots,bindings) else
+    bindings.foldr (fun place (slots,places) =>
+      match s.observations[place.slot]? with
+      | none => (slots,place :: places)
+      | some task => ((task.ticket,"await " ++ place.name) :: slots,{place with slot := task.ticket} :: places))
+      (declaration.sourceSlots,[])
   return {declaration with
-    body := lines
-    scopedPlaces? := if s.scopedPlaces.isEmpty then none else some s.scopedPlaces
+    body := lines, sourceSlots
+    scopedPlaces? := if bindings.isEmpty then none else some bindings
     labelPlaces := s.labelPlaces
     labelCleanup? := if s.labelCleanup.isEmpty then none else some s.labelCleanup
     wordArithmetic := some s.logical.arithmetic

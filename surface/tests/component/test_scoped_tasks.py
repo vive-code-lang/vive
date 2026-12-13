@@ -93,11 +93,11 @@ pub fn run():word !{spawn}
         for old, new, reason in (
             ('h := await hundreds', 'h := hundreds', 'await hundreds'),
             ('h := await hundreds', 'h := move hundreds', 'await hundreds'),
-            ('u := await units', 'u := await hundreds', 'not definitely live'),
-            ('        await units', '', 'must be vacant'),
-            ('h := await hundreds', 'if a == 0\n      await units\n    h := await hundreds', 'vacant'),
-            ('h := await hundreds', 'while a == 0\n      await units\n    h := await hundreds', 'vacant'),
-            ('h := await hundreds', 'x := a == 0 && (await units) == 0\n    h := await hundreds', 'vacant'),
+            ('u := await units', 'u := await hundreds', "'await hundreds' has no live observation"),
+            ('        await units', '', "Use 'await units'"),
+            ('h := await hundreds', 'if a == 0\n      await units\n    h := await hundreds', "Only some paths use 'await units'"),
+            ('h := await hundreds', 'while a == 0\n      await units\n    h := await hundreds', "Only some paths use 'await units'"),
+            ('h := await hundreds', 'x := a == 0 && (await units) == 0\n    h := await hundreds', "Only some paths use 'await units'"),
             ('u := await units', 'units := 4\n        u := await units', 'not a task observation'),
         ):
             with self.subTest(new=new):

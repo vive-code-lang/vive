@@ -69,6 +69,8 @@ The server checks open buffers together, including the selected Core provider an
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. Select a name in a `module` header to find imports and uses under each local qualifier. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
+In [the scoped task example](../../surface/spec/examples/tasks.vive), **Go to Definition** on `first` in `await first` selects the spawn binding. Hover explains when to await that child.
+
 For [standard modules](../../core/std/modules.md), use the standalone file settings. After `import std.utf8 (utf8_validate as validate)`, follow `validate` to its declared name in the installed module. References include qualified calls from open importers.
 
 In a `match try` arm such as `ok(value) => return value`, hover shows the type of that successful output. **Go to Definition** on the second `value` selects the pattern. Inside `next(value:value)?`, the first occurrence selects the parameter in `next`. The second selects the local argument. After the arm, an outer binding named `value` is visible again.

@@ -25,7 +25,7 @@ theorem entered (ok : enter c pc old incoming = .ok (some joined)) :
     | some next =>
       have eq := Option.some.inj (Except.ok.inj out)
       subst joined
-      exact ⟨old,rfl,located merge⟩
+      exact ⟨old,rfl,Result.of_mapError (located merge)⟩
 
 theorem skipped (ok : enter c pc old incoming = .ok none) :
     ∃ s, old = some s ∧ joinLive c.slots s incoming.live = .ok none := by
@@ -35,7 +35,7 @@ theorem skipped (ok : enter c pc old incoming = .ok none) :
     unfold enter at ok
     obtain ⟨mid,merge,out⟩ := Result.bind_ok ok
     cases mid with
-    | none => exact ⟨old,rfl,located merge⟩
+    | none => exact ⟨old,rfl,Result.of_mapError (located merge)⟩
     | some _ => simp_all [pure,Except.pure]
 
 def branches (c : Config) (pc : Nat) (input : Payload) (op : Op)

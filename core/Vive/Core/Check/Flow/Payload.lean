@@ -64,7 +64,7 @@ theorem enter_carries (layout : Layout c) (incoming : Carries c v)
     cases candidate with
     | none => cases done
     | some t =>
-      have hit := located loc
+      have hit := Result.of_mapError (located loc)
       have width := (joinLive_strict origin.width hit).1
       have placed : Placed c.scope t := origin.placed.join origin.width hit
       cases Option.some.inj (Except.ok.inj done)
