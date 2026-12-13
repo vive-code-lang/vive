@@ -180,8 +180,7 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
 def assemblyPrefix (ts : Array Token) :=
   ts[0]?.any (·.text == "asm")
 
-/-- Braced modules consume the opening delimiter before reading a signature.
-    Braces after the inline body marker can enclose a static expression. -/
+/-- Braces can enclose an effect set or an inline static expression. -/
 def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
   if let some t := tokens[tokens.size-2]? then
     if t.text == "=>" then failAt path t.toSite "S_SYNTAX" "expected an expression after '=>'"
@@ -189,7 +188,7 @@ def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit 
   if tokens[i-1]!.text == "!" then return ()
   if (Frame.Logical.bodyMarker? tokens).any (· < i) then return ()
   failAt path tokens[i]!.toSite "S_SYNTAX"
-    "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
+    "indent the procedure body without braces or semicolons"
 
 def CoreBody.header (b : CoreBody) (ts : Array Token) :=
   (ts.extract 0 b.first).push ts.back!

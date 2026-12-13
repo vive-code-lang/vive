@@ -420,9 +420,9 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
-Use `count += step` to add to a writable place. In a braced procedure,
-end the update with a semicolon. For example, [`bump`](../core/tests/integration/typed_modules/store.vive)
-uses `revision +%= 1;` to wrap an unsigned increment.
+Use `count += step` to add to a writable place. For example,
+[`bump`](../core/tests/integration/typed_modules/store.vive)
+uses `revision +%= 1` to wrap an unsigned increment.
 
 Use `count++` to add one or `count--` to subtract one. Both are statements.
 For example, `slots[next(edit cursor)?].count++` calls `next` once and
@@ -1557,9 +1557,8 @@ qualified inputs in two functions. In its `edit` block, `pages(..)?`
 passes those inputs and writes the two returned counts to the open
 record fields `before` and `after`.
 
-In a braced module, end each named signature or `signature:` declaration
-with `;`. For example, [the bfloat16 module](../core/std/bfloat16.vive)
-uses `signature Row(edit dst:mutbytes, src:bytes);` for all row conversions.
+[The bfloat16 module](../core/std/bfloat16.vive)
+uses `signature Row(edit dst:mutbytes, src:bytes)` for its row conversions.
 Each exported function keeps its own name and body.
 
 An open dynamic receiver can declare its method contract inline.
@@ -2719,13 +2718,11 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 In aliases and fields, counts can use parentheses and members of an
-imported code family. Write `type Row = u8[(Width.len + 1) * 2]` or,
-in a braced module, `pub type Row = u8[(Width.len + 1) * 2];`.
-Use `sizeof<Row>()` in a call.
+imported code family. Write `type Row = u8[(Width.len + 1) * 2]` and
+use `sizeof<Row>()` in a call.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
-typed fields below `host Group`. In a braced module, use
-`pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
+typed fields below `host Group`. Each `group.rows[i]` borrows a `Row`
 and refuses if `i` is outside the slice. You can name the borrow with
 `rows:Row[] := group.rows` and use an alias of `Row[]` in either annotation.
 Write `view row := group.rows[i]` when you want the compiler to require a

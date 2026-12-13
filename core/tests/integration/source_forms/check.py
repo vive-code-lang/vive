@@ -16,10 +16,10 @@ ready:
 missing:
   return err
 end
-private fn scale(edit x, y)
+fn scale(edit x:word, y:word)
   x *%= y
 
-proc area in packed:word out?:word ok = out err =
+pub proc area in packed:word out?:word ok = out err =
   locals w h:word
   call dimensions packed w h else missing
   call scale w h -> ready missing
@@ -30,30 +30,30 @@ missing:
   return err
 end
 """
-REPEATED_INPUT = """private proc consume(val first second:word) ok - err -
+REPEATED_INPUT = """proc consume(val first second:word) ok - err -
   drop first
   drop second
   return ok
 end
 
-proc keep in result input:word ok = result:word err =
+pub proc keep in result input:word ok = result:word err =
   call consume input input ?
   set result input
   return ok
 end
 """
 READ_METHOD = """method Lookup<T>(tag:T read x:word out?:word) ok = out err =
-private proc selected(tag:word read x:word out?:word) ok = out err =
+proc selected(tag:word read x:word out?:word) ok = out err =
   add out tag x
   return ok
 end
 bind Lookup<word> selected
-proc main in tag:word x:word out?:word ok = out err =
+pub proc main in tag:word x:word out?:word ok = out err =
   call Lookup tag x out ?
   return ok
 end
 """
-BORROW = """private record Box item:word
+BORROW = """record Box item:word
 proc choose(left right:ref<Box>, found?:ref<word>@left) ok = found:ref<word>@left err =
   ref.field found left item
   return ok
@@ -68,7 +68,7 @@ def reject(path, source, error):
 
 
 def method_api(path, header):
-    path.write_text(f"method find<T>{header}\n")
+    path.write_text(f"pub method find<T>{header}\n")
     return json.loads(subprocess.check_output([CORE / ".lake/build/bin/surfaceCompiler", "api", path]))
 
 
@@ -79,20 +79,19 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
-        braced = "pub fn echo(x:word) -> :word {\n  return x;\n}\n"
-        reject(path, braced, "module name;")
-        reject(path, "fn f() -> :word\n  return 3;\n", ":2:11: S_SYNTAX: unexpected ';'")
-        path.write_text("module dimensions;\n" + braced)
+        reject(path, "pub fn echo(x:word):word {\n  return x;\n}\n", "indent the procedure body")
+        reject(path, "fn f():word\n  return 3;\n", ":2:11: S_SYNTAX: unexpected ';'")
+        path.write_text("pub fn echo(x:word):word\n  return x\n")
         actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
         assert json.loads(actual) == {"status": "ok", "result": 7}
-        path.write_text("fn three() -> :word = {(1 + 2)}\n")
+        path.write_text("pub fn three():word => {(1 + 2)}\n")
         actual = subprocess.check_output([VIVE, "run", path, "three"])
         assert json.loads(actual) == {"status": "ok", "result": 3}
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
-        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
-        reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "'let' declares vacant storage")
+        reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "expected name:type")
         reject(path, DIMS.replace("w?", "w??"), "invalid name 'w?'")
-        reject(path, DIMS.replace("w? h?:word", "w? w?:word"), "duplicate explicit caller place 'w'")
+        reject(path, DIMS.replace("w? h?:word", "w? w?:word"), "duplicate argument name 'w'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
@@ -104,7 +103,7 @@ def main():
   set result first
   return ok
 end
-proc main in {place}:word out?:word ok = out err =
+pub proc main in {place}:word out?:word ok = out err =
   call get{operands} ?
   return ok
 end
