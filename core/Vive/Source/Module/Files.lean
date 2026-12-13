@@ -2,7 +2,6 @@
 import Vive.Analysis.Tables
 import Vive.Core.DeferredIndex
 import Vive.Source.FileNames
-import Vive.Source.Reachable
 import Vive.Source.FrameSource
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Heads
@@ -208,20 +207,6 @@ def Files.importOrder (files : Files) : List (List String) :=
   let graph := owners.map fun owner => groups[owner]!.flatMap fun file =>
     (files.dependencies.getD file []).filterMap fun dep => ids[files.owner dep]?
   (ControlFlow.components? graph).get!.map fun group => group.flatMap fun i => groups[owners[i]!]!
-
-/-- Pair public import rows in a logical file with the resolved paths in the snapshot. -/
-def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
-  let mut edges : Reachable.Imports := {}
-  for (file,src) in files.texts do
-    let some deps := files.dependencies[file]? | continue
-    unless Rows.any src publicImport && (files.declaredModule? file).isNone do continue
-    for (dep,path) in importBindings (fileImports src none) deps do
-      if dep.public_ then
-        edges := edges.alter file (fun paths => some (path :: paths.getD []))
-  return edges
-
-def Files.exportedFiles (files : Files) (roots : List String) : Reachable.Paths :=
-  if roots.isEmpty then {} else Reachable.visit files.publicEdges {} roots
 
 /-- Resolve template IDs once. Local declarations take effect in the reader,
     while a nested invocation retains its defining file's complete scope. -/

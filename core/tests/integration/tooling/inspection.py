@@ -283,11 +283,6 @@ def check():
     assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
     assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
     assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
-    # Lexical imports share a Core origin but retain their defining module.
-    file = CORE.parent / "surface/tests/modules/fixtures/left.vive"
-    for tool, flag in (("coverage", "--waits"), ("inspect", "0")):
-        hidden = subprocess.run([VIVE, tool, file, "narrow", flag], capture_output=True)
-        assert hidden.returncode == 1 and b"narrow" in hidden.stderr, hidden
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
@@ -489,18 +484,20 @@ def foreign_trust():
 def reexported_coverage():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "leaf.vive").write_text("fn visible() -> n:word = 1\nprivate fn secret() -> n:word = 2\n")
-        (root / "body.vive").write_text("fn internal() -> n:word = 3\n")
-        (root / "api.vive").write_text("pub imports leaf\nimports body\n")
+        (root / "leaf.vive").write_text("pub fn visible():word => 1\nfn secret():word => 2\n"
+                                         "pub fn omitted():word => 4\n")
+        (root / "body.vive").write_text("pub fn internal():word => 3\n")
+        (root / "api.vive").write_text("pub import leaf (visible)\nimport body (internal)\n")
         facade = root / "root.vive"
-        facade.write_text("pub import api.vive\n")
+        facade.write_text("pub import api (visible as score)\n")
         row, = query("coverage", facade)["exports"]
-        assert row["procedure"] == "visible"
-        assert query("coverage", facade, "visible")["exports"] == [row]
-        assert query("coverage", facade, "visible", "--waits") == query("coverage", root / "leaf.vive", "visible", "--waits")
-        for hidden in ("secret", "internal"):
-            for flags in ([], ["--waits"]):
-                result = subprocess.run([VIVE, "coverage", facade, hidden, *flags], capture_output=True)
+        assert row["sourceName"] == "visible"
+        assert query("coverage", facade, "score")["exports"] == [row]
+        assert query("inspect", facade, "score", "0")["procedure"] == row["procedure"]
+        assert query("coverage", facade, "score", "--waits") == query("coverage", root / "leaf.vive", "visible", "--waits")
+        for hidden in ("secret", "internal", "omitted", "visible"):
+            for tool, *flags in (("coverage",), ("coverage", "--waits"), ("inspect", "0")):
+                result = subprocess.run([VIVE, tool, facade, hidden, *flags], capture_output=True)
                 assert result.returncode == 1 and hidden.encode() in result.stderr, result
 
 
