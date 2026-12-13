@@ -1,4 +1,4 @@
-"""Preserve draft locals inferred by the first write to a procedure slot."""
+"""Preserve draft procedure slots across lexical bindings and jumps."""
 from collections import defaultdict
 
 
@@ -71,6 +71,8 @@ def _assignments(src, rows):
                     header < n <= line and rows[n][0].column <= rows[header][0].column for n in rows):
                 # A fragment wrote a supplied argument. Allocate it in the caller.
                 line = header
+        if slot["earlier"]:
+            line = header
         yield header, line, name, slot["type"], slot["shared"]
 
 
@@ -103,13 +105,27 @@ def _group_types(src, tokens, types, end, pad):
 
 def initializers(src, statements):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
+    # A jump can reach a read above the draft declaration. The slot
+    # moves to the header, but its initializer must stay on its path.
+    late = set()
+    for _, slot in src.trace("assignments"):
+        if slot["lexical"]:
+            file, (line, col) = slot["site"]
+            path, line, col = src.authored(file, line, col)
+            if path == src.path:
+                late.add(src.offset(line, col))
     for pos, _ in src.trace("vacancy"):
+        mark = indices.get(pos)
+        if mark and src.tokens[mark-1].start in late:
+            continue
         if src.text[pos:pos+1] == "?":
             src.replace(pos, pos+1, "")
     for offset, groups in src.trace("initializers"):
         head = indices.get(offset)
         if head is None or src.tokens[head].text != "let":
             continue  # A fragment capture has no authored declaration.
+        if len(groups) == 1 and src.tokens[head+1].start in late:
+            continue
         pad = "" if src.braced else src.text[src.offset(src.position(offset)[0]):offset]
         if len(groups) > 1 and pad.strip():
             src.review(offset, "split the local initializers inside this statement")
@@ -135,7 +151,24 @@ def initializers(src, statements):
             previous = initialized
 
     for ts in statements:
+        # A draft brace block can put a label and a binding between
+        # consecutive semicolons.
+        if late and src.braced and len(ts) > 2 and ts[1].text == ":" and ts[0].start not in late and (
+                ts[2].start in late or ts[2].text == "let"):
+            ts = ts[2:]
         words = [t.text for t in ts]
+        first = 1 if words[0] == "let" else 0
+        if late and first < len(ts) and ts[first].start in late:
+            eq = next((i for i, w in enumerate(words) if w in ("=", ":=")), len(ts))
+            if first or eq < len(ts):
+                after = first + (2 if words[first+1:first+2] == ["?"] else 1)
+                if eq > after and words[after] != ":":
+                    src.review(ts[first].start, "split the group read before its declaration")
+                elif eq == len(ts):
+                    src.replace(ts[0].start, ts[-1].end, "")
+                else:
+                    src.replace(ts[0].start, ts[eq].end, words[first] + " =")
+                continue
         if words[0] not in ("let", "using"):
             continue
         if "=" not in words:

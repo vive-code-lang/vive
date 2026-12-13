@@ -1,11 +1,26 @@
 --- a/core/Vive/Surface/Frame/Emit.lean
 +++ b/core/Vive/Surface/Frame/Emit.lean
-@@ -212,6 +212,27 @@
-     private name receives fresh storage, like a block-local shadow. -/
- def implicitLocal (n : Token) (dst ty : String) : Compile String := do
-   let place ← if privateName n.text then fresh else pure dst
+@@ -1,4 +1,6 @@
+ -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Source.Selectors
++import Vive.Surface.Frame.Operands.Argument
+ import Vive.Source.Call
+ import Vive.Surface.Frame.State
+ 
+@@ -196,9 +198,41 @@
+     scope := s.scope.insert name.text
+     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
+ 
++private def noteAssignment (n : Token) (place ty : String) (lexical : Bool) : Compile Unit := do
 +  let s ← get
-+  let earlier := s.lines.any fun line => line.words.contains place
++  let field := place ++ "."
++  let keep := fun (w : String) => if w == place || w.startsWith field then none else some w
++  let earlier := s.lines.any fun line =>
++    let words := line.words.takeWhile (· != "else")
++    let op := words.headD ""
++    op != "jump" && op != "return" && words.zipIdx.any fun (w,i) =>
++      i != 0 && (mapArgument keep w).isNone && !(Source.Targets.indices words).contains i && !Source.selector op i
++  if lexical && !earlier then return
 +  let mut escapes := false
 +  if s.nested then
 +    let ts := s.cursor.tokens
@@ -22,9 +37,23 @@
 +  let payload := Lean.Json.mkObj [
 +    ("name",Lean.toJson n.text),("type",Lean.toJson ty),
 +    ("shared",Lean.toJson (earlier || escapes)),
-+    ("site",site)]
++    ("earlier",Lean.toJson earlier),("lexical",Lean.toJson lexical),("site",site)]
 +  let target := if privateName n.text then site else owner
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "assignments",target,payload]).compress)
++  return ()
++
+ def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
+   let st ← get
+   let n ← if st.nested || st.types.contains name.text || privateName name.text then fresh else pure name.text
++  if (st.pastLabel || st.recoveryLabel.isSome) && n == name.text then noteAssignment name n ty true
+   localSlot n ty source
+   if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
+   return n
+@@ -212,6 +246,7 @@
+     private name receives fresh storage, like a block-local shadow. -/
+ def implicitLocal (n : Token) (dst ty : String) : Compile String := do
+   let place ← if privateName n.text then fresh else pure dst
++  noteAssignment n place ty false
    localSlot place ty
    modify fun s => {s with
      newlyDeclared := place :: s.newlyDeclared

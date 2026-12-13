@@ -17,6 +17,15 @@ fn choose<A,T>(rows:A, p:T, q:bool) -> value:T
   guard q
   return p
 
+fn forward(x:word):word
+  goto start
+  done:
+  return routed + fee
+  start:
+  routed:word := x
+  fee = 0
+  goto done
+
 fn main():word
   cells:u16[2] := [5,7]
   n := 2
@@ -25,4 +34,4 @@ fn main():word
   first second := probe(0)?, probe(5)?
   pack edit first second
   unpack edit one two
-  return one + two
+  return forward(one + two)?
