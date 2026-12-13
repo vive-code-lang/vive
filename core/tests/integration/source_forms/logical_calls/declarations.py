@@ -23,6 +23,7 @@ fn caller x:word -> a b c:word => x, next(x)?, x +% 2
     def test_import_emitted_product_defaults(self):
         self.source.write_text("""pub record Stats repr C x y:word=2 derive copy forget
 pub opaque record Counter read n:word derive forget zero(n: 7)
+pub fn __vive_empty_Counter():word => 40
 pub fn sample(n:word):word
   t := Stats(n)
   c:Counter := ..0

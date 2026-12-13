@@ -109,17 +109,16 @@ def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
   else if ty == "str" then some .text
   else (s.storageType? ty).bind Host.sourceType?
 
-def zeroFactory (name : String) := "__vive_empty_" ++ name
+def zeroFactory (calls : Callables) (ty : String) : String :=
+  let name := Source.Targets.name ty
+  calls.emptyOwners[name]! ++ ty.drop name.length
 
 /-- Resolve aliases through the same nominal inventory used by method lookup. -/
 def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option String) := do
   if calls.emptyOwners.isEmpty then return none
   let some t@(.named name _) := calls.storageType? ty | return none
-  unless calls.emptyOwners.contains name do return none
-  let ctor := zeroFactory name
-  if calls.own[ctor]?.any (fun c => c.origin.words.head? == some "private") then
-    throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
-  return some (zeroFactory t.spelling)
+  unless calls.emptyOwners.contains name && !calls.localFills.contains name do return none
+  return some (calls.zeroFactory t.spelling)
 
 /-- Structural uses can inspect a nominal declaration even when this file
     has no permission to project its fields. -/

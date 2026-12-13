@@ -1523,7 +1523,8 @@ An uninitialized, moved or ill-typed visible place is still an error.
 `T(..row)` takes its values from `row`, and `T(..0)` supplies explicit
 zeros. An imported declaration preserves its defaults, including when the
 provider was emitted as Core text. Constructor defaults and explicit
-`derive zero` initializers remain independent.
+`derive zero` initializers remain independent. Deriving an empty value
+leaves existing procedure names available.
 
 In a `record` or `resource`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or
