@@ -187,7 +187,7 @@ pub fragment Via(place dst, place items, syntax pick=bump)
   expand Use(dst, items, pick)
 fragment Use(place dst, place items, syntax op)
   dst.x = dst.x . bump()?
-  dst.x = dst.size()? +% items[0].op()?
+  dst.x = dst.size()? +% items[0].{op}()?
 """
     lib = package(work, "library", owner)
     app = package(work, "client", """import library (Box)
