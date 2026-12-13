@@ -97,6 +97,21 @@ def _header(src, row):
     return src, row[:end], first, fields, required
 
 
+def before_defaults(src, head, sites, rows):
+    """Keep a grouped syntax operand after the required leading arguments."""
+    _, _, _, fields, required = _header(src, rows[head])
+    if not required:
+        return {}
+    positions = {head: list(fields.values())[required].column}
+    for site in sites:
+        actuals = _actuals(src.files[site[0]], rows[site])
+        if len(actuals) != 1:
+            return {}
+        cols, = actuals
+        positions[site] = cols[required] if required < len(cols) else None
+    return positions
+
+
 def shared_expansions(fragments, rows, gaps):
     targets = defaultdict(set)
     for head, fragment in fragments.items():

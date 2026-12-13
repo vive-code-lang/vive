@@ -1,0 +1,26 @@
+type Positive = range<1,127,i8>
+family Bonus(name, extra=true)
+  fn name(flag:bool):word
+    on fail return word(extra)
+    return word(Positive(127) + extra)
+instantiate Bonus(literal)
+instantiate Bonus(stored, flag)
+instantiate Bonus(narrow, (u8(255)))
+
+fragment Write dst value=i8.min
+  dst = value
+
+fn main():word
+  guard literal(true)? == 1 && narrow(true)? == 255
+  guard stored(false)? == 127 && wrapped()? == word.max - 1
+  static for bit want in [true 1, false 0]
+    guard word(bit <<% u8(8)) == want
+  return stored(true)?
+
+defaults word wrapping
+private fn wrapped():word
+  n := 0
+  expand Write n
+  guard n == i8.min.bits
+  expand Write n (-1 + -1)
+  return n

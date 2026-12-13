@@ -16,8 +16,8 @@ private def preserve (site : Site) (ty : String) (reason := "value") : Compile U
 private def digit (site : Site) (bit : Bool) : Compile Unit :=
   preserve site (if bit then "1" else "0") "digit"
 
-def wordSubtract (site : Site) : Compile Unit :=
-  preserve site "word" "subtract"
+def wordSubtract (site : Site) (n : Nat) : Compile Unit :=
+  preserve site (toString n) "subtract"
 
 /-- A projection on a word immediate passed the number through. A typed
     receiver allocated a slot, even if its value was constant. -/
@@ -168,7 +168,7 @@ private def booleanPeer (e : Expr) (peer : Option String) (boolean : Compile Boo
   let some d := shapes.integerDomain? ty | return
   let fits := d.contains 0 && d.contains 1
   if let .boolean site bit := e then
-    if fits then return
+    if fits then return ← preserve site ty "peer"
     if choice && !d.contains (if bit then 1 else 0) then return ← preserve site "word"
     return ← digit site bit
   if fits && (!arithmetic || d.rep.signed) then return
@@ -187,6 +187,9 @@ def operands (boolean : Expr → Compile Bool) (a b : Expr) (x y : String)
   if !arithmetic && (u == some "word" || v == some "word") then
     for e in [a,b] do
       if let .literal _ n := e then preserve e.site (toString n) "amount"
+  -- An instance that needs no cast can still constrain another caller's promotion.
+  if let some ty := u.filter shapes.fixedInteger then preserve a.site ty "peerSlot"
+  if let some ty := v.filter shapes.fixedInteger then preserve b.site ty "peerSlot"
   booleanPeer a v (boolean a) arithmetic
   booleanPeer b u (boolean b) arithmetic
   if x.toInt?.isSome then rawWidth a v
@@ -207,10 +210,11 @@ def interval (args : Array Expr) (types : Array String) (peer? : Option String) 
       if !integerAtom e && contextual e then preserve e.site "word"
 
 /-- Constrain the shift itself. Its immediate need not inhabit the count's refinement. -/
-def shift (op : Token) (a : Expr) (count : String) : Compile Unit := do
+def shift (op : Token) (a : Expr) (value count : String) : Compile Unit := do
   unless (IntegerOp.shift? op.text).isSome do return
   let raw := a matches .field _ {text := "bits", ..} | .window (.field _ {text := "bits", ..}) ..
-  if (masked? a).isSome || (raw && (immediate? a).isNone) then preserve op.toSite "word" "maskedShift"
+  if (masked? a).isSome || (raw && (immediate? a).isNone) then preserve op.toSite "word" "shiftSlot"
+  else if let some ty ← placeType value then preserve op.toSite ty "shiftSlot"
   let some ty := (← placeType count).filter (← get).shapes.fixedInteger | return
   if let .boolean site bit := a then digit site bit
   else unless integerAtom a || (immediate? a).isSome do return

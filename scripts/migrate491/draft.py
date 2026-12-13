@@ -18,6 +18,13 @@ class Token(NamedTuple):
     column: int
 
 
+class Operand(NamedTuple):
+    ty: str
+    reason: str
+    first: tuple[str, int, int]
+    last: tuple[str, int, int] | None
+
+
 def _run(draft, tool, *args, cwd=None, request=None):
     exe = draft / "core/.lake/build/bin" / tool
     result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
@@ -145,6 +152,10 @@ class Draft(Source):
                 gap = name == "member_prefixes" and payload == ","
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "all_fields", "cell_integer", "value_ops"):
                     payload = (filename, line), payload
+                if name == "numbers":
+                    ty, (reason, end) = payload
+                    last = (self.locate(end[0]), *end[1]) if end else None
+                    payload = Operand(ty, reason, (filename, line, column), last)
                 single = member or name in ("alias_read", "columns", "byte_writers", "value_ops")
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)

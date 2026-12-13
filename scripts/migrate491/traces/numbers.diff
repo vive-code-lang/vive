@@ -135,7 +135,7 @@
        if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
 +        Numbers.signedValue (.unary op arg)
          return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
-+      if n != 0 then Numbers.wordSubtract op.toSite
++      if n != 0 then Numbers.wordSubtract op.toSite n
    if op.text == "~" then
      let x ← eval.value arg
 @@ -124,4 +126,12 @@
@@ -148,7 +148,7 @@
 +      if let some signed := ty.filter shapes.canBeNegative then Numbers.signedValue lhs signed
 +    if x.toInt?.isSome then Numbers.rawWidth lhs ty
 +    if y.toInt?.isSome then Numbers.rawWidth rhs (if (IntegerOp.shift? op.text).isSome then none else ty)
-+  Numbers.shift op lhs y
++  Numbers.shift op lhs x y
    let (y,x) ← if mixed then
        (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
 @@ -136,4 +146,5 @@

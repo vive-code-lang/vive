@@ -7,14 +7,14 @@ import re
 
 from . import columns
 from .captures import syntax_names, syntax_scope
-from .template_inputs import insert_inputs, parameter_range
+from .template_inputs import before_defaults, insert_inputs, parameter_range
 from .templates import argument_start
 
 _PROPERTIES = {"min", "max", "bits", "bit_width", "bit_mask", "msb_mask", "is_signed",
                "fraction_bits", "exponent_bits", "exponent_bias"}
-_SLOTS = {"masked", "maskedShift", "predicate", "storedBits"}
+_SLOTS = {"masked", "shiftSlot", "predicate", "storedBits"}
 _LITERALS = {"bound", "naturalBound", "wrappedMagnitude", "magnitude"}
-_ADVISORY = _SLOTS | _LITERALS | {"materialized", "arm", "receiver", "subtract"}
+_ADVISORY = _SLOTS | _LITERALS | {"materialized", "peerSlot", "arm", "receiver", "subtract"}
 _BOUND = re.compile(r"(\.\s*(?:min|max))\s*\)*$")
 
 
@@ -110,6 +110,7 @@ class _Encoding:
     formal: str
     actual: str
     selector: str
+    carrier: str | None = "word"
 
     def argument(self, src, row, first, provider, header):
         # Use the authored operand, even when its caller omitted a
@@ -133,7 +134,9 @@ class _Encoding:
         span, = spans
         if self.selector:
             return lambda: f"word(({src.apply(span)}){self.selector})"
-        return lambda: f"word({src.apply(span)})"
+        if self.carrier is None:
+            return lambda: src.apply(span)
+        return lambda: f"{self.carrier}({src.apply(span)})"
 
 
 def _encoding(expr, caller, predicate):
@@ -215,14 +218,18 @@ def _template_input(provider, head, base, actual, rows, partial):
     family = row[first - 2].text == "family"
     row = row[:end]
     front = any(t.text == "=" for t in row[first:])
-    insert_inputs(provider, row, first, [name if family else "syntax " + name], front)
+    positions = {}
+    if front and any(isinstance(v, _Encoding) and v.carrier is None for v in actual.values()):
+        positions = before_defaults(provider, head, actual, rows)
+        front = not positions
+    insert_inputs(provider, row, first, [name if family else "syntax " + name], front, positions.get(head))
     for site, value in actual.items():
         args = rows[site]
         first = argument_start(args)
         file = provider.files[site[0]]
         if isinstance(value, _Encoding):
             value = value.argument(file, args, first, provider, row)
-        insert_inputs(file, args, first, [value], front)
+        insert_inputs(file, args, first, [value], front, positions.get(site))
     return name
 
 
@@ -316,7 +323,7 @@ def _caller_rows(src):
     indices = {t.start: i for i, t in enumerate(tokens)}
     tables = defaultdict(dict)
     sites = {(pos, file, line) for pos, ((file, line), _) in src.trace("cell_integer")}
-    sites.update((pos, src.locate(last[0]), last[1][0]) for pos, (_, (_, last)) in src.trace("numbers") if last)
+    sites.update((pos, *read.first[:2]) for pos, read in src.trace("numbers"))
     for pos, file, line in sorted(sites):
         caller = src.files.get(Path(file))
         if not caller or not caller.bindings["tables"] or pos not in indices:
@@ -341,13 +348,15 @@ def _integer_cells(src):
     if not src.selectors:
         return {}
     tables = _caller_rows(src)
-    policies = defaultdict(set)
-    for pos, (_, (reason, last)) in src.trace("numbers"):
-        if last and reason in ("subtract", "wrappedMagnitude"):
+    policies, selected = defaultdict(set), {}
+    for pos, read in src.trace("numbers"):
+        if read.reason in ("subtract", "wrappedMagnitude"):
             while src.text[pos] in "({" or src.text[pos].isspace():
                 pos += 1
-            policies[pos, src.locate(last[0]), last[1][0]].add(reason)
-    selected = {}
+            policies[pos, *read.first[:2]].add(read.reason)
+        elif read.reason == "digit":
+            _, use = observed_instance(src, *read.first[:2])
+            selected[pos, (use, "true" if read.ty == "1" else "false")] = read.ty
     for pos, ((file, line), (member, n)) in src.trace("cell_integer"):
         caller, instance = observed_instance(src, file, line)
         # A signed endpoint in a word context refused or trapped when
@@ -370,9 +379,65 @@ def _integer_cells(src):
     return operands
 
 
+def _argument_minus(src, read, subtract):
+    """An inner -N can map both ends to the same substituted name."""
+    if read.reason not in ("value", "subtract") or read.first[:2] != read.last[:2]:
+        return False
+    path, row, col = src.authored(*read.first, argument=True)
+    if not (arg := src.files.get(path)):
+        return False
+    start = arg.offset(row, col)
+    end = start + read.last[2] - read.first[2]
+    term = arg.text[start:end]
+    if not re.fullmatch(r"-\s*(?:0[xX][\da-fA-F_]+|\d[\d_]*)", term):
+        return False
+    if read.first in subtract:
+        arg.replace(start, end, f"word(0 - {term[1:].lstrip()})")
+    elif read.ty == "i64":
+        arg.replace(start, end, f"i64({term})")
+    else:
+        return False
+    return True
+
+
+def _literal_inputs(src, literals, overrides, widths):
+    """Keep the original syntax for other reads, including Boolean tests."""
+    if not literals:
+        return ()
+    uses = {src.position(span[0])[0]: set() for span, _, _ in literals}
+    for file, rows in src.origins.items():
+        for line, (owner, row, *_) in enumerate(rows, 1):
+            if owner == str(src.path) and row in uses:
+                uses[row].add(observed_instance(src, file, line)[1])
+    shifts = {a: types for ((a, _), kind), types in widths.items() if kind == "shift"}
+    requests = {}
+    for role, values in literals.items():
+        span, formal, _ = role
+        start = span[0]
+        types = shifts.get(start, {}) | overrides[span, "value"]
+        for use in uses[src.position(start)[0]] - values.keys():
+            actual = dict(use.bindings).get(formal)
+            if actual is None:
+                continue
+            # Copy a grouped argument with its own nested rewrites. A
+            # computed predicate that widened this operation needs a word.
+            carriers = types.get(use, set())
+            if actual.startswith("(") or "word" in carriers:
+                carrier = next(iter(carriers)) if len(carriers) == 1 else None
+                actual = _Encoding(formal, actual, "", carrier)
+            values[use] = {actual}
+        requests[role] = start, "integer_operand", values
+    selected = instance_arguments(src, requests)
+    for (span, _, minus), name in selected.items():
+        src.replace(*span, f"(0 - {name})" if minus else name)
+    return [span for span, _, _ in selected]
+
+
 def _observations(src, events, raw, cells):
-    needed = {start for start, (_, (reason, _)) in events if reason == "value"}
-    for start, (ty, (reason, last)) in events:
+    needed = {start for start, read in events if read.reason == "value"}
+    subtract = {read.first for _, read in events if read.reason == "subtract"}
+    for start, read in events:
+        ty, reason, _, last = read
         # A signed peer matters only if another instance needs a conversion.
         if reason == "peer" and start not in needed:
             continue
@@ -386,13 +451,15 @@ def _observations(src, events, raw, cells):
             if not folded and reason not in _ADVISORY:
                 src.review(start, f"insert an explicit {ty} conversion in the generated expression")
             continue
-        filename, (line, col) = last
+        filename, line, col = last
         source = src.files.get(Path(filename), src)
         caller, key = observed_instance(source, source.locate(filename), line)
         file, line, col = source.authored(filename, line, col)
         if folded and (file != src.path or src.offset(line, col) not in raw):
             continue
         if file != src.path or src.offset(line, col) <= start:
+            if file == src.path and src.offset(line, col) == start and _argument_minus(src, read, subtract):
+                continue
             # Both ends of an operand inside substituted syntax can map
             # to the same formal. Its type alone requests no conversion.
             if reason not in _ADVISORY:
@@ -420,9 +487,17 @@ def rewrite(src):
         widths[span, "value"][_Instance(None, ())] = {"word"}
     predicates, receivers = set(), {}
     negative, word_negations = set(), set()
+    inputs = defaultdict(dict)
     arms = {}
     for span, ty, reason, caller, key in _observations(src, events, raw, _integer_cells(src)):
         start, end = span
+        if reason in ("digit", "subtract") and key.site:
+            expr = re.sub(r"[(){}\s]", "", src.text[start:end])
+            formal = expr.removeprefix("-") if reason == "digit" else expr
+            if formal in dict(key.bindings):
+                value = ty if reason == "digit" else f"word(0 - {ty})"
+                inputs[span, formal, expr != formal][key] = {value}
+                continue
         if reason == "subtract":
             # A folded endpoint already has its signed or wrapping conversion.
             if end not in raw and (minus := re.match(r"[\s(]*-", src.text[start:end])):
@@ -441,7 +516,9 @@ def rewrite(src):
         if reason == "naturalBound":
             naturals[span].setdefault(key, set()).add(ty)
             ty, reason = "word", "bound"
-        if reason in ("bound", "materialized"):
+        if reason == "peerSlot" and key.site is None:
+            continue
+        if reason in ("bound", "materialized", "peerSlot"):
             if reason == "bound":
                 if not _BOUND.search(src.text[start:end]):
                     continue
@@ -454,10 +531,10 @@ def rewrite(src):
                 predicates.add(span)
             continue
         if reason in _SLOTS:
-            role = span, "shift" if reason == "maskedShift" else "value"
-            widths.setdefault(role, {}).setdefault(key, set()).add("word")
-            if reason == "maskedShift":
+            if reason == "shiftSlot":
+                widths[span, "shift"].setdefault(key, set()).add(ty)
                 continue
+            widths[span, "value"].setdefault(key, set()).add("word")
             if reason in ("predicate", "storedBits"):
                 ty = _encoding(src.text[start:end], caller, reason == "predicate")
                 if ty is None:
@@ -496,6 +573,8 @@ def rewrite(src):
         types.add(ty + suffix)
         common.intersection_update(aliases)
 
+    for span in _literal_inputs(src, inputs, overrides, widths):
+        casts.pop((span, "value"), None)
     requests = {}
     subtractions = set()
     for span in sorted(predicates):

@@ -218,9 +218,9 @@ def integer_operands(src, resolved, select):
         return i
 
     roles = defaultdict(set)
-    for pos, (ty, (reason, _)) in src.trace("numbers"):
-        if reason in ("value", "literal", "storedBits", "shift", "maskedShift", "offset", "amount", "bitInput"):
-            roles[atom(pos)].add((pos, ty, reason))
+    for pos, read in src.trace("numbers"):
+        if read.reason in ("value", "literal", "storedBits", "shift", "shiftSlot", "offset", "amount", "bitInput", "digit"):
+            roles[atom(pos)].add((pos, read.ty, read.reason))
     members = defaultdict(dict)
     for (pos, key), n in resolved.items():
         members[atom(pos)][key] = n
@@ -252,7 +252,7 @@ def integer_operands(src, resolved, select):
                     operands[role] = name if negative and role[1] == "i64" else name + ".bits"
                 elif role[2] == "bitInput":
                     operands[role] = name
-                elif width and role[2] in ("shift", "maskedShift"):
+                elif width and role[2] in ("shift", "shiftSlot"):
                     operands[role] = None
         elif negative and any(ty == "i64" for _, ty, _ in casts):
             # A signed endpoint can share the same complement with a byte.
@@ -261,6 +261,7 @@ def integer_operands(src, resolved, select):
             operands.update((role, name) for role in casts if role[1] == "i64")
         elif values:
             literals[i] = values
+            operands.update((role, name) for role in roles[i] if role[2] == "digit")
     renamed = set()
 
     def bind(choices, kind, width=None):
