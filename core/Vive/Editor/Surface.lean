@@ -100,22 +100,20 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
   let site ← i.doc.openCall p
-  let (name,sym) ← i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
-  let mut s := sym
+  let callee ← i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
+  let mut s := callee.symbol
   let mut active := site.argument
   let checked := if i.error.isSome then previous.getD i else i
   let calls := checked.calls
-  let receiver := name != site.name
-  let key := s.callKey site.name name
-  if let some c := calls.find? key then
+  if let some c := calls.find? callee.key then
     let sites := i.doc.argumentSites? p site
     let physical := site.explicit
     if physical then
-      let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
+      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
-      let skip := if receiver && !physical then 1 else 0
+      let skip := if callee.receiver && !physical then 1 else 0
       active := (sites.bind (·.parameter? checked p site (fields.drop skip) c.frame.logical physical)).getD active + skip
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]

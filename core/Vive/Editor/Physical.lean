@@ -31,13 +31,13 @@ private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
 private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Option LabelLookup := do
   let site ← i.doc.openCall (i.doc.stop paren)
   guard (contains bounds (i.doc.start site.callee))
-  let (name,sym) ← i.resolveCall? site.callee site.name
-  let c ← i.calls.find? (sym.callKey site.name name)
+  let callee ← i.resolveCall? site.callee site.name
+  let c ← i.calls.find? callee.key
   let labels := Surface.Frame.inputLabels c.frame.logical
   let fields := c.frame.formals
   return fun key => do
     let f ← fields.find? fun f => Surface.Frame.inputLabel labels f.name == key
-    let location := sym.formalSites.get[key.takeWhile (· != '.')]?
+    let location := callee.symbol.formalSites.get[key.takeWhile (· != '.')]?
     let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
     return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
@@ -345,7 +345,7 @@ def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
   {doc.symbolAt name ts .function "" with target,formalSites := doc.formalSites ts.2}.signature sig
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
+def Index.headers (idx : Index) (docs : Std.HashMap String Document) (declared : String → String)
     (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
   let calls := idx.calls
   let types := idx.typeNames
@@ -354,9 +354,7 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : So
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
     -- Keep imported spellings for lookup and the provider's member for
     -- reference identity. Generated members can share an authored name.
-    let key := match Identifier.qualified target with
-      | some (alias,member) => if names.imports.contains alias then member else target
-      | none => target
+    let key := if doc.path == idx.doc.path then target else declared target
     let name := doc.frameName key c
     let loc := c.origin
     let point := (Surface.Site.atPosition loc.number loc.column).token ""
@@ -436,6 +434,25 @@ def Index.importSites (idx : Index) (entries : Array (Surface.Token × String)) 
     | some b => bindings.push ⟨{b.symbol with name := path.text},idx.doc.span (path,path)⟩
     | none => bindings
 
+/-- In `import p (read as fetch)`, `read` selects `fetch` only at
+    that token. Elsewhere the caller can declare its own `read`. -/
+def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String)) : Array Binding := Id.run do
+  let mut bindings := idx.locals
+  let mut last := 0
+  for (entry,_) in edges do
+    if entry.line ≤ last || entry.selected.all (fun (key,alias) => key == alias) then continue
+    let (ts,stop) := Surface.Authoring.continuedRow idx.doc.rows (entry.line-1)
+    last := stop
+    let mut selecting := false
+    for k in [:ts.size] do
+      let t := ts[k]!
+      if t.text == "(" then selecting := true
+      else if t.text == ")" then selecting := false
+      else if selecting && ts[k+1]?.any (·.text == "as") then
+        let some s := idx.globals[ts[k+2]!.unquoted.text]? | continue
+        bindings := bindings.push ⟨{s with name := t.unquoted.text},idx.doc.span (t,t)⟩
+  return bindings
+
 def scopedPlaces (units : List Source.Module) (file : String) : Std.HashMap String (List Source.ScopedPlace) := Id.run do
   let mut places := {}
   for unit in units do
@@ -452,9 +469,8 @@ def Document.moduleHeader? (doc : Document) (owner : String) : Option Surface.To
 
 /-- Bind each qualifier to its captured file and, when present, the
     declared module name. A file without a module opens at its start. -/
-def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document) :
-    Array Binding := Id.run do
-  let edges := input.importsAt doc.path doc.map.source
+def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
+    (edges : Array (Source.FileImport × String)) : Array Binding := Id.run do
   let header := fun (d : Document) => (input.preambles[d.path]?.bind (·.owner?)).bind d.moduleHeader?
   let mut idx : Index := {doc}
   if let some name := header doc then
@@ -473,11 +489,13 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
-  let locals := fileModules doc input docs
+  let edges := input.importsAt doc.path doc.map.source
+  let locals := fileModules doc input docs edges
   let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input calls
-  let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries
+  let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}
+  let idx := idx.headers docs (authored.declared names) authored.entries
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
     | .ok modules => pure modules
@@ -486,7 +504,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   | .error e => return {idx with error := some e}
   | .ok decls =>
     let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
-    let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
+    let idx := idx.frameTypes docs units decls.program.records doc.path
+    let idx := {idx with locals := idx.importLabels edges}.methodUses units doc.path
     let raw := input.preparedFrames.getD doc.path {}
     let prefixes := headerNamespaces doc.path raw.headers raw.expansion
     match Core.check decls.program with

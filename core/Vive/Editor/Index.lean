@@ -101,11 +101,20 @@ def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
   let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
   b.map (·.symbol) <|> i.globals[name]?
 
-/-- A slot may share a name with a procedure. In a call, only
-    procedure bindings compete with the enclosing global. -/
-def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
+structure Callee where
+  key : String
+  symbol : Symbol
+  receiver : Bool := false
+
+/-- A namespace abbreviation uses its full declaration key. Imported
+    procedures use the caller's spelling for signature lookup. -/
+@[inline] def Index.authoredCall? (i : Index) (p : Position) (name : String) : Option Callee :=
   let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
-  b.map (·.symbol) <|> (i.globals[name]?).filter (·.kind == .function)
+  b.map (fun b => {key := b.symbol.target, symbol := b.symbol}) <|>
+    ((i.globals[name]?).filter (·.kind == .function)).map fun s => {key := name, symbol := s}
+
+def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  (i.authoredCall? p name).map (·.symbol)
 
 def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
     (names : SymbolLookup) : SymbolLookup := fun key => do
@@ -160,17 +169,12 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
 
 /-- Prefer an imported name. Otherwise use the selected receiver call
     from lowering, including during an edit of its arguments. -/
-def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (String × Symbol) := do
+def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option Callee := do
   let p := i.doc.start callee
-  if let some s := i.callee? p name then return (name,s)
+  if let some hit := i.authoredCall? p name then return hit
   let s ← i.methodSites[p]?
   guard (s.kind == .function && (i.doc.nameAt callee).1 == name)
-  return (s.name,s)
-
-/-- An abbreviated ordinary call uses the declaration key. Methods
-    and module-qualified calls keep the spelling selected in this file. -/
-def Symbol.callKey (s : Symbol) (written selected : String) :=
-  if written == selected && s.name == selected then s.target else selected
+  return {key := s.name,symbol := s,receiver := true}
 
 /-- The Surface reader distinguishes a cut from an index. -/
 private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do

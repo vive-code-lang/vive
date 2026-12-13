@@ -272,6 +272,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     unless ownsProcedure doc img p do continue
     let some s := img.symbols[p.name]? | continue
     idx := idx.add (short p.sourceName) s
+  idx := {idx with locals := idx.importLabels (scope.map (·.imports) |>.getD #[])}
   idx := (privateHeaders idx img).methodUses a.modules file
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body

@@ -391,6 +391,27 @@ fn observe(x:word) -> y:word => x.read()?
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(17, 3), values[14]
 
+    # The selection names the provider even when the caller has its own api_sum.
+    header = "  pub fn sum(a:word=1, b:word=2):word => a +% b"
+    call = "fn run():word => sum(b: n.api_sum()?)?"
+    (project / "named.vive").write_text(f"namespace api\n{header}\n")
+    (project / "names.vive").write_text(
+        f"import named as n (\n  api_sum as sum)\nfn api_sum():word => 0\n{call}\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("names"),
+        ask(2, "definition", "names", 1, 2),
+        ask(3, "references", "names", 3, call.index("sum"), context={"includeDeclaration": False}),
+        ask(4, "definition", "names", 3, call.index("b:")),
+        ask(5, "signatureHelp", "names", 3, call.index("n.")),
+        message("shutdown", id=6), message("exit"),
+    ]):
+        assert values[2]["uri"] == values[4]["uri"] == doc("named")["uri"]
+        assert values[2]["range"]["start"] == at(1, header.index("sum"))
+        assert values[4]["range"]["start"] == at(1, header.index("b:"))
+        assert values[5]["activeParameter"] == 1
+        assert [r["range"]["start"] for r in values[3]] == [
+            at(1, 2), at(1, 13), at(3, call.index("sum")), at(3, call.index("n."))]
+
     # Annotations and checked conversions refer to the same numeric declaration.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
     convert = "fn read(n:word):Rank => Rank(n)"

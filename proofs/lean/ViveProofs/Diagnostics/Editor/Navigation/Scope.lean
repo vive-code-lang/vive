@@ -72,7 +72,7 @@ theorem token_global (i : Index) (p : Position) (key : String)
     apply (List.find?_eq_none.mp absent b mem)
     simp only [Bool.and_eq_true] at hit
     simp [applicable,hit.1.2,hit.2]
-  simp only [Index.tokenScope,selected,Index.callee?,empty,found]
+  simp only [Index.tokenScope,selected,Index.callee?,Index.authoredCall?,empty,found]
   by_cases call : (s.kind == .function) = true <;> simp [Option.filter,call]
 
 end Navigation
