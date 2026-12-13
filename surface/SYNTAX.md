@@ -1616,6 +1616,9 @@ them. Parentheses and commas also work, as in
 To share the queues across files, put
 `pub signature Queues edit left right:slots<Job>` in `queues.vive`.
 After `imports queues`, a worker can take `..Queues` directly.
+With a qualified binding `q.Queues`, write `fn visit(..q.Queues)`.
+To name the inputs `work.left` and `work.right`, use
+`fn visit(..work:q.Queues)`. The name of the group is still `q.Queues`.
 The declaring file supplies the types, modes, field selections and
 argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
