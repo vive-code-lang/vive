@@ -102,7 +102,7 @@ class Duties:
     def recovery(self, depth, live):
         f = self.fn
         if not live:
-            f.emit(depth, "on fail fault()")
+            f.emit(depth, "on fail fail")
             return
         f.emit(depth, "on fail")
         for owner, finish, _ in reversed(live):
@@ -110,7 +110,7 @@ class Duties:
             plan = f.module.plans[finish]
             actual = [owner if p["entry"] else f.fresh(p["name"]) for p in plan["formals"]]
             f.emit(depth + 1, f"invoke {target(plan)}({', '.join(actual)}) either")
-        f.emit(depth + 1, "fault()")
+        f.emit(depth + 1, "fail")
 
     def error(self, depth, value):
         f = self.fn

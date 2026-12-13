@@ -305,7 +305,6 @@ class Function:
             case "signature":
                 pass
             case "statements":
-                self.emit(1, "on fail fault()")
                 self.statements(1, d["body"]["statements"])
             case _:
                 raise Review(f"bind {self.name} to its checked implementation")
