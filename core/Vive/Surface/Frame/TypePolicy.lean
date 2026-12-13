@@ -33,8 +33,9 @@ def bindSignature? (s : Cursor) (p : PlaceTypes) : Option SignatureTypes := do
   let t ← s.signatureTypes?
   guard (!p.parameters.isEmpty)
   let names := p.shadowing p.parameters
-  guard (!names.isEmpty || s.typeName?.isSome)
-  return {t with names, lookup? := s.typeName?.map deferred}
+  let lookup? := p.lexical? <|> s.typeName?
+  guard (!names.isEmpty || lookup?.isSome)
+  return {t with names, lookup? := lookup?.map deferred}
 
 @[inline] def annotationScope (s : Cursor) : Cursor × TypeBindings :=
   match s.signatureTypes? with

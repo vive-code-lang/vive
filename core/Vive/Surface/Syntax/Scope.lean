@@ -243,6 +243,8 @@ structure PlaceTypes extends HeaderRoles where
   parameters : List String := []
   groups : InputScope := {}
   issuer? : Option IssuedSignatures := none
+  /-- Type tokens borrowed from the file predate a worker's parameters. -/
+  lexical? : Option TypeLookup := none
   /-- Names yet to be shadowed in the current declaration group. -/
   inherited : Std.HashMap String String := {}
   /-- A signature or inferred parameter can add a header-only name.

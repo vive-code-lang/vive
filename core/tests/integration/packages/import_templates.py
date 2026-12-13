@@ -413,6 +413,10 @@ pub family Build worker
   record Cell other:u8 derive copy forget
   signature Cell(n:word=8)
   pub fn worker:Whole => word(item) +% n
+  signature Increment(value:T):T
+  pub fn bump<T:integer>():word
+    f := fn:Increment => value +% 1
+    return word(f(255)?)
 pub fragment Read(place out, syntax arg)
   f := fn:Whole => word(item) +% n
   out = f(arg)?
@@ -424,24 +428,26 @@ pub family Defaults
   signature Whole(x(..):Cell, ..Group) -> result:word
 """)
     client = """import factory (Build, Base, Read)
+type T = u8
 signature Whole(n:word=7) -> result:word
 instantiate Build picked
-pub fn run() -> direct nested:word
+pub fn run() -> direct nested lifted:word
+  step := bump<word>()?
   cell := Base(5)
   expand Read(nested, cell)
-  return picked(cell)?, nested
+  return picked(cell)?, nested, step
 """
     app = package(work, "use_factory", client, "factory")
     entry = ("run", "--entry", "run")
     (lib / "lib.vive").write_text(source.replace("instantiate Defaults\n", "") + "instantiate Defaults\n")
     invoke(app, error="unknown signature 'Whole'")
     (lib / "lib.vive").write_text(source)
-    assert invoke(app, *entry)["result"] == [9, 9]
+    assert invoke(app, *entry)["result"] == [9, 9, 256]
     invoke(lib, "pack", "--no-summaries", "-o", work / "factory.vpkg")
     shutil.rmtree(lib)
     manifest = app / "vive.toml"
     manifest.write_text(manifest.read_text().replace('"../factory"', '{artifact="../factory.vpkg"}'))
-    assert invoke(app, *entry, cache="cold")["result"] == [9, 9]
+    assert invoke(app, *entry, cache="cold")["result"] == [9, 9, 256]
     (app / "lib.vive").write_text("import factory\npub fn leak:factory.Whole => n\n")
     invoke(app, error="unknown signature 'factory.Whole'")
 

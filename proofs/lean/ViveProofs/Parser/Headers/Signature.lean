@@ -306,4 +306,16 @@ theorem bound_inputs (d : PlaceTypes) (ps : List Vive.Surface.Frame.Logical.Para
       ps.map (fun p => {p with ty := TypeNames.instantiate (d.shadowing d.parameters) d.parameters p.ty}) := by
   cases eq : d.parameters <;> simp [Vive.Surface.Frame.Logical.bindInputs,TypeNames.instantiate,eq]
 
+/-- Binding a worker preserves the file's lookup and the borrowed token interval. -/
+theorem private_borrow {p : PlaceTypes} {lookup : Vive.Surface.TypeLookup} (original : p.lexical? = some lookup)
+    (declared : (p.bindParams params).parameters.isEmpty = false) (s : Vive.Surface.Cursor)
+    (span : Vive.Surface.SignatureTypes) :
+    let roles := p.bindParams params
+    Vive.Surface.Frame.Logical.bindSignature? {s with signatureTypes? := some span} roles =
+      some {span with names := roles.shadowing roles.parameters, lookup? := some (deferred lookup)} := by
+  have saved : (p.bindParams params).lexical? = some lookup := by
+    unfold PlaceTypes.bindParams
+    split <;> exact original
+  simp [Vive.Surface.Frame.Logical.bindSignature?,declared,saved,guard]
+
 end ViveProofs.Parser.Headers

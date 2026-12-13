@@ -551,6 +551,9 @@ and a value of the procedure’s type parameter. A whole signature
 can declare its own parameter with `signature Echo<T>(x:T):T`.
 A parameter scopes the annotations written in its own declaration.
 Earlier roles retain their original types.
+These rules also apply when a closure borrows a private signature
+inside an imported family. The enclosing procedure can supply a
+type parameter left free in that signature.
 [Binding rules](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 
 Only a nonempty input group can be spliced. Write `..q.Read` to splice its

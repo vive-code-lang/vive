@@ -65,7 +65,7 @@ structure State where
   interfaces : Bodies.Interfaces := {}
 
 def Context.initial (ctx : Context) : State :=
-  let defaults : Frame.PlaceTypes := {groups := (ctx.inputs?.map (·.reader)).getD {},issuer? := ctx.issuer? none,nominals := ctx.types.bindings}
+  let defaults : Frame.PlaceTypes := {groups := (ctx.inputs?.map (·.reader)).getD {},issuer? := ctx.issuer? none,lexical? := ctx.typeName?,nominals := ctx.types.bindings}
   {scope := {defaults}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
