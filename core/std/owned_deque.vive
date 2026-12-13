@@ -242,37 +242,26 @@ namespace deque
       goto remove
       done:
 
-  # A repeated word can be written directly into the reserved tail. The head
-  # still determines both physical runs if the tail crosses the allocation end.
-  pub fn resize_words edit deq:Deque<word>, target value
-    let pos:word
-    let cells:slots<word>, head
-    invoke len deq len else refused
-    let need cap item:word
+  # Fill the missing logical suffix directly, including a wrapped tail.
+  pub fn resize_copy<T>(deq, target, value:T)
+    let pos, cells:slots<T>, head
+    invoke len deq len ?
     if len < target
-      need = target - len
-      invoke reserve deq need else refused
-      unpack deq ..
-      cap = cells.capacity
-      expand RingPosition pos head len cap
-      write:
-      item = value
-      slots.put cells pos item else no_slot
-      need--
-      guard need != 0 else pack
-      expand RingAdvance pos cap
-      goto write
-      pack:
-      pack deq ..
-      return
-    if len != target
-      invoke truncate deq target else refused
-    return
-    no_slot:
-    drop item
-    pack deq ..
-    refused:
-    fail
+      need := target - len
+      reserve(edit deq, need)?
+      with edit deq as cells head
+        cap := cells.capacity
+        expand RingPosition pos head len cap
+        write:
+        item := value
+        if !try slots.put(cells, pos, item)
+          drop item
+          fail
+        need--
+        if need == 0 return
+        expand RingAdvance pos cap
+        goto write
+    else if len != target then truncate(edit deq, target)?
 
   pub fn clear<T> deq
     invoke truncate deq 0 ?

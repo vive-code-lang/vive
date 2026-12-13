@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std.vector as vec
+import std.deque as deque
 import std.owned_vector (Vector, vector_push_slice)
 import std.slice_join (slice_join_copy)
 import std.binary_heap (heap_init, heap_push, heap_peek, heap_iter, heap_iter_next_back, heap_iter_len, heap_iter_clone)
@@ -28,6 +29,20 @@ pub fn main()
     drop(missing)
     fail
   guard old.tag == 11, saved.tag == 3, joined[1].tag == 3, joined.len == 4
+
+  vec.resize_exact(edit joined, 5, old)?
+  vec.resize_copy(edit joined, 6, saved)?
+  guard joined.capacity == 10, joined[4].tag == 11, joined[5].tag == 3
+  vec.resize_copy(edit joined, 4, saved)?
+  guard joined.capacity == 10, joined.len == 4
+
+  using ring := deque.init<Row>(4)?
+  deque.resize_copy(edit ring, 3, old)?
+  using front := deque.pop_front(edit ring)?
+  deque.resize_copy(edit ring, 4, saved)?
+  deque.resize_copy(edit ring, 3, old)?
+  using back := deque.get(&ring, 2)?
+  guard front.tag == 11, back.tag == 3
 
   using xs := vec.init<Score>(2)?
   vec.push(edit xs, Score(3))?

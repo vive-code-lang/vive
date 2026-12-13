@@ -1,12 +1,12 @@
 import std.small_buffer (EditSmall, SmallBuffer, small_assign, small_fill, small_items, small_push_reserved, small_reserve)
-import std.owned_vector (Vector, vector_resize_to)
+import std.owned_vector (Vector, vector_resize_exact)
 import std.owned_hash_set (HashSet, set_contains, set_drop, set_erase, set_get, set_init, set_insert_if_absent, set_len, set_take)
 import std.owned_hash_map (HashMap, MapEntry, map_drop, map_get, map_init, map_insert_if_absent, map_len, map_open, map_put, map_remove_entry)
 import std.owned_deque (Deque, DequeEntry, deque_drop, deque_init, deque_open, deque_pop_back, deque_pop_front, deque_push_back, deque_push_front)
 
 # Equal queries have independently allocated buffers. The C allocator records
 # the addresses of three-word Ticket and five-word Parcel payloads.
-methods small_assign, small_fill, small_items, small_push_reserved, vector_resize_to
+methods small_assign, small_fill, small_items, small_push_reserved, vector_resize_exact
 pub record Ticket payload:owner
 pub record Parcel payload:owner
 
@@ -686,9 +686,9 @@ pub fn small_rows() -> result:word
   # Shrink within retained capacity, then fill the new tail on expansion.
   using source:Vector<Interval> := ..0
   seed := Interval(5 9)
-  if !try invoke vector_resize_to source 2 seed return 1
-  source.vector_resize_to(1 seed)?
-  source.vector_resize_to(2, Interval(14 16))?
+  if !try invoke vector_resize_exact source 2 seed return 1
+  source.vector_resize_exact(1 seed)?
+  source.vector_resize_exact(2, Interval(14 16))?
   using single:SmallBuffer<Interval> := ..0
   single.small_assign(source[..1])?
   check_prefix(&single, 1)?

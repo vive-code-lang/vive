@@ -11,6 +11,11 @@ fn main():word
   using v := vector_init<word>(0)?
   target := word(4)
   vector_resize_words(edit v, edit target, 17)?
+  using q := deque_init<word>(0)?
+  deque_resize_words(edit q, target, 21)?
+  guard deque_pop_front(edit q)? == 21
+  vector_resize_to(edit v, 5, 19)?
+  guard v.capacity == 5, v[4] == 19
   first := word(2)
   scan := vector_extract_if(move v, edit first, target)?
   view := &scan

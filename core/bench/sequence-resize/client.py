@@ -8,7 +8,7 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
         fields = {
             "IMPORTS": ("import std.owned_vector (Vector, vector_len, vector_push)\n"
                         "import std.vector_resize (VectorResize, vector_resize_with, vector_resize_put, vector_resize_finish)\n"
-                        "import std.sequence_resize (vector_resize_words)"),
+                        "import std.sequence_resize (vector_resize_copy)"),
             "C": "Vector<@T@>", "G": "VectorResize<@T@>",
             "INIT": "buffer.init seq cap else refused", "FILL_POSITION": "jump build",
             "INSERT": "call vector_push<@T@> seq item -> placed discard",
@@ -16,7 +16,7 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
         }
     else:
         fields = {
-            "IMPORTS": ("import std.owned_deque (Deque, deque_init, deque_len, deque_push_front, deque_push_back, deque_pop_back, deque_resize_words)\n"
+            "IMPORTS": ("import std.owned_deque (Deque, deque_init, deque_len, deque_push_front, deque_push_back, deque_pop_back, deque_resize_copy)\n"
                         "import std.sequence_resize (DequeResize, deque_resize_with, deque_resize_put, deque_resize_finish)"),
             "C": "Deque<@T@>", "G": "DequeResize<@T@>",
             "INIT": "call deque_init<@T@> seq cap else refused",
@@ -52,7 +52,7 @@ def fixture(directory, kind, payload="owner", *, interrupt=True, repeated_words=
     fields["SEED_CALL"] = "call seeded seq target stop phase calls -> done refused"
     if repeated_words:
         fields["SEED_LOCALS"] = "locals value:word"
-        fields["SEED_CALL"] = (f"set value 60000\n  call {kind}_resize_words seq target value -> filled no_space\n"
+        fields["SEED_CALL"] = (f"set value 60000\n  call {kind}_resize_copy seq target value -> filled no_space\n"
                                "filled:\n  set phase 1\n  jump done\nno_space:\n  set phase 3\n  jump done")
     fields.update(CLONE=clone, GENERATE=generate, T=payload)
     template = (here / "workload.vive.in").read_text()

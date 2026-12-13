@@ -174,6 +174,7 @@ def base : String → Option Rule
   | "deque_make_contiguous" => some contiguous
   | "deque_clear" => some clear
   | "deque_truncate" => some (resize .cut "Keeps at most the requested prefix")
+  | "deque_resize_copy" => some (resize .resize "Truncates to the requested length or extends with the seed word")
   | "deque_iter" => some (acquire .iter)
   | "deque_range" => some (acquire .range)
   | "deque_iter_len" => some (iter .len "Returns the window length")
@@ -195,7 +196,6 @@ def base : String → Option Rule
   | _ => none
 
 def get : Registry
-  | "deque_resize_words",[] => some (resize .resize "Truncates to the requested length or extends with the seed word")
   | name,[.word] => base name
   | _,_ => none
 

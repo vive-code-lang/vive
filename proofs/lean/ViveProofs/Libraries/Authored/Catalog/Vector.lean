@@ -90,7 +90,7 @@ def get : Registry
   | "vector_drop",[.word] => some (edit .release (scalar 1) "Disposes the vector" "Always succeeds")
   | "vector_append",[.word] => some append
   | "vector_extend_to",[t] => some (extendTo (t == .word))
-  | "vector_resize_words",[] => some resize
+  | "vector_resize_copy",[.word] => some resize
   | "vector_dedup",[.word] => some dedup
   | _,_ => none
 end Vector

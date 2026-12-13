@@ -1,6 +1,7 @@
 import std.vector_resize (ResizeSteps, VectorResize, vector_resize_finish, vector_resize_with)
 import std.owned_deque (Deque, deque_len, deque_push_back, deque_reserve, deque_truncate)
-import std.owned_vector (Vector, vector_push_reserved, vector_extend_to, vector_reserve, vector_truncate)
+import std.owned_vector (Vector, vector_push_reserved)
+pub import std.owned_vector (vector_resize_copy)
 
 instantiate ResizeSteps deque Deque DequeResize ring deque_push_back
 
@@ -58,12 +59,3 @@ static for (kind, Collection, container, append) in [
     with move edit as container seed left
       guard left == 1
       invoke append container seed ?
-
-# Words have no clone or destructor effect. Reserve once, then append the value
-# directly without opening a seed loan for each destination.
-pub fn vector_resize_words(edit vec:Vector<word>, target value)
-  len := vec.len
-  if len < target
-    vector_reserve(edit vec, target - len)?
-    vector_extend_to(edit vec, target, value)?
-  else if target < len then vector_truncate(edit vec, target)?

@@ -7,7 +7,7 @@ pub import std.owned_deque (
   deque_pop_front as pop_front, deque_pop_back as pop_back,
   deque_get as get, deque_front as front, deque_back as back, deque_contains as contains,
   deque_insert as insert, deque_remove as remove, deque_split_off as split_off, deque_append as append,
-  deque_clear as clear, deque_resize_words as resize_words, deque_truncate as truncate,
+  deque_clear as clear, deque_resize_copy as resize_copy, deque_truncate as truncate,
   deque_drop as drop, deque_release_empty as release_empty,
   DequeIter as Iter, deque_iter as iter, deque_range as range, deque_iter_len as iter_len,
   deque_iter_next as iter_next, deque_iter_next_back as iter_next_back,

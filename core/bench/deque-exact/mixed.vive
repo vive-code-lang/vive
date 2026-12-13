@@ -1,6 +1,6 @@
 import std.deque_search (deque_binary_search)
 import std.deque_storage (Deque, deque_capacity, deque_init, deque_len, deque_pop_front, deque_push_back, deque_push_front, deque_reserve_exact)
-import std.owned_deque (deque_resize_words)
+import std.owned_deque (deque_resize_copy)
 import std.deque_shrink (deque_shrink_to_fit)
 
 # Seed a sorted ring at each possible split. Exact growth may leave an odd
@@ -33,13 +33,13 @@ proc extend in q:Deque<word> cap:word n:word mode:word ok = err =
   set repeated 1000
   eq mode 0 -> fit growth
 fit:
-  call deque_resize_words q cap repeated ?
+  call deque_resize_copy q cap repeated ?
   return ok
 growth:
   add target cap 2
   eq mode 1 -> beyond pushes
 beyond:
-  call deque_resize_words q target repeated ?
+  call deque_resize_copy q target repeated ?
   return ok
 pushes:
   eq mode 2 -> push_loop regrow
@@ -51,12 +51,12 @@ advanced:
   add n n 1
   jump push_loop
 regrow:
-  call deque_resize_words q cap repeated ?
+  call deque_resize_copy q cap repeated ?
   shr n n 1
-  call deque_resize_words q n repeated ?
+  call deque_resize_copy q n repeated ?
   call deque_shrink_to_fit<word> q ?
   set repeated 1001
-  call deque_resize_words q target repeated ?
+  call deque_resize_copy q target repeated ?
 done:
   return ok
 refused:

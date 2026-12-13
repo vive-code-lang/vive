@@ -72,9 +72,10 @@ When the final size is known, `rows.vector_grow_to(stop, seed)?`
 preserves the live prefix and fills any new cells with `seed`. If
 `stop` exceeds capacity, the call reserves exactly `stop` cells.
 A shorter request preserves the current length.
-`rows.vector_resize_to(stop, seed)?` sets the length to `stop`, keeping
-the prefix, discarding any excess, and filling new elements with `seed`.
-For incremental growth, `vector_push` reserves geometrically.
+`rows.vector_resize_exact(stop, seed)?` uses the same allocation policy
+and also truncates a longer vector. To grow geometrically, use
+`rows.vector_resize_copy(stop, seed)?`. Both fill the added suffix with
+copies, retain spare capacity and leave the original seed available.
 
 Use `EnsureLength rows stop seed` before an indexed write. When the
 vector is shorter than `stop`, it reserves once and fills the new cells
@@ -91,10 +92,13 @@ pub fn increment edit counts:Vector<word> index:word
   counts[index]++
 ```
 
+The [record example](tests/collections/intervals.vive) calls both
+policies through `std.vector` and fills a wrapped ring with
+`std.deque.resize_copy`. An allocation refusal leaves all residents
+and the seed untouched. Shrinking requires disposable elements.
+
 The [resize protocols](sequence_resize.vive) also use geometric growth.
-Pass the target length by value. For example,
-`vector_resize_words(edit rows, 8, 0)?` grows or truncates a word
-vector to eight residents and fills any new positions with zero.
+Pass the target length by value.
 Use `vector_resize` when each new element needs an independent clone
 of an owned seed. When more than one destination remains,
 `resize_clone_seed(&growth)?` lends the seed. End the loan before
@@ -109,7 +113,7 @@ reallocates or truncates the buffer. Scalar fills can use the
 The [Reference contract](../Vive/Core/Reference/Library/BufferRepeat/Fill.lean)
 checks the selected worker for a live length at most its capacity, both below
 $2^{64}$. Its bound is $5+5k$ steps for $k$ added residents. A record seed
-needs `derive copy forget` because the checker also considers a refused append.
+needs `derive copy`. The worker disposes of a copy if its append refuses.
 A loop of individual `buffer.put` operations keeps every successful append.
 
 When the input gives a total length, import [acquire.vive](acquire.vive)

@@ -86,7 +86,9 @@ namespace vector
     guard stop <= vec.capacity
     while vec.len < stop
       item := value
-      buffer.put vec item ?
+      if !try buffer.put(vec, item)
+        drop item
+        fail
 
 # Reserve once and fill the missing suffix with copies of the seed.
 pub fragment EnsureLength syntax dst stop:word syntax seed=0 local vec
@@ -101,8 +103,16 @@ namespace vector
     buffer.reserve vec stop ?
     extend_to(edit vec, stop, value)?
 
-  # Keep exactly stop initialized elements, retaining spare capacity.
-  pub fn resize_to<T>(vec, stop, value:T)
+  # Reserve once with the ordinary growth policy before copying the seed.
+  pub fn resize_copy<T>(vec, target, value:T)
+    len := vec.len
+    if len < target
+      reserve(edit vec, target -% len)?
+      extend_to(edit vec, target, value)?
+    else if target < len then truncate(edit vec, target)?
+
+  # Request exact growth only when more storage is needed.
+  pub fn resize_exact<T>(vec, stop, value:T)
     if stop < vec.len then truncate(edit vec, stop)?
     else grow_to(edit vec, stop, value)?
 
